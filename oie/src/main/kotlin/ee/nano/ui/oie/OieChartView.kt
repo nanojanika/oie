@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.ChartTextSize
 
 @Composable
 fun OieSparkline(
@@ -67,7 +67,7 @@ fun OieSparkline(
         fun yOf(v: Float)  = h - (v / maxValue) * h * (1f - 2 * padding) - h * padding
 
         val symptomPaint = android.graphics.Paint().apply {
-            textSize = with(density) { 10.sp.toPx() }
+            textSize = with(density) { ChartTextSize.RowIcon.toPx() }
             textAlign = android.graphics.Paint.Align.CENTER
             isAntiAlias = true
         }

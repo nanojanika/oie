@@ -45,14 +45,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.util.DateUtils
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
+import ee.nano.ui.theme.Spacing
 
 private val ESTONIAN_MONTHS_FULL = DateUtils.ESTONIAN_MONTHS_FULL
 private val ENGLISH_MONTHS_FULL = DateUtils.ENGLISH_MONTHS_FULL
@@ -173,7 +172,7 @@ fun DateInputDialog(
             title          = {
                 Text(
                     text     = title,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                    modifier = Modifier.padding(start = Spacing.xl, top = Spacing.lg),
                     style    = MaterialTheme.typography.labelLarge
                 )
             },
@@ -182,7 +181,7 @@ fun DateInputDialog(
                     Text(
                         text     = AppStrings.get("datepicker.no_such_date", lang),
                         modifier = Modifier
-                            .padding(start = 24.dp, bottom = 12.dp)
+                            .padding(start = Spacing.xl, bottom = Spacing.md)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                         style    = MaterialTheme.typography.headlineLarge,
                         color    = MaterialTheme.colorScheme.error
@@ -201,7 +200,7 @@ fun DateInputDialog(
                     }
                     Text(
                         text     = dateText ?: "",
-                        modifier = Modifier.padding(start = 24.dp, bottom = 12.dp),
+                        modifier = Modifier.padding(start = Spacing.xl, bottom = Spacing.md),
                         style    = MaterialTheme.typography.headlineLarge
                     )
                 }
@@ -297,7 +296,7 @@ fun MonthYearPickerDialog(
         onDismissRequest = onDismiss,
         title = null,
         text  = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
                     verticalAlignment     = Alignment.CenterVertically,
@@ -320,7 +319,7 @@ fun MonthYearPickerDialog(
                 monthNames.chunked(4).forEachIndexed { rowIdx, row ->
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         row.forEachIndexed { colIdx, name ->
                             val monthNum  = rowIdx * 4 + colIdx + 1
@@ -332,7 +331,6 @@ fun MonthYearPickerDialog(
                                     Text(
                                         text      = name,
                                         style     = MaterialTheme.typography.labelSmall,
-                                        fontSize  = 11.sp,
                                         textAlign = TextAlign.Center
                                     )
                                 },

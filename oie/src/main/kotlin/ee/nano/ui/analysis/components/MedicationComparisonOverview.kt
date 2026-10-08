@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -56,6 +55,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelTiny
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,8 +73,8 @@ fun MedicationComparisonOverview(
 
     Column(modifier = modifier.fillMaxWidth()) {
         FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Text(
                 text = AppStrings.get("analysis.effectiveness.title", lang),
@@ -103,7 +105,7 @@ fun MedicationComparisonOverview(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(32.dp)
+                        .padding(Spacing.xxl)
                         .semantics {
                             contentDescription = AppStrings.get("loading", lang)
                         }, 
@@ -114,7 +116,7 @@ fun MedicationComparisonOverview(
             }
             is EffectivenessTimelineUiState.Error -> {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -129,7 +131,7 @@ fun MedicationComparisonOverview(
             }
             is EffectivenessTimelineUiState.RangeTooLong -> {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -161,7 +163,7 @@ fun MedicationComparisonOverview(
                                     .fillMaxWidth()
                                     .horizontalFadingEdges(),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                             ) {
                                 items(allComparisons, key = { it.indicator }) { comparison ->
                                     OieComparisonCard(
@@ -181,7 +183,7 @@ fun MedicationComparisonOverview(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier
-                                .padding(horizontal = 24.dp, vertical = 12.dp)
+                                .padding(horizontal = Spacing.xl, vertical = Spacing.md)
                                 .fillMaxWidth(),
                             textAlign = TextAlign.Center
                         )
@@ -190,7 +192,7 @@ fun MedicationComparisonOverview(
             }
         }
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
     }
 }
 
@@ -210,15 +212,15 @@ private fun UnavailableSelectedCityNote(text: String) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
             .testTag(MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Icon(
                 imageVector = Icons.Default.Info,
@@ -240,7 +242,7 @@ private fun EmptyState(lang: AppLanguage) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(32.dp)
+            .padding(Spacing.xxl)
             .semantics(mergeDescendants = true) {
                 contentDescription = "${AppStrings.get("analysis.effectiveness.not_ready.title", lang)}. ${AppStrings.get("analysis.effectiveness.not_ready.body", lang)}"
             },
@@ -251,7 +253,7 @@ private fun EmptyState(lang: AppLanguage) {
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
         Text(
             text = AppStrings.get("analysis.effectiveness.not_ready.body", lang),
             style = MaterialTheme.typography.bodySmall,
@@ -276,15 +278,15 @@ fun OieComparisonCard(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
         )
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Spacing.lg)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = comparison.indicator.icon, fontSize = 20.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = comparison.indicator.icon, fontSize = EmojiSize.Control)
+                    Spacer(modifier = Modifier.width(Spacing.sm))
                     Text(
                         text = comparison.indicator.displayName(lang),
                         style = MaterialTheme.typography.titleSmall,
@@ -294,7 +296,7 @@ fun OieComparisonCard(
             }
             
             if (comparison.evidence is ComparisonEvidence.Comparable) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Spacing.lg))
                 DetailedComparisonSection(
                     indicator = comparison.indicator,
                     evidence = comparison.evidence,
@@ -332,8 +334,8 @@ private fun DetailedComparisonSection(
     }.distinctBy { it.id }.sortedBy { it.nameEt }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text = AppStrings.get("analysis.effectiveness.detailed_overview", lang),
@@ -352,10 +354,10 @@ private fun DetailedComparisonSection(
             val nonMedRatePercent = if (nonMedDenominator > 0) RoundingUtils.roundToWholePercentage(nonMedStats.rate) else 0
 
             Spacer(modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Spacing.sm))
             Spacer(modifier = Modifier.weight(0.5f))
             
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(Spacing.xs))
             CohortHeader(
                 indicator = indicator,
                 cohort = MedicationCohort.MEDICATION,
@@ -366,7 +368,7 @@ private fun DetailedComparisonSection(
                 onSelect = { onSelectCohort(MedicationCohort.MEDICATION) },
                 modifier = Modifier.weight(0.25f)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(Spacing.xs))
             CohortHeader(
                 indicator = indicator,
                 cohort = MedicationCohort.NON_MEDICATION,
@@ -380,11 +382,11 @@ private fun DetailedComparisonSection(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Spacing.sm))
             Spacer(modifier = Modifier.weight(0.5f))
 
             val unit = AppStrings.get("season.unit", lang)
@@ -403,7 +405,7 @@ private fun DetailedComparisonSection(
                 overflow = TextOverflow.Ellipsis
             )
             
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(Spacing.xs))
             
             Text(
                 text = if (nonMedDenominator > 0) {
@@ -420,7 +422,7 @@ private fun DetailedComparisonSection(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Spacing.xs))
 
         if (medStats.markedDayCount > 0 || nonMedStats.markedDayCount > 0) {
             ComparisonItemRow(
@@ -433,7 +435,7 @@ private fun DetailedComparisonSection(
             )
             
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp),
+                modifier = Modifier.padding(vertical = Spacing.xs, horizontal = Spacing.md),
                 color = MaterialTheme.colorScheme.subtleDivider,
                 thickness = 0.5.dp
             )
@@ -484,7 +486,7 @@ private fun CohortHeader(
             )
             .selectable(selected = isSelected, role = Role.Button, onClick = onSelect)
             .heightIn(min = 48.dp)
-            .padding(vertical = 4.dp, horizontal = 2.dp)
+            .padding(vertical = Spacing.xs, horizontal = Spacing.xxs)
             .semantics(mergeDescendants = true) {
                 contentDescription = "${indicator.displayName(lang)}, $label, ${summary.removeSurrounding("(", ")")}"
                 stateDescription = state
@@ -505,8 +507,7 @@ private fun CohortHeader(
         )
         Text(
             text = summary,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 9.sp,
+            style = MaterialTheme.typography.labelTiny,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             textAlign = TextAlign.Center
         )
@@ -532,11 +533,11 @@ private fun ComparisonItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = icon, fontSize = 16.sp, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
-        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = icon, fontSize = EmojiSize.Body, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.width(Spacing.sm))
         Text(
             text = name,
             style = MaterialTheme.typography.bodySmall,
@@ -545,7 +546,7 @@ private fun ComparisonItemRow(
             overflow = TextOverflow.Ellipsis
         )
         
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(Spacing.xs))
         Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = medCount.toString(),
@@ -558,13 +559,12 @@ private fun ComparisonItemRow(
             if (medDenominator > 0) {
                 Text(
                     text = "($medPercent%)",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
+                    style = MaterialTheme.typography.labelTiny,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             }
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(Spacing.xs))
         Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = nonMedCount.toString(),
@@ -577,8 +577,7 @@ private fun ComparisonItemRow(
             if (nonMedDenominator > 0) {
                 Text(
                     text = "($nonMedPercent%)",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
+                    style = MaterialTheme.typography.labelTiny,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             }

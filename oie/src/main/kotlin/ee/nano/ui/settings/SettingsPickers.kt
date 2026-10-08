@@ -24,6 +24,7 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.ui.theme.Spacing
 
 @Composable
 internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (ThemeMode) -> Unit) {
@@ -44,7 +45,7 @@ internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (The
 internal fun <T> RadioOptions(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     Column(
         modifier            = Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         options.forEach { (key, label) ->
             Row(
@@ -55,9 +56,9 @@ internal fun <T> RadioOptions(options: List<Pair<T, String>>, selected: T, onSel
                         role     = Role.RadioButton,
                         onClick  = { onSelect(key) }
                     )
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = Spacing.sm),
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Icon(
                     imageVector        = if (selected == key)

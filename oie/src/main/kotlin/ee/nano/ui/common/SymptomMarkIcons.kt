@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
@@ -15,6 +14,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 const val MARKED_DAY_ICON = "❌"
 
@@ -92,7 +92,7 @@ fun DynamicSymptomMarkIcon(
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = (fontSize.value * 0.8f).sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 2.dp)
+                            modifier = Modifier.padding(start = Spacing.xxs)
                         )
                     }
                 }

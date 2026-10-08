@@ -19,11 +19,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,8 +40,8 @@ fun MonitoredSymptomSelector(
     var symptomMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     Row(
-        modifier = modifier.padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.padding(vertical = Spacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -51,7 +51,7 @@ fun MonitoredSymptomSelector(
                 selected = true,
                 onClick = { symptomMenuExpanded = true },
                 label = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         DynamicSymptomMarkIcon(symptoms = monitoredSymptomIds, allSymptoms = allSymptoms)
                         Text(
                             text = when {
@@ -84,7 +84,7 @@ fun MonitoredSymptomSelector(
             ) {
                 DropdownMenuItem(
                     text = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             androidx.compose.material3.Checkbox(checked = monitoredSymptomIds.isEmpty(), onCheckedChange = null)
                             SymptomMarkAll()
                             Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall)
@@ -100,7 +100,7 @@ fun MonitoredSymptomSelector(
 
                 DropdownMenuItem(
                     text = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             androidx.compose.material3.Checkbox(checked = MARKED_DAY_SYMPTOM_ID in monitoredSymptomIds, onCheckedChange = null)
                             MarkedDayMark()
                             Text(AppStrings.get("oie.marked_day_default", lang), style = MaterialTheme.typography.labelSmall)
@@ -117,7 +117,7 @@ fun MonitoredSymptomSelector(
                     val isSelected = symptom.id in monitoredSymptomIds
                     DropdownMenuItem(
                         text = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                 androidx.compose.material3.Checkbox(checked = isSelected, onCheckedChange = null)
                                 Text(symptom.icon, style = MaterialTheme.typography.labelSmall)
                                 Text(AppStrings.translateSymptomName(symptom.nameEt, lang), style = MaterialTheme.typography.labelSmall)

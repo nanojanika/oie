@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun LoadingState() {
@@ -21,7 +22,7 @@ fun LoadingState() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             CircularProgressIndicator(
                 modifier    = Modifier.size(52.dp),

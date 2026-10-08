@@ -35,6 +35,7 @@ import ee.nano.ui.theme.color
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun AnalysisDataTable(
@@ -58,7 +59,7 @@ fun AnalysisDataTable(
     }
     val sortedDates = DateUtils.generateDateSequence(uiState.startDate, uiState.endDate).toList()
 
-    val cellFontSize  = if (largeWindow) 14.sp else 12.sp
+    val cellFontSize  = if (largeWindow) MaterialTheme.typography.bodyMedium.fontSize else MaterialTheme.typography.bodySmall.fontSize
     val cellPadding   = if (largeWindow) 6.dp else 4.dp
     val dateColWidth  = if (largeWindow) 96.dp  else 72.dp
     val dataCellWidth = if (largeWindow) 100.dp else 80.dp
@@ -131,7 +132,7 @@ fun AnalysisDataTable(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             MarkedDayMark(fontSize = cellFontSize)
-                            Spacer(Modifier.width(2.dp))
+                            Spacer(Modifier.width(Spacing.xxs))
                             Text(
                                 text       = AppStrings.get("csv.marked_day_header", lang),
                                 style      = MaterialTheme.typography.bodySmall,
@@ -160,7 +161,7 @@ fun AnalysisDataTable(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     MarkedDayMark(fontSize = cellFontSize)
-                                    Spacer(Modifier.width(2.dp))
+                                    Spacer(Modifier.width(Spacing.xxs))
                                     Text(
                                         text       = AppStrings.get("csv.marked_day_header", lang),
                                         style      = MaterialTheme.typography.bodySmall,

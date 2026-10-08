@@ -20,14 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
@@ -41,6 +39,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import kotlinx.coroutines.delay
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -263,13 +262,13 @@ private fun MedicationPickerTopBar(
             modifier          = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Column {
                 Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 targetPersonName?.let {
@@ -320,7 +319,7 @@ private fun MedicationSelectorSection(
     )
     Column(
         modifier            = Modifier.bringIntoViewRequester(requester),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         medications.forEach { med ->
@@ -331,8 +330,7 @@ private fun MedicationSelectorSection(
                 label    = {
                     Text(
                         "${med.icon.ifEmpty { med.category.icon }} $displayName",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
@@ -346,7 +344,7 @@ private fun MedicationSelectorSection(
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Icon(Icons.Default.Add, null, Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -511,7 +509,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
     SectionLabel(AppStrings.get("med.picker.schedule", lang))
     Column(
         modifier            = Modifier.bringIntoViewRequester(requester),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text  = AppStrings.get("med.picker.frequency", lang),
@@ -519,7 +517,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
         )
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
             ReminderType.entries.forEach { type ->
                 FilterChip(
                     selected = type == state.reminderType.value,
@@ -538,7 +536,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
 
         if (state.reminderType.value == ReminderType.DAYS) {
             val intervals = DAYS_INTERVAL_CHOICES
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
                 intervals.forEach { n ->
                     val label = when {
                         n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
@@ -557,7 +555,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
 
         if (state.reminderType.value == ReminderType.WEEKDAYS || state.reminderType.value == ReminderType.WEEKLY) {
             val weekdayLabels = AppStrings.weekdays(lang)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 weekdayLabels.forEachIndexed { idx, label ->
                     val dayNum  = idx + 1
                     val selected = dayNum in state.reminderWeekdays.value
@@ -580,7 +578,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
         }
 
         if (state.reminderType.value == ReminderType.MONTHLY) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     text  = AppStrings.get("med.picker.monthly_day", lang),
                     style = MaterialTheme.typography.labelSmall,
@@ -638,7 +636,7 @@ internal fun ReminderSection(
         ) {
             val contentColor = MaterialTheme.colorScheme.primary
             Icon(Icons.Default.Schedule, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Text(
                 "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
                 style    = MaterialTheme.typography.labelLarge,
@@ -691,12 +689,12 @@ private fun MedicationPickerActionButtons(
                 color    = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 4.dp)
+                    .padding(bottom = Spacing.xs)
             )
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment     = Alignment.CenterVertically
         ) {
             if (isEdit) {
@@ -705,7 +703,7 @@ private fun MedicationPickerActionButtons(
                     colors  = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
                     Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(Spacing.xs))
                     Text(AppStrings.get("action.delete", lang))
                 }
             }

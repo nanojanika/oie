@@ -184,7 +184,7 @@ class ProfileSyncManager(
                         uid = doc.id,
                         nickname = doc.getString("nickname") ?: "",
                         avatar = doc.getString("avatar") ?: "🦊",
-                        colorIndex = doc.id.hashCode().absoluteValue % CHILD_PALETTE.size,
+                        colorIndex = doc.id.hashCode().absoluteValue % CHILD_COLOR_COUNT,
                         isInactive = doc.getBoolean("isInactive") ?: false
                     )
                 }
@@ -431,7 +431,7 @@ class ProfileSyncManager(
                         id = doc.id,
                         nickname = doc.getString("nickname") ?: "",
                         avatar = doc.getString("avatar") ?: "👤",
-                        colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
+                        colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_COLOR_COUNT
                     )
                 }
                 synchronized(listenerLock) { flaggedDependentIds = flagged }

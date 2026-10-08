@@ -35,6 +35,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.sheetContainer
+import ee.nano.ui.theme.Spacing
 
 fun severityRangeLabel(
     level: OieSeverity,
@@ -97,7 +98,7 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(
                 text = AppStrings.get("severity.thresholds.title", lang),
@@ -116,7 +117,7 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ThresholdRow(
                     species  = AppStrings.get("severity.thresholds.col_species", lang),
                     low      = OieSeverity.LOW.label(lang),
@@ -178,7 +179,7 @@ private fun ThresholdRow(
 
     Row(
         modifier = Modifier.fillMaxWidth().then(rowSemantics),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.Top
     ) {
         Text(

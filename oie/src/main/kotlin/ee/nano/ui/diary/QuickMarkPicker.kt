@@ -47,8 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.CustomIcon
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -85,7 +86,7 @@ fun QuickMarkPicker(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
 
                 Text(
@@ -95,7 +96,7 @@ fun QuickMarkPicker(
                     color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     TimeSlot.values().forEach { slot ->
                         FilterChip(
@@ -137,8 +138,8 @@ fun QuickMarkPicker(
                     }
 
                     OutlinedButton(onClick = { showCustomDlg = true }) {
-                        Text("+", fontSize = 16.sp)
-                        Spacer(Modifier.width(4.dp))
+                        Text("+", fontSize = EmojiSize.Body)
+                        Spacer(Modifier.width(Spacing.xs))
                         Text(AppStrings.get("quickmark.add_custom", lang), style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -182,7 +183,7 @@ private fun EmojiButton(
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = emoji, fontSize = 24.sp, textAlign = TextAlign.Center)
+        Text(text = emoji, fontSize = EmojiSize.AvatarSmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -199,7 +200,7 @@ private fun CustomIconDialog(
         onDismissRequest = onDismiss,
         title = { Text(AppStrings.get("quickmark.custom_title", lang)) },
         text  = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     AppStrings.get("quickmark.custom_hint", lang),
                     style = MaterialTheme.typography.bodySmall,

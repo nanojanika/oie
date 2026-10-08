@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.OieValueSummary
 import ee.nano.domain.analysis.SymptomOieSummary
 import ee.nano.domain.analysis.hasSeverityTieBreak
@@ -46,12 +45,14 @@ import ee.nano.util.LocalAppLanguage
 import java.text.NumberFormat
 import java.text.Collator
 import java.util.Locale
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelExtraSmall
+import ee.nano.ui.theme.Spacing
 
-private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
+private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|pollen|value|unit)\\}")
 
 private val MIN_CARD_WIDTH = 300.dp
 private val MIN_SUB_CARD_WIDTH = 150.dp
-private val TINY_FONT_SIZE = 10.sp
 
 private fun localeFor(lang: AppLanguage): Locale =
     if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
@@ -112,13 +113,13 @@ internal fun SymptomOieValueSections(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Text(
             text = AppStrings.get("analysis.marked_day_impact", lang),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = Spacing.xs)
         )
         
         Box(
@@ -138,7 +139,7 @@ internal fun SymptomOieValueSections(
         }
 
         HorizontalDivider(
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(vertical = Spacing.xs),
             color = MaterialTheme.colorScheme.subtleDivider
         )
 
@@ -146,7 +147,7 @@ internal fun SymptomOieValueSections(
             text = AppStrings.get("analysis.oie_impact", lang),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = Spacing.xs)
         )
 
         val localizedSummaries = allergySymptomOieValues.sortedWith { left, right ->
@@ -170,13 +171,13 @@ internal fun SymptomOieValueSections(
                 text = AppStrings.get("analysis.no_symptoms_logged", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
+                modifier = Modifier.padding(horizontal = Spacing.xs)
             )
         } else {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 localizedSummaries.forEach { summary ->
                     SymptomOieValueSection(
@@ -199,10 +200,10 @@ internal fun SymptomOieValueSections(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = Spacing.xs)
                     .testTag("strong-allergen-hint"),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Info,
@@ -240,7 +241,7 @@ private fun SymptomOieValueSection(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -255,8 +256,8 @@ private fun SymptomOieValueSection(
                                 .replace("{nonMedicated}", nonMedicatedCount.toString())
                     }
             ) {
-                Text(text = icon, fontSize = 20.sp)
-                Spacer(Modifier.width(8.dp))
+                Text(text = icon, fontSize = EmojiSize.Control)
+                Spacer(Modifier.width(Spacing.sm))
                 Text(
                     text = symptomName,
                     style = MaterialTheme.typography.bodyLarge,
@@ -265,7 +266,7 @@ private fun SymptomOieValueSection(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.sm))
                 Text(
                     text = totalCount.toString(),
                     style = MaterialTheme.typography.bodyLarge,
@@ -273,9 +274,9 @@ private fun SymptomOieValueSection(
                     color = MaterialTheme.colorScheme.primary
                 )
                 if (medicatedCount > 0) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = "💊", fontSize = 16.sp)
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(text = "💊", fontSize = EmojiSize.Body)
+                    Spacer(Modifier.width(Spacing.xs))
                     Text(
                         text = medicatedCount.toString(),
                         style = MaterialTheme.typography.bodyMedium,
@@ -298,8 +299,8 @@ private fun SymptomOieValueSection(
             } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     oieValues.forEach { oieValue ->
                         OieValueItem(
@@ -335,11 +336,11 @@ private fun OieValueItem(
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = oieValue.indicator.icon, fontSize = 18.sp)
-            Spacer(Modifier.width(8.dp))
+            Text(text = oieValue.indicator.icon, fontSize = EmojiSize.Row)
+            Spacer(Modifier.width(Spacing.sm))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -355,16 +356,15 @@ private fun OieValueItem(
                     } else 0
                     Text(
                         text = "${oieValue.totalCount}/${oieValue.exposedCount} ($percentage%)",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelExtraSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontSize = TINY_FONT_SIZE,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 FlowRow(
                     verticalArrangement = Arrangement.Center,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Text(
                         text = "$formattedValue $unit",
@@ -379,24 +379,22 @@ private fun OieValueItem(
                             modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             if (oieValue.medicatedCount > 0) {
-                                Text(text = "💊", fontSize = TINY_FONT_SIZE)
-                                Spacer(Modifier.width(2.dp))
+                                Text(text = "💊", fontSize = EmojiSize.Legend)
+                                Spacer(Modifier.width(Spacing.xxs))
                                 Text(
                                     text = oieValue.medicatedCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    fontSize = TINY_FONT_SIZE
+                                    style = MaterialTheme.typography.labelExtraSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
-                                if (oieValue.nonMedicatedCount > 0) Spacer(Modifier.width(4.dp))
+                                if (oieValue.nonMedicatedCount > 0) Spacer(Modifier.width(Spacing.xs))
                             }
                             if (oieValue.nonMedicatedCount > 0) {
-                                Text(text = "🧪", fontSize = TINY_FONT_SIZE)
-                                Spacer(Modifier.width(2.dp))
+                                Text(text = "🧪", fontSize = EmojiSize.Legend)
+                                Spacer(Modifier.width(Spacing.xxs))
                                 Text(
                                     text = oieValue.nonMedicatedCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    fontSize = TINY_FONT_SIZE
+                                    style = MaterialTheme.typography.labelExtraSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
                             }
                         }

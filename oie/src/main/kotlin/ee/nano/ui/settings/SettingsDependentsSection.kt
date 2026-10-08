@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
 import ee.nano.util.isMissingNickname
+import ee.nano.ui.theme.Spacing
 
 @Stable
 internal class DependentDialogState(
@@ -149,7 +150,7 @@ private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, o
         },
         title = { Text(AppStrings.get("settings.add_managed_title", lang)) },
         text  = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(
                     value         = state.depNicknameInput,
                     onValueChange = { state.depNicknameInput = it.take(30) },
@@ -200,7 +201,7 @@ private fun EditDependentDialog(
         onDismissRequest = { state.editingDependentId = null },
         title = { Text(AppStrings.get("settings.edit_managed_title", lang)) },
         text  = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(
                     value         = editNicknameInput,
                     onValueChange = { editNicknameInput = it.take(30) },
@@ -250,7 +251,7 @@ private fun DependentsList(
         text  = AppStrings.get("settings.managed_persons_desc", lang),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
-        modifier = Modifier.padding(bottom = 4.dp)
+        modifier = Modifier.padding(bottom = Spacing.xs)
     )
 
     OutlinedButton(
@@ -268,7 +269,7 @@ private fun DependentsList(
             text  = AppStrings.get("settings.no_managed", lang),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.padding(vertical = Spacing.xs)
         )
     } else {
         dependents.forEach { dep ->

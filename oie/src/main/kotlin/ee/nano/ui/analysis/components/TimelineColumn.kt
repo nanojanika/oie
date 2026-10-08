@@ -38,6 +38,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun TimelineColumn(
@@ -60,9 +61,9 @@ fun TimelineColumn(
                 contentDescription = accessibilityLabel
                 selected = isOverlap || isExposed
             }
-            .padding(vertical = 8.dp),
+            .padding(vertical = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs)
     ) {
         val dayLabel = dayData.date.substringAfterLast('-', dayData.date).take(2)
         Text(
@@ -120,7 +121,7 @@ fun TimelineColumn(
 
         Row(
             modifier = Modifier.heightIn(min = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (dayData.hasSymptoms) {

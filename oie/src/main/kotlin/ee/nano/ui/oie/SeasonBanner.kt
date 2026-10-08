@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
@@ -43,6 +42,10 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.bodyFinePrint
+import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.forecastLineLegend
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,7 +81,7 @@ fun SeasonBanner(
     ) {
         val vPad  = if (compactHeight) 12.dp else 16.dp
         val hPad  = if (compactHeight) 16.dp else 20.dp
-        val emojiSize = if (compactHeight) 28.sp else 36.sp
+        val emojiSize = if (compactHeight) EmojiSize.Avatar else EmojiSize.EmptyState
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
@@ -86,7 +89,7 @@ fun SeasonBanner(
                 horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp)
             ) {
                 Text("🌸", fontSize = emojiSize)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (showLegend) {
                         Text(
                             text       = AppStrings.get("legend.oie.title", lang),
@@ -109,7 +112,7 @@ fun SeasonBanner(
             }
 
             periodText?.let {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = it,
                     style = MaterialTheme.typography.labelSmall,
@@ -120,7 +123,7 @@ fun SeasonBanner(
             if (showLegend) {
                 Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
                 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
                         OieSeverityLegendItem(OieSeverity.LOW,      severityRangeLabel(OieSeverity.LOW, legendIndicator, lang))
                         OieSeverityLegendItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, legendIndicator, lang))
@@ -130,7 +133,7 @@ fun SeasonBanner(
                     FlowRow(
                         modifier              = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
-                        verticalArrangement   = Arrangement.spacedBy(8.dp)
+                        verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
                         TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
@@ -143,13 +146,12 @@ fun SeasonBanner(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Spacing.md))
             val disclaimer = AppStrings.get("oie.disclaimer", lang)
             Text(
                 text = disclaimer,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                lineHeight = 14.sp
+                style = MaterialTheme.typography.bodyFinePrint,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
@@ -226,7 +228,7 @@ internal fun SeverityLegendRow(spacing: Dp, items: @Composable () -> Unit) {
         FlowRow(
             modifier              = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalArrangement   = Arrangement.spacedBy(8.dp)
+            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
         ) {
             items()
         }
@@ -267,6 +269,7 @@ internal fun TrendLegendItem(trend: OieTrend, label: String) {
 @Composable
 internal fun ForecastLineLegendItem() {
     val lang = LocalAppLanguage.current
+    val lineColor = MaterialTheme.colorScheme.forecastLineLegend
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -274,7 +277,7 @@ internal fun ForecastLineLegendItem() {
         Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
             drawLine(
-                color = Color.Gray.copy(alpha = 0.6f),
+                color = lineColor,
                 start = Offset(0f, size.height / 2f),
                 end = Offset(size.width, size.height / 2f),
                 strokeWidth = 2.dp.toPx(),

@@ -56,7 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun SetupScreen(
@@ -98,7 +99,7 @@ fun SetupScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
+                    .padding(Spacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -107,7 +108,7 @@ fun SetupScreen(
                 AvatarPicker(selected = avatar, onSelect = { avatar = it })
                 if (!isEditMode) RoleChooser(selected = role, onSelect = { role = it })
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.sm))
 
                 if (isEditMode && existingProfile?.isChild == true) {
                     RoleChangeSection(roleChangePending, hasLinkedParents, linkedParentsLoaded) { openDialog = SetupDialog.ROLE_CHANGE }
@@ -131,7 +132,7 @@ fun SetupScreen(
                     onCancel = if (hasTopBar) onCancel else null
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.lg))
             }
         }
     }
@@ -143,7 +144,7 @@ private fun SetupTopBar(onBack: () -> Unit) {
     Row(
         modifier          = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
@@ -163,8 +164,8 @@ private fun SetupTopBar(onBack: () -> Unit) {
 @Composable
 private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean) {
     val lang = LocalAppLanguage.current
-    if (!hasTopBar) Spacer(Modifier.height(32.dp))
-    if (!isEditMode) Text("🌸", fontSize = 64.sp)
+    if (!hasTopBar) Spacer(Modifier.height(Spacing.xxl))
+    if (!isEditMode) Text("🌸", fontSize = EmojiSize.Splash)
     if (!hasTopBar) {
         Text(
             text       = AppStrings.get(if (isEditMode) "setup.edit_profile" else "setup.welcome", lang),
@@ -179,7 +180,7 @@ private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean) {
         color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
         textAlign = TextAlign.Center
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.sm))
 }
 
 @Composable
@@ -207,7 +208,7 @@ private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
         modifier   = Modifier.fillMaxWidth()
     )
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         modifier              = Modifier.fillMaxWidth().selectableGroup()
     ) {
         AVATAR_OPTIONS.forEach { emoji ->
@@ -228,7 +229,7 @@ private fun RoleChooser(selected: String, onSelect: (String) -> Unit) {
         modifier   = Modifier.fillMaxWidth()
     )
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         modifier              = Modifier.fillMaxWidth()
     ) {
         listOf(
@@ -264,7 +265,7 @@ private fun RoleChangeSection(
     ) {
         if (roleChangePending) {
             Icon(Icons.Default.Pending, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Text(AppStrings.get("settings.role.pending", lang))
         } else {
             Text(AppStrings.get("settings.role.change_btn", lang))
@@ -309,7 +310,7 @@ private fun AccountDeletionSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = Spacing.sm)
             )
         }
         if (ownDataState == OwnDataState.FAILED) {
@@ -322,7 +323,7 @@ private fun AccountDeletionSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Text(
                 AppStrings.get(
                     if (profile.isInactive || (isChildWithParents && !hasOwnRemoteData)) "settings.account.delete_confirm"
@@ -379,6 +380,6 @@ private fun AvatarOption(
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(emoji, fontSize = 26.sp)
+        Text(emoji, fontSize = EmojiSize.AvatarPicker)
     }
 }

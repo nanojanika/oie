@@ -8,8 +8,8 @@ import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.data.local.UserProfileStore
-import ee.nano.domain.model.CHILD_PALETTE
-import ee.nano.domain.model.DEPENDENT_PALETTE
+import ee.nano.domain.model.CHILD_COLOR_COUNT
+import ee.nano.domain.model.DEPENDENT_COLOR_COUNT
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
@@ -1036,8 +1036,8 @@ class ProfileSyncManagerTest {
         fake.emit("users/$PARENT/dependents")
     }
 
-    private fun childColor(uid: String) = uid.hashCode().absoluteValue % CHILD_PALETTE.size
-    private fun dependentColor(id: String) = id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
+    private fun childColor(uid: String) = uid.hashCode().absoluteValue % CHILD_COLOR_COUNT
+    private fun dependentColor(id: String) = id.hashCode().absoluteValue % DEPENDENT_COLOR_COUNT
 
     private companion object {
         const val PARENT = "parent"

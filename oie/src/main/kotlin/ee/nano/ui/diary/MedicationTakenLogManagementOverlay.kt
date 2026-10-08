@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -36,6 +35,7 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.time.LocalDate
 import java.time.YearMonth
+import ee.nano.ui.theme.Spacing
 
 internal data class InclusiveDateRange(val start: String, val end: String) {
     operator fun contains(date: String): Boolean = date in start..end
@@ -273,9 +273,9 @@ fun MedicationTakenLogManagementOverlay(
             Row(
                 modifier          = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
@@ -299,15 +299,15 @@ fun MedicationTakenLogManagementOverlay(
                         text     = AppStrings.get("med.no_local_courses", lang),
                         style    = MaterialTheme.typography.bodySmall,
                         color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
                     )
                 } else {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     manageableEntries.forEach { entry ->
                         val label = medMap[entry.medicationId]?.let {
@@ -332,7 +332,7 @@ fun MedicationTakenLogManagementOverlay(
                     Row(
                         modifier              = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = Spacing.sm),
                         horizontalArrangement = Arrangement.Start
                     ) {
                         TextButton(
@@ -346,7 +346,7 @@ fun MedicationTakenLogManagementOverlay(
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(Spacing.xs))
                             Text(AppStrings.get("med.delete_course_btn", lang), style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -355,7 +355,7 @@ fun MedicationTakenLogManagementOverlay(
                 Row(
                     modifier              = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                     verticalAlignment     = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -381,7 +381,7 @@ fun MedicationTakenLogManagementOverlay(
                 FlowRow(
                     modifier              = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 0.dp),
+                        .padding(horizontal = Spacing.lg, vertical = 0.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -443,7 +443,7 @@ fun MedicationTakenLogManagementOverlay(
                 }
 
                 val weekdayLabels = AppStrings.weekdays(lang)
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                     weekdayLabels.forEach { label ->
                         Text(
                             text      = label,
@@ -464,8 +464,8 @@ fun MedicationTakenLogManagementOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
                     overlayDays.chunked(7).forEach { week ->
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -479,7 +479,7 @@ fun MedicationTakenLogManagementOverlay(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f)
-                                            .padding(2.dp)
+                                            .padding(Spacing.xxs)
                                             .clip(CircleShape)
                                             .background(
                                                 if (isTaken) selectedColor.copy(alpha = 0.60f)

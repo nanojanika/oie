@@ -32,6 +32,7 @@ import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.sheetContainer
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
+import ee.nano.ui.theme.Spacing
 
 const val EXPORT_SELF_KEY = "self"
 
@@ -92,7 +93,7 @@ fun ExportSetupSheet(
             ) {
                 Text(
                     text = AppStrings.get("analysis.export_privacy", lang),
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(Spacing.md),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
@@ -103,7 +104,7 @@ fun ExportSetupSheet(
                     .semantics {
                         contentDescription = AppStrings.get("analysis.export_preview_cd", lang)
                     },
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 ExportPreviewRow(AppStrings.get("context.person", lang), peopleLabel)
                 ExportPreviewRow(AppStrings.get("context.period", lang), period)
@@ -129,7 +130,7 @@ fun ExportSetupSheet(
                     )
                 }
                 AnimatedVisibility(visible = showAdvanced) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         people.forEach { person ->
                             Row(
                                 modifier = Modifier
@@ -141,9 +142,9 @@ fun ExportSetupSheet(
                                         onValueChange = { onTogglePerson(person.key) }
                                     )
                                     .testTag("export-person-${person.key}")
-                                    .padding(start = 12.dp),
+                                    .padding(start = Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                             ) {
                                 Checkbox(checked = person.key in selectedKeys, onCheckedChange = null)
                                 Text(
@@ -192,7 +193,7 @@ fun ExportSetupSheet(
 fun ExportPreviewRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text = label,
@@ -219,7 +220,7 @@ fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
         }
     ) {
         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.sm))
         Text(AppStrings.get("analysis.export_save", lang))
     }
 }
@@ -235,7 +236,7 @@ fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
         }
     ) {
         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.sm))
         Text(AppStrings.get("analysis.export_share", lang))
     }
 }

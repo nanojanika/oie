@@ -41,11 +41,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import ee.nano.domain.enum.NavSection
 import ee.nano.ui.common.isCompactHeight
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.NavLabelSize
+import ee.nano.ui.theme.navLabel
 
 internal enum class ShellNavigation(val rail: Boolean, val iconOnly: Boolean) {
     BAR(rail = false, iconOnly = false),
@@ -140,26 +141,22 @@ internal fun AppNavigationRail(
 @Composable
 private fun NavLabel(text: String, targetColor: Color) {
     val color by animateColorAsState(targetColor, tween(NAV_LABEL_COLOR_MILLIS), label = "navLabelColor")
-    val base = MaterialTheme.typography.labelSmall
+    val base = MaterialTheme.typography.navLabel
     BasicText(
         text = text,
         style = base.copy(
-            fontSize = NAV_LABEL_MAX_SIZE,
-            lineHeight = 13.sp,
-            letterSpacing = if (LocalDensity.current.fontScale > 1f) 0.sp else base.letterSpacing,
+            letterSpacing = if (LocalDensity.current.fontScale > 1f) NavLabelSize.TightLetterSpacing else base.letterSpacing,
             textAlign = TextAlign.Center
         ),
         color = { color },
         overflow = TextOverflow.Ellipsis,
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(
-            minFontSize = NAV_LABEL_MIN_SIZE,
-            maxFontSize = NAV_LABEL_MAX_SIZE,
-            stepSize = 0.5.sp
+            minFontSize = NavLabelSize.Min,
+            maxFontSize = NavLabelSize.Max,
+            stepSize = NavLabelSize.Step
         )
     )
 }
 
-private val NAV_LABEL_MAX_SIZE = 10.sp
-private val NAV_LABEL_MIN_SIZE = 8.sp
 private const val NAV_LABEL_COLOR_MILLIS = 100

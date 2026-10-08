@@ -15,6 +15,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.Spacing
 
 private val sampleDays = listOf(
     CalendarDay(isPadding = true),
@@ -45,7 +46,7 @@ private val sampleDays = listOf(
 @Composable
 private fun DayCellPreview() {
     OiePreviewTheme {
-        Row(Modifier.padding(8.dp)) {
+        Row(Modifier.padding(Spacing.sm)) {
             sampleDays.forEach { day -> DayCell(day = day, modifier = Modifier.width(48.dp), onClick = {}) }
         }
     }

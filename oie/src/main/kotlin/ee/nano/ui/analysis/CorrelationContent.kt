@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.enum.AllergenCategory
@@ -64,6 +63,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import java.util.Locale
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +138,7 @@ private fun CorrelationErrorContent(modifier: Modifier, onRetry: () -> Unit) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text = AppStrings.get("error.title", lang),
@@ -170,7 +171,7 @@ internal fun CorrelationResultCard(
                 .fillMaxSize()
                 .testTag("recorded-patterns-ready-list"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
         item(key = "correlation-summary") {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -183,8 +184,8 @@ internal fun CorrelationResultCard(
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                     ) {
                         if (unavailableStations.isNotEmpty()) {
                             UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
@@ -235,7 +236,7 @@ internal fun CorrelationResultCard(
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
                             Text(
                                 text = AppStrings.get("analysis.logic_title", lang),
@@ -320,7 +321,7 @@ internal fun CorrelationEmptyContent(
             .fillMaxSize()
             .testTag("correlation-empty-timeline-list"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         item(key = "overlaps-location-info") {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -387,7 +388,7 @@ private fun RecordedPatternsTimelineSection(
             modifier = Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(
                 text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
@@ -453,8 +454,8 @@ private fun DominantTriggerChips(caption: String?, names: List<String>, dayCount
             .fillMaxWidth()
             .testTag(DOMINANT_TRIGGER_CHIPS_TAG)
             .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         if (caption != null) {
@@ -480,7 +481,7 @@ private fun DominantTriggerChips(caption: String?, names: List<String>, dayCount
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = Spacing.md, vertical = 6.dp)
                         .testTag(DOMINANT_TRIGGER_CHIP_TEXT_TAG)
                 )
             }
@@ -508,7 +509,7 @@ internal fun DominantTriggerHeader(result: CorrelationResult) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.xs))
         when (val summary = dominantTriggerSummary(result, lang)) {
             is DominantTriggerSummary.None -> Text(
                 text = summary.text,
@@ -523,7 +524,7 @@ internal fun DominantTriggerHeader(result: CorrelationResult) {
                 DominantTriggerChips(caption = summary.caption, names = summary.names, dayCount = null)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.sm))
 
         val contextStr = AppStrings.get("analysis.symptom_context", lang)
             .replace("{days}", result.totalSymptomDays.toString())
@@ -542,7 +543,7 @@ private fun ColorLegend() {
     val lang = LocalAppLanguage.current
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text = AppStrings.get("analysis.color_legend.title", lang),
@@ -586,7 +587,7 @@ private fun FrequencySection(
     markedDayItem: Triple<Pair<String, String>, Int, Pair<Int, Int>>?,
     symptomItems: List<Triple<Pair<String, String>, Int, Pair<Int, Int>>>
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -598,7 +599,7 @@ private fun FrequencySection(
             FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
             if (symptomItems.isNotEmpty()) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
+                    modifier = Modifier.padding(vertical = Spacing.xs, horizontal = Spacing.lg),
                     color = MaterialTheme.colorScheme.subtleDivider,
                     thickness = 0.5.dp
                 )
@@ -624,12 +625,12 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
                         .replace("{medicated}", medicated.toString())
                         .replace("{nonMedicated}", nonMedicated.toString())
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(0.65f)) {
             Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = name,
                 style = MaterialTheme.typography.bodyMedium,
@@ -638,7 +639,7 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
                 modifier = Modifier.weight(1f, fill = false)
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.sm))
         Row(
             verticalAlignment = Alignment.CenterVertically, 
             modifier = Modifier.weight(0.35f),
@@ -651,9 +652,9 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
                 color = MaterialTheme.colorScheme.primary
             )
             if (medicated > 0) {
-                Spacer(Modifier.width(8.dp))
-                Text(text = "💊", fontSize = 14.sp)
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(Spacing.sm))
+                Text(text = "💊", fontSize = EmojiSize.Inline)
+                Spacer(Modifier.width(Spacing.xs))
                 Text(
                     text = medicated.toString(),
                     style = MaterialTheme.typography.bodySmall,
@@ -679,11 +680,11 @@ private fun UnavailableLocationsNote(
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text("ℹ️", fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+            Text("ℹ️", fontSize = EmojiSize.Control, modifier = Modifier.clearAndSetSemantics {})
             Text(
                 text = String.format(
                     Locale.ROOT,
@@ -706,11 +707,11 @@ private fun MissingOieDataInfo(lang: AppLanguage) {
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text("ℹ️", fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+            Text("ℹ️", fontSize = EmojiSize.Control, modifier = Modifier.clearAndSetSemantics {})
             Text(
                 text = AppStrings.get("analysis.missing_oie_data", lang),
                 style = MaterialTheme.typography.bodySmall,

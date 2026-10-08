@@ -21,7 +21,6 @@ import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
-import ee.nano.ui.theme.isDark
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -89,10 +88,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -106,6 +103,10 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.text.style.TextOverflow
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.indicatorSeriesColors
+import ee.nano.ui.theme.sumSeriesColor
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun AnalysisDataContent(
@@ -134,7 +135,7 @@ fun AnalysisDataContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = Spacing.lg),
             contentAlignment = Alignment.Center
         ) {
             Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
@@ -177,9 +178,9 @@ private fun AnalysisDataControls(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         if (forcedViewMode == null) ViewModeToggle(uiState.viewMode, onEvent)
 
@@ -442,7 +443,7 @@ private fun DataContentArea(
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(Spacing.md)) {
             when {
                 uiState.isLoading -> Box(
                     modifier         = Modifier
@@ -460,12 +461,12 @@ private fun DataContentArea(
                     modifier         = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
-                        .padding(16.dp),
+                        .padding(Spacing.lg),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(
                             text  = AppStrings.get("error.title", lang),
@@ -485,9 +486,9 @@ private fun DataContentArea(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Text("📊", fontSize = 36.sp)
+                        Text("📊", fontSize = EmojiSize.EmptyState)
                         Text(
                             text  = AppStrings.get("analysis.no_data_period", lang),
                             style = MaterialTheme.typography.bodySmall,
@@ -498,8 +499,11 @@ private fun DataContentArea(
                 }
 
                 viewMode == AnalysisViewMode.GRAPH -> {
-                    val sumColor = if (MaterialTheme.colorScheme.isDark) SumSeriesColorDark else SumSeriesColor
-                    val series = buildChartSeries(uiState, lang, sumColor)
+                    val series = buildChartSeries(
+                        uiState, lang,
+                        seriesColors = MaterialTheme.colorScheme.indicatorSeriesColors,
+                        sumColor     = MaterialTheme.colorScheme.sumSeriesColor
+                    )
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
@@ -530,13 +534,11 @@ private fun DataContentArea(
     }
 }
 
-private val SumSeriesColor     = Color(0xFF424242)
-private val SumSeriesColorDark = Color(0xFFBDBDBD)
-
 private fun buildChartSeries(
     uiState: AnalysisDataUiState,
-    lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET,
-    sumColor: Color = SumSeriesColor
+    lang: ee.nano.util.AppLanguage,
+    seriesColors: List<Color>,
+    sumColor: Color
 ): List<ChartSeries> {
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
@@ -559,7 +561,7 @@ private fun buildChartSeries(
             indicator = indicator,
             label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
-            color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size],
+            color     = seriesColors[idx % seriesColors.size],
             forecastDates = forecastDates
         )
     }

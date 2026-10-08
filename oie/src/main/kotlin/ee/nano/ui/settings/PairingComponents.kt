@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.PairingStatus
@@ -40,6 +39,9 @@ import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.pairingCode
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun RoleChangeRequestCard(
@@ -49,15 +51,15 @@ fun RoleChangeRequestCard(
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(request.avatar, fontSize = 24.sp)
-                Spacer(Modifier.width(12.dp))
+                Text(request.avatar, fontSize = EmojiSize.AvatarSmall)
+                Spacer(Modifier.width(Spacing.md))
                 Text(
                     text = AppStrings.get("settings.role.request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -65,13 +67,13 @@ fun RoleChangeRequestCard(
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onDeny) {
                     Text(AppStrings.get("settings.role.deny", lang), color = MaterialTheme.colorScheme.error)
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.sm))
                 Button(onClick = onApprove) {
                     Text(AppStrings.get("settings.role.approve", lang))
                 }
@@ -88,15 +90,15 @@ fun AccountDeletionRequestCard(
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(request.avatar, fontSize = 24.sp)
-                Spacer(Modifier.width(12.dp))
+                Text(request.avatar, fontSize = EmojiSize.AvatarSmall)
+                Spacer(Modifier.width(Spacing.md))
                 Text(
                     text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -104,13 +106,13 @@ fun AccountDeletionRequestCard(
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onDeny) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.sm))
                 Button(
                     onClick = onApprove,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -143,13 +145,13 @@ fun PairingCodeCard(
         )
     ) {
         Column(
-            modifier              = Modifier.padding(16.dp),
+            modifier              = Modifier.padding(Spacing.lg),
             horizontalAlignment   = Alignment.CenterHorizontally,
-            verticalArrangement   = Arrangement.spacedBy(8.dp)
+            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
         ) {
             when (status) {
                 PairingStatus.SUCCESS -> {
-                    Text("🎉", fontSize = 32.sp)
+                    Text("🎉", fontSize = EmojiSize.Display)
                     Text(
                         text = AppStrings.get("settings.pairing_success", lang),
                         style = MaterialTheme.typography.titleMedium,
@@ -167,7 +169,7 @@ fun PairingCodeCard(
 
 @Composable
 private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguage, onRefresh: () -> Unit, failed: Boolean) {
-    Text(emoji, fontSize = 32.sp)
+    Text(emoji, fontSize = EmojiSize.Display)
     Text(
         text = AppStrings.get(messageKey, lang),
         style = MaterialTheme.typography.bodyMedium,
@@ -192,10 +194,8 @@ private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit
     )
     Text(
         text       = code,
-        style      = MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        color      = MaterialTheme.colorScheme.onSecondaryContainer,
-        letterSpacing = 4.sp
+        style      = MaterialTheme.typography.pairingCode,
+        color      = MaterialTheme.colorScheme.onSecondaryContainer
     )
     Text(
         text  = AppStrings.get("settings.sharing_code_desc", lang),
@@ -203,10 +203,10 @@ private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
         textAlign = TextAlign.Center
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedButton(onClick = onCopy) {
             Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("settings.copy_code", lang))
         }
         TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }

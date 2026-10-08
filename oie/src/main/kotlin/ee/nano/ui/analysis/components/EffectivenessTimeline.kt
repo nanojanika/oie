@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun EffectivenessTimeline(
@@ -64,7 +65,7 @@ fun EffectivenessTimeline(
                     text = AppStrings.get("timeline.error.range_too_long", lang),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.xl),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -79,7 +80,7 @@ fun EffectivenessTimeline(
                         LazyRow(
                             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             items(
                                 items = uiState.analysis.timeline,
@@ -110,11 +111,11 @@ private fun UnknownDayLegend() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
             .semantics(mergeDescendants = true) {}
             .testTag(TIMELINE_UNKNOWN_LEGEND_TAG),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         UnknownOieBadge(size = 20.dp)
         Text(

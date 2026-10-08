@@ -39,6 +39,10 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.labelExtraSmall
+import ee.nano.ui.theme.bodyExtraSmall
+import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.EmojiSize
 
 @Composable
 fun SymptomCalendarGrid(
@@ -54,7 +58,7 @@ fun SymptomCalendarGrid(
     isReadOnly:      Boolean = false
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
@@ -172,8 +176,7 @@ fun SymptomDayCell(
                 } else {
                     Text(
                         text      = day.dayNum.toString(),
-                        style     = MaterialTheme.typography.bodySmall,
-                        fontSize  = if (compactHeight) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
+                        style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                         fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                         color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurface
@@ -214,13 +217,12 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
             Text(
                 text     = MARKED_DAY_ICON,
                 color    = SymptomMarkColor,
-                fontSize = SymptomCalendarDefaults.MARKED_DAY_SIZE_LEGEND.value.sp,
+                fontSize = EmojiSize.Body,
                 fontWeight = FontWeight.Black
             )
             Text(
                 text     = monitoredSymptomLabel ?: AppStrings.get("calendar.legend.symptom", lang),
-                style    = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
+                style    = MaterialTheme.typography.labelExtraSmall,
                 color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -239,8 +241,7 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
             )
             Text(
                 text     = AppStrings.get("calendar.legend.medication", lang),
-                style    = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
+                style    = MaterialTheme.typography.labelExtraSmall,
                 color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
             )
         }

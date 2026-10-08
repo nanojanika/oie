@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
@@ -75,14 +74,13 @@ fun DayCell(
             ) {
                 Text(
                     text      = day.dayNum.toString(),
-                    style     = MaterialTheme.typography.bodySmall,
-                    fontSize  = if (compactHeight) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
+                    style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
                     verticalAlignment     = Alignment.CenterVertically
                 ) {
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
@@ -91,9 +89,9 @@ fun DayCell(
                     val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
                     if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
                         if (mergedSymptomIcons.size == 1) {
-                            Text(text = mergedSymptomIcons[0], fontSize = 8.sp)
+                            Text(text = mergedSymptomIcons[0], fontSize = EmojiSize.Cell)
                         } else {
-                            Text(text = "📝", fontSize = 8.sp)
+                            Text(text = "📝", fontSize = EmojiSize.Cell)
                         }
                     }
                 }
@@ -106,7 +104,7 @@ fun DayCell(
                     CalendarIconRow(icons = mergedQuickIcons)
                 }
                 if (day.activeMedications.isNotEmpty()) {
-                    Text(text = "💊", fontSize = 7.sp)
+                    Text(text = "💊", fontSize = EmojiSize.CellMedication)
                 }
             }
         }
@@ -126,14 +124,14 @@ fun CalendarIconRow(icons: List<String>) {
         visible.forEach { emoji ->
             Text(
                 text     = emoji,
-                fontSize = 8.sp,
+                fontSize = EmojiSize.Cell,
                 modifier = Modifier.padding(horizontal = 0.5.dp)
             )
         }
         if (overflow > 0) {
             Text(
                 text      = "+$overflow",
-                fontSize  = 7.sp,
+                style     = MaterialTheme.typography.cellCount,
                 color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 fontWeight = FontWeight.Bold
             )
@@ -186,18 +184,8 @@ fun BoxScope.MedicationLeftStrip(
 }
 
 fun medicationOtherColor(name: String): Color {
-    val palette = listOf(
-        Color(0xFF8D6E63),
-        Color(0xFF78909C),
-        Color(0xFFAB47BC),
-        Color(0xFFEC407A),
-        Color(0xFF5C6BC0),
-        Color(0xFF26C6DA),
-        Color(0xFFD4E157),
-        Color(0xFFFF7043),
-    )
-    val idx = (name.hashCode().and(0x7FFFFFFF)) % palette.size
-    return palette[idx]
+    val idx = (name.hashCode().and(0x7FFFFFFF)) % MedicationOtherColors.size
+    return MedicationOtherColors[idx]
 }
 
 fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Color {

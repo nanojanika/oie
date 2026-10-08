@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ee.nano.ui.theme.Spacing
 
 @Composable
 internal fun SettingsSourcesSection(lang: AppLanguage, onOpen: (String) -> Unit) {
@@ -29,7 +30,7 @@ internal fun SettingsSourcesSection(lang: AppLanguage, onOpen: (String) -> Unit)
 @Composable
 internal fun SourceCredits(lang: AppLanguage, onOpen: (String) -> Unit) {
     Column(
-        modifier            = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier            = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -63,7 +64,7 @@ private fun SourceLink(text: String, clickLabel: String, onClick: () -> Unit) {
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = Spacing.md),
         contentAlignment = Alignment.Center
     ) {
         Text(

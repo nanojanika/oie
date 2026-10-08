@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieSeverity
@@ -18,6 +17,7 @@ import ee.nano.domain.model.OieStats
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.Spacing
 
 internal val sampleOieMeasurement = OieMeasurement(
     measured  = "2026-05-04 00:00:00",
@@ -49,7 +49,7 @@ internal val sampleOieStats = OieStats(
 @Composable
 private fun OieCardPreview() {
     OiePreviewTheme {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Spacing.lg)) {
             OieCard(measurement = sampleOieMeasurement, stats = sampleOieStats)
         }
     }
@@ -59,7 +59,7 @@ private fun OieCardPreview() {
 @Composable
 private fun SeverityBadgePreview() {
     OiePreviewTheme {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OieSeverity.entries.forEach { SeverityBadge(it) }
         }
     }

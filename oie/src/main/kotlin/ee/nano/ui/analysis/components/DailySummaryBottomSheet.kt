@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
@@ -36,6 +35,8 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.sheetContainer
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +60,7 @@ fun DailySummaryBottomSheet(
         if (timeline.isEmpty()) {
             Box(modifier = Modifier
                 .fillMaxWidth()
-                .padding(32.dp), contentAlignment = Alignment.Center) {
+                .padding(Spacing.xxl), contentAlignment = Alignment.Center) {
                 Text(text = AppStrings.get("analysis.no_data", lang))
             }
         } else {
@@ -69,7 +70,7 @@ fun DailySummaryBottomSheet(
             val pagerState = rememberPagerState(initialPage = initialPage) { timeline.size }
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                     LanguageSwitcher(
                         onLanguageChanged = onLanguageChanged,
                         modifier = Modifier.align(Alignment.CenterEnd)
@@ -108,11 +109,11 @@ private fun DailySummaryContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = Spacing.xl)
             .padding(bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
                 text = DateUtils.formatFullDate(dayData.date, lang),
                 style = MaterialTheme.typography.headlineSmall,
@@ -121,7 +122,7 @@ private fun DailySummaryContent(
             
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 val oieName = dailySummaryOieValue(dayData, lang)
 
@@ -163,8 +164,8 @@ private fun DailySummaryContent(
                 iconProvider = {
                     Text(
                         text = MARKED_DAY_ICON,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(top = 2.dp)
+                        fontSize = EmojiSize.Row,
+                        modifier = Modifier.padding(top = Spacing.xxs)
                     )
                 },
                 labelProvider = { it }
@@ -179,7 +180,7 @@ private fun DailySummaryContent(
             iconProvider = { symptom ->
                 Text(
                     text = symptom.icon.ifBlank { "🤧" },
-                    fontSize = 18.sp
+                    fontSize = EmojiSize.Row
                 ) 
             },
             labelProvider = { AppStrings.translateSymptomName(it.nameEt, lang) }
@@ -191,7 +192,7 @@ private fun DailySummaryContent(
             emptyText = AppStrings.get("analysis.no_medication_logged", lang),
             iconProvider = { medication ->
                 if (medication.icon.isNotBlank()) {
-                    Text(text = medication.icon, fontSize = 18.sp)
+                    Text(text = medication.icon, fontSize = EmojiSize.Row)
                 } else {
                     Icon(
                         imageVector = Icons.Default.Medication,
@@ -204,7 +205,7 @@ private fun DailySummaryContent(
             labelProvider = { it.name }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
 
         Text(
             text = AppStrings.get("analysis.disclaimer", lang),
@@ -246,7 +247,7 @@ private fun SelectedOieEvidenceRow(
             append(exposureText)
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             text = AppStrings.get("analysis.effectiveness.selected_oie", lang),
             style = MaterialTheme.typography.titleMedium,
@@ -275,7 +276,7 @@ private fun <T> SummarySection(
     iconProvider: @Composable (T) -> Unit,
     labelProvider: (T) -> String
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -296,7 +297,7 @@ private fun <T> SummarySection(
                 items.forEach { item ->
                     Row(
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                             iconProvider(item)
