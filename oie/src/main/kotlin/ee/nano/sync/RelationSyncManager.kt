@@ -29,7 +29,8 @@ import ee.nano.util.AppLog
 
 class RelationSyncManager(
     private val scope: CoroutineScope,
-    private val profileStore: UserProfileStore
+    private val profileStore: UserProfileStore,
+    private val newPairingCode: () -> String = ::securePairingCode
 ) {
     private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
     val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = _roleChangeRequests.asStateFlow()
@@ -58,9 +59,7 @@ class RelationSyncManager(
     suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -> Unit): String? {
         val profile = profileStore.get()
         return try {
-            val code = (1..8)
-                .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
-                .joinToString("")
+            val code = newPairingCode()
 
             db.collection("pairingCodes").document(code)
                 .set(mapOf(

@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.LocalUndoController
 import java.util.Locale
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
@@ -385,7 +386,7 @@ internal fun buildSymptomMarkForUpload(
     now: Long
 ): SymptomMark = existing?.copy(notes = note, stationId = stationId)
     ?: SymptomMark(
-        id = now,
+        id = newRecordId(),
         date = date,
         notes = note,
         createdAt = now,

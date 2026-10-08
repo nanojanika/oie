@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -301,7 +302,7 @@ class SymptomCalendarInteractionContractTest {
         )
 
         assertEquals(OieStation.KURESSAARE.id, result.stationId)
-        assertEquals(999L, result.id)
+        assertTrue(result.id > 0L && result.id != 999L)
         assertEquals(999L, result.createdAt)
     }
 
@@ -361,7 +362,8 @@ class SymptomCalendarInteractionContractTest {
             stationId = OieStation.DEFAULT.id, preselectedStationId = OieStation.KURESSAARE.id, now = 999L
         )
 
-        assertEquals(999L, result.id)
+        assertTrue("a random record id, not the clock", result.id > 0L && result.id != 999L)
+        assertEquals(999L, result.createdAt)
         assertEquals(OieStation.KURESSAARE.id, result.stationId)
     }
 

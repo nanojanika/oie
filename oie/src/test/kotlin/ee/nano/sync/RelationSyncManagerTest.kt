@@ -12,9 +12,7 @@ import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkObject
 import io.mockk.mockkStatic
-import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
@@ -27,7 +25,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.random.Random
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.RoleChangeRequest
@@ -55,13 +52,12 @@ class RelationSyncManagerTest {
 
     @After
     fun tearDown() {
-        unmockkObject(Random.Default)
         unmockkStatic(FieldValue::class)
         unstubAndroidLog()
     }
 
     private fun runManagerTest(body: suspend TestScope.() -> Unit) = runTest {
-        manager = RelationSyncManager(this, profileStore)
+        manager = RelationSyncManager(this, profileStore) { nextCode ?: securePairingCode() }
         body()
     }
 
@@ -717,9 +713,10 @@ class RelationSyncManagerTest {
         assertFalse(manager.roleChangePending.value)
     }
 
+    private var nextCode: String? = null
+
     private fun fixCode() {
-        mockkObject(Random.Default)
-        every { Random.Default.nextInt(any<Int>()) } returnsMany (0..7).toList()
+        nextCode = CODE
     }
 
     private fun assertBatch(expected: List<Write>, actual: List<Write>) {
