@@ -130,7 +130,7 @@ class DiarySyncManagerTest {
         fake.fail("marks/$ME/symptomMarks/21")
 
         reporting.uploadQuickMark(db, ME, ME, quickMark, isDependent = false)
-        reporting.uploadSymptomMark(db, ME, symptomMark)
+        reporting.uploadSymptomMark(db, ME, ME, symptomMark, isDependent = false)
         reporting.uploadDiaryEntryFull(db, ME, ME, entry, emptyList(), emptyList(), emptyList(), isDependent = false)
         advanceUntilIdle()
 
@@ -180,10 +180,23 @@ class DiarySyncManagerTest {
 
     @Test
     fun `symptom mark is set with its own recording time`() = runManagerTest {
-        manager.uploadSymptomMark(db, CHILD, symptomMark)
+        manager.uploadSymptomMark(db, ME, CHILD, symptomMark, isDependent = false)
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.SET, "marks/$CHILD/symptomMarks/21", symptomMarkPayload)), fake.writes)
+    }
+
+    @Test
+    fun `a dependent's toggled symptom mark goes under the parent's dependents path and is reported as sent`() = runTest {
+        val sent = mutableListOf<SentRecord>()
+        val reporting = DiarySyncManager(this, { sent += it }) { rejections++ }
+
+        reporting.uploadSymptomMark(db, ME, DEP, symptomMark, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/dependents/$DEP/symptomMarks/21", symptomMarkPayload)), fake.writes)
+        assertEquals(listOf(SentRecord.Symptom(symptomMark)), sent)
+        assertEquals(0, rejections)
     }
 
     @Test
@@ -244,7 +257,7 @@ class DiarySyncManagerTest {
             "marks/$ME/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, ME, quickMark, isDependent = false) },
             "marks/$ME/dependents/$DEP/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, DEP, quickMark, isDependent = true) },
             "marks/$CHILD/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, CHILD, quickMark, isDependent = false, isCorrection = true) },
-            "marks/$CHILD/symptomMarks/21" to { m -> m.uploadSymptomMark(db, CHILD, symptomMark) },
+            "marks/$CHILD/symptomMarks/21" to { m -> m.uploadSymptomMark(db, ME, CHILD, symptomMark, isDependent = false) },
             "marks/$ME/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, ME, entry, symptoms, allergens, records, isDependent = false) },
             "marks/$ME/dependents/$DEP/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, DEP, entry, symptoms, allergens, records, isDependent = true) },
             "marks/$ME/dependents/$DEP/symptomMarks/21" to { m -> m.uploadDependentSymptomMark(db, ME, DEP, symptomMark) }

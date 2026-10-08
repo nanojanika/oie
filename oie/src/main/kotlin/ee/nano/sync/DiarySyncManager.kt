@@ -172,10 +172,10 @@ class DiarySyncManager(
         diaryRoot(db, currentUid, uid, isDependent).collection("quickMarks").document(markId.toString()).delete().await()
     }
 
-    fun uploadSymptomMark(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
+    fun uploadSymptomMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) {
         scope.launch {
             try {
-                db.collection("marks").document(uid)
+                diaryRoot(db, currentUid, uid, isDependent)
                     .collection("symptomMarks").document(mark.id.toString())
                     .set(symptomMarkToFirestore(mark))
                     .await()
@@ -256,21 +256,8 @@ class DiarySyncManager(
             .set(symptomMarkToFirestore(mark)).await()
     }
 
-    fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
-        scope.launch {
-            try {
-                db.collection("marks").document(parentUid)
-                    .collection("dependents").document(dependentId)
-                    .collection("symptomMarks").document(mark.id.toString())
-                    .set(symptomMarkToFirestore(mark))
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("uploadDependentSymptomMark failed", e)
-            }
-        }
-    }
+    fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) =
+        uploadSymptomMark(db, parentUid, dependentId, mark, isDependent = true)
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)

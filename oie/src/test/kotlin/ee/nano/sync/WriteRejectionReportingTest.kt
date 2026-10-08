@@ -87,7 +87,7 @@ class WriteRejectionReportingTest {
     private fun runDiaryUpload() {
         val scope = TestScope()
         DiarySyncManager(scope) { rejections++ }
-            .uploadSymptomMark(db, "kid", SymptomMark(id = 1L, date = "2026-09-26"))
+            .uploadSymptomMark(db, "parent", "kid", SymptomMark(id = 1L, date = "2026-09-26"), isDependent = false)
         scope.advanceUntilIdle()
     }
 

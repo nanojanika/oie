@@ -32,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -712,6 +713,32 @@ class SyncServiceDeletionTest {
         cleanups.deletePendingRemoteCleanup(quickTombstone)
 
         assertEquals(listOf(own, kept), syncService.remoteOwnQuickMarks.value)
+    }
+
+    @Test
+    fun `a dependent's toggled day mark is written once, under the parent's dependents path`() {
+        val fake = useFakeFirestore()
+        seedDependentState()
+        val mark = SymptomMark(id = 77L, date = "2026-10-07")
+
+        syncService.uploadSymptomMark(DEP, mark)
+        testScope.runCurrent()
+
+        assertEquals(listOf("marks/$UID/dependents/$DEP/symptomMarks/77"), fake.writes.map { it.path })
+    }
+
+    @Test
+    fun `a day mark for a dependent being deleted is not uploaded`() {
+        val fake = useFakeFirestore()
+        seedDependentState()
+        val profileManager = getPrivateField(syncService, "profileManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(profileManager, "_deletingDependentIds") as MutableStateFlow<Set<String>>).value = setOf(DEP)
+
+        syncService.uploadSymptomMark(DEP, SymptomMark(id = 78L, date = "2026-10-07"))
+        testScope.runCurrent()
+
+        assertTrue(fake.writes.isEmpty())
     }
 
     private fun seedDependentState() {
