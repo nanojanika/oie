@@ -20,28 +20,28 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.R
 import ee.nano.domain.enum.ThemeMode
-import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.ui.navigation.AppShell
+import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.theme.DarkColors
 import ee.nano.ui.theme.LightColors
 import ee.nano.ui.theme.OieTheme
 import ee.nano.ui.theme.isDarkTheme
-import org.koin.android.ext.android.get
-import org.koin.compose.koinInject
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : ComponentActivity() {
 
     private val launchNavigation = LaunchNavigationInbox()
 
+    private val appViewModel: AppViewModel by viewModel()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        val themeMode = get<IUserProfileRepository>().getThemeMode()
+        val themeMode = appViewModel.themeMode.value
         applySystemBars(themeMode, darkTheme = themeMode.isDark(systemDark = resources.configuration.isNightMode()))
         super.onCreate(savedInstanceState)
         launchNavigation.onCreate(intent, savedInstanceState)
         setContent {
-            val profileStore: IUserProfileRepository = koinInject()
-            val themeMode by profileStore.themeModeFlow.collectAsStateWithLifecycle()
+            val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDarkTheme()
             LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }
             OieTheme(darkTheme = darkTheme) {
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(launchNavigation.pending, onLaunchNavigationHandled = launchNavigation::consume)
+                    AppRoot(appViewModel, launchNavigation.pending, onLaunchNavigationHandled = launchNavigation::consume)
                 }
             }
         }
@@ -97,9 +97,13 @@ internal fun startingWindowTheme(themeMode: ThemeMode): Int = when (themeMode) {
 }
 
 @Composable
-fun AppRoot(launchNavigation: LaunchNavigation? = null, onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}) {
-    val profileStore = koinInject<IUserProfileRepository>()
-    val setupDone    = profileStore.isSetupComplete()
+fun AppRoot(
+    appViewModel: AppViewModel,
+    launchNavigation: LaunchNavigation? = null,
+    onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
+) {
+    val profile by appViewModel.profile.collectAsStateWithLifecycle()
+    val setupDone = profile.isSetUp
 
     AppShell(
         forceOieTab            = !setupDone,

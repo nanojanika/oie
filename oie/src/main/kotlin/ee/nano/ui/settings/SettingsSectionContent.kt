@@ -2,7 +2,7 @@ package ee.nano.ui.settings
 
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
-import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -49,9 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,17 +60,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSectionContent(
     syncViewModel:       SyncViewModel,
+    themeMode:           ThemeMode,
+    onThemeModeChanged:  (ThemeMode) -> Unit,
     onEditProfile:       () -> Unit,
-    onLanguageChanged:   ((AppLanguage) -> Unit)? = null,
-    onDefaultTabChanged: ((String) -> Unit)? = null
+    onDefaultTabChanged: (String) -> Unit,
+    onLanguageChanged:   ((AppLanguage) -> Unit)? = null
 ) {
-    val profileStore   = koinInject<IUserProfileRepository>()
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
     val profile        by syncViewModel.profile.collectAsStateWithLifecycle()
@@ -82,8 +79,6 @@ fun SettingsSectionContent(
 
     val compactHeight  = rememberIsCompactHeight()
 
-    var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
-    val themeMode by profileStore.themeModeFlow.collectAsStateWithLifecycle()
 
     val dependentDialogs = rememberDependentDialogState()
     DependentDialogsOf(syncViewModel, dependentDialogs, lang)
@@ -107,13 +102,9 @@ fun SettingsSectionContent(
         ) {
             SettingsAccountSection(profile, isFirebase, lang, onEditProfile)
 
-            DefaultViewPicker(currentDefaultTab, lang) { tabKey ->
-                currentDefaultTab = tabKey
-                profileStore.setDefaultTab(tabKey)
-                onDefaultTabChanged?.invoke(tabKey)
-            }
+            DefaultViewPicker(profile.resolvedDefaultTab, lang, onDefaultTabChanged)
 
-            ThemePicker(themeMode, lang) { mode -> profileStore.setThemeMode(mode) }
+            ThemePicker(themeMode, lang, onThemeModeChanged)
 
             LanguagePicker(lang, onLanguageChanged)
 

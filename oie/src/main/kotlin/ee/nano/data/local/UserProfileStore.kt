@@ -28,6 +28,9 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
     private val _profileFlow = MutableStateFlow(get())
     override val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
 
+    private val _languageFlow = MutableStateFlow(getLanguage())
+    override val languageFlow: StateFlow<AppLanguage> = _languageFlow.asStateFlow()
+
     override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
         avatar           = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
@@ -45,13 +48,14 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         synchronized(lock) {
             block()
             _profileFlow.value = get()
+            _languageFlow.value = getLanguage()
         }
     }
 
     override fun getLanguage(): AppLanguage =
         if (prefs.getString(KEY_LANGUAGE, "et") == "en") AppLanguage.EN else AppLanguage.ET
 
-    override fun setLanguage(lang: AppLanguage) {
+    override fun setLanguage(lang: AppLanguage) = write {
         prefs.edit().putString(KEY_LANGUAGE, if (lang == AppLanguage.EN) "en" else "et").apply()
     }
 

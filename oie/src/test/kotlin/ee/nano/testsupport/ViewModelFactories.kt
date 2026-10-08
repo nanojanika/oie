@@ -46,6 +46,7 @@ import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
@@ -115,6 +116,8 @@ internal fun <R> remoteCleanupFlusher(
     PendingRemoteCleanupFlusher(
         scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync, clock,
     )
+
+internal fun appViewModel(profiles: IUserProfileRepository = FakeUserProfileRepository()) = AppViewModel(profiles)
 
 internal fun effectivenessTimelineViewModel(
     getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
