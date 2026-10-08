@@ -92,6 +92,7 @@ fun MedicationTakenLogManagementOverlay(
     onEntryDelete:                  (MedicationEntry) -> Unit,
     onDismiss:                      () -> Unit,
     onDeleteAllLogsInRange: (Long, String, String) -> Unit,
+    modifier:                       Modifier = Modifier,
     onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>
 ) {
     val lang = LocalAppLanguage.current
@@ -266,7 +267,7 @@ fun MedicationTakenLogManagementOverlay(
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         color    = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

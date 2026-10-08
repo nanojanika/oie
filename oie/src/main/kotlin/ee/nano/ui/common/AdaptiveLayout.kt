@@ -74,6 +74,7 @@ fun rememberWindowHeight(): Dp = appWindow().size.height
 fun AdaptiveTopBar(
     title: String,
     compactHeight: Boolean,
+    modifier: Modifier = Modifier,
     onLanguageChanged: ((AppLanguage) -> Unit)? = null,
     centerContent: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
@@ -87,7 +88,7 @@ fun AdaptiveTopBar(
     }
     if (compactHeight) {
         Row(
-            modifier              = Modifier
+            modifier              = modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets)
@@ -109,6 +110,7 @@ fun AdaptiveTopBar(
         }
     } else {
         TopAppBar(
+            modifier = modifier,
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -62,9 +62,10 @@ fun OhuseireOieLevelBadge(
 }
 
 @Composable
-fun SeverityBadge(severity: OieSeverity) {
+fun SeverityBadge(severity: OieSeverity, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -88,9 +89,9 @@ fun SeverityBadge(severity: OieSeverity) {
 }
 
 @Composable
-fun SeverityBar(severity: OieSeverity) {
+fun SeverityBar(severity: OieSeverity, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(6.dp)
             .clip(RoundedCornerShape(3.dp))

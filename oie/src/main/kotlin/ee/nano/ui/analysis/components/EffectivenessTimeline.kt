@@ -31,9 +31,9 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun EffectivenessTimeline(
     uiState: EffectivenessTimelineUiState,
+    modifier: Modifier = Modifier,
     selectedEvidence: SelectedComparisonEvidence? = null,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
     onDayClick: (DailyEffectiveness) -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current

@@ -43,6 +43,7 @@ fun MedicationListSection(
     onEdit:          (MedicationEntry) -> Unit,
     onDelete:        (MedicationEntry) -> Unit,
     onAdd:           () -> Unit,
+    modifier:        Modifier                = Modifier,
     takenToday:      Set<Long>               = emptySet(),
     onMarkTaken:     ((Long) -> Unit)?       = null,
     onUnmarkTaken:   ((Long) -> Unit)?       = null,
@@ -99,7 +100,7 @@ fun MedicationListSection(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -274,9 +275,9 @@ fun MedicationListSection(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MedicationCalendarLegend() {
+fun MedicationCalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth().testTag(MEDICATION_LEGEND_TAG),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),

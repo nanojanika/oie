@@ -62,6 +62,7 @@ internal fun MedicationCatalogSection(
     onAdd: (MedicationRecord) -> Unit,
     onUpdate: (MedicationRecord) -> Unit,
     onDelete: (MedicationRecord) -> Unit,
+    modifier: Modifier = Modifier,
     readOnly: Boolean = false
 ) {
     val lang        = LocalAppLanguage.current
@@ -78,7 +79,7 @@ internal fun MedicationCatalogSection(
     }
 
     Column(
-        modifier            = Modifier.fillMaxWidth(),
+        modifier            = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         HorizontalDivider()
@@ -180,6 +181,7 @@ internal fun SymptomCatalogSection(
     onAdd: (String, String) -> Unit,
     onUpdate: (SymptomRecord) -> Unit,
     onDelete: (SymptomRecord) -> Unit,
+    modifier: Modifier = Modifier,
     readOnly: Boolean = false
 ) {
     val lang     = LocalAppLanguage.current
@@ -201,7 +203,7 @@ internal fun SymptomCatalogSection(
     }
 
     Column(
-        modifier            = Modifier.fillMaxWidth(),
+        modifier            = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         HorizontalDivider()
@@ -297,6 +299,7 @@ internal fun MedicationCatalogItem(
     record:   MedicationRecord,
     onEdit:   () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
     readOnly: Boolean = false
 ) {
     val lang  = LocalAppLanguage.current
@@ -304,7 +307,7 @@ internal fun MedicationCatalogItem(
     val displayName = AppStrings.translateMedicationName(record.name, lang, record.isCustom)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         ),
@@ -380,13 +383,14 @@ internal fun SymptomCatalogItem(
     record:   SymptomRecord,
     onEdit:   () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
     readOnly: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val symptomName = AppStrings.translateSymptomName(record.nameEt, lang)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         ),

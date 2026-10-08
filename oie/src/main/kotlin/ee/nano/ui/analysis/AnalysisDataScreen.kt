@@ -112,6 +112,7 @@ import ee.nano.ui.theme.Spacing
 fun AnalysisDataContent(
     state: AnalysisScreenState,
     onEvent: (AnalysisEvent) -> Unit,
+    modifier: Modifier = Modifier,
     forcedViewMode: AnalysisViewMode? = null
 ) {
     val uiState = state.data
@@ -120,7 +121,7 @@ fun AnalysisDataContent(
     val largeWindow = rememberIsLargeWindow()
     LaunchedEffect(largeWindow) { onEvent(AnalysisEvent.WindowSized(largeWindow)) }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
 
         AnimatedVisibility(
@@ -408,7 +409,7 @@ private fun IndicatorSelector(
                     }
 
                     HorizontalDivider()
-                    CheckboxMenuItem(AppStrings.get("analysis.sum_total", lang), showSum, onToggleSum)
+                    CheckboxMenuItem(AppStrings.get("analysis.sum_total", lang), showSum, onClick = onToggleSum)
                 }
             }
         }

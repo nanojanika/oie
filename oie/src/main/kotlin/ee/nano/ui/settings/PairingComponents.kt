@@ -47,11 +47,12 @@ import ee.nano.ui.theme.Spacing
 fun RoleChangeRequestCard(
     request: RoleChangeRequest,
     onApprove: () -> Unit,
+    modifier: Modifier = Modifier,
     onDeny: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+        modifier = modifier.fillMaxWidth().padding(vertical = Spacing.xs),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
         )
@@ -86,11 +87,12 @@ fun RoleChangeRequestCard(
 fun AccountDeletionRequestCard(
     request: AccountDeletionRequest,
     onApprove: () -> Unit,
+    modifier: Modifier = Modifier,
     onDeny: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+        modifier = modifier.fillMaxWidth().padding(vertical = Spacing.xs),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
         )
@@ -129,11 +131,12 @@ fun PairingCodeCard(
     code:      String,
     status:    PairingStatus,
     onCopy:    () -> Unit,
+    modifier:  Modifier = Modifier,
     onRefresh: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = when (status) {

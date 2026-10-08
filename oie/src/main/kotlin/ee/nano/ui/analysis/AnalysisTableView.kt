@@ -42,6 +42,7 @@ fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
     monitoredSymptomIds: Set<Long>,
     allSymptoms: List<SymptomRecord>,
+    modifier: Modifier = Modifier,
     largeWindow: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
@@ -75,7 +76,7 @@ fun AnalysisDataTable(
     val headerBg  = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
     val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
@@ -381,6 +382,7 @@ fun AnalysisDataTable(
 @Composable
 fun StickyCell(
     text:     String,
+    modifier: Modifier                           = Modifier,
     subText:  String?                            = null,
     width:    Dp,
     isHeader: Boolean                            = false,
@@ -395,7 +397,7 @@ fun StickyCell(
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = padding, vertical = padding / 2)
             .width(width),
         horizontalAlignment = Alignment.CenterHorizontally

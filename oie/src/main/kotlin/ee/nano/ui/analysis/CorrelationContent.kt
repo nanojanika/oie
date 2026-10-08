@@ -71,6 +71,7 @@ import ee.nano.ui.theme.Spacing
 fun CorrelationContent(
     correlation: CorrelationUiState,
     timeline: TimelineScreenState,
+    modifier: Modifier = Modifier,
     onEvent: (AnalysisEvent) -> Unit
 ) {
     val timelineState = timeline.timeline
@@ -80,7 +81,7 @@ fun CorrelationContent(
     val onSelectEvidence = { indicator: OieIndicator, cohort: MedicationCohort -> onEvent(AnalysisEvent.EvidenceSelected(indicator, cohort)) }
     val onClearEvidence = { onEvent(AnalysisEvent.EvidenceCleared) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         when (correlation) {
             is CorrelationUiState.Loading -> {
                 CircularProgressIndicator(
@@ -158,6 +159,7 @@ internal fun CorrelationResultCard(
     selectedEvidence: SelectedComparisonEvidence?,
     onTimelineRetry: () -> Unit,
     onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    modifier: Modifier = Modifier,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
     onClearEvidence: () -> Unit = {},
     unavailableStations: Set<OieStation> = emptySet(),
@@ -165,7 +167,7 @@ internal fun CorrelationResultCard(
 ) {
     val lang = LocalAppLanguage.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -300,6 +302,7 @@ internal fun CorrelationEmptyContent(
     onOpenDiary: () -> Unit,
     onTimelineRetry: () -> Unit,
     onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    modifier: Modifier = Modifier,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
     onClearEvidence: () -> Unit = {}
 ) {
@@ -311,13 +314,14 @@ internal fun CorrelationEmptyContent(
     if (hasRecordedEvidence == false) {
         CorrelationAnonymousContent(
             hasAnyDataOverall = hasAnyDataOverall,
-            onOpenDiary = onOpenDiary
+            onOpenDiary = onOpenDiary,
+            modifier = modifier
         )
         return
     }
 
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .testTag("correlation-empty-timeline-list"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
@@ -498,10 +502,10 @@ private fun DominantTriggerChips(caption: String?, names: List<String>, dayCount
 }
 
 @Composable
-internal fun DominantTriggerHeader(result: CorrelationResult) {
+internal fun DominantTriggerHeader(result: CorrelationResult, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

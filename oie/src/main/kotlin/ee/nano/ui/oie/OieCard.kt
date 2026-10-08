@@ -58,18 +58,18 @@ import ee.nano.ui.theme.measurementValue
 import ee.nano.ui.theme.Spacing
 
 @Composable
-fun TrendArrow(trend: OieTrend) {
+fun TrendArrow(trend: OieTrend, modifier: Modifier = Modifier) {
     val (symbol, color) = when (trend) {
         OieTrend.UP     -> "↑" to SeverityHigh
         OieTrend.DOWN   -> "↓" to SeverityLow
         OieTrend.STABLE -> "→" to SeverityNone
     }
-    Text(symbol, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
+    Text(symbol, modifier = modifier, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
 }
 
 @Composable
-internal fun StatLabel(label: String, value: String) {
-    Column {
+internal fun StatLabel(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
         Text(value, style = MaterialTheme.typography.bodySmall,
@@ -92,6 +92,7 @@ fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
 @Composable
 fun OieCard(
     measurement:       OieMeasurement,
+    modifier:          Modifier = Modifier,
     stats:             OieStats? = null,
     markedDates:       Set<String>  = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
@@ -106,7 +107,7 @@ fun OieCard(
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
 
     Card(
-        modifier  = Modifier.fillMaxWidth(),
+        modifier  = modifier.fillMaxWidth(),
         shape     = MaterialTheme.shapes.large,
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)

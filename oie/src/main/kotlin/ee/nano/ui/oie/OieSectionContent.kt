@@ -109,12 +109,13 @@ fun OieRoute(
 @Composable
 fun OieScreen(
     state: OieScreenState,
+    modifier: Modifier = Modifier,
     onEvent: (OieEvent) -> Unit
 ) {
     val compactHeight = rememberIsCompactHeight()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Column(modifier = Modifier
+    Column(modifier = modifier
         .fillMaxSize()
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
@@ -296,6 +297,7 @@ private fun OieContent(state: OieScreenState, onEvent: (OieEvent) -> Unit) {
 fun CurrentTab(
     state:             OieUiState.Success,
     selectedPreset:    DateRangePreset,
+    modifier:          Modifier      = Modifier,
     markedDates:       Set<String>   = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     monitoredSymptomIds: Set<Long> = emptySet(),
@@ -309,7 +311,7 @@ fun CurrentTab(
     dateRange:         DateRange? = null
 ) {
     LazyColumn(
-        modifier            = Modifier.fillMaxSize(),
+        modifier            = modifier.fillMaxSize(),
         contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {

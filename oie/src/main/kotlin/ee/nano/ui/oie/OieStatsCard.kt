@@ -28,6 +28,7 @@ import ee.nano.ui.theme.Spacing
 fun PeriodStatsCard(
     stats: Map<Int, OieStats>,
     preset: DateRangePreset,
+    modifier: Modifier = Modifier,
     useCustomRange: Boolean = false,
     customStart: String? = null,
     customEnd: String? = null
@@ -49,7 +50,7 @@ fun PeriodStatsCard(
     val risingCount = stats.values.count { it.trend == OieTrend.UP }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer

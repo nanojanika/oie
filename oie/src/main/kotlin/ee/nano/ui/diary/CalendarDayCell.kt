@@ -112,12 +112,13 @@ fun DayCell(
 }
 
 @Composable
-fun CalendarIconRow(icons: List<String>) {
+fun CalendarIconRow(icons: List<String>, modifier: Modifier = Modifier) {
     val distinct = icons.distinct()
     val visible  = distinct.take(2)
     val overflow = distinct.size - visible.size
 
     Row(
+        modifier              = modifier,
         horizontalArrangement = Arrangement.Center,
         verticalAlignment     = Alignment.CenterVertically
     ) {
@@ -140,9 +141,9 @@ fun CalendarIconRow(icons: List<String>) {
 }
 
 @Composable
-fun DotIndicator(color: Color) {
+fun DotIndicator(color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(SymptomCalendarDefaults.OIE_DOT_SIZE)
             .clip(CircleShape)
             .background(color)

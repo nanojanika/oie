@@ -25,6 +25,7 @@ import ee.nano.util.LocalAppLanguage
 @Composable
 fun CalendarGrid(
     state:            CalendarUiState.Ready,
+    modifier:         Modifier                   = Modifier,
     showOwnData:      Boolean                    = true,
     extraDiaryDates:  Set<String>               = emptySet(),
     extraSymptomIcons: Map<String, List<String>> = emptyMap(),
@@ -35,7 +36,7 @@ fun CalendarGrid(
     onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
 
         MonthNavigationHeader(
             year             = state.year,
@@ -81,9 +82,9 @@ fun CalendarGrid(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CalendarLegend() {
+fun CalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -153,8 +154,9 @@ fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun EmojiLegendItem(symbol: String, label: String) {
+fun EmojiLegendItem(symbol: String, label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {

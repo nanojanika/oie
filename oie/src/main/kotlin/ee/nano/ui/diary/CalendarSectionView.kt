@@ -62,13 +62,14 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun CalendarSectionView(
     state: CalendarSectionState,
-    actions: CalendarSectionActions
+    actions: CalendarSectionActions,
+    modifier: Modifier = Modifier
 ) {
     val compactHeight = rememberIsCompactHeight()
     val lang = LocalAppLanguage.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+    Column(modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
         AdaptiveTopBar(
             title = AppStrings.get("calendar.title", lang),

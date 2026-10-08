@@ -87,6 +87,7 @@ fun SymptomPicker(
     onAddCustom:      (nameEt: String, icon: String) -> Unit,
     onEditCustom:     (SymptomRecord) -> Unit,
     onDeleteCustom:   (SymptomRecord) -> Unit,
+    modifier:         Modifier = Modifier,
     enabled:          Boolean = true
 ) {
     val lang = LocalAppLanguage.current
@@ -104,7 +105,7 @@ fun SymptomPicker(
             ?: SYMPTOM_EMOJIS[allSymptoms.count { it.isCustom } % SYMPTOM_EMOJIS.size]
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text       = AppStrings.get("symptom.title", lang),

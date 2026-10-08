@@ -39,6 +39,7 @@ fun ChildFilterBar(
     showOwnData: Boolean,
     profile: UserProfile,
     onSelectPerson: (String?) -> Unit,
+    modifier: Modifier = Modifier,
     showOwnChip: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
@@ -46,7 +47,7 @@ fun ChildFilterBar(
     if (linkedChildren.isEmpty() && dependents.isEmpty() && !showOwnChip) return
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Spacing.lg, vertical = Spacing.xs),

@@ -32,6 +32,7 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun MedicationCalendarGrid(
     state:                   CalendarUiState.Ready,
+    modifier:                Modifier                   = Modifier,
     extraMedicationEntries:  List<MedicationEntry>      = emptyList(),
     extraMedicationRecords:  Map<Long, MedicationRecord> = emptyMap(),
     onPrev:          () -> Unit,
@@ -40,7 +41,7 @@ fun MedicationCalendarGrid(
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
