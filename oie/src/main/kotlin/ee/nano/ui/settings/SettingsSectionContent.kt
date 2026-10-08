@@ -3,7 +3,6 @@ package ee.nano.ui.settings
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.ThemeMode
-import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.diary.SectionLabel
@@ -49,6 +48,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,27 +62,59 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSectionContent(
-    syncViewModel:       SyncViewModel,
+fun SettingsRoute(
+    viewModel:           SettingsViewModel,
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
     onEditProfile:       () -> Unit,
     onDefaultTabChanged: (String) -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null
 ) {
+    val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
+    LifecycleStartEffect(viewModel) {
+        viewModel.refreshUiState()
+        onStopOrDispose { }
+    }
+
+    SettingsScreen(
+        state = uiState.copy(themeMode = themeMode),
+        linkCalls = viewModel.childLinkCalls,
+        hasLanguagePicker = onLanguageChanged != null
+    ) { event ->
+        when (event) {
+            SettingsEvent.EditProfile -> onEditProfile()
+            is SettingsEvent.DefaultTabChanged -> onDefaultTabChanged(event.tab)
+            is SettingsEvent.ThemeModeChanged -> onThemeModeChanged(event.mode)
+            is SettingsEvent.LanguageChanged -> onLanguageChanged?.invoke(event.language)
+            else -> viewModel.onEvent(event)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    state:             SettingsScreenState,
+    linkCalls:         ChildLinkCalls,
+    hasLanguagePicker: Boolean = true,
+    onEvent:           (SettingsEvent) -> Unit
+) {
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
-    val profile        by syncViewModel.profile.collectAsStateWithLifecycle()
-    val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsStateWithLifecycle()
-    val lastError      by syncViewModel.lastError.collectAsStateWithLifecycle()
-
+    val profile        = state.profile
+    val isFirebase     = state.isFirebaseAvailable
     val compactHeight  = rememberIsCompactHeight()
-
+    val onLanguageChanged: ((AppLanguage) -> Unit)? =
+        if (hasLanguagePicker) { language -> onEvent(SettingsEvent.LanguageChanged(language)) } else null
 
     val dependentDialogs = rememberDependentDialogState()
-    DependentDialogsOf(syncViewModel, dependentDialogs, lang)
+    SettingsDependentDialogs(
+        dependentDialogs, state.dependents, state.deletingDependentIds, lang,
+        onCreateDependent = { nickname, avatar -> onEvent(SettingsEvent.CreateDependent(nickname, avatar)) },
+        onUpdateDependent = { id, nickname, avatar -> onEvent(SettingsEvent.UpdateDependent(id, nickname, avatar)) },
+        onDeleteDependent = { onEvent(SettingsEvent.DeleteDependent(it)) }
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -100,21 +133,17 @@ fun SettingsSectionContent(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SettingsAccountSection(profile, isFirebase, lang, onEditProfile)
+            SettingsAccountSection(profile, isFirebase, lang) { onEvent(SettingsEvent.EditProfile) }
 
-            DefaultViewPicker(profile.resolvedDefaultTab, lang, onDefaultTabChanged)
+            DefaultViewPicker(profile.resolvedDefaultTab, lang) { onEvent(SettingsEvent.DefaultTabChanged(it)) }
 
-            ThemePicker(themeMode, lang, onThemeModeChanged)
+            ThemePicker(state.themeMode, lang) { onEvent(SettingsEvent.ThemeModeChanged(it)) }
 
             LanguagePicker(lang, onLanguageChanged)
 
-            if (profile.isParent) RelationRequestsOf(syncViewModel, lang)
+            SettingsPeopleSections(state, linkCalls, dependentDialogs, lang, onEvent)
 
-            PairingSectionOf(syncViewModel, profile, isFirebase, lastError, lang)
-
-            if (profile.isParent) DependentsSectionOf(syncViewModel, dependentDialogs, isFirebase, lang)
-
-            SettingsErrorCard(lastError, lang, onDismiss = { syncViewModel.clearLastError() })
+            SettingsErrorCard(state.lastError, lang, onDismiss = { onEvent(SettingsEvent.ClearLastError) })
 
             SettingsSourcesSection(lang, onOpen = { uriHandler.openUri(it) })
 
@@ -125,54 +154,41 @@ fun SettingsSectionContent(
 }
 
 @Composable
-private fun RelationRequestsOf(syncViewModel: SyncViewModel, lang: AppLanguage) {
-    val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsStateWithLifecycle()
-    val accountDeletionRequests by syncViewModel.accountDeletionRequests.collectAsStateWithLifecycle()
-    SettingsRelationRequests(
-        roleChangeRequests, accountDeletionRequests, lang,
-        onApproveRoleChange = { syncViewModel.approveRoleChange(it) },
-        onDenyRoleChange = { syncViewModel.denyRoleChange(it) },
-        onApproveAccountDeletion = { syncViewModel.approveAccountDeletion(it) },
-        onDenyAccountDeletion = { syncViewModel.denyAccountDeletion(it) }
-    )
-}
+private fun SettingsPeopleSections(
+    state: SettingsScreenState,
+    linkCalls: ChildLinkCalls,
+    dependentDialogs: DependentDialogState,
+    lang: AppLanguage,
+    onEvent: (SettingsEvent) -> Unit
+) {
+    val context = LocalContext.current
+    val profile = state.profile
+    val isFirebase = state.isFirebaseAvailable
+    if (profile.isParent) {
+        SettingsRelationRequests(
+            state.roleChangeRequests, state.accountDeletionRequests, lang,
+            onApproveRoleChange = { onEvent(SettingsEvent.ApproveRoleChange(it)) },
+            onDenyRoleChange = { onEvent(SettingsEvent.DenyRoleChange(it)) },
+            onApproveAccountDeletion = { onEvent(SettingsEvent.ApproveAccountDeletion(it)) },
+            onDenyAccountDeletion = { onEvent(SettingsEvent.DenyAccountDeletion(it)) }
+        )
+    }
 
-@Composable
-private fun PairingSectionOf(syncViewModel: SyncViewModel, profile: UserProfile, isFirebase: Boolean, lastError: String?, lang: AppLanguage) {
-    val context        = LocalContext.current
-    val pairingCode    by syncViewModel.pairingCode.collectAsStateWithLifecycle()
-    val pairingStatus by syncViewModel.pairingStatus.collectAsStateWithLifecycle()
-    val linkedChildren    by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
-    val linkedParentsList by syncViewModel.linkedParentsList.collectAsStateWithLifecycle()
     SettingsPairingSection(
-        profile, pairingCode, pairingStatus, linkedParentsList, linkedChildren, isFirebase, lastError, lang,
-        onGenerateCode = { syncViewModel.generatePairingCode() },
+        profile, state.pairingCode, state.pairingStatus, state.linkedParents, state.linkedChildren,
+        isFirebase, state.lastError, lang,
+        onGenerateCode = { onEvent(SettingsEvent.GeneratePairingCode) },
         onCopyCode = { copyToClipboard(context, it) },
-        previewChildLink = { syncViewModel.previewChildLinkByCode(it) },
-        linkChildAndWait = { code, allowExistingUpdate -> syncViewModel.linkChildByCodeAndWait(code, allowExistingUpdate) },
-        onClearError = { syncViewModel.clearLastError() },
-        hasChildData = { syncViewModel.hasChildData(it) },
-        onUnlinkChild = { syncViewModel.unlinkChild(it) }
+        previewChildLink = linkCalls.preview,
+        linkChildAndWait = linkCalls.linkAndWait,
+        onClearError = { onEvent(SettingsEvent.ClearLastError) },
+        hasChildData = { it in state.childrenWithData },
+        onUnlinkChild = { onEvent(SettingsEvent.UnlinkChild(it)) }
     )
-}
 
-@Composable
-private fun DependentDialogsOf(syncViewModel: SyncViewModel, state: DependentDialogState, lang: AppLanguage) {
-    val dependents        by syncViewModel.dependents.collectAsStateWithLifecycle()
-    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsStateWithLifecycle()
-    SettingsDependentDialogs(
-        state, dependents, deletingDependentIds, lang,
-        onCreateDependent = { nickname, avatar -> syncViewModel.createDependent(nickname, avatar) },
-        onUpdateDependent = { id, nickname, avatar -> syncViewModel.updateDependent(id, nickname, avatar) },
-        onDeleteDependent = { syncViewModel.deleteDependent(it) }
-    )
-}
-
-@Composable
-private fun DependentsSectionOf(syncViewModel: SyncViewModel, state: DependentDialogState, isFirebase: Boolean, lang: AppLanguage) {
-    val dependents        by syncViewModel.dependents.collectAsStateWithLifecycle()
-    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsStateWithLifecycle()
-    SettingsDependentsSection(state, dependents, deletingDependentIds, isFirebase, lang)
+    if (profile.isParent) {
+        SettingsDependentsSection(dependentDialogs, state.dependents, state.deletingDependentIds, isFirebase, lang)
+    }
 }
 
 @Composable

@@ -63,6 +63,29 @@ class SyncViewModelSavedStateTest {
     }
 
     @Test
+    fun `the filters follow a person another writer sets in the shared context`() {
+        val handle = SavedStateHandle()
+        val (context, vm) = viewModel(handle)
+        vm.setActivePerson(PersonTarget.ManagedDependent("dep"))
+        dispatcher.scheduler.runCurrent()
+
+        context.leaveIfActive(PersonTarget.ManagedDependent("dep"))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(emptySet<String>(), vm.selectedDependentIds.value)
+        assertEquals(true, vm.showOwnData.value)
+        assertEquals("process death restores Self, not the deleted person", "self", handle.get<String>(KEY_ACTIVE_PERSON))
+
+        context.transformContext { it.copy(activePerson = PersonTarget.LinkedChild("kid")) }
+        dispatcher.scheduler.runCurrent()
+        assertEquals(setOf("kid"), vm.selectedChildUids.value)
+        assertEquals(false, vm.showOwnData.value)
+
+        context.leaveIfActive(PersonTarget.ManagedDependent("dep"))
+        dispatcher.scheduler.runCurrent()
+        assertEquals("another person than the one left stays", PersonTarget.LinkedChild("kid"), context.selectedContext.value.activePerson)
+    }
+
+    @Test
     fun `a managed dependent is restored too`() {
         val (context, restored) = viewModel(SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "dependent:dep-1")))
 

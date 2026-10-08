@@ -145,12 +145,11 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `the 37 pass-through flows are the roles' own state flows`() {
+    fun `the 32 pass-through flows are the roles' own state flows`() {
         val roles = FakeSyncRoles()
         val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, contextRepo = contextRepository, sync = roles)
 
         val pairs = listOf(
-            "isFirebaseAvailable" to (viewModel.isFirebaseAvailable to roles.isAvailable),
             "currentUid" to (viewModel.currentUid to roles.currentUid),
             "linkedChildren" to (viewModel.linkedChildren to roles.linkedChildren),
             "linkedChildrenLoaded" to (viewModel.linkedChildrenLoaded to roles.linkedChildrenLoaded),
@@ -165,11 +164,9 @@ class SyncViewModelTest {
             "dependentSymptomMarks" to (viewModel.dependentSymptomMarks to roles.dependentSymptomMarks),
             "dependentQuickMarks" to (viewModel.dependentQuickMarks to roles.dependentQuickMarks),
             "dependentDiaryDetails" to (viewModel.dependentDiaryDetails to roles.dependentDiaryDetails),
-            "lastError" to (viewModel.lastError to roles.lastError),
             "writeRejected" to (viewModel.writeRejected to roles.writeRejected),
             "hasLinkedParents" to (viewModel.hasLinkedParents to roles.hasLinkedParents),
             "linkedParentsLoaded" to (viewModel.linkedParentsLoaded to roles.linkedParentsLoaded),
-            "linkedParentsList" to (viewModel.linkedParentsList to roles.linkedParentsList),
             "remoteOwnSymptomMarks" to (viewModel.remoteOwnSymptomMarks to roles.remoteOwnSymptomMarks),
             "remoteOwnMedicationEntries" to (viewModel.remoteOwnMedicationEntries to roles.remoteOwnMedicationEntries),
             "remoteOwnMedicationRecords" to (viewModel.remoteOwnMedicationRecords to roles.remoteOwnMedicationRecords),
@@ -180,8 +177,6 @@ class SyncViewModelTest {
             "childrenMedicationEntries" to (viewModel.childrenMedicationEntries to roles.childrenMedicationEntries),
             "childrenMedicationRecords" to (viewModel.childrenMedicationRecords to roles.childrenMedicationRecords),
             "childrenMedicationTakenLogs" to (viewModel.childrenMedicationTakenLogs to roles.childrenMedicationTakenLogs),
-            "roleChangeRequests" to (viewModel.roleChangeRequests to roles.roleChangeRequests),
-            "accountDeletionRequests" to (viewModel.accountDeletionRequests to roles.accountDeletionRequests),
             "systemMessages" to (viewModel.systemMessages to roles.systemMessages),
             "roleChangePending" to (viewModel.roleChangePending to roles.roleChangePending),
             "dependentMedicationEntries" to (viewModel.dependentMedicationEntries to roles.dependentMedicationEntries),
@@ -189,7 +184,7 @@ class SyncViewModelTest {
             "dependentMedicationTakenLogs" to (viewModel.dependentMedicationTakenLogs to roles.dependentMedicationTakenLogs),
         )
 
-        assertEquals(37, pairs.size)
+        assertEquals(32, pairs.size)
         pairs.forEach { (name, flows) -> assertSame(name, flows.second, flows.first) }
     }
 
@@ -355,6 +350,9 @@ class SyncViewModelTest {
         val context = MutableStateFlow(original)
         every { contextRepository.selectedContext } returns context
         every { contextRepository.updateContext(any()) } answers { context.value = firstArg() }
+        every { contextRepository.transformContext(any()) } answers {
+            context.value = firstArg<(SelectedAppContext) -> SelectedAppContext>()(context.value)
+        }
         val remote = CompletableDeferred<Boolean>()
         sync.deleteAccountAnswer = { remote.await() }
         sync.linkedParentsSettled.value = true
@@ -363,7 +361,7 @@ class SyncViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.toggleChildSelection("kid")
         viewModel.toggleDependentSelection("dependent")
-        viewModel.toggleOwnData()
+        dispatcher.scheduler.advanceUntilIdle()
         viewModel.setSharedDateRange("2026-08-01", "2026-08-31")
         viewModel.toggleMonitoredSymptom(5L)
         val before = listOf(
@@ -448,62 +446,6 @@ class SyncViewModelTest {
 
         assertEquals(listOf(false, true), results)
         assertCalled("deleteAccount")
-    }
-
-    @Test
-    fun `a second dependent deletion while one runs is skipped and the row is marked pending`() {
-        val remote = CompletableDeferred<Boolean>()
-        sync.deleteDependentAnswer = { _, _ -> remote.await() }
-        val viewModel = createViewModel()
-
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-        assertEquals(setOf("dependent"), viewModel.deletingDependentIds.value)
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-        remote.complete(true)
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertCalled("deleteDependent", "parent", "dependent")
-        assertTrue(viewModel.deletingDependentIds.value.isEmpty())
-    }
-
-    @Test
-    fun `a failed dependent deletion can be retried`() {
-        sync.deleteDependentResult = false
-        val viewModel = createViewModel()
-
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-        assertTrue(viewModel.deletingDependentIds.value.isEmpty())
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(List(2) { listOf("parent", "dependent") }, calls("deleteDependent"))
-    }
-
-    @Test
-    fun `a failed dependent deletion keeps the dependent selected`() {
-        sync.deleteDependentResult = false
-        val viewModel = createViewModel()
-        viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
-
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(setOf("dependent"), viewModel.selectedDependentIds.value)
-    }
-
-    @Test
-    fun `a successful dependent deletion clears the selection`() {
-        sync.deleteDependentResult = true
-        val viewModel = createViewModel()
-        viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
-
-        viewModel.deleteDependent("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertTrue(viewModel.selectedDependentIds.value.isEmpty())
     }
 
     private fun stubCleanupQueue(pending: List<PendingRemoteCleanup>) {

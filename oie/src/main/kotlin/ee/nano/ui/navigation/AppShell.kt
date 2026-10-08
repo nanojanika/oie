@@ -53,7 +53,8 @@ import ee.nano.ui.forecast.ForecastRoute
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieSectionContent
 import ee.nano.ui.oie.OieViewModel
-import ee.nano.ui.settings.SettingsSectionContent
+import ee.nano.ui.settings.SettingsRoute
+import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.ui.settings.SetupScreen
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
@@ -281,15 +282,13 @@ private fun SectionContent(
             onLanguageChanged = onLanguageChanged,
             onOpenDiary = onOpenDiary
         )
-        NavSection.SETTINGS        -> {
-            SettingsSectionContent(
-                syncViewModel       = syncVm,
-                themeMode           = themeMode,
-                onThemeModeChanged  = onThemeModeChanged,
-                onEditProfile       = onEditProfile,
-                onLanguageChanged   = onLanguageChanged,
-                onDefaultTabChanged = onDefaultTabChanged
-            )
-        }
+        NavSection.SETTINGS        -> SettingsRoute(
+            viewModel           = koinViewModel<SettingsViewModel>(),
+            themeMode           = themeMode,
+            onThemeModeChanged  = onThemeModeChanged,
+            onEditProfile       = onEditProfile,
+            onLanguageChanged   = onLanguageChanged,
+            onDefaultTabChanged = onDefaultTabChanged
+        )
     }
 }

@@ -4,7 +4,7 @@ import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
-import ee.nano.sync.SyncViewModel
+import ee.nano.sync.PairingStatus
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -150,7 +150,7 @@ internal class ChildLinkDialogState {
 internal fun SettingsPairingSection(
     profile: UserProfile,
     pairingCode: String?,
-    pairingStatus: SyncViewModel.PairingStatus,
+    pairingStatus: PairingStatus,
     linkedParents: List<LinkedParent>,
     linkedChildren: List<LinkedChild>,
     isFirebase: Boolean,
@@ -370,7 +370,7 @@ private fun AnonymousShareInfo(lang: AppLanguage) {
 private fun ShareCode(
     profile: UserProfile,
     pairingCode: String?,
-    pairingStatus: SyncViewModel.PairingStatus,
+    pairingStatus: PairingStatus,
     isFirebase: Boolean,
     lang: AppLanguage,
     onGenerateCode: () -> Unit,

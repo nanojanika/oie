@@ -19,7 +19,7 @@ class SurfaceInventorySourceTest {
             Triple("screen analysis patterns", "src/main/kotlin/ee/nano/ui/analysis/CorrelationContent.kt", "fun CorrelationContent("),
             Triple("screen analysis table", "src/main/kotlin/ee/nano/ui/analysis/AnalysisTableView.kt", "fun AnalysisDataTable("),
             Triple("screen analysis trends", "src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt", "fun AnalysisDataContent("),
-            Triple("screen settings", "src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt", "fun SettingsSectionContent("),
+            Triple("screen settings", "src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt", "fun SettingsRoute("),
             Triple("overlay medication log", "src/main/kotlin/ee/nano/ui/diary/MedicationTakenLogManagementOverlay.kt", "fun MedicationTakenLogManagementOverlay("),
             Triple("sheet diary entry", "src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt", "fun DiaryEntrySheet("),
             Triple("sheet medication day", "src/main/kotlin/ee/nano/ui/diary/MedicationDayBottomSheet.kt", "fun MedicationDayBottomSheet("),

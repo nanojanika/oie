@@ -71,14 +71,18 @@ class PersonSelectionStateTest {
     }
 
     @Test
-    fun `leaving a removed person selects self only when that person is active`() {
+    fun `leaving a removed person selects self only when that person is active, and the mirrored filters follow`() {
         selection.setActivePerson(PersonTarget.ManagedDependent("dep"))
         selection.mirror(context.flow.value)
 
-        selection.leaveIfActive(PersonTarget.LinkedChild("child"))
+        context.leaveIfActive(PersonTarget.LinkedChild("child"))
         assertEquals(PersonTarget.ManagedDependent("dep"), active())
-        selection.leaveIfActive(PersonTarget.ManagedDependent("dep"))
+        context.leaveIfActive(PersonTarget.ManagedDependent("dep"))
         assertEquals(PersonTarget.Self, active())
+        assertEquals(setOf("dep"), selection.selectedDependentIds.value)
+        selection.mirror(context.flow.value)
+        assertEquals(emptySet<String>(), selection.selectedDependentIds.value)
+        assertEquals(true, selection.showOwnData.value)
     }
 
     @Test

@@ -13,7 +13,6 @@ import ee.nano.util.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 internal class PersonSelectionState(
     private val contextRepo: ISelectedContextRepository,
@@ -27,8 +26,10 @@ internal class PersonSelectionState(
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
 
     fun mirror(context: SelectedAppContext) {
-        if (_selectedContext.value != context) {
+        val previous = _selectedContext.value
+        if (previous != context) {
             _selectedContext.value = context
+            if (previous.activePerson != context.activePerson) applyFilters(context.activePerson)
         }
     }
 
@@ -123,16 +124,6 @@ internal class PersonSelectionState(
         setActivePerson(PersonTarget.LinkedChild(uid))
     }
 
-    fun deselectDependent(id: String) {
-        _selectedDependentIds.update { it - id }
-    }
-
-    fun leaveIfActive(target: PersonTarget) {
-        if (_selectedContext.value.activePerson == target) {
-            setActivePerson(PersonTarget.Self)
-        }
-    }
-
     class Snapshot(val selectedChildUids: Set<String>, val selectedDependentIds: Set<String>, val showOwnData: Boolean)
 
     fun snapshot() = Snapshot(_selectedChildUids.value, _selectedDependentIds.value, _showOwnData.value)
@@ -148,6 +139,10 @@ internal class PersonSelectionState(
         _selectedDependentIds.value = snapshot.selectedDependentIds
         _showOwnData.value = snapshot.showOwnData
     }
+}
+
+internal fun ISelectedContextRepository.leaveIfActive(target: PersonTarget) {
+    transformContext { if (it.activePerson == target) it.copy(activePerson = PersonTarget.Self) else it }
 }
 
 internal fun PersonTarget.toSavedKey(): String = when (this) {

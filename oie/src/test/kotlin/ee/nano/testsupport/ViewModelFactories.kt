@@ -53,6 +53,7 @@ import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieViewModel
+import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineDispatcher
@@ -134,6 +135,23 @@ internal fun <R> remoteCleanupFlusher(
     )
 
 internal fun appViewModel(profiles: IUserProfileRepository = FakeUserProfileRepository()) = AppViewModel(profiles)
+
+internal fun <R> settingsViewModel(
+    profiles: IUserProfileRepository = FakeUserProfileRepository(),
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profiles),
+    sync: R,
+) where R : SyncAuthState, R : LinkedChildrenData, R : LinkedParentsData, R : DependentsData, R : RelationsState,
+        R : RelationCommands, R : AccountCommands = SettingsViewModel(
+    profiles = profiles,
+    contextRepo = contextRepo,
+    syncAuth = sync,
+    linkedChildrenData = sync,
+    linkedParentsData = sync,
+    dependentsData = sync,
+    relationsState = sync,
+    relationCommands = sync,
+    accountCommands = sync,
+)
 
 internal fun effectivenessTimelineViewModel(
     getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,

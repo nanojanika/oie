@@ -45,6 +45,7 @@ import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.testsupport.AppLogRule
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -265,6 +266,7 @@ class KoinGraphTest {
             SyncViewModel::class,
             EffectivenessTimelineViewModel::class,
             AppViewModel::class,
+            SettingsViewModel::class,
         )
 
         val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(
