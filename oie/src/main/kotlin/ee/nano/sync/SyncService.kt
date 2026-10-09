@@ -126,7 +126,7 @@ class SyncService(
 
     private val reminderSyncManager = ReminderSyncManager(
         context, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
-        replanAllReminders = reminders::replanAllReminders
+        reminders = reminders
     )
 
     init {

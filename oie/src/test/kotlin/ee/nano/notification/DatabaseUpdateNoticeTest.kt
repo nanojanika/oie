@@ -13,6 +13,7 @@ import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.testsupport.receiverScheduler
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
@@ -186,7 +187,7 @@ class DatabaseUpdateNoticeTest {
 
         runBlocking {
             completeBootRescheduling(
-                reschedule = { rescheduleAfterBoot(app) },
+                reschedule = { rescheduleAfterBoot() },
                 onFailure = { failure = it },
                 finish = { finished = true }
             )
@@ -203,7 +204,7 @@ class DatabaseUpdateNoticeTest {
         downgradeDatabaseFile()
         val medications = watchedMedications()
 
-        val rescheduled = runBlocking { MedicationReminderScheduler.rescheduleAllRemindersGated(app) }
+        val rescheduled = runBlocking { receiverScheduler().rescheduleAllRemindersGated() }
 
         assertFalse(rescheduled)
         assertNotNull(notice())
@@ -214,7 +215,7 @@ class DatabaseUpdateNoticeTest {
     fun `reschedule-all on a database that opens reads the courses from room`() {
         val medications = watchedMedications()
 
-        val rescheduled = runBlocking { MedicationReminderScheduler.rescheduleAllRemindersGated(app) }
+        val rescheduled = runBlocking { receiverScheduler().rescheduleAllRemindersGated() }
 
         assertTrue(rescheduled)
         assertNull(notice())

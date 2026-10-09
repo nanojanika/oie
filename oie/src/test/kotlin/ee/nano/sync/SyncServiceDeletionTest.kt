@@ -25,7 +25,6 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.testsupport.FakeFirebaseProvider
 import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
@@ -67,8 +66,6 @@ class SyncServiceDeletionTest {
         every { FieldValue.serverTimestamp() } returns mockk()
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
-        mockkObject(MedicationReminderScheduler)
-        every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
         syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups)
@@ -77,7 +74,6 @@ class SyncServiceDeletionTest {
 
     @After
     fun tearDown() {
-        unmockkObject(MedicationReminderScheduler)
         unmockkStatic(Log::class, FieldValue::class)
     }
 

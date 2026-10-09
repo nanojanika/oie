@@ -18,7 +18,7 @@ import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
 import ee.nano.domain.sync.*
 import ee.nano.domain.usecase.DayWriteLocks
-import ee.nano.notification.MedicationReminderSchedulerImpl
+import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.OutboxFlusher
@@ -85,8 +85,6 @@ val repositoryModule = module {
 
     singleOf(::SelectedContextRepositoryImpl) { bind<ISelectedContextRepository>() }
 
-    singleOf(::MedicationReminderSchedulerImpl) { bind<IMedicationReminderScheduler>() }
-
     single<IPendingExportFileStore> { PendingExportFileStoreImpl(cacheDir = androidContext().cacheDir, io = get(IO_DISPATCHER)) }
 
     single<ICsvFileWriter> {
@@ -145,6 +143,10 @@ val repositoryModule = module {
 
 val profileModule = module {
     singleOf(::UserProfileStore) { binds(listOf(IUserProfileRepository::class, IPersonCacheRepository::class, ISyncProfileStore::class)) }
+}
+
+val reminderModule = module {
+    singleOf(::MedicationReminderScheduler) { bind<IMedicationReminderScheduler>() }
 }
 
 val medicationModule = module {
