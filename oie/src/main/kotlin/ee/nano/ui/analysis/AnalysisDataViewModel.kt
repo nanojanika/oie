@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,6 +196,7 @@ class AnalysisDataViewModel(
             if (value == null) savedState.remove<String>(KEY_PENDING_SAVE) else savedState[KEY_PENDING_SAVE] = value
         }
 
+    @OptIn(DelicateCoroutinesApi::class)
     fun savePendingTo(documentUri: String, onDone: (saved: Boolean) -> Unit) {
         viewModelScope.launch(start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) {

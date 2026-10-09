@@ -54,7 +54,7 @@ class ToggleDayMarkUseCaseTest {
     ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router)(change, DAY, note, targetUid, { monitored }, stationId) }
 
     @Test
-    fun `only a specific symptom is a primary monitored symptom, "any mark" is not`() {
+    fun `only a specific symptom is a primary monitored symptom, any mark is not`() {
         assertNull(ToggleDayMarkUseCase.primaryMonitoredSymptomId(emptySet()))
         assertNull(ToggleDayMarkUseCase.primaryMonitoredSymptomId(setOf(ANY_MARK)))
         assertEquals(8L, ToggleDayMarkUseCase.primaryMonitoredSymptomId(setOf(ANY_MARK, 8L)))

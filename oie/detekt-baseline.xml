@@ -2,6 +2,49 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>CyclomaticComplexMethod:AnalysisDataScreen.kt$@Composable private fun DataContentArea( uiState: AnalysisDataUiState, viewMode: AnalysisViewMode, monitoredSymptomIds: Set&lt;Long&gt;, allSymptoms: List&lt;ee.nano.domain.model.SymptomRecord&gt;, onRetry: () -&gt; Unit, onZoomChange: (Float) -&gt; Unit = {}, largeWindow: Boolean = false )</ID>
+    <ID>CyclomaticComplexMethod:AnalysisLineChart.kt$@Composable fun AnalysisLineChart( series: List&lt;ChartSeries&gt;, modifier: Modifier = Modifier, startDate: String? = null, endDate: String? = null, markedDates: Set&lt;String&gt; = emptySet(), symptomSeverityByDate: Map&lt;String, Int&gt; = emptyMap(), healthEventsByDate: Map&lt;String, HealthEvent&gt; = emptyMap(), zoomLevel: Float = 1f, showSymptoms: Boolean = true, medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), monitoredSymptomIds: Set&lt;Long&gt; = emptySet(), allSymptoms: List&lt;SymptomRecord&gt; = emptyList(), chartHeight: Dp = 220.dp, onZoomChange: ((Float) -&gt; Unit)? = null )</ID>
+    <ID>CyclomaticComplexMethod:AnalysisTableView.kt$@Composable fun AnalysisDataTable( uiState: AnalysisDataUiState, monitoredSymptomIds: Set&lt;Long&gt;, allSymptoms: List&lt;SymptomRecord&gt;, modifier: Modifier = Modifier, largeWindow: Boolean = false )</ID>
+    <ID>CyclomaticComplexMethod:CalendarDayCell.kt$@Composable fun DayCell( day: CalendarDay, modifier: Modifier = Modifier, showOwnData: Boolean = true, extraHasDiary: Boolean = false, extraSymptomIcons: List&lt;String&gt; = emptyList(), extraQuickIcons: List&lt;String&gt; = emptyList(), onClick: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:CalendarSectionContent.kt$internal fun buildCalendarSectionActions( viewModel: CalendarViewModel, selection: SharedSelectionActions, state: CalendarSectionState, onLanguageChanged: (AppLanguage) -&gt; Unit, onSubTabChanged: (DiarySubTab) -&gt; Unit, onUpdateHeader: (Boolean) -&gt; Unit, setShowMedicationPicker: (Boolean) -&gt; Unit, setEditingEntryId: (Long?) -&gt; Unit, setSelectedDateForEntry: (String?) -&gt; Unit, setShowDayMedicationsDialog: (Boolean) -&gt; Unit, setSelectedDateStr: (String?) -&gt; Unit, setShowManageTakenLogs: (Boolean) -&gt; Unit ): CalendarSectionActions</ID>
+    <ID>CyclomaticComplexMethod:CalendarSectionView.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CalendarSectionView( state: CalendarSectionState, actions: CalendarSectionActions, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:CalendarViewModel.kt$CalendarViewModel$private fun openDay(dateStr: String, synced: SyncedDayRows?, opening: Int)</ID>
+    <ID>CyclomaticComplexMethod:CorrelationAnalyzer.kt$CorrelationAnalyzer$fun analyze( entries: List&lt;DiaryEntry&gt;, symptomMarks: List&lt;DatedStation&gt; = emptyList(), allDiarySymptoms: List&lt;DiarySymptom&gt;, symptoms: List&lt;SymptomRecord&gt;, allergens: List&lt;AllergenEntry&gt;, oieByStation: Map&lt;OieStation, List&lt;OieMeasurement&gt;&gt;, medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), startIso: String = "", endIso: String = "" ): CorrelationResult</ID>
+    <ID>CyclomaticComplexMethod:CorrelationSectionContent.kt$private fun sendToViewModels( event: AnalysisEvent, data: AnalysisDataViewModel, correlation: CorrelationViewModel, timeline: EffectivenessTimelineViewModel, selection: SharedSelectionActions )</ID>
+    <ID>CyclomaticComplexMethod:CorrelationViewModel.kt$CorrelationViewModel$fun loadCorrelation()</ID>
+    <ID>CyclomaticComplexMethod:DatePickerUtils.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DateInputDialog( title: String, initialIso: String, lang: AppLanguage = AppLanguage.ET, minSelectableIso: String? = null, onConfirm: (String) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:DiaryEntrySheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun DiaryEntrySheet( initialData: DiaryInitialData, allSymptoms: List&lt;SymptomRecord&gt;, customIcons: List&lt;CustomIcon&gt;, onSave: (DiaryEntry, List&lt;DiarySymptom&gt;, List&lt;AllergenEntry&gt;) -&gt; Unit, onDelete: (Long) -&gt; Unit, onQuickMarkInserted: (QuickMark) -&gt; Unit, onQuickMarkDeleted: (Long) -&gt; Unit, onQuickMarkUpdated: (QuickMark) -&gt; Unit, onAddCustomSymptom: (String, String) -&gt; Unit, onAddCustomIcon: (String) -&gt; Unit, onUpdateSymptomRecord: (SymptomRecord) -&gt; Unit, onDeleteSymptomRecord: (SymptomRecord) -&gt; Unit, onDismiss: () -&gt; Unit, readOnlyMessage: String? = null )</ID>
+    <ID>CyclomaticComplexMethod:EffectivenessEvidenceRepositoryImpl.kt$EffectivenessEvidenceRepositoryImpl$private suspend fun fetchRemoteEvidence( start: String, end: String, uid: String ): Result&lt;EffectivenessEvidence&gt;</ID>
+    <ID>CyclomaticComplexMethod:FirestoreMappers.kt$fun diaryEntryWithDetailsFromFirestore( documentId: String, data: Map&lt;String, Any?&gt; ): DiaryEntryWithDetails?</ID>
+    <ID>CyclomaticComplexMethod:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$suspend operator fun invoke( startDate: String, endDate: String, target: PersonTarget, station: OieStation = OieStation.DEFAULT ): Result&lt;EffectivenessAnalysis&gt;</ID>
+    <ID>CyclomaticComplexMethod:GetMergedOieDataUseCase.kt$GetMergedOieDataUseCase$private suspend fun mergeWithForecast( indicatorIds: Set&lt;Int&gt;, startIso: String, endIso: String, station: OieStation, rawMeasured: List&lt;OieMeasurement&gt;, today: String ): List&lt;OieMeasurement&gt;</ID>
+    <ID>CyclomaticComplexMethod:MedicationCourseRules.kt$fun medicationCourseProblems( medicationId: Long, startIso: String?, endIso: String?, schedule: CourseSchedule?, ): Set&lt;MedicationCourseProblem&gt;</ID>
+    <ID>CyclomaticComplexMethod:MedicationDayBottomSheet.kt$@Composable fun MedicationDayContent( dateStr: String, entries: List&lt;MedicationEntry&gt;, medications: Map&lt;Long, MedicationRecord&gt;, localEntryIds: Set&lt;Long&gt;, takenEntryIds: Set&lt;Long&gt;, onMarkTaken: (Long) -&gt; Unit, onUnmarkTaken: (Long) -&gt; Unit, onEdit: (MedicationEntry) -&gt; Unit, onDelete: (MedicationEntry) -&gt; Unit, lang: AppLanguage, modifier: Modifier = Modifier, readOnly: Boolean = false )</ID>
+    <ID>CyclomaticComplexMethod:MedicationListSection.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun MedicationListSection( entries: List&lt;MedicationEntry&gt;, medications: List&lt;MedicationRecord&gt;, onEdit: (MedicationEntry) -&gt; Unit, onDelete: (MedicationEntry) -&gt; Unit, onAdd: () -&gt; Unit, modifier: Modifier = Modifier, takenToday: Set&lt;Long&gt; = emptySet(), onMarkTaken: ((Long) -&gt; Unit)? = null, onUnmarkTaken: ((Long) -&gt; Unit)? = null, onManageTakenLogs: (() -&gt; Unit)? = null, readOnly: Boolean = false )</ID>
+    <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@Composable private fun PeriodSection( state: MedicationPickerState, startRequester: BringIntoViewRequester, endRequester: BringIntoViewRequester )</ID>
+    <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoViewRequester)</ID>
+    <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun MedicationPickerSheet( medications: List&lt;MedicationRecord&gt;, initialEntry: MedicationEntry? = null, initialDate: String? = null, targetPersonName: String? = null, onSave: (MedicationEntry) -&gt; Unit, onDelete: ((MedicationEntry) -&gt; Unit)? = null, onAddCustomMedication: (MedicationRecord) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:MedicationPickerState.kt$@Composable fun rememberMedicationPickerState( medications: List&lt;MedicationRecord&gt;, initialEntry: MedicationEntry? = null, initialDate: String? = null ): MedicationPickerState</ID>
+    <ID>CyclomaticComplexMethod:MedicationTakenLogManagementOverlay.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun MedicationTakenLogManagementOverlay( entries: List&lt;MedicationEntry&gt;, medications: List&lt;MedicationRecord&gt;, calendarState: CalendarUiState, localEntryIds: Set&lt;Long&gt;, activeTargetUid: String?, selectedChildUid: String?, activeRemoteMedicationTakenLogs: List&lt;MedicationTakenLog&gt;, onMarkTaken: (Long, String) -&gt; Unit, onUnmarkTaken: (Long, Long, String) -&gt; Unit, onEntryDelete: (MedicationEntry) -&gt; Unit, onDismiss: () -&gt; Unit, onDeleteAllLogsInRange: (Long, String, String) -&gt; Unit, modifier: Modifier = Modifier, onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -&gt; List&lt;MedicationTakenLog&gt; )</ID>
+    <ID>CyclomaticComplexMethod:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
+    <ID>CyclomaticComplexMethod:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runPendingRemoteCleanups(): DrainResult</ID>
+    <ID>CyclomaticComplexMethod:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean</ID>
+    <ID>CyclomaticComplexMethod:OieChartView.kt$@Composable fun OieSparkline( dataPoints: List&lt;OieDataPoint&gt;, lineColor: Color, modifier: Modifier = Modifier, indicator: OieIndicator? = null, markedDates: Set&lt;String&gt; = emptySet(), medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), useSeverityColoring: Boolean = true, symptomsByDate: Map&lt;String, List&lt;String&gt;&gt; = emptyMap() )</ID>
+    <ID>CyclomaticComplexMethod:OieForecastSectionContent.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun ForecastDayValueCard( day: OieForecastDay, modifier: Modifier = Modifier, isMarked: Boolean = false, medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), symptoms: List&lt;String&gt; = emptyList() )</ID>
+    <ID>CyclomaticComplexMethod:ProfileSyncManager.kt$ProfileSyncManager$fun listenToOwnProfile(db: FirebaseFirestore, uid: String, onRoleChange: (Boolean) -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:ReminderSyncManager.kt$ReminderSyncManager$private fun syncReminders(reminderContext: ReminderContext)</ID>
+    <ID>CyclomaticComplexMethod:SeasonBanner.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun SeasonBanner( modifier: Modifier = Modifier, station: OieStation = OieStation.DEFAULT, showForecastLegend: Boolean = false, lastMeasuredDate: String? = null, dateRange: DateRange? = null, measurements: List&lt;OieMeasurement&gt; = emptyList(), showLegend: Boolean = true )</ID>
+    <ID>CyclomaticComplexMethod:SetupScreen.kt$@Composable fun SetupScreen( modifier: Modifier = Modifier, existingProfile: UserProfile? = null, onCancel: (() -&gt; Unit)? = null, roleChangePending: Boolean = false, onRequestRoleChange: (() -&gt; Unit)? = null, onDeleteAccount: (() -&gt; Unit)? = null, onRequestAccountDeletion: (() -&gt; Unit)? = null, hasLinkedParents: Boolean = false, linkedParentsLoaded: Boolean = true, hasOwnRemoteData: Boolean = false, ownDataState: OwnDataState = OwnDataState.READY, onReloadOwnData: () -&gt; Unit = {}, accountDeletionInProgress: Boolean = false, onComplete: (UserProfile) -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:SetupScreen.kt$@Composable private fun AccountDeletionSection( profile: UserProfile, hasLinkedParents: Boolean, hasOwnRemoteData: Boolean, ownDataState: OwnDataState, onReloadOwnData: () -&gt; Unit, accountDeletionInProgress: Boolean, onRequestDeletion: () -&gt; Unit, onDelete: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:SharedContextExpandedControls.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SharedContextExpandedControls( selectedContext: SelectedAppContext, profile: UserProfile, linkedChildren: List&lt;LinkedChild&gt;, dependents: List&lt;DependentPerson&gt;, onPersonTargetChanged: (String?) -&gt; Unit, onDateRangePresetChanged: (DateRangePreset) -&gt; Unit, onSharedDateRangeChanged: (String, String, Boolean) -&gt; Unit, onSelectedStationChanged: (OieStation) -&gt; Unit, modifier: Modifier = Modifier, showPlace: Boolean = true, showDateRange: Boolean = true, showPerson: Boolean = true, showPresets: Boolean = true )</ID>
+    <ID>CyclomaticComplexMethod:SymptomCalendarGrid.kt$@OptIn(ExperimentalFoundationApi::class) @Composable fun SymptomDayCell( day: CalendarDay, isMarked: Boolean, modifier: Modifier = Modifier, markedLabel: String? = null, isReadOnly: Boolean = false, focusRequester: FocusRequester? = null, onClick: () -&gt; Unit, onLongClick: () -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:SymptomMarkCalendar.kt$@Composable fun SymptomMarkCalendar( state: CalendarSectionState, actions: CalendarSectionActions, modifier: Modifier = Modifier, monitoredSymptomLabel: String? = null )</ID>
+    <ID>CyclomaticComplexMethod:SymptomMarkCalendar.kt$internal fun createSymptomNoteDraft( isReadOnly: Boolean, activeTargetUid: String?, date: String, localMarks: List&lt;SymptomMark&gt;, remoteOwnMarks: List&lt;SymptomMark&gt;, childMarks: List&lt;SymptomMark&gt;, localEntryMarkDates: Set&lt;String&gt; = emptySet() ): SymptomNoteDraft?</ID>
+    <ID>CyclomaticComplexMethod:SymptomPicker.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun SymptomPicker( allSymptoms: List&lt;SymptomRecord&gt;, selectedSymptoms: Map&lt;Long, Int?&gt;, onToggle: (symptomId: Long, severity: Int?) -&gt; Unit, onAddCustom: (nameEt: String, icon: String) -&gt; Unit, onEditCustom: (SymptomRecord) -&gt; Unit, onDeleteCustom: (SymptomRecord) -&gt; Unit, modifier: Modifier = Modifier, enabled: Boolean = true )</ID>
+    <ID>CyclomaticComplexMethod:SyncService.kt$SyncService$override suspend fun deleteAccount(): Boolean</ID>
+    <ID>CyclomaticComplexMethod:TimelineColumn.kt$internal fun timelineAccessibilityLabel( dayData: DailyEffectiveness, lang: AppLanguage, selectedEvidence: SelectedComparisonEvidence? = null, ): String</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:MedicationReminderReceiver.kt$val (syncAuth, _, medicationWrites, remoteDeletes) = sync</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:MedicationTakenLogManagementOverlay.kt$val (entryId, start, end, monthLabel) = saved as List&lt;*&gt;</ID>
     <ID>LongMethod:AddCustomMedicationDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun AddCustomMedicationDialog( onSave: (MedicationRecord) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:AnalysisChartControls.kt$@Composable fun ActionBar( modifier: Modifier = Modifier, onExport: (() -&gt; Unit)? = null, zoomLevel: Float = 1.0f, onZoomIn: () -&gt; Unit = {}, onZoomOut: () -&gt; Unit = {}, onZoomReset: () -&gt; Unit = {}, showZoomControls: Boolean = true, compactHeight: Boolean = false )</ID>
     <ID>LongMethod:AnalysisDataScreen.kt$@Composable private fun DataContentArea( uiState: AnalysisDataUiState, viewMode: AnalysisViewMode, monitoredSymptomIds: Set&lt;Long&gt;, allSymptoms: List&lt;ee.nano.domain.model.SymptomRecord&gt;, onRetry: () -&gt; Unit, onZoomChange: (Float) -&gt; Unit = {}, largeWindow: Boolean = false )</ID>
@@ -88,6 +131,505 @@
     <ID>LongParameterList:SymptomMarkCalendar.kt$( existing: SymptomMark?, date: String, note: String, stationId: Int, preselectedStationId: Int, now: Long )</ID>
     <ID>LongParameterList:SymptomMarkCalendar.kt$( isReadOnly: Boolean, activeTargetUid: String?, date: String, localMarks: List&lt;SymptomMark&gt;, remoteOwnMarks: List&lt;SymptomMark&gt;, childMarks: List&lt;SymptomMark&gt;, localEntryMarkDates: Set&lt;String&gt; = emptySet() )</ID>
     <ID>LongParameterList:SymptomMarkCalendar.kt$( opened: SymptomMark?, live: SymptomMark?, date: String, note: String, stationId: Int, preselectedStationId: Int, now: Long )</ID>
+    <ID>LoopWithTooManyJumpStatements:SyncViewModel.kt$SyncViewModel$while</ID>
+    <ID>MagicNumber:A11yDescriptions.kt$5</ID>
+    <ID>MagicNumber:AnalysisDataScreen.kt$10</ID>
+    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataUiState$29</ID>
+    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4.0f</ID>
+    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4f</ID>
+    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$5_000</ID>
+    <ID>MagicNumber:AnalysisLineChart.kt$3</ID>
+    <ID>MagicNumber:AnalysisPreviews.kt$12</ID>
+    <ID>MagicNumber:AnalysisPreviews.kt$21</ID>
+    <ID>MagicNumber:AnalysisPreviews.kt$48</ID>
+    <ID>MagicNumber:CalendarDayCell.kt$0x7FFFFFFF</ID>
+    <ID>MagicNumber:CalendarMedicationState.kt$CalendarMedicationState$5_000</ID>
+    <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$10</ID>
+    <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$7</ID>
+    <ID>MagicNumber:CalendarScreenState.kt$365</ID>
+    <ID>MagicNumber:CalendarSession.kt$CalendarSession$12</ID>
+    <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$5_000</ID>
+    <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$7</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$0.10f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$0.30f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$0.4f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$0.5f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$0.60f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$10</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$1000f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$100f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$4f</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$5</ID>
+    <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$5.0f</ID>
+    <ID>MagicNumber:CorrelationContent.kt$3</ID>
+    <ID>MagicNumber:CorrelationViewModel.kt$CorrelationViewModel$29</ID>
+    <ID>MagicNumber:CorrelationViewModel.kt$CorrelationViewModel$5_000</ID>
+    <ID>MagicNumber:DataModule.kt$10</ID>
+    <ID>MagicNumber:DataModule.kt$20</ID>
+    <ID>MagicNumber:DatePickerFrame.kt$12</ID>
+    <ID>MagicNumber:DatePickerFrame.kt$31</ID>
+    <ID>MagicNumber:DatePickerFrame.kt$4</ID>
+    <ID>MagicNumber:DateRangePreset.kt$DateRangePreset.DAYS_30$30</ID>
+    <ID>MagicNumber:DateRangePreset.kt$DateRangePreset.DAYS_7$7</ID>
+    <ID>MagicNumber:DateRangePreset.kt$DateRangePreset.SEASON$90</ID>
+    <ID>MagicNumber:DateUtils.kt$DateUtils$10</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion$3</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion$4</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$10</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$11</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$12</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$13</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$14</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$15</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$16</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$17</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$4</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$5</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$6</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$7</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$8</ID>
+    <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$9</ID>
+    <ID>MagicNumber:EffectivenessTimelineViewModel.kt$EffectivenessTimelineViewModel$5_000</ID>
+    <ID>MagicNumber:ExportCsvUseCase.kt$ExportCsvUseCase$10</ID>
+    <ID>MagicNumber:FirestoreMappers.kt$1000L</ID>
+    <ID>MagicNumber:FirestoreMappers.kt$1_000_000L</ID>
+    <ID>MagicNumber:FirestoreMappers.kt$3</ID>
+    <ID>MagicNumber:FirestoreMappers.kt$5</ID>
+    <ID>MagicNumber:FirestoreMappers.kt$5L</ID>
+    <ID>MagicNumber:ForecastPreviews.kt$0.6</ID>
+    <ID>MagicNumber:ForecastPreviews.kt$2.4</ID>
+    <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$10</ID>
+    <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$3</ID>
+    <ID>MagicNumber:GetMergedOieDataUseCase.kt$GetMergedOieDataUseCase$10</ID>
+    <ID>MagicNumber:MedicationCourseRules.kt$31</ID>
+    <ID>MagicNumber:MedicationCourseRules.kt$7</ID>
+    <ID>MagicNumber:MedicationEntry.kt$10</ID>
+    <ID>MagicNumber:MedicationEntry.kt$31</ID>
+    <ID>MagicNumber:MedicationEntry.kt$7</ID>
+    <ID>MagicNumber:MedicationPickerSheet.kt$3</ID>
+    <ID>MagicNumber:MedicationPickerSheet.kt$7</ID>
+    <ID>MagicNumber:MedicationReminderReceiver.kt$6_000L</ID>
+    <ID>MagicNumber:MedicationReminderScheduler.kt$MedicationReminderScheduler$1000L</ID>
+    <ID>MagicNumber:MedicationReminderScheduler.kt$MedicationReminderScheduler$60</ID>
+    <ID>MagicNumber:MedicationReminderScheduler.kt$MedicationReminderScheduler$8</ID>
+    <ID>MagicNumber:MedicationReminderTime.kt$MedicationReminderTime$3</ID>
+    <ID>MagicNumber:MedicationReminderTime.kt$MedicationReminderTime$5</ID>
+    <ID>MagicNumber:OieChartView.kt$100</ID>
+    <ID>MagicNumber:OieChartView.kt$12</ID>
+    <ID>MagicNumber:OieChartView.kt$14</ID>
+    <ID>MagicNumber:OieChartView.kt$153</ID>
+    <ID>MagicNumber:OieChartView.kt$3</ID>
+    <ID>MagicNumber:OieChartView.kt$32045</ID>
+    <ID>MagicNumber:OieChartView.kt$365</ID>
+    <ID>MagicNumber:OieChartView.kt$4</ID>
+    <ID>MagicNumber:OieChartView.kt$400</ID>
+    <ID>MagicNumber:OieChartView.kt$4800</ID>
+    <ID>MagicNumber:OieChartView.kt$5</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.JOHVI$27.4211</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.JOHVI$29</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.JOHVI$59.3590</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.KURESSAARE$22.4856</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.KURESSAARE$31</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.KURESSAARE$58.2526</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.PARNU$24.4971</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.PARNU$27</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.PARNU$58.3859</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TALLINN$23</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TALLINN$24.7536</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TALLINN$59.4370</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TARTU$25</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TARTU$26.7290</ID>
+    <ID>MagicNumber:OieForecastLocation.kt$OieForecastLocation.TARTU$58.3776</ID>
+    <ID>MagicNumber:OieForecastSectionContent.kt$10</ID>
+    <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$48</ID>
+    <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$49</ID>
+    <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$51</ID>
+    <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$57</ID>
+    <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$5_000</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$100f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$10f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$20f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$30f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$7f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator$80f</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.ALDER$51</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.ALTERNARIA$44</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.BIRCH$48</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.GOOSEFOOT$62</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.GRASS$49</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.HAZEL$59</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.JUNIPER$47</ID>
+    <ID>MagicNumber:OieIndicator.kt$OieIndicator.MUGWORT$57</ID>
+    <ID>MagicNumber:OieMeasurement.kt$10</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF006F7D</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF00BCD4</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF0963AA</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF0991CF</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF15707B</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF2196F3</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF239A8E</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF26A69A</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF26C6DA</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF29B6F6</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF306F33</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF3F51B5</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF419C45</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF424242</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF43A047</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF4CAF50</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF4F7226</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF526670</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF5C6BC0</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF6B78C6</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF755B52</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF78909C</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF7A87D1</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF8197A2</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF896700</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF8D6E63</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF913AA0</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF945800</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF9525A8</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF967569</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF9C27B0</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFF9CCC65</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFA78B81</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFAB47BC</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFB62C00</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFBDBDBD</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFBE70CB</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFBF170A</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFC0124D</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFC044D6</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFC12E00</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFC27A05</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFC95DDB</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFD4E157</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFEC407A</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFEF5350</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFF06292</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFF44336</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFF65E53</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFF9A825</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFFF5722</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFFF7043</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFFF8A65</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFFF9800</ID>
+    <ID>MagicNumber:OiePalettes.kt$0xFFFFCA28</ID>
+    <ID>MagicNumber:OiePreviews.kt$150f</ID>
+    <ID>MagicNumber:OiePreviews.kt$20f</ID>
+    <ID>MagicNumber:OiePreviews.kt$210f</ID>
+    <ID>MagicNumber:OiePreviews.kt$330f</ID>
+    <ID>MagicNumber:OiePreviews.kt$420f</ID>
+    <ID>MagicNumber:OiePreviews.kt$45f</ID>
+    <ID>MagicNumber:OiePreviews.kt$90f</ID>
+    <ID>MagicNumber:OieRepository.kt$OieRepository$10</ID>
+    <ID>MagicNumber:OieSeverity.kt$OieSeverity.HIGH$0.75f</ID>
+    <ID>MagicNumber:OieSeverity.kt$OieSeverity.LOW$0.25f</ID>
+    <ID>MagicNumber:OieSeverity.kt$OieSeverity.MODERATE$0.50f</ID>
+    <ID>MagicNumber:OieSeverity.kt$OieSeverity.NONE$0.02f</ID>
+    <ID>MagicNumber:OieStation.kt$OieStation.JOHVI$29</ID>
+    <ID>MagicNumber:OieStation.kt$OieStation.KURESSAARE$31</ID>
+    <ID>MagicNumber:OieStation.kt$OieStation.PARNU$27</ID>
+    <ID>MagicNumber:OieStation.kt$OieStation.TALLINN$23</ID>
+    <ID>MagicNumber:OieStation.kt$OieStation.TARTU$25</ID>
+    <ID>MagicNumber:OieTheme.kt$0.5f</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF00210C</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF003918</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF005226</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF0D0F0B</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF121410</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF1A1C18</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF1B6E35</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF1E201C</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF26A69A</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF282B26</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF29B6F6</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF2A1700</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF2F3127</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF333530</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF383A34</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF3AB734</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF410002</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF42A5F5</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF43A047</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF44483D</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF472B00</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF4A0E2B</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF5C6BC0</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF664200</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF66BB6A</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF690005</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF74796C</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF78909C</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF7B1E45</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF7E57C2</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF7FDB97</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF875A00</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF880E4F</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF8D6E63</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF8E9285</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF93000A</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF9CF7B0</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFF9E9E9E</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFAD1457</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFBA1A1A</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFC5C8B9</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFC62828</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFC6FFD1</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFD81B60</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFDAD9CE</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFE4E3D8</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFE53935</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFE65100</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFEC407A</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFECEBE0</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFEF5350</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFEFEF33</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF13838</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF2F1E6</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF48FB1</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF4FFF4</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF7F7ED</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF8BBD0</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF9A825</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFF9FAF2</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFA726</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFB0CB</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFB4AB</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFBA44</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFDAD6</ID>
+    <ID>MagicNumber:OieTheme.kt$0xFFFFDEA0</ID>
+    <ID>MagicNumber:OieTheme.kt$5</ID>
+    <ID>MagicNumber:OieViewModel.kt$OieViewModel$10</ID>
+    <ID>MagicNumber:OieViewModel.kt$OieViewModel$5_000</ID>
+    <ID>MagicNumber:ProfileEditorViewModel.kt$ProfileEditorViewModel$5_000</ID>
+    <ID>MagicNumber:QuickMark.kt$12</ID>
+    <ID>MagicNumber:QuickMark.kt$18</ID>
+    <ID>MagicNumber:QuickMark.kt$22</ID>
+    <ID>MagicNumber:QuickMark.kt$23</ID>
+    <ID>MagicNumber:QuickMark.kt$24</ID>
+    <ID>MagicNumber:QuickMark.kt$6</ID>
+    <ID>MagicNumber:SeasonBanner.kt$10</ID>
+    <ID>MagicNumber:SelectedContextRepositoryImpl.kt$SelectedContextRepositoryImpl$29</ID>
+    <ID>MagicNumber:SettingsSourcesSection.kt$4</ID>
+    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$5_000</ID>
+    <ID>MagicNumber:SymptomFeeling.kt$5</ID>
+    <ID>MagicNumber:SyncService.kt$SyncService$3000L</ID>
+    <ID>MagicNumber:SyncTarget.kt$500</ID>
+    <ID>MagicNumber:SyncViewModel.kt$SyncViewModel$29</ID>
+    <ID>MagicNumber:SyncViewModel.kt$SyncViewModel$5000</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1001</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1002</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1003</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1004</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1005</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$1006</ID>
+    <ID>MagicNumber:SystemMessageNotifier.kt$SystemMessageNotifier$33</ID>
+    <ID>MagicNumber:TrendChartModel.kt$5</ID>
+    <ID>MatchingDeclarationName:AdaptiveLayout.kt$AppWindow</ID>
+    <ID>MatchingDeclarationName:AppNavigation.kt$ShellNavigation</ID>
+    <ID>MatchingDeclarationName:ExportModels.kt$ExportInput</ID>
+    <ID>MatchingDeclarationName:MedicationMerge.kt$MedicationLayer</ID>
+    <ID>MatchingDeclarationName:MedicationTakenLogManagementOverlay.kt$InclusiveDateRange</ID>
+    <ID>MatchingDeclarationName:NicknameLabels.kt$NicknameKind</ID>
+    <ID>MatchingDeclarationName:SettingsDependentsSection.kt$DependentDialogState</ID>
+    <ID>MatchingDeclarationName:SettingsPairingSection.kt$ChildLinkDialogState</ID>
+    <ID>MatchingDeclarationName:SetupScreenDialogs.kt$SetupDialog</ID>
+    <ID>MaxLineLength:AnalysisDataLoader.kt$AnalysisDataLoader$val</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$"analysis.export_place_note" to mapOf(AppLanguage.ET to "Iga kirje enda asukoht on failis omaette veerus.", AppLanguage.EN to "Each record's own location is in its own column in the file.")</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$"analysis.export_privacy" to mapOf(AppLanguage.ET to "Fail sisaldab valitud inimeste tervise- ja ravimiandmeid. Salvesta või jaga seda ainult usaldusväärsesse kohta.", AppLanguage.EN to "This file contains selected people's health and medication data. Save or share it only to a trusted place.")</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$"analysis.export_still_syncing" to mapOf(AppLanguage.ET to "Andmed alles sünkroniseeruvad. Eksport on võimalik, kui kõigi valitud inimeste kirjed on kohal.", AppLanguage.EN to "Data is still syncing. You can export once every selected person's records have arrived.")</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$"analysis.indicators_selected_count.plural" to mapOf(AppLanguage.ET to "{selected}/{total} indikaatorit", AppLanguage.EN to "{selected}/{total} indicators")</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.EN to "Could not load oie data for %1\$s. Records made there are missing from the figures below, so they are partial. Records excluded: %2\$d."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's oie. Days without records use the selected location."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. Under symptoms, you can see oie occurrences at the time of symptom recording (overlap), total oie occurrences, and occurrences on days with medication (💊) and without (🧪). Overlaps may help to identify possible relationships, but they do not confirm causation."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.EN to "When oies overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.ET to "Kattuvused, ravimivõrdlus ja märgitud mustrite ajajoon võrdlevad iga kirjet selle enda asukoha õietolmuga. Päevad, mil kirjeid pole, kasutavad valitud asukohta."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärkeid. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.ET to "Kui sama sagedusega kattuvuste seas on madalama tasemega õietolm eespool, võib see viidata tugevamale allergeenile — juba väike kogus võib sümptomeid põhjustada. See on tõenäosus, mitte kinnitus."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Sümptomite all on näidatud õietolmu esinemiskorrad sümptomi märkimise ajal (kattuvus), õietolmu esinemiste arv kokku ning esinemiskorrad päevadel, mil võeti ravimeid (💊) ja mil mitte (🧪). Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda põhjuslikkust."</ID>
+    <ID>MaxLineLength:AnalysisStrings.kt$AppLanguage.ET to "Õietolmuandmeid ei õnnestunud laadida: %1\$s. Sealsed kirjed puuduvad allolevatest arvudest, seega on arvud osalised. Välja jäi kirjeid: %2\$d."</ID>
+    <ID>MaxLineLength:BuildPersonExportBlockUseCase.kt$BuildPersonExportBlockUseCase$private suspend</ID>
+    <ID>MaxLineLength:CalendarDayMarkState.kt$CalendarDayMarkState$val mark = QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = session.activeTargetUid, stationId = stationId)</ID>
+    <ID>MaxLineLength:CalendarMonthGrid.kt$CalendarMonthGrid$SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)</ID>
+    <ID>MaxLineLength:CalendarMonthGrid.kt$CalendarMonthGrid$fallbackOnError(emptyList(), "Month diary entries with the monitored symptoms") { diaryEntries.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, targetUid) }</ID>
+    <ID>MaxLineLength:CalendarViewModel.kt$CalendarViewModel$val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null</ID>
+    <ID>MaxLineLength:CalendarViewModel.kt$CalendarViewModel$val datesWithEntries = fallbackOnError(emptyList(), "Dates with diary entries for the month") { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()</ID>
+    <ID>MaxLineLength:ChildFilterBar.kt$contentDescription = personChipContentDescription("${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}", selected, "diary.person_chip.linked_child", lang)</ID>
+    <ID>MaxLineLength:ChildFilterBar.kt$contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)</ID>
+    <ID>MaxLineLength:CommonStrings.kt$AppLanguage.EN to "The selected location sets which city's oie values are shown and which city new records are saved with. Changing it never hides a record."</ID>
+    <ID>MaxLineLength:CommonStrings.kt$AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet."</ID>
+    <ID>MaxLineLength:DiaryDao.kt$DiaryDao$@Query("SELECT * FROM quick_marks WHERE date &gt;= :yearMonth || '-' AND date &lt; :yearMonth || '.' AND target_uid IS :targetUid ORDER BY date ASC, created_at ASC")</ID>
+    <ID>MaxLineLength:DiaryDatabase.kt$DiaryDatabase.Companion$.</ID>
+    <ID>MaxLineLength:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medication_taken_log_medication_entry_id_date ON medication_taken_log (medication_entry_id, date)")</ID>
+    <ID>MaxLineLength:DiaryStrings.kt$"entry.quick_marks_hint" to mapOf(AppLanguage.ET to "Vali kellaaeg või kogu päev; salvestub kohe.", AppLanguage.EN to "Choose a time of day or the whole day; saves immediately.")</ID>
+    <ID>MaxLineLength:DiaryStrings.kt$"quickmark.custom_hint" to mapOf(AppLanguage.ET to "Sisesta emoji (võid selle ka kopeerida ja kleepida):", AppLanguage.EN to "Enter an emoji (copy and paste works too):")</ID>
+    <ID>MaxLineLength:FirestoreMappers.kt$return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$"forecast.error.offline" to mapOf(AppLanguage.ET to "Prognoosi ei saanud laadida: ühendus puudub või on liiga aeglane.", AppLanguage.EN to "Couldn't load the forecast: no connection, or it is too slow.")</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$"forecast.error.server" to mapOf(AppLanguage.ET to "Prognoosi ei saanud Open-Meteo teenusest kätte või rakendus ei suutnud seda lugeda. Proovi hiljem uuesti.", AppLanguage.EN to "The forecast could not be fetched from Open-Meteo or read by the app. Try again later.")</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$"forecast.unavailable.no_coverage" to mapOf(AppLanguage.ET to "Selle päeva kohta pole kasutatavat katvust.", AppLanguage.EN to "No usable coverage for this day.")</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$"forecast.unavailable.no_days_to_show" to mapOf(AppLanguage.ET to "Prognoosis pole kuvatavaid päevi.", AppLanguage.EN to "The forecast has no days to show.")</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$AppLanguage.EN to "The CAMS model forecasts oie up to 4 days ahead (today and the next 3 days), so later dates aren't available yet. The forecast moves forward by one day each day."</ID>
+    <ID>MaxLineLength:ForecastStrings.kt$AppLanguage.ET to "CAMS-i mudel prognoosib õietolmu kuni 4 päeva ette (täna ja järgmised 3 päeva), seega hilisemaid kuupäevi veel pole. Prognoos liigub iga päevaga ühe päeva võrra edasi."</ID>
+    <ID>MaxLineLength:MedicationComparisonOverview.kt$contentDescription = "${AppStrings.get("analysis.effectiveness.not_ready.title", lang)}. ${AppStrings.get("analysis.effectiveness.not_ready.body", lang)}"</ID>
+    <ID>MaxLineLength:MedicationComparisonOverview.kt$val nonMedDayLabel = AppStrings.getPlural("analysis.day_count", nonMedStats.denominator, lang).replace("{count}", nonMedStats.denominator.toString())</ID>
+    <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid)")</ID>
+    <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.date = :date AND (e.target_uid IS :targetUid)")</ID>
+    <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid) ORDER BY l.date ASC")</ID>
+    <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND l.date = :date AND (e.target_uid IS :targetUid) LIMIT 1")</ID>
+    <ID>MaxLineLength:MedicationReminderReceiver.kt$MedicationReminderReceiver$sync = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)</ID>
+    <ID>MaxLineLength:MedicationRemoteWrites.kt$MedicationRemoteWrites$*</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String)</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?)</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry?</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?)</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?)</ID>
+    <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?)</ID>
+    <ID>MaxLineLength:MonitoredSymptomSelector.kt$else -&gt; AppStrings.getPlural("oie.symptoms_selected_count", monitoredSymptomIds.size, lang).replace("{count}", monitoredSymptomIds.size.toString())</ID>
+    <ID>MaxLineLength:MonitoredSymptomSelector.kt$monitoredSymptomIds.size == 1 &amp;&amp; monitoredSymptomIds.contains(MARKED_DAY_SYMPTOM_ID) -&gt; AppStrings.get("oie.marked_day_default", lang)</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.child_deletion_body" to mapOf(AppLanguage.ET to "{name} konto kustutamine on kinnitatud.", AppLanguage.EN to "{name}'s account deletion has been approved.")</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.db_update_body" to mapOf(AppLanguage.ET to "Meeldetuletused ei saa päevikut avada. Uuenda rakendus, et meeldetuletused jälle töötaksid.", AppLanguage.EN to "Reminders cannot open the diary. Update the app so that reminders work again.")</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.delete_approved_body" to mapOf(AppLanguage.ET to "Sinu konto kustutamise päring on kinnitatud.", AppLanguage.EN to "Your account deletion request has been approved.")</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.med_channel_desc" to mapOf(AppLanguage.ET to "Meeldetuletused planeeritud ravimite võtmiseks", AppLanguage.EN to "Reminders for scheduled medications")</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.role_denied_body" to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi.", AppLanguage.EN to "A parent denied your request to become a parent.")</ID>
+    <ID>MaxLineLength:NotificationStrings.kt$"notif.system_channel_desc" to mapOf(AppLanguage.ET to "Teated rollitaotluste, konto kustutamise ja seoste kohta", AppLanguage.EN to "Notices about role requests, account deletion and links")</ID>
+    <ID>MaxLineLength:OutboxRepositoryImpl.kt$OutboxRepositoryImpl$is SentRecord.Record -&gt; dao.getMedicationRecord(sent.record.id)?.takeIf { it.content() == sent.record.content() }?.let { markSynced(OutboxRow.Record(it)) }</ID>
+    <ID>MaxLineLength:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$scope</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.ALDER$"Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder oie can be in the air as early as February. Alder is a strong allergen."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.ALDER$"Lepp on heitlehiste lehtpuude perekond, mis esinemine Eestis on tavaline. Lepp õitseb märts-aprill, kuid mõnel aastal võib lepa õietolmu olla õhus juba veebruaris. Lepp on tugev allergeen."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.ALTERNARIA$"Alternaria sp. is a widespread mold fungus whose spore concentrations peak in outdoor air toward the end of summer. A common allergen, it can trigger asthma."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.ALTERNARIA$"Alternaria sp. on laialt levinud hallitusseen, mille spooride kontsentratsioonid saavutavad oma kõrgpunkti välisõhus suve lõpu poole. Laialt levinud allergeen, võib tekitada astmat."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.BIRCH$"Birch is a deciduous tree genus that is common in Estonia. Birch is a widespread and aggressive allergen, blooming from April to June; cross-reactions occur especially with apples and other tree fruits and vegetables."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.BIRCH$"Kask on lehtpuude perekond, mille esinemine Eestis on sage. Kask on laialt levinud ja agressiivne allergeen, õitseb aprillist juunini, ristuv allergia tekib eriti õunte suhtes, kuid ka teiste puu- ja juurviljade suhtes."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.HAZEL$"Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch oie are often allergic to hazel oie as well."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.HAZEL$"Sarapuu on rohkesti harunev heitlehine kõrge põõsas, mis on kogu Eestis tavaline. Õitseb märtsis-aprillis enne lehistumist. Ristuv allergia võib tekkida teiste varajaste õitsejatega (kask, lepp). Inimesed, kes on väga tundlikud kase õietolmu suhtes, on sageli allergilised ka sarapuu õietolmule."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.JUNIPER$"Juniper is a conifer genus that is common in Estonia, especially in northwest Estonia and the islands. It blooms from May to June. Juniper is a weak allergen."</ID>
+    <ID>MaxLineLength:OieIndicator.kt$OieIndicator.MUGWORT$"Mugwort is a genus of herbaceous plants whose species are common everywhere in Estonia. Different species bloom from July to September. Mugwort is a strong allergen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder oie can be in the air as early as February. Alder is a strong allergen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Alternaria sp. is a widespread mold fungus whose spore concentrations peak in outdoor air toward the end of summer. A common allergen, it can trigger asthma."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Birch is a deciduous tree genus that is common in Estonia. Birch is a widespread and aggressive allergen, blooming from April to June; cross-reactions occur especially with apples and other tree fruits and vegetables."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Goosefoot is a family of herbaceous plants that is very common in Estonia. It blooms from July to September. Goosefoot is a weak allergen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch oie are often allergic to hazel oie as well."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Juniper is a conifer genus that is common in Estonia, especially in northwest Estonia and the islands. It blooms from May to June. Juniper is a weak allergen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.EN to "Mugwort is a genus of herbaceous plants whose species are common everywhere in Estonia. Different species bloom from July to September. Mugwort is a strong allergen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Alternaria sp. on laialt levinud hallitusseen, mille spooride kontsentratsioonid saavutavad oma kõrgpunkti välisõhus suve lõpu poole. Laialt levinud allergeen, võib tekitada astmat."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Kadakas on okaspuude perekond, mille esinemine on Eestis tavaline, Loode-Eestis ja saartel sage. Õitseb maist juunini. Kadakas on nõrk allergeen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Kask on lehtpuude perekond, mille esinemine Eestis on sage. Kask on laialt levinud ja agressiivne allergeen, õitseb aprillist juunini, ristuv allergia tekib eriti õunte suhtes, kuid ka teiste puu- ja juurviljade suhtes."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Lepp on heitlehiste lehtpuude perekond, mis esinemine Eestis on tavaline. Lepp õitseb märts-aprill, kuid mõnel aastal võib lepa õietolmu olla õhus juba veebruaris. Lepp on tugev allergeen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Puju on rohttaimede perekond, mille liigid on Eestis kõikjal sagedad. Erinevad liigid õitsevad juulist septembrini. Puju on tugev allergeen."</ID>
+    <ID>MaxLineLength:OieStrings.kt$AppLanguage.ET to "Sarapuu on rohkesti harunev heitlehine kõrge põõsas, mis on kogu Eestis tavaline. Õitseb märtsis-aprillis enne lehistumist. Ristuv allergia võib tekkida teiste varajaste õitsejatega (kask, lepp). Inimesed, kes on väga tundlikud kase õietolmu suhtes, on sageli allergilised ka sarapuu õietolmule."</ID>
+    <ID>MaxLineLength:RelationSyncManager.kt$RelationSyncManager$suspend</ID>
+    <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.d(tag) { "Cancelled invalid remote reminder for ${reminderContext.personName ?: "self"}: entry ${entry.id} (${entry.status}, reminderEnabled=${entry.reminderEnabled})" }</ID>
+    <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }</ID>
+    <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.i(tag) { if (revoked) "Exact alarms were revoked; replanning the Room reminders" else "First start on this install; planning the Room reminders" }</ID>
+    <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$adopted == null -&gt; AppLog.w(tag, "Auto-adoption skipped: unknown medication") { "entry ${remoteEntry.id}, medication ${remoteEntry.medicationId}" }</ID>
+    <ID>MaxLineLength:RemoteWriteRouter.kt$RemoteWriteRouter$return upload(KIND_SYMPTOM, mark.id, dependentId, needsSignIn = true) { parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) } }</ID>
+    <ID>MaxLineLength:SettingsPairingSection.kt$ChildLinkDialogState$if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }</ID>
+    <ID>MaxLineLength:SettingsPairingSection.kt$LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid })</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$"settings.pairing_failed" to mapOf(AppLanguage.ET to "Ühendamine ebaõnnestus. Kas soovid uut koodi?", AppLanguage.EN to "Connecting failed. Do you want a new code?")</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$"settings.role.change_body" to mapOf(AppLanguage.ET to "Sinu vanemale saadetakse kinnitamiseks päring. Kui see kinnitatakse, saad hallata oma peregruppi.", AppLanguage.EN to "A request will be sent to your parent for approval. If approved, you will be able to manage your own family group.")</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$"settings.role.denied_body" to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi. Võid hiljem uuesti taotleda.", AppLanguage.EN to "A parent denied your request to become a parent. You can ask again later.")</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$"settings.role.needs_parent" to mapOf(AppLanguage.ET to "Rolli muutmiseks seo end esmalt vanemaga.", AppLanguage.EN to "Link with a parent first to request a role change.")</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.EN to "Add persons whose symptom data is managed locally on this device (e.g. an older family member without a smartphone). They don't need the app."</ID>
+    <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.ET to "Lisa isikuid, kelle sümptomite andmeid hallatakse kohalikult selles seadmes (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust."</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$batch.set(db.collection("users").document(childUid).collection("messages").document(), mapOf("type" to "removal", "timestamp" to FieldValue.serverTimestamp()))</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log.copy(updatedAt = sendTime())) { u, c -&gt; resolveDependentTarget(u, c) }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override fun createDependent(parentUid: String, nickname: String, avatar: String)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun generatePairingCode(): String?</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun previewChildByCode(code: String)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark)</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenDiaryDetails: StateFlow&lt;Map&lt;String, List&lt;DiaryEntryWithDetails&gt;&gt;&gt; = diaryManager.childrenDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenDiaryEntries: StateFlow&lt;Map&lt;String, List&lt;DiaryEntry&gt;&gt;&gt; = diaryManager.childrenDiaryEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenMedicationEntries: StateFlow&lt;Map&lt;String, List&lt;MedicationEntry&gt;&gt;&gt; = medicationManager.childrenMedicationEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenMedicationRecords: StateFlow&lt;Map&lt;String, List&lt;MedicationRecord&gt;&gt;&gt; = medicationManager.childrenMedicationRecords.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenMedicationTakenLogs: StateFlow&lt;Map&lt;String, List&lt;MedicationTakenLog&gt;&gt;&gt; = medicationManager.childrenMedicationTakenLogs.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenQuickMarks: StateFlow&lt;Map&lt;String, List&lt;QuickMark&gt;&gt;&gt; = diaryManager.childrenQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val childrenSymptomMarks: StateFlow&lt;Map&lt;String, List&lt;SymptomMark&gt;&gt;&gt; = diaryManager.childrenSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentDiaryDetails: StateFlow&lt;Map&lt;String, List&lt;DiaryEntryWithDetails&gt;&gt;&gt; = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentMedicationEntries: StateFlow&lt;Map&lt;String, List&lt;MedicationEntry&gt;&gt;&gt; = medicationManager.dependentMedicationEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentMedicationRecords: StateFlow&lt;Map&lt;String, List&lt;MedicationRecord&gt;&gt;&gt; = medicationManager.dependentMedicationRecords.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentMedicationTakenLogs: StateFlow&lt;Map&lt;String, List&lt;MedicationTakenLog&gt;&gt;&gt; = medicationManager.dependentMedicationTakenLogs.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentQuickMarks: StateFlow&lt;Map&lt;String, List&lt;QuickMark&gt;&gt;&gt; = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val dependentSymptomMarks: StateFlow&lt;Map&lt;String, List&lt;SymptomMark&gt;&gt;&gt; = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnDiaryDetails: StateFlow&lt;List&lt;DiaryEntryWithDetails&gt;&gt; = diaryManager.remoteOwnDiaryDetails.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnDiaryEntries: StateFlow&lt;List&lt;DiaryEntry&gt;&gt; = diaryManager.remoteOwnDiaryEntries.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnMedicationEntries: StateFlow&lt;List&lt;MedicationEntry&gt;&gt; = medicationManager.remoteOwnMedicationEntries.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnMedicationRecords: StateFlow&lt;List&lt;MedicationRecord&gt;&gt; = medicationManager.remoteOwnMedicationRecords.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnMedicationTakenLogs: StateFlow&lt;List&lt;MedicationTakenLog&gt;&gt; = medicationManager.remoteOwnMedicationTakenLogs.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnQuickMarks: StateFlow&lt;List&lt;QuickMark&gt;&gt; = diaryManager.remoteOwnQuickMarks.hidingTombstoned(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnSymptomMarks: StateFlow&lt;List&lt;SymptomMark&gt;&gt; = diaryManager.remoteOwnSymptomMarks.hidingTombstoned(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$try</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$val req = if (doc.exists()) AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null</ID>
+    <ID>MaxLineLength:SyncService.kt$SyncService$val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null</ID>
+    <ID>MaxLineLength:SyncService.kt$internal</ID>
+    <ID>MaxLineLength:SystemMessageNotifier.kt$SystemMessageNotifier$if (android.os.Build.VERSION.SDK_INT &gt;= 33 &amp;&amp; ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false</ID>
+    <ID>NestedBlockDepth:CorrelationViewModel.kt$internal fun mergeSyncedDiary( localEntries: List&lt;DiaryEntry&gt;, localSymptoms: List&lt;DiarySymptom&gt;, localAllergens: List&lt;AllergenEntry&gt;, localCatalogue: List&lt;SymptomRecord&gt;, synced: List&lt;SyncedDiaryGroup&gt; ): MergedDiary</ID>
+    <ID>NestedBlockDepth:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$suspend operator fun invoke( startDate: String, endDate: String, target: PersonTarget, station: OieStation = OieStation.DEFAULT ): Result&lt;EffectivenessAnalysis&gt;</ID>
+    <ID>NestedBlockDepth:GetMergedOieDataUseCase.kt$GetMergedOieDataUseCase$private suspend fun mergeWithForecast( indicatorIds: Set&lt;Int&gt;, startIso: String, endIso: String, station: OieStation, rawMeasured: List&lt;OieMeasurement&gt;, today: String ): List&lt;OieMeasurement&gt;</ID>
+    <ID>NestedBlockDepth:MedicationMerge.kt$fun mergeMedicationLayers(local: MedicationLayer, vararg synced: MedicationLayer): MedicationLayer</ID>
+    <ID>NestedBlockDepth:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
+    <ID>NestedBlockDepth:SyncService.kt$SyncService$override suspend fun deleteAccount(): Boolean</ID>
+    <ID>ReturnCount:AccountDeletionController.kt$AccountDeletionController$suspend fun deleteAccount(): Boolean</ID>
+    <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateMedicationName(name: String, lang: AppLanguage, isCustom: Boolean = false): String</ID>
+    <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateSymptomName(estonianName: String, lang: AppLanguage): String</ID>
+    <ID>ReturnCount:AuthSyncManager.kt$AuthSyncManager$suspend fun awaitCurrentUid(timeoutMillis: Long = 5_000L): String?</ID>
+    <ID>ReturnCount:CalendarMonthGrid.kt$CalendarMonthGrid$suspend fun loadOieForMonth(shown: ShownMonth): List&lt;OieMeasurement&gt;</ID>
+    <ID>ReturnCount:CalendarScreenState.kt$internal fun resolveDiaryReadOnlyReason( ownInactive: Boolean, selectedChildUid: String?, linkedChildren: List&lt;LinkedChild&gt;, linkedChildrenLoaded: Boolean = true ): DiaryReadOnlyReason</ID>
+    <ID>ReturnCount:CalendarViewModel.kt$CalendarViewModel$fun restoreSelectedDay(synced: SyncedDayRows? = null, writable: Boolean = true)</ID>
+    <ID>ReturnCount:DatePickerFrame.kt$internal fun isImpossibleTypedDate(digits: String): Boolean</ID>
+    <ID>ReturnCount:DiaryDao.kt$DiaryDao$@Transaction suspend fun adoptServerDiaryEntry(id: Long, restoredStamp: Long, server: DiaryEntryWithDetails): Boolean</ID>
+    <ID>ReturnCount:DiaryDao.kt$DiaryDao$@Transaction suspend fun hasAnyDiaryData(targetUid: String?): Boolean</ID>
+    <ID>ReturnCount:EffectivenessEvidenceRepositoryImpl.kt$EffectivenessEvidenceRepositoryImpl$private suspend fun fetchRemoteEvidence( start: String, end: String, uid: String ): Result&lt;EffectivenessEvidence&gt;</ID>
+    <ID>ReturnCount:EffectivenessTimelineViewModel.kt$EffectivenessTimelineViewModel$fun selectEvidence(indicator: OieIndicator, cohort: MedicationCohort)</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationEntry(): MedicationEntry?</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationRecord(): MedicationRecord?</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog?</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toQuickMark(): QuickMark?</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toSymptomMark(): SymptomMark?</ID>
+    <ID>ReturnCount:FirestoreMappers.kt$fun diaryEntryWithDetailsFromFirestore( documentId: String, data: Map&lt;String, Any?&gt; ): DiaryEntryWithDetails?</ID>
+    <ID>ReturnCount:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$suspend operator fun invoke( startDate: String, endDate: String, target: PersonTarget, station: OieStation = OieStation.DEFAULT ): Result&lt;EffectivenessAnalysis&gt;</ID>
+    <ID>ReturnCount:LocalMirrorMerge.kt$private fun &lt;T&gt; newerOf(local: T, mirror: T, updatedAt: (T) -&gt; Long?): T</ID>
+    <ID>ReturnCount:MedicationEntry.kt$fun isMedicationScheduledOn( startDate: String, endDate: String?, reminderType: ReminderType, intervalDays: Int, weekdays: String, dateIso: String ): Boolean</ID>
+    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$override suspend fun drain(): DrainResult</ID>
+    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun prepare(row: OutboxRow, uid: String, ownUid: String): suspend () -&gt; Unit</ID>
+    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
+    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun startPass(skip: Set&lt;Pair&lt;Class&lt;out OutboxRow&gt;, Long&gt;&gt;): List&lt;Pair&lt;OutboxRow, Deferred&lt;SendOutcome&gt;&gt;&gt;?</ID>
+    <ID>ReturnCount:OutboxRepositoryImpl.kt$OutboxRepositoryImpl$private suspend fun confirmDiaryEntry(sent: SentRecord.Diary): Boolean</ID>
+    <ID>ReturnCount:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runPendingRemoteCleanups(): DrainResult</ID>
+    <ID>ReturnCount:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean</ID>
+    <ID>ReturnCount:PersonSelectionState.kt$PersonSelectionState$fun selectExclusivePerson(uid: String?)</ID>
+    <ID>ReturnCount:OieChartView.kt$fun toJdn(iso: String): Int</ID>
+    <ID>ReturnCount:OieForecastRepository.kt$OieForecastRepository$private suspend fun load(locationId: String): OieForecastSnapshot?</ID>
+    <ID>ReturnCount:OieForecastViewModel.kt$OieForecastViewModel$private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState</ID>
+    <ID>ReturnCount:OieRepository.kt$OieRepository$private fun dropArchivePadding(rows: List&lt;OieMeasurement&gt;): List&lt;OieMeasurement&gt;</ID>
+    <ID>ReturnCount:OieRepository.kt$OieRepository$private suspend fun fetch( indicators: String, range: String, station: OieStation ): List&lt;OieMeasurement&gt;</ID>
+    <ID>ReturnCount:OieSeverity.kt$OieSeverity.Companion$fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity</ID>
+    <ID>ReturnCount:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
+    <ID>ReturnCount:RelationSyncManager.kt$RelationSyncManager$suspend fun previewChildByCode(db: FirebaseFirestore, parentUid: String, code: String, linkedChildren: List&lt;LinkedChild&gt;, onLastError: (String?) -&gt; Unit): ChildLinkPreview?</ID>
+    <ID>ReturnCount:ReminderModels.kt$internal fun decideReminderDelivery( validation: ReminderValidation, isSnooze: Boolean, today: String ): ReminderDeliveryDecision</ID>
+    <ID>ReturnCount:ReminderModels.kt$internal suspend fun IMedicationRepository.findCourseByMatch( ref: ReminderCourseRef, targetUid: String? ): MedicationEntry?</ID>
+    <ID>ReturnCount:ReminderPlatform.kt$internal fun medicationNotificationsAvailable(context: Context): Boolean</ID>
+    <ID>ReturnCount:ReminderSyncManager.kt$ReminderSyncManager$private suspend fun resolveReminder( key: ScopedMedicationEntryId ): Triple&lt;MedicationEntry, MedicationRecord?, String?&gt;?</ID>
+    <ID>ReturnCount:RemoteDeleteOutbox.kt$RemoteDeleteOutbox$suspend fun sendQueued(tombstone: PendingRemoteCleanup, uid: String): Boolean</ID>
+    <ID>ReturnCount:RemoteWriteRouter.kt$RemoteWriteRouter$private fun canWriteFor(targetUid: String?): Boolean</ID>
+    <ID>ReturnCount:SeasonBanner.kt$private fun oiePeriodText(dateRange: DateRange?, measurements: List&lt;OieMeasurement&gt;, lang: AppLanguage): String?</ID>
+    <ID>ReturnCount:SyncService.kt$SyncService$override suspend fun deleteAccount(): Boolean</ID>
+    <ID>ReturnCount:SyncService.kt$SyncService$override suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean): LinkedChild?</ID>
+    <ID>ReturnCount:SyncedSymptomCatalogue.kt$SyncedSymptomCatalogue$fun idOf(record: SymptomRecord?, syncedId: Long): Long</ID>
+    <ID>ReturnCount:SystemMessageNotifier.kt$SystemMessageNotifier$fun showSystemNotification(type: String, name: String = "", childUid: String? = null): Boolean</ID>
+    <ID>ReturnCount:UpdateMeasuredDateUseCase.kt$UpdateMeasuredDateUseCase$fun setLastMeasuredDate(date: String?, station: OieStation): Boolean</ID>
+    <ID>ThrowsCount:CorrelationViewModel.kt$CorrelationViewModel$fun loadCorrelation()</ID>
+    <ID>ThrowsCount:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
+    <ID>ThrowsCount:ProfileSyncManager.kt$ProfileSyncManager$suspend fun uploadProfile(db: FirebaseFirestore, uid: String)</ID>
+    <ID>ThrowsCount:RelationSyncManager.kt$RelationSyncManager$suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -&gt; Unit): String?</ID>
     <ID>TooManyFunctions:AnalysisDataViewModel.kt$AnalysisDataViewModel : ViewModel</ID>
     <ID>TooManyFunctions:CalendarViewModel.kt$CalendarViewModel : ViewModel</ID>
     <ID>TooManyFunctions:CorrelationContent.kt$ee.nano.ui.analysis.CorrelationContent.kt</ID>
@@ -109,5 +651,86 @@
     <ID>TooManyFunctions:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommandsRemoteStamps</ID>
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepositoryIPersonCacheRepository</ID>
+    <ID>TopLevelPropertyNaming:OieTheme.kt$const val SubtleDividerAlpha = 0.5f</ID>
+    <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationRowAlpha = 0.06f</ID>
+    <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationBandAlpha = 0.08f</ID>
+    <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationStripAlpha = 0.30f</ID>
+    <ID>TopLevelPropertyNaming:OieTheme.kt$const val MarkedDayBadgeTintAlpha = 0.12f</ID>
+    <ID>UnusedParameter:DateUtils.kt$DateUtils$lang: AppLanguage = AppLanguage.ET</ID>
+    <ID>UnusedParameter:MedicationDayBottomSheet.kt$localEntryIds: Set&lt;Long&gt;</ID>
+    <ID>UnusedParameter:MedicationDayBottomSheet.kt$selectedChildUid: String?</ID>
+    <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$activeTargetUid: String?</ID>
+    <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$selectedChildUid: String?</ID>
+    <ID>UnusedParameter:OieSectionContent.kt$allSymptoms: List&lt;ee.nano.domain.model.SymptomRecord&gt; = emptyList()</ID>
+    <ID>UnusedParameter:OieSectionContent.kt$monitoredSymptomIds: Set&lt;Long&gt; = emptySet()</ID>
+    <ID>UnusedParameter:SymptomMarkNoteDialog.kt$date: String</ID>
+    <ID>UnusedParameter:SymptomMarkNoteDialog.kt$isChildContext: Boolean</ID>
+    <ID>UnusedParameter:SyncService.kt$SyncService$ownUid: String</ID>
+    <ID>UnusedParameter:SyncService.kt$SyncService$parentUid: String</ID>
+    <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:AnalysisChartControls.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:AnalysisChartControls.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:AnalysisOrchestrator.kt$import kotlinx.coroutines.*</ID>
+    <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.foundation.*</ID>
+    <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:CalendarDayCell.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:CalendarDayCell.kt$import ee.nano.ui.theme.*</ID>
+    <ID>WildcardImport:CalendarGrid.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:CalendarGrid.kt$import ee.nano.ui.theme.*</ID>
+    <ID>WildcardImport:DailySummaryBottomSheet.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:DailySummaryBottomSheet.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:DiaryDao.kt$import androidx.room.*</ID>
+    <ID>WildcardImport:DiaryDao.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:DiaryDatabase.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:DiarySyncManager.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:EffectivenessEvidenceRepositoryImpl.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:EffectivenessTimeline.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:EffectivenessTimelineViewModel.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:ExportSheet.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:ExportSheet.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:ExportSheet.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:ExportSheet.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:GetEffectivenessTimelineUseCase.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:MedicationCalendarGrid.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationComparisonOverview.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationComparisonOverview.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:MedicationComparisonOverview.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:MedicationComparisonOverview.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:MedicationDao.kt$import androidx.room.*</ID>
+    <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:MedicationListSection.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationListSection.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:MedicationListSection.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:MedicationPickerSheet.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationPickerSheet.kt$import androidx.compose.material.icons.filled.*</ID>
+    <ID>WildcardImport:MedicationPickerSheet.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:MedicationPickerSheet.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:MedicationPickerState.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:MedicationSyncManager.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:MedicationTakenLogManagementOverlay.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:MedicationTakenLogManagementOverlay.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:MedicationTakenLogManagementOverlay.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:ProfileSyncManager.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:RelationSyncManager.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:RepositoryModule.kt$import ee.nano.domain.repository.*</ID>
+    <ID>WildcardImport:RepositoryModule.kt$import ee.nano.domain.sync.*</ID>
+    <ID>WildcardImport:SymptomCalendarGrid.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:SymptomDao.kt$import androidx.room.*</ID>
+    <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:SymptomMarkNoteDialog.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:SymptomMarkNoteDialog.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:SyncService.kt$import ee.nano.data.remote.*</ID>
+    <ID>WildcardImport:SyncService.kt$import ee.nano.domain.enum.*</ID>
+    <ID>WildcardImport:SyncService.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:SyncService.kt$import ee.nano.domain.sync.*</ID>
+    <ID>WildcardImport:SyncViewModel.kt$import ee.nano.domain.model.*</ID>
+    <ID>WildcardImport:TimelineColumn.kt$import androidx.compose.foundation.layout.*</ID>
   </CurrentIssues>
 </SmellBaseline>

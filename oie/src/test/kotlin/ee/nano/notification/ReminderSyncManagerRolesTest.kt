@@ -14,6 +14,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
+import ee.nano.testsupport.pendingIntent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -83,7 +84,7 @@ class ReminderSyncManagerRolesTest {
         val alarms = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
         assertEquals(
             setOf("Ema", "Laps", "Vanaema"),
-            alarms.map { shadowOf(it.operation).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME) }.toSet(),
+            alarms.map { shadowOf(it.pendingIntent).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME) }.toSet(),
         )
     }
 

@@ -378,7 +378,7 @@ class CalendarViewModel(
             val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
             val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
             val selectedSymptoms: Map<Long, Int?> = when {
-                showsRemote && remoteDetail != null && catalogue != null ->
+                showsRemote && catalogue != null ->
                     catalogue.symptomsOf(remoteDetail)
                         .groupBy({ it.symptomId }, { it.severity })
                         .mapValues { (_, feelings) -> feelings.reduce(DayRecordMerge::severity) }

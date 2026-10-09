@@ -68,7 +68,7 @@ class CsvFileWriterImplTest {
 
         val file = platform.sharedFiles.single()
         assertEquals("oie-export-ann.csv", file.name)
-        assertEquals(shareRoot, file.parentFile.parentFile)
+        assertEquals(shareRoot, file.folder().folder())
         assertEquals("content://test.fileprovider/oie_exports/oie-export-ann.csv", uri)
         assertArrayEquals(csv.toByteArray(Charsets.UTF_8), file.readBytes())
     }
@@ -86,12 +86,12 @@ class CsvFileWriterImplTest {
     @Test
     fun `a share sweeps shares past the keep time and the cache-root csvs of older builds`() = runTest(io) {
         writer.writeShareFile("old.csv", csv)
-        val old = platform.sharedFiles.single().parentFile
+        val old = platform.sharedFiles.single().folder()
         old.setLastModified(now - CsvFileWriterImpl.SHARE_KEEP_MS - 1)
         writer.writeShareFile("recent.csv", csv)
-        val recent = platform.sharedFiles.last().parentFile
+        val recent = platform.sharedFiles.last().folder()
         val legacy = File(cacheDir, "oie-export-legacy.csv").apply { writeText("legacy") }
-        val pending = File(cacheDir, "pending-save/pending-1.csv").apply { parentFile.mkdirs(); writeText("pending") }
+        val pending = File(cacheDir, "pending-save/pending-1.csv").apply { folder().mkdirs(); writeText("pending") }
 
         writer.writeShareFile("new.csv", csv)
 
@@ -226,4 +226,6 @@ class CsvFileWriterImplTest {
         }
         assertEquals(emptyList<File>(), shareRoot.listFiles()?.toList().orEmpty())
     }
+
+    private fun File.folder(): File = checkNotNull(parentFile)
 }
