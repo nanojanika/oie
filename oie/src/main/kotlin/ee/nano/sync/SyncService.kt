@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -391,18 +392,25 @@ class SyncService(
         }
     }
 
-    override fun requestRoleChange() = relationManager.requestRoleChange(dbOrThrow(), currentUid.value ?: "")
-    override fun approveRoleChange(childUid: String) = relationManager.approveRoleChange(dbOrThrow(), currentUid.value ?: "", childUid)
+    private fun runCommand(errorKey: String, command: suspend () -> CommandOutcome) =
+        runRelationCommand(scope, errorKey, lastError, authManager::setLastError, command)
+
+    override fun requestRoleChange() =
+        runCommand(RelationCommandErrors.REQUEST_FAILED) { relationManager.requestRoleChange(dbOrThrow(), currentUid.value ?: "") }
+    override fun approveRoleChange(childUid: String) =
+        runCommand(RelationCommandErrors.DECISION_FAILED) { relationManager.approveRoleChange(dbOrThrow(), currentUid.value ?: "", childUid) }
     override fun denyRoleChange(childUid: String) {
         val parentUid = currentUid.value ?: return
-        relationManager.denyRoleChange(dbOrThrow(), parentUid, childUid)
+        runCommand(RelationCommandErrors.DECISION_FAILED) { relationManager.denyRoleChange(dbOrThrow(), parentUid, childUid) }
     }
-    override fun requestAccountDeletion() = relationManager.requestAccountDeletion(dbOrThrow(), currentUid.value ?: "")
+    override fun requestAccountDeletion() =
+        runCommand(RelationCommandErrors.REQUEST_FAILED) { relationManager.requestAccountDeletion(dbOrThrow(), currentUid.value ?: "") }
     override fun approveAccountDeletion(childUid: String) {
         val nickname = linkedChildren.value.find { it.uid == childUid }?.nickname
-        relationManager.approveAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid, nickname)
+        runCommand(RelationCommandErrors.DECISION_FAILED) { relationManager.approveAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid, nickname) }
     }
-    override fun denyAccountDeletion(childUid: String) = relationManager.denyAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid)
+    override fun denyAccountDeletion(childUid: String) =
+        runCommand(RelationCommandErrors.DECISION_FAILED) { relationManager.denyAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid) }
     override fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     override suspend fun deleteAccount(): Boolean {

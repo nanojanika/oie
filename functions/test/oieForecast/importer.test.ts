@@ -297,3 +297,26 @@ function responseFor(seed: number, omitVariables: string[] = []) {
     }
   };
 }
+
+test("a source that does not answer in time counts as unreachable and keeps the stale snapshot", async () => {
+  const nowIso = "2026-06-21T10:00:00.000Z";
+  const existing = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], responseFor(1), "2026-06-21T09:00:00.000Z");
+  const writer = new MemoryForecastWriter([["tallinn", existing]]);
+  let sawSignal = false;
+
+  const result = await runOieForecastImport({
+    fetchImpl: (_url: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        sawSignal = init?.signal != null;
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+    fetchTimeoutMs: 10,
+    writer,
+    logger: new MemoryLogger(),
+    now: () => new Date(nowIso)
+  });
+
+  assert.equal(sawSignal, true);
+  assert.equal(result.status, "unavailable");
+  assert.equal(writer.documents.get("tallinn")?.staleReason, "SOURCE_UNREACHABLE");
+});

@@ -34,6 +34,7 @@ async function manualRun() {
     } else {
       console.error("❌ Import failed:", error);
     }
+    process.exitCode = 1;
   }
 }
 

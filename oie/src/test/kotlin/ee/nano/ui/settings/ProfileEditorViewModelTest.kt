@@ -1,0 +1,280 @@
+package ee.nano.ui.settings
+
+import ee.nano.domain.sync.RelationCommandErrors
+import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.sync.MARK_COLLECTIONS
+import ee.nano.sync.OwnDataState
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.profileEditorViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProfileEditorViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val profiles = FakeUserProfileRepository()
+    private val context = SelectedContextRepositoryImpl(profiles)
+    private val sync = FakeSyncRoles()
+
+    init {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel(profiles: IUserProfileRepository = this.profiles) =
+        profileEditorViewModel(profiles = profiles, contextRepo = context, sync = sync).also { dispatcher.scheduler.runCurrent() }
+
+    private fun calls(name: String): List<List<Any?>> = sync.calls.filter { it.name == name }.map { it.args }
+
+    private fun ownDataLoaded() {
+        sync.currentUid.value = "kid"
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
+        sync.hasLinkedParents.value = true
+        sync.settledListenerKeys.value = MARK_COLLECTIONS.map { "self:$it" }.toSet()
+    }
+
+    @Test
+    fun `the first state is the sources' current one`() {
+        profiles.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD))
+        sync.roleChangePending.value = true
+        sync.currentUid.value = "kid"
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
+        sync.hasLinkedParents.value = true
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-10-01"))
+
+        val state = viewModel().uiState.value
+
+        assertEquals("Mari", state.profile.nickname)
+        assertTrue(state.roleChangePending)
+        assertTrue(state.hasLinkedParents)
+        assertTrue(state.linkedParentsLoaded)
+        assertTrue(state.hasOwnRemoteData)
+        assertEquals("the own collections have not delivered yet", OwnDataState.LOADING, state.ownDataState)
+        assertFalse(state.accountDeletionInProgress)
+    }
+
+    @Test
+    fun `the own-data state turns ready once the own collections deliver, and failed when one fails`() {
+        sync.currentUid.value = "kid"
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
+        sync.hasLinkedParents.value = true
+        val vm = viewModel()
+        assertEquals(OwnDataState.LOADING, vm.uiState.value.ownDataState)
+
+        ownDataLoaded()
+        assertEquals(OwnDataState.READY, vm.refreshUiState().value.ownDataState)
+
+        sync.failedListenerKeys.value = setOf("self:${MARK_COLLECTIONS.first()}")
+        assertEquals(OwnDataState.FAILED, vm.refreshUiState().value.ownDataState)
+    }
+
+    @Test
+    fun `the state follows the sources while collected, and a refresh after the pipeline stopped is current`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        runCurrent()
+        sync.roleChangePending.value = true
+        runCurrent()
+        assertTrue(vm.uiState.value.roleChangePending)
+
+        collector.cancel()
+        advanceTimeBy(5_001)
+        runCurrent()
+        sync.hasLinkedParents.value = true
+        runCurrent()
+        assertFalse("stopped: the shared state keeps the old value", vm.uiState.value.hasLinkedParents)
+        assertTrue(vm.refreshUiState().value.hasLinkedParents)
+    }
+
+    @Test
+    fun `a failed request shows in the editor until dismissed, a Seaded-only error does not`() {
+        val vm = viewModel()
+
+        sync.lastError.value = RelationCommandErrors.REQUEST_FAILED
+        assertEquals(RelationCommandErrors.REQUEST_FAILED, vm.refreshUiState().value.requestError)
+        vm.onEvent(ProfileEditorEvent.DismissRequestError)
+        assertEquals(null, vm.refreshUiState().value.requestError)
+
+        sync.lastError.value = RelationCommandErrors.DECISION_FAILED
+        assertEquals(null, vm.refreshUiState().value.requestError)
+    }
+
+    @Test
+    fun `the requests and the reload reach the sync roles`() {
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.RequestRoleChange)
+        vm.onEvent(ProfileEditorEvent.RequestAccountDeletion)
+        vm.onEvent(ProfileEditorEvent.ReloadOwnData)
+
+        assertEquals(listOf("requestRoleChange", "requestAccountDeletion", "reloadOwnData"), sync.calls.map { it.name })
+    }
+
+    @Test
+    fun `saving an edited profile keeps the stored deletion flags and uploads it`() {
+        profiles.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari-Liis")))
+
+        assertEquals(UserProfile(nickname = "Mari-Liis", isInactive = true, pendingDeletion = true), profiles.get())
+        assertEquals(1, calls("uploadCurrentProfile").size)
+    }
+
+    @Test
+    fun `an edit after setup keeps the stored role and the first setup takes the chosen one`() {
+        profiles.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT))
+        viewModel().onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_CHILD)))
+        assertEquals(UserProfile.ROLE_PARENT, profiles.get().role)
+
+        val firstSetup = object : IUserProfileRepository by profiles {
+            override fun isSetupComplete(): Boolean = false
+        }
+        profiles.save(UserProfile())
+        viewModel(firstSetup).onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT)))
+        assertEquals(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT), profiles.get())
+    }
+
+    @Test
+    fun `a failed account deletion shows progress, puts the context back and leaves the editor open`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        context.transformContext {
+            it.copy(activePerson = PersonTarget.ManagedDependent("dep"), dateRange = DateRange("2026-08-01", "2026-08-20"),
+                useCustomRange = true, monitoredSymptomIds = setOf(5L))
+        }
+        val before = context.selectedContext.value
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { remote.await() }
+        val vm = viewModel()
+
+        val result = async { vm.deleteAccount() }
+        runCurrent()
+        assertTrue(vm.refreshUiState().value.accountDeletionInProgress)
+        assertEquals(PersonTarget.Self, context.selectedContext.value.activePerson)
+        assertEquals(emptySet<Long>(), context.selectedContext.value.monitoredSymptomIds)
+
+        remote.complete(false)
+        assertFalse(result.await())
+        assertEquals(before, context.selectedContext.value)
+        assertFalse(vm.refreshUiState().value.accountDeletionInProgress)
+        assertEquals("the profile follows the store only", "Mari", vm.uiState.value.profile.nickname)
+    }
+
+    @Test
+    fun `a successful account deletion returns true and the profile follows the cleared store`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); true }
+        val vm = viewModel()
+
+        assertTrue(vm.deleteAccount())
+        assertEquals(UserProfile(), vm.refreshUiState().value.profile)
+        assertEquals(PersonTarget.Self, context.selectedContext.value.activePerson)
+    }
+
+    @Test
+    fun `an account deletion before the own data has loaded is refused and nothing is deleted`() = runTest(dispatcher) {
+        sync.currentUid.value = "kid"
+        val vm = viewModel()
+        assertEquals(OwnDataState.LOADING, vm.uiState.value.ownDataState)
+
+        assertFalse(vm.deleteAccount())
+        assertTrue(calls("deleteAccount").isEmpty())
+
+        ownDataLoaded()
+        assertTrue(vm.deleteAccount())
+    }
+
+    @Test
+    fun `an active child with a linked parent and own data must request the deletion`() = runTest(dispatcher) {
+        profiles.save(UserProfile(role = UserProfile.ROLE_CHILD))
+        ownDataLoaded()
+        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-10-01", icon = "🤧"))
+        val vm = viewModel()
+
+        assertFalse(vm.deleteAccount())
+        assertTrue(calls("deleteAccount").isEmpty())
+    }
+
+    @Test
+    fun `the delete event keeps the deletion in progress until its outcome, then marks the account deleted until seen`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertTrue(vm.refreshUiState().value.accountDeletionInProgress)
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Late")))
+        assertTrue(calls("uploadCurrentProfile").isEmpty())
+
+        remote.complete(true)
+        runCurrent()
+        val done = vm.refreshUiState().value
+        assertTrue("closed from the state, also after a recreation", done.accountDeleted)
+        assertFalse(done.accountDeletionInProgress)
+        assertEquals(1, calls("deleteAccount").size)
+
+        vm.onEvent(ProfileEditorEvent.DeletionSeen)
+        assertFalse(vm.refreshUiState().value.accountDeleted)
+    }
+
+    @Test
+    fun `a failed delete event leaves the editor open and allows another try`() = runTest(dispatcher) {
+        sync.deleteAccountResult = false
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        val state = vm.refreshUiState().value
+        assertFalse(state.accountDeleted)
+        assertFalse(state.accountDeletionInProgress)
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertEquals(2, calls("deleteAccount").size)
+    }
+
+    @Test
+    fun `a second account deletion while one runs is refused and deletes once`() = runTest(dispatcher) {
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { remote.await() }
+        val vm = viewModel()
+
+        val first = async { vm.deleteAccount() }
+        runCurrent()
+        assertFalse(vm.deleteAccount())
+        remote.complete(true)
+
+        assertTrue(first.await())
+        assertEquals(1, calls("deleteAccount").size)
+    }
+}

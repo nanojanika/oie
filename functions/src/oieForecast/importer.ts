@@ -16,6 +16,7 @@ export interface ForecastImportLogger {
 
 export interface ForecastImporterOptions {
   fetchImpl: typeof fetch;
+  fetchTimeoutMs?: number;
   writer: ForecastImportWriter;
   now?: () => Date;
   logger?: ForecastImportLogger;
@@ -34,6 +35,8 @@ export interface ForecastImportResult {
   failedSpecies: string[];
 }
 
+const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
+
 export async function runOieForecastImport(options: ForecastImporterOptions): Promise<ForecastImportResult> {
   const nowIso = (options.now?.() ?? new Date()).toISOString();
   const runId = options.runIdFactory?.(nowIso) ?? buildRunId(nowIso);
@@ -41,7 +44,9 @@ export async function runOieForecastImport(options: ForecastImporterOptions): Pr
 
   let response: Response;
   try {
-    response = await options.fetchImpl(buildOpenMeteoForecastUrl());
+    response = await options.fetchImpl(buildOpenMeteoForecastUrl(), {
+      signal: AbortSignal.timeout(options.fetchTimeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS)
+    });
   } catch {
     return preserveFullFailure(options.writer, logger, nowIso, runId, "SOURCE_UNREACHABLE");
   }
@@ -53,8 +58,9 @@ export async function runOieForecastImport(options: ForecastImporterOptions): Pr
   let payload: OpenMeteoAirQualityResponse;
   try {
     payload = (await response.json()) as OpenMeteoAirQualityResponse;
-  } catch {
-    return preserveFullFailure(options.writer, logger, nowIso, runId, "SOURCE_MALFORMED_JSON");
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return preserveFullFailure(options.writer, logger, nowIso, runId, timedOut ? "SOURCE_UNREACHABLE" : "SOURCE_MALFORMED_JSON");
   }
 
   const normalized = normalizeOpenMeteoForecastRun(payload, nowIso, MVP_FORECAST_LOCATIONS, runId);

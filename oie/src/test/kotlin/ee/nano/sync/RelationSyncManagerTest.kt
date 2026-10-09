@@ -17,6 +17,7 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -223,6 +224,65 @@ class RelationSyncManagerTest {
             ),
             fake.writes
         )
+    }
+
+    private fun seedOpenRoleRequest() {
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.seed("users/$KID/linkedParents/$PARENT")
+    }
+
+    @Test
+    fun `a confirmed decision is done, an already decided one is skipped`() = runManagerTest {
+        seedOpenRoleRequest()
+
+        assertEquals(CommandOutcome.DONE, manager.approveRoleChange(db, PARENT, KID))
+        assertEquals(CommandOutcome.SKIPPED, manager.approveRoleChange(db, PARENT, KID))
+        assertEquals(CommandOutcome.SKIPPED, manager.denyRoleChange(db, PARENT, KID))
+    }
+
+    @Test
+    fun `a refused decision is failed and writes nothing`() = runManagerTest {
+        seedOpenRoleRequest()
+        fake.fail("users/$KID/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+
+        assertEquals(CommandOutcome.FAILED, manager.approveRoleChange(db, PARENT, KID))
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a decision the server does not answer is reported queued after the timeout, not awaited for ever`() = runManagerTest {
+        seedOpenRoleRequest()
+        fake.hang("users/$KID/profile/data", on = FakeFirestore.On.UPDATE)
+
+        val started = currentTime
+        assertEquals(CommandOutcome.QUEUED, manager.approveRoleChange(db, PARENT, KID))
+        assertEquals(RelationSyncManager.WRITE_TIMEOUT_MS, currentTime - started)
+    }
+
+    @Test
+    fun `offline, a request with several parents waits one timeout, not one per message`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻")
+        seedChildWithParents()
+        fake.hang("users/$KID/profile/data", on = FakeFirestore.On.UPDATE)
+        fake.hang("users/$PARENT/messages/*")
+        fake.hang("users/$OTHER_PARENT/messages/*")
+
+        val started = currentTime
+        assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
+        assertEquals(RelationSyncManager.WRITE_TIMEOUT_MS, currentTime - started)
+    }
+
+    @Test
+    fun `a child's requests report their outcome too`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻")
+        assertEquals(CommandOutcome.SKIPPED, manager.requestRoleChange(db, KID))
+
+        seedChildWithParents()
+        assertEquals(CommandOutcome.DONE, manager.requestRoleChange(db, KID))
+
+        fake.hang("users/$KID/profile/data", on = FakeFirestore.On.UPDATE)
+        assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
     }
 
     @Test
