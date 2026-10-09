@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.model.isAnalysisRangeTooLong
+import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import kotlinx.coroutines.Job
@@ -33,7 +35,8 @@ sealed class EffectivenessTimelineUiState {
 
 class EffectivenessTimelineViewModel(
     private val getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
-    private val contextRepo: ISelectedContextRepository
+    private val contextRepo: ISelectedContextRepository,
+    private val analysisRunner: IAnalysisRunner,
 ) : ViewModel() {
 
     private val _timelineState = MutableStateFlow<EffectivenessTimelineUiState>(EffectivenessTimelineUiState.Loading)
@@ -64,6 +67,12 @@ class EffectivenessTimelineViewModel(
                 }
 
                 val (startDate, endDate) = bounds
+                if (isAnalysisRangeTooLong(startDate, endDate)) {
+                    _selectedDay.value = null
+                    _selectedEvidence.value = null
+                    _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
+                    return@collectLatest
+                }
                 getEffectivenessTimelineUseCase.observeEvidenceChanges(context.activePerson)
                     .onStart { emit(Unit) }
                     .collectLatest {
@@ -71,25 +80,18 @@ class EffectivenessTimelineViewModel(
                         _selectedEvidence.value = null
                         _timelineState.value = EffectivenessTimelineUiState.Loading
 
-                        val result = getEffectivenessTimelineUseCase(
-                            startDate = startDate,
-                            endDate = endDate,
-                            target = context.activePerson,
-                            station = context.station
-                        )
+                        val result = analysisRunner.compute {
+                            getEffectivenessTimelineUseCase(
+                                startDate = startDate,
+                                endDate = endDate,
+                                target = context.activePerson,
+                                station = context.station
+                            )
+                        }
 
                         _timelineState.value = when (result) {
                             is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-                            is Result.Error -> {
-                                when {
-                                    result.message.contains("Date range too large") -> {
-                                        EffectivenessTimelineUiState.RangeTooLong
-                                    }
-                                    else -> {
-                                        EffectivenessTimelineUiState.Error(result.message)
-                                    }
-                                }
-                            }
+                            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
                             is Result.Loading -> EffectivenessTimelineUiState.Loading
                         }
                     }

@@ -5,6 +5,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
+import ee.nano.domain.model.isAnalysisRangeTooLong
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
@@ -37,7 +38,7 @@ class GetEffectivenessTimelineUseCase(
                 return Result.Error("Invalid date range")
             }
 
-            if (DateUtils.daysBetween(start, end) > MAX_RANGE_DAYS) {
+            if (isAnalysisRangeTooLong(start, end)) {
                 return Result.Error("Date range too large (max 1 year)")
             }
 
@@ -309,7 +310,4 @@ class GetEffectivenessTimelineUseCase(
         else -> 0
     }
 
-    companion object {
-        private const val MAX_RANGE_DAYS = 366
-    }
 }

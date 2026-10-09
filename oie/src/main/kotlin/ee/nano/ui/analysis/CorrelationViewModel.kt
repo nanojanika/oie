@@ -1,6 +1,9 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
 import ee.nano.domain.model.SyncedSymptomCatalogue
+import ee.nano.domain.model.isAnalysisRangeTooLong
+import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
@@ -59,6 +62,8 @@ sealed class CorrelationUiState {
     ) : CorrelationUiState()
 
     object Error : CorrelationUiState()
+
+    object RangeTooLong : CorrelationUiState()
 }
 
 class CorrelationViewModel(
@@ -71,7 +76,8 @@ class CorrelationViewModel(
     ownRemoteData: OwnRemoteData,
     linkedChildrenData: LinkedChildrenData,
     dependentsData: DependentsData,
-    linkedParentsData: LinkedParentsData
+    linkedParentsData: LinkedParentsData,
+    private val analysisRunner: IAnalysisRunner,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
@@ -203,6 +209,10 @@ class CorrelationViewModel(
     fun loadCorrelation() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
+            if (isAnalysisRangeTooLong(startDate, endDate)) {
+                _uiState.value = CorrelationUiState.RangeTooLong
+                return@launch
+            }
             _uiState.value = CorrelationUiState.Loading
             try {
                 val startIso = startDate
@@ -323,17 +333,19 @@ class CorrelationViewModel(
                     )
                 }
 
-                val result = CorrelationAnalyzer.analyze(
-                    entries            = scoredEntries,
-                    symptomMarks       = scoredSymptomMarks,
-                    allDiarySymptoms   = diarySymptoms,
-                    symptoms           = merged.symptomCatalogue,
-                    allergens          = allergens,
-                    oieByStation    = oieByStation,
-                    medicationPeriods  = medicationPeriods,
-                    startIso           = startIso,
-                    endIso             = endIso
-                )
+                val result = analysisRunner.compute {
+                    CorrelationAnalyzer.analyze(
+                        entries            = scoredEntries,
+                        symptomMarks       = scoredSymptomMarks,
+                        allDiarySymptoms   = diarySymptoms,
+                        symptoms           = merged.symptomCatalogue,
+                        allergens          = allergens,
+                        oieByStation    = oieByStation,
+                        medicationPeriods  = medicationPeriods,
+                        startIso           = startIso,
+                        endIso             = endIso
+                    )
+                }
                 ensureActive()
                 _uiState.value = CorrelationUiState.Ready(
                     result = result,
