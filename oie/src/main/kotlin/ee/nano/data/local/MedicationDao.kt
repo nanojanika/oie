@@ -1,5 +1,6 @@
 package ee.nano.data.local
 
+import ee.nano.domain.model.SavedMedicationEntry
 import androidx.room.*
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AdoptedMedicationEntry
@@ -76,6 +77,18 @@ interface MedicationDao {
             candidate = candidate.copy(id = newRecordId())
         }
         error("no free medication entry id after $FRESH_ID_ATTEMPTS attempts")
+    }
+
+    @Transaction
+    suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry {
+        val existing = getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+        if (existing != null) {
+            val updated = entry.copy(id = existing.id, remoteId = existing.remoteId)
+            updateMedicationEntry(updated)
+            return SavedMedicationEntry(updated, existing)
+        }
+        val fresh = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
+        return SavedMedicationEntry(insertMedicationEntryWithFreshId(fresh), replaced = null)
     }
 
     @Transaction

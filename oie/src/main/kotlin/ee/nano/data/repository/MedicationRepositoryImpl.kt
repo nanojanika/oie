@@ -6,6 +6,7 @@ import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.IMedicationRepository
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ class MedicationRepositoryImpl(
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry.pending())
+    override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry = dao.saveMedicationEntryByMatch(entry.pending())
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry.pending())
     override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) = dao.updateMedicationStatus(id, status)

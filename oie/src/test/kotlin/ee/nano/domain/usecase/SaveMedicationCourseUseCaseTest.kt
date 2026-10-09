@@ -1,7 +1,10 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.model.MedicationCourseProblem
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
@@ -37,14 +40,11 @@ class SaveMedicationCourseUseCaseTest {
     }
 
     private fun recording(medications: FakeMedicationRepository) = object : IMedicationRepository by medications {
-        override suspend fun updateMedicationEntry(entry: MedicationEntry) {
-            noteUploads()
-            events += "update ${entry.id}"
-            medications.updateMedicationEntry(entry)
-        }
-
-        override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry =
-            medications.insertMedicationEntryWithFreshId(entry).also { noteUploads(); events += "insert ${it.id}" }
+        override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry =
+            medications.saveMedicationEntryByMatch(entry).also {
+                noteUploads()
+                events += if (it.replaced != null) "update ${it.entry.id}" else "insert ${it.entry.id}"
+            }
     }
 
     private val recordingReminders = object : IMedicationReminderScheduler by reminders {
@@ -66,14 +66,13 @@ class SaveMedicationCourseUseCaseTest {
         requested: MedicationEntry,
         record: MedicationRecord? = null,
         targetUid: () -> String? = { null },
-    ) = runBlocking {
+    ): Set<MedicationCourseProblem> = runBlocking {
         SaveMedicationCourseUseCase(recording(medications), recordingReminders, router)(
             requested,
             record,
             targetUid,
             personName = { personNameReads++; "Mari" },
-        )
-        noteUploads()
+        ).also { noteUploads() }
     }
 
     @Test
@@ -87,6 +86,34 @@ class SaveMedicationCourseUseCaseTest {
         assertEquals(listOf("insert ${stored.id}", "uploaded ${stored.id} to me"), events)
         assertTrue(reminders.calls.isEmpty())
         assertEquals(0, personNameReads)
+    }
+
+    @Test
+    fun `a course that breaks the course rule is refused with its problems and nothing is written`() {
+        val medications = FakeMedicationRepository(records = listOf(cetirizine))
+
+        val problems = save(
+            medications,
+            MedicationEntry(
+                medicationId = 3L, startDate = DAY, endDate = "2026-05-01",
+                reminderEnabled = true, reminderType = ReminderType.DAYS, reminderIntervalDays = 0,
+            ),
+        )
+
+        assertEquals(setOf(MedicationCourseProblem.END_BEFORE_START, MedicationCourseProblem.INTERVAL), problems)
+        assertTrue(medications.entries.isEmpty())
+        assertTrue(events.isEmpty())
+        assertTrue(reminders.calls.isEmpty())
+    }
+
+    @Test
+    fun `a course for a remote-only record passes the rule under the adopted record's id`() {
+        val medications = FakeMedicationRepository()
+
+        val problems = save(medications, MedicationEntry(medicationId = 700L, startDate = DAY), MedicationRecord(id = 700L, name = "Nasonex", isCustom = true))
+
+        assertEquals(emptySet<MedicationCourseProblem>(), problems)
+        assertEquals(1, medications.entries.size)
     }
 
     @Test

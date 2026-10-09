@@ -35,6 +35,8 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SavedMedicationEntry
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -99,6 +101,18 @@ class CalendarViewModelTest {
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
+        coEvery { medications.saveMedicationEntryByMatch(any()) } coAnswers {
+            val entry = firstArg<MedicationEntry>()
+            val existing = medications.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+            if (existing != null) {
+                val updated = entry.copy(id = existing.id, remoteId = existing.remoteId)
+                medications.updateMedicationEntry(updated)
+                SavedMedicationEntry(updated, existing)
+            } else {
+                val fresh = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
+                SavedMedicationEntry(medications.insertMedicationEntryWithFreshId(fresh), replaced = null)
+            }
+        }
         coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
         
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
@@ -1543,6 +1557,29 @@ class CalendarViewModelTest {
 
         assertTrue((5L to null) in reminderScheduler.cancelledKeys)
         assertTrue(reminderScheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun `a new, edited or remote-only course that breaks the rule is not written, planned or uploaded`() {
+        recordingAppLog { lines ->
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.runCurrent()
+            val broken = MedicationEntry(id = 11L, medicationId = 3L, startDate = TEST_DATE, endDate = "2020-01-01")
+
+            viewModel.insertMedicationEntry(broken.copy(id = 0L))
+            viewModel.updateMedicationEntry(broken)
+            viewModel.uploadMedicationEntry(broken, null, MedicationRecord(id = 3L, name = "Zyrtec"))
+            testDispatcher.scheduler.runCurrent()
+
+            coVerify(exactly = 0) { medications.saveMedicationEntryByMatch(any()) }
+            coVerify(exactly = 0) { medications.updateMedicationEntry(any()) }
+            assertTrue(reminderScheduler.calls.isEmpty())
+            assertTrue(sync.medicationEntriesUploaded.isEmpty())
+            assertEquals(
+                setOf("insertMedicationEntry", "updateMedicationEntry", "uploadMedicationEntry").map { "$it refused: [END_BEFORE_START]" }.toSet(),
+                lines.filter { it.tag == "CalendarViewModel" }.map { it.message }.toSet(),
+            )
+        }
     }
 
     @Test

@@ -6,6 +6,7 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.MARK_COLLECTIONS
@@ -145,6 +146,20 @@ class ProfileEditorViewModelTest {
         vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari-Liis")))
 
         assertEquals(UserProfile(nickname = "Mari-Liis", isInactive = true, pendingDeletion = true), profiles.get())
+        assertEquals(1, calls("uploadCurrentProfile").size)
+    }
+
+    @Test
+    fun `a saved name is trimmed and capped, and a blank one is not saved or uploaded`() {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "   ")))
+        assertEquals("Mari", profiles.get().nickname)
+        assertTrue(calls("uploadCurrentProfile").isEmpty())
+
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "  " + "a".repeat(40))))
+        assertEquals("a".repeat(Nickname.MAX_LENGTH), profiles.get().nickname)
         assertEquals(1, calls("uploadCurrentProfile").size)
     }
 

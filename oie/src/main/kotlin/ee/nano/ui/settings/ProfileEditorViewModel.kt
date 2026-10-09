@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import ee.nano.domain.model.Nickname
 import ee.nano.domain.sync.RelationCommandErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -114,9 +115,10 @@ class ProfileEditorViewModel(
 
     private fun saveProfile(profile: UserProfile) {
         if (accountDeletion.accountDeletionInProgress.value || deletion.value != DeletionPhase.IDLE) return
+        val name = Nickname.normalize(profile.nickname) ?: return
         val stored = profiles.get()
         val role = if (profiles.isSetupComplete()) stored.role else profile.role
-        profiles.save(profile.copy(role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
+        profiles.save(profile.copy(nickname = name, role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
         accountCommands.uploadCurrentProfile()
     }
 
