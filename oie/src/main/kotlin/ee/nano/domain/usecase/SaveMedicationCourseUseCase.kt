@@ -28,10 +28,10 @@ class SaveMedicationCourseUseCase(
         val saved = medications.saveMedicationEntryByMatch(requested.copy(medicationId = medicationId))
         val entryWithId = saved.entry
         saved.replaced?.takeIf { it.reminderEnabled }?.let { reminderScheduler.cancelReminder(it) }
-        remoteWrites.uploadMedicationEntry(entryWithId, entryWithId.targetUid, medications.getMedicationRecord(entryWithId.medicationId))
+        val medication = medications.getMedicationRecord(entryWithId.medicationId)
+        remoteWrites.uploadMedicationEntry(entryWithId, entryWithId.targetUid, medication)
 
         if (entryWithId.reminderEnabled) {
-            val medication = medications.getAllMedicationsOnce(targetUid()).find { it.id == entryWithId.medicationId }
             reminderScheduler.scheduleReminder(
                 entryWithId, medication?.name ?: "", personName(), isCustom = medication?.isCustom == true
             )

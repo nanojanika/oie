@@ -114,14 +114,14 @@ internal class CalendarMedicationState(
             val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
             medications.updateMedicationEntry(entry)
             reminderScheduler.cancelReminder(stored ?: entry)
+            val record = medications.getMedicationRecord(entry.medicationId)
             if (entry.reminderEnabled) {
-                val record = medications.getAllMedicationsOnce(session.activeTargetUid).find { it.id == entry.medicationId }
                 val personName = session.activeTargetName ?: profileStore.get().nickname
                 reminderScheduler.scheduleReminder(
                     entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
                 )
             }
-            remoteWrites.uploadMedicationEntry(entry, entry.targetUid ?: targetUid, medications.getMedicationRecord(entry.medicationId))
+            remoteWrites.uploadMedicationEntry(entry, entry.targetUid ?: targetUid, record)
             session.reload()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()

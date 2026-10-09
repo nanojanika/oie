@@ -113,6 +113,8 @@ class LoadForecastMarkOverlaysUseCase(
             detail.entry.date in range && (showsAll || detail.symptoms.any { it.symptomId in symptomIds })
         }
 
+        val recordsById = symptomRecords.distinctBy { it.id }.associateBy { it.id }
+
         fun shownSymptoms(detail: DiaryEntryWithDetails) =
             detail.symptoms.filter { showsAll || it.symptomId in symptomIds }
 
@@ -120,7 +122,7 @@ class LoadForecastMarkOverlaysUseCase(
             shownDetails(details)
                 .flatMap { detail ->
                     val icons = shownSymptoms(detail)
-                        .mapNotNull { s -> symptomRecords.find { it.id == s.symptomId }?.icon }
+                        .mapNotNull { s -> recordsById[s.symptomId]?.icon }
                     icons.map { detail.entry.date to it }
                 }
                 .groupBy({ it.first }, { it.second })
@@ -130,7 +132,7 @@ class LoadForecastMarkOverlaysUseCase(
                 .flatMap { detail ->
                     val symStrings = shownSymptoms(detail)
                         .mapNotNull { s ->
-                            symptomRecords.find { it.id == s.symptomId }?.let { record ->
+                            recordsById[s.symptomId]?.let { record ->
                                 "${record.icon} ${record.nameEt}"
                             }
                         }
