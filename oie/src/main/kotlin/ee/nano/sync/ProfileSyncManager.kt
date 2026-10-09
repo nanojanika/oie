@@ -5,9 +5,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.*
+import ee.nano.domain.repository.ISyncProfileStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +24,7 @@ import ee.nano.util.AppLog
 
 class ProfileSyncManager(
     private val scope: CoroutineScope,
-    private val profileStore: UserProfileStore
+    private val profileStore: ISyncProfileStore
 ) {
     private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren.asStateFlow()

@@ -8,13 +8,14 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheRepository {
+class UserProfileStore(context: Context) : ISyncProfileStore {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -92,7 +93,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         ed.apply()
     }
 
-    fun setPairingCode(code: String?) = write {
+    override fun setPairingCode(code: String?) = write {
         if (code != null) prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
     }
@@ -124,7 +125,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         return prefs.getString("person_type_$uid", null)
     }
 
-    fun clearPerson(uid: String) {
+    override fun clearPerson(uid: String) {
         prefs.edit()
             .remove("person_name_$uid")
             .remove("person_type_$uid")
@@ -163,7 +164,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         _themeModeFlow.value = mode
     }
 
-    fun clearProfile() = write {
+    override fun clearProfile() = write {
         val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
         val themeKeys = prefs.all.filterKeys { it == KEY_THEME_MODE || it == KEY_LEGACY_DARK_THEME }
         val edit = prefs.edit().clear().putString(KEY_LANGUAGE, lang)
@@ -190,19 +191,19 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         }
     }
 
-    fun getShownMessageIds(uid: String): Set<String> =
+    override fun getShownMessageIds(uid: String): Set<String> =
         prefs.getStringSet(shownMessageIdsKey(uid), emptySet())?.toSet() ?: emptySet()
 
-    fun setShownMessageIds(uid: String, ids: Set<String>) {
+    override fun setShownMessageIds(uid: String, ids: Set<String>) {
         prefs.edit().putStringSet(shownMessageIdsKey(uid), ids.toSet()).apply()
     }
 
     private fun shownMessageIdsKey(uid: String) = "${KEY_SHOWN_MESSAGE_IDS}_$uid"
 
-    fun getKnownDependentIds(parentUid: String): Set<String> =
+    override fun getKnownDependentIds(parentUid: String): Set<String> =
         prefs.getStringSet(knownDependentIdsKey(parentUid), emptySet())?.toSet() ?: emptySet()
 
-    fun setKnownDependentIds(parentUid: String, ids: Set<String>) {
+    override fun setKnownDependentIds(parentUid: String, ids: Set<String>) {
         prefs.edit().putStringSet(knownDependentIdsKey(parentUid), ids.toSet()).apply()
     }
 
@@ -234,7 +235,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         }.apply()
     }
 
-    fun restoreLegacyGuestBackup() {
+    override fun restoreLegacyGuestBackup() {
         val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
         if (wasGuestSession && hasGuestBackup()) {
             restoreFromBackup()
@@ -243,7 +244,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         }
     }
 
-    fun neutralizeLegacyGuestSession(): Boolean {
+    override fun neutralizeLegacyGuestSession(): Boolean {
         restoreLegacyGuestBackup()
         val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
         if (wasGuestSession) prefs.edit().putBoolean(KEY_IS_GUEST_SESSION, false).apply()

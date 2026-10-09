@@ -8,9 +8,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import ee.nano.data.local.UserProfileStore
 import ee.nano.R
 import ee.nano.domain.model.SystemMessage
+import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppStrings
 import ee.nano.util.NicknameKind
@@ -18,7 +18,7 @@ import ee.nano.util.displayNickname
 
 internal class SystemMessageNotifier(
     private val context: Context,
-    private val profileStore: UserProfileStore
+    private val profileStore: ISyncProfileStore
 ) {
 
     fun notifyNewMessages(uid: String, messages: List<SystemMessage>, complete: Boolean) {

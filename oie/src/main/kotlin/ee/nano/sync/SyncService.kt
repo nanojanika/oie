@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import com.google.firebase.firestore.DocumentReference
@@ -7,7 +8,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
-import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
@@ -45,7 +45,7 @@ import ee.nano.util.AppLog
 class SyncService(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val profileStore: UserProfileStore,
+    private val profileStore: ISyncProfileStore,
     private val medications: IMedicationRepository,
     private val localDataWipe: ILocalDataWipe,
     private val reminders: IMedicationReminderScheduler,

@@ -650,7 +650,7 @@
     <ID>TooManyFunctions:SymptomDao.kt$SymptomDao</ID>
     <ID>TooManyFunctions:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommandsRemoteStamps</ID>
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
-    <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepositoryIPersonCacheRepository</ID>
+    <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : ISyncProfileStore</ID>
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val SubtleDividerAlpha = 0.5f</ID>
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationRowAlpha = 0.06f</ID>
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationBandAlpha = 0.08f</ID>

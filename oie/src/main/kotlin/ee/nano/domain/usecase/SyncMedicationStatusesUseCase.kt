@@ -1,7 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.repository.IMedicationReminderScheduler
-import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IMedicationCourses
 import ee.nano.util.DateUtils
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CoroutineScope
@@ -11,7 +11,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class SyncMedicationStatusesUseCase(
-    private val medications: IMedicationRepository,
+    private val medications: IMedicationCourses,
     private val reminderScheduler: IMedicationReminderScheduler
 ) {
     suspend operator fun invoke(today: String) {
