@@ -2,34 +2,47 @@ package ee.nano.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
-class RoundingUtilsTest {
+@RunWith(Parameterized::class)
+class RoundingUtilsTest(
+    private val kind: String,
+    private val fraction: Float,
+    private val expected: Int,
+    @Suppress("unused") private val shown: String,
+) {
 
     @Test
-    fun `rounds half up to whole percentage`() {
-        assertEquals(50, RoundingUtils.roundToWholePercentage(0.5f))
-        assertEquals(51, RoundingUtils.roundToWholePercentage(0.505f))
-        assertEquals(50, RoundingUtils.roundToWholePercentage(0.499f))
-        assertEquals(51, RoundingUtils.roundToWholePercentage(0.509f))
-        
-        assertEquals(1, RoundingUtils.roundToWholePercentage(0.005f))
-        assertEquals(0, RoundingUtils.roundToWholePercentage(0.004f))
+    fun `the fraction rounds half up to a whole number`() {
+        val actual = if (kind == POINTS) RoundingUtils.roundToWholePercentagePoints(fraction) else RoundingUtils.roundToWholePercentage(fraction)
+        assertEquals(expected, actual)
     }
 
-    @Test
-    fun `rounds difference half up`() {
-        assertEquals(17, RoundingUtils.roundToWholePercentagePoints(0.166f))
-        assertEquals(-12, RoundingUtils.roundToWholePercentagePoints(-0.124f))
-        assertEquals(-13, RoundingUtils.roundToWholePercentagePoints(-0.125f))
-        assertEquals(0, RoundingUtils.roundToWholePercentagePoints(0.004f))
-        assertEquals(1, RoundingUtils.roundToWholePercentagePoints(0.005f))
-        assertEquals(-1, RoundingUtils.roundToWholePercentagePoints(-0.005f))
-    }
+    companion object {
+        const val PERCENT = "percent"
+        const val POINTS = "points"
 
-    @Test
-    fun `handles non-finite floats gracefully`() {
-        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.NaN))
-        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.POSITIVE_INFINITY))
-        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.NEGATIVE_INFINITY))
+        private fun row(kind: String, fraction: Float, expected: Int) = arrayOf<Any>(kind, fraction, expected, fraction.toString())
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0} {3} is {2}")
+        fun cases(): List<Array<Any>> = listOf(
+            row(PERCENT, 0.5f, 50),
+            row(PERCENT, 0.505f, 51),
+            row(PERCENT, 0.499f, 50),
+            row(PERCENT, 0.509f, 51),
+            row(PERCENT, 0.005f, 1),
+            row(PERCENT, 0.004f, 0),
+            row(PERCENT, Float.NaN, 0),
+            row(PERCENT, Float.POSITIVE_INFINITY, 0),
+            row(PERCENT, Float.NEGATIVE_INFINITY, 0),
+            row(POINTS, 0.166f, 17),
+            row(POINTS, -0.124f, -12),
+            row(POINTS, -0.125f, -13),
+            row(POINTS, 0.004f, 0),
+            row(POINTS, 0.005f, 1),
+            row(POINTS, -0.005f, -1),
+        )
     }
 }
