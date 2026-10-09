@@ -4,12 +4,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-suspend inline fun <T> fallbackOnError(fallback: T, block: () -> T): T =
+suspend inline fun <T> fallbackOnError(fallback: T, what: String, block: () -> T): T =
     try {
         block()
-    } catch (_: CancellationException) {
+    } catch (e: CancellationException) {
         currentCoroutineContext().ensureActive()
+        AppLog.w(FALLBACK_TAG, "$what failed; using the fallback", e)
         fallback
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        AppLog.w(FALLBACK_TAG, "$what failed; using the fallback", e)
         fallback
     }
+
+@PublishedApi
+internal const val FALLBACK_TAG = "Fallback"

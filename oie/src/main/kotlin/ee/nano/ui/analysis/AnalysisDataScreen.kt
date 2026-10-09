@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.util.AppLog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import ee.nano.domain.enum.AnalysisViewMode
@@ -99,6 +100,8 @@ import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.indicatorSeriesColors
 import ee.nano.ui.theme.sumSeriesColor
 import ee.nano.ui.theme.Spacing
+
+private const val ANALYSIS_SCREEN_TAG = "AnalysisDataScreen"
 
 @Composable
 fun AnalysisDataContent(
@@ -328,7 +331,8 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
                     }
                     context.startActivity(Intent.createChooser(intent, AppStrings.get("analysis.csv_chooser", lang)))
                     Toast.makeText(context, AppStrings.get("analysis.export_share_started", lang), Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    AppLog.w(ANALYSIS_SCREEN_TAG, "Opening the CSV share sheet failed", e)
                     Toast.makeText(context, AppStrings.get("analysis.export_share_failed", lang), Toast.LENGTH_LONG).show()
                 }
                 CsvExportEvent.ShareFailed ->

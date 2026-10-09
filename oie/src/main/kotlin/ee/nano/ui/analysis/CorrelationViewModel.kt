@@ -287,10 +287,14 @@ class CorrelationViewModel(
 
                 val localMedicationEntries = if (loadLocal) try {
                     medications.getMedicationEntriesInRange(startIso, endIso, targetUid)
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() } else emptyList()
+                } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    AppLog.w(TAG, "Local medication courses failed to load; the analysis runs without them", e); emptyList()
+                } else emptyList()
                 val localMedicationRecords = if (loadLocal) try {
                     medications.getAllMedicationsOnce(targetUid).associateBy { it.id }
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyMap() } else emptyMap()
+                } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    AppLog.w(TAG, "Local medication records failed to load; the analysis runs without them", e); emptyMap()
+                } else emptyMap()
                 fun inRange(entries: List<MedicationEntry>) = entries.filter {
                     it.startDate <= endIso && (it.endDate == null || it.endDate >= startIso)
                 }

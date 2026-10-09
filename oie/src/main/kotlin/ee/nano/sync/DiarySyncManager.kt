@@ -216,10 +216,17 @@ class DiarySyncManager(
         diaryRoot(db, currentUid, uid, isDependent).collection("symptomMarks").document(markId.toString()).delete().await()
     }
 
-    suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> =
-        db.collection("marks").document(uid).collection("symptomMarks")
-            .get(com.google.firebase.firestore.Source.SERVER).await()
-            .documents.mapNotNull { doc -> runCatching { doc.toSymptomMark() }.getOrNull() }
+    suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> {
+        val documents = db.collection("marks").document(uid).collection("symptomMarks")
+            .get(com.google.firebase.firestore.Source.SERVER).await().documents
+        var skipped = 0
+        var lastError: Throwable? = null
+        val marks = documents.mapNotNull { doc ->
+            runCatching { doc.toSymptomMark() }.onFailure { skipped++; lastError = it }.getOrNull()
+        }
+        if (skipped > 0) AppLog.w(TAG, "Skipped $skipped unreadable symptom marks", lastError)
+        return marks
+    }
 
     fun uploadDiaryEntryFull(
         db: FirebaseFirestore,

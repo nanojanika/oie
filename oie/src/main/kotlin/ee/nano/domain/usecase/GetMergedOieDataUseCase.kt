@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.util.AppLog
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieForecastLocation
@@ -16,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+
+private const val TAG = "GetMergedOieData"
 
 data class StationOie(
     val station: OieStation,
@@ -45,7 +48,8 @@ class GetMergedOieDataUseCase(
             fetchMeasured(startIso, endIso, station, today)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Measured pollen load failed", e)
             emptyList()
         }
 
@@ -71,7 +75,8 @@ class GetMergedOieDataUseCase(
                         fetchMeasured(startIso, endIso, station, today)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        AppLog.w(TAG, "Measured pollen load failed for one station", e)
                         null
                     }
                     measured?.let {
@@ -116,7 +121,8 @@ class GetMergedOieDataUseCase(
             forecastRepo.getLatestForecast(location.locationId)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Forecast load for the merge failed", e)
             null
         }
 

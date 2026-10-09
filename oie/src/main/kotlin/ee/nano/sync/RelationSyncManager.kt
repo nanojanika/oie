@@ -85,7 +85,9 @@ class RelationSyncManager(
                     db.collection("pairingCodes").document(prev).delete().await()
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) { }
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Deleting the previous pairing code failed", e)
+                }
             }
 
             profileStore.setPairingCode(code)

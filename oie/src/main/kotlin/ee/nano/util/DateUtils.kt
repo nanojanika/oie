@@ -1,5 +1,6 @@
 package ee.nano.util
 
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -45,7 +46,7 @@ object DateUtils {
     fun isoToDisplay(iso: String): String {
         return try {
             LocalDate.parse(iso.take(10), isoFormatter).format(displayFormatter)
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             iso
         }
     }
@@ -56,14 +57,14 @@ object DateUtils {
             val dateTime = instant.atZone(APP_ZONE)
             val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
             dateTime.format(instantFormatter.withLocale(locale))
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             null
         }
     }
 
     fun isAfter(iso1: String, iso2: String): Boolean = try {
         Instant.parse(iso1).isAfter(Instant.parse(iso2))
-    } catch (_: Exception) {
+    } catch (_: DateTimeException) {
         false
     }
 
@@ -71,7 +72,7 @@ object DateUtils {
         return try {
             val instant = Instant.parse(iso)
             instant.atZone(ZoneId.systemDefault()).format(basisFormatter)
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             null
         }
     }
@@ -79,7 +80,7 @@ object DateUtils {
     fun displayToIso(display: String): String? {
         return try {
             LocalDate.parse(display, displayFormatter).format(isoFormatter)
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             null
         }
     }
@@ -113,7 +114,7 @@ object DateUtils {
             val monthName = months.getOrElse(date.monthValue - 1) { date.month.name }
             val day = if (lang == AppLanguage.EN) "${date.dayOfMonth}" else "${date.dayOfMonth}."
             "$day $monthName ${date.year}"
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             iso
         }
     }
@@ -128,7 +129,7 @@ object DateUtils {
     fun isoToShortDisplay(iso: String): String {
         return try {
             LocalDate.parse(iso.take(10), isoFormatter).format(shortDisplayFormatter)
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             iso
         }
     }
@@ -139,7 +140,7 @@ object DateUtils {
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant()
                 .toEpochMilli()
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             null
         }
     }
@@ -150,7 +151,7 @@ object DateUtils {
                 .atZone(ZoneOffset.UTC)
                 .toLocalDate()
                 .format(isoFormatter)
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             ""
         }
     }
@@ -164,6 +165,7 @@ object DateUtils {
                 yield(current.format(isoFormatter))
                 current = current.plusDays(1)
             }
-        } catch (_: Exception) {}
+        } catch (_: DateTimeException) {
+        }
     }
 }

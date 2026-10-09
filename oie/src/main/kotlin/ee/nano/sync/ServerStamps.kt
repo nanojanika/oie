@@ -5,6 +5,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import ee.nano.data.remote.toDiaryEntryWithDetails
+import ee.nano.util.AppLog
 import ee.nano.data.remote.toMedicationEntry
 import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
@@ -14,6 +15,8 @@ import ee.nano.data.remote.updatedAtOf
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.sync.SyncedCollection
 import kotlinx.coroutines.tasks.await
+
+private const val SERVER_STAMPS_TAG = "ServerStamps"
 
 internal val SyncedCollection.firestoreName: String
     get() = when (this) {
@@ -46,7 +49,7 @@ internal suspend fun readServerCopy(root: DocumentReference, collection: SyncedC
             SyncedCollection.MEDICATION_ENTRIES -> doc.toMedicationEntry()?.let(ServerCopy::Course)
             SyncedCollection.MEDICATION_TAKEN_LOGS -> doc.takeIf { it.get("takenAt") != null }?.toMedicationTakenLog()?.let(ServerCopy::Taken)
         }
-    }.getOrNull()
+    }.onFailure { AppLog.w(SERVER_STAMPS_TAG, "Server copy could not be read", it) }.getOrNull()
     return copy ?: ServerCopy.Unreadable(doc.updatedAtOf())
 }
 

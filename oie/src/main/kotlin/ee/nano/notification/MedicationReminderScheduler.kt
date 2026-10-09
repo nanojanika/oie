@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import java.time.DateTimeException
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
 
@@ -188,7 +189,7 @@ object MedicationReminderScheduler {
                 .atTime(LocalTime.MAX)
                 .atZone(DateUtils.APP_ZONE)
             triggerAtMillis > endOfLastDay.toInstant().toEpochMilli()
-        } catch (_: Exception) {
+        } catch (_: DateTimeException) {
             false
         }
     }

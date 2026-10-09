@@ -73,13 +73,13 @@ internal class ChildLinkDialogState {
         linkFailed = false
         val requestedCode = linkCodeInput
         try {
-            val preview = fallbackOnError(null) { previewChildLink(requestedCode) }
+            val preview = fallbackOnError(null, "Pairing code preview") { previewChildLink(requestedCode) }
             if (preview == null) { linkFailed = true; return }
             if (preview.isAlreadyLinked) {
                 pendingExistingChildLink = preview
                 showLinkDialog = false
             } else {
-                if (fallbackOnError(null) { linkChildAndWait(requestedCode, true) } == null) { linkFailed = true; return }
+                if (fallbackOnError(null, "Linking the child") { linkChildAndWait(requestedCode, true) } == null) { linkFailed = true; return }
                 showLinkDialog = false
                 linkCodeInput = ""
             }
@@ -95,7 +95,7 @@ internal class ChildLinkDialogState {
         linkingInProgress = true
         linkFailed = false
         try {
-            if (fallbackOnError(null) { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }
+            if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }
             pendingExistingChildLink = null
             linkCodeInput = ""
         } finally {

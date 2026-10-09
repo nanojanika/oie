@@ -369,7 +369,8 @@ class OieViewModel(
 
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Symptom marks for the pollen chart failed to load", e)
                 _symptomMarkedDates.value = emptySet()
                 _symptomsByDate.value = emptyMap()
             }
@@ -414,7 +415,8 @@ class OieViewModel(
                 _medicationPeriods.value = periods
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Medication periods for the pollen chart failed to load", e)
                 _medicationPeriods.value = emptyList()
             }
         }
