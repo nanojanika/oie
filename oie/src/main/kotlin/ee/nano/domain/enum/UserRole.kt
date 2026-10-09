@@ -5,7 +5,8 @@ enum class UserRole(val key: String) {
     PARENT("parent");
 
     companion object {
-        fun fromKey(key: String): UserRole =
-            entries.find { it.key == key } ?: CHILD
+        fun fromKey(key: String?): UserRole = fromKeyOrNull(key) ?: CHILD
+
+        fun fromKeyOrNull(key: String?): UserRole? = entries.find { it.key == key }
     }
 }

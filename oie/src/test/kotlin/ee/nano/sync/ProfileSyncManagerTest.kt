@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.enum.UserRole
 import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -78,7 +79,7 @@ class ProfileSyncManagerTest {
         every { profileDoc.addSnapshotListener(capture(listener)) } returns mockk<ListenerRegistration>(relaxed = true)
         val snapshot = mockk<DocumentSnapshot>()
         every { snapshot.exists() } returns true
-        every { snapshot.getString("role") } returns UserProfile.ROLE_CHILD
+        every { snapshot.getString("role") } returns UserRole.CHILD.key
         every { snapshot.getBoolean("isInactive") } returns true
         every { snapshot.getBoolean("pendingDeletion") } returns true
 
@@ -102,14 +103,14 @@ class ProfileSyncManagerTest {
     fun `the first upload after setup merges nickname, avatar and role and leaves the other fields`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
         every { profileStore.get() } returns UserProfile(
-            nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_PARENT,
+            nickname = "Mari", avatar = "🦊", role = UserRole.PARENT,
             pairingCode = "ABCD1234", isInactive = true, pendingDeletion = true
         )
 
         manager.uploadProfile(fake.db, CHILD)
 
         assertEquals(
-            listOf(Write(Op.SET, "users/$CHILD/profile/data", mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserProfile.ROLE_PARENT), merge = true)),
+            listOf(Write(Op.SET, "users/$CHILD/profile/data", mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserRole.PARENT.key), merge = true)),
             fake.writes
         )
     }
@@ -117,10 +118,10 @@ class ProfileSyncManagerTest {
     @Test
     fun `once the remote profile has a role the upload no longer writes it`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserRole.CHILD)
         fake.seed(
             "users/$CHILD/profile/data",
-            mapOf("nickname" to "Old", "role" to UserProfile.ROLE_PARENT, "pairingCode" to "ABCD1234", "isInactive" to true)
+            mapOf("nickname" to "Old", "role" to UserRole.PARENT.key, "pairingCode" to "ABCD1234", "isInactive" to true)
         )
 
         manager.uploadProfile(fake.db, CHILD)
@@ -130,7 +131,7 @@ class ProfileSyncManagerTest {
             fake.writes
         )
         assertEquals(
-            mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserProfile.ROLE_PARENT, "pairingCode" to "ABCD1234", "isInactive" to true),
+            mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserRole.PARENT.key, "pairingCode" to "ABCD1234", "isInactive" to true),
             fake.data("users/$CHILD/profile/data")
         )
     }
@@ -138,7 +139,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `an unreadable remote profile is uploaded without the role`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserRole.CHILD)
         fake.fail("users/$CHILD/profile/data", on = FakeFirestore.On.READ)
 
         manager.uploadProfile(fake.db, CHILD)
@@ -157,12 +158,12 @@ class ProfileSyncManagerTest {
         manager.uploadProfile(fake.db, CHILD)
         assertEquals(mapOf("nickname" to "", "avatar" to "🦊"), fake.data("users/$CHILD/profile/data"))
 
-        local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         setupComplete = true
         manager.uploadProfile(fake.db, CHILD)
 
         assertEquals(
-            mapOf("nickname" to "Ema", "avatar" to "🌷", "role" to UserProfile.ROLE_PARENT),
+            mapOf("nickname" to "Ema", "avatar" to "🌷", "role" to UserRole.PARENT.key),
             fake.data("users/$CHILD/profile/data")
         )
     }
@@ -170,7 +171,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a refused merge with the role is sent again without it and the parent copies still follow`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.fail(
             "users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET,
@@ -192,7 +193,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `the retry sends the nickname and avatar stored now, and the parent copies follow them`() = runManagerTest {
-        var local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        var local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         every { profileStore.isSetupComplete() } returns true
         every { profileStore.get() } answers { local.also { local = it.copy(nickname = "Emme", avatar = "🌻") } }
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
@@ -216,7 +217,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a refused retry is logged once as a failed upload and writes no parent copies`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.fail("users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET)
 
@@ -230,7 +231,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a merge with the role that fails for another reason is not retried`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserRole.CHILD)
         fake.fail("users/$CHILD/profile/data", on = FakeFirestore.On.SET, whenData = { "role" in it })
 
         manager.uploadProfile(fake.db, CHILD)
@@ -244,8 +245,8 @@ class ProfileSyncManagerTest {
     @Test
     fun `a refused merge without the role is not retried`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
-        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserProfile.ROLE_PARENT))
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserRole.CHILD)
+        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserRole.PARENT.key))
         fake.fail("users/$CHILD/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET)
 
         manager.uploadProfile(fake.db, CHILD)
@@ -257,7 +258,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `uploadProfile copies nickname and avatar to each linked child's linkedParents entry`() = runManagerTest {
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.seed("users/$PARENT/linkedChildren/$CHILD2")
 
@@ -275,7 +276,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a failing linked-parent copy does not skip the remaining children`() = runManagerTest {
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.seed("users/$PARENT/linkedChildren/$CHILD2")
         fake.fail("users/$CHILD/linkedParents/$PARENT")
@@ -289,7 +290,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a failed linked-children read skips the copies after the profile upload`() = runManagerTest {
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.fail("users/$PARENT/linkedChildren", on = FakeFirestore.On.READ)
 
         manager.uploadProfile(fake.db, PARENT)
@@ -300,7 +301,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `the linked-parent copy merges and keeps the entry's pairing code`() = runManagerTest {
-        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.seed("users/$CHILD/linkedParents/$PARENT", mapOf("nickname" to "Old", "avatar" to "👤", "pairingCode" to "ABCD1234"))
 
@@ -484,23 +485,23 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a remote promotion to parent is saved and reported once`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        var local = UserProfile(nickname = "Mari", role = UserRole.CHILD)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
         val roleChanges = mutableListOf<Boolean>()
-        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserProfile.ROLE_PARENT))
+        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserRole.PARENT.key))
         manager.listenToOwnProfile(fake.db, CHILD) { roleChanges += it }
 
         fake.emit("users/$CHILD/profile/data")
         fake.emit("users/$CHILD/profile/data")
 
-        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)) }
+        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserRole.PARENT)) }
         assertEquals(listOf(false), roleChanges)
     }
 
     @Test
     fun `a profile doc the server no longer has clears the stored deletion flags and keeps the role`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT, isInactive = true, pendingDeletion = true)
+        var local = UserProfile(nickname = "Mari", role = UserRole.PARENT, isInactive = true, pendingDeletion = true)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
         manager.listenToOwnProfile(fake.db, CHILD) {}
@@ -508,7 +509,7 @@ class ProfileSyncManagerTest {
         fake.emit("users/$CHILD/profile/data")
         fake.emit("users/$CHILD/profile/data")
 
-        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)) }
+        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserRole.PARENT)) }
     }
 
     @Test
@@ -523,7 +524,7 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a remote profile without a role keeps the local role`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)
+        var local = UserProfile(nickname = "Mari", role = UserRole.PARENT)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
         fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari", "isInactive" to true))
@@ -531,15 +532,15 @@ class ProfileSyncManagerTest {
 
         fake.emit("users/$CHILD/profile/data")
 
-        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT, isInactive = true)) }
+        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserRole.PARENT, isInactive = true)) }
     }
 
     @Test
     fun `a server-confirmed pending deletion on an active account with no request is cleared`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        var local = UserProfile(nickname = "Mari", role = UserRole.CHILD)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
-        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserRole.CHILD.key, "pendingDeletion" to true))
         manager.listenToOwnProfile(fake.db, CHILD) {}
 
         fake.emit("users/$CHILD/profile/data")
@@ -554,20 +555,20 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a pending deletion keeps its flag while the request exists, on a closed account, or unconfirmed`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        var local = UserProfile(nickname = "Mari", role = UserRole.CHILD)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
         val profile = "users/$CHILD/profile/data"
         manager.listenToOwnProfile(fake.db, CHILD) {}
 
-        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        fake.seed(profile, mapOf("role" to UserRole.CHILD.key, "pendingDeletion" to true))
         fake.seed("accountDeletionRequests/$CHILD", mapOf("nickname" to "Mari"))
         fake.emit(profile)
         advanceUntilIdle()
         fake.remove("accountDeletionRequests/$CHILD")
         fake.emit(profile, fromCache = true)
         fake.emit(profile, pendingWrites = true)
-        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true, "isInactive" to true))
+        fake.seed(profile, mapOf("role" to UserRole.CHILD.key, "pendingDeletion" to true, "isInactive" to true))
         fake.emit(profile)
         advanceUntilIdle()
 
@@ -576,11 +577,11 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `a failed pending-deletion check is logged and a later snapshot tries again`() = runManagerTest {
-        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        var local = UserProfile(nickname = "Mari", role = UserRole.CHILD)
         every { profileStore.get() } answers { local }
         every { profileStore.save(any()) } answers { local = firstArg() }
         val profile = "users/$CHILD/profile/data"
-        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        fake.seed(profile, mapOf("role" to UserRole.CHILD.key, "pendingDeletion" to true))
         fake.fail("accountDeletionRequests/$CHILD", on = FakeFirestore.On.READ)
         manager.listenToOwnProfile(fake.db, CHILD) {}
 

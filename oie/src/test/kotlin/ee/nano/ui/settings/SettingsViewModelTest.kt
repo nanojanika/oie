@@ -1,6 +1,7 @@
 package ee.nano.ui.settings
 
 import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
@@ -55,7 +56,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `the first state is the sources' current one`() {
-        profiles.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT))
+        profiles.save(UserProfile(nickname = "Mari", role = UserRole.PARENT))
         sync.linkedChildren.value = listOf(kid)
         sync.dependents.value = listOf(dependent)
         sync.lastError.value = "boom"

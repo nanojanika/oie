@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
@@ -358,7 +359,7 @@ class OieForecastViewModel(
         val presentExpected = day.species
             .filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES && it.visibility != "hidden" }
         val presentUnavailable = presentExpected
-            .filter { !it.isAvailable || it.disposition == "unknown" || it.disposition == "unavailable" }
+            .filter { !it.isAvailable || it.disposition == ForecastDisposition.UNKNOWN || it.disposition == ForecastDisposition.UNAVAILABLE }
             .map { it.speciesKey }
         val absentExpected = EXPECTED_VISIBLE_SPECIES - presentExpected.map { it.speciesKey }.toSet()
 

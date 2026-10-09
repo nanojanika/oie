@@ -1,5 +1,6 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieIndicator
 
 const val FORECAST_PAST_DAYS = 14
@@ -18,7 +19,7 @@ data class OieForecastSnapshot(
     val disclaimerEn: String?,
     val coverageStatus: String?,
     val partial: Boolean,
-    val speciesDispositions: Map<String, String>,
+    val speciesDispositions: Map<String, ForecastDisposition>,
     val missingSpecies: List<String>,
     val failedSpecies: List<String>,
     val failedLocations: List<String>,
@@ -41,7 +42,7 @@ data class OieForecastSpecies(
     val trend: String?,
     val quality: String?,
     val isAvailable: Boolean,
-    val disposition: String?,
+    val disposition: ForecastDisposition?,
     val visibility: String,
     val forecastLabel: String?,
     val unavailableReason: String? = null

@@ -6,6 +6,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -113,7 +114,7 @@ class ProfileSyncManager(
                 false
             }
             val fields = mutableMapOf<String, Any>("nickname" to profile.nickname, "avatar" to profile.avatar)
-            if (writeRole) fields["role"] = profile.role
+            if (writeRole) fields["role"] = profile.role.key
             var uploaded = profile
             try {
                 profileRef.set(fields, SetOptions.merge()).await()
@@ -271,12 +272,12 @@ class ProfileSyncManager(
                     }
                     return@addSnapshotListener
                 }
-                val remoteRole = doc.getString("role") ?: local.role
+                val remoteRole = UserRole.fromKeyOrNull(doc.getString("role")) ?: local.role
                 val isInactive = doc.getBoolean("isInactive") ?: false
                 val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
                 if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
                     profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
-                    if (remoteRole == UserProfile.ROLE_PARENT) onRoleChange(false)
+                    if (remoteRole == UserRole.PARENT) onRoleChange(false)
                 }
                 if (pendingDeletion && !isInactive && !doc.metadata.isFromCache && !doc.metadata.hasPendingWrites()) {
                     clearPendingDeletionWithoutRequest(db, uid, doc.reference)

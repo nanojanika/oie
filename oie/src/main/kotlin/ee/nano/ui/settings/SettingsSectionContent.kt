@@ -1,7 +1,7 @@
 package ee.nano.ui.settings
 
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.model.AVATAR_OPTIONS
-import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -67,7 +67,7 @@ fun SettingsRoute(
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
     onEditProfile:       () -> Unit,
-    onDefaultTabChanged: (String) -> Unit,
+    onDefaultTabChanged: (DefaultTab) -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null
 ) {
     val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
@@ -192,14 +192,14 @@ private fun SettingsPeopleSections(
 }
 
 @Composable
-private fun DefaultViewPicker(currentDefaultTab: String, lang: AppLanguage, onSelect: (String) -> Unit) {
+private fun DefaultViewPicker(currentDefaultTab: DefaultTab, lang: AppLanguage, onSelect: (DefaultTab) -> Unit) {
     HorizontalDivider()
     SectionLabel(AppStrings.get("settings.default_view", lang))
     RadioOptions(
         options = listOf(
-            UserProfile.DEFAULT_TAB_SYMPTOM to AppStrings.get("settings.default_symptom", lang),
-            UserProfile.DEFAULT_TAB_ALLERGY to AppStrings.get("settings.default_allergy", lang),
-            UserProfile.DEFAULT_TAB_OIE  to AppStrings.get("settings.default_oie", lang)
+            DefaultTab.SYMPTOM to AppStrings.get("settings.default_symptom", lang),
+            DefaultTab.ALLERGY to AppStrings.get("settings.default_allergy", lang),
+            DefaultTab.OIE  to AppStrings.get("settings.default_oie", lang)
         ),
         selected = currentDefaultTab,
         onSelect = onSelect

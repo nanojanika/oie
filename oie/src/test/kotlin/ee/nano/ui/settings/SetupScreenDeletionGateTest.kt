@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
 import ee.nano.util.AppLanguage
@@ -42,7 +43,7 @@ class SetupScreenDeletionGateTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
                         onCancel = {},
                         onDeleteAccount = {},
                         ownDataState = state
@@ -67,7 +68,7 @@ class SetupScreenDeletionGateTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD, pendingDeletion = true),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD, pendingDeletion = true),
                         onCancel = {},
                         hasLinkedParents = true,
                         hasOwnRemoteData = true,
@@ -94,7 +95,7 @@ class SetupScreenDeletionGateTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.PARENT),
                         onCancel = {},
                         onDeleteAccount = {},
                         ownDataState = state
@@ -123,7 +124,7 @@ class SetupScreenDeletionGateTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
                         onCancel = {},
                         onDeleteAccount = {},
                         ownDataState = state,

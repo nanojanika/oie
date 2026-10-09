@@ -2,6 +2,7 @@ package ee.nano.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.RoleChangeRequest
@@ -17,7 +18,7 @@ private fun SettingsScreenPreview() {
         ProvideAppWindow {
             SettingsScreen(
                 state = SettingsScreenState(
-                    profile = UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_PARENT),
+                    profile = UserProfile(nickname = "Mari", avatar = "🦊", role = UserRole.PARENT),
                     isFirebaseAvailable = true,
                     roleChangeRequests = listOf(RoleChangeRequest(uid = "kid", nickname = "Jüri", avatar = "🐻", timestamp = 0L)),
                     linkedChildren = listOf(LinkedChild(uid = "kid", nickname = "Jüri", avatar = "🐻", colorIndex = 0)),
@@ -35,7 +36,7 @@ private fun SettingsScreenPreview() {
 private fun ProfileEditorPreview() {
     OiePreviewTheme {
         SetupScreen(
-            existingProfile = UserProfile(nickname = "Jüri", avatar = "🐻", role = UserProfile.ROLE_CHILD),
+            existingProfile = UserProfile(nickname = "Jüri", avatar = "🐻", role = UserRole.CHILD),
             onCancel = {},
             onRequestRoleChange = {},
             onDeleteAccount = {},

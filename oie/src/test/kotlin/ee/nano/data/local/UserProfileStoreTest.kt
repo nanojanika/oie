@@ -2,8 +2,10 @@ package ee.nano.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.util.AppLanguage
@@ -36,6 +38,20 @@ class UserProfileStoreTest {
 
         assertFalse(profile.isInactive)
         assertFalse(profile.pendingDeletion)
+    }
+
+    @Test
+    fun `role and home view are stored as their old keys, and an unknown or empty one falls back`() {
+        prefs.edit().putString("role", "parent").putString("default_tab", "allergy").apply()
+        assertEquals(UserRole.PARENT to DefaultTab.ALLERGY, store.get().let { it.role to it.defaultTab })
+
+        store.save(UserProfile(nickname = "Mari", role = UserRole.CHILD, defaultTab = DefaultTab.OIE))
+        assertEquals("child" to "oie", prefs.getString("role", null) to prefs.getString("default_tab", null))
+        store.save(UserProfile(nickname = "Mari", defaultTab = null))
+        assertEquals("", prefs.getString("default_tab", null))
+
+        prefs.edit().putString("role", "admin").putString("default_tab", "diary").apply()
+        assertEquals(UserRole.CHILD to null, store.get().let { it.role to it.defaultTab })
     }
 
     @Test
@@ -157,8 +173,8 @@ class UserProfileStoreTest {
         store.setPairingCode("ABCD1234")
         assertEquals("ABCD1234", store.profileFlow.value.pairingCode)
 
-        store.setDefaultTab(UserProfile.DEFAULT_TAB_OIE)
-        assertEquals(UserProfile.DEFAULT_TAB_OIE, store.profileFlow.value.defaultTab)
+        store.setDefaultTab(DefaultTab.OIE)
+        assertEquals(DefaultTab.OIE, store.profileFlow.value.defaultTab)
 
         store.setSelectedStation(3)
         assertEquals(3, store.profileFlow.value.selectedStation)
@@ -274,7 +290,7 @@ class UserProfileStoreTest {
             Thread {
                 repeat(300) { i ->
                     if (t % 2 == 0) store.setSelectedStation(t * 1000 + i)
-                    else store.setDefaultTab("tab-$t-$i")
+                    else store.setDefaultTab(DefaultTab.entries[(t + i) % DefaultTab.entries.size])
                 }
             }
         }
@@ -297,7 +313,7 @@ class UserProfileStoreTest {
         singleton.savePersonInactive("kid", true)
         assertSameReads(singleton, second)
 
-        second.save(UserProfile(nickname = "Jaan", role = UserProfile.ROLE_PARENT))
+        second.save(UserProfile(nickname = "Jaan", role = UserRole.PARENT))
         second.setLanguage(AppLanguage.ET)
         second.setSelectedStation(OieStation.JOHVI.id)
         second.savePersonName("dep", "Ann")

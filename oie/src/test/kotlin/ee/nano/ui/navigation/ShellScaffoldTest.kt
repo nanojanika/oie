@@ -33,9 +33,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
-import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.UndoController
@@ -226,13 +226,13 @@ class ShellScaffoldTest {
 
     @Test
     fun `the start section is the home view, Oietolm before setup`() {
-        assertEquals(NavSection.OIE, startSection(setupPending = true, resolvedDefaultTab = UserProfile.DEFAULT_TAB_SYMPTOM))
-        assertEquals(NavSection.OIE, startSection(setupPending = false, resolvedDefaultTab = UserProfile.DEFAULT_TAB_OIE))
-        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = UserProfile.DEFAULT_TAB_SYMPTOM))
-        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = UserProfile.DEFAULT_TAB_ALLERGY))
-        assertEquals(DiarySubTab.ALLERGY, homeDiarySubTab(UserProfile.DEFAULT_TAB_ALLERGY))
-        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(UserProfile.DEFAULT_TAB_OIE))
-        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(""))
+        assertEquals(NavSection.OIE, startSection(setupPending = true, resolvedDefaultTab = DefaultTab.SYMPTOM))
+        assertEquals(NavSection.OIE, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.OIE))
+        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.SYMPTOM))
+        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.ALLERGY))
+        assertEquals(DiarySubTab.ALLERGY, homeDiarySubTab(DefaultTab.ALLERGY))
+        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(DefaultTab.OIE))
+        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(null))
     }
 
     @Composable

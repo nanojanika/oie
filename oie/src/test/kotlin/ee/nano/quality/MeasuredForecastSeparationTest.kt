@@ -1,5 +1,6 @@
 package ee.nano.quality
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
@@ -247,7 +248,7 @@ class MeasuredForecastSeparationTest {
                             trend = null,
                             quality = null,
                             isAvailable = true,
-                            disposition = "available",
+                            disposition = ForecastDisposition.AVAILABLE,
                             visibility = "visible",
                             forecastLabel = "forecast"
                         )

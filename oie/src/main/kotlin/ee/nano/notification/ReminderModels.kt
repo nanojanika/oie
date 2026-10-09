@@ -7,6 +7,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.util.enumOrNull
 
 internal sealed interface ReminderValidation {
     data object Unavailable : ReminderValidation
@@ -88,9 +89,7 @@ internal data class ReminderPayload(
         fun from(intent: Intent): ReminderPayload? {
             val entryId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L)
             if (entryId < 0) return null
-            val reminderType = intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE)
-                ?.let { runCatching { ReminderType.valueOf(it) }.getOrNull() }
-                ?: ReminderType.DAYS
+            val reminderType = enumOrNull<ReminderType>(intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE)) ?: ReminderType.DAYS
             return ReminderPayload(
                 entryId = entryId,
                 medicationId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, -1L),

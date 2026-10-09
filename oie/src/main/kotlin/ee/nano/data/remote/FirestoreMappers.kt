@@ -21,6 +21,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.util.enumOrNull
 
 private fun stationIdOrDefault(raw: Long?): Int =
     OieStation.fromIdOrDefault(raw?.toInt() ?: OieStation.DEFAULT.id).id
@@ -40,7 +41,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val startDate           = getString("startDate") ?: return null
     val endDate             = getString("endDate")
     val statusStr           = getString("status") ?: MedicationStatus.ACTIVE.name
-    val status              = runCatching { MedicationStatus.valueOf(statusStr) }.getOrDefault(MedicationStatus.ACTIVE)
+    val status              = enumOrNull<MedicationStatus>(statusStr) ?: MedicationStatus.ACTIVE
     val notes               = getString("notes") ?: ""
     val createdAt           = getSafeTimestamp("createdAt")
     val reminderEnabled     = getBoolean("reminderEnabled") ?: false
@@ -48,7 +49,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val reminderTime        = MedicationReminderTime.normalize(getString("reminderTime"))
     val targetUid           = getString("targetUid")
     val reminderTypeStr     = getString("reminderType") ?: ReminderType.DAYS.name
-    val reminderType        = runCatching { ReminderType.valueOf(reminderTypeStr) }.getOrDefault(ReminderType.DAYS)
+    val reminderType        = enumOrNull<ReminderType>(reminderTypeStr) ?: ReminderType.DAYS
     val reminderWeekdays    = getString("reminderWeekdays") ?: ""
     return MedicationEntry(
         id                  = id,
@@ -74,7 +75,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
     val name        = getString("name") ?: return null
     val dosage      = getString("dosage") ?: ""
     val categoryStr = getString("category") ?: MedicationCategory.ANTIHISTAMINE.name
-    val category    = runCatching { MedicationCategory.valueOf(categoryStr) }.getOrDefault(MedicationCategory.ANTIHISTAMINE)
+    val category    = enumOrNull<MedicationCategory>(categoryStr) ?: MedicationCategory.ANTIHISTAMINE
     val icon        = getString("icon") ?: ""
     val isCustom    = getBoolean("isCustom") ?: false
     val targetUid   = getString("targetUid")
@@ -112,7 +113,7 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val timeSlotStr = getString("timeSlot") ?: TimeSlot.FULL_DAY.name
-    val timeSlot  = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)
+    val timeSlot  = enumOrNull<TimeSlot>(timeSlotStr) ?: TimeSlot.FULL_DAY
     val hour      = getLong("hour")?.toInt()
     val icon      = getString("icon") ?: return null
     val createdAt = getSafeTimestamp("createdAt")
@@ -190,7 +191,7 @@ fun diaryEntryWithDetailsFromFirestore(
     val id              = documentId.toLongOrNull() ?: data["id"].asLongOrNull() ?: return null
     val date            = data["date"] as? String ?: return null
     val timeSlotStr     = data["timeSlot"] as? String ?: TimeSlot.FULL_DAY.name
-    val timeSlot        = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)
+    val timeSlot        = enumOrNull<TimeSlot>(timeSlotStr) ?: TimeSlot.FULL_DAY
     val hour            = data["hour"].asLongOrNull()?.toInt()
     val overallSeverity = data["overallSeverity"].asLongOrNull()?.toInt() ?: 5
     val notes           = data["notes"] as? String ?: ""
@@ -229,7 +230,7 @@ fun diaryEntryWithDetailsFromFirestore(
         val item = raw as? Map<*, *> ?: return@mapNotNull null
         val name = item["name"] as? String ?: return@mapNotNull null
         val categoryStr = item["category"] as? String ?: AllergenCategory.OTHER.name
-        val category = runCatching { AllergenCategory.valueOf(categoryStr) }.getOrDefault(AllergenCategory.OTHER)
+        val category = enumOrNull<AllergenCategory>(categoryStr) ?: AllergenCategory.OTHER
         val severity = item["severity"].asLongOrNull()?.toInt() ?: 3
         AllergenEntry(
             diaryEntryId = id,

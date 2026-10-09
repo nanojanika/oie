@@ -1,6 +1,7 @@
 package ee.nano.ui.navigation
 
 import androidx.lifecycle.ViewModel
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.model.UserProfile
@@ -29,7 +30,7 @@ class AppViewModel(
 
     fun setThemeMode(mode: ThemeMode) = profiles.setThemeMode(mode)
 
-    fun setDefaultTab(tab: String) = profiles.setDefaultTab(tab)
+    fun setDefaultTab(tab: DefaultTab) = profiles.setDefaultTab(tab)
 
     val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
 

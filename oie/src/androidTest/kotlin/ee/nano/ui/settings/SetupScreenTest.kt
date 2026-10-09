@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
@@ -57,7 +58,7 @@ class SetupScreenTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
                         onCancel = {},
                         roleChangePending = false,
                         onRequestRoleChange = {},
@@ -74,7 +75,7 @@ class SetupScreenTest {
     @Test
     fun withoutALinkedParentTheRoleChangeIsDisabledAndSaysWhy() {
         val lang = AppLanguage.EN
-        setScreen(lang, UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD), hasLinkedParents = false)
+        setScreen(lang, UserProfile(nickname = "Mari", role = UserRole.CHILD), hasLinkedParents = false)
 
         composeRule.onNodeWithText(s("settings.role.change_btn", lang)).performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithText(s("settings.role.needs_parent", lang)).performScrollTo().assertIsDisplayed()
@@ -84,7 +85,7 @@ class SetupScreenTest {
     fun confirmingTheRoleChangeDialogSendsOneRequest() {
         val lang = AppLanguage.ET
         var requests = 0
-        setScreen(lang, UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD), onRequestRoleChange = { requests++ }, hasLinkedParents = true)
+        setScreen(lang, UserProfile(nickname = "Mari", role = UserRole.CHILD), onRequestRoleChange = { requests++ }, hasLinkedParents = true)
 
         composeRule.onNodeWithText(s("settings.role.change_btn", lang)).performScrollTo().performClick()
         composeRule.onNodeWithText(s("settings.role.change_title", lang)).assertIsDisplayed()
@@ -100,7 +101,7 @@ class SetupScreenTest {
         val existing = UserProfile(
             nickname = "Mari",
             avatar = "🐶",
-            role = UserProfile.ROLE_PARENT,
+            role = UserRole.PARENT,
             firebaseUid = "uid-7",
             selectedStation = 27
         )
@@ -116,7 +117,7 @@ class SetupScreenTest {
             assertEquals(listOf(existing.copy(nickname = "Kati", avatar = "🐰")), completed)
             assertEquals("uid-7", completed.single().firebaseUid)
             assertEquals(27, completed.single().selectedStation)
-            assertEquals(UserProfile.ROLE_PARENT, completed.single().role)
+            assertEquals(UserRole.PARENT, completed.single().role)
         }
     }
 
@@ -127,7 +128,7 @@ class SetupScreenTest {
         var requests = 0
         setScreen(
             lang,
-            UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT),
+            UserProfile(nickname = "Mari", role = UserRole.PARENT),
             onDeleteAccount = { deletes++ },
             onRequestAccountDeletion = { requests++ }
         )
@@ -149,7 +150,7 @@ class SetupScreenTest {
         var requests = 0
         setScreen(
             lang,
-            UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+            UserProfile(nickname = "Mari", role = UserRole.CHILD),
             onDeleteAccount = { deletes++ },
             onRequestAccountDeletion = { requests++ },
             hasLinkedParents = true,
@@ -171,7 +172,7 @@ class SetupScreenTest {
         val lang = AppLanguage.ET
         setScreen(
             lang,
-            UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD, pendingDeletion = true),
+            UserProfile(nickname = "Mari", role = UserRole.CHILD, pendingDeletion = true),
             hasLinkedParents = true,
             hasOwnRemoteData = true
         )
@@ -278,7 +279,7 @@ class SetupScreenTest {
             assertEquals(1, completed.size)
             assertEquals("Mari", completed.single().nickname)
             assertEquals("🐱", completed.single().avatar)
-            assertEquals(UserProfile.ROLE_PARENT, completed.single().role)
+            assertEquals(UserRole.PARENT, completed.single().role)
         }
     }
 
@@ -286,7 +287,7 @@ class SetupScreenTest {
         val existing = UserProfile(
             nickname = "Mari",
             avatar = "🐶",
-            role = UserProfile.ROLE_CHILD,
+            role = UserRole.CHILD,
             firebaseUid = "uid-1",
             selectedStation = 25
         )

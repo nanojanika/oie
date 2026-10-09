@@ -29,12 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ee.nano.domain.enum.DefaultTab
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
@@ -79,7 +79,7 @@ fun AppShell(
 
     val (initialSectionName, initialSubTabName) = remember {
         startSection(forceOieTab, profile.resolvedDefaultTab).name to
-            homeDiarySubTab(if (forceOieTab) "" else profile.resolvedDefaultTab).name
+            homeDiarySubTab(if (forceOieTab) null else profile.resolvedDefaultTab).name
     }
     val homeSection = startSection(setupPending = !profile.isSetUp, resolvedDefaultTab = profile.resolvedDefaultTab)
 
@@ -162,14 +162,14 @@ fun AppShell(
 }
 }
 
-internal fun startSection(setupPending: Boolean, resolvedDefaultTab: String): NavSection =
-    if (setupPending || resolvedDefaultTab == UserProfile.DEFAULT_TAB_OIE) NavSection.OIE else NavSection.DIARY
+internal fun startSection(setupPending: Boolean, resolvedDefaultTab: DefaultTab): NavSection =
+    if (setupPending || resolvedDefaultTab == DefaultTab.OIE) NavSection.OIE else NavSection.DIARY
 
 internal fun sectionStateKey(section: NavSection, generations: IntArray): String =
     "${section.name}#${generations[section.ordinal]}"
 
-internal fun homeDiarySubTab(resolvedDefaultTab: String): DiarySubTab =
-    if (resolvedDefaultTab == UserProfile.DEFAULT_TAB_ALLERGY) DiarySubTab.ALLERGY else DiarySubTab.SYMPTOM
+internal fun homeDiarySubTab(resolvedDefaultTab: DefaultTab?): DiarySubTab =
+    if (resolvedDefaultTab == DefaultTab.ALLERGY) DiarySubTab.ALLERGY else DiarySubTab.SYMPTOM
 
 @Composable
 internal fun ShellScaffold(
@@ -224,7 +224,7 @@ private fun SectionContent(
     onLanguageChanged:   (AppLanguage) -> Unit,
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
-    onDefaultTabChanged: (String) -> Unit,
+    onDefaultTabChanged: (DefaultTab) -> Unit,
     onOpenDiary:         () -> Unit
 ) {
     when (activeSection) {

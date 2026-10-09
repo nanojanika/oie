@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.sync.RelationCommandErrors
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.model.DateRange
@@ -61,7 +62,7 @@ class ProfileEditorViewModelTest {
 
     @Test
     fun `the first state is the sources' current one`() {
-        profiles.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD))
+        profiles.save(UserProfile(nickname = "Mari", role = UserRole.CHILD))
         sync.roleChangePending.value = true
         sync.currentUid.value = "kid"
         sync.linkedParentsSettled.value = true
@@ -165,16 +166,16 @@ class ProfileEditorViewModelTest {
 
     @Test
     fun `an edit after setup keeps the stored role and the first setup takes the chosen one`() {
-        profiles.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT))
-        viewModel().onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_CHILD)))
-        assertEquals(UserProfile.ROLE_PARENT, profiles.get().role)
+        profiles.save(UserProfile(nickname = "Mari", role = UserRole.PARENT))
+        viewModel().onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari-Liis", role = UserRole.CHILD)))
+        assertEquals(UserRole.PARENT, profiles.get().role)
 
         val firstSetup = object : IUserProfileRepository by profiles {
             override fun isSetupComplete(): Boolean = false
         }
         profiles.save(UserProfile())
-        viewModel(firstSetup).onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT)))
-        assertEquals(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT), profiles.get())
+        viewModel(firstSetup).onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Ema", role = UserRole.PARENT)))
+        assertEquals(UserProfile(nickname = "Ema", role = UserRole.PARENT), profiles.get())
     }
 
     @Test
@@ -228,7 +229,7 @@ class ProfileEditorViewModelTest {
 
     @Test
     fun `an active child with a linked parent and own data must request the deletion`() = runTest(dispatcher) {
-        profiles.save(UserProfile(role = UserProfile.ROLE_CHILD))
+        profiles.save(UserProfile(role = UserRole.CHILD))
         ownDataLoaded()
         sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-10-01", icon = "🤧"))
         val vm = viewModel()

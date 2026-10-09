@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.SavedStateHandle
 import android.content.Context
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.testsupport.appViewModel
@@ -70,10 +71,10 @@ class AppViewModelTest {
 
     @Test
     fun `a default view pick is stored and published on the profile`() {
-        vm.setDefaultTab(UserProfile.DEFAULT_TAB_OIE)
+        vm.setDefaultTab(DefaultTab.OIE)
 
-        assertEquals(UserProfile.DEFAULT_TAB_OIE, vm.profile.value.resolvedDefaultTab)
-        assertEquals(UserProfile.DEFAULT_TAB_OIE, store.get().defaultTab)
+        assertEquals(DefaultTab.OIE, vm.profile.value.resolvedDefaultTab)
+        assertEquals(DefaultTab.OIE, store.get().defaultTab)
     }
 
     @Test

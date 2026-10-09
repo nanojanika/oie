@@ -6,7 +6,6 @@ enum class DefaultTab(val key: String, val labelEt: String) {
     OIE("oie",   "Õietolm");
 
     companion object {
-        fun fromKey(key: String): DefaultTab =
-            entries.find { it.key == key } ?: SYMPTOM
+        fun fromKeyOrNull(key: String?): DefaultTab? = entries.find { it.key == key }
     }
 }
