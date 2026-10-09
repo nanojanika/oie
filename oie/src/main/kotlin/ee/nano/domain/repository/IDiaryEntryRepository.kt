@@ -3,6 +3,7 @@ package ee.nano.domain.repository
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.PendingRemoteCleanup
 
 interface IDiaryEntryRepository {
 
@@ -37,6 +38,19 @@ interface IDiaryEntryRepository {
     suspend fun deleteAllergensByEntry(entryId: Long)
 
     suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>)
+
+    suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long
+
+    suspend fun replaceEntryRowsQueuingCleanup(
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>,
+        cleanup: PendingRemoteCleanup,
+    )
+
+    suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom)
+
+    suspend fun removeDiarySymptomOrEmptyEntry(entry: DiaryEntry, symptomId: Long): Boolean
 
     suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 

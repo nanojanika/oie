@@ -31,6 +31,7 @@ import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.sync.OutboxFlusher
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
+import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -275,6 +276,7 @@ class KoinGraphTest {
 
         val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(
             BuildPersonExportBlockUseCase::class,
+            DayWriteLocks::class,
             ExportCsvUseCase::class,
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,

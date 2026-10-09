@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
@@ -92,6 +93,7 @@ class CalendarViewModelTest {
 
     @Before
     fun setup() {
+        diaryEntries.answerTransactionsWithSteps()
         Dispatchers.setMain(testDispatcher)
 
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
@@ -374,7 +376,7 @@ class CalendarViewModelTest {
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
         testDispatcher.scheduler.runCurrent()
         coEvery { medications.getMedicationEntry(42L) } returns null
-        coEvery { medications.getMedicationTakenLogsForEntryInRange(42L, any(), any(), any()) } returns emptyList()
+        coEvery { medications.deleteMedicationTakenLogsForEntryInRange(42L, any(), any(), any()) } returns emptyList()
 
         day = "2026-08-15"
         viewModel.deleteAllTakenLogsInRange(42L, "2026-08-01", "2026-08-14")

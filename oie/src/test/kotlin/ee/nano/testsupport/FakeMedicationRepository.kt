@@ -271,6 +271,14 @@ internal class FakeMedicationRepository(
     ): List<MedicationTakenLog> =
         logsOf(targetUid).filter { it.medicationEntryId == entryId && it.date in startDate..endDate }.sortedBy { it.date }
 
+    override suspend fun deleteMedicationTakenLogsForEntryInRange(
+        entryId: Long,
+        startDate: String,
+        endDate: String,
+        targetUid: String?,
+    ): List<MedicationTakenLog> =
+        getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid).onEach { logRows.remove(it.id) }
+
     private fun overlapping(start: String, end: String, targetUid: String?): List<MedicationEntry> =
         entryRows.values.filter { it.targetUid == targetUid && it.startDate <= end && (it.endDate == null || it.endDate >= start) }
 

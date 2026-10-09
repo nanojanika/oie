@@ -15,6 +15,7 @@ class ToggleDayMarkUseCase(
     private val diaryEntries: IDiaryEntryRepository,
     private val dayMarks: IDayMarkRepository,
     private val remoteWrites: RemoteWriteRouter,
+    private val dayLocks: DayWriteLocks,
 ) {
 
     sealed interface Change {
@@ -45,9 +46,9 @@ class ToggleDayMarkUseCase(
         targetUid: String?,
         monitoredSymptomIds: () -> Set<Long>,
         currentStationId: () -> Int
-    ): Stored {
+    ): Stored = dayLocks.withDayLock(dateStr, targetUid) {
         val writes = Writes(targetUid, currentStationId)
-        return when (change) {
+        when (change) {
             Change.Toggle -> {
                 val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
                 if (primarySymptomId == null) {
@@ -86,7 +87,7 @@ class ToggleDayMarkUseCase(
         if (symptoms.any { it.symptomId == symptomId }) {
             removeDiarySymptom(entry, symptoms, symptomId, writes)
         } else {
-            addDiarySymptom(entry, symptoms, symptomId, writes)
+            markEntry(entry, "", symptomId, writes)
         }
     }
 
@@ -96,12 +97,18 @@ class ToggleDayMarkUseCase(
             createDiaryEntryWithSymptom(dateStr, note, targetUid, symptomId, writes)
             return
         }
+        markEntry(entry, note, symptomId, writes)
+    }
+
+    private suspend fun markEntry(entry: DiaryEntry, note: String, symptomId: Long, writes: Writes) {
         val withNote = if (note.isBlank()) entry else entry.copy(notes = DayRecordMerge.notes(listOf(entry.notes, note)))
-        if (withNote != entry) diaryEntries.updateEntry(withNote)
         val symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
         if (symptoms.none { it.symptomId == symptomId }) {
-            addDiarySymptom(withNote, symptoms, symptomId, writes)
+            val symptom = DiarySymptom(entry.id, symptomId, severity = null)
+            if (withNote != entry) diaryEntries.updateEntryWithSymptom(withNote, symptom) else diaryEntries.insertDiarySymptom(symptom)
+            writes.onDiaryEntrySaved(withNote, symptoms + symptom, diaryEntries.getAllergensForEntryOnce(entry.id))
         } else if (withNote != entry) {
+            diaryEntries.updateEntry(withNote)
             writes.onDiaryEntrySaved(withNote, symptoms, diaryEntries.getAllergensForEntryOnce(entry.id))
         }
     }
@@ -116,8 +123,8 @@ class ToggleDayMarkUseCase(
         val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull { it.id == entryId } ?: return
         val monitored = monitoredSymptomIds().filter { it > 0 }.toSet()
         var symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-        symptoms.filter { it.symptomId in monitored }.forEach { symptom ->
-            removeDiarySymptom(entry, symptoms, symptom.symptomId, writes)
+        for (symptom in symptoms.filter { it.symptomId in monitored }) {
+            if (removeDiarySymptom(entry, symptoms, symptom.symptomId, writes)) return
             symptoms = symptoms - symptom
         }
     }
@@ -131,36 +138,24 @@ class ToggleDayMarkUseCase(
             targetUid = targetUid,
             stationId = writes.currentStationId()
         )
+        val symptom = DiarySymptom(entry.id, symptomId, severity = null)
         val entryId = try {
-            diaryEntries.insertEntry(entry)
+            diaryEntries.insertEntryWithRows(entry, listOf(symptom), emptyList())
         } catch (e: RuntimeException) {
             if (!DayRecordConstraints.isOneEntryPerDateViolation(e)) throw e
-            val existing = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e
-            val symptoms = diaryEntries.getDiarySymptomsForEntry(existing.id)
-            if (symptoms.none { it.symptomId == symptomId }) addDiarySymptom(existing, symptoms, symptomId, writes)
+            markEntry(diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e, note, symptomId, writes)
             return
         }
-        val symptom = DiarySymptom(entryId, symptomId, severity = null)
-        diaryEntries.insertDiarySymptom(symptom)
-        writes.onDiaryEntrySaved(entry.copy(id = entryId), listOf(symptom), emptyList())
+        writes.onDiaryEntrySaved(entry.copy(id = entryId), listOf(symptom.copy(diaryEntryId = entryId)), emptyList())
     }
 
-    private suspend fun removeDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long, writes: Writes) {
-        diaryEntries.deleteDiarySymptom(entry.id, symptomId)
-        val remainingSymptoms = symptoms.filterNot { it.symptomId == symptomId }
-        val allergens = diaryEntries.getAllergensForEntryOnce(entry.id)
-        if (remainingSymptoms.isEmpty() && allergens.isEmpty() && entry.notes.isBlank()) {
-            diaryEntries.deleteEntry(entry)
+    private suspend fun removeDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long, writes: Writes): Boolean {
+        if (diaryEntries.removeDiarySymptomOrEmptyEntry(entry, symptomId)) {
             writes.onDiaryEntryDeleted(entry.id)
-        } else {
-            writes.onDiaryEntrySaved(entry, remainingSymptoms, allergens)
+            return true
         }
-    }
-
-    private suspend fun addDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long, writes: Writes) {
-        val symptom = DiarySymptom(entry.id, symptomId, severity = null)
-        diaryEntries.insertDiarySymptom(symptom)
-        writes.onDiaryEntrySaved(entry, symptoms + symptom, diaryEntries.getAllergensForEntryOnce(entry.id))
+        writes.onDiaryEntrySaved(entry, symptoms.filterNot { it.symptomId == symptomId }, diaryEntries.getAllergensForEntryOnce(entry.id))
+        return false
     }
 
     private suspend fun toggleLocalSymptomMark(dateStr: String, note: String, targetUid: String?, writes: Writes) {

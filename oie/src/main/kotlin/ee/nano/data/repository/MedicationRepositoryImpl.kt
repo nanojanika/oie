@@ -59,4 +59,6 @@ class MedicationRepositoryImpl(
     override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?) = dao.getMedicationTakenLogsForDate(date, targetUid)
     override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationTakenLogsInRange(startDate, endDate, targetUid)
     override suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) = dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
+    override suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) =
+        dao.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
 }

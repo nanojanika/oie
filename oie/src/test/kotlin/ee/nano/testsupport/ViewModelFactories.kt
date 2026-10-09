@@ -41,6 +41,7 @@ import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
+import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
@@ -204,6 +205,7 @@ internal fun calendarViewModel(
     cleanupFlush: RemoteCleanupFlush = RemoteCleanupFlush { Job().apply { complete() } },
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
     savedState: SavedStateHandle = SavedStateHandle(),
+    dayLocks: DayWriteLocks = DayWriteLocks(),
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -211,11 +213,12 @@ internal fun calendarViewModel(
     medications = medications,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
-    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, pendingCleanups, remoteWrites, cleanupFlush),
-    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites),
+    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, remoteWrites, cleanupFlush, dayLocks),
+    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks),
     saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
     markTaken = MarkMedicationTakenUseCase(medications, remoteWrites),
     remoteWrites = remoteWrites,
+    dayLocks = dayLocks,
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,

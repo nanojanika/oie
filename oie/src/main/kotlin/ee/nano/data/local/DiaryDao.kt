@@ -70,6 +70,36 @@ interface DiaryDao : SymptomDao, MedicationDao {
     }
 
     @Transaction
+    suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
+        val id = insertEntry(entry)
+        symptoms.forEach { insertDiarySymptom(it.copy(diaryEntryId = id)) }
+        allergens.forEach { insertAllergen(it.copy(diaryEntryId = id)) }
+        return id
+    }
+
+    @Transaction
+    suspend fun replaceEntryRowsQueuingCleanup(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>, cleanup: PendingRemoteCleanup) {
+        replaceEntryRows(entry, symptoms, allergens)
+        insertPendingRemoteCleanup(cleanup)
+    }
+
+    @Transaction
+    suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom) {
+        DayRecordConstraints.requireOwnRows(entry, listOf(symptom), emptyList())
+        updateEntry(entry)
+        insertDiarySymptom(symptom)
+    }
+
+    @Transaction
+    suspend fun removeDiarySymptomOrEmptyEntry(entryId: Long, symptomId: Long, updatedAt: Long): Boolean {
+        deleteDiarySymptom(entryId, symptomId)
+        val entry = getEntryById(entryId) ?: return false
+        val empty = getDiarySymptomsForEntry(entryId).isEmpty() && getAllergensForEntryOnce(entryId).isEmpty() && entry.notes.isBlank()
+        if (empty) deleteEntry(entry) else markDiaryEntryPending(entryId, updatedAt)
+        return empty
+    }
+
+    @Transaction
     @Query("""
         SELECT ae.* FROM allergen_entries ae
         INNER JOIN diary_entries de ON ae.diary_entry_id = de.id

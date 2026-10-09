@@ -166,6 +166,25 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `a range delete removes the course's logs in the range for the person and returns them by date`() = runBlocking {
+        val med = insertRecord(record("Zyrtec"))
+        val own = insertCourse(course(med, DAY))
+        val other = insertCourse(course(med, OTHER_DAY))
+        val childs = insertCourse(course(med, DAY, targetUid = "child"))
+        listOf("2026-06-03", "2026-06-01", "2026-06-20").forEach { repository.insertMedicationTakenLog(log(own, it)) }
+        repository.insertMedicationTakenLog(log(other, "2026-06-02"))
+        repository.insertMedicationTakenLog(log(childs, "2026-06-02"))
+
+        assertEquals(emptyList<MedicationTakenLog>(), repository.deleteMedicationTakenLogsForEntryInRange(own, "2026-06-01", "2026-06-10", "child"))
+        val removed = repository.deleteMedicationTakenLogsForEntryInRange(own, "2026-06-01", "2026-06-10", null)
+
+        assertEquals(listOf("2026-06-01", "2026-06-03"), removed.map { it.date })
+        assertEquals(listOf("2026-06-20"), repository.getMedicationTakenLogsForEntryInRange(own, "2026-06-01", "2026-06-30", null).map { it.date })
+        assertEquals(1, repository.getMedicationTakenLogsForEntryInRange(other, "2026-06-01", "2026-06-30", null).size)
+        assertEquals(1, repository.getMedicationTakenLogsForEntryInRange(childs, "2026-06-01", "2026-06-30", "child").size)
+    }
+
+    @Test
     fun `a save by match updates the matching course in place and inserts any other`() = runBlocking {
         val med = insertRecord(record("Zyrtec"))
         val stored = checkNotNull(repository.getMedicationEntry(insertCourse(course(med, DAY, remoteId = 900))))

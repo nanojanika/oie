@@ -10,7 +10,6 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IDiaryEntryRepository
-import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteWriteRouter
@@ -18,9 +17,9 @@ import ee.nano.domain.sync.RemoteWriteRouter
 class SaveDiaryEntryUseCase(
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
-    private val pendingCleanups: IPendingCleanupRepository,
     private val remoteWrites: RemoteWriteRouter,
     private val cleanupFlush: RemoteCleanupFlush,
+    private val dayLocks: DayWriteLocks,
 ) {
 
     data class EntryForm(
@@ -36,7 +35,10 @@ class SaveDiaryEntryUseCase(
         val targetUid: String?
     )
 
-    suspend operator fun invoke(form: EntryForm, syncedSymptomRecords: List<SymptomRecord>) {
+    suspend operator fun invoke(form: EntryForm, syncedSymptomRecords: List<SymptomRecord>): Unit =
+        dayLocks.withDayLock(form.dateStr, form.targetUid) { save(form, syncedSymptomRecords) }
+
+    private suspend fun save(form: EntryForm, syncedSymptomRecords: List<SymptomRecord>) {
         val resolvedForm = form.copy(symptoms = resolveSyncedSymptoms(form.symptoms, syncedSymptomRecords))
         try {
             persistEntryForm(resolvedForm, diaryEntries.getEntriesForDate(form.dateStr, form.targetUid).firstOrNull())
@@ -52,25 +54,28 @@ class SaveDiaryEntryUseCase(
         val symptoms: List<DiarySymptom>,
         val allergens: List<AllergenEntry>,
         val replacedRemoteId: Long? = null
-    )
+    ) {
+        fun keyedTo(entryId: Long) = EntryRows(
+            entry.copy(id = entryId), symptoms.map { it.copy(diaryEntryId = entryId) }, allergens.map { it.copy(diaryEntryId = entryId) }, replacedRemoteId
+        )
+    }
 
     private suspend fun persistEntryForm(form: EntryForm, local: DiaryEntry?) {
-        val rows = when {
+        val proposed = when {
             local != null && form.existingEntry?.id == local.id -> localEntryEditedBy(form, local)
             local != null -> localEntryFoldedWith(form, local)
-            else -> insertNewEntry(form)
+            else -> newEntry(form)
         }
-        if (local != null) {
-            diaryEntries.replaceEntryRows(rows.entry, rows.symptoms, rows.allergens)
-        } else {
-            rows.symptoms.forEach { diaryEntries.insertDiarySymptom(it) }
-            rows.allergens.forEach { diaryEntries.insertAllergen(it) }
-        }
-        val loser = rows.replacedRemoteId
-        if (loser != null) {
-            pendingCleanups.insertPendingRemoteCleanup(
-                PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = rows.entry.id, targetUid = form.targetUid)
-            )
+        val loser = proposed.replacedRemoteId
+        val rows = when {
+            local == null -> proposed.keyedTo(diaryEntries.insertEntryWithRows(proposed.entry, proposed.symptoms, proposed.allergens))
+            loser != null -> proposed.also {
+                val cleanup = PendingRemoteCleanup(
+                    kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = it.entry.id, targetUid = form.targetUid
+                )
+                diaryEntries.replaceEntryRowsQueuingCleanup(it.entry, it.symptoms, it.allergens, cleanup)
+            }
+            else -> proposed.also { diaryEntries.replaceEntryRows(it.entry, it.symptoms, it.allergens) }
         }
         remoteWrites.uploadSavedDiaryEntry(rows.entry, rows.symptoms, rows.allergens, form.targetUid)
         if (loser != null) cleanupFlush.flushPendingRemoteCleanups()
@@ -104,7 +109,7 @@ class SaveDiaryEntryUseCase(
         replacedRemoteId = form.existingEntry?.id?.takeIf { it != 0L && it != local.id }
     )
 
-    private suspend fun insertNewEntry(form: EntryForm): EntryRows {
+    private fun newEntry(form: EntryForm): EntryRows {
         val newEntry = (form.existingEntry ?: DiaryEntry(id = newRecordId(), date = form.dateStr, stationId = form.stationId)).copy(
             date            = form.dateStr,
             timeSlot        = form.timeSlot,
@@ -114,11 +119,10 @@ class SaveDiaryEntryUseCase(
             targetUid       = form.targetUid,
             stationId       = form.stationId
         )
-        val entryId = diaryEntries.insertEntry(newEntry)
         return EntryRows(
-            entry = newEntry.copy(id = entryId),
-            symptoms = form.symptoms.map { (sid, sev) -> DiarySymptom(entryId, sid, sev) },
-            allergens = form.allergens.map { it.copy(diaryEntryId = entryId, id = 0) }
+            entry = newEntry,
+            symptoms = form.symptoms.map { (sid, sev) -> DiarySymptom(newEntry.id, sid, sev) },
+            allergens = form.allergens.map { it.copy(diaryEntryId = newEntry.id, id = 0) }
         )
     }
 
