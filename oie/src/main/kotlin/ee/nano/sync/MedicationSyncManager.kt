@@ -109,7 +109,7 @@ class MedicationSyncManager(
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
         scope.launch {
             try {
-                marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
+                db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
                     .set(medicationRecordToFirestore(record))
                     .await()
                 onSent(SentRecord.Record(record))
@@ -122,13 +122,13 @@ class MedicationSyncManager(
     }
 
     suspend fun uploadMedicationRecordAwait(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
-        marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
+        db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
             .set(medicationRecordToFirestore(record))
             .await()
     }
 
     suspend fun deleteMedicationRecordRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, recordId: Long, isDependent: Boolean) {
-        marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(recordId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(recordId.toString()).delete().await()
     }
 
     fun uploadMedicationEntry(
@@ -163,7 +163,7 @@ class MedicationSyncManager(
     private class MedicationEntryWrite(val db: FirebaseFirestore, val currentUid: String, val uid: String, val isDependent: Boolean)
 
     private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?) {
-        val targetPath = marksRoot(to.db, to.currentUid, to.uid, to.isDependent)
+        val targetPath = to.db.marksRoot(to.currentUid, to.uid, to.isDependent)
         targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
             .set(medicationEntryToFirestore(entry, DateUtils.today()))
             .await()
@@ -183,7 +183,7 @@ class MedicationSyncManager(
     }
 
     suspend fun deleteMedicationEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
-        marksRoot(db, currentUid, uid, isDependent).collection("medicationEntries").document(entryId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("medicationEntries").document(entryId.toString()).delete().await()
     }
 
     suspend fun uploadMedicationTakenLogAwait(
@@ -194,12 +194,7 @@ class MedicationSyncManager(
         resolveDependent: suspend (String, String) -> Boolean
     ) {
         val isDependent = resolveDependent(uid, currentUid)
-        val targetPath = if (isDependent) {
-            db.collection("marks").document(currentUid)
-                .collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
+        val targetPath = db.marksRoot(currentUid, uid, isDependent)
         val factId = medicationTakenFactId(log.medicationEntryId, log.date)
         targetPath.collection("medicationTakenLogs").document(factId.toString())
             .set(medicationTakenLogToFirestore(log))
@@ -207,16 +202,8 @@ class MedicationSyncManager(
     }
 
     suspend fun deleteMedicationTakenLogRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, logId: Long, isDependent: Boolean) {
-        marksRoot(db, currentUid, uid, isDependent).collection("medicationTakenLogs").document(logId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("medicationTakenLogs").document(logId.toString()).delete().await()
     }
-
-    private fun marksRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean) =
-        if (isDependent) {
-            db.collection("marks").document(currentUid)
-                .collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)

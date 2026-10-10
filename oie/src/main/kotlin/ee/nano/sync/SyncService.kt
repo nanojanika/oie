@@ -280,9 +280,9 @@ class SyncService(
     override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) =
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationTakenLogRemoteAwait(dbOrThrow(), current, uid, logId, isDep) }
     override suspend fun serverUpdatedAt(uid: String, collection: SyncedCollection, id: Long): Long? =
-        awaitedWrite(uid) { current, isDep -> readServerUpdatedAt(personRoot(dbOrThrow(), current, uid, isDep), collection, id) }
+        awaitedWrite(uid) { current, isDep -> readServerUpdatedAt(dbOrThrow().marksRoot(current, uid, isDep), collection, id) }
     override suspend fun serverCopy(uid: String, collection: SyncedCollection, id: Long): ServerCopy? =
-        awaitedWrite(uid) { current, isDep -> readServerCopy(personRoot(dbOrThrow(), current, uid, isDep), collection, id) }
+        awaitedWrite(uid) { current, isDep -> readServerCopy(dbOrThrow().marksRoot(current, uid, isDep), collection, id) }
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
@@ -417,13 +417,13 @@ class SyncService(
         val db = dbOrThrow()
         try {
             val userDoc = db.collection("users").document(uid)
-            val ownMarks = db.collection("marks").document(uid)
+            val ownMarks = db.marksRoot(uid, uid, isDependent = false)
             val data = mutableListOf<DocumentReference>()
             MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(it.reference) } }
             val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
             dependentDocs.forEach { dep ->
                 MARK_COLLECTIONS.forEach { coll ->
-                    ownMarks.collection("dependents").document(dep.id).collection(coll).serverDocs().forEach { data.add(it.reference) }
+                    db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(it.reference) }
                 }
             }
             userDoc.collection("messages").serverDocs().forEach { data.add(it.reference) }

@@ -358,7 +358,7 @@ class ProfileSyncManager(
         publishDeletingIds()
         try {
             val depDoc = db.collection("users").document(parentUid).collection("dependents").document(id)
-            val depMarks = db.collection("marks").document(parentUid).collection("dependents").document(id)
+            val depMarks = db.marksRoot(parentUid, id, isDependent = true)
             try {
                 val docExists = try {
                     withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.update(DELETING, true).await(); true }

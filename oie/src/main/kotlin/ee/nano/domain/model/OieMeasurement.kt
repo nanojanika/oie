@@ -1,5 +1,8 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+
 data class OieMeasurement(
     val id: Int? = null,
     val measured: String,
@@ -28,3 +31,10 @@ fun List<OieMeasurement>.lastMeasuredDay(today: String): String? =
         .map { it.date to it }
         .filter { (date, row) -> date < today || (date == today && !row.isPlaceholderValue()) }
         .maxOfOrNull { it.first }
+
+fun List<OieMeasurement>.dominantReading(): OieMeasurement? = maxByOrNull { it.concentration ?: 0f }
+
+fun List<OieMeasurement>.dominantSeverity(): OieSeverity {
+    val dominant = dominantReading()
+    return OieSeverity.fromMeasured(dominant?.concentration ?: 0f, dominant?.let { OieIndicator.fromId(it.indicator) })
+}

@@ -1,5 +1,7 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -50,5 +52,38 @@ class OieMeasurementTest {
         val row = OieMeasurement(measured = "2026-10-08 00:00:00", value = forecast.toString(), station = 23, indicator = 44, isForecast = true)
 
         assertEquals(forecast.toFloat(), row.concentration)
+    }
+
+    private fun reading(value: String, indicator: Int) =
+        OieMeasurement(measured = "2026-10-01 01:00:00", value = value, station = 23, indicator = indicator)
+
+    @Test
+    fun `the dominant reading is the highest concentration, the first one on a tie`() {
+        val birch = reading("12,5", OieIndicator.BIRCH.id)
+        val grass = reading("40", OieIndicator.GRASS.id)
+        val alder = reading("40", OieIndicator.ALDER.id)
+
+        assertEquals(grass, listOf(birch, grass, alder).dominantReading())
+        assertEquals(alder, listOf(alder, grass, birch).dominantReading())
+    }
+
+    @Test
+    fun `a row without a number counts as 0 and an empty day has no dominant reading`() {
+        val missing = reading("Ei tuvastatud", OieIndicator.BIRCH.id)
+        val zero = reading("0", OieIndicator.GRASS.id)
+
+        assertEquals(missing, listOf(missing, zero).dominantReading())
+        assertEquals(zero, listOf(zero, missing).dominantReading())
+        assertNull(emptyList<OieMeasurement>().dominantReading())
+    }
+
+    @Test
+    fun `the dominant severity is the dominant reading's on its own species' scale`() {
+        val birch = reading("90", OieIndicator.BIRCH.id)
+        val grass = reading("60", OieIndicator.GRASS.id)
+
+        assertEquals(OieSeverity.MODERATE, listOf(grass, birch).dominantSeverity())
+        assertEquals(OieSeverity.NONE, listOf(reading("Ei tuvastatud", OieIndicator.BIRCH.id)).dominantSeverity())
+        assertEquals(OieSeverity.NONE, emptyList<OieMeasurement>().dominantSeverity())
     }
 }

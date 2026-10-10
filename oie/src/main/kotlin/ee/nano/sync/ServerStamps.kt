@@ -2,7 +2,6 @@ package ee.nano.sync
 
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import ee.nano.data.remote.FirestoreFields
 import ee.nano.data.remote.toDiaryEntryWithDetails
@@ -28,10 +27,6 @@ internal val SyncedCollection.firestoreName: String
         SyncedCollection.MEDICATION_ENTRIES -> "medicationEntries"
         SyncedCollection.MEDICATION_TAKEN_LOGS -> "medicationTakenLogs"
     }
-
-internal fun personRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean): DocumentReference =
-    if (isDependent) db.collection("marks").document(currentUid).collection("dependents").document(uid)
-    else db.collection("marks").document(uid)
 
 internal suspend fun readServerUpdatedAt(root: DocumentReference, collection: SyncedCollection, id: Long): Long? {
     val doc = serverDocument(root, collection, id)

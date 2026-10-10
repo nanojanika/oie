@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.dominantSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
@@ -147,10 +148,7 @@ private fun DayCard(
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.concentration?.toDouble() ?: 0.0 }
-    val dominantReading = readings.maxByOrNull { it.concentration ?: 0f }
-    val maxVal = dominantReading?.concentration ?: 0f
-    val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
-    val totalSeverity = OieSeverity.fromMeasured(maxVal, ind)
+    val totalSeverity = readings.dominantSeverity()
 
     Card(
         modifier = Modifier.fillMaxWidth(),

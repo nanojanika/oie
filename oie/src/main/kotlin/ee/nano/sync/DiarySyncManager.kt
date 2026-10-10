@@ -144,11 +144,7 @@ class DiarySyncManager(
         isDependent: Boolean,
         isCorrection: Boolean = false
     ) {
-        val root = if (isDependent) {
-            db.collection("marks").document(currentUid).collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
+        val root = db.marksRoot(currentUid, uid, isDependent)
         scope.launch {
             try {
                 val doc = root.collection("quickMarks").document(mark.id.toString())
@@ -164,18 +160,18 @@ class DiarySyncManager(
     }
 
     suspend fun uploadQuickMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: QuickMark, isDependent: Boolean) {
-        diaryRoot(db, currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
+        db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
             .set(quickMarkOutboxToFirestore(mark)).await()
     }
 
     suspend fun deleteQuickMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
-        diaryRoot(db, currentUid, uid, isDependent).collection("quickMarks").document(markId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(markId.toString()).delete().await()
     }
 
     fun uploadSymptomMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) {
         scope.launch {
             try {
-                diaryRoot(db, currentUid, uid, isDependent)
+                db.marksRoot(currentUid, uid, isDependent)
                     .collection("symptomMarks").document(mark.id.toString())
                     .set(symptomMarkToFirestore(mark))
                     .await()
@@ -188,36 +184,32 @@ class DiarySyncManager(
         }
     }
 
-    private fun diaryRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean) =
-        if (isDependent) db.collection("marks").document(currentUid).collection("dependents").document(uid)
-        else db.collection("marks").document(uid)
-
     suspend fun uploadDiaryEntryFullAwait(
         db: FirebaseFirestore, currentUid: String, uid: String, entry: DiaryEntry, symptoms: List<DiarySymptom>,
         allergens: List<AllergenEntry>, symptomRecords: List<SymptomRecord>, isDependent: Boolean
     ) {
-        diaryRoot(db, currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
+        db.marksRoot(currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
             .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords)).await()
     }
 
     suspend fun deleteDiaryEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
-        diaryRoot(db, currentUid, uid, isDependent).collection("diaryEntries").document(entryId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("diaryEntries").document(entryId.toString()).delete().await()
     }
 
     suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) =
         if (isDependent) uploadDependentSymptomMarkAwait(db, currentUid, uid, mark) else uploadSymptomMarkAwait(db, uid, mark)
 
     suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
-        db.collection("marks").document(uid).collection("symptomMarks").document(mark.id.toString())
+        db.marksRoot(uid, uid, isDependent = false).collection("symptomMarks").document(mark.id.toString())
             .set(symptomMarkToFirestore(mark)).await()
     }
 
     suspend fun deleteSymptomMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
-        diaryRoot(db, currentUid, uid, isDependent).collection("symptomMarks").document(markId.toString()).delete().await()
+        db.marksRoot(currentUid, uid, isDependent).collection("symptomMarks").document(markId.toString()).delete().await()
     }
 
     suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> {
-        val documents = db.collection("marks").document(uid).collection("symptomMarks")
+        val documents = db.marksRoot(uid, uid, isDependent = false).collection("symptomMarks")
             .get(com.google.firebase.firestore.Source.SERVER).await().documents
         var skipped = 0
         var lastError: Throwable? = null
@@ -238,11 +230,7 @@ class DiarySyncManager(
         symptomRecords: List<SymptomRecord>,
         isDependent: Boolean
     ) {
-        val root = if (isDependent) {
-            db.collection("marks").document(currentUid).collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
+        val root = db.marksRoot(currentUid, uid, isDependent)
         scope.launch {
             try {
                 root.collection("diaryEntries").document(entry.id.toString())
@@ -258,7 +246,7 @@ class DiarySyncManager(
     }
 
     suspend fun uploadDependentSymptomMarkAwait(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
-        db.collection("marks").document(parentUid).collection("dependents").document(dependentId)
+        db.marksRoot(parentUid, dependentId, isDependent = true)
             .collection("symptomMarks").document(mark.id.toString())
             .set(symptomMarkToFirestore(mark)).await()
     }
