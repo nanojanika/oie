@@ -222,7 +222,12 @@ class SyncService(
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadQuickMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
     override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) =
         awaitedWrite(uid) { current, isDep -> diaryManager.deleteQuickMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
-    override fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark.copy(updatedAt = sendTime()))
+    override fun uploadSymptomMark(uid: String, mark: SymptomMark) {
+        if (dependentCleanup.skipDeletingDependent(uid)) return
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        diaryManager.uploadSymptomMark(dbOrThrow(), current, uid, mark.copy(updatedAt = sendTime()), isDep)
+    }
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
     override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
