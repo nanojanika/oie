@@ -1,6 +1,7 @@
 package ee.nano.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -18,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.R
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.ui.navigation.AppShell
 import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.theme.DarkColors
 import ee.nano.ui.theme.LightColors
 import ee.nano.ui.theme.OieTheme
+import ee.nano.ui.theme.isDarkTheme
 import org.koin.android.ext.android.get
 import org.koin.compose.koinInject
 
@@ -32,13 +35,15 @@ class MainActivity : ComponentActivity() {
     private val launchNavigation = LaunchNavigationInbox()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applySystemBars(darkTheme = get<IUserProfileRepository>().isDarkTheme())
+        val themeMode = get<IUserProfileRepository>().getThemeMode()
+        applySystemBars(themeMode, darkTheme = themeMode.isDark(systemDark = resources.configuration.isNightMode()))
         super.onCreate(savedInstanceState)
         launchNavigation.onCreate(intent, savedInstanceState)
         setContent {
             val profileStore: IUserProfileRepository = koinInject()
-            val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
-            LaunchedEffect(darkTheme) { applySystemBars(darkTheme) }
+            val themeMode by profileStore.themeModeFlow.collectAsStateWithLifecycle()
+            val darkTheme = themeMode.isDarkTheme()
+            LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }
             OieTheme(darkTheme = darkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -50,11 +55,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applySystemBars(darkTheme: Boolean) {
+    private fun applySystemBars(themeMode: ThemeMode, darkTheme: Boolean) {
         val background = if (darkTheme) DarkColors.background else LightColors.background
         window.setBackgroundDrawable(ColorDrawable(background.toArgb()))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            splashScreen.setSplashScreenTheme(startingWindowTheme(darkTheme))
+            splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))
         }
         val transparent = android.graphics.Color.TRANSPARENT
         if (darkTheme) {
@@ -63,7 +68,10 @@ class MainActivity : ComponentActivity() {
                 navigationBarStyle = SystemBarStyle.dark(transparent)
             )
         } else {
-            enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(transparent, transparent))
+            enableEdgeToEdge(
+                statusBarStyle     = SystemBarStyle.light(transparent, transparent),
+                navigationBarStyle = SystemBarStyle.light(transparent, transparent)
+            )
         }
     }
 
@@ -79,8 +87,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal fun startingWindowTheme(darkTheme: Boolean): Int =
-    if (darkTheme) R.style.Theme_Oie_Starting_Dark else R.style.Theme_Oie_Starting_Light
+internal fun Configuration.isNightMode(): Boolean =
+    (uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+internal fun startingWindowTheme(themeMode: ThemeMode): Int = when (themeMode) {
+    ThemeMode.SYSTEM -> R.style.Theme_Oie_Starting_System
+    ThemeMode.LIGHT  -> R.style.Theme_Oie_Starting_Light
+    ThemeMode.DARK   -> R.style.Theme_Oie_Starting_Dark
+}
 
 @Composable
 fun AppRoot(launchNavigation: LaunchNavigation? = null, onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}) {

@@ -1,6 +1,7 @@
 package ee.nano.domain.repository
 
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 
@@ -21,9 +22,9 @@ interface IUserProfileRepository {
     fun setShowSymptoms(show: Boolean)
     val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
 
-    fun isDarkTheme(): Boolean
-    fun setDarkTheme(dark: Boolean)
-    val darkThemeFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
+    fun getThemeMode(): ThemeMode
+    fun setThemeMode(mode: ThemeMode)
+    val themeModeFlow: kotlinx.coroutines.flow.StateFlow<ThemeMode>
 
     fun getMonitoredSymptomIds(): Set<Long>
     fun setMonitoredSymptomIds(ids: Set<Long>)

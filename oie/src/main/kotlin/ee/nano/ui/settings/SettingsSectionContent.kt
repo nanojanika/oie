@@ -83,7 +83,7 @@ fun SettingsSectionContent(
     val compactHeight  = rememberIsCompactHeight()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
-    val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
+    val themeMode by profileStore.themeModeFlow.collectAsStateWithLifecycle()
 
     val dependentDialogs = rememberDependentDialogState()
     DependentDialogsOf(syncViewModel, dependentDialogs, lang)
@@ -113,7 +113,7 @@ fun SettingsSectionContent(
                 onDefaultTabChanged?.invoke(tabKey)
             }
 
-            ThemePicker(darkTheme, lang) { dark -> profileStore.setDarkTheme(dark) }
+            ThemePicker(themeMode, lang) { mode -> profileStore.setThemeMode(mode) }
 
             LanguagePicker(lang, onLanguageChanged)
 

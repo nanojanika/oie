@@ -2,6 +2,7 @@ package ee.nano.ui.theme
 
 
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.ThemeMode
 
 val Green10 = Color(0xFF00210C)
 val Green20 = Color(0xFF003918)
@@ -202,6 +204,9 @@ val OieShapes = Shapes(
     large      = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
+
+@Composable
+fun ThemeMode.isDarkTheme(): Boolean = isDark(isSystemInDarkTheme())
 
 @Composable
 fun OieTheme(

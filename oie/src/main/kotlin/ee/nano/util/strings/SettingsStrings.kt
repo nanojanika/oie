@@ -43,6 +43,7 @@ internal val SettingsStrings = mapOf(
     "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
     "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Pollen"),
     "settings.theme"             to mapOf(AppLanguage.ET to "Teema",                 AppLanguage.EN to "Theme"),
+    "settings.theme_system"      to mapOf(AppLanguage.ET to "Süsteem",               AppLanguage.EN to "System"),
     "settings.theme_light"       to mapOf(AppLanguage.ET to "Hele",                  AppLanguage.EN to "Light"),
     "settings.theme_dark"        to mapOf(AppLanguage.ET to "Tume",                  AppLanguage.EN to "Dark"),
     "settings.my_children"       to mapOf(AppLanguage.ET to "Minu lapsed",           AppLanguage.EN to "My children"),

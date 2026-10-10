@@ -1,6 +1,7 @@
 package ee.nano.testsupport
 
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.UserProfile
@@ -70,10 +71,10 @@ internal class FakeUserProfileRepository(
         write { it.copy(showSymptoms = show) }
     }
 
-    private val _darkThemeFlow = MutableStateFlow(false)
-    override val darkThemeFlow: StateFlow<Boolean> = _darkThemeFlow.asStateFlow()
-    override fun isDarkTheme(): Boolean = _darkThemeFlow.value
-    override fun setDarkTheme(dark: Boolean) { _darkThemeFlow.value = dark }
+    private val _themeModeFlow = MutableStateFlow(ThemeMode.DEFAULT)
+    override val themeModeFlow: StateFlow<ThemeMode> = _themeModeFlow.asStateFlow()
+    override fun getThemeMode(): ThemeMode = _themeModeFlow.value
+    override fun setThemeMode(mode: ThemeMode) { _themeModeFlow.value = mode }
 
     private var monitoredSymptomIds: Set<Long> = emptySet()
     override fun getMonitoredSymptomIds(): Set<Long> = monitoredSymptomIds
