@@ -57,7 +57,7 @@ class AuthSyncManager(
         resetListeners()
         clearRemoteDataFlows()
         _currentUid.value = null
-        try { auth?.signOut() } catch (_: Exception) {}
+        try { auth?.signOut() } catch (e: Exception) { AppLog.w(TAG, "Sign-out before the new anonymous session failed", e) }
         scope.launch { onAnonymousSignIn() }
     }
 

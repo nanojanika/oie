@@ -1,5 +1,6 @@
 package ee.nano.ui.oie
 
+import java.text.ParseException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -86,7 +87,7 @@ fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
     val date = inputFmt.parse(measured)
     val fmt  = if (lang == AppLanguage.EN) outputFmtEn else outputFmtEt
     if (date != null) "${AppStrings.get("season.measured", lang)}${fmt.format(date)}" else measured
-} catch (_: Exception) { measured }
+} catch (_: ParseException) { measured }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

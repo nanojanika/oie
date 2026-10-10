@@ -108,7 +108,6 @@ class CancellationRethrowSourceTest {
         val functionName = Regex("""\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(""")
 
         val ALLOWED = mapOf(
-            "ui/oie/OieCard.kt#formatMeasuredTime" to 1,
             "ui/analysis/AnalysisDataScreen.kt#CsvExportEffects" to 1,
             "ui/diary/AddCustomMedicationDialog.kt#AddCustomMedicationDialog" to 1,
             "ui/diary/SymptomMarkCalendar.kt#closeNoteDialog" to 1,

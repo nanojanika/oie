@@ -426,12 +426,12 @@ class CalendarViewModel(
         remoteMedicationRecords: List<MedicationRecord>
     ): List<MedicationDayInfo> {
         val localMedicationEntries =
-            fallbackOnError(emptyList()) { medications.getMedicationEntriesForDate(dateStr, targetUid) }
+            fallbackOnError(emptyList(), "Medication courses for the date") { medications.getMedicationEntriesForDate(dateStr, targetUid) }
         val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
             .filter { it.isActiveOnDate(dateStr) }
             .distinctBy { it.id }
         val medicationRecords =
-            fallbackOnError(emptyMap()) { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
+            fallbackOnError(emptyMap(), "Medication records for the date") { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
                 remoteMedicationRecords.associateBy { it.id }
         return medicationEntries.mapNotNull { entry ->
             val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
@@ -640,8 +640,8 @@ class CalendarViewModel(
             refreshOpenDayOie(shown)
             medicationState.syncMedicationStatuses()
 
-            val datesWithEntries = fallbackOnError(emptyList()) { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()
-            val monthQuickMarks = fallbackOnError(emptyList()) { dayMarks.getQuickMarksForMonth(shown.key, shown.targetUid) }
+            val datesWithEntries = fallbackOnError(emptyList(), "Dates with diary entries for the month") { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()
+            val monthQuickMarks = fallbackOnError(emptyList(), "Quick marks for the month") { dayMarks.getQuickMarksForMonth(shown.key, shown.targetUid) }
             dayMarkState.publishLocalQuickMarks(monthQuickMarks)
             val quickMarksByDate = monthQuickMarks
                 .groupBy { it.date }

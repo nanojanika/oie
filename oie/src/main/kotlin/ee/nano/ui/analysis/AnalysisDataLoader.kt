@@ -209,7 +209,7 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadMarkedDates(load: LoadInputs): Set<String> {
         val state = load.state
-        val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptySet()) {
+        val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptySet(), "Own marked dates for the analysis") {
             dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid()).toSet()
         } else emptySet()
 
@@ -231,11 +231,11 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadLocalDiary(load: LoadInputs): LocalDiary {
         val state = load.state
-        val ownDiaryEntries: List<DiaryEntry> = if (load.shouldLoadLocalData) fallbackOnError(emptyList()) {
+        val ownDiaryEntries: List<DiaryEntry> = if (load.shouldLoadLocalData) fallbackOnError(emptyList(), "Own diary entries for the analysis") {
             diaryEntries.getEntriesInRange(state.startDate, state.endDate, activeTargetUid())
         } else emptyList()
 
-        val localAllergensByDate: Map<String, List<AllergenEvent>> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptyMap()) {
+        val localAllergensByDate: Map<String, List<AllergenEvent>> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptyMap(), "Own allergens for the analysis") {
             val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
             diaryEntries.getAllergensInRange(state.startDate, state.endDate, activeTargetUid())
                 .mapNotNull { allergen ->
@@ -246,7 +246,7 @@ internal class AnalysisDataLoader(
                 .groupBy({ it.first }, { it.second })
         } else emptyMap()
 
-        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (load.shouldLoadLocalData) fallbackOnError(emptyMap()) {
+        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (load.shouldLoadLocalData) fallbackOnError(emptyMap(), "Own diary symptoms for the analysis") {
             val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
             diaryEntries.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid())
                 .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
@@ -294,10 +294,10 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadMedicationPeriods(load: LoadInputs): List<MedicationPeriodDisplay> {
         val state = load.state
-        val localMedicationEntries = if (load.shouldLoadLocalData) fallbackOnError(emptyList()) {
+        val localMedicationEntries = if (load.shouldLoadLocalData) fallbackOnError(emptyList(), "Local medication courses for the analysis") {
             medications.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid())
         } else emptyList()
-        val localMedicationRecords = if (load.shouldLoadLocalData) fallbackOnError(emptyMap()) {
+        val localMedicationRecords = if (load.shouldLoadLocalData) fallbackOnError(emptyMap(), "Local medication records for the analysis") {
             medications.getAllMedicationsOnce(activeTargetUid()).associateBy { it.id }
         } else emptyMap()
         fun inRange(entries: List<MedicationEntry>) = entries.filter {

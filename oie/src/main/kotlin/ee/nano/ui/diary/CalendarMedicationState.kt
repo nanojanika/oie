@@ -181,7 +181,7 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
-        val entries = fallbackOnError(emptyList()) { medications.getActiveMedicationEntries() }
+        val entries = fallbackOnError(emptyList(), "Active courses before deleting a medication") { medications.getActiveMedicationEntries() }
         entries.filter { it.medicationId == record.id }.forEach { entry ->
             reminderScheduler.cancelReminder(entry)
         }
@@ -238,17 +238,17 @@ internal class CalendarMedicationState(
         startDate: String,
         endDate:   String
     ): List<MedicationTakenLog> =
-        fallbackOnError(emptyList()) {
+        fallbackOnError(emptyList(), "Medication courses for the day sheet") {
             medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)
         }
 
     suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> =
-        fallbackOnError(emptyList()) {
+        fallbackOnError(emptyList(), "Medication records for the day sheet") {
             medications.getMedicationTakenLogsForDate(date, session.activeTargetUid)
         }
 
     suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
-        fallbackOnError(emptyList()) {
+        fallbackOnError(emptyList(), "Taken logs for the day sheet") {
             medications.getMedicationTakenLogsInRange(startDate, endDate, session.activeTargetUid)
         }
 
@@ -295,13 +295,13 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun reloadActiveMedicationEntries() {
-        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
+        _activeMedicationEntries.value = fallbackOnError(emptyList(), "Active medication courses") {
             forActiveTarget(medications::getActiveMedicationEntriesTarget, medications::getActiveMedicationEntriesOwn)
         }
     }
 
     private suspend fun refreshAllMedicationEntries() {
-        _allMedicationEntries.value = fallbackOnError(emptyList()) {
+        _allMedicationEntries.value = fallbackOnError(emptyList(), "All medication courses") {
             forActiveTarget(medications::getAllMedicationEntriesTarget, medications::getAllMedicationEntriesOwn)
         }
     }

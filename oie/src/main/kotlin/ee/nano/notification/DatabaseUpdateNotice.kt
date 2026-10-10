@@ -31,7 +31,7 @@ object DatabaseUpdateNotice {
             if (needsUpdate(e)) runCatching { show(context) }.onFailure { AppLog.w(TAG, "Database update notice failed", it) }
             return null
         }
-        runCatching { clear(context) }
+        runCatching { clear(context) }.onFailure { AppLog.w(TAG, "Clearing the database update notice failed", it) }
         return db
     }
 

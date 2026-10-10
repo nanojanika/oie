@@ -324,8 +324,12 @@ class SyncService(
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
             withContext(NonCancellable) {
-                try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-                try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+                try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    AppLog.w(TAG, "Consuming the pairing code after linking failed", e)
+                }
+                try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    AppLog.w(TAG, "Clearing the child's pairing code after linking failed", e)
+                }
             }
             child
         } catch (e: CancellationException) {
