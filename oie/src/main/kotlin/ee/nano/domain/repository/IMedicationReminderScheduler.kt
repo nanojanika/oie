@@ -9,6 +9,14 @@ interface IMedicationReminderScheduler {
 
     fun cancelReminder(entry: MedicationEntry)
 
+    fun cancelDeletedReminder(entryId: Long, targetUid: String? = null)
+
+    fun cancelDeletedReminder(entry: MedicationEntry)
+
+    fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>)
+
+    fun forgetAllReminders()
+
     fun cancelAndScheduleNext(entry: MedicationEntry, medicationName: String, personName: String? = null, isCustom: Boolean)
 
     fun rescheduleAllReminders()

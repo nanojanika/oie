@@ -132,7 +132,7 @@ internal class CalendarMedicationState(
         val targetUid = session.activeTargetUid
         scope.launch {
             medications.deleteMedicationEntry(entry)
-            reminderScheduler.cancelReminder(entry)
+            reminderScheduler.cancelDeletedReminder(entry)
             remoteWrites.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: targetUid)
             session.reload()
             refreshActiveMedicationEntries()
@@ -145,9 +145,9 @@ internal class CalendarMedicationState(
             val stored = medications.getMedicationEntry(id)
             medications.deleteMedicationEntryById(id)
             if (stored != null) {
-                reminderScheduler.cancelReminder(stored)
+                reminderScheduler.cancelDeletedReminder(stored)
             } else {
-                reminderScheduler.cancelReminder(id, null)
+                reminderScheduler.cancelDeletedReminder(id, null)
             }
             session.reload()
             refreshActiveMedicationEntries()
@@ -193,7 +193,7 @@ internal class CalendarMedicationState(
     private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
         val entries = fallbackOnError(emptyList(), "Active courses before deleting a medication") { medications.getUncompletedMedicationEntries() }
         entries.filter { it.medicationId == record.id }.forEach { entry ->
-            reminderScheduler.cancelReminder(entry)
+            reminderScheduler.cancelDeletedReminder(entry)
         }
     }
 

@@ -176,6 +176,24 @@ class MedicationReminderScheduler(
         if (alarmId != entry.id) cancelReminder(entry.id, entry.targetUid)
     }
 
+    override fun cancelDeletedReminder(entryId: Long, targetUid: String?) {
+        cancelReminder(entryId, targetUid)
+        ReminderFireLog.forget(context, targetUid, entryId)
+    }
+
+    override fun cancelDeletedReminder(entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelDeletedReminder(alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelDeletedReminder(entry.id, entry.targetUid)
+    }
+
+    override fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>) {
+        entryIds.forEach { cancelReminder(it, targetUid) }
+        ReminderFireLog.forgetPerson(context, targetUid)
+    }
+
+    override fun forgetAllReminders() = ReminderFireLog.clear(context)
+
     private fun cancelSnooze(entry: MedicationEntry) {
         val alarmId = alarmEntryId(entry)
         cancelSnoozeReminder(alarmId, entry.targetUid)

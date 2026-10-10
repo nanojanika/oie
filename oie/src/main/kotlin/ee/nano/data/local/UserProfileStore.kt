@@ -103,35 +103,39 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
     }
 
     override fun savePersonName(uid: String, name: String) {
-        prefs.edit().putString("person_name_$uid", name).apply()
+        prefs.edit().putString(personNameKey(uid), name).apply()
     }
 
     override fun savePersonInactive(uid: String, inactive: Boolean) {
-        prefs.edit().putBoolean("person_inactive_$uid", inactive).apply()
+        prefs.edit().putBoolean(personInactiveKey(uid), inactive).apply()
     }
 
-    override fun isPersonInactive(uid: String): Boolean = prefs.getBoolean("person_inactive_$uid", false)
+    override fun isPersonInactive(uid: String): Boolean = prefs.getBoolean(personInactiveKey(uid), false)
 
     override fun getPersonName(uid: String?): String? {
         if (uid == null) return get().nickname
-        return prefs.getString("person_name_$uid", null)
+        return prefs.getString(personNameKey(uid), null)
     }
 
     override fun savePersonType(uid: String, type: String) {
-        prefs.edit().putString("person_type_$uid", type).apply()
+        prefs.edit().putString(personTypeKey(uid), type).apply()
     }
 
     override fun getPersonType(uid: String): String? {
-        return prefs.getString("person_type_$uid", null)
+        return prefs.getString(personTypeKey(uid), null)
     }
 
     override fun clearPerson(uid: String) {
         prefs.edit()
-            .remove("person_name_$uid")
-            .remove("person_type_$uid")
-            .remove("person_inactive_$uid")
+            .remove(personNameKey(uid))
+            .remove(personTypeKey(uid))
+            .remove(personInactiveKey(uid))
             .apply()
     }
+
+    private fun personNameKey(uid: String) = "person_name_$uid"
+    private fun personTypeKey(uid: String) = "person_type_$uid"
+    private fun personInactiveKey(uid: String) = "person_inactive_$uid"
 
     override fun setSelectedStation(stationId: Int) = write {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
@@ -167,7 +171,9 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
     override fun clearProfile() = write {
         val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
         val themeKeys = prefs.all.filterKeys { it == KEY_THEME_MODE || it == KEY_LEGACY_DARK_THEME }
-        val edit = prefs.edit().clear().putString(KEY_LANGUAGE, lang)
+        val edit = prefs.edit().clear()
+            .putString(KEY_LANGUAGE, lang)
+            .putInt(KEY_PREFS_SCHEMA_VERSION, PREFS_SCHEMA_VERSION)
         themeKeys.forEach { (key, value) ->
             when (value) {
                 is String  -> edit.putString(key, value)
@@ -232,15 +238,20 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
             ed.putBoolean(KEY_IS_INACTIVE, false)
             ed.putBoolean(KEY_PENDING_DELETION, false)
             clearBackupKeys(ed)
+            ed.putInt(KEY_PREFS_SCHEMA_VERSION, PREFS_SCHEMA_VERSION)
         }.apply()
     }
 
     override fun restoreLegacyGuestBackup() {
+        if (prefs.getInt(KEY_PREFS_SCHEMA_VERSION, 0) >= PREFS_SCHEMA_VERSION) return
         val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
         if (wasGuestSession && hasGuestBackup()) {
             restoreFromBackup()
-        } else if (hasGuestBackup()) {
-            prefs.edit().also { clearBackupKeys(it) }.apply()
+        } else {
+            prefs.edit()
+                .also { clearBackupKeys(it) }
+                .putInt(KEY_PREFS_SCHEMA_VERSION, PREFS_SCHEMA_VERSION)
+                .apply()
         }
     }
 
@@ -278,6 +289,10 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
 
     private companion object {
         const val PREFS_NAME                  = "user_profile"
+
+        const val KEY_PREFS_SCHEMA_VERSION    = "prefs_schema_version"
+        const val PREFS_SCHEMA_VERSION        = 1
+
         const val KEY_NICKNAME                = "nickname"
         const val KEY_AVATAR                  = "avatar"
         const val KEY_ROLE                    = "role"

@@ -150,10 +150,9 @@ class SyncServiceDeletionTest {
         assertTrue(syncService.deleteDependent(PARENT, DEP))
 
         coVerifyOrder {
-            reminders.cancelReminder(5L, DEP)
+            reminders.cancelRemovedPersonReminders(DEP, match { it.containsAll(setOf(5L, 50L)) })
             localDataWipe.deleteAllForTarget(DEP)
         }
-        verify { reminders.cancelReminder(50L, DEP) }
     }
 
     @Test
@@ -481,8 +480,12 @@ class SyncServiceDeletionTest {
             reminders.cancelReminder(own)
             localDataWipe.clearAllUserData()
         }
-        listOf(5L, 50L, 7L, 70L).forEach { verify { reminders.cancelReminder(it, "kid") } }
-        verify { reminders.cancelReminder(8L, DEP) }
+        coVerifyOrder {
+            reminders.cancelRemovedPersonReminders("kid", setOf(5L, 50L, 7L, 70L))
+            reminders.cancelRemovedPersonReminders(DEP, setOf(8L))
+            reminders.forgetAllReminders()
+            localDataWipe.clearAllUserData()
+        }
     }
 
     @Test
@@ -788,9 +791,8 @@ class SyncServiceDeletionTest {
     }
 
     private fun assertChildForgotten() {
-        listOf(50L, 7L, 70L).forEach { verify { reminders.cancelReminder(it, "kid") } }
         coVerifyOrder {
-            reminders.cancelReminder(5L, "kid")
+            reminders.cancelRemovedPersonReminders("kid", setOf(5L, 50L, 7L, 70L))
             localDataWipe.deleteUnlinkedChildData("kid")
         }
         coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }

@@ -285,6 +285,73 @@ class UserProfileStoreTest {
     }
 
     @Test
+    fun `the legacy guest backup step runs once and records the prefs schema version`() {
+        store.save(UserProfile(nickname = "Owner"))
+        assertFalse(prefs.contains("prefs_schema_version"))
+
+        store.restoreLegacyGuestBackup()
+        assertEquals(1, prefs.getInt("prefs_schema_version", 0))
+
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Guest backup").apply()
+        store.restoreLegacyGuestBackup()
+        assertEquals("Owner", store.get().nickname)
+        assertTrue(prefs.contains("backup_nickname"))
+    }
+
+    @Test
+    fun `a pre-version file with stale backup keys has them cleared and is versioned in the same step`() {
+        store.save(UserProfile(nickname = "Owner"))
+        prefs.edit().putString("backup_nickname", "Stale").putInt("backup_selected_station", 3).apply()
+
+        store.restoreLegacyGuestBackup()
+
+        assertEquals("Owner", store.get().nickname)
+        assertFalse(prefs.contains("backup_nickname") || prefs.contains("backup_selected_station"))
+        assertEquals(1, prefs.getInt("prefs_schema_version", 0))
+    }
+
+    @Test
+    fun `a pre-version guest session is restored once and still neutralized once firebase is up`() {
+        store.save(UserProfile(nickname = "Guest"))
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").apply()
+
+        store.restoreLegacyGuestBackup()
+        assertEquals(1, prefs.getInt("prefs_schema_version", 0))
+        assertEquals("Owner", store.get().nickname)
+
+        assertTrue(store.neutralizeLegacyGuestSession())
+        assertEquals("Owner", store.get().nickname)
+        assertFalse(store.neutralizeLegacyGuestSession())
+    }
+
+    @Test
+    fun `clearProfile keeps the prefs schema version, so the legacy step does not run on the emptied file`() {
+        store.restoreLegacyGuestBackup()
+
+        store.clearProfile()
+
+        assertEquals(1, prefs.getInt("prefs_schema_version", 0))
+    }
+
+    @Test
+    fun `person keys are the stored strings from before and clearPerson removes all three`() {
+        store.savePersonName("kid", "Kai")
+        store.savePersonType("kid", IPersonCacheRepository.TYPE_CHILD)
+        store.savePersonInactive("kid", true)
+
+        assertEquals("Kai", prefs.getString("person_name_kid", null))
+        assertEquals(IPersonCacheRepository.TYPE_CHILD, prefs.getString("person_type_kid", null))
+        assertTrue(prefs.getBoolean("person_inactive_kid", false))
+
+        prefs.edit().putString("person_name_dep", "Ann").putString("person_type_dep", IPersonCacheRepository.TYPE_DEPENDENT).apply()
+        assertEquals("Ann", store.getPersonName("dep"))
+        assertEquals(IPersonCacheRepository.TYPE_DEPENDENT, store.getPersonType("dep"))
+
+        store.clearPerson("kid")
+        assertFalse(prefs.all.keys.any { it.endsWith("_kid") })
+    }
+
+    @Test
     fun `concurrent writers leave profileFlow on the stored profile`() {
         val threads = (0 until 4).map { t ->
             Thread {
