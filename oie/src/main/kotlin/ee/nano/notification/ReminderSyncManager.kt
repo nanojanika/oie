@@ -78,6 +78,7 @@ class ReminderSyncManager(
     private val medications: IMedicationRepository,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
+    private val replanAllReminders: suspend () -> Boolean,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L
 ) {
@@ -85,11 +86,22 @@ class ReminderSyncManager(
     private val currentDay = MutableStateFlow(todayProvider())
     private val takenCache = DateScopedTakenCache(currentDay.value)
 
-    fun start() {
-        if (ExactAlarmGrant.revokedSinceLastAlarm(context)) {
-            AppLog.i(tag) { "Exact alarms were revoked; replanning the Room reminders" }
-            MedicationReminderScheduler.rescheduleAllReminders(context)
+    private suspend fun replanRoomRemindersIfNeeded(revoked: Boolean) {
+        try {
+            val firstOnThisInstall = !InstallReplanMarker.isDone(context)
+            if (!revoked && !firstOnThisInstall) return
+            AppLog.i(tag) { if (revoked) "Exact alarms were revoked; replanning the Room reminders" else "First start on this install; planning the Room reminders" }
+            if (replanAllReminders()) InstallReplanMarker.markDone(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(tag, "Replanning the Room reminders failed", e)
         }
+    }
+
+    fun start() {
+        val revoked = ExactAlarmGrant.revokedSinceLastAlarm(context)
+        scope.launch(ioDispatcher) { replanRoomRemindersIfNeeded(revoked) }
         scope.launch {
             while (true) {
                 delay(dayCheckIntervalMillis)

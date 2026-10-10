@@ -5,7 +5,7 @@ import ee.nano.util.AppLog
 
 internal object ReminderFireLog {
 
-    private const val PREFS = "medication_reminder_fire_log"
+    internal const val PREFS = "medication_reminder_fire_log"
     private const val TAG = "ReminderFireLog"
 
     fun record(context: Context, targetUid: String?, alarmEntryId: Long, triggerMillis: Long) {
