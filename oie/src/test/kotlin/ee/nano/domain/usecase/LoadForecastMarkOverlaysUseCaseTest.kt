@@ -1,5 +1,7 @@
 package ee.nano.domain.usecase
 
+import ee.nano.util.DateUtils
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -50,7 +52,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
 
     private fun period(entry: MedicationEntry, record: MedicationRecord) = MedicationPeriodDisplay(
         medicationName = record.name, category = record.category, startDate = entry.startDate, endDate = entry.endDate,
-        status = entry.status, isCustom = record.isCustom
+        status = entry.statusOn(DateUtils.today()), isCustom = record.isCustom
     )
 
     @Test

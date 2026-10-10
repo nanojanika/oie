@@ -286,6 +286,7 @@ internal fun analysisDataViewModel(
     pendingExports: IPendingExportFileStore = FakePendingExportFileStore(),
     csvFiles: ICsvFileWriter = FakeCsvFileWriter(),
     savedState: SavedStateHandle = SavedStateHandle(),
+    exportDayClock: IClock = TestClock("2026-06-03T09:00:00Z"),
 ) = AnalysisDataViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -296,7 +297,7 @@ internal fun analysisDataViewModel(
     getMergedOieData = getMergedOieData,
     exportCsvUseCase = exportCsvUseCase,
     buildPersonExportBlock = BuildPersonExportBlockUseCase(
-        diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync,
+        diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync, exportDayClock,
     ),
     contextRepo = contextRepo,
     pendingExports = pendingExports,

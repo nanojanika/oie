@@ -5,6 +5,7 @@ import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
@@ -21,6 +22,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -208,7 +210,7 @@ internal class OutboxFlusher(
     private suspend fun replanAdoptedCourse(row: OutboxRow.Course) {
         reminders.cancelReminder(row.entry)
         val course = medications.getMedicationEntry(row.id) ?: return
-        if (!course.reminderEnabled || course.status == MedicationStatus.COMPLETED) return
+        if (!course.reminderEnabled || course.statusOn(DateUtils.today()) == MedicationStatus.COMPLETED) return
         val record = medications.getMedicationRecord(course.medicationId)
         reminders.scheduleReminder(course, record?.name.orEmpty(), personName(course.targetUid), isCustom = record?.isCustom == true)
     }

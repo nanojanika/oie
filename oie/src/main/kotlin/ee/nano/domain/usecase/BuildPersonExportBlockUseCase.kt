@@ -1,5 +1,7 @@
 package ee.nano.domain.usecase
 
+import ee.nano.util.DateUtils
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
@@ -29,6 +31,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
+import ee.nano.util.IClock
 import ee.nano.util.AppStrings
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
@@ -47,6 +50,7 @@ class BuildPersonExportBlockUseCase(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val clock: IClock,
 ) {
 
     suspend operator fun invoke(
@@ -116,7 +120,8 @@ class BuildPersonExportBlockUseCase(
                 ownRemoteData.remoteOwnMedicationTakenLogs.value
             ),
             startDate,
-            endDate
+            endDate,
+            DateUtils.today(clock)
         )
 
         val quickMarks = mergeLocalAndMirror(
@@ -169,7 +174,8 @@ class BuildPersonExportBlockUseCase(
                 linkedChildrenData.childrenMedicationRecords.value[uid].orEmpty()
             ) to linkedChildrenData.childrenMedicationTakenLogs.value[uid].orEmpty(),
             startDate,
-            endDate
+            endDate,
+            DateUtils.today(clock)
         )
 
         val quickMarks = linkedChildrenData.childrenQuickMarks.value[uid]
@@ -231,7 +237,8 @@ class BuildPersonExportBlockUseCase(
                 dependentsData.dependentMedicationTakenLogs.value[id].orEmpty()
             ),
             startDate,
-            endDate
+            endDate,
+            DateUtils.today(clock)
         )
 
         return PersonExportBlock(
@@ -293,7 +300,8 @@ private fun groupStationIdsByDate(pairs: List<Pair<String, Int>>): Map<String, S
 private fun medicationExport(
     medication: Pair<MedicationLayer, List<MedicationTakenLog>>,
     startDate: String,
-    endDate: String
+    endDate: String,
+    today: String
 ): Pair<List<MedicationPeriodDisplay>, List<MedicationTakenFact>> {
     val (layer, logs) = medication
     val records = layer.records.associateBy { it.id }
@@ -310,7 +318,7 @@ private fun medicationExport(
                 category = record.category,
                 startDate = entry.startDate,
                 endDate = entry.endDate,
-                status = entry.status,
+                status = entry.statusOn(today),
                 reminderType = entry.reminderType,
                 reminderIntervalDays = entry.reminderIntervalDays,
                 reminderWeekdays = entry.reminderWeekdays

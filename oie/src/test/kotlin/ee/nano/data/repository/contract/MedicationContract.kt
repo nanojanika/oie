@@ -62,9 +62,9 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         repository.deleteMedicationTakenLog(log(7, DAY, id = 7))
 
         assertEquals(emptyList<MedicationRecord>(), repository.getAllMedicationsUnfilteredOnce())
-        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntries())
+        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntries(DAY))
+        assertEquals(emptyList<MedicationEntry>(), repository.getUncompletedMedicationEntries())
         assertEquals(emptyList<MedicationTakenLog>(), repository.getMedicationTakenLogsInRange(MONTH_START, MONTH_END, null))
-        assertEquals(listOf<Long>(), repository.syncMedicationStatuses(DAY))
     }
 
     @Test
@@ -294,18 +294,20 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
-    fun `an active course past its end date stays active until a status sync, and date reads stop at its end`() = runBlocking {
+    fun `an active course past its end date leaves the active reads without a status write, and date reads stop at its end`() = runBlocking {
         val med = insertRecord(record("Zyrtec"))
         val overdue = insertCourse(course(med, MONTH_START, "2026-06-10"))
+        val childsOverdue = insertCourse(course(med, MONTH_START, "2026-06-10", targetUid = "child"))
 
-        assertEquals(listOf(overdue), repository.getActiveMedicationEntriesOwn().map { it.id })
-        assertEquals(listOf(overdue), repository.getActiveMedicationEntries().map { it.id })
+        assertEquals(listOf(overdue), repository.getActiveMedicationEntriesOwn("2026-06-10").map { it.id })
+        assertEquals(listOf(childsOverdue), repository.getActiveMedicationEntriesTarget("child", "2026-06-10").map { it.id })
+        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntriesOwn(DAY))
+        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntriesTarget("child", DAY))
+        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntries(DAY))
+        assertEquals(setOf(overdue, childsOverdue), repository.getUncompletedMedicationEntries().map { it.id }.toSet())
+        assertEquals(MedicationStatus.ACTIVE, repository.getMedicationEntry(overdue)?.status)
         assertEquals(emptyList<MedicationEntry>(), repository.getMedicationEntriesForDate(DAY, null))
         assertEquals(listOf(overdue), repository.getMedicationEntriesForDate("2026-06-10", null).map { it.id })
-
-        assertEquals(listOf(overdue), repository.syncMedicationStatuses(DAY))
-        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntriesOwn())
-        assertEquals(MedicationStatus.COMPLETED, repository.getMedicationEntry(overdue)?.status)
     }
 
     @Test
@@ -335,9 +337,9 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
 
         assertEquals(listOf(done, early, late), repository.getAllMedicationEntriesOwn().map { it.id })
         assertEquals(listOf(childsDone, childs), repository.getAllMedicationEntriesTarget("child").map { it.id })
-        assertEquals(listOf(early, late), repository.getActiveMedicationEntriesOwn().map { it.id })
-        assertEquals(listOf(childs), repository.getActiveMedicationEntriesTarget("child").map { it.id })
-        assertEquals(listOf(early, childs, late), repository.getActiveMedicationEntries().map { it.id })
+        assertEquals(listOf(early, late), repository.getActiveMedicationEntriesOwn(DAY).map { it.id })
+        assertEquals(listOf(childs), repository.getActiveMedicationEntriesTarget("child", DAY).map { it.id })
+        assertEquals(listOf(early, childs, late), repository.getActiveMedicationEntries(DAY).map { it.id })
     }
 
     @Test
@@ -354,26 +356,15 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
-    fun `syncing statuses completes ended courses, returning their ids, then activates planned courses that started`() = runBlocking {
+    fun `the uncompleted read has every course not stored completed, ended or not, everyone's, by start date`() = runBlocking {
         val med = insertRecord(record("Zyrtec"))
-        val ended = insertCourse(course(med, "2026-06-01", "2026-06-14"))
-        val endedPlanned = insertCourse(course(med, "2026-06-01", "2026-06-10", targetUid = "child", status = MedicationStatus.PLANNED))
-        val endsToday = insertCourse(course(med, "2026-06-01", DAY, status = MedicationStatus.PLANNED))
-        val startsToday = insertCourse(course(med, DAY, status = MedicationStatus.PLANNED))
         val future = insertCourse(course(med, OTHER_DAY, status = MedicationStatus.PLANNED))
-        val alreadyDone = insertCourse(course(med, "2026-05-01", "2026-05-02", status = MedicationStatus.COMPLETED))
+        val ended = insertCourse(course(med, "2026-06-01", "2026-06-14"))
+        val endedPlanned = insertCourse(course(med, "2026-06-02", "2026-06-10", targetUid = "child", status = MedicationStatus.PLANNED))
+        insertCourse(course(med, "2026-05-01", "2026-05-02", status = MedicationStatus.COMPLETED))
+        val running = insertCourse(course(med, "2026-06-03"))
 
-        assertEquals(setOf(ended, endedPlanned), repository.syncMedicationStatuses(DAY).toSet())
-
-        val statuses = listOf(ended, endedPlanned, endsToday, startsToday, future, alreadyDone).map { repository.getMedicationEntry(it)?.status }
-        assertEquals(
-            listOf(
-                MedicationStatus.COMPLETED, MedicationStatus.COMPLETED, MedicationStatus.ACTIVE,
-                MedicationStatus.ACTIVE, MedicationStatus.PLANNED, MedicationStatus.COMPLETED,
-            ),
-            statuses,
-        )
-        assertEquals(listOf<Long>(), repository.syncMedicationStatuses(DAY))
+        assertEquals(listOf(ended, endedPlanned, running, future), repository.getUncompletedMedicationEntries().map { it.id })
     }
 
     @Test

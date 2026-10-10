@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.fallbackOnError
@@ -434,12 +435,13 @@ class CalendarViewModel(
         val medicationRecords =
             fallbackOnError(emptyMap(), "Medication records for the date") { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
                 remoteMedicationRecords.associateBy { it.id }
+        val today = currentDay.value
         return medicationEntries.mapNotNull { entry ->
             val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
             MedicationDayInfo(
                 entryId  = entry.id,
                 category = record.category,
-                status   = entry.status,
+                status   = entry.statusOn(today),
                 name     = record.name,
                 isCustom = record.isCustom
             )

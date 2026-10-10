@@ -32,8 +32,6 @@ interface IMedicationCourses {
     suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?
     suspend fun updateMedicationEntry(entry: MedicationEntry)
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
-
-    suspend fun syncMedicationStatuses(today: String): List<Long>
     suspend fun deleteMedicationEntry(entry: MedicationEntry)
     suspend fun deleteMedicationEntryById(id: Long)
     suspend fun getMedicationEntry(id: Long): MedicationEntry?
@@ -45,11 +43,16 @@ interface IMedicationCourses {
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
     suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry>
     suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>
-    suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+
+    suspend fun getActiveMedicationEntries(today: String): List<MedicationEntry>
+
+    suspend fun getUncompletedMedicationEntries(): List<MedicationEntry>
     suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry>
     suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
-    suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
-    suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+
+    suspend fun getActiveMedicationEntriesOwn(today: String): List<MedicationEntry>
+
+    suspend fun getActiveMedicationEntriesTarget(targetUid: String, today: String): List<MedicationEntry>
     suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
     suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
 }

@@ -356,7 +356,7 @@ class MedicationSyncManagerTest {
         "medicationId" to 41L,
         "startDate" to "2026-05-01",
         "endDate" to "2026-05-31",
-        "status" to "ACTIVE",
+        "status" to "COMPLETED",
         "notes" to "after breakfast",
         "createdAt" to serverTimestamp,
         "reminderEnabled" to true,

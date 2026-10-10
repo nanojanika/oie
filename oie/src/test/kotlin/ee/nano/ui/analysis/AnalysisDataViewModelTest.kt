@@ -1117,7 +1117,7 @@ class AnalysisDataViewModelTest {
         val merged = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals("Sõltlaseravim 02.06.2026–03.06.2026 Active", merged.cell(D3, "Dep - Medication periods"))
         assertEquals("", merged.cell(D4, "Dep - Medication periods"))
-        assertEquals("Sõltlaseravim 06.06.2026–ongoing Active", merged.cell(D6, "Dep - Medication periods"))
+        assertEquals("Sõltlaseravim 06.06.2026–ongoing Planned", merged.cell(D6, "Dep - Medication periods"))
         assertEquals("Sõltlaseravim", merged.cell(D3, "Dep - Medication taken"))
         assertEquals("Sõltlaseravim", merged.cell(D6, "Dep - Medication taken"))
     }

@@ -513,7 +513,7 @@ class SyncService(
     }
 
     private suspend fun cancelAllReminders() {
-        medications.getActiveMedicationEntries().forEach { reminders.cancelReminder(it) }
+        medications.getUncompletedMedicationEntries().forEach { reminders.cancelReminder(it) }
         remoteOwnMedicationEntries.value.forEach { reminders.cancelReminder(it) }
         childrenMedicationEntries.value.forEach { (uid, entries) -> cancelPersonReminders(uid, entries) }
         dependentMedicationEntries.value.forEach { (id, entries) -> cancelPersonReminders(id, entries) }

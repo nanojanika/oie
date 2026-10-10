@@ -8,6 +8,8 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.model.medicationStatusOn
+import ee.nano.domain.model.statusOn
 import ee.nano.util.DateUtils
 
 @Composable
@@ -32,7 +34,7 @@ fun rememberMedicationPickerState(
             save    = { state: MutableState<MedicationStatus> -> state.value.name },
             restore = { name: String -> mutableStateOf(MedicationStatus.valueOf(name)) }
         )
-    ) { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
+    ) { mutableStateOf(initialEntry?.statusOn(today) ?: MedicationStatus.ACTIVE) }
     val dosage = rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
 
     val showCustomMedicationDialog = rememberSaveable { mutableStateOf(false) }
@@ -131,6 +133,11 @@ class MedicationPickerState(
         intervalText  = reminderIntervalDays.value,
         weekdays      = reminderWeekdays.value
     )
+
+    fun dateStatus(today: String): MedicationStatus = medicationStatusOn(isoStart, isoEnd, today)
+
+    fun statusToSave(today: String): MedicationStatus =
+        medicationStatusOn(isoStart, isoEnd, today, explicitlyCompleted = status.value == MedicationStatus.COMPLETED)
 
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
 }

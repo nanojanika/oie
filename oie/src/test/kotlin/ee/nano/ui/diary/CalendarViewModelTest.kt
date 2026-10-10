@@ -115,8 +115,9 @@ class CalendarViewModelTest {
                 SavedMedicationEntry(medications.insertMedicationEntryWithFreshId(fresh), replaced = null)
             }
         }
-        coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
-        
+        coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
+        coEvery { medications.updateMedicationStatus(any(), any()) } returns Unit
+
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
@@ -125,7 +126,7 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationsOnce(any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesOwn(any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { diaryEntries.deleteDiarySymptom(any(), any()) } returns Unit
         coEvery { diaryEntries.deleteEntry(any()) } returns Unit
@@ -144,7 +145,7 @@ class CalendarViewModelTest {
 
         testDispatcher.scheduler.runCurrent()
 
-        coVerify { medications.syncMedicationStatuses(DateUtils.today()) }
+        coVerify { medications.getUncompletedMedicationEntries() }
     }
 
     @Test(timeout = 30_000)
@@ -288,20 +289,24 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `a month switch during the status sync still cancels every finished course's reminder`() {
-        val firstLookup = CompletableDeferred<MedicationEntry?>()
-        coEvery { medications.syncMedicationStatuses(any()) } returns listOf(7L, 8L) andThen emptyList()
-        coEvery { medications.getMedicationEntry(7L) } coAnswers { firstLookup.await() }
-        coEvery { medications.getMedicationEntry(8L) } returns null
+        val firstWrite = CompletableDeferred<Unit>()
+        val ended = MedicationEntry(id = 7L, medicationId = 3L, startDate = "2026-05-01", endDate = "2026-05-05")
+        val endedToo = MedicationEntry(id = 8L, medicationId = 3L, startDate = "2026-05-01", endDate = "2026-05-09")
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(ended, endedToo) andThen emptyList()
+        coEvery { medications.updateMedicationStatus(7L, any()) } coAnswers { firstWrite.await() }
         val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
         testDispatcher.scheduler.runCurrent()
 
         viewModel.navigateToMonth(2026, 6)
         testDispatcher.scheduler.runCurrent()
-        firstLookup.complete(null)
+        firstWrite.complete(Unit)
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(Call.CancelId(7L, null), Call.CancelId(8L, null)), reminderScheduler.calls)
+        assertEquals(
+            listOf(ended, endedToo).map { Call.CancelEntry(it.copy(status = MedicationStatus.COMPLETED)) },
+            reminderScheduler.calls
+        )
         assertEquals(2026 to 6, (viewModel.calendarState.value as CalendarUiState.Ready).let { it.year to it.month })
     }
 
@@ -425,7 +430,9 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `a person switch after an unseen month-end midnight opens the new month`() {
         var day = "2026-05-31"
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        val endsToday = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01", endDate = "2026-05-31")
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(endsToday)
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
         val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
@@ -438,7 +445,7 @@ class CalendarViewModelTest {
 
         val ready = viewModel.calendarState.value as CalendarUiState.Ready
         assertEquals(2026 to 6, ready.year to ready.month)
-        coVerify { medications.syncMedicationStatuses("2026-06-01") }
+        coVerify(exactly = 1) { medications.updateMedicationStatus(9L, MedicationStatus.COMPLETED) }
         coVerify(exactly = 0) { diaryEntries.getDatesWithEntries("2026-05", "kid") }
     }
 
@@ -518,7 +525,7 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "kid") } returns emptyList()
         coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, "kid") } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, "kid") } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
     }
@@ -544,7 +551,7 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } coAnswers { selfEntries.await() }
         coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel()
@@ -585,7 +592,7 @@ class CalendarViewModelTest {
     @Test
     fun `a save that finishes after the screen has gone is still uploaded for the person it was made for`() {
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "child") } returns emptyList()
         val roomWrite = CompletableDeferred<Unit>()
@@ -845,7 +852,7 @@ class CalendarViewModelTest {
         coEvery { dayMarks.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-uid", "Kid") }
         testDispatcher.scheduler.runCurrent()
@@ -1491,7 +1498,7 @@ class CalendarViewModelTest {
     @Test
     fun `marking a remote-only course taken uploads the shared fact for the person shown`() {
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         sync.dependents.value = listOf(DependentPerson("dep-1", "Isa", "👴", 0))
         val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
@@ -1628,7 +1635,7 @@ class CalendarViewModelTest {
         val first = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE)
         val other = MedicationEntry(id = 6L, medicationId = 4L, startDate = TEST_DATE)
         val second = MedicationEntry(id = 7L, medicationId = 3L, startDate = TEST_DATE, targetUid = "child-1")
-        coEvery { medications.getActiveMedicationEntries() } returns listOf(first, other, second)
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(first, other, second)
         coEvery { medications.deleteMedication(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
@@ -1641,15 +1648,15 @@ class CalendarViewModelTest {
 
     @Test
     fun `courses the status sync completes have their alarms cancelled`() {
-        val stored = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE, remoteId = 900L)
-        coEvery { medications.syncMedicationStatuses(any()) } returns listOf(5L, 6L) andThen emptyList()
-        coEvery { medications.getMedicationEntry(5L) } returns stored
-        coEvery { medications.getMedicationEntry(6L) } returns null
+        val ended = MedicationEntry(id = 5L, medicationId = 3L, startDate = "2026-01-01", endDate = "2026-01-31", remoteId = 900L)
+        val running = MedicationEntry(id = 6L, medicationId = 3L, startDate = "2026-01-01")
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(ended, running) andThen emptyList()
 
         createViewModel()
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(Call.CancelEntry(stored), Call.CancelId(6L, null)), reminderScheduler.calls)
+        assertEquals(listOf(Call.CancelEntry(ended.copy(status = MedicationStatus.COMPLETED))), reminderScheduler.calls)
+        coVerify(exactly = 0) { medications.updateMedicationStatus(6L, any()) }
     }
 
     private fun createViewModel() =

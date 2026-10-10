@@ -52,7 +52,7 @@ class CalendarCatalogSharingTest {
         every { symptomCatalog.getAllSymptoms() } returns symptoms
         every { symptomCatalog.getAllCustomIcons() } returns icons
         every { medications.getAllMedications(any()) } returns medicationRecords
-        coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
+        coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
     }
 
     @After

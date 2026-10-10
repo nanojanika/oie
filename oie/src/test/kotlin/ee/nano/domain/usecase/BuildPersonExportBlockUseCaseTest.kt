@@ -7,6 +7,7 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakeMedicationRepository
@@ -45,7 +46,7 @@ class BuildPersonExportBlockUseCaseTest {
     ) = runBlocking {
         BuildPersonExportBlockUseCase(
             diaryEntries, catalog, dayMarks, medications, pending,
-            profile, personCache, sync, sync, sync
+            profile, personCache, sync, sync, sync, TestClock("2026-05-15T09:00:00Z")
         )(key, START, END, emptySet(), AppLanguage.ET)
     }
 

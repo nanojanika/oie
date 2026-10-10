@@ -258,6 +258,7 @@ fun CalendarSectionView(
                                             ) {
                                                 MedicationCalendarGrid(
                                                     state                = calendarState,
+                                                    today                = state.currentDay,
                                                     extraMedicationEntries = state.mergedEntries.filter { it.id !in state.localEntryIds },
                                                     extraMedicationRecords = state.mergedRemoteRecordMap,
                                                     onPrev          = { actions.onNavigateMonth(-1) },
@@ -274,6 +275,7 @@ fun CalendarSectionView(
                                                     onEdit         = { actions.onEditMedicationEntry(it.id, it.targetUid) },
                                                     onDelete       = { actions.onDeleteMedicationEntry(it) },
                                                     onAdd          = { actions.onAddMedicationEntry() },
+                                                    today          = state.currentDay,
                                                     takenToday     = state.mergedTakenIds,
                                                     onMarkTaken    = { actions.onMarkMedicationTaken(it) },
                                                     onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
@@ -346,6 +348,7 @@ fun CalendarSectionView(
                                             onDelete = { actions.onDeleteMedicationEntry(it) },
                                             onLanguageChanged = actions.onLanguageChanged,
                                             onDismiss = { actions.onDismissDayMedications() },
+                                            today = state.currentDay,
                                             readOnly = state.isInactive
                                         )
                                 }

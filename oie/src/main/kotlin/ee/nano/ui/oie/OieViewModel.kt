@@ -1,5 +1,6 @@
 package ee.nano.ui.oie
 
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.customRangeOrNull
@@ -397,6 +398,7 @@ class OieViewModel(
                 val allEntries = merged.entries
                 val allRecords = merged.records.associateBy { it.id }
 
+                val today = DateUtils.today()
                 val periods = allEntries.mapNotNull { entry ->
                     val record = allRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
@@ -405,7 +407,7 @@ class OieViewModel(
                         category             = record.category,
                         startDate            = entry.startDate,
                         endDate              = entry.endDate,
-                        status               = entry.status,
+                        status               = entry.statusOn(today),
                         reminderType         = entry.reminderType,
                         reminderIntervalDays = entry.reminderIntervalDays,
                         reminderWeekdays     = entry.reminderWeekdays

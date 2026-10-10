@@ -219,7 +219,7 @@ class DatabaseUpdateNoticeTest {
 
         assertTrue(rescheduled)
         assertNull(notice())
-        coVerify { medications.getActiveMedicationEntries() }
+        coVerify { medications.getActiveMedicationEntries(any()) }
     }
 
     private fun watchedMedications(): IMedicationRepository =

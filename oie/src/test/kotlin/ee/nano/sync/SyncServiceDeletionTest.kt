@@ -470,7 +470,7 @@ class SyncServiceDeletionTest {
     fun `account deletion cancels every reminder before the local wipe`() = runTest {
         seedAccount()
         val own = MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L)
-        coEvery { medications.getActiveMedicationEntries() } returns listOf(own)
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(own)
         seedChildCourses()
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setDependentMedicationEntries(DEP, listOf(MedicationEntry(id = 8L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP)))

@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
 
 class MedicationSyncManager(
     private val scope: CoroutineScope,
@@ -168,7 +169,7 @@ class MedicationSyncManager(
                 "medicationId"        to entry.medicationId,
                 "startDate"           to entry.startDate,
                 "endDate"             to entry.endDate,
-                "status"              to entry.status.name,
+                "status"              to entry.statusOn(DateUtils.today()).name,
                 "notes"               to entry.notes,
                 "createdAt"           to if (recordedAt) createdAtForUpload(entry.createdAt) else FieldValue.serverTimestamp(),
                 "reminderEnabled"     to entry.reminderEnabled,

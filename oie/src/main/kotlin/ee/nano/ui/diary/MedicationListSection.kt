@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,6 +44,7 @@ fun MedicationListSection(
     onEdit:          (MedicationEntry) -> Unit,
     onDelete:        (MedicationEntry) -> Unit,
     onAdd:           () -> Unit,
+    today:           String,
     modifier:        Modifier                = Modifier,
     takenToday:      Set<Long>               = emptySet(),
     onMarkTaken:     ((Long) -> Unit)?       = null,
@@ -54,7 +56,7 @@ fun MedicationListSection(
     val medMap = medications.associateBy { it.id }
 
     val sorted = entries.sortedWith(
-        compareBy<MedicationEntry> { when (it.status) {
+        compareBy<MedicationEntry> { when (it.statusOn(today)) {
             MedicationStatus.ACTIVE    -> 0
             MedicationStatus.PLANNED   -> 1
             MedicationStatus.COMPLETED -> 2
@@ -135,7 +137,8 @@ fun MedicationListSection(
         } else {
             sorted.forEach { entry ->
                 val record = medMap[entry.medicationId]
-                val alpha  = if (entry.status == MedicationStatus.COMPLETED) 0.55f else 1.0f
+                val status = entry.statusOn(today)
+                val alpha  = if (status == MedicationStatus.COMPLETED) 0.55f else 1.0f
                 val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
                 val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
                     ?: AppStrings.get("med.unknown", lang)
@@ -169,7 +172,7 @@ fun MedicationListSection(
                             val dateRange = buildString {
                                 append(DateUtils.isoToDisplay(entry.startDate))
                                 if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
-                                else if (entry.status == MedicationStatus.ACTIVE) append(" –")
+                                else if (status == MedicationStatus.ACTIVE) append(" –")
                             }
                             Text(
                                 text  = dateRange,
@@ -192,13 +195,13 @@ fun MedicationListSection(
                                 .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
                             Text(
-                                text  = entry.status.label(lang),
+                                text  = status.label(lang),
                                 style = MaterialTheme.typography.labelTiny,
                                 color = color
                             )
                         }
                         if (!readOnly) {
-                            val courseLabel = courseA11yName(displayName, entry, lang)
+                            val courseLabel = courseA11yName(displayName, entry, status, lang)
                             IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,
@@ -218,7 +221,7 @@ fun MedicationListSection(
                         }
                     }
 
-                    if (entry.status == MedicationStatus.ACTIVE && onMarkTaken != null &&
+                    if (status == MedicationStatus.ACTIVE && onMarkTaken != null &&
                         (!readOnly || entry.id in takenToday)) {
                         val isTaken = entry.id in takenToday
                         Row(
@@ -324,8 +327,8 @@ fun MedicationCalendarLegend(modifier: Modifier = Modifier) {
 
 internal const val MEDICATION_LEGEND_TAG = "medication-calendar-legend"
 
-internal fun courseA11yName(displayName: String, entry: MedicationEntry, lang: AppLanguage): String {
+internal fun courseA11yName(displayName: String, entry: MedicationEntry, status: MedicationStatus, lang: AppLanguage): String {
     val dates = DateUtils.formatFullDate(entry.startDate, lang) +
         (entry.endDate?.let { " – ${DateUtils.formatFullDate(it, lang)}" } ?: "")
-    return "$displayName, ${entry.status.label(lang)}, $dates"
+    return "$displayName, ${status.label(lang)}, $dates"
 }

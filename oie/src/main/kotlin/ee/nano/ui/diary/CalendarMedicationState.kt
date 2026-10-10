@@ -191,7 +191,7 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
-        val entries = fallbackOnError(emptyList(), "Active courses before deleting a medication") { medications.getActiveMedicationEntries() }
+        val entries = fallbackOnError(emptyList(), "Active courses before deleting a medication") { medications.getUncompletedMedicationEntries() }
         entries.filter { it.medicationId == record.id }.forEach { entry ->
             reminderScheduler.cancelReminder(entry)
         }
@@ -304,7 +304,8 @@ internal class CalendarMedicationState(
 
     private suspend fun reloadActiveMedicationEntries() {
         _activeMedicationEntries.value = fallbackOnError(emptyList(), "Active medication courses") {
-            forActiveTarget(medications::getActiveMedicationEntriesTarget, medications::getActiveMedicationEntriesOwn)
+            val today = currentDay.value
+            forActiveTarget({ medications.getActiveMedicationEntriesTarget(it, today) }, { medications.getActiveMedicationEntriesOwn(today) })
         }
     }
 

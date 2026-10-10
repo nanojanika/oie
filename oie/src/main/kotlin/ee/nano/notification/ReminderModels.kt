@@ -6,6 +6,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.util.enumOrNull
 
@@ -42,7 +43,7 @@ internal fun decideReminderDelivery(
 
     val entry = validation.entry
         ?: return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true)
-    if (entry.status == MedicationStatus.COMPLETED) {
+    if (entry.statusOn(today) == MedicationStatus.COMPLETED) {
         return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
     }
     if (!MedicationReminderScheduler.isValidOccurrenceDate(entry, today)) {

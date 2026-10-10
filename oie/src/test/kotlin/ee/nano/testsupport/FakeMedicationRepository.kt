@@ -181,17 +181,6 @@ internal class FakeMedicationRepository(
         entryRows[id]?.let { entryRows[id] = it.copy(status = status) }
     }
 
-    override suspend fun syncMedicationStatuses(today: String): List<Long> {
-        val toComplete = entryRows.values
-            .filter { it.status != MedicationStatus.COMPLETED && it.endDate != null && it.endDate < today }
-            .map { it.id }
-        toComplete.forEach { updateMedicationStatus(it, MedicationStatus.COMPLETED) }
-        entryRows.values
-            .filter { it.status == MedicationStatus.PLANNED && it.startDate <= today && (it.endDate == null || it.endDate >= today) }
-            .forEach { updateMedicationStatus(it.id, MedicationStatus.ACTIVE) }
-        return toComplete
-    }
-
     override suspend fun deleteMedicationEntry(entry: MedicationEntry) = deleteMedicationEntryById(entry.id)
 
     override suspend fun deleteMedicationEntryById(id: Long) {
@@ -219,18 +208,24 @@ internal class FakeMedicationRepository(
     override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry> =
         overlapping(date, date, targetUid)
 
-    override suspend fun getActiveMedicationEntries(): List<MedicationEntry> =
+    override suspend fun getActiveMedicationEntries(today: String): List<MedicationEntry> =
+        entryRows.values.filter { it.isActiveRow(today) }.sortedBy { it.startDate }
+
+    override suspend fun getUncompletedMedicationEntries(): List<MedicationEntry> =
         entryRows.values.filter { it.status != MedicationStatus.COMPLETED }.sortedBy { it.startDate }
 
     override suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry> = coursesOf(null)
 
     override suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry> = coursesOf(targetUid)
 
-    override suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry> =
-        coursesOf(null).filter { it.status != MedicationStatus.COMPLETED }
+    override suspend fun getActiveMedicationEntriesOwn(today: String): List<MedicationEntry> =
+        coursesOf(null).filter { it.isActiveRow(today) }
 
-    override suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry> =
-        coursesOf(targetUid).filter { it.status != MedicationStatus.COMPLETED }
+    override suspend fun getActiveMedicationEntriesTarget(targetUid: String, today: String): List<MedicationEntry> =
+        coursesOf(targetUid).filter { it.isActiveRow(today) }
+
+    private fun MedicationEntry.isActiveRow(today: String) =
+        status != MedicationStatus.COMPLETED && (endDate == null || endDate >= today)
 
     override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry> =
         overlapping(startDate, endDate, null)

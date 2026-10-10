@@ -1,5 +1,7 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationCourses
 import ee.nano.util.DateUtils
@@ -16,9 +18,11 @@ class SyncMedicationStatusesUseCase(
 ) {
     suspend operator fun invoke(today: String) {
         fallbackOnError(Unit, "Medication status update") {
-            medications.syncMedicationStatuses(today).forEach { id ->
-                val stored = fallbackOnError(null, "Stored medication course") { medications.getMedicationEntry(id) }
-                if (stored != null) reminderScheduler.cancelReminder(stored) else reminderScheduler.cancelReminder(id, null)
+            medications.getUncompletedMedicationEntries().forEach { course ->
+                val status = course.statusOn(today)
+                if (status == course.status) return@forEach
+                medications.updateMedicationStatus(course.id, status)
+                if (status == MedicationStatus.COMPLETED) reminderScheduler.cancelReminder(course.copy(status = status))
             }
         }
     }

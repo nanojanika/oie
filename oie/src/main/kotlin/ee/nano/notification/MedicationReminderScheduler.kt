@@ -308,7 +308,7 @@ class MedicationReminderScheduler(
     override suspend fun replanAllReminders(): Boolean = rescheduleAllRemindersGated()
 
     suspend fun rescheduleAllRemindersAndAwait() {
-        val entries = medications.getActiveMedicationEntries()
+        val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
         val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
 
