@@ -229,14 +229,24 @@ internal fun CorrelationResultCard(
 
                         if (result.symptomFrequency.isNotEmpty() || result.markedDayCount > 0) {
                             val markedDayItem = if (result.markedDayCount > 0) {
-                                val wbInfo = (MARKED_DAY_ICON to AppStrings.get("oie.marked_day_default", lang))
-                                Triple(wbInfo, result.markedDayCount, result.markedDayMedicatedCount to result.markedDayNonMedicatedCount)
+                                FrequencyItem(
+                                    icon = MARKED_DAY_ICON,
+                                    name = AppStrings.get("oie.marked_day_default", lang),
+                                    count = result.markedDayCount,
+                                    medicated = result.markedDayMedicatedCount,
+                                    nonMedicated = result.markedDayNonMedicatedCount
+                                )
                             } else null
 
                             val symptomItems = result.symptomFrequency.map {
-                                val info = (it.symptom.icon to AppStrings.translateSymptomName(it.symptom.nameEt, lang))
-                                Triple(info, it.totalCount, it.medicatedCount to it.nonMedicatedCount)
-                            }.sortedByDescending { it.second }
+                                FrequencyItem(
+                                    icon = it.symptom.icon,
+                                    name = AppStrings.translateSymptomName(it.symptom.nameEt, lang),
+                                    count = it.totalCount,
+                                    medicated = it.medicatedCount,
+                                    nonMedicated = it.nonMedicatedCount
+                                )
+                            }.sortedByDescending { it.count }
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
                             FrequencySection(
@@ -597,11 +607,19 @@ private fun LegendItem(color: Color, text: String) {
     }
 }
 
+private data class FrequencyItem(
+    val icon: String,
+    val name: String,
+    val count: Int,
+    val medicated: Int,
+    val nonMedicated: Int
+)
+
 @Composable
 private fun FrequencySection(
     title: String,
-    markedDayItem: Triple<Pair<String, String>, Int, Pair<Int, Int>>?,
-    symptomItems: List<Triple<Pair<String, String>, Int, Pair<Int, Int>>>
+    markedDayItem: FrequencyItem?,
+    symptomItems: List<FrequencyItem>
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
@@ -611,8 +629,7 @@ private fun FrequencySection(
         )
 
         if (markedDayItem != null) {
-            val (info, count, breakdown) = markedDayItem
-            FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
+            FrequencyRow(markedDayItem)
             if (symptomItems.isNotEmpty()) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = Spacing.xs, horizontal = Spacing.lg),
@@ -622,33 +639,31 @@ private fun FrequencySection(
             }
         }
 
-        symptomItems.take(if (markedDayItem != null) 4 else 5).forEach { (info, count, breakdown) ->
-            FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
-        }
+        symptomItems.take(if (markedDayItem != null) 4 else 5).forEach { FrequencyRow(it) }
     }
 }
 
 @Composable
-private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int, nonMedicated: Int) {
+private fun FrequencyRow(item: FrequencyItem) {
     val lang = LocalAppLanguage.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clearAndSetSemantics {
-                contentDescription = "$name, " + 
-                    AppStrings.getPlural("analysis.count_with_breakdown", count, lang)
-                        .replace("{total}", count.toString())
-                        .replace("{medicated}", medicated.toString())
-                        .replace("{nonMedicated}", nonMedicated.toString())
+                contentDescription = "${item.name}, " + 
+                    AppStrings.getPlural("analysis.count_with_breakdown", item.count, lang)
+                        .replace("{total}", item.count.toString())
+                        .replace("{medicated}", item.medicated.toString())
+                        .replace("{nonMedicated}", item.nonMedicated.toString())
             }
             .padding(vertical = Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(0.65f)) {
-            Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+            Text(text = item.icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
             Spacer(Modifier.width(Spacing.sm))
             Text(
-                text = name,
+                text = item.name,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -662,17 +677,17 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
             horizontalArrangement = Arrangement.End
         ) {
             Text(
-                text = count.toString(),
+                text = item.count.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
-            if (medicated > 0) {
+            if (item.medicated > 0) {
                 Spacer(Modifier.width(Spacing.sm))
                 Text(text = "💊", fontSize = EmojiSize.Inline)
                 Spacer(Modifier.width(Spacing.xs))
                 Text(
-                    text = medicated.toString(),
+                    text = item.medicated.toString(),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.secondary

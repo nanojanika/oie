@@ -63,7 +63,7 @@ fun OieHistoryView(
 ) {
     val lang = LocalAppLanguage.current
     val readingsByDayNewestFirst = measurements
-        .groupBy { it.measured.take(10) }
+        .groupBy { it.date }
         .entries
         .sortedByDescending { it.key }
 
@@ -146,11 +146,11 @@ private fun DayCard(
 ) {
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
-    val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
-    val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
-    val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
+    val totalIndex    = readings.sumOf { it.concentration?.toDouble() ?: 0.0 }
+    val dominantReading = readings.maxByOrNull { it.concentration ?: 0f }
+    val maxVal = dominantReading?.concentration ?: 0f
     val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
-    val totalSeverity = OieSeverity.fromMeasured(maxVal.toString(), ind)
+    val totalSeverity = OieSeverity.fromMeasured(maxVal, ind)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -205,13 +205,13 @@ private fun DayCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 readings
-                    .filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
-                    .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
+                    .filter { (it.concentration ?: 0f) > 0f }
+                    .sortedByDescending { it.concentration ?: 0f }
                     .forEach { m ->
                         IndicatorChip(measurement = m)
                     }
 
-                if (readings.all { (it.value.toFloatOrNull() ?: 0f) == 0f }) {
+                if (readings.all { (it.concentration ?: 0f) == 0f }) {
                     Text(
                         text  = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
@@ -247,7 +247,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
 private fun IndicatorChip(measurement: OieMeasurement) {
     val lang = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
+    val severity  = OieSeverity.fromMeasured(measurement.concentration, indicator)
 
     Row(
         modifier = Modifier

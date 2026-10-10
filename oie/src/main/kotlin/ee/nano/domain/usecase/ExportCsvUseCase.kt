@@ -19,7 +19,7 @@ class ExportCsvUseCase {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
-        val oieByDate = input.measurements.groupBy { it.measured.take(10) }
+        val oieByDate = input.measurements.groupBy { it.date }
         val people = input.people
         val allDates = buildDateList(input.dateRange, oieByDate.keys + people.flatMap { it.dates })
         val rows = listOf(input.headerRow(selectedIndicators, people, lang)) +
@@ -85,7 +85,7 @@ class ExportCsvUseCase {
     }
 
     private fun OieMeasurement?.formattedValue(): String {
-        val floatValue = this?.value?.toFloatOrNull() ?: 0f
+        val floatValue = this?.concentration ?: 0f
         return if (floatValue == 0f) "" else String.format(Locale.US, "%.0f", floatValue)
     }
 

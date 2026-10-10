@@ -289,7 +289,7 @@ class OieViewModel(
                 _activeRangeStart.value = effectiveStart
                 _activeRangeEnd.value = effectiveEnd
 
-                val data = rawData.filter { it.measured.take(10) in effectiveStart..effectiveEnd }
+                val data = rawData.filter { it.date in effectiveStart..effectiveEnd }
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats)
@@ -438,8 +438,8 @@ class OieViewModel(
                     .sortedBy { it.measured }
                     .map { m ->
                         OieDataPoint(
-                            date = m.measured.take(10),
-                            value = m.value.toFloatOrNull() ?: 0f,
+                            date = m.date,
+                            value = m.concentration ?: 0f,
                             isForecast = m.isForecast
                         )
                     }

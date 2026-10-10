@@ -15,20 +15,19 @@ enum class OieSeverity(
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
     companion object {
-        val GENERIC_THRESHOLDS = 10f to 100f
+        val GENERIC_THRESHOLDS = Thresholds(low = 10f, high = 100f)
 
-        fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity {
-            val v = value.toFloatOrNull() ?: return NONE
-            if (v.isNaN() || v <= 0f) return NONE
-            val (lowMod, modHigh) = indicator?.getThresholds() ?: GENERIC_THRESHOLDS
+        fun fromMeasured(value: Float?, indicator: OieIndicator?): OieSeverity {
+            if (value == null || value.isNaN() || value <= 0f) return NONE
+            val thresholds = indicator?.getThresholds() ?: GENERIC_THRESHOLDS
             return when {
-                v < lowMod -> LOW
-                v <= modHigh -> MODERATE
+                value < thresholds.low -> LOW
+                value <= thresholds.high -> MODERATE
                 else -> HIGH
             }
         }
 
-        fun fromForecast(value: String, indicator: OieIndicator? = null): OieSeverity =
+        fun fromForecast(value: Float, indicator: OieIndicator? = null): OieSeverity =
             fromMeasured(value, indicator)
     }
 }

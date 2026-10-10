@@ -24,7 +24,6 @@
     <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@Composable private fun PeriodSection( state: MedicationPickerState, startRequester: BringIntoViewRequester, endRequester: BringIntoViewRequester )</ID>
     <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoViewRequester)</ID>
     <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun MedicationPickerSheet( medications: List&lt;MedicationRecord&gt;, initialEntry: MedicationEntry? = null, initialDate: String? = null, targetPersonName: String? = null, onSave: (MedicationEntry) -&gt; Unit, onDelete: ((MedicationEntry) -&gt; Unit)? = null, onAddCustomMedication: (MedicationRecord) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
-    <ID>CyclomaticComplexMethod:MedicationPickerState.kt$@Composable fun rememberMedicationPickerState( medications: List&lt;MedicationRecord&gt;, initialEntry: MedicationEntry? = null, initialDate: String? = null ): MedicationPickerState</ID>
     <ID>CyclomaticComplexMethod:MedicationTakenLogManagementOverlay.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun MedicationTakenLogManagementOverlay( entries: List&lt;MedicationEntry&gt;, medications: List&lt;MedicationRecord&gt;, calendarState: CalendarUiState, localEntryIds: Set&lt;Long&gt;, activeTargetUid: String?, selectedChildUid: String?, activeRemoteMedicationTakenLogs: List&lt;MedicationTakenLog&gt;, onMarkTaken: (Long, String) -&gt; Unit, onUnmarkTaken: (Long, Long, String) -&gt; Unit, onEntryDelete: (MedicationEntry) -&gt; Unit, onDismiss: () -&gt; Unit, onDeleteAllLogsInRange: (Long, String, String) -&gt; Unit, modifier: Modifier = Modifier, onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -&gt; List&lt;MedicationTakenLog&gt; )</ID>
     <ID>CyclomaticComplexMethod:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
     <ID>CyclomaticComplexMethod:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runPendingRemoteCleanups(): DrainResult</ID>
@@ -131,7 +130,6 @@
     <ID>LongParameterList:SymptomMarkCalendar.kt$( opened: SymptomMark?, live: SymptomMark?, date: String, note: String, stationId: Int, preselectedStationId: Int, now: Long )</ID>
     <ID>LoopWithTooManyJumpStatements:SyncViewModel.kt$SyncViewModel$while</ID>
     <ID>MagicNumber:A11yDescriptions.kt$5</ID>
-    <ID>MagicNumber:AnalysisDataScreen.kt$10</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataUiState$29</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4.0f</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4f</ID>
@@ -142,7 +140,6 @@
     <ID>MagicNumber:AnalysisPreviews.kt$48</ID>
     <ID>MagicNumber:CalendarDayCell.kt$0x7FFFFFFF</ID>
     <ID>MagicNumber:CalendarMedicationState.kt$CalendarMedicationState$5_000</ID>
-    <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$10</ID>
     <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$7</ID>
     <ID>MagicNumber:CalendarScreenState.kt$365</ID>
     <ID>MagicNumber:CalendarSession.kt$CalendarSession$12</ID>
@@ -199,7 +196,6 @@
     <ID>MagicNumber:ForecastPreviews.kt$2.4</ID>
     <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$10</ID>
     <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$3</ID>
-    <ID>MagicNumber:GetMergedOieDataUseCase.kt$GetMergedOieDataUseCase$10</ID>
     <ID>MagicNumber:MedicationCourseRules.kt$31</ID>
     <ID>MagicNumber:MedicationCourseRules.kt$7</ID>
     <ID>MagicNumber:MedicationEntry.kt$10</ID>
@@ -242,12 +238,6 @@
     <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$51</ID>
     <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$57</ID>
     <ID>MagicNumber:OieForecastViewModel.kt$OieForecastViewModel$5_000</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$100f</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$10f</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$20f</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$30f</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$7f</ID>
-    <ID>MagicNumber:OieIndicator.kt$OieIndicator$80f</ID>
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.ALDER$51</ID>
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.ALTERNARIA$44</ID>
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.BIRCH$48</ID>
@@ -256,7 +246,6 @@
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.HAZEL$59</ID>
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.JUNIPER$47</ID>
     <ID>MagicNumber:OieIndicator.kt$OieIndicator.MUGWORT$57</ID>
-    <ID>MagicNumber:OieMeasurement.kt$10</ID>
     <ID>MagicNumber:OiePalettes.kt$0xFF006F7D</ID>
     <ID>MagicNumber:OiePalettes.kt$0xFF00BCD4</ID>
     <ID>MagicNumber:OiePalettes.kt$0xFF0963AA</ID>
@@ -319,7 +308,6 @@
     <ID>MagicNumber:OiePreviews.kt$420f</ID>
     <ID>MagicNumber:OiePreviews.kt$45f</ID>
     <ID>MagicNumber:OiePreviews.kt$90f</ID>
-    <ID>MagicNumber:OieRepository.kt$OieRepository$10</ID>
     <ID>MagicNumber:OieSeverity.kt$OieSeverity.HIGH$0.75f</ID>
     <ID>MagicNumber:OieSeverity.kt$OieSeverity.LOW$0.25f</ID>
     <ID>MagicNumber:OieSeverity.kt$OieSeverity.MODERATE$0.50f</ID>
@@ -397,7 +385,6 @@
     <ID>MagicNumber:OieTheme.kt$0xFFFFDAD6</ID>
     <ID>MagicNumber:OieTheme.kt$0xFFFFDEA0</ID>
     <ID>MagicNumber:OieTheme.kt$5</ID>
-    <ID>MagicNumber:OieViewModel.kt$OieViewModel$10</ID>
     <ID>MagicNumber:OieViewModel.kt$OieViewModel$5_000</ID>
     <ID>MagicNumber:ProfileEditorViewModel.kt$ProfileEditorViewModel$5_000</ID>
     <ID>MagicNumber:QuickMark.kt$12</ID>
@@ -530,7 +517,6 @@
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.needs_parent" to mapOf(AppLanguage.ET to "Rolli muutmiseks seo end esmalt vanemaga.", AppLanguage.EN to "Link with a parent first to request a role change.")</ID>
     <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.EN to "Add persons whose symptom data is managed locally on this device (e.g. an older family member without a smartphone). They don't need the app."</ID>
     <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.ET to "Lisa isikuid, kelle sümptomite andmeid hallatakse kohalikult selles seadmes (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust."</ID>
-    <ID>MaxLineLength:SyncService.kt$SyncService$batch.set(db.collection("users").document(childUid).collection("messages").document(), mapOf("type" to "removal", "timestamp" to FieldValue.serverTimestamp()))</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log.copy(updatedAt = sendTime())) { u, c -&gt; resolveDependentTarget(u, c) }</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun createDependent(parentUid: String, nickname: String, avatar: String)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)</ID>
@@ -560,8 +546,6 @@
     <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnQuickMarks: StateFlow&lt;List&lt;QuickMark&gt;&gt; = diaryManager.remoteOwnQuickMarks.hidingTombstoned(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override val remoteOwnSymptomMarks: StateFlow&lt;List&lt;SymptomMark&gt;&gt; = diaryManager.remoteOwnSymptomMarks.hidingTombstoned(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$try</ID>
-    <ID>MaxLineLength:SyncService.kt$SyncService$val req = if (doc.exists()) AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null</ID>
-    <ID>MaxLineLength:SyncService.kt$SyncService$val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null</ID>
     <ID>MaxLineLength:SyncService.kt$internal</ID>
     <ID>MaxLineLength:SystemMessageNotifier.kt$SystemMessageNotifier$if (android.os.Build.VERSION.SDK_INT &gt;= 33 &amp;&amp; ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false</ID>
     <ID>NestedBlockDepth:CorrelationViewModel.kt$internal fun mergeSyncedDiary( localEntries: List&lt;DiaryEntry&gt;, localSymptoms: List&lt;DiarySymptom&gt;, localAllergens: List&lt;AllergenEntry&gt;, localCatalogue: List&lt;SymptomRecord&gt;, synced: List&lt;SyncedDiaryGroup&gt; ): MergedDiary</ID>
@@ -604,7 +588,6 @@
     <ID>ReturnCount:OieForecastViewModel.kt$OieForecastViewModel$private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState</ID>
     <ID>ReturnCount:OieRepository.kt$OieRepository$private fun dropArchivePadding(rows: List&lt;OieMeasurement&gt;): List&lt;OieMeasurement&gt;</ID>
     <ID>ReturnCount:OieRepository.kt$OieRepository$private suspend fun fetch( indicators: String, range: String, station: OieStation ): List&lt;OieMeasurement&gt;</ID>
-    <ID>ReturnCount:OieSeverity.kt$OieSeverity.Companion$fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity</ID>
     <ID>ReturnCount:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
     <ID>ReturnCount:RelationSyncManager.kt$RelationSyncManager$suspend fun previewChildByCode(db: FirebaseFirestore, parentUid: String, code: String, linkedChildren: List&lt;LinkedChild&gt;, onLastError: (String?) -&gt; Unit): ChildLinkPreview?</ID>
     <ID>ReturnCount:ReminderModels.kt$internal fun decideReminderDelivery( validation: ReminderValidation, isSnooze: Boolean, today: String ): ReminderDeliveryDecision</ID>

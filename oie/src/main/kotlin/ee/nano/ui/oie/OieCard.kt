@@ -1,5 +1,6 @@
 package ee.nano.ui.oie
 
+import ee.nano.ui.analysis.localeFor
 import java.text.ParseException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -102,7 +103,7 @@ fun OieCard(
 ) {
     val lang      = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
+    val severity  = OieSeverity.fromMeasured(measurement.concentration, indicator)
     val timeLabel = timeLabelOverride ?: formatMeasuredTime(measurement.measured, lang)
 
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +202,7 @@ fun OieCard(
                     modifier              = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
-                    StatLabel(AppStrings.get("stats.avg", lang), "%.1f $unit".format(stats.avgValue))
+                    StatLabel(AppStrings.get("stats.avg", lang), String.format(localeFor(lang), "%.1f $unit", stats.avgValue))
                     StatLabel(
                         AppStrings.get("stats.peak", lang),
                         "${stats.maxValue.toInt()} $unit  •  ${DateUtils.isoToDisplay(stats.peakDate)}"

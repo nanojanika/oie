@@ -531,7 +531,7 @@ internal fun ForecastDayValueCard(
     val readings = visible.filter { it.isAvailable && it.value != null }
     val missing = visible.filterNot { it.isAvailable && it.value != null }
     val totalIndex = readings.sumOf { it.value ?: 0.0 }
-    val totalSeverity = OieSeverity.fromForecast(totalIndex.toFloat().toString())
+    val totalSeverity = OieSeverity.fromForecast(totalIndex.toFloat())
     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
 
     Card(
@@ -641,7 +641,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
 private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpecies) {
     val lang = LocalAppLanguage.current
     val severity = OieSeverity.fromForecast(
-        (species.value ?: 0.0).toFloat().toString(),
+        (species.value ?: 0.0).toFloat(),
         OieIndicator.fromSpeciesKey(species.speciesKey)
     )
 
@@ -664,7 +664,7 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
         )
         Spacer(modifier = Modifier.width(Spacing.xxs))
         Text(
-            text = String.format(Locale.US, "%.1f", species.value ?: 0.0),
+            text = String.format(Locale.ROOT, "%.1f", species.value ?: 0.0),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = severity.color

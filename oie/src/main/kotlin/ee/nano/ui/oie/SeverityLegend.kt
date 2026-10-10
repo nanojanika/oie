@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.Thresholds
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -50,14 +51,11 @@ fun severityRangeLabel(
 fun severityRange(level: OieSeverity, indicator: OieIndicator): String? =
     severityRange(level, indicator.getThresholds())
 
-fun severityRange(level: OieSeverity, thresholds: Pair<Float, Float>): String? {
-    val (lowMod, modHigh) = thresholds
-    return when (level) {
-        OieSeverity.LOW      -> "< ${formatThreshold(lowMod)}"
-        OieSeverity.MODERATE -> "${formatThreshold(lowMod)}–${formatThreshold(modHigh)}"
-        OieSeverity.HIGH     -> "> ${formatThreshold(modHigh)}"
-        else                    -> null
-    }
+fun severityRange(level: OieSeverity, thresholds: Thresholds): String? = when (level) {
+    OieSeverity.LOW      -> "< ${formatThreshold(thresholds.low)}"
+    OieSeverity.MODERATE -> "${formatThreshold(thresholds.low)}–${formatThreshold(thresholds.high)}"
+    OieSeverity.HIGH     -> "> ${formatThreshold(thresholds.high)}"
+    else                    -> null
 }
 
 private fun formatThreshold(value: Float): String =
