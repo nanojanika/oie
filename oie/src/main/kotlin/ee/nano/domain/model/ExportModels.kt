@@ -21,6 +21,8 @@ data class PersonExportBlock(
         medicationPeriods.flatMap { listOfNotNull(it.startDate, it.endDate) } +
         medicationTakenLogs.map { it.date } +
         stationIdsByDate.keys
+
+    val medicationTakenByDate: Map<String, List<MedicationTakenFact>> = medicationTakenLogs.groupBy { it.date }
 }
 
 data class MedicationTakenFact(

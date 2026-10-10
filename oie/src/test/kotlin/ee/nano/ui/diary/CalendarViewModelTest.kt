@@ -1394,7 +1394,7 @@ class CalendarViewModelTest {
     fun `a new course is scheduled with its record's name, the owner's nickname and the custom flag`() {
         coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg<MedicationEntry>().copy(id = 7L) }
         coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
-        coEvery { medications.getAllMedicationsOnce(null) } returns listOf(MedicationRecord(id = 3L, name = "Minu rohi", isCustom = true))
+        coEvery { medications.getMedicationRecord(3L) } returns MedicationRecord(id = 3L, name = "Minu rohi", isCustom = true)
         every { profileStore.get() } returns UserProfile(nickname = "Mari")
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()

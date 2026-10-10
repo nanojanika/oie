@@ -200,7 +200,7 @@ class SaveMedicationCourseUseCaseTest {
     }
 
     @Test
-    fun `the reminder looks the record up among the target person's records`() {
+    fun `the reminder is named by the course's own record`() {
         val childsOwn = MedicationRecord(id = 6L, name = "Lapse oma", isCustom = true, targetUid = "child")
 
         save(FakeMedicationRepository(records = listOf(childsOwn)), MedicationEntry(medicationId = 6L, startDate = DAY, targetUid = "child", reminderEnabled = true), targetUid = { "child" })
@@ -208,11 +208,11 @@ class SaveMedicationCourseUseCaseTest {
 
         reminders.calls.clear()
         save(FakeMedicationRepository(records = listOf(childsOwn)), MedicationEntry(medicationId = 6L, startDate = DAY, reminderEnabled = true))
-        assertEquals("the owner's view has no such record", "", (reminders.calls.single() as Call.Schedule).medicationName)
+        assertEquals("Lapse oma", (reminders.calls.single() as Call.Schedule).medicationName)
     }
 
     @Test
-    fun `the person is read at the adoption and again at the reminder's record lookup`() {
+    fun `the person is read once, at the adoption`() {
         val remoteCustom = MedicationRecord(id = 50L, name = "Siirup", isCustom = true, targetUid = "child")
         val medications = FakeMedicationRepository()
         val reads = mutableListOf<String?>()
@@ -225,7 +225,8 @@ class SaveMedicationCourseUseCaseTest {
             targetUid = { person.also { reads += it; person = null } },
         )
 
-        assertEquals("one read per step, so a switch mid-save is seen as before", listOf("child", null), reads)
+        assertEquals(listOf("child"), reads)
+        assertEquals("Siirup", (reminders.calls.single() as Call.Schedule).medicationName)
     }
 
     private companion object {

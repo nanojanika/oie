@@ -104,8 +104,7 @@ class ExportCsvUseCase {
                 val name = AppStrings.translateMedicationName(period.medicationName, lang, period.isCustom)
                 "$name $start–$end ${period.status.label(lang)}"
             },
-        medicationTakenLogs
-            .filter { it.date == date }
+        medicationTakenByDate[date].orEmpty()
             .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang, it.isCustom) },
         stationIdsByDate[date].orEmpty()
             .map { OieStation.fromIdOrDefault(it).name(lang) }

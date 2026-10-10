@@ -128,20 +128,26 @@ class GetMergedOieDataUseCase(
 
         val lastMeasured = validMeasured.lastMeasuredDay(today)
 
+        val measuredByDayAndIndicator = validMeasured.distinctBy { it.measured.take(10) to it.indicator }
+            .associateBy { it.measured.take(10) to it.indicator }
+        val forecastSpeciesByDay = forecastSnapshot?.days.orEmpty().distinctBy { it.date }.associate { day ->
+            day.date to day.species.mapNotNull { species -> OieIndicator.fromSpeciesKey(species.speciesKey)?.id?.let { it to species } }
+                .distinctBy { it.first }.toMap()
+        }
+
         val merged = mutableListOf<OieMeasurement>()
         val dateSequence = DateUtils.generateDateSequence(startIso, endIso)
 
         for (date in dateSequence) {
             for (id in indicatorIds) {
-                val measured = validMeasured.find { it.measured.take(10) == date && it.indicator == id }
+                val measured = measuredByDayAndIndicator[date to id]
                 if (measured != null) {
                     merged.add(measured)
                     continue
                 }
 
                 if (forecastSnapshot != null && (lastMeasured == null || date > lastMeasured)) {
-                    val day = forecastSnapshot.days.find { it.date == date }
-                    val species = day?.species?.find { OieIndicator.fromSpeciesKey(it.speciesKey)?.id == id }
+                    val species = forecastSpeciesByDay[date]?.get(id)
 
                     if (species != null && species.isAvailable && species.value != null) {
                         merged.add(
