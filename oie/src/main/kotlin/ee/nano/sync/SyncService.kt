@@ -281,6 +281,8 @@ class SyncService(
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationTakenLogRemoteAwait(dbOrThrow(), current, uid, logId, isDep) }
     override suspend fun serverUpdatedAt(uid: String, collection: SyncedCollection, id: Long): Long? =
         awaitedWrite(uid) { current, isDep -> readServerUpdatedAt(personRoot(dbOrThrow(), current, uid, isDep), collection, id) }
+    override suspend fun serverCopy(uid: String, collection: SyncedCollection, id: Long): ServerCopy? =
+        awaitedWrite(uid) { current, isDep -> readServerCopy(personRoot(dbOrThrow(), current, uid, isDep), collection, id) }
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 

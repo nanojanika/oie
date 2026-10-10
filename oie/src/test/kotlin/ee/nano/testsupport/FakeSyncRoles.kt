@@ -15,6 +15,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SystemMessage
@@ -167,6 +168,15 @@ internal class FakeSyncRoles :
         calls += Call("serverUpdatedAt", listOf(uid, collection, id))
         serverStampFailure?.let { throw it }
         return serverStamps[Triple(uid, collection, id)]
+    }
+
+    var serverCopies: Map<Triple<String, SyncedCollection, Long>, ServerCopy> = emptyMap()
+
+    override suspend fun serverCopy(uid: String, collection: SyncedCollection, id: Long): ServerCopy? {
+        calls += Call("serverCopy", listOf(uid, collection, id))
+        serverStampFailure?.let { throw it }
+        val key = Triple(uid, collection, id)
+        return serverCopies[key] ?: serverStamps[key]?.let { ServerCopy.Unreadable(it) }
     }
 
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> {

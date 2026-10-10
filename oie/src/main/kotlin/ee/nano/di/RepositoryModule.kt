@@ -115,7 +115,8 @@ val repositoryModule = module {
         OutboxFlusher(
             scope = get(), outbox = get(), diaryEntries = get(), symptomCatalog = get(), medications = get(), diaryWrites = get(),
             medicationWrites = get(), syncAuth = get(), profileStore = get(), linkedChildrenData = get(), dependentsData = get(),
-            stamps = get(), restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, OUTBOX_CHECKED_MARKER) }, { firstInstallTime(context) })
+            stamps = get(), restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, OUTBOX_CHECKED_MARKER) }, { firstInstallTime(context) }),
+            reminders = get()
         )
     } bind OutboxFlush::class
 

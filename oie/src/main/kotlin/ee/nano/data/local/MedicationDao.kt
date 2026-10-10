@@ -248,6 +248,37 @@ interface MedicationDao {
 
     @Query("UPDATE medication_taken_log SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markMedicationTakenLogSynced(id: Long, updatedAt: Long): Int
+
+    @Transaction
+    suspend fun adoptServerMedicationRecord(id: Long, restoredStamp: Long, server: MedicationRecord): Boolean {
+        val local = getMedicationRecord(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        updateMedication(
+            server.copy(id = local.id, isCustom = local.isCustom, targetUid = local.targetUid, createdAt = local.createdAt, syncState = SyncState.SYNCED)
+        )
+        return true
+    }
+
+    @Transaction
+    suspend fun adoptServerMedicationEntry(id: Long, restoredStamp: Long, server: MedicationEntry): Boolean {
+        val local = getMedicationEntry(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        updateMedicationEntry(
+            server.copy(
+                id = local.id,
+                medicationId = local.medicationId,
+                remoteId = local.remoteId,
+                targetUid = local.targetUid,
+                createdAt = local.createdAt,
+                syncState = SyncState.SYNCED
+            )
+        )
+        return true
+    }
+
+    @Query(
+        "UPDATE medication_taken_log SET taken_at = :takenAt, taken_by_uid = :takenByUid, updated_at = :updatedAt, sync_state = 'SYNCED' " +
+            "WHERE id = :id AND updated_at = :restoredStamp AND sync_state = 'PENDING'"
+    )
+    suspend fun adoptServerMedicationTakenLog(id: Long, restoredStamp: Long, takenAt: Long, takenByUid: String?, updatedAt: Long): Int
 }
 
 private const val FRESH_ID_ATTEMPTS = 5

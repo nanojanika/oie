@@ -20,6 +20,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
+import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
@@ -184,5 +185,5 @@ class SyncWorkerTest {
         symptoms: SymptomCatalogRepositoryImpl,
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles
-    ) = OutboxFlusher(backgroundScope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck())
+    ) = OutboxFlusher(backgroundScope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler())
 }

@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.IOutboxRepository
@@ -37,6 +38,17 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
         is OutboxRow.Quick -> dao.markQuickMarkSynced(row.id, row.updatedAt)
         is OutboxRow.Symptom -> dao.markSymptomMarkSynced(row.id, row.updatedAt)
     } > 0
+
+    override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy): Boolean = when {
+        row is OutboxRow.Quick && copy is ServerCopy.Quick -> dao.adoptServerQuickMark(row.id, row.updatedAt, copy.mark)
+        row is OutboxRow.Symptom && copy is ServerCopy.Symptom -> dao.adoptServerSymptomMark(row.id, row.updatedAt, copy.mark)
+        row is OutboxRow.Diary && copy is ServerCopy.Diary -> dao.adoptServerDiaryEntry(row.id, row.updatedAt, copy.details)
+        row is OutboxRow.Record && copy is ServerCopy.Record -> dao.adoptServerMedicationRecord(row.id, row.updatedAt, copy.record)
+        row is OutboxRow.Course && copy is ServerCopy.Course -> dao.adoptServerMedicationEntry(row.id, row.updatedAt, copy.entry)
+        row is OutboxRow.Taken && copy is ServerCopy.Taken ->
+            dao.adoptServerMedicationTakenLog(row.id, row.updatedAt, copy.log.takenAt, copy.log.takenByUid, copy.log.updatedAt) > 0
+        else -> markSynced(row)
+    }
 
     override suspend fun isUnchanged(row: OutboxRow): Boolean {
         val stored: Pair<SyncState, Long>? = when (row) {
