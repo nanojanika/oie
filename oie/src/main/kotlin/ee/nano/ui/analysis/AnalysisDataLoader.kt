@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.util.DateUtils
+import ee.nano.domain.model.statusOn
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntry
@@ -309,6 +311,7 @@ internal class AnalysisDataLoader(
             MedicationLayer(inRange(externalMedicationEntries), externalMedicationRecords)
         )
         val medicationRecords = mergedMedication.records.associateBy { it.id }
+        val today = DateUtils.today()
         return mergedMedication.entries.mapNotNull { entry ->
             val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
             MedicationPeriodDisplay(
@@ -317,7 +320,7 @@ internal class AnalysisDataLoader(
                 category             = record.category,
                 startDate            = entry.startDate,
                 endDate              = entry.endDate,
-                status               = entry.status,
+                status               = entry.statusOn(today),
                 reminderType         = entry.reminderType,
                 reminderIntervalDays = entry.reminderIntervalDays,
                 reminderWeekdays     = entry.reminderWeekdays

@@ -65,6 +65,7 @@ class MedicationListSectionReadOnlyTest {
                         onEdit        = {},
                         onDelete      = {},
                         onAdd         = {},
+                        today         = DateUtils.today(),
                         takenToday    = setOf(takenEntry.id),
                         onMarkTaken   = {},
                         onUnmarkTaken = {},

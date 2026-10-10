@@ -93,10 +93,12 @@ class ReminderSyncManagerTest {
         )
         val disabled = active.copy(reminderEnabled = false)
         val completed = active.copy(status = MedicationStatus.COMPLETED)
+        val ended = active.copy(endDate = "2026-08-09")
 
-        assertTrue(active.isReminderCandidate())
-        assertFalse(disabled.isReminderCandidate())
-        assertFalse(completed.isReminderCandidate())
+        assertTrue(active.isReminderCandidate("2026-08-10"))
+        assertFalse(disabled.isReminderCandidate("2026-08-10"))
+        assertFalse(completed.isReminderCandidate("2026-08-10"))
+        assertFalse(ended.isReminderCandidate("2026-08-10"))
     }
 
     @Test

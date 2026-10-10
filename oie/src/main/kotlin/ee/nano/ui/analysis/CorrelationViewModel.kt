@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.isAnalysisRangeTooLong
@@ -318,6 +319,7 @@ class CorrelationViewModel(
                 )
                 val medicationEntries = mergedMedication.entries
                 val medicationRecords = mergedMedication.records.associateBy { it.id }
+                val today = DateUtils.today()
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
@@ -326,7 +328,7 @@ class CorrelationViewModel(
                         category       = record.category,
                         startDate      = entry.startDate,
                         endDate        = entry.endDate,
-                        status         = entry.status,
+                        status         = entry.statusOn(today),
                         reminderType   = entry.reminderType,
                         reminderIntervalDays = entry.reminderIntervalDays,
                         reminderWeekdays = entry.reminderWeekdays

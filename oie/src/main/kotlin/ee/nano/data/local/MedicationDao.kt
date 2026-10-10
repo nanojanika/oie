@@ -146,8 +146,11 @@ interface MedicationDao {
     """)
     suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>
 
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND (end_date IS NULL OR end_date >= :today) ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntries(today: String): List<MedicationEntry>
+
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' ORDER BY start_date ASC")
-    suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+    suspend fun getUncompletedMedicationEntries(): List<MedicationEntry>
 
     @Query("DELETE FROM medication_entries WHERE id = :id")
     suspend fun deleteMedicationEntryById(id: Long)
@@ -199,11 +202,19 @@ interface MedicationDao {
     @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
 
-    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")
-    suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
+    @Query("""
+        SELECT * FROM medication_entries
+        WHERE status != 'COMPLETED' AND (end_date IS NULL OR end_date >= :today) AND target_uid IS NULL
+        ORDER BY start_date ASC
+    """)
+    suspend fun getActiveMedicationEntriesOwn(today: String): List<MedicationEntry>
 
-    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid = :targetUid ORDER BY start_date ASC")
-    suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+    @Query("""
+        SELECT * FROM medication_entries
+        WHERE status != 'COMPLETED' AND (end_date IS NULL OR end_date >= :today) AND target_uid = :targetUid
+        ORDER BY start_date ASC
+    """)
+    suspend fun getActiveMedicationEntriesTarget(targetUid: String, today: String): List<MedicationEntry>
 
     @Query("""
         SELECT me.* FROM medication_entries me
@@ -223,25 +234,6 @@ interface MedicationDao {
 
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
-
-    @Query("SELECT id FROM medication_entries WHERE status != 'COMPLETED' AND end_date IS NOT NULL AND end_date < :today")
-    suspend fun getEntriesToComplete(today: String): List<Long>
-
-    @Query("UPDATE medication_entries SET status = 'COMPLETED' WHERE id IN (:ids)")
-    suspend fun markEntriesCompleted(ids: List<Long>)
-
-    @Query("UPDATE medication_entries SET status = 'ACTIVE' WHERE status = 'PLANNED' AND start_date <= :today AND (end_date IS NULL OR end_date >= :today)")
-    suspend fun activatePlannedEntries(today: String)
-
-    @Transaction
-    suspend fun syncMedicationStatuses(today: String): List<Long> {
-        val toComplete = getEntriesToComplete(today)
-        if (toComplete.isNotEmpty()) {
-            markEntriesCompleted(toComplete)
-        }
-        activatePlannedEntries(today)
-        return toComplete
-    }
 
     @Query("DELETE FROM medication_entries")
     suspend fun deleteAllMedicationEntries()

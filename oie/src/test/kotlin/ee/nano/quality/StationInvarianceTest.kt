@@ -506,7 +506,7 @@ class StationInvarianceTest {
             every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
             every { medications.getAllMedications(any()) } returns flowOf(fixture.evidence.medicationRecords)
             coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-            coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
+            coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
             coEvery { diaryEntries.getDatesWithEntries(any(), isNull()) } returns
                 fixture.evidence.diaryEntries.filter { it.targetUid == null }.map { it.date }
             coEvery { diaryEntries.getDatesWithEntries(any(), not(isNull<String>())) } answers {
@@ -535,7 +535,7 @@ class StationInvarianceTest {
             }
             coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
-            coEvery { medications.getActiveMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
+            coEvery { medications.getActiveMedicationEntriesOwn(any()) } returns fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
 
             val profileStore = mockk<IUserProfileRepository>(relaxed = true)

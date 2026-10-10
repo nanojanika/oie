@@ -46,7 +46,8 @@ class MedicationDayBottomSheetPagesTest {
                         onEdit = { _, _ -> },
                         onDelete = {},
                         onLanguageChanged = {},
-                        onDismiss = {}
+                        onDismiss = {},
+                        today = initialDate
                     )
                 }
             }

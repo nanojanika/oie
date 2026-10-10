@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -51,6 +52,7 @@ fun MedicationDayBottomSheet(
     onDelete:       (MedicationEntry) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     onDismiss:      () -> Unit,
+    today:          String,
     readOnly:       Boolean = false
 ) {
     val lang = LocalAppLanguage.current
@@ -126,6 +128,7 @@ fun MedicationDayBottomSheet(
                     onEdit   = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
                     onDelete = onDelete,
                     lang     = lang,
+                    today    = today,
                     readOnly = readOnly
                 )
             }
@@ -146,6 +149,7 @@ fun MedicationDayContent(
     onEdit:        (MedicationEntry) -> Unit,
     onDelete:      (MedicationEntry) -> Unit,
     lang:          AppLanguage,
+    today:         String,
     modifier:      Modifier = Modifier,
     readOnly:      Boolean = false
 ) {
@@ -212,6 +216,7 @@ fun MedicationDayContent(
             }
         } else {
             entries.forEach { entry ->
+                val status = entry.statusOn(today)
                 val record = medications[entry.medicationId]
                 val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
                 val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
@@ -239,7 +244,7 @@ fun MedicationDayContent(
                             val dateRange = buildString {
                                 append(DateUtils.isoToDisplay(entry.startDate))
                                 if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
-                                else if (entry.status == MedicationStatus.ACTIVE) append(" –")
+                                else if (status == MedicationStatus.ACTIVE) append(" –")
                             }
                             Text(
                                 text  = dateRange,
@@ -254,13 +259,13 @@ fun MedicationDayContent(
                                 .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
                             Text(
-                                text  = entry.status.label(lang),
+                                text  = status.label(lang),
                                 style = MaterialTheme.typography.labelTiny,
                                 color = color
                             )
                         }
                         if (!readOnly) {
-                            val courseLabel = courseA11yName(displayName, entry, lang)
+                            val courseLabel = courseA11yName(displayName, entry, status, lang)
                             IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,

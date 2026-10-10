@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
@@ -157,7 +158,7 @@ internal class CalendarMonthGrid(
                     MedicationDayInfo(
                         entryId  = entry.id,
                         category = record.category,
-                        status   = entry.status,
+                        status   = entry.statusOn(todayStr),
                         name     = record.name,
                         isCustom = record.isCustom
                     )

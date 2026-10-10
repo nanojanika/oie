@@ -228,7 +228,7 @@ fun MedicationPickerSheet(
                             medicationId         = state.selectedMedicationId.value,
                             startDate            = state.isoStart,
                             endDate              = state.isoEnd,
-                            status               = state.status.value,
+                            status               = state.statusToSave(DateUtils.today()),
                             notes                = state.dosage.value,
                             reminderEnabled      = reminderEnabledForSave(
                                 requested = state.reminderEnabled.value,
@@ -364,12 +364,7 @@ internal fun SingleDayRow(state: MedicationPickerState, modifier: Modifier = Mod
         state.isSingleDay.value = on
         if (on) {
             state.endDate.value = state.startDate.value
-            val isoStart = DateUtils.displayToIso(state.startDate.value) ?: ""
-            state.status.value = when {
-                isoStart < today -> MedicationStatus.COMPLETED
-                isoStart > today -> MedicationStatus.PLANNED
-                else             -> MedicationStatus.ACTIVE
-            }
+            state.status.value = state.dateStatus(today)
         } else {
             state.endDate.value = null
         }
@@ -473,13 +468,11 @@ private fun StatusSection(state: MedicationPickerState) {
 
     SectionLabel(AppStrings.get("med.picker.status", lang))
 
-    val isPast = isPastCourseEnd(state.isoEnd)
-    val isFuture = state.isoStart > today
-
-    val forcedStatus = when {
-        isPast   -> MedicationStatus.COMPLETED
-        isFuture -> MedicationStatus.PLANNED
-        else     -> null
+    val forcedStatus = state.dateStatus(today).takeIf { it != MedicationStatus.ACTIVE }
+    var lastForced by rememberSaveable { mutableStateOf(forcedStatus?.name) }
+    if (forcedStatus?.name != lastForced) {
+        if (forcedStatus == null) state.status.value = MedicationStatus.ACTIVE
+        lastForced = forcedStatus?.name
     }
 
     if (forcedStatus != null && state.status.value != forcedStatus) {
@@ -488,11 +481,7 @@ private fun StatusSection(state: MedicationPickerState) {
 
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         MedicationStatus.entries.forEachIndexed { idx, s ->
-            val enabled = when (forcedStatus) {
-                MedicationStatus.COMPLETED -> s == MedicationStatus.COMPLETED
-                MedicationStatus.PLANNED   -> s == MedicationStatus.PLANNED
-                else -> true
-            }
+            val enabled = forcedStatus?.let { s == it } ?: (s != MedicationStatus.PLANNED)
             SegmentedButton(
                 selected = s == state.status.value,
                 onClick  = { if (enabled) state.status.value = s },

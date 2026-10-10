@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,7 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun MedicationCalendarGrid(
     state:                   CalendarUiState.Ready,
+    today:                   String,
     modifier:                Modifier                   = Modifier,
     extraMedicationEntries:  List<MedicationEntry>      = emptyList(),
     extraMedicationRecords:  Map<Long, MedicationRecord> = emptyMap(),
@@ -74,7 +76,7 @@ fun MedicationCalendarGrid(
                                 MedicationDayInfo(
                                     entryId  = entry.id,
                                     category = record.category,
-                                    status   = entry.status,
+                                    status   = entry.statusOn(today),
                                     name     = record.name,
                                     isCustom = record.isCustom
                                 )

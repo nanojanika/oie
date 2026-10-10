@@ -168,9 +168,9 @@ class AccessibilityTargetsTest {
         val med = MedicationRecord(id = 1, name = "Mymed", isCustom = true)
         val entry = MedicationEntry(id = 5, medicationId = 1, startDate = "2026-05-01")
         show {
-            MedicationListSection(entries = listOf(entry), medications = listOf(med), onEdit = {}, onDelete = {}, onAdd = {})
+            MedicationListSection(entries = listOf(entry), medications = listOf(med), onEdit = {}, onDelete = {}, onAdd = {}, today = "2026-05-03")
         }
-        val course = courseA11yName("Mymed", entry, lang)
+        val course = courseA11yName("Mymed", entry, MedicationStatus.ACTIVE, lang)
         assertEquals("Mymed, ${MedicationStatus.ACTIVE.label(lang)}, ${DateUtils.formatFullDate("2026-05-01", lang)}", course)
         composeRule.onNodeWithContentDescription("${text("action.delete")}: $course").assertIconButtonTarget()
         composeRule.onNodeWithContentDescription("${text("action.edit")}: $course").assertIconButtonTarget()
@@ -256,10 +256,10 @@ class AccessibilityTargetsTest {
             MedicationDayContent(
                 dateStr = "2026-05-03", entries = listOf(entry), medications = mapOf(1L to med),
                 localEntryIds = setOf(5L), takenEntryIds = emptySet(), onMarkTaken = {}, onUnmarkTaken = {},
-                onEdit = {}, onDelete = {}, lang = lang
+                onEdit = {}, onDelete = {}, lang = lang, today = "2026-05-03"
             )
         }
-        val course = courseA11yName("Mymed", entry, lang)
+        val course = courseA11yName("Mymed", entry, MedicationStatus.ACTIVE, lang)
         composeRule.onNodeWithContentDescription("${text("action.delete")}: $course").assertIconButtonTarget()
         composeRule.onNodeWithContentDescription("${text("action.edit")}: $course").assertIconButtonTarget()
         assertPitchAtLeastTarget("${text("action.delete")}: $course", "${text("action.edit")}: $course")

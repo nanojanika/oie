@@ -1,5 +1,7 @@
 package ee.nano.domain.usecase
 
+import ee.nano.util.DateUtils
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
@@ -275,8 +277,9 @@ class LoadForecastMarkOverlaysUseCase(
     }
 }
 
-private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<Long, MedicationRecord>) =
-    entries.mapNotNull { entry ->
+private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<Long, MedicationRecord>): List<MedicationPeriodDisplay> {
+    val today = DateUtils.today()
+    return entries.mapNotNull { entry ->
         val record = recordsById[entry.medicationId] ?: return@mapNotNull null
         MedicationPeriodDisplay(
             medicationName       = record.name,
@@ -284,12 +287,13 @@ private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<L
             category             = record.category,
             startDate            = entry.startDate,
             endDate              = entry.endDate,
-            status               = entry.status,
+            status               = entry.statusOn(today),
             reminderType         = entry.reminderType,
             reminderIntervalDays = entry.reminderIntervalDays,
             reminderWeekdays     = entry.reminderWeekdays
         )
     }
+}
 
 private fun mergeIconMaps(
     first: Map<String, List<String>>,

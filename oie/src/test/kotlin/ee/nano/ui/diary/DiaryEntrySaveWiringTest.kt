@@ -69,7 +69,7 @@ class DiaryEntrySaveWiringTest {
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-        coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
+        coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
@@ -78,7 +78,7 @@ class DiaryEntrySaveWiringTest {
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationsOnce(any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesOwn(any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
