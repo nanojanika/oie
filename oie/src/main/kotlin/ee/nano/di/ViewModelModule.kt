@@ -23,88 +23,62 @@ import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.androidx.viewmodel.dsl.viewModelOf
+import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel {
-        OieViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(),
-            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(), savedState = get()
-        )
-    }
 
-    single { LoadMeasuredOieUseCase(get()) }
+    viewModelOf(::OieViewModel)
 
-    viewModel {
-        OieForecastViewModel(
-            get(), get(), get(), get(), linkedChildrenData = get(), dependentsData = get(), loadOverlays = get(), savedState = get()
-        )
-    }
+    single { LoadMeasuredOieUseCase(repository = get()) }
+
+    viewModelOf(::OieForecastViewModel)
 
     viewModel {
         CalendarViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            profileStore = get(), contextRepo = get(), syncAuth = get(), ownRemoteData = get(),
-            linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
+            diaryEntries = get(), symptomCatalog = get(), dayMarks = get(), medications = get(), oieRepo = get(),
+            reminderScheduler = get(), saveDiaryEntry = get(), toggleDayMark = get(), saveMedicationCourse = get(),
+            markTaken = get(), remoteWrites = get(), profileStore = get(), contextRepo = get(), syncAuth = get(),
+            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
             listenerSettlement = get(), diaryWrites = get(), savedState = get()
         )
     }
 
-    factory { SaveDiaryEntryUseCase(get(), get(), get(), get(), get()) }
+    factoryOf(::SaveDiaryEntryUseCase)
 
-    factory { ToggleDayMarkUseCase(get(), get(), get()) }
+    factoryOf(::ToggleDayMarkUseCase)
 
-    factory { SaveMedicationCourseUseCase(get(), get(), get()) }
+    factoryOf(::SaveMedicationCourseUseCase)
 
-    factory { MarkMedicationTakenUseCase(get(), get()) }
+    factoryOf(::MarkMedicationTakenUseCase)
 
-    factory { SyncMedicationStatusesUseCase(get(), get()) }
+    factoryOf(::SyncMedicationStatusesUseCase)
 
-    factory { UpdateMeasuredDateUseCase(get()) }
+    factoryOf(::UpdateMeasuredDateUseCase)
 
-    viewModel {
-        AnalysisDataViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
-            syncAuth = get(), listenerSettlement = get(), savedState = get()
-        )
-    }
+    viewModelOf(::AnalysisDataViewModel)
 
-    factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factoryOf(::BuildPersonExportBlockUseCase)
 
-    viewModel {
-        CorrelationViewModel(
-            get(), get(), get(), get(), get(),
-            contextRepo = get(), ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get()
-        )
-    }
+    viewModelOf(::CorrelationViewModel)
 
-    single { GetEffectivenessTimelineUseCase(get(), get()) }
+    singleOf(::GetEffectivenessTimelineUseCase)
 
-    single { GetMergedOieDataUseCase(get(), get(), get()) }
+    single { GetMergedOieDataUseCase(oieRepo = get(), forecastRepo = get(), clock = get()) }
 
-    factory { ExportCsvUseCase() }
+    factoryOf(::ExportCsvUseCase)
 
-    viewModel {
-        SyncViewModel(
-            get(), get(), get(), get(),
-            syncAuth = get(), ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
-            listenerSettlement = get(), diaryWrites = get(), writes = get(), updateMeasuredDate = get(), loadMeasured = get(), savedState = get()
-        )
-    }
+    viewModelOf(::SyncViewModel)
 
-    factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factoryOf(::LoadForecastMarkOverlaysUseCase)
 
-    viewModel { EffectivenessTimelineViewModel(get(), get()) }
+    viewModelOf(::EffectivenessTimelineViewModel)
 
-    viewModel { AppViewModel(get(), relationsState = get(), relationCommands = get()) }
+    viewModelOf(::AppViewModel)
 
-    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModelOf(::SettingsViewModel)
 
-    viewModel {
-        ProfileEditorViewModel(
-            get(), get(), syncAuth = get(), ownRemoteData = get(), linkedParentsData = get(), listenerSettlement = get(),
-            relationsState = get(), relationCommands = get(), accountCommands = get()
-        )
-    }
+    viewModelOf(::ProfileEditorViewModel)
 }

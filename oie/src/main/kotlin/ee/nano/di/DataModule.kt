@@ -45,7 +45,7 @@ val dataModule = module {
         )
     }
 
-    single { OpenMeteoRemoteDataSource(get(named("openMeteo"))) }
+    single { OpenMeteoRemoteDataSource(apiService = get(named("openMeteo"))) }
 }
 
 internal val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
