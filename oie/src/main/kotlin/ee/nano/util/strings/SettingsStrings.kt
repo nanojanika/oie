@@ -82,6 +82,14 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Seose eemaldamine ebaõnnestus. Proovi uuesti.",
         AppLanguage.EN to "Could not remove the link. Please try again."
     ),
+    "sync.error.request_failed" to mapOf(
+        AppLanguage.ET to "Taotlust ei õnnestunud saata. Kontrolli internetiühendust ja proovi uuesti.",
+        AppLanguage.EN to "The request could not be sent. Check your internet connection and try again."
+    ),
+    "sync.error.decision_failed" to mapOf(
+        AppLanguage.ET to "Otsust ei õnnestunud saata. Kontrolli internetiühendust ja proovi uuesti.",
+        AppLanguage.EN to "The decision could not be sent. Check your internet connection and try again."
+    ),
     "sync.error.already_linked" to mapOf(AppLanguage.ET to "Laps on juba seotud.", AppLanguage.EN to "This child is already linked."),
     "sync.error.code_generate_failed" to mapOf(
         AppLanguage.ET to "Koodi genereerimine ebaõnnestus. Proovi uuesti.",

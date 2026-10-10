@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import android.util.Log
 import com.google.android.gms.tasks.TaskCompletionSource
@@ -739,6 +740,35 @@ class SyncServiceDeletionTest {
         testScope.runCurrent()
 
         assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a refused parent decision is shown in Seaded, a confirmed one is not`() {
+        val fake = useFakeFirestore()
+        fake.seed("roleChangeRequests/kid", mapOf("nickname" to "Mari"))
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+
+        syncService.approveRoleChange("kid")
+        testScope.runCurrent()
+
+        assertEquals(RelationCommandErrors.DECISION_FAILED, syncService.lastError.value)
+    }
+
+    @Test
+    fun `a later confirmed decision clears the earlier decision error`() {
+        val fake = useFakeFirestore()
+        fake.seed("roleChangeRequests/kid", mapOf("nickname" to "Mari"))
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+        syncService.approveRoleChange("kid")
+        testScope.runCurrent()
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.READ)
+
+        syncService.denyRoleChange("kid")
+        testScope.runCurrent()
+
+        assertEquals(null, syncService.lastError.value)
     }
 
     private fun seedDependentState() {
