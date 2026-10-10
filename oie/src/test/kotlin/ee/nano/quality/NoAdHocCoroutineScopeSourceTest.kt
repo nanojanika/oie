@@ -75,7 +75,7 @@ class NoAdHocCoroutineScopeSourceTest {
         assertEquals(emptySet<String>(), violations("scope.launch(ioDispatcher) { withContext(Dispatchers.Main) { } }"))
         assertEquals(emptySet<String>(), violations("val s = rememberCoroutineScope()"))
         assertEquals(emptySet<String>(), violations("// CoroutineScope(Dispatchers.IO)\n/* GlobalScope */ val x = 1"))
-        assertEquals(emptySet<String>(), violations("""val m ="*/*" ; val u ="a//b""""))
+        assertEquals(emptySet<String>(), violations("""val m = "*/*" ; val u = "a//b" """))
     }
 
     private fun violations(source: String): Set<String> = uses(source).keys

@@ -864,7 +864,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
                 val labels = AppStrings.weekdays(lang)
                 val sel = state.reminderWeekdays.value.sorted()
                     .mapNotNull { labels.getOrNull(it - 1) }
-                    .joinToString(",")
+                    .joinToString(", ")
                 if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
                 else sel
             }

@@ -58,7 +58,7 @@ class DiaryDatabaseLegacyMigrationTest {
                 listOf(2L, "2026-05-02", "HOURLY", 14L, 3L, "", 2_000L, null, 23L)
             ),
             db.rows(
-                "SELECT id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id" +
+                "SELECT id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id " +
                     "FROM diary_entries ORDER BY id"
             )
         )
@@ -102,7 +102,7 @@ class DiaryDatabaseLegacyMigrationTest {
         legacyDatabase(version = 4) { v ->
             if (v == 1) seedVersion1()
             if (v == 4) execSQL(
-                "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at)" +
+                "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
                     "VALUES (1, 2, '2026-05-01', '2026-05-10', 'COMPLETED', 'hommikul', 5000)"
             )
         }
@@ -112,8 +112,8 @@ class DiaryDatabaseLegacyMigrationTest {
         assertEquals(
             listOf(listOf(2L, "2026-05-01", "2026-05-10", "COMPLETED", "hommikul", 5_000L, 0L, 1L, "08:00", null, "DAYS", "", null)),
             db.rows(
-                "SELECT medication_id, start_date, end_date, status, notes, created_at, reminder_enabled," +
-                    "reminder_interval_days, reminder_time, target_uid, reminder_type, reminder_weekdays, remote_id" +
+                "SELECT medication_id, start_date, end_date, status, notes, created_at, reminder_enabled, " +
+                    "reminder_interval_days, reminder_time, target_uid, reminder_type, reminder_weekdays, remote_id " +
                     "FROM medication_entries"
             )
         )
@@ -125,11 +125,11 @@ class DiaryDatabaseLegacyMigrationTest {
             if (v == 1) seedVersion1()
             if (v == 5) {
                 execSQL(
-                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at, reminder_enabled)" +
+                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at, reminder_enabled) " +
                         "VALUES (1, 1, '2026-05-01', 5000, 1)"
                 )
                 execSQL(
-                    "INSERT INTO medication_taken_log (medication_entry_id, date, taken_at, taken_by_uid)" +
+                    "INSERT INTO medication_taken_log (medication_entry_id, date, taken_at, taken_by_uid) " +
                         "VALUES (1, '2026-05-02', 6000, 'uid-1')"
                 )
             }
@@ -192,7 +192,7 @@ class DiaryDatabaseLegacyMigrationTest {
             if (v == 7) {
                 misspellPredefinedMedications()
                 execSQL(
-                    "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at)" +
+                    "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
                         "VALUES ('Feksofenadiiin', '120 mg', 'ANTIHISTAMINE', '💊', 1, 9000)"
                 )
             }
@@ -251,7 +251,7 @@ class DiaryDatabaseLegacyMigrationTest {
             if (v == 1) seedVersion1()
             if (v == 13) {
                 execSQL(
-                    "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
+                    "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
                         "VALUES (3, '2026-05-03', 'FULL_DAY', NULL, 7, '', 3000, NULL, 23)"
                 )
                 execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (3, 1, 7), (3, 2, 0), (3, 3, 1)")
@@ -282,7 +282,7 @@ class DiaryDatabaseLegacyMigrationTest {
         legacyDatabase(version = 14) { v ->
             if (v == 1) seedVersion1()
             if (v == 14) {
-                execSQL(entrySql(id = 10, date = "2026-05-01", notes = "  kevad", severity = 9, createdAt = 5000, targetUid = null))
+                execSQL(entrySql(id = 10, date = "2026-05-01", notes = "  kevad ", severity = 9, createdAt = 5000, targetUid = null))
                 execSQL(entrySql(id = 11, date = "2026-05-01", notes = "õhtu", severity = 2, createdAt = 4000, targetUid = null))
                 execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (10, 1, 5), (10, 2, NULL), (11, 13, NULL), (11, 3, 1)")
                 execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (5, 10, 'Kass', 'ANIMAL', 4), (6, 11, 'Kask', 'FOOD', 2), (7, 11, 'Kass', 'ANIMAL', 1)")
@@ -325,7 +325,7 @@ class DiaryDatabaseLegacyMigrationTest {
         assertConstraintFails(db, entrySql(id = 41, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-a"), "UNIQUE constraint failed: diary_entries")
         assertConstraintFails(
             db,
-            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
                 "VALUES (NULL, '2026-05-01', 'FULL_DAY', NULL, 5, '', 9000, NULL, 23)",
             DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE
         )
@@ -347,7 +347,7 @@ class DiaryDatabaseLegacyMigrationTest {
                 execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (4, '2026-05-04', '', 4000, 'child-a', 23)")
                 execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, NULL, 5000)")
                 execSQL(
-                    "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled," +
+                    "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                         "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays) VALUES (6, 50, '2026-05-01', 'ACTIVE', '', 6000, 0, 1, '08:00', 'DAYS', '')"
                 )
                 execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (7, 6, '2026-05-02', 7000, NULL)")
@@ -375,12 +375,12 @@ class DiaryDatabaseLegacyMigrationTest {
             if (v == 7) {
                 misspellPredefinedMedications()
                 execSQL(
-                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at)" +
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at) " +
                         "VALUES (500, 'Feksofenadiin', '180 mg', 'ANTIHISTAMINE', '💊', 1, 9000)"
                 )
                 execSQL(
-                    "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at)" +
-                        "SELECT 70, id, '2026-05-01', NULL, 'ACTIVE', 'kevadkuur', 9100" +
+                    "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
+                        "SELECT 70, id, '2026-05-01', NULL, 'ACTIVE', 'kevadkuur', 9100 " +
                         "FROM medication_records WHERE name = 'Feksofenadiiin'"
                 )
                 execSQL(
@@ -403,7 +403,7 @@ class DiaryDatabaseLegacyMigrationTest {
         assertEquals(
             listOf(listOf("Loratadiin (Claritin)"), listOf("Flutikasoon (Flixonase)")),
             db.rows(
-                "SELECT name FROM medication_records WHERE name IN ('Loratadiin (Claritin)', 'Flutikasoon (Flixonase)')" +
+                "SELECT name FROM medication_records WHERE name IN ('Loratadiin (Claritin)', 'Flutikasoon (Flixonase)') " +
                     "AND is_custom = 0 ORDER BY id"
             )
         )
@@ -416,12 +416,12 @@ class DiaryDatabaseLegacyMigrationTest {
             if (v == 7) {
                 misspellPredefinedMedications()
                 execSQL(
-                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at)" +
-                        "VALUES (600, 'Feksofenadiin ', '', 'ANTIHISTAMINE', '💊', 1, 9000)," +
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES (600, 'Feksofenadiin ', '', 'ANTIHISTAMINE', '💊', 1, 9000), " +
                         "(601, 'Feksofenadiin', '', 'ANTIHISTAMINE', '💊', 0, 9000)"
                 )
                 execSQL(
-                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at)" +
+                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at) " +
                         "SELECT 71, id, '2026-05-01', 9100 FROM medication_records WHERE name = 'Feksofenadiiin'"
                 )
             }
@@ -474,11 +474,11 @@ class DiaryDatabaseLegacyMigrationTest {
         }
         execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (13, 'Kõhuvalu', '🤢', 1)")
         execSQL(
-            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at)" +
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at) " +
                 "VALUES (1, '2026-05-01', 'FULL_DAY', NULL, 7, 'kevad', 1000)"
         )
         execSQL(
-            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at)" +
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at) " +
                 "VALUES (2, '2026-05-02', 'HOURLY', 14, 3, '', 2000)"
         )
         execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (1, 1, 4), (1, 13, 2), (2, 2, 5)")
@@ -486,8 +486,8 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     private fun entrySql(id: Long, date: String, notes: String, severity: Int, createdAt: Long, targetUid: String?) =
-        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
-            "VALUES ($id, '$date', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let {"'$it'" } ?:"NULL"}, 23)"
+        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+            "VALUES ($id, '$date', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
 
     private fun SupportSQLiteDatabase.rows(sql: String, vararg args: Any?): List<List<Any?>> =
         query(sql, args).use { c ->
@@ -526,19 +526,19 @@ class DiaryDatabaseLegacyMigrationTest {
         )
 
         val V1_SCHEMA = listOf(
-            "CREATE TABLE IF NOT EXISTS `diary_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL," +
-                "`time_slot` TEXT NOT NULL, `hour` INTEGER, `overall_severity` INTEGER NOT NULL, `notes` TEXT NOT NULL," +
+            "CREATE TABLE IF NOT EXISTS `diary_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, " +
+                "`time_slot` TEXT NOT NULL, `hour` INTEGER, `overall_severity` INTEGER NOT NULL, `notes` TEXT NOT NULL, " +
                 "`created_at` INTEGER NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS `symptom_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
+            "CREATE TABLE IF NOT EXISTS `symptom_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`name_et` TEXT NOT NULL, `icon` TEXT NOT NULL, `is_custom` INTEGER NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS `diary_symptoms` (`diary_entry_id` INTEGER NOT NULL, `symptom_id` INTEGER NOT NULL," +
-                "`severity` INTEGER NOT NULL, PRIMARY KEY(`diary_entry_id`, `symptom_id`)," +
-                "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE ," +
+            "CREATE TABLE IF NOT EXISTS `diary_symptoms` (`diary_entry_id` INTEGER NOT NULL, `symptom_id` INTEGER NOT NULL, " +
+                "`severity` INTEGER NOT NULL, PRIMARY KEY(`diary_entry_id`, `symptom_id`), " +
+                "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
                 "FOREIGN KEY(`symptom_id`) REFERENCES `symptom_records`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
             "CREATE INDEX IF NOT EXISTS `index_diary_symptoms_diary_entry_id` ON `diary_symptoms` (`diary_entry_id`)",
             "CREATE INDEX IF NOT EXISTS `index_diary_symptoms_symptom_id` ON `diary_symptoms` (`symptom_id`)",
-            "CREATE TABLE IF NOT EXISTS `allergen_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
-                "`diary_entry_id` INTEGER NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `severity` INTEGER NOT NULL," +
+            "CREATE TABLE IF NOT EXISTS `allergen_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`diary_entry_id` INTEGER NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `severity` INTEGER NOT NULL, " +
                 "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
             "CREATE INDEX IF NOT EXISTS `index_allergen_entries_diary_entry_id` ON `allergen_entries` (`diary_entry_id`)",
             "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",

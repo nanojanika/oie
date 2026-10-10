@@ -168,7 +168,7 @@ fun SymptomPicker(
                 }
                 if (symptom.isCustom && enabled) {
                     ChipWithTrailingAction(
-                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}:" +
+                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
                                         "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
                         onAction      = { symptomToEditId = symptom.id },
                         onLongAction  = { symptomToEditId = symptom.id },

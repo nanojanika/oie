@@ -161,7 +161,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun getQuickMarkById(id: Long): QuickMark?
 
     @Query(
-        "SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id" +
+        "SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id " +
             "WHERE (e.remote_id = :canonicalId OR (e.remote_id IS NULL AND e.id = :canonicalId)) AND l.date = :date AND l.sync_state = 'PENDING'"
     )
     suspend fun getPendingTakenLogsOfFact(canonicalId: Long, date: String): List<MedicationTakenLog>

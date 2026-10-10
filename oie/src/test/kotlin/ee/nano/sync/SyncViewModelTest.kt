@@ -636,7 +636,7 @@ class SyncViewModelTest {
         val vm = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
-        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, "" to "2026-05-31", "2026-05-01" to "")) {
+        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, " " to "2026-05-31", "2026-05-01" to "")) {
             vm.loadForecastMarkOverlays("2026-05-01", "2026-05-31")
             dispatcher.scheduler.advanceUntilIdle()
             assertEquals(setOf("2026-05-02"), vm.forecastTrendMarkedDates.value)

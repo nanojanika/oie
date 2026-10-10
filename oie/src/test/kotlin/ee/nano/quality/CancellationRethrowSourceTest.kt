@@ -22,7 +22,7 @@ class CancellationRethrowSourceTest {
         val counts = unguarded.groupingBy { it.first }.eachCount()
 
         assertEquals(
-            "Add `catch (e: CancellationException) { throw e }` before the broad catch, or, when its try" +
+            "Add `catch (e: CancellationException) { throw e }` before the broad catch, or, when its try " +
                 "cannot suspend, list its function in ALLOWED with the reason. Unguarded: $unguarded",
             ALLOWED,
             counts
@@ -93,7 +93,7 @@ class CancellationRethrowSourceTest {
     }
 
     private fun withoutStringContents(code: String): String =
-        stringLiteral.replace(code) { m -> m.value.first() + "".repeat(m.value.length - 2) + m.value.last() }
+        stringLiteral.replace(code) { m -> m.value.first() + " ".repeat(m.value.length - 2) + m.value.last() }
 
     private companion object {
         const val MIN_SCANNED_FILES = 50

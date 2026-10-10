@@ -57,13 +57,13 @@ fun ExportSetupSheet(
         selectedNames
     )
     val period = "${DateUtils.isoToDisplay(uiState.startDate)} - ${DateUtils.isoToDisplay(uiState.endDate)}"
-    val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(",").ifBlank { AppStrings.get("oie.mine", lang) }
+    val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(", ").ifBlank { AppStrings.get("oie.mine", lang) }
     val groups = listOf(
         AppStrings.get("analysis.export_group_oie", lang),
         AppStrings.get("analysis.export_group_health", lang),
         AppStrings.get("analysis.export_group_med_periods", lang),
         AppStrings.get("analysis.export_group_med_taken", lang)
-    ).joinToString(",")
+    ).joinToString(", ")
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -243,7 +243,7 @@ fun exportPersonOptions(
     lang: AppLanguage
 ): List<ExportPersonOption> {
     val selfName = listOfNotNull(profile?.avatar, profile?.nickname?.ifBlank { null })
-        .joinToString("")
+        .joinToString(" ")
         .ifBlank { AppStrings.get("oie.mine", lang) }
     val options = mutableListOf(
         ExportPersonOption(EXPORT_SELF_KEY, selfName, activePerson == PersonTarget.Self)
