@@ -1,6 +1,5 @@
 package ee.nano.data.repository
 
-import android.util.Log
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -8,6 +7,8 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
@@ -44,11 +46,12 @@ class EffectivenessEvidenceRepositoryImplTest {
     
     private lateinit var repository: EffectivenessEvidenceRepositoryImpl
 
+    @After
+    fun tearDown() = unstubAndroidLog()
+
     @Before
     fun setup() {
-        mockkStatic(Log::class)
-        every { Log.w(any(), any<String>()) } returns 0
-        every { Log.e(any(), any<String>()) } returns 0
+        stubAndroidLog()
 
         repository = EffectivenessEvidenceRepositoryImpl(diaryEntries, dayMarks, symptomCatalog, medicationRepo, syncAuth, linkedChildrenData)
         
