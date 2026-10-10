@@ -36,6 +36,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -228,9 +229,11 @@ internal fun oieViewModel(
     medications: IMedicationRepository = FakeMedicationRepository(),
     profileStore: IUserProfileRepository,
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    sync: FakeSyncRoles = FakeSyncRoles(),
+    loadMeasured: LoadMeasuredOieUseCase = LoadMeasuredOieUseCase(repository),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) = OieViewModel(
-    repository = repository,
+    loadMeasured = loadMeasured,
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
@@ -238,6 +241,10 @@ internal fun oieViewModel(
     profileStore = profileStore,
     contextRepo = contextRepo,
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    linkedParentsData = sync,
     savedState = savedState,
 )
 
@@ -276,6 +283,8 @@ internal fun analysisDataViewModel(
     linkedChildrenData = sync,
     dependentsData = sync,
     linkedParentsData = sync,
+    syncAuth = sync,
+    listenerSettlement = sync,
     savedState = savedState,
 )
 
@@ -288,6 +297,7 @@ internal fun <R> syncViewModel(
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     sync: R,
+    oieRepository: IOieRepository = FakeOieRepository(emptyList()),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
         R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = remoteCleanupFlusher(
@@ -306,6 +316,7 @@ internal fun <R> syncViewModel(
     diaryWrites = sync,
     writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
+    loadMeasured = LoadMeasuredOieUseCase(oieRepository),
     savedState = savedState,
 ) }
 

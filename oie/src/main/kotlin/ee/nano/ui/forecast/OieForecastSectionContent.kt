@@ -76,7 +76,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
-import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.MonitoredSymptomSelector
@@ -105,7 +105,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ForecastRoute(
     viewModel: OieForecastViewModel,
-    syncViewModel: SyncViewModel,
+    selection: SharedSelectionActions,
     onLanguageChanged: (AppLanguage) -> Unit,
 ) {
     var showMedications by rememberSaveable { mutableStateOf(false) }
@@ -123,13 +123,13 @@ fun ForecastRoute(
             ForecastEvent.Refresh -> viewModel.retryForecastRead()
             is ForecastEvent.HeaderExpanded -> viewModel.setHeaderExpanded(event.expanded)
             is ForecastEvent.TabSelected -> viewModel.setTab(event.tab)
-            is ForecastEvent.PersonSelected -> syncViewModel.selectExclusivePerson(event.uid)
-            is ForecastEvent.PresetSelected -> syncViewModel.setDateRangePreset(event.preset)
-            is ForecastEvent.SharedRangeChanged -> syncViewModel.setSharedDateRange(event.start, event.end, event.useCustom)
-            is ForecastEvent.StationSelected -> syncViewModel.setSelectedStation(event.station)
-            ForecastEvent.ShowSymptomsToggled -> syncViewModel.toggleShowSymptoms()
-            is ForecastEvent.MonitoredSymptomToggled -> syncViewModel.toggleMonitoredSymptom(event.symptomId)
-            ForecastEvent.MonitoredSymptomsCleared -> syncViewModel.clearMonitoredSymptoms()
+            is ForecastEvent.PersonSelected -> selection.selectPerson(event.uid)
+            is ForecastEvent.PresetSelected -> selection.selectPreset(event.preset)
+            is ForecastEvent.SharedRangeChanged -> selection.setRange(event.start, event.end, event.useCustom)
+            is ForecastEvent.StationSelected -> selection.selectStation(event.station)
+            ForecastEvent.ShowSymptomsToggled -> selection.toggleShowSymptoms()
+            is ForecastEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
+            ForecastEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
             ForecastEvent.ShowMedicationsToggled -> showMedications = !showMedications
             is ForecastEvent.LanguageChanged -> onLanguageChanged(event.language)
         }

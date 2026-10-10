@@ -1,10 +1,10 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.enum.AnalysisViewMode
-import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
+import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.setStateSaver
 import ee.nano.util.AppLanguage
@@ -48,7 +48,7 @@ fun AnalysisRoute(
     dataViewModel: AnalysisDataViewModel,
     correlationViewModel: CorrelationViewModel,
     timelineViewModel: EffectivenessTimelineViewModel,
-    syncViewModel: SyncViewModel,
+    selection: SharedSelectionActions,
     onLanguageChanged: (AppLanguage) -> Unit,
     onOpenDiary: () -> Unit
 ) {
@@ -78,13 +78,12 @@ fun AnalysisRoute(
             }
             AnalysisEvent.OpenDiary -> onOpenDiary()
             is AnalysisEvent.LanguageChanged -> onLanguageChanged(event.language)
-            else -> sendToViewModels(event, dataViewModel, correlationViewModel, timelineViewModel, syncViewModel)
+            else -> sendToViewModels(event, dataViewModel, correlationViewModel, timelineViewModel, selection)
         }
     }
 
     AnalysisExportHost(
         viewModel = dataViewModel,
-        syncViewModel = syncViewModel,
         state = state,
         sheetOpen = exportSheetOpen,
         selectedKeys = exportPersonKeys,
@@ -98,18 +97,18 @@ private fun sendToViewModels(
     data: AnalysisDataViewModel,
     correlation: CorrelationViewModel,
     timeline: EffectivenessTimelineViewModel,
-    sync: SyncViewModel
+    selection: SharedSelectionActions
 ) {
     when (event) {
         is AnalysisEvent.HeaderExpanded -> data.setHeaderExpanded(event.expanded)
-        is AnalysisEvent.PersonSelected -> sync.selectExclusivePerson(event.uid)
-        is AnalysisEvent.PresetSelected -> sync.setDateRangePreset(event.preset)
-        is AnalysisEvent.SharedRangeChanged -> sync.setSharedDateRange(event.start, event.end, event.useCustom)
-        is AnalysisEvent.StationSelected -> sync.setSelectedStation(event.station)
+        is AnalysisEvent.PersonSelected -> selection.selectPerson(event.uid)
+        is AnalysisEvent.PresetSelected -> selection.selectPreset(event.preset)
+        is AnalysisEvent.SharedRangeChanged -> selection.setRange(event.start, event.end, event.useCustom)
+        is AnalysisEvent.StationSelected -> selection.selectStation(event.station)
         is AnalysisEvent.ViewModeSelected -> data.setViewMode(event.mode)
         AnalysisEvent.ShowSymptomsToggled -> data.toggleShowSymptoms()
-        is AnalysisEvent.MonitoredSymptomToggled -> sync.toggleMonitoredSymptom(event.symptomId)
-        AnalysisEvent.MonitoredSymptomsCleared -> sync.clearMonitoredSymptoms()
+        is AnalysisEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
+        AnalysisEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
         AnalysisEvent.ShowMedicationsToggled -> data.toggleShowMedications()
         is AnalysisEvent.IndicatorToggled -> data.toggleIndicator(event.id)
         AnalysisEvent.AllIndicatorsSelected -> data.selectAllIndicators()

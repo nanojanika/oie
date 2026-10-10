@@ -56,7 +56,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = viewModel.oieState.value
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
 
@@ -79,7 +79,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
         
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
         
         assertEquals(yesterday, state.lastMeasuredDate)
     }
@@ -98,7 +98,7 @@ class OieViewModelTest {
             viewModel.fetchOieData()
             advanceUntilIdle()
 
-            assertEquals(OieUiState.Error(kind), viewModel.uiState.value)
+            assertEquals(OieUiState.Error(kind), viewModel.oieState.value)
         }
         assertEquals("error.offline", errorStateMessageKey(RemoteErrorKind.OFFLINE))
         assertEquals("error.server", errorStateMessageKey(RemoteErrorKind.SERVER))
@@ -118,7 +118,7 @@ class OieViewModelTest {
             viewModel.fetchOieData()
             advanceUntilIdle()
 
-            assertEquals(OieUiState.Error(RemoteErrorKind.SERVER), viewModel.uiState.value)
+            assertEquals(OieUiState.Error(RemoteErrorKind.SERVER), viewModel.oieState.value)
             assertTrue(lines.any { it.priority == Log.WARN && it.error === failure })
         }
     }
@@ -139,7 +139,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
         
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
         
         assertEquals(yesterday, state.lastMeasuredDate)
     }
@@ -162,7 +162,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
 
         assertEquals(today, state.lastMeasuredDate)
         assertEquals(3, state.measurements.groupBy { it.measured.take(10) }.size)
@@ -185,7 +185,7 @@ class OieViewModelTest {
         viewModel.selectPreset(ee.nano.domain.enum.DateRangePreset.DAYS_7)
         advanceUntilIdle()
         
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
         
         assertEquals(7, state.measurements.size)
         assertEquals(lastMeasured, state.measurements.maxOf { it.measured.take(10) })
@@ -322,7 +322,7 @@ class OieViewModelTest {
         olderGate.complete(Unit)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
         assertEquals("2026-08-10", state.lastMeasuredDate)
     }
 
@@ -341,7 +341,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = viewModel.oieState.value
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
 
@@ -376,7 +376,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value as OieUiState.Success
+        val state = viewModel.oieState.value as OieUiState.Success
         val birch = state.stats[44]
         assertTrue("indicator 44 stats missing - the assertion would be vacuous", birch != null)
         assertEquals(10f, birch!!.maxValue, 0.001f)
@@ -394,7 +394,7 @@ class OieViewModelTest {
         viewModel.fetchOieData()
         advanceUntilIdle()
 
-        val birch = (viewModel.uiState.value as OieUiState.Success).stats[44]
+        val birch = (viewModel.oieState.value as OieUiState.Success).stats[44]
         assertTrue("indicator 44 stats missing - the assertion would be vacuous", birch != null)
         assertEquals(OieTrend.STABLE, birch!!.trend)
     }

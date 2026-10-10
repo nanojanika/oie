@@ -9,11 +9,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
+import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.OiePreviewTheme
 
 internal val sampleOieMeasurement = OieMeasurement(
@@ -58,6 +61,28 @@ private fun SeverityBadgePreview() {
     OiePreviewTheme {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OieSeverity.entries.forEach { SeverityBadge(it) }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun OieScreenPreview() {
+    OiePreviewTheme {
+        ProvideAppWindow {
+            OieScreen(
+                state = OieScreenState(
+                    oie = OieUiState.Success(
+                        measurements       = listOf(sampleOieMeasurement),
+                        stats              = mapOf(OieIndicator.BIRCH.id to sampleOieStats),
+                        sortedIndicatorIds = listOf(OieIndicator.BIRCH.id),
+                        station            = OieStation.TALLINN,
+                        lastMeasuredDate   = "2026-05-04"
+                    ),
+                    profile = UserProfile(nickname = "Mari")
+                ),
+                onEvent = {}
+            )
         }
     }
 }

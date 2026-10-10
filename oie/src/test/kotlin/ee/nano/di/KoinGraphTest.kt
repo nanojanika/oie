@@ -34,6 +34,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -277,6 +278,7 @@ class KoinGraphTest {
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,
             LoadForecastMarkOverlaysUseCase::class,
+            LoadMeasuredOieUseCase::class,
             MarkMedicationTakenUseCase::class,
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,

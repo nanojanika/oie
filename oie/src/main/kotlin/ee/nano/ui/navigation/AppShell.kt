@@ -30,8 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
@@ -40,6 +42,7 @@ import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.AnalysisRoute
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.common.LocalUndoController
+import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberAppUndoController
 import ee.nano.ui.common.ProvideAppWindow
@@ -48,7 +51,7 @@ import ee.nano.ui.diary.CalendarRoute
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.ForecastRoute
 import ee.nano.ui.forecast.OieForecastViewModel
-import ee.nano.ui.oie.OieSectionContent
+import ee.nano.ui.oie.OieRoute
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsRoute
 import ee.nano.ui.settings.SettingsViewModel
@@ -64,7 +67,6 @@ fun AppShell(
     launchNavigation: LaunchNavigation? = null,
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
-    val oieVm:       OieViewModel         = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
     val appViewModel:   AppViewModel            = koinViewModel()
 
@@ -99,6 +101,18 @@ fun AppShell(
         if (target.selectsPerson) syncVm.selectExclusivePerson(target.personUid)
     }
 
+    val selection = remember(syncVm) {
+        object : SharedSelectionActions {
+            override fun selectPerson(uid: String?) = syncVm.selectExclusivePerson(uid)
+            override fun selectPreset(preset: DateRangePreset) = syncVm.setDateRangePreset(preset)
+            override fun setRange(start: String, end: String, useCustom: Boolean) = syncVm.setSharedDateRange(start, end, useCustom)
+            override fun selectStation(station: OieStation) = syncVm.setSelectedStation(station)
+            override fun toggleShowSymptoms() = syncVm.toggleShowSymptoms()
+            override fun toggleMonitoredSymptom(symptomId: Long) = syncVm.toggleMonitoredSymptom(symptomId)
+            override fun clearMonitoredSymptoms() = syncVm.clearMonitoredSymptoms()
+        }
+    }
+
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
 
@@ -131,8 +145,7 @@ fun AppShell(
                     activeSection       = activeSection,
                     diarySubTab         = diarySubTab,
                     onDiarySubTabChanged = { diarySubTabName = it.name },
-                    oieVm            = oieVm,
-                    syncVm              = syncVm,
+                    selection           = selection,
                     onEditProfile       = { showEditProfile = true },
                     onLanguageChanged   = appViewModel::setLanguage,
                     themeMode           = themeMode,
@@ -204,8 +217,7 @@ private fun SectionContent(
     activeSection:       NavSection,
     diarySubTab:         DiarySubTab,
     onDiarySubTabChanged: (DiarySubTab) -> Unit,
-    oieVm:            OieViewModel,
-    syncVm:              SyncViewModel,
+    selection:           SharedSelectionActions,
     onEditProfile:       () -> Unit,
     onLanguageChanged:   (AppLanguage) -> Unit,
     themeMode:           ThemeMode,
@@ -214,15 +226,19 @@ private fun SectionContent(
     onOpenDiary:         () -> Unit
 ) {
     when (activeSection) {
-        NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
+        NavSection.OIE          -> OieRoute(
+            viewModel = koinViewModel<OieViewModel>(),
+            selection = selection,
+            onLanguageChanged = onLanguageChanged
+        )
         NavSection.OIE_FORECAST -> ForecastRoute(
             viewModel = koinViewModel<OieForecastViewModel>(),
-            syncViewModel = syncVm,
+            selection = selection,
             onLanguageChanged = onLanguageChanged
         )
         NavSection.DIARY           -> CalendarRoute(
             viewModel     = koinViewModel<CalendarViewModel>(),
-            syncViewModel = syncVm,
+            selection     = selection,
             activeSubTab  = diarySubTab,
             onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged
@@ -231,7 +247,7 @@ private fun SectionContent(
             dataViewModel = koinViewModel<AnalysisDataViewModel>(),
             correlationViewModel = koinViewModel<CorrelationViewModel>(),
             timelineViewModel = koinViewModel<EffectivenessTimelineViewModel>(),
-            syncViewModel = syncVm,
+            selection = selection,
             onLanguageChanged = onLanguageChanged,
             onOpenDiary = onOpenDiary
         )

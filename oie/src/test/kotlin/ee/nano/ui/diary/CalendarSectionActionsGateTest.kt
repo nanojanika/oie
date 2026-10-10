@@ -10,7 +10,8 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
-import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.NoSharedSelection
+import ee.nano.ui.common.SharedSelectionActions
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -23,7 +24,7 @@ import org.junit.Test
 class CalendarSectionActionsGateTest {
 
     private val viewModel = mockk<CalendarViewModel>(relaxed = true)
-    private val syncViewModel = mockk<SyncViewModel>(relaxed = true)
+    private val selected = mutableListOf<String?>()
     private val opened = mutableListOf<String>()
 
     private val closedChild = LinkedChild(uid = CHILD, nickname = "Jaan", avatar = "🦊", colorIndex = 0, isInactive = true)
@@ -36,7 +37,6 @@ class CalendarSectionActionsGateTest {
         invokeEveryWrite(actions)
 
         verify { viewModel wasNot io.mockk.Called }
-        verify { syncViewModel wasNot io.mockk.Called }
         assertTrue("nothing that edits opened: $opened", opened.all { it in setOf("picker=false", "editing=null", "date=null") })
     }
 
@@ -47,7 +47,6 @@ class CalendarSectionActionsGateTest {
         invokeEveryWrite(actions)
 
         verify { viewModel wasNot io.mockk.Called }
-        verify { syncViewModel wasNot io.mockk.Called }
     }
 
     @Test
@@ -63,21 +62,31 @@ class CalendarSectionActionsGateTest {
     }
 
     @Test
-    fun `a remote-own mark edit reports whether the upload went out`() {
+    fun `a remote-own mark edit reports the view model's answer`() {
         val mark = SymptomMark(id = 1L, date = DATE)
         val actions = actionsFor(listOf(openChild), loaded = true)
-        val uid = MutableStateFlow<String?>(null)
-        every { syncViewModel.currentUid } returns uid
-        every { syncViewModel.onSymptomMarkToggled("", mark, null) } returns true
 
-        assertFalse("signed out", actions.onUpdateRemoteOwnMark(mark))
-        verify(exactly = 0) { syncViewModel.onSymptomMarkToggled(any(), any(), any()) }
-
-        uid.value = "me"
+        every { viewModel.updateOwnRemoteMark(mark) } returns false
+        assertFalse("signed out or dropped", actions.onUpdateRemoteOwnMark(mark))
+        every { viewModel.updateOwnRemoteMark(mark) } returns true
         assertTrue(actions.onUpdateRemoteOwnMark(mark))
+    }
 
-        every { syncViewModel.onSymptomMarkToggled("", mark, null) } returns false
-        assertFalse("the gate dropped it", actions.onUpdateRemoteOwnMark(mark))
+    @Test
+    fun `an active child's day marks and taken logs go through the view model`() {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        every { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any(), any()) } returns true
+        every { viewModel.currentUid() } returns "me"
+
+        actions.onSymptomDayTap(DATE)
+        assertTrue(actions.onSymptomDayLongPress(DATE, "note", 1, null))
+        actions.onUnmarkMedicationTakenOnDate(9L, 7L, DATE)
+        actions.onPersonTargetChanged(null)
+
+        verify { viewModel.toggleChildSymptomMark(CHILD, DATE) }
+        verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, SelectedAppContext().station.id, any()) }
+        verify { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
+        assertEquals(listOf<String?>(null), selected)
     }
 
     @Test
@@ -149,7 +158,9 @@ class CalendarSectionActionsGateTest {
         )
         return buildCalendarSectionActions(
             viewModel = viewModel,
-            syncViewModel = syncViewModel,
+            selection = object : SharedSelectionActions by NoSharedSelection {
+                override fun selectPerson(uid: String?) { selected += uid }
+            },
             state = state(reason, children),
             onLanguageChanged = {},
             onSubTabChanged = {},

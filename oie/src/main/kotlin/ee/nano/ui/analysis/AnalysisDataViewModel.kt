@@ -40,6 +40,9 @@ import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.sync.SyncReadinessSource
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.ui.common.targetUid
 import ee.nano.util.IClock
@@ -138,6 +141,8 @@ class AnalysisDataViewModel(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     linkedParentsData: LinkedParentsData,
+    syncAuth: SyncAuthState,
+    listenerSettlement: ListenerSettlement,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -421,10 +426,12 @@ class AnalysisDataViewModel(
 
     private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
 
+    private val readiness = SyncReadinessSource(syncAuth, linkedParentsData, linkedChildrenData, dependentsData, listenerSettlement)
+
     private val stateSources: List<StateFlow<*>> = listOf(
         _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
         linkedChildrenData.linkedChildren, dependentsData.dependents, catalog
-    )
+    ) + readiness.sources
 
     private fun stateNow() = AnalysisScreenState(
         data = _dataState.value,
@@ -433,7 +440,8 @@ class AnalysisDataViewModel(
         profile = profileStore.profileFlow.value,
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,
-        allSymptoms = catalog.value
+        allSymptoms = catalog.value,
+        exportReadiness = readiness.now()
     )
 
     private val _uiState = MutableStateFlow(stateNow())

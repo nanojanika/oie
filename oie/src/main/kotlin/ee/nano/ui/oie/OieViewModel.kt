@@ -2,7 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SymptomMark
-import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.customRangeOrNull
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationLayer
@@ -23,11 +23,15 @@ import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.AppLog
 import androidx.lifecycle.SavedStateHandle
@@ -35,17 +39,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 private const val TAG = "OieViewModel"
-
-private const val LAGGING_STATION_BUFFER_DAYS = 14
 
 private const val TREND_UP_FACTOR = 1.15
 
@@ -65,7 +75,7 @@ sealed class OieUiState {
 }
 
 class OieViewModel(
-    private val repository:         IOieRepository,
+    private val loadMeasured:       LoadMeasuredOieUseCase,
     private val diaryEntries:       IDiaryEntryRepository,
     private val symptomCatalog:     ISymptomCatalogRepository,
     private val dayMarks:           IDayMarkRepository,
@@ -73,17 +83,30 @@ class OieViewModel(
     private val profileStore:       IUserProfileRepository,
     private val contextRepo:        ISelectedContextRepository,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
+    ownRemoteData:                  OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData:     DependentsData,
+    linkedParentsData:              LinkedParentsData,
     private val savedState:         SavedStateHandle
 ) : ViewModel() {
 
     internal companion object {
         const val KEY_ACTIVE_TAB = "oie.activeTab"
+
+        const val KEY_HEADER = "oie.headerExpanded"
     }
 
-    private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
-    val uiState: StateFlow<OieUiState> = _uiState.asStateFlow()
+    private val _oieState = MutableStateFlow<OieUiState>(OieUiState.Loading)
+
+    val oieState: StateFlow<OieUiState> = _oieState.asStateFlow()
 
     private var fetchJob: Job? = null
+
+    private var symptomJob: Job? = null
+    private var medicationJob: Job? = null
+
+    private val _activeRangeStart = MutableStateFlow(DateUtils.today())
+    private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
 
     private val initialPeriod = contextRepo.selectedContext.value.customRangeOrNull()
 
@@ -92,6 +115,12 @@ class OieViewModel(
 
     private val _activeTab = MutableStateFlow(ActiveTab.fromSavedName(savedState.get<Any?>(KEY_ACTIVE_TAB) as? String))
     val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
+
+    val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_HEADER, false)
+
+    fun setHeaderExpanded(expanded: Boolean) {
+        savedState[KEY_HEADER] = expanded
+    }
 
     private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
     val selectedStation: StateFlow<OieStation> = _selectedStation.asStateFlow()
@@ -105,29 +134,35 @@ class OieViewModel(
     private val _useCustomRange = MutableStateFlow(initialPeriod != null)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
 
+    private val feed = OieSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+
     private val _externalSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
 
-    fun setExternalSymptomData(marks: List<SymptomMark>) {
-        _externalSymptomMarks.value = marks
-        if (showSymptoms.value) loadSymptomMarks()
-    }
+    private var shownTargetUid: String? = null
 
-    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
-        _externalMedicationEntries.value = entries
-        _externalMedicationRecords.value = records
-        if (_showMedications.value) loadMedicationPeriods()
-    }
+    private var appliedFeed: OieSyncedSnapshot? = null
 
-    private var _activeTargetUid: String? = null
-
-    fun setActiveTargetUid(uid: String?) {
-        if (_activeTargetUid == uid) return
-        _activeTargetUid = uid
-        loadAllMedicationRecords()
-        if (showSymptoms.value)    loadSymptomMarks()
-        if (_showMedications.value) loadMedicationPeriods()
+    private fun applyFeed(load: Boolean = true) {
+        val snapshot = feed.snapshot()
+        if (snapshot == appliedFeed) return
+        val before = appliedFeed
+        appliedFeed = snapshot
+        val personChanged = before?.targetUid != snapshot.targetUid || before == null
+        if (personChanged && before != null) {
+            _symptomMarkedDates.value = emptySet()
+            _symptomsByDate.value = emptyMap()
+            _medicationPeriods.value = emptyList()
+        }
+        shownTargetUid = snapshot.targetUid
+        _externalSymptomMarks.value = snapshot.marks
+        _externalMedicationEntries.value = snapshot.medicationEntries
+        _externalMedicationRecords.value = snapshot.medicationRecords
+        if (!load) return
+        if (showSymptoms.value && (personChanged || before?.marks != snapshot.marks)) loadSymptomMarks()
+        val medicationsChanged = before?.medicationEntries != snapshot.medicationEntries || before?.medicationRecords != snapshot.medicationRecords
+        if (_showMedications.value && (personChanged || medicationsChanged)) loadMedicationPeriods()
     }
 
     val showSymptoms: StateFlow<Boolean> = profileStore.showSymptomsFlow
@@ -144,10 +179,7 @@ class OieViewModel(
     private val _medicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
     val medicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _medicationPeriods.asStateFlow()
 
-    private val _allMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
-    val allMedicationRecords: StateFlow<List<MedicationRecord>> = _allMedicationRecords.asStateFlow()
-
-    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(contextRepo.selectedContext.value.monitoredSymptomIds)
     val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
     fun setMonitoredSymptomIds(ids: Set<Long>) {
@@ -156,25 +188,19 @@ class OieViewModel(
         if (showSymptoms.value) loadSymptomMarks()
     }
 
-    private val _allSymptoms = MutableStateFlow<List<SymptomRecord>>(emptyList())
-    val allSymptoms: StateFlow<List<SymptomRecord>> = _allSymptoms.asStateFlow()
-
-    private fun loadAllSymptoms() {
-        viewModelScope.launch {
-            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-        }
-    }
+    val allSymptoms: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        fetchOieData()
-        loadAllMedicationRecords()
-        loadAllSymptoms()
+        applyFeed(load = false)
+        fetch(refresh = false)
 
         viewModelScope.launch {
             showSymptoms.collect { enabled ->
                 if (enabled) {
                     loadSymptomMarks()
                 } else {
+                    symptomJob?.cancel()
                     _symptomMarkedDates.value = emptySet()
                     _symptomsByDate.value = emptyMap()
                 }
@@ -182,24 +208,13 @@ class OieViewModel(
         }
     }
 
-    private fun loadAllMedicationRecords() {
-        viewModelScope.launch {
-            try {
-                _allMedicationRecords.value = medications.getAllMedicationsOnce(_activeTargetUid)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-        }
-    }
-
     fun selectPreset(preset: DateRangePreset) {
-        if (!_useCustomRange.value && _selectedPreset.value == preset && _uiState.value !is OieUiState.Loading) return
+        if (!_useCustomRange.value && _selectedPreset.value == preset && _oieState.value !is OieUiState.Loading) return
         _useCustomRange.value = false
         _customStartDate.value = null
         _customEndDate.value = null
         _selectedPreset.value = preset
-        fetchOieData()
+        fetch(refresh = false)
     }
 
     fun setCustomDateRange(start: String, end: String) {
@@ -208,14 +223,14 @@ class OieViewModel(
         _customStartDate.value = range.startIso
         _customEndDate.value   = range.endIso
         _useCustomRange.value  = true
-        fetchOieData()
+        fetch(refresh = false)
     }
 
     fun setStation(station: OieStation) {
-        if (_selectedStation.value == station && _uiState.value !is OieUiState.Loading) return
+        if (_selectedStation.value == station && _oieState.value !is OieUiState.Loading) return
         _selectedStation.value = station
         profileStore.setSelectedStation(station.id)
-        fetchOieData()
+        fetch(refresh = false)
     }
 
     fun setTab(tab: ActiveTab) {
@@ -232,39 +247,30 @@ class OieViewModel(
         if (newValue) {
             loadMedicationPeriods()
         } else {
+            medicationJob?.cancel()
             _medicationPeriods.value = emptyList()
         }
     }
 
-    private val _activeRangeStart = MutableStateFlow(DateUtils.today())
-    private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
+    fun fetchOieData(): Unit = fetch(refresh = true)
 
-    fun fetchOieData() {
+    private fun fetch(refresh: Boolean) {
         fetchJob?.cancel()
         fetchJob = viewModelScope.launch {
-            _uiState.value = OieUiState.Loading
+            _oieState.value = OieUiState.Loading
             try {
-                val isPreset = !(_useCustomRange.value &&
-                               _customStartDate.value != null &&
-                               _customEndDate.value != null)
-
-                val rangeStr = if (!isPreset) {
-                    "${DateUtils.isoToApiFormat(_customStartDate.value!!)}," +
-                    DateUtils.isoToApiFormat(_customEndDate.value!!)
-                } else {
-                    _selectedPreset.value.toRange(extraDays = LAGGING_STATION_BUFFER_DAYS)
-                }
+                val custom = if (_useCustomRange.value) {
+                    _customStartDate.value?.let { start -> _customEndDate.value?.let { end -> start to end } }
+                } else null
                 val station = _selectedStation.value
-                val rawData = repository.getOieData(rangeStr, station).filterNot { it.isForecast }
+                val rawData = loadMeasured(LoadMeasuredOieUseCase.rangeOf(_selectedPreset.value, custom), station, refresh)
 
                 val today = DateUtils.today()
 
                 val lastMeasuredIso = rawData.lastMeasuredDay(today)
 
                 val (effectiveStart, effectiveEnd) = when {
-                    !isPreset -> {
-                        _customStartDate.value!! to _customEndDate.value!!
-                    }
+                    custom != null -> custom
                     lastMeasuredIso != null -> {
                         val end = lastMeasuredIso
                         val start = DateUtils.addDays(end, -(_selectedPreset.value.days - 1))
@@ -282,45 +288,46 @@ class OieViewModel(
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats)
-                _uiState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
-                
+                _oieState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
+
                 if (showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "fetchOieData failed", e)
-                _uiState.value = OieUiState.Error(e.remoteErrorKind())
+                _oieState.value = OieUiState.Error(e.remoteErrorKind())
             }
         }
     }
 
     private fun loadSymptomMarks() {
-        viewModelScope.launch {
+        applyFeed(load = false)
+        symptomJob?.cancel()
+        symptomJob = viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
                 val symptomIds = _monitoredSymptomIds.value
-                
+                val targetUid = shownTargetUid
+
                 val monitorsAllSymptoms = symptomIds.isEmpty()
                 val showQuickMarks = monitorsAllSymptoms || MARKED_DAY_SYMPTOM_ID in symptomIds
                 val localMarkedDates = if (showQuickMarks) {
-                    dayMarks.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
+                    dayMarks.getMarkedDatesInRange(startIso, endIso, targetUid).toSet()
                 } else emptySet()
-                
+
                 val externalMarkedDates = if (showQuickMarks) {
                     _externalSymptomMarks.value
                         .filter { it.date in startIso..endIso }
                         .map { it.date }
                         .toSet()
                 } else emptySet()
-                
-                _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
 
                 val symptomRecords = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-                val diarySymptoms = diaryEntries.getDiarySymptomsInRange(startIso, endIso, _activeTargetUid)
-                val entries = diaryEntries.getEntriesInRange(startIso, endIso, _activeTargetUid)
+                val diarySymptoms = diaryEntries.getDiarySymptomsInRange(startIso, endIso, targetUid)
+                val entries = diaryEntries.getEntriesInRange(startIso, endIso, targetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }
-                
+
                 val specificIds = symptomIds.filter { it > 0 }
                 val filteredDiarySymptoms = when {
                     monitorsAllSymptoms -> diarySymptoms
@@ -336,7 +343,9 @@ class OieViewModel(
                     }
                     .groupBy({ it.first }, { it.second })
                     .mapValues { it.value.distinct() }
-                
+
+                ensureActive()
+                _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
                 _symptomsByDate.value = symptomsMap
 
             } catch (e: CancellationException) {
@@ -349,11 +358,14 @@ class OieViewModel(
     }
 
     private fun loadMedicationPeriods() {
-        viewModelScope.launch {
+        applyFeed(load = false)
+        medicationJob?.cancel()
+        medicationJob = viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val localEntries = medications.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
-                val localRecords = medications.getAllMedicationsOnce(_activeTargetUid)
+                val targetUid = shownTargetUid
+                val localEntries = medications.getMedicationEntriesInRange(startIso, endIso, targetUid)
+                val localRecords = medications.getAllMedicationsOnce(targetUid)
 
                 val externalEntries = _externalMedicationEntries.value.filter { entry ->
                     entry.startDate <= endIso && (entry.endDate == null || entry.endDate >= startIso)
@@ -365,7 +377,7 @@ class OieViewModel(
                 val allEntries = merged.entries
                 val allRecords = merged.records.associateBy { it.id }
 
-                _medicationPeriods.value = allEntries.mapNotNull { entry ->
+                val periods = allEntries.mapNotNull { entry ->
                     val record = allRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
                         medicationName       = record.name,
@@ -379,6 +391,8 @@ class OieViewModel(
                         reminderWeekdays     = entry.reminderWeekdays
                     )
                 }
+                ensureActive()
+                _medicationPeriods.value = periods
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -390,6 +404,7 @@ class OieViewModel(
     private fun effectiveDateRange(): Pair<String, String> {
         return _activeRangeStart.value to _activeRangeEnd.value
     }
+
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {
         return measurements
@@ -439,7 +454,57 @@ class OieViewModel(
     private fun sortIndicators(stats: Map<Int, OieStats>): List<Int> =
         stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
 
+
+    private val stateSources: List<StateFlow<*>> = listOf(
+        _oieState, _activeTab, headerExpanded, _selectedPreset, _selectedStation, _useCustomRange, _customStartDate,
+        _customEndDate, showSymptoms, _symptomMarkedDates, _symptomsByDate, _showMedications, _medicationPeriods,
+        contextRepo.selectedContext, profileStore.profileFlow, linkedChildrenData.linkedChildren, dependentsData.dependents,
+        allSymptoms
+    )
+
+    private fun stateNow() = OieScreenState(
+        oie = _oieState.value,
+        activeTab = _activeTab.value,
+        headerExpanded = headerExpanded.value,
+        selectedPreset = _selectedPreset.value,
+        selectedStation = _selectedStation.value,
+        useCustomRange = _useCustomRange.value,
+        customStartDate = _customStartDate.value,
+        customEndDate = _customEndDate.value,
+        showSymptoms = showSymptoms.value,
+        symptomMarkedDates = _symptomMarkedDates.value,
+        symptomsByDate = _symptomsByDate.value,
+        showMedications = _showMedications.value,
+        medicationPeriods = _medicationPeriods.value,
+        selectedContext = contextRepo.selectedContext.value,
+        profile = profileStore.profileFlow.value,
+        linkedChildren = linkedChildrenData.linkedChildren.value,
+        dependents = dependentsData.dependents.value,
+        allSymptoms = allSymptoms.value
+    )
+
+    private val _uiState = MutableStateFlow(stateNow())
+
+    val uiState: StateFlow<OieScreenState> = _uiState.asStateFlow()
+
+    fun refreshUiState(): StateFlow<OieScreenState> {
+        applyFeed()
+        _uiState.value = stateNow()
+        return uiState
+    }
+
     init {
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command != SharingCommand.START) return@collectLatest
+                    combine(stateSources + feed.sources) { }.collect {
+                        applyFeed()
+                        _uiState.value = stateNow()
+                    }
+                }
+        }
         val initialStation = _selectedStation.value
         viewModelScope.launch {
             var first = true
@@ -468,15 +533,9 @@ class OieViewModel(
             contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { setMonitoredSymptomIds(it) }
         }
         viewModelScope.launch {
-            _uiState.collect { state ->
+            _oieState.collect { state ->
                 if (state is OieUiState.Success) updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)
             }
         }
     }
-}
-
-private fun SelectedAppContext.customRangeOrNull(): Pair<String, String>? {
-    val start = dateRange.startIso
-    val end = dateRange.endIso
-    return if (useCustomRange && !start.isNullOrBlank() && !end.isNullOrBlank()) start to end else null
 }

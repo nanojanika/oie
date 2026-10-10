@@ -455,14 +455,18 @@ class StationInvarianceTest {
         val profileStore = mockk<IUserProfileRepository>(relaxed = true)
         every { profileStore.getSelectedStation() } returns selected
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+        every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
 
-        val viewModel = oieViewModel(repository = FixedOieRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore)
+        val sync = ee.nano.testsupport.FakeSyncRoles().apply {
+            hasLinkedParents.value = true
+            remoteOwnSymptomMarks.value = externalMarks
+        }
+        val viewModel = oieViewModel(repository = FixedOieRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore, sync = sync)
         if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
-        viewModel.setExternalSymptomData(externalMarks)
         viewModel.fetchOieData()
         dispatcher.scheduler.advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = viewModel.oieState.value
         assertTrue("pollen state never became Success: $state", state is OieUiState.Success)
         return (state as OieUiState.Success).stats to
             OieOverlay(viewModel.symptomMarkedDates.value, viewModel.symptomsByDate.value)

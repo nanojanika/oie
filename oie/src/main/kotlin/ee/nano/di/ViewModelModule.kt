@@ -5,6 +5,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -25,7 +26,14 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel { OieViewModel(get(), get(), get(), get(), get(), get(), get(), get(), savedState = get()) }
+    viewModel {
+        OieViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(),
+            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(), savedState = get()
+        )
+    }
+
+    single { LoadMeasuredOieUseCase(get()) }
 
     viewModel {
         OieForecastViewModel(
@@ -57,7 +65,8 @@ val viewModelModule = module {
     viewModel {
         AnalysisDataViewModel(
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
-            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(), savedState = get()
+            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
+            syncAuth = get(), listenerSettlement = get(), savedState = get()
         )
     }
 
@@ -76,7 +85,13 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
 
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel {
+        SyncViewModel(
+            get(), get(), get(), get(),
+            syncAuth = get(), ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
+            listenerSettlement = get(), diaryWrites = get(), writes = get(), updateMeasuredDate = get(), loadMeasured = get(), savedState = get()
+        )
+    }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 
