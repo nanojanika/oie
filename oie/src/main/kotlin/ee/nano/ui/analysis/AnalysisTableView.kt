@@ -36,6 +36,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
+import java.util.Locale
 
 @Composable
 fun AnalysisDataTable(
@@ -55,8 +56,7 @@ fun AnalysisDataTable(
 
     val byDate = mutableMapOf<String, MutableMap<Int, Float>>()
     uiState.measurements.forEach { m ->
-        val date = m.measured.take(10)
-        byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
+        byDate.getOrPut(m.date) { mutableMapOf() }[m.indicator] = m.concentration ?: 0f
     }
     val sortedDates = DateUtils.generateDateSequence(uiState.startDate, uiState.endDate).toList()
 
@@ -206,7 +206,7 @@ fun AnalysisDataTable(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) { sortedDates.forEachIndexed { rowIdx, date ->
-            val measurementsForDate = uiState.measurements.filter { it.measured.take(10) == date }
+            val measurementsForDate = uiState.measurements.filter { it.date == date }
             val isForecastRow = measurementsForDate.any { it.isForecast }
             
             val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
@@ -250,11 +250,11 @@ fun AnalysisDataTable(
                     selectedIndicators.forEach { ind ->
                         val v           = byDate[date]?.get(ind.id)
                         val oieLevel = v?.let { 
-                            if (isForecastRow) OieSeverity.fromForecast(it.toString(), ind)
-                            else OieSeverity.fromMeasured(it.toString(), ind)
+                            if (isForecastRow) OieSeverity.fromForecast(it, ind)
+                            else OieSeverity.fromMeasured(it, ind)
                         }
                         StickyCell(
-                            text     = if (v != null && v > 0f) "%.0f".format(v) else "–",
+                            text     = if (v != null && v > 0f) String.format(Locale.ROOT, "%.0f", v) else "–",
                             width    = dataCellWidth,
                             color    = oieLevel?.color?.copy(alpha = 0.85f),
                             fontSize = cellFontSize,
@@ -264,7 +264,7 @@ fun AnalysisDataTable(
                     if (uiState.showSumSeries) {
                         val sum = sumByDate[date] ?: 0f
                         StickyCell(
-                            text     = if (sum > 0f) "%.0f".format(sum) else "–",
+                            text     = if (sum > 0f) String.format(Locale.ROOT, "%.0f", sum) else "–",
                             width    = dataCellWidth,
                             isBold   = true,
                             fontSize = cellFontSize,

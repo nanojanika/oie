@@ -3,7 +3,7 @@ package ee.nano.domain.analysis
 import ee.nano.domain.enum.OieSeverity
 
 private fun OieValueSummary.severityBand(): OieSeverity =
-    OieSeverity.fromMeasured(averageValue.toString(), indicator)
+    OieSeverity.fromMeasured(averageValue, indicator)
 
 val OieValueOrdering: Comparator<OieValueSummary> =
     compareByDescending<OieValueSummary> { it.totalCount }

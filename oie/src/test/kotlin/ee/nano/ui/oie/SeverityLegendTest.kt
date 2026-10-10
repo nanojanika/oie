@@ -73,15 +73,15 @@ class SeverityLegendTest {
         assertEquals("7–10", severityRange(OieSeverity.MODERATE, OieIndicator.GOOSEFOOT))
         assertEquals(
             OieSeverity.MODERATE,
-            OieSeverity.fromMeasured("7", OieIndicator.GOOSEFOOT)
+            OieSeverity.fromMeasured(7f, OieIndicator.GOOSEFOOT)
         )
         assertEquals(
             OieSeverity.MODERATE,
-            OieSeverity.fromMeasured("10", OieIndicator.GOOSEFOOT)
+            OieSeverity.fromMeasured(10f, OieIndicator.GOOSEFOOT)
         )
         assertEquals(
             OieSeverity.HIGH,
-            OieSeverity.fromMeasured("10.1", OieIndicator.GOOSEFOOT)
+            OieSeverity.fromMeasured(10.1f, OieIndicator.GOOSEFOOT)
         )
     }
 
@@ -92,22 +92,22 @@ class SeverityLegendTest {
             assertEquals(
                 "below $lowMod is Madal for $indicator",
                 OieSeverity.LOW,
-                OieSeverity.fromMeasured((lowMod - 1f).toString(), indicator)
+                OieSeverity.fromMeasured(lowMod - 1f, indicator)
             )
             assertEquals(
                 "$lowMod itself is Mõõdukas for $indicator",
                 OieSeverity.MODERATE,
-                OieSeverity.fromMeasured(lowMod.toString(), indicator)
+                OieSeverity.fromMeasured(lowMod, indicator)
             )
             assertEquals(
                 "$modHigh itself is still Mõõdukas for $indicator",
                 OieSeverity.MODERATE,
-                OieSeverity.fromMeasured(modHigh.toString(), indicator)
+                OieSeverity.fromMeasured(modHigh, indicator)
             )
             assertEquals(
                 "above $modHigh is Kõrge for $indicator",
                 OieSeverity.HIGH,
-                OieSeverity.fromMeasured((modHigh + 1f).toString(), indicator)
+                OieSeverity.fromMeasured(modHigh + 1f, indicator)
             )
         }
     }
@@ -119,9 +119,9 @@ class SeverityLegendTest {
         assertEquals("10–100", severityRange(OieSeverity.MODERATE, generic))
         assertEquals("> 100", severityRange(OieSeverity.HIGH, generic))
         assertNull(severityRange(OieSeverity.NONE, generic))
-        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("9.9", null))
-        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("10", null))
-        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("100", null))
-        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("100.1", null))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast(9.9f, null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast(10f, null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast(100f, null))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast(100.1f, null))
     }
 }

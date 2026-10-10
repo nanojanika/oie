@@ -597,11 +597,11 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             oieList
-                .filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
-                .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
+                .filter { (it.concentration ?: 0f) > 0f }
+                .sortedByDescending { it.concentration ?: 0f }
                 .forEach { m ->
                     val ind = OieIndicator.fromId(m.indicator)
-                    val sev = OieSeverity.fromMeasured(m.value, ind)
+                    val sev = OieSeverity.fromMeasured(m.concentration, ind)
                     Box(
                         modifier = Modifier
                             .background(sev.color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)

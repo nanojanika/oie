@@ -114,7 +114,7 @@ class GetMergedOieDataUseCase(
         today: String
     ): List<OieMeasurement> {
 
-        val validMeasured = rawMeasured.filterNot { it.isPlaceholderValue() && it.measured.take(10) >= today }
+        val validMeasured = rawMeasured.filterNot { it.isPlaceholderValue() && it.date >= today }
 
         val location = OieForecastLocation.fromStation(station)
         val forecastSnapshot = try {
@@ -128,8 +128,8 @@ class GetMergedOieDataUseCase(
 
         val lastMeasured = validMeasured.lastMeasuredDay(today)
 
-        val measuredByDayAndIndicator = validMeasured.distinctBy { it.measured.take(10) to it.indicator }
-            .associateBy { it.measured.take(10) to it.indicator }
+        val measuredByDayAndIndicator = validMeasured.distinctBy { it.date to it.indicator }
+            .associateBy { it.date to it.indicator }
         val forecastSpeciesByDay = forecastSnapshot?.days.orEmpty().distinctBy { it.date }.associate { day ->
             day.date to day.species.mapNotNull { species -> OieIndicator.fromSpeciesKey(species.speciesKey)?.id?.let { it to species } }
                 .distinctBy { it.first }.toMap()

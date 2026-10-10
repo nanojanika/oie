@@ -159,7 +159,7 @@ fun SeasonBanner(
 }
 
 private fun oiePeriodText(dateRange: DateRange?, measurements: List<OieMeasurement>, lang: AppLanguage): String? {
-    val dates = measurements.map { it.measured.take(10) }.filter { it.length == 10 }.sorted()
+    val dates = measurements.map { it.date }.filter { it.length == 10 }.sorted()
     val start = if (dates.isNotEmpty()) dates.first() else dateRange?.startIso ?: return null
     val end = if (dates.isNotEmpty()) dates.last() else dateRange?.endIso ?: return null
     

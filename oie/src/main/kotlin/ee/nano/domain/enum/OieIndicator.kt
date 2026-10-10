@@ -33,7 +33,7 @@ enum class OieIndicator(
     ALDER(
         51, "Lepp", "Alder", "🍂",
         "Lepp on heitlehiste lehtpuude perekond, mis esinemine Eestis on tavaline. Lepp õitseb märts-aprill, kuid mõnel aastal võib lepa õietolmu olla õhus juba veebruaris. Lepp on tugev allergeen.",
-        "Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder oie can be in the air as early as February. Alder is a strong allergen."
+        "Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder pollen can be in the air as early as February. Alder is a strong allergen."
     ),
     MUGWORT(
         57, "Puju", "Mugwort", "🌱",
@@ -43,7 +43,7 @@ enum class OieIndicator(
     HAZEL(
         59, "Sarapuu", "Hazel", "🌰",
         "Sarapuu on rohkesti harunev heitlehine kõrge põõsas, mis on kogu Eestis tavaline. Õitseb märtsis-aprillis enne lehistumist. Ristuv allergia võib tekkida teiste varajaste õitsejatega (kask, lepp). Inimesed, kes on väga tundlikud kase õietolmu suhtes, on sageli allergilised ka sarapuu õietolmule.",
-        "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch oie are often allergic to hazel oie as well."
+        "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch pollen are often allergic to hazel pollen as well."
     ),
     GOOSEFOOT(
         62, "Malts", "Goosefoot", "🌿",
@@ -54,12 +54,12 @@ enum class OieIndicator(
     fun displayName(lang: AppLanguage): String = if (lang == AppLanguage.EN) displayNameEn else displayNameEt
     fun description(lang: AppLanguage): String = if (lang == AppLanguage.EN) descriptionEn else descriptionEt
 
-    fun getThresholds(): Pair<Float, Float> = when (this) {
-        JUNIPER, HAZEL -> 10f to 80f
-        BIRCH, ALDER -> 10f to 100f
-        GRASS, MUGWORT -> 10f to 30f
-        GOOSEFOOT -> 7f to 10f
-        ALTERNARIA -> 20f to 100f
+    fun getThresholds(): Thresholds = when (this) {
+        JUNIPER, HAZEL -> Thresholds(low = 10f, high = 80f)
+        BIRCH, ALDER -> Thresholds(low = 10f, high = 100f)
+        GRASS, MUGWORT -> Thresholds(low = 10f, high = 30f)
+        GOOSEFOOT -> Thresholds(low = 7f, high = 10f)
+        ALTERNARIA -> Thresholds(low = 20f, high = 100f)
     }
 
     companion object {

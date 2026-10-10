@@ -227,9 +227,10 @@ fun AnalysisLineChart(
                         }
 
                         val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()
-                        val (t1, t2) = singleIndicator?.getThresholds() ?: (null to null)
+                        val thresholds = singleIndicator?.getThresholds()
 
-                        if (t1 != null && t2 != null) {
+                        if (thresholds != null) {
+                            val (t1, t2) = thresholds
                             val severityBands = listOf(
                                 Triple(0f, t1, SeverityLow.copy(alpha = 0.04f)),
                                 Triple(t1, t2, SeverityModerate.copy(alpha = 0.06f)),
@@ -358,9 +359,9 @@ fun AnalysisLineChart(
                                 val isForecastPoint = date in chartSeries.forecastDates
 
                                 val sevColor = if (isForecastPoint) {
-                                    OieSeverity.fromForecast(v.toString(), chartSeries.indicator).color
+                                    OieSeverity.fromForecast(v, chartSeries.indicator).color
                                 } else {
-                                    OieSeverity.fromMeasured(v.toString(), chartSeries.indicator).color
+                                    OieSeverity.fromMeasured(v, chartSeries.indicator).color
                                 }
                                 drawCircle(
                                     color  = sevColor,

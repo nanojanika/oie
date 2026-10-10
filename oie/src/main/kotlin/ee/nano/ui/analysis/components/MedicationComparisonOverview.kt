@@ -325,12 +325,12 @@ private fun DetailedComparisonSection(
     val medDenominator = medStats.denominator
     val nonMedDenominator = nonMedStats.denominator
 
-    val medSymptoms = medStats.symptomFrequencies.associateBy { it.first.id }
-    val nonMedSymptoms = nonMedStats.symptomFrequencies.associateBy { it.first.id }
+    val medSymptoms = medStats.symptomFrequencies.associateBy { it.symptom.id }
+    val nonMedSymptoms = nonMedStats.symptomFrequencies.associateBy { it.symptom.id }
     
     val allSymptomIds = (medSymptoms.keys + nonMedSymptoms.keys).toList()
     val allSymptoms = allSymptomIds.mapNotNull { id ->
-        (medSymptoms[id] ?: nonMedSymptoms[id])?.first
+        (medSymptoms[id] ?: nonMedSymptoms[id])?.symptom
     }.distinctBy { it.id }.sortedBy { it.nameEt }
 
     Column(
@@ -442,8 +442,8 @@ private fun DetailedComparisonSection(
         }
         
         allSymptoms.forEach { symptom ->
-            val medCount = medSymptoms[symptom.id]?.second ?: 0
-            val nonMedCount = nonMedSymptoms[symptom.id]?.second ?: 0
+            val medCount = medSymptoms[symptom.id]?.count ?: 0
+            val nonMedCount = nonMedSymptoms[symptom.id]?.count ?: 0
             ComparisonItemRow(
                 icon = symptom.icon,
                 name = AppStrings.translateSymptomName(symptom.nameEt, lang),

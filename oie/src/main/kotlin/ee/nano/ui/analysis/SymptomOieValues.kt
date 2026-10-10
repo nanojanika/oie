@@ -54,7 +54,7 @@ private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|pollen|value|unit)\\}
 private val MIN_CARD_WIDTH = 300.dp
 private val MIN_SUB_CARD_WIDTH = 150.dp
 
-private fun localeFor(lang: AppLanguage): Locale =
+internal fun localeFor(lang: AppLanguage): Locale =
     if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
 
 internal fun formatOieAverage(value: Float, lang: AppLanguage): String {
@@ -407,4 +407,4 @@ private fun OieValueItem(
 
 @Composable
 private fun oieValueColor(value: Float, indicator: OieIndicator): Color =
-    OieSeverity.fromMeasured(value.toString(), indicator).color
+    OieSeverity.fromMeasured(value, indicator).color

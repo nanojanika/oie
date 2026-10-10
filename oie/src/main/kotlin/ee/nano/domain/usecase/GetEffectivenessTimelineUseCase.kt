@@ -118,7 +118,7 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
                 
-                val severity = dominant?.let { OieSeverity.fromMeasured(it.value.toString(), it.key) } ?: OieSeverity.NONE
+                val severity = dominant?.let { OieSeverity.fromMeasured(it.value, it.key) } ?: OieSeverity.NONE
                 val indicator = dominant?.key
 
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()
@@ -191,14 +191,14 @@ class GetEffectivenessTimelineUseCase(
                     val markedDay: Int,
                     val symptomsCount: Int,
                     val avg: Float,
-                    val frequencies: List<Pair<SymptomRecord, Int>>
+                    val frequencies: List<SymptomDayCount>
                 )
                 
                 fun getExtraStats(exposedDates: Set<String>, overlapDates: Set<String>): ExtraStats {
                     var markedDay = 0
                     var symptomsCount = 0
                     var oieSum = 0f
-                    val symptomMap = mutableMapOf<Long, Pair<SymptomRecord, Int>>()
+                    val symptomMap = mutableMapOf<Long, SymptomDayCount>()
                     
                     exposedDates.forEach { date ->
                         val day = timelineByDate[date] ?: return@forEach
@@ -206,7 +206,7 @@ class GetEffectivenessTimelineUseCase(
                         if (day.symptoms.isNotEmpty()) symptomsCount++
                         day.symptoms.forEach { symptom ->
                             val current = symptomMap[symptom.id]
-                            symptomMap[symptom.id] = symptom to (current?.second ?: 0) + 1
+                            symptomMap[symptom.id] = SymptomDayCount(symptom, (current?.count ?: 0) + 1)
                         }
                     }
                     
@@ -216,7 +216,7 @@ class GetEffectivenessTimelineUseCase(
                     }
                     
                     val avg = if (overlapDates.isEmpty()) 0f else oieSum / overlapDates.size
-                    val frequencies = symptomMap.values.toList().sortedByDescending { it.second }
+                    val frequencies = symptomMap.values.toList().sortedByDescending { it.count }
                     return ExtraStats(markedDay, symptomsCount, avg, frequencies)
                 }
                 
@@ -290,12 +290,8 @@ class GetEffectivenessTimelineUseCase(
         oieData.forEach { measurement ->
             if (measurement.isForecast) return@forEach
             val indicator = OieIndicator.fromId(measurement.indicator) ?: return@forEach
-            val rawValue = measurement.value
-            val value = (if (',' in rawValue) rawValue.replace(',', '.') else rawValue).toFloatOrNull()
-                ?.takeIf { it.isFinite() && it > 0f }
-                ?: return@forEach
-            val rawDate = measurement.measured.take(10)
-            val date = if ('.' in rawDate) DateUtils.apiToIso(rawDate) else rawDate
+            val value = measurement.concentration?.takeIf { it > 0f } ?: return@forEach
+            val date = measurement.date
             val values = byDate.getOrPut(date) { EnumMap(OieIndicator::class.java) }
             val previous = values[indicator]
             if (previous == null || value > previous) values[indicator] = value

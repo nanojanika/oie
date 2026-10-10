@@ -39,7 +39,7 @@ internal class CalendarMonthGrid(
     data class MedicationDataResult(val entries: List<MedicationEntry>, val records: Map<Long, MedicationRecord>)
 
     fun oieForDay(dateStr: String, station: OieStation): List<OieMeasurement> =
-        (oieCache[station to dateStr.take(7)] ?: emptyList()).filter { it.measured.startsWith(dateStr) }
+        (oieCache[station to dateStr.take(7)] ?: emptyList()).filter { it.date == dateStr }
 
     suspend fun loadOieForMonth(shown: ShownMonth): List<OieMeasurement> {
         oieCache[shown.oieKey]?.let { return it }
@@ -136,12 +136,12 @@ internal class CalendarMonthGrid(
         val daysInMonth = shown.month.lengthOfMonth()
 
         val maxOieSeverityByDate = oieData
-            .groupBy { it.measured.take(10) }
+            .groupBy { it.date }
             .mapValues { (_, readings) ->
-                val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
-                val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
+                val dominantReading = readings.maxByOrNull { it.concentration ?: 0f }
+                val maxVal = dominantReading?.concentration ?: 0f
                 val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
-                OieSeverity.fromMeasured(maxVal.toString(), ind)
+                OieSeverity.fromMeasured(maxVal, ind)
             }
 
         val cells = mutableListOf<CalendarDay>()

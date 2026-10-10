@@ -544,14 +544,14 @@ private fun buildChartSeries(
     val indicatorSeries = selectedIndicators.mapIndexed { idx, indicator ->
         val relevantMeasurements = uiState.measurements.filter { it.indicator == indicator.id }
         val points = relevantMeasurements
-            .groupBy { it.measured.take(10) }
-            .mapValues { (_, ms) -> ms.mapNotNull { it.value.toFloatOrNull() }.maxOrNull() ?: 0f }
+            .groupBy { it.date }
+            .mapValues { (_, ms) -> ms.mapNotNull { it.concentration }.maxOrNull() ?: 0f }
             .toList()
             .sortedBy { it.first }
 
         val forecastDates = relevantMeasurements
             .filter { it.isForecast }
-            .map { it.measured.take(10) }
+            .map { it.date }
             .toSet()
 
         ChartSeries(
@@ -579,7 +579,7 @@ private fun buildChartSeries(
 
     val forecastDatesAll = uiState.measurements
         .filter { it.isForecast }
-        .map { it.measured.take(10) }
+        .map { it.date }
         .toSet()
 
     return if (sumPoints.size >= 2) {

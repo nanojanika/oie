@@ -46,7 +46,12 @@ data class MedicationCohortStats(
     val markedDayCount: Int = 0,
     val symptomCount: Int = 0,
     val oieAvg: Float = 0f,
-    val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()
+    val symptomFrequencies: List<SymptomDayCount> = emptyList()
+)
+
+data class SymptomDayCount(
+    val symptom: SymptomRecord,
+    val count: Int
 )
 
 enum class MedicationCohort {

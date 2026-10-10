@@ -169,6 +169,33 @@ class OieRepositoryTest {
         assertTrue(rows.none { it.isForecast })
     }
 
+    @Test
+    fun `a row with no iso day never leaves the repository, a row with no number does`() = runBlocking {
+        val api = FixedRowsApi(
+            listOf(
+                OieMeasurementDto(id = 1, measured = "2026-10-01 01:00:00", value = "4", station = 23, indicator = 44),
+                OieMeasurementDto(id = 2, measured = "01.10.2026 01:00:00", value = "9", station = 23, indicator = 47),
+                OieMeasurementDto(id = 3, measured = "2026-10-02 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+            )
+        )
+
+        val rows = OieRepository(api, clock).getOieData("01.10.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals(listOf(1, 3), rows.map { it.id })
+        assertEquals(listOf(4f, null), rows.map { it.concentration })
+        assertEquals(listOf("2026-10-01", "2026-10-02"), rows.map { it.date })
+    }
+
+    private class FixedRowsApi(private val rows: List<OieMeasurementDto>) : OieApiService {
+        override suspend fun getOieData(
+            indicators: String,
+            range: String,
+            resolution: String,
+            stations: String,
+            type: String
+        ): List<OieMeasurementDto> = rows
+    }
+
     private class OhuseireLikeApi(
         private val lastRealDay: String,
         private val zeroDays: Set<String> = emptySet(),

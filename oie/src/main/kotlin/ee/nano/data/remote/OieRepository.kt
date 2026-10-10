@@ -54,7 +54,7 @@ class OieRepository(
         return coroutineScope {
             val archive = async { call(indicators, apiRange(startIso, archiveEnd), station) }
             val live = async { call(indicators, apiRange(liveStart, endIso), station) }
-            val archiveRows = archive.await().filter { it.measured.take(10) < liveStart }
+            val archiveRows = archive.await().filter { it.date < liveStart }
             dropArchivePadding(archiveRows + live.await())
         }
     }
@@ -62,7 +62,7 @@ class OieRepository(
     private suspend fun call(indicators: String, range: String, station: OieStation): List<OieMeasurement> =
         apiCall { api.getOieData(indicators = indicators, range = range, stations = station.stationId) }
             .getOrThrow()
-            .map { it.toDomain() }
+            .mapNotNull { it.toDomain() }
 
     private fun apiRange(startIso: String, endIso: String) =
         "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(endIso)}"
@@ -71,9 +71,9 @@ class OieRepository(
         if (rows.any { it.id != null }) return rows
         val lastPublishedDay = rows
             .filter { it.value != "0" && it.value.isNotBlank() }
-            .maxOfOrNull { it.measured.take(10) }
+            .maxOfOrNull { it.date }
             ?: return emptyList()
-        return rows.filter { it.measured.take(10) <= lastPublishedDay }
+        return rows.filter { it.date <= lastPublishedDay }
     }
 
     companion object {
