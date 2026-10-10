@@ -533,7 +533,7 @@ class CorrelationViewModelTest {
     private fun allergenNames(viewModel: CorrelationViewModel): List<String> {
         val state = viewModel.uiState.value
         assertTrue("expected Ready, got $state", state is CorrelationUiState.Ready)
-        return (state as CorrelationUiState.Ready).result.allergenFrequency.map { it.first }
+        return (state as CorrelationUiState.Ready).result.allergenFrequency.map { it.name }
     }
 
     @Test
@@ -660,7 +660,7 @@ class CorrelationViewModelTest {
     private fun allergenCounts(viewModel: CorrelationViewModel): Map<String, Int> {
         val state = viewModel.uiState.value
         assertTrue("expected Ready, got $state", state is CorrelationUiState.Ready)
-        return (state as CorrelationUiState.Ready).result.allergenFrequency.associate { it.first to it.third }
+        return (state as CorrelationUiState.Ready).result.allergenFrequency.associate { it.name to it.count }
     }
 
     private fun stubLinkedChildLocalRows(

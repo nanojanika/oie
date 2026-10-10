@@ -6,8 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import ee.nano.domain.analysis.AllergenCount
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
+import ee.nano.domain.analysis.DayValue
 import ee.nano.domain.analysis.IndicatorCorrelation
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieIndicator
@@ -18,6 +20,7 @@ import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.MedicationCohortStats
 import ee.nano.domain.model.OieComparison
+import ee.nano.domain.model.SymptomDayCount
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.MedicationRecord
 import java.time.LocalDate
@@ -96,11 +99,12 @@ class RecordedPatternsRenderBenchmarkTest {
                         indicator = indicator,
                         strength = CorrelationStrength.MODERATE,
                         overlapCount = 30 + index,
+                        overlapRatio = (30f + index) / 90f,
                         markedDayAvg = 24f + index,
                         nonMarkedDayAvg = 12f + index,
                         ratio = 2f,
-                        dataPoints = dates.mapIndexed { day, date -> date to ((day + index) % 80 + 1).toFloat() },
-                        symptomFrequencies = listOf(symptom to 30)
+                        dataPoints = dates.mapIndexed { day, date -> DayValue(date, ((day + index) % 80 + 1).toFloat()) },
+                        symptomFrequencies = listOf(SymptomDayCount(symptom, 30))
                     )
                 }
                 val correlation = CorrelationResult(
@@ -110,7 +114,7 @@ class RecordedPatternsRenderBenchmarkTest {
                     dominantStrength = CorrelationStrength.MODERATE,
                     dominantCount = 30,
                     symptomFrequency = listOf(ee.nano.domain.analysis.SymptomFrequency(symptom, 45, 20, 25)),
-                    allergenFrequency = listOf(Triple("Dust", AllergenCategory.DUST, 30)),
+                    allergenFrequency = listOf(AllergenCount("Dust", AllergenCategory.DUST, 30)),
                     timeOfDayPattern = emptyMap(),
                     totalEntries = 90,
                     totalSymptomDays = 45,
