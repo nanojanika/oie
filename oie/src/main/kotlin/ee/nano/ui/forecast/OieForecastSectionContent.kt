@@ -550,8 +550,8 @@ internal fun ForecastDayValueCard(
                     text = if (readings.isEmpty()) {
                         AppStrings.get("forecast.value.missing", lang)
                     } else {
-                        "${AppStrings.get("forecast.value.missing", lang)}:" +
-                            missing.joinToString(",") { speciesNameForKey(it.speciesKey, lang) }
+                        "${AppStrings.get("forecast.value.missing", lang)}: " +
+                            missing.joinToString(", ") { speciesNameForKey(it.speciesKey, lang) }
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
@@ -857,7 +857,7 @@ private fun PartialDataNote(speciesKeys: List<String>) {
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
             Text(
-                text = speciesKeys.joinToString(",") { speciesNameForKey(it, lang) },
+                text = speciesKeys.joinToString(", ") { speciesNameForKey(it, lang) },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer

@@ -25,7 +25,7 @@ class OieMeasurementTest {
 
     @Test
     fun `blank and future rows are never measured days`() {
-        assertEquals("2026-10-01", listOf(row("2026-10-01", "2"), row("2026-10-03", "")).lastMeasuredDay(today))
+        assertEquals("2026-10-01", listOf(row("2026-10-01", "2"), row("2026-10-03", " ")).lastMeasuredDay(today))
         assertEquals("2026-10-01", listOf(row("2026-10-01", "2"), row("2026-10-08", "5")).lastMeasuredDay(today))
         assertNull(emptyList<OieMeasurement>().lastMeasuredDay(today))
     }

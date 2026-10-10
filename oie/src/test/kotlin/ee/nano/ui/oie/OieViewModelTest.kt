@@ -152,7 +152,7 @@ class OieViewModelTest {
         
         val rawData = (0..20).map { offset ->
             val date = DateUtils.addDays(today, -offset)
-            val value = if (date <= lastMeasured) "10" else ""
+            val value = if (date <= lastMeasured) "10" else " "
             OieMeasurement(measured = "${date} 01:00:00", value = value, station = 23, indicator = 44)
         }
         
@@ -327,7 +327,7 @@ class OieViewModelTest {
             state.measurements.isNotEmpty()
         )
         assertTrue(
-            "Oietolm must expose no forecast row:" + state.measurements.filter { it.isForecast },
+            "Oietolm must expose no forecast row: " + state.measurements.filter { it.isForecast },
             state.measurements.none { it.isForecast }
         )
         assertTrue(

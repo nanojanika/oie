@@ -110,7 +110,7 @@ class SyncViewModelSavedStateTest {
             assertEquals(it, personTargetFromSavedKey(it.toSavedKey()))
         }
         assertNull(personTargetFromSavedKey(null))
-        assertNull(personTargetFromSavedKey("dependent:"))
+        assertNull(personTargetFromSavedKey("dependent: "))
     }
 
     @Test

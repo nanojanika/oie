@@ -174,7 +174,7 @@ class SyncServiceRoleTest {
         listener.onEvent(null, mockk<FirebaseFirestoreException>(relaxed = true))
 
         assertEquals(listOf("kid1"), syncService.roleChangeRequests.value.map { it.uid })
-        assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed:") })
+        assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed: ") })
 
         callPrivate(syncService, "listenToRoleChangeRequest", "kid1")
         verify(exactly = 2) { roleRequestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
