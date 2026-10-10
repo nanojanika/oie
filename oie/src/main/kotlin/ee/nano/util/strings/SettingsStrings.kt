@@ -8,7 +8,7 @@ internal val SettingsStrings = mapOf(
     "setup.edit_profile"    to mapOf(AppLanguage.ET to "Muuda profiili",             AppLanguage.EN to "Edit profile"),
     "setup.edit_subtitle"   to mapOf(AppLanguage.ET to "Muuda oma nime ja avatari.", AppLanguage.EN to "Edit your name and avatar."),
     "setup.your_name"       to mapOf(AppLanguage.ET to "Sinu nimi",                 AppLanguage.EN to "Your name"),
-    "setup.name_placeholder" to mapOf(AppLanguage.ET to "nt. Mari",                 AppLanguage.EN to "e.g. Mari"),
+    "setup.name_placeholder" to mapOf(AppLanguage.ET to "nt. Mari",                 AppLanguage.EN to "e.g. mari"),
     "setup.choose_avatar"   to mapOf(AppLanguage.ET to "Vali avatar",               AppLanguage.EN to "Choose avatar"),
     "setup.role_question"   to mapOf(AppLanguage.ET to "Kes sa oled?",              AppLanguage.EN to "Who are you?"),
     "setup.role.child"      to mapOf(AppLanguage.ET to "Laps",                      AppLanguage.EN to "Child"),
@@ -141,7 +141,7 @@ internal val SettingsStrings = mapOf(
     "settings.add_managed_title" to mapOf(AppLanguage.ET to "Lisa hallatav isik",    AppLanguage.EN to "Add managed person"),
     "settings.edit_managed_title" to mapOf(AppLanguage.ET to "Muuda hallatavat isikut", AppLanguage.EN to "Edit managed person"),
     "settings.name_label"        to mapOf(AppLanguage.ET to "Nimi",                  AppLanguage.EN to "Name"),
-    "settings.name_placeholder"  to mapOf(AppLanguage.ET to "nt. Isa",               AppLanguage.EN to "e.g. Dad"),
+    "settings.name_placeholder"  to mapOf(AppLanguage.ET to "nt. Isa",               AppLanguage.EN to "e.g. dad"),
     "settings.choose_avatar"     to mapOf(AppLanguage.ET to "Vali avatar",           AppLanguage.EN to "Choose avatar"),
     "settings.sharing_code_label" to mapOf(AppLanguage.ET to "Jagamiskood",          AppLanguage.EN to "Sharing code"),
     "settings.sharing_code_desc" to mapOf(
