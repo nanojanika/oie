@@ -4,7 +4,14 @@ data class DateRange(
     val startIso: String? = null,
     val endIso: String? = null
 ) {
-    val isComplete: Boolean get() = !startIso.isNullOrBlank() && !endIso.isNullOrBlank()
+    val bounds: Pair<String, String>?
+        get() {
+            val start = startIso
+            val end = endIso
+            return if (start.isNullOrBlank() || end.isNullOrBlank()) null else start to end
+        }
+
+    val isComplete: Boolean get() = bounds != null
 
     fun normalized(): DateRange {
         val start = startIso

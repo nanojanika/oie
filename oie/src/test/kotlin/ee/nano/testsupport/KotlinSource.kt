@@ -44,9 +44,33 @@ internal fun kotlinWithoutComments(code: String): String {
     return out.toString()
 }
 
-internal fun kotlinWithoutCommentsAndLiterals(src: String): String {
+internal fun kotlinWithoutCommentsAndLiterals(src: String, keepTemplateCode: Boolean = false): String {
     val out = StringBuilder(src)
     fun blank(from: Int, to: Int) { for (k in from until minOf(to, out.length)) if (out[k] != '\n') out[k] = ' ' }
+
+    lateinit var codeRef: (Int, Boolean) -> Int
+
+    fun literal(quoteAt: Int, textStart: Int, raw: Boolean): Int {
+        var dollars = 0
+        while (quoteAt - dollars - 1 >= 0 && src[quoteAt - dollars - 1] == '$') dollars++
+        val opener = if (dollars >= 2) "\$".repeat(dollars) + "{" else "\${"
+        var j = textStart
+        var literalStart = j
+        while (j < src.length && !(if (raw) src.startsWith("\"\"\"", j) else src[j] == '"')) {
+            when {
+                !raw && src[j] == '\\' -> j += 2
+                src.startsWith(opener, j) -> {
+                    if (keepTemplateCode) blank(literalStart, j + opener.length)
+                    j = codeRef(j + opener.length, true)
+                    if (keepTemplateCode) literalStart = if (src.getOrNull(j - 1) == '}') j - 1 else j
+                }
+                else -> j++
+            }
+        }
+        if (raw) while (j + 3 < src.length && src[j + 3] == '"') j++
+        blank(literalStart, j)
+        return j
+    }
 
     fun code(startAt: Int, untilBrace: Boolean): Int {
         var i = startAt
@@ -56,26 +80,15 @@ internal fun kotlinWithoutCommentsAndLiterals(src: String): String {
             when {
                 src.startsWith("//", i) -> { val end = src.indexOf('\n', i).let { if (it < 0) src.length else it }; blank(i, end); i = end }
                 src.startsWith("/*", i) -> { val end = src.indexOf("*/", i + 2).let { if (it < 0) src.length else it + 2 }; blank(i, end); i = end }
-                src.startsWith("\"\"\"", i) -> {
-                    var j = i + 3
-                    while (j < src.length && !src.startsWith("\"\"\"", j)) j = if (src.startsWith("\${", j)) code(j + 2, true) else j + 1
-                    while (j + 3 < src.length && src[j + 3] == '"') j++
-                    blank(i + 3, j); i = j + 3
-                }
-                c == '"' -> {
-                    var j = i + 1
-                    while (j < src.length && src[j] != '"') {
-                        j = when {
-                            src[j] == '\\' -> j + 2
-                            src.startsWith("\${", j) -> code(j + 2, true)
-                            else -> j + 1
-                        }
-                    }
-                    blank(i + 1, j); i = j + 1
-                }
+                src.startsWith("\"\"\"", i) -> i = literal(i, i + 3, raw = true) + 3
+                c == '"' -> i = literal(i, i + 1, raw = false) + 1
                 c == '\'' -> {
                     val end = src.indexOf('\'', if (src.getOrNull(i + 1) == '\\') i + 3 else i + 2)
                     if (end > 0 && end - i <= 8) { blank(i + 1, end); i = end + 1 } else i++
+                }
+                c == '`' -> {
+                    val end = src.indexOf('`', i + 1)
+                    if (end > 0 && src.substring(i + 1, end).none { it == '\n' }) { blank(i + 1, end); i = end + 1 } else i++
                 }
                 untilBrace && c == '{' -> { depth++; i++ }
                 untilBrace && c == '}' -> { if (depth == 0) return i + 1; depth--; i++ }
@@ -84,6 +97,7 @@ internal fun kotlinWithoutCommentsAndLiterals(src: String): String {
         }
         return i
     }
+    codeRef = ::code
     code(0, false)
     return out.toString()
 }

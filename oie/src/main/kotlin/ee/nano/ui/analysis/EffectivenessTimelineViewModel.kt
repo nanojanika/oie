@@ -55,15 +55,15 @@ class EffectivenessTimelineViewModel(
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
             contextRepo.selectedContext.collectLatest { context ->
-                val range = context.dateRange
-
-                if (!range.isComplete) {
+                val bounds = context.dateRange.bounds
+                if (bounds == null) {
                     _selectedDay.value = null
                     _selectedEvidence.value = null
                     _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
                     return@collectLatest
                 }
 
+                val (startDate, endDate) = bounds
                 getEffectivenessTimelineUseCase.observeEvidenceChanges(context.activePerson)
                     .onStart { emit(Unit) }
                     .collectLatest {
@@ -72,8 +72,8 @@ class EffectivenessTimelineViewModel(
                         _timelineState.value = EffectivenessTimelineUiState.Loading
 
                         val result = getEffectivenessTimelineUseCase(
-                            startDate = range.startIso!!,
-                            endDate = range.endIso!!,
+                            startDate = startDate,
+                            endDate = endDate,
                             target = context.activePerson,
                             station = context.station
                         )

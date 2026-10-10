@@ -32,5 +32,23 @@ class KotlinSourceTest {
         assertFalse(stripped.contains("open"))
     }
 
+    @Test
+    fun `literal stripping blanks template code by default and keeps it on request`() {
+        val code = "val a = \"x \${b.c(\"d\")} e\" + `f g`(h)\nval i = $$\"\${j} $$\${k}\""
+
+        val plain = kotlinWithoutCommentsAndLiterals(code)
+        val kept = kotlinWithoutCommentsAndLiterals(code, keepTemplateCode = true)
+
+        assertEquals(code.length, plain.length)
+        assertEquals(code.length, kept.length)
+        assertFalse(plain.contains("b.c"))
+        assertTrue(kept.contains("b.c(\"") && !kept.contains("\"d\"") && !kept.contains("x"))
+        assertFalse(plain.contains("f g") || kept.contains("f g"))
+        assertTrue(kept.contains("(h)"))
+        assertFalse(kept.contains("j"))
+        assertTrue(kept.contains("k"))
+        assertEquals(2, kept.lines().size)
+    }
+
     private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset).count { it == '\n' } + 1
 }
