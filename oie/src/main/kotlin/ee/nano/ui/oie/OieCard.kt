@@ -81,7 +81,7 @@ internal fun StatLabel(label: String, value: String, modifier: Modifier = Modifi
 }
 
 private val inputFmt    = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-private val outputFmtEt = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale("et", "EE"))
+private val outputFmtEt = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.forLanguageTag("et-EE"))
 private val outputFmtEn = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.ENGLISH)
 
 fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {

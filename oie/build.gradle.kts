@@ -17,12 +17,12 @@ val firestoreEmulatorHost = localProperties.getProperty("firestore.emulator.host
 
 android {
     namespace = "ee.nano"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "ee.nano"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 

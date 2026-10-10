@@ -55,7 +55,7 @@ object DateUtils {
         return try {
             val instant = Instant.parse(iso)
             val dateTime = instant.atZone(APP_ZONE)
-            val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
+            val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale.forLanguageTag("et-EE")
             dateTime.format(instantFormatter.withLocale(locale))
         } catch (_: DateTimeException) {
             null

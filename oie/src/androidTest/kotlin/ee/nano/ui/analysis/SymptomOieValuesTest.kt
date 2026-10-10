@@ -66,16 +66,16 @@ class SymptomOieValuesTest {
 
         composeRule.onNodeWithText("Päevamärge õietolmu päevadel").assertIsDisplayed()
         
-        val markedDayHeaderDesc = "Päevamärge, 1 korda: 0 ravimiga, 1 ravimita"
+        val markedDayHeaderDesc = "Päevamärge, 1 kord: 0 ravimiga, 1 ravimita"
         composeRule.onNodeWithContentDescription(markedDayHeaderDesc, substring = true).assertIsDisplayed()
         
-        composeRule.onNodeWithContentDescription("Aevastamine, 1 korda", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Aevastamine, 1 kord:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Köha, 2 korda", substring = true).assertIsDisplayed()
         
         val markedDayOieDesc = oieValueAccessibilityText("Päevamärge", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET)
         composeRule.onNodeWithContentDescription(markedDayOieDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
-            "Aevastamine, 1 korda: 0 ravimiga, 1 ravimita"
+            "Aevastamine, 1 kord: 0 ravimiga, 1 ravimita"
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Köha, 2 korda: 1 ravimiga, 1 ravimita"

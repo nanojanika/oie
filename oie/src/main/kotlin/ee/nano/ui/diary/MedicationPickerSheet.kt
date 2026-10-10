@@ -80,6 +80,7 @@ fun MedicationPickerSheet(
         }
         announcedSave = failedSaves
         announcedLine = errorLine
+        @Suppress("DEPRECATION")
         view.announceForAccessibility(errorLine)
     }
 
