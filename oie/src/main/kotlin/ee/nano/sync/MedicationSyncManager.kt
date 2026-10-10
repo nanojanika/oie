@@ -1,9 +1,9 @@
 package ee.nano.sync
 
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import ee.nano.data.remote.createdAtForUpload
-import ee.nano.data.remote.updatedAtField
+import ee.nano.data.remote.medicationEntryToFirestore
+import ee.nano.data.remote.medicationRecordToFirestore
+import ee.nano.data.remote.medicationTakenLogToFirestore
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -110,7 +110,7 @@ class MedicationSyncManager(
         scope.launch {
             try {
                 marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
-                    .set(medicationRecordPayload(record))
+                    .set(medicationRecordToFirestore(record))
                     .await()
                 onSent(SentRecord.Record(record))
             } catch (e: CancellationException) {
@@ -123,7 +123,7 @@ class MedicationSyncManager(
 
     suspend fun uploadMedicationRecordAwait(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
         marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
-            .set(medicationRecordPayload(record) + ("createdAt" to createdAtForUpload(record.createdAt)))
+            .set(medicationRecordToFirestore(record))
             .await()
     }
 
@@ -141,7 +141,7 @@ class MedicationSyncManager(
     ) {
         scope.launch {
             try {
-                writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record, recordedAt = false)
+                writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record)
                 onSent(SentRecord.Course(entry))
             } catch (e: CancellationException) {
                 throw e
@@ -158,34 +158,21 @@ class MedicationSyncManager(
         entry: MedicationEntry,
         record: MedicationRecord?,
         isDependent: Boolean
-    ) = writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record, recordedAt = true)
+    ) = writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record)
 
     private class MedicationEntryWrite(val db: FirebaseFirestore, val currentUid: String, val uid: String, val isDependent: Boolean)
 
-    private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?, recordedAt: Boolean) {
+    private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?) {
         val targetPath = marksRoot(to.db, to.currentUid, to.uid, to.isDependent)
         targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
-            .set(mapOf(
-                "medicationId"        to entry.medicationId,
-                "startDate"           to entry.startDate,
-                "endDate"             to entry.endDate,
-                "status"              to entry.statusOn(DateUtils.today()).name,
-                "notes"               to entry.notes,
-                "createdAt"           to if (recordedAt) createdAtForUpload(entry.createdAt) else FieldValue.serverTimestamp(),
-                "reminderEnabled"     to entry.reminderEnabled,
-                "reminderIntervalDays" to entry.reminderIntervalDays,
-                "reminderTime"        to entry.reminderTime,
-                "targetUid"           to entry.targetUid,
-                "reminderType"        to entry.reminderType.name,
-                "reminderWeekdays"    to entry.reminderWeekdays
-            ) + updatedAtField(entry.updatedAt))
+            .set(medicationEntryToFirestore(entry, DateUtils.today()))
             .await()
         if (record != null) {
             try {
                 val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
                 val existing = recordRef.get().await()
                 if (!existing.exists()) {
-                    recordRef.set(medicationRecordPayload(record)).await()
+                    recordRef.set(medicationRecordToFirestore(record)).await()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -215,12 +202,7 @@ class MedicationSyncManager(
         }
         val factId = medicationTakenFactId(log.medicationEntryId, log.date)
         targetPath.collection("medicationTakenLogs").document(factId.toString())
-            .set(mapOf(
-                "medicationEntryId" to log.medicationEntryId,
-                "date"              to log.date,
-                "takenAt"           to FieldValue.serverTimestamp(),
-                "takenByUid"        to log.takenByUid
-            ) + updatedAtField(log.updatedAt))
+            .set(medicationTakenLogToFirestore(log))
             .await()
     }
 
@@ -235,16 +217,6 @@ class MedicationSyncManager(
         } else {
             db.collection("marks").document(uid)
         }
-
-    private fun medicationRecordPayload(record: MedicationRecord) = mapOf(
-        "name"      to record.name,
-        "dosage"    to record.dosage,
-        "category"  to record.category.name,
-        "icon"      to record.icon,
-        "isCustom"  to record.isCustom,
-        "targetUid" to record.targetUid,
-        "createdAt" to FieldValue.serverTimestamp()
-    ) + updatedAtField(record.updatedAt)
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)

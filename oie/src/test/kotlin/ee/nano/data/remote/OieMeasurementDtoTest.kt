@@ -1,6 +1,5 @@
 package ee.nano.data.remote
 
-import ee.nano.di.apiJson
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
@@ -18,7 +17,7 @@ class OieMeasurementDtoTest {
             ]
         """.trimIndent()
 
-        val rows = apiJson.decodeFromString<List<OieMeasurementDto>>(body).map { it.toDomain() }
+        val rows = AppJson.decodeFromString<List<OieMeasurementDto>>(body).map { it.toDomain() }
 
         assertEquals(
             listOf(

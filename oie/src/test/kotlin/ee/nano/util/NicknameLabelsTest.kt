@@ -52,7 +52,7 @@ class NicknameLabelsTest {
 
     @Test
     fun `a missing nickname is left out of a parent's link doc`() {
-        assertEquals(mapOf("avatar" to "🦊"), ee.nano.sync.linkedChildFields("", "🦊"))
-        assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻"), ee.nano.sync.linkedChildFields("Mari", "🐻"))
+        assertEquals(mapOf("avatar" to "🦊"), ee.nano.data.remote.linkedChildToFirestore("", "🦊"))
+        assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻"), ee.nano.data.remote.linkedChildToFirestore("Mari", "🐻"))
     }
 }

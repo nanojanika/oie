@@ -5,6 +5,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import ee.nano.data.remote.ownProfileToFirestore
+import ee.nano.data.remote.profileCardToFirestore
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.ISyncProfileStore
@@ -113,8 +115,7 @@ class ProfileSyncManager(
                 AppLog.w(TAG, "Profile read before upload failed", e)
                 false
             }
-            val fields = mutableMapOf<String, Any>("nickname" to profile.nickname, "avatar" to profile.avatar)
-            if (writeRole) fields["role"] = profile.role.key
+            val fields = ownProfileToFirestore(profile.nickname, profile.avatar, profile.role.takeIf { writeRole })
             var uploaded = profile
             try {
                 profileRef.set(fields, SetOptions.merge()).await()
@@ -125,7 +126,7 @@ class ProfileSyncManager(
                 AppLog.w(TAG, "Profile upload with the role refused; retrying without it", e)
                 uploaded = profileStore.get()
                 try {
-                    profileRef.set(mapOf("nickname" to uploaded.nickname, "avatar" to uploaded.avatar), SetOptions.merge()).await()
+                    profileRef.set(profileCardToFirestore(uploaded.nickname, uploaded.avatar), SetOptions.merge()).await()
                 } catch (retry: CancellationException) {
                     throw retry
                 } catch (retry: Exception) {
@@ -151,7 +152,7 @@ class ProfileSyncManager(
             AppLog.w(TAG, "Linked profile copy update failed", e)
             return
         }
-        val fields = mapOf("nickname" to nickname, "avatar" to avatar)
+        val fields = profileCardToFirestore(nickname, avatar)
         snapshot.documents.forEach { doc ->
             try {
                 db.collection("users").document(doc.id)
@@ -312,7 +313,7 @@ class ProfileSyncManager(
             try {
                 db.collection("users").document(parentUid)
                     .collection("dependents").document(id)
-                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .set(profileCardToFirestore(nickname, avatar))
                     .await()
             } catch (e: CancellationException) {
                 throw e
@@ -329,7 +330,7 @@ class ProfileSyncManager(
             try {
                 db.collection("users").document(parentUid)
                     .collection("dependents").document(id)
-                    .update(mapOf<String, Any>("nickname" to nickname, "avatar" to avatar))
+                    .update(profileCardToFirestore(nickname, avatar))
                     .await()
             } catch (e: CancellationException) {
                 throw e

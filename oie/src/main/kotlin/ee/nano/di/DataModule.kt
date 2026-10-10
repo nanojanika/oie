@@ -2,12 +2,12 @@ package ee.nano.di
 
 import ee.nano.BuildConfig
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.remote.AppJson
 import ee.nano.data.remote.OpenMeteoRemoteDataSource
 import ee.nano.data.remote.OieApiService
 import ee.nano.data.remote.OieForecastApiService
 import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
-import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -64,13 +64,11 @@ internal fun buildHttpClient(debug: Boolean): OkHttpClient =
         }
         .build()
 
-internal val apiJson = Json { ignoreUnknownKeys = true }
-
 private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
     return Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)
-        .addConverterFactory(apiJson.asConverterFactory("application/json".toMediaType()))
+        .addConverterFactory(AppJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(T::class.java)
 }

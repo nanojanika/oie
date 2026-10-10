@@ -56,7 +56,7 @@ class NoLocationFilteringSourceTest {
     @Test
     fun `no Firestore query filters records by station`() {
         val offenders = mainKotlinFiles().flatMap { file ->
-            Regex("""\b(where\w*|orderBy)\s*\(\s*(FieldPath\.of\()?\s*"station""", RegexOption.IGNORE_CASE)
+            Regex("""\b(where\w*|orderBy)\s*\(\s*(FieldPath\.of\()?\s*("station|([\w.]*\.)?STATION\b)""", RegexOption.IGNORE_CASE)
                 .findAll(file.readText())
                 .map { "${file.name}: ${it.value}" }
                 .toList()
