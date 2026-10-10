@@ -1,0 +1,138 @@
+package ee.nano.ui.diary
+
+import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.testsupport.FakeMedicationReminderScheduler
+import ee.nano.testsupport.FakeOieRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.calendarViewModel
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CalendarRemoteWritesTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val profiles = FakeUserProfileRepository()
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
+    private val router = mockk<RemoteWriteRouter>(relaxed = true)
+
+    init {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private val viewModel = calendarViewModel(
+        oieRepo = FakeOieRepository(emptyList()),
+        reminderScheduler = FakeMedicationReminderScheduler(),
+        profileStore = profiles,
+        sync = sync,
+        remoteWrites = router,
+        contextRepo = SelectedContextRepositoryImpl(profiles)
+    )
+
+    @Test
+    fun `a child's long-pressed day without an opened mark joins the live mark of that day`() {
+        val live = SymptomMark(id = 5L, date = DATE, notes = "aevastab", stationId = 2)
+        sync.childrenSymptomMarks.value = mapOf(CHILD to listOf(live))
+        val sent = slot<SymptomMark>()
+        every { router.updateChildSymptomMark(CHILD, capture(sent)) } returns true
+
+        assertTrue(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "köhib", 1, null, 1, NOW))
+
+        assertEquals(5L, sent.captured.id)
+        assertEquals("the live mark's place is kept", 2, sent.captured.stationId)
+        assertTrue(sent.captured.notes.contains("aevastab") && sent.captured.notes.contains("köhib"))
+    }
+
+    @Test
+    fun `a long-pressed day the router refuses reports nothing written, so no undo is offered`() {
+        every { router.updateChildSymptomMark(CHILD, any()) } returns false
+        every { router.uploadDependentSymptomMark(DEPENDENT, any()) } returns false
+
+        assertFalse(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "", 1, null, 1, NOW))
+        assertFalse(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, 1, NOW))
+    }
+
+    @Test
+    fun `a dependent's long-pressed day goes to the dependent's route and no one selected writes nothing`() {
+        every { router.uploadDependentSymptomMark(DEPENDENT, any()) } returns true
+        assertTrue(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, 1, NOW))
+        verify { router.uploadDependentSymptomMark(DEPENDENT, any()) }
+
+        assertFalse(viewModel.saveRemoteSymptomMark(null, null, DATE, "", 1, null, 1, NOW))
+        verify(exactly = 0) { router.updateChildSymptomMark(any(), any()) }
+    }
+
+    @Test
+    fun `an own remote mark edit goes out only signed in and reports the router's answer`() {
+        val mark = SymptomMark(id = 1L, date = DATE)
+        every { router.onSymptomMarkToggled("", mark, null) } returns true
+
+        sync.currentUid.value = null
+        assertFalse(viewModel.updateOwnRemoteMark(mark))
+        verify(exactly = 0) { router.onSymptomMarkToggled(any(), any(), any()) }
+
+        sync.currentUid.value = "me"
+        assertTrue(viewModel.updateOwnRemoteMark(mark))
+        every { router.onSymptomMarkToggled("", mark, null) } returns false
+        assertFalse(viewModel.updateOwnRemoteMark(mark))
+    }
+
+    @Test
+    fun `day taps and taken logs are handed to the router for the person given`() {
+        val log = MedicationTakenLog(id = 3L, medicationEntryId = 4L, date = DATE, takenByUid = viewModel.currentUid())
+
+        viewModel.toggleChildSymptomMark(CHILD, DATE)
+        viewModel.toggleDependentSymptomMark(DEPENDENT, DATE)
+        viewModel.deleteOwnRemoteSymptomMarkByDate(DATE)
+        viewModel.uploadMedicationTakenLog(log, CHILD)
+        viewModel.deleteMedicationTakenLogRemote(3L, DEPENDENT)
+        val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = DATE)
+        val record = MedicationRecord(id = 5L, name = "Zyrtec")
+        viewModel.uploadMedicationEntry(entry, CHILD, record)
+        viewModel.deleteMedicationEntryRemote(4L, DEPENDENT)
+
+        assertEquals("me", log.takenByUid)
+        verify { router.toggleChildSymptomMark(CHILD, DATE) }
+        verify { router.toggleDependentSymptomMark(DEPENDENT, DATE) }
+        verify { router.deleteOwnRemoteSymptomMarkByDate(DATE) }
+        verify { router.uploadMedicationTakenLog(log, CHILD) }
+        verify { router.deleteMedicationTakenLogRemote(3L, DEPENDENT) }
+        verify { router.uploadMedicationEntry(entry, CHILD, record) }
+        verify { router.deleteMedicationEntryRemote(4L, DEPENDENT) }
+    }
+
+    @Test
+    fun `the write-rejected notice is dismissed on the sync role`() {
+        sync.writeRejected.value = true
+        viewModel.dismissWriteRejected()
+        assertFalse(sync.writeRejected.value)
+    }
+
+    private companion object {
+        const val CHILD = "kid"
+        const val DEPENDENT = "dep"
+        const val DATE = "2026-09-20"
+        const val NOW = 1_000L
+    }
+}

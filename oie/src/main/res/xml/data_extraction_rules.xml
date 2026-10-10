@@ -5,10 +5,10 @@
         <include domain="sharedpref" path="." />
         <include domain="file" path="." />
         <exclude domain="database" path="pollen_diary.db-shm" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-journal" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-wal" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-shm" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-journal" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-wal" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-shm" />
         <exclude domain="sharedpref" path="exact_alarm_grant.xml" />
         <exclude domain="sharedpref" path="medication_reminder_fire_log.xml" />
         <exclude domain="sharedpref" path="com.google.firebase.auth.api.crypto.GenericIdpKeyset.xml" />
@@ -19,10 +19,10 @@
         <include domain="sharedpref" path="." />
         <include domain="file" path="." />
         <exclude domain="database" path="pollen_diary.db-shm" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-journal" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-wal" />
-        <exclude domain="database" path="firestore.%5BDEFAULT%5D.your-firebase-project-id.%28default%29-shm" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-journal" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-wal" />
+        <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-shm" />
         <exclude domain="sharedpref" path="exact_alarm_grant.xml" />
         <exclude domain="sharedpref" path="medication_reminder_fire_log.xml" />
         <exclude domain="sharedpref" path="com.google.firebase.auth.api.crypto.GenericIdpKeyset.xml" />
