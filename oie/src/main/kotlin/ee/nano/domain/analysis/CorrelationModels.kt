@@ -4,6 +4,7 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.SymptomDayCount
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppLanguage
 
@@ -28,11 +29,23 @@ data class IndicatorCorrelation(
     val indicator:   OieIndicator?,
     val strength:    CorrelationStrength,
     val overlapCount: Int,
+    val overlapRatio: Float,
     val markedDayAvg: Float,
     val nonMarkedDayAvg: Float,
     val ratio: Float,
-    val dataPoints: List<Pair<String, Float>>,
-    val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()
+    val dataPoints: List<DayValue>,
+    val symptomFrequencies: List<SymptomDayCount> = emptyList()
+)
+
+data class DayValue(
+    val date: String,
+    val value: Float
+)
+
+data class AllergenCount(
+    val name: String,
+    val category: AllergenCategory,
+    val count: Int
 )
 
 data class OieValueSummary(
@@ -68,7 +81,7 @@ data class CorrelationResult(
     val dominantStrength:      CorrelationStrength,
     val dominantCount:         Int = 0,
     val symptomFrequency:      List<SymptomFrequency>,
-    val allergenFrequency:     List<Triple<String, AllergenCategory, Int>>,
+    val allergenFrequency:     List<AllergenCount>,
     val timeOfDayPattern:      Map<TimeSlot, Int>,
     val totalEntries:          Int,
     val totalSymptomDays:      Int,
