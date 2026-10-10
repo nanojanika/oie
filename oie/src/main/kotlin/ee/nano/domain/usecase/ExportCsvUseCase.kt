@@ -25,7 +25,7 @@ class ExportCsvUseCase {
         val rows = listOf(input.headerRow(selectedIndicators, people, lang)) +
             allDates.map { date -> input.dataRow(date, selectedIndicators, oieByDate, people, lang) }
 
-        return rows.joinToString(separator = "\n", postfix = "\n") { row ->
+        return rows.joinToString(separator = "\n", prefix = UTF8_BOM, postfix = "\n") { row ->
             row.joinToString(",") { csvEscape(it) }
         }
     }
@@ -142,6 +142,8 @@ class ExportCsvUseCase {
     }
 
     companion object {
+        const val UTF8_BOM = "\uFEFF"
+
         private val englishCollator: Collator by lazy { Collator.getInstance(Locale.ENGLISH) }
         private val estonianCollator: Collator by lazy { Collator.getInstance(Locale.forLanguageTag("et")) }
 

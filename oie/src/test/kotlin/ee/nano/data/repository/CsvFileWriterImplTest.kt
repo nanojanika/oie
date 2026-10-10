@@ -74,6 +74,40 @@ class CsvFileWriterImplTest {
     }
 
     @Test
+    fun `a share file is written under a tmp name and renamed before its uri is handed out`() = runTest(io) {
+        val seen = mutableListOf<List<String>>()
+        val listing = object : CsvFilePlatform by platform {
+            override fun shareUriFor(file: File): String {
+                seen += file.folder().list().orEmpty().sorted()
+                return platform.shareUriFor(file)
+            }
+        }
+
+        CsvFileWriterImpl(cacheDir, listing, io) { now }.writeShareFile("a.csv", csv)
+
+        assertEquals(listOf(listOf("a.csv")), seen)
+    }
+
+    @Test
+    fun `a share is written only under its tmp name, so a partial file in the way fails it before the final name exists`() = runTest(io) {
+        val fixed = CsvFileWriterImpl(cacheDir, platform, io, newShareFolderName = { "fixed" }) { now }
+        File(shareRoot, "fixed/a.csv${CsvFileWriterImpl.PARTIAL_SUFFIX}").mkdirs()
+
+        assertNull(fixed.writeShareFile("a.csv", csv))
+        assertFalse(File(shareRoot, "fixed").exists())
+        assertTrue(platform.sharedFiles.isEmpty())
+    }
+
+    @Test
+    fun `a share whose final name is taken fails the rename and hands out nothing`() = runTest(io) {
+        val fixed = CsvFileWriterImpl(cacheDir, platform, io, newShareFolderName = { "fixed" }) { now }
+        File(shareRoot, "fixed/a.csv/inside").mkdirs()
+
+        assertNull(fixed.writeShareFile("a.csv", csv))
+        assertTrue(platform.sharedFiles.isEmpty())
+    }
+
+    @Test
     fun `a second share of the same name leaves the first file as it was`() = runTest(io) {
         writer.writeShareFile("a.csv", "first\n")
         writer.writeShareFile("a.csv", "second\n")

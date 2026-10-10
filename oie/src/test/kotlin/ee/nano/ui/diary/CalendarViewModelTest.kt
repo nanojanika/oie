@@ -1528,6 +1528,7 @@ class CalendarViewModelTest {
         assertEquals(listOf(900L, 8L), sync.medicationEntriesDeleted)
         assertTrue((900L to null) in reminderScheduler.cancelledKeys)
         assertTrue((7L to null) in reminderScheduler.cancelledKeys)
+        assertEquals(2, reminderScheduler.calls.count { it is Call.CancelDeletedEntry })
     }
 
     @Test
@@ -1627,7 +1628,7 @@ class CalendarViewModelTest {
         viewModel.deleteMedicationEntryLocal(6L)
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(Call.CancelEntry(stored), Call.CancelId(6L, null)), reminderScheduler.calls)
+        assertEquals(listOf(Call.CancelDeletedEntry(stored), Call.CancelDeletedId(6L, null)), reminderScheduler.calls)
     }
 
     @Test
@@ -1643,7 +1644,7 @@ class CalendarViewModelTest {
         viewModel.deleteMedicationRecord(MedicationRecord(id = 3L, name = "Zyrtec"))
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(Call.CancelEntry(first), Call.CancelEntry(second)), reminderScheduler.calls)
+        assertEquals(listOf(Call.CancelDeletedEntry(first), Call.CancelDeletedEntry(second)), reminderScheduler.calls)
     }
 
     @Test

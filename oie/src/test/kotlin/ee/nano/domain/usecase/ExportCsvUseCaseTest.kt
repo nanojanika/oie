@@ -51,6 +51,25 @@ class ExportCsvUseCaseTest {
     }
 
     @Test
+    fun `the export starts with one utf-8 byte order mark before the header`() {
+        val csv = useCase(
+            ExportInput(
+                measurements = emptyList(),
+                selectedIndicatorIds = emptySet(),
+                people = listOf(PersonExportBlock(displayName = "Õie")),
+                dateRange = DateRange(startIso = "2026-07-20", endIso = "2026-07-20"),
+                stationName = "Tallinn"
+            ),
+            AppLanguage.ET
+        )
+
+        val bytes = csv.toByteArray(Charsets.UTF_8)
+        assertEquals(listOf(0xEF, 0xBB, 0xBF), bytes.take(3).map { it.toInt() and 0xFF })
+        assertEquals(1, csv.count { it == '\uFEFF' })
+        assertTrue(csv.removePrefix(ExportCsvUseCase.UTF8_BOM).startsWith("Kuupäev,"))
+    }
+
+    @Test
     fun `the symptom cell prints the 1-5 feeling, and Yes alone for a marked day with no rated feeling`() {
         val person = PersonExportBlock(
             displayName = "Mari",

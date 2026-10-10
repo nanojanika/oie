@@ -308,7 +308,11 @@ test("a source that does not answer in time counts as unreachable and keeps the 
     fetchImpl: (_url: string | URL | Request, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         sawSignal = init?.signal != null;
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        const keepAlive = setInterval(() => {}, 1_000);
+        init?.signal?.addEventListener("abort", () => {
+          clearInterval(keepAlive);
+          reject(init.signal?.reason);
+        });
       }),
     fetchTimeoutMs: 10,
     writer,

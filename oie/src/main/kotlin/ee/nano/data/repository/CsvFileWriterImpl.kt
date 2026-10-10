@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 
@@ -29,7 +30,11 @@ class AndroidCsvFilePlatform(context: Context) : CsvFilePlatform {
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file).toString()
 
     override fun openDocument(documentUri: String): OutputStream? =
-        context.contentResolver.openOutputStream(Uri.parse(documentUri))
+        context.contentResolver.openOutputStream(Uri.parse(documentUri), DOCUMENT_WRITE_MODE)
+
+    internal companion object {
+        const val DOCUMENT_WRITE_MODE = "wt"
+    }
 
     override fun deleteDocument(documentUri: String): Boolean =
         DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(documentUri))
@@ -39,6 +44,7 @@ class CsvFileWriterImpl(
     private val cacheDir: File,
     private val platform: CsvFilePlatform,
     private val io: CoroutineDispatcher,
+    private val newShareFolderName: () -> String = { UUID.randomUUID().toString() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) : ICsvFileWriter {
 
@@ -49,12 +55,14 @@ class CsvFileWriterImpl(
             AppLog.w(TAG, "share csv name not a plain file name")
             return@withContext null
         }
-        val dir = File(shareRoot, UUID.randomUUID().toString())
+        val dir = File(shareRoot, newShareFolderName())
         try {
             removeOldShares()
             dir.mkdirs()
             val file = File(dir, shortened(fileName))
-            file.outputStream().use { writeUtf8(it, csv) }
+            val partial = File(dir, file.name + PARTIAL_SUFFIX)
+            partial.outputStream().use { writeUtf8(it, csv) }
+            if (!partial.renameTo(file)) throw IOException("share csv not renamed")
             platform.shareUriFor(file)
         } catch (e: CancellationException) {
             dir.deleteRecursively()
@@ -138,5 +146,7 @@ class CsvFileWriterImpl(
         const val SHARE_KEEP_MS = 60 * 60 * 1000L
 
         const val MAX_NAME_BYTES = 200
+
+        const val PARTIAL_SUFFIX = ".tmp"
     }
 }

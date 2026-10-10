@@ -508,14 +508,14 @@ class SyncService(
 
     private suspend fun cancelPersonReminders(targetUid: String, synced: List<MedicationEntry>) {
         val ids = (medications.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
-        ids.toSet().forEach { reminders.cancelReminder(it, targetUid) }
+        reminders.cancelRemovedPersonReminders(targetUid, ids.toSet())
     }
 
     private suspend fun cancelAllReminders() {
-        medications.getUncompletedMedicationEntries().forEach { reminders.cancelReminder(it) }
-        remoteOwnMedicationEntries.value.forEach { reminders.cancelReminder(it) }
+        (medications.getUncompletedMedicationEntries() + remoteOwnMedicationEntries.value).forEach { reminders.cancelReminder(it) }
         childrenMedicationEntries.value.forEach { (uid, entries) -> cancelPersonReminders(uid, entries) }
         dependentMedicationEntries.value.forEach { (id, entries) -> cancelPersonReminders(id, entries) }
+        reminders.forgetAllReminders()
     }
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (dependentCleanup.skipDeletingDependent(dId)) return

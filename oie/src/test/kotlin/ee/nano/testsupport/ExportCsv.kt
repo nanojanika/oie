@@ -1,5 +1,6 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.usecase.ExportCsvUseCase
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -23,7 +24,8 @@ internal class ExportCsv(val header: List<String>, val rows: List<List<String>>)
     companion object {
         private val DISPLAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
-        fun parse(text: String): ExportCsv {
+        fun parse(file: String): ExportCsv {
+            val text = file.removePrefix(ExportCsvUseCase.UTF8_BOM)
             val records = mutableListOf<List<String>>()
             var cells = mutableListOf<String>()
             val cell = StringBuilder()

@@ -122,7 +122,7 @@ class ExportCsvLocationTest {
         )
 
         val csv = useCase(input(listOf(person), withRecord, without), AppLanguage.EN)
-        val header = splitRow(csv.lineSequence().first())
+        val header = splitRow(csv.lineSequence().first().removePrefix(ExportCsvUseCase.UTF8_BOM))
         val index = header.indexOf("Anna - Location")
         val dateIndex = header.indexOf("Date")
         val emptyRow = splitRow(csv.lineSequence().drop(2).first())
