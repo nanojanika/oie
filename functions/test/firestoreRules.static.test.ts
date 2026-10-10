@@ -33,7 +33,12 @@ test("forecast rules keep existing private owner and linked-parent semantics", (
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
   assert.match(
     linkedParentMarksWriteBlock,
-    /allow write:\s*if isSignedIn\(\) && isLinkedParent\(childUid\) && isChildActive\(childUid\);/,
+    /allow create, update:\s*if canParentWrite\(childUid\) && isValidSymptomMark\(request\.resource\.data, writtenKeys\(\)\);/,
+  );
+  assert.match(linkedParentMarksWriteBlock, /allow delete:\s*if canParentWrite\(childUid\);/);
+  assert.match(
+    blockFor("function canParentWrite(childUid)"),
+    /return isSignedIn\(\) && isLinkedParent\(childUid\) && isChildActive\(childUid\);/,
   );
 });
 
@@ -95,6 +100,29 @@ test("the owner's own profile has its own rule: role once, never isInactive, pen
   assert.match(updateBody, /&& !keys\.hasAny\(\['isInactive'\]\)/);
   assert.match(updateBody, /existsAfter\(\/databases\/\$\(database\)\/documents\/accountDeletionRequests\/\$\(uid\)\)/);
   assert.match(createBody, /!request\.resource\.data\.keys\(\)\.hasAny\(\['isInactive', 'pendingDeletion'\]\)/);
+});
+
+test("every parent write into a child's six mark collections is shape-checked, deletes are not", () => {
+  const checks: Record<string, string> = {
+    "symptomMarks/{markId}": "isValidSymptomMark",
+    "quickMarks/{markId}": "isValidQuickMark",
+    "diaryEntries/{entryId}": "isValidDiaryEntry",
+    "medicationEntries/{entryId}": "isValidMedicationEntry",
+    "medicationRecords/{recordId}": "isValidMedicationRecord",
+    "medicationTakenLogs/{logId}": "isValidMedicationTakenLog",
+  };
+  for (const [collection, check] of Object.entries(checks)) {
+    const body = blockFor(`match /marks/{childUid}/${collection}`);
+    assert.match(body, new RegExp(`allow create, update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);`), collection);
+    assert.doesNotMatch(body, /allow write/, `${collection}: no unchecked write`);
+    assert.match(rules, new RegExp(`function ${check}\\(d, ks\\) \\{\\s*return ks\\.hasOnly\\(`), `${check} starts with an allowlist`);
+  }
+});
+
+test("an update justifies only the keys it adds or changes, a create all of them", () => {
+  const body = blockFor("function writtenKeys()");
+  assert.match(body, /request\.method == 'create'\s*\?\s*request\.resource\.data\.keys\(\)\.toSet\(\)/);
+  assert.match(body, /\.diff\(resource\.data\)\.affectedKeys\(\)\s*\.intersection\(request\.resource\.data\.keys\(\)\.toSet\(\)\)/);
 });
 
 test("rules end with deny-all fallback", () => {

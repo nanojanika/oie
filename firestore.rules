@@ -169,28 +169,169 @@ service cloud.firestore {
       allow read: if isSignedIn() && isLinkedParent(uid);
     }
 
+    function canParentWrite(childUid) {
+      return isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+    }
+
+    function writtenKeys() {
+      return request.method == 'create'
+        ? request.resource.data.keys().toSet()
+        : request.resource.data.diff(resource.data).affectedKeys()
+            .intersection(request.resource.data.keys().toSet());
+    }
+
+    function isIsoDate(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function unsetOrNull(d, ks, key) {
+      return !(key in ks) || !d.keys().hasAny([key]) || d[key] == null;
+    }
+
+    function requiredDate(d, ks, key) {
+      return !(key in ks) || isIsoDate(d.get(key, null));
+    }
+
+    function requiredInt(d, ks, key) {
+      return !(key in ks) || d.get(key, null) is int;
+    }
+
+    function requiredText(d, ks, key, maxLength) {
+      return !(key in ks) || (d.get(key, null) is string && d[key].size() > 0 && d[key].size() <= maxLength);
+    }
+
+    function optionalText(d, ks, key, maxLength) {
+      return unsetOrNull(d, ks, key) || (d[key] is string && d[key].size() <= maxLength);
+    }
+
+    function optionalInt(d, ks, key, low, high) {
+      return unsetOrNull(d, ks, key) || (d[key] is int && d[key] >= low && d[key] <= high);
+    }
+
+    function optionalBool(d, ks, key) {
+      return unsetOrNull(d, ks, key) || d[key] is bool;
+    }
+
+    function optionalMoment(d, ks, key) {
+      return unsetOrNull(d, ks, key) || d[key] is timestamp || d[key] is int;
+    }
+
+    function optionalDate(d, ks, key) {
+      return unsetOrNull(d, ks, key) || isIsoDate(d[key]);
+    }
+
+    function optionalList(d, ks, key, maxSize) {
+      return unsetOrNull(d, ks, key) || (d[key] is list && d[key].size() <= maxSize);
+    }
+
+    function commonMarkFields(d, ks) {
+      return optionalInt(d, ks, 'stationId', 0, 100000)
+        && optionalMoment(d, ks, 'createdAt')
+        && optionalInt(d, ks, 'updatedAt', 0, 9223372036854775807);
+    }
+
+    function isValidSymptomMark(d, ks) {
+      return ks.hasOnly(['date', 'notes', 'stationId', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['date'])
+        && requiredDate(d, ks, 'date')
+        && optionalText(d, ks, 'notes', 50000)
+        && commonMarkFields(d, ks);
+    }
+
+    function isValidQuickMark(d, ks) {
+      return ks.hasOnly(['date', 'timeSlot', 'hour', 'icon', 'stationId', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['date', 'icon'])
+        && requiredDate(d, ks, 'date')
+        && requiredText(d, ks, 'icon', 500)
+        && optionalText(d, ks, 'timeSlot', 32)
+        && optionalInt(d, ks, 'hour', 0, 23)
+        && commonMarkFields(d, ks);
+    }
+
+    function isValidDiaryEntry(d, ks) {
+      return ks.hasOnly(['date', 'timeSlot', 'hour', 'overallSeverity', 'notes', 'stationId', 'createdAt',
+          'symptoms', 'allergens', 'updatedAt'])
+        && d.keys().hasAll(['date'])
+        && requiredDate(d, ks, 'date')
+        && optionalText(d, ks, 'timeSlot', 32)
+        && optionalInt(d, ks, 'hour', 0, 23)
+        && optionalInt(d, ks, 'overallSeverity', 0, 10)
+        && optionalText(d, ks, 'notes', 50000)
+        && optionalList(d, ks, 'symptoms', 500)
+        && optionalList(d, ks, 'allergens', 500)
+        && commonMarkFields(d, ks);
+    }
+
+    function isValidMedicationEntry(d, ks) {
+      return ks.hasOnly(['medicationId', 'startDate', 'endDate', 'status', 'notes', 'createdAt',
+          'reminderEnabled', 'reminderIntervalDays', 'reminderTime', 'targetUid', 'reminderType',
+          'reminderWeekdays', 'updatedAt'])
+        && d.keys().hasAll(['medicationId', 'startDate'])
+        && requiredInt(d, ks, 'medicationId')
+        && requiredDate(d, ks, 'startDate')
+        && optionalDate(d, ks, 'endDate')
+        && optionalText(d, ks, 'status', 32)
+        && optionalText(d, ks, 'notes', 50000)
+        && optionalBool(d, ks, 'reminderEnabled')
+        && optionalInt(d, ks, 'reminderIntervalDays', 0, 3660)
+        && (unsetOrNull(d, ks, 'reminderTime')
+          || (d.reminderTime is string && d.reminderTime.matches('^([01]?[0-9]|2[0-3]):[0-5][0-9]$')))
+        && optionalText(d, ks, 'targetUid', 128)
+        && optionalText(d, ks, 'reminderType', 32)
+        && optionalText(d, ks, 'reminderWeekdays', 32)
+        && commonMarkFields(d, ks);
+    }
+
+    function isValidMedicationRecord(d, ks) {
+      return ks.hasOnly(['name', 'dosage', 'category', 'icon', 'isCustom', 'targetUid', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['name'])
+        && requiredText(d, ks, 'name', 2000)
+        && optionalText(d, ks, 'dosage', 2000)
+        && optionalText(d, ks, 'category', 32)
+        && optionalText(d, ks, 'icon', 500)
+        && optionalBool(d, ks, 'isCustom')
+        && optionalText(d, ks, 'targetUid', 128)
+        && commonMarkFields(d, ks);
+    }
+
+    function isValidMedicationTakenLog(d, ks) {
+      return ks.hasOnly(['medicationEntryId', 'date', 'takenAt', 'takenByUid', 'updatedAt'])
+        && d.keys().hasAll(['medicationEntryId', 'date'])
+        && requiredInt(d, ks, 'medicationEntryId')
+        && requiredDate(d, ks, 'date')
+        && optionalMoment(d, ks, 'takenAt')
+        && optionalText(d, ks, 'takenByUid', 128)
+        && optionalInt(d, ks, 'updatedAt', 0, 9223372036854775807);
+    }
+
     match /marks/{childUid}/symptomMarks/{markId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidSymptomMark(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/quickMarks/{markId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/diaryEntries/{entryId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidDiaryEntry(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/medicationEntries/{entryId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/medicationRecords/{recordId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidMedicationRecord(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/medicationTakenLogs/{logId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+      allow create, update: if canParentWrite(childUid) && isValidMedicationTakenLog(request.resource.data, writtenKeys());
+      allow delete: if canParentWrite(childUid);
     }
 
     match /oieForecasts/{locationId} {
