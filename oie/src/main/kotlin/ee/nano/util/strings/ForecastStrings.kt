@@ -14,7 +14,7 @@ internal val ForecastStrings = mapOf(
     "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
     "forecast.empty.body" to mapOf(
         AppLanguage.ET to "Õietolmu prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on vaates Õietolm.",
-        AppLanguage.EN to "The pollen forecast is not available for this location or day. Measured pollen data remains available in Pollen."
+        AppLanguage.EN to "The pollen forecast is not available for this location or day. Measured pollen data remains available in Oie."
     ),
     "forecast.source.provider" to mapOf(AppLanguage.ET to "Prognoosi allikas: Open-Meteo / CAMS", AppLanguage.EN to "Forecast source: Open-Meteo / CAMS"),
     "forecast.source.cams" to mapOf(

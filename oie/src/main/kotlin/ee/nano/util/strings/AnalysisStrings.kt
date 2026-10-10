@@ -62,7 +62,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_show_advanced" to mapOf(AppLanguage.ET to "Vali mitu inimest", AppLanguage.EN to "Select multiple people"),
     "analysis.export_hide_advanced" to mapOf(AppLanguage.ET to "Peida mitme inimese valik", AppLanguage.EN to "Hide multi-person selection"),
     "analysis.export_active_person" to mapOf(AppLanguage.ET to "aktiivne", AppLanguage.EN to "active"),
-    "analysis.export_group_oie" to mapOf(AppLanguage.ET to "õietolm", AppLanguage.EN to "pollen"),
+    "analysis.export_group_oie" to mapOf(AppLanguage.ET to "õietolm", AppLanguage.EN to "oie"),
     "analysis.export_group_health" to mapOf(AppLanguage.ET to "sümptomid ja allergeenid", AppLanguage.EN to "symptoms and allergens"),
     "analysis.export_group_med_periods" to mapOf(AppLanguage.ET to "ravimiperioodid", AppLanguage.EN to "medication periods"),
     "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),

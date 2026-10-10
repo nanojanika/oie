@@ -15,7 +15,7 @@ class ViewModelFactoriesTest {
     )
 
     private val unguarded = mapOf(
-        "UndoViewModel" to "no constructor parameters, so injection never changes how it is built",
+        "UndoViewModel" to "no constructor parameters, so nothing changes how it is built",
     )
 
     private val exempt = setOf("test/kotlin/ee/nano/testsupport/ViewModelFactories.kt")
