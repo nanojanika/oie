@@ -11,6 +11,8 @@ import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.lastMeasuredDay
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
@@ -59,7 +61,7 @@ sealed class OieUiState {
         val lastMeasuredDate: String?,
         val symptomsByDate: Map<String, List<String>> = emptyMap()
     ) : OieUiState()
-    object Error : OieUiState()
+    data class Error(val kind: RemoteErrorKind) : OieUiState()
 }
 
 class OieViewModel(
@@ -288,7 +290,7 @@ class OieViewModel(
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "fetchOieData failed", e)
-                _uiState.value = OieUiState.Error
+                _uiState.value = OieUiState.Error(e.remoteErrorKind())
             }
         }
     }

@@ -1,6 +1,9 @@
 package ee.nano.data.remote
 
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.RemoteFetchException
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -122,8 +125,25 @@ class OpenMeteoRemoteDataSourceTest {
 
     private fun epoch(instant: String): Long = java.time.Instant.parse(instant).epochSecond
 
+    @Test
+    fun `an http error status leaves as a server fault and a lost connection as offline`() = runBlocking {
+        val cases = listOf(
+            retrofit2.HttpException(retrofit2.Response.error<Any>(502, "".toResponseBody(null))) to RemoteErrorKind.SERVER,
+            java.net.UnknownHostException("air-quality-api.open-meteo.com") to RemoteErrorKind.OFFLINE
+        )
+        cases.forEach { (cause, kind) ->
+            val dataSource = OpenMeteoRemoteDataSource(FakeOieForecastApiService(failure = cause))
+
+            val thrown = runCatching { dataSource.getLatestForecast("tallinn") }.exceptionOrNull()
+
+            assertTrue("expected RemoteFetchException, got $thrown", thrown is RemoteFetchException)
+            assertEquals(kind, (thrown as RemoteFetchException).kind)
+        }
+    }
+
     private class FakeOieForecastApiService(
-        private val response: OpenMeteoResponse
+        private val response: OpenMeteoResponse = OpenMeteoResponse(OpenMeteoHourlyData(time = emptyList())),
+        private val failure: Exception? = null
     ) : OieForecastApiService {
         var request: Request? = null
             private set
@@ -139,6 +159,7 @@ class OpenMeteoRemoteDataSourceTest {
             pastDays: Int
         ): OpenMeteoResponse {
             request = Request(latitude, longitude, hourly, domains, timezone, timeformat, forecastDays, pastDays)
+            failure?.let { throw it }
             return response
         }
     }

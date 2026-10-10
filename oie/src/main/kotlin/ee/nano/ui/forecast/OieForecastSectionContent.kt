@@ -292,6 +292,7 @@ fun OieForecastSectionContent(
                         is OieForecastUiState.Error -> ForecastUnavailableContent(
                             reasonKey = currentState.messageKey,
                             isError = true,
+                            showConnectionHint = currentState.showsConnectionHint,
                             onRetry = viewModel::retryForecastRead
                         )
                     }
@@ -328,6 +329,7 @@ private fun ForecastLoadingContent() {
 private fun ForecastUnavailableContent(
     reasonKey: String,
     isError: Boolean = false,
+    showConnectionHint: Boolean = false,
     onRetry: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -356,7 +358,7 @@ private fun ForecastUnavailableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Start
                 )
-                if (isError) {
+                if (showConnectionHint) {
                     Text(
                         text = AppStrings.get("error.troubleshoot", lang),
                         style = MaterialTheme.typography.labelSmall,

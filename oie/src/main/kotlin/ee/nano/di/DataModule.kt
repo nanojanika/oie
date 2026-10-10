@@ -16,6 +16,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.time.Duration
 
 val databaseModule = module {
     single { DiaryDatabase.getInstance(androidContext()) }
@@ -47,19 +48,29 @@ val dataModule = module {
     single { OpenMeteoRemoteDataSource(get(named("openMeteo"))) }
 }
 
+internal val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
+
+internal val READ_TIMEOUT: Duration = Duration.ofSeconds(10)
+
+internal val CALL_TIMEOUT: Duration = Duration.ofSeconds(20)
+
 internal fun buildHttpClient(debug: Boolean): OkHttpClient =
     OkHttpClient.Builder()
+        .connectTimeout(CONNECT_TIMEOUT)
+        .readTimeout(READ_TIMEOUT)
+        .callTimeout(CALL_TIMEOUT)
         .apply {
             if (debug) addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
         }
         .build()
 
+internal val apiJson = Json { ignoreUnknownKeys = true }
+
 private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
-    val json = Json { ignoreUnknownKeys = true }
     return Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)
-        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .addConverterFactory(apiJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(T::class.java)
 }

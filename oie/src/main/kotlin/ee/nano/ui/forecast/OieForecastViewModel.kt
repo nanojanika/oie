@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.remoteErrorKind
 
 sealed interface OieForecastUiState {
     data class Loading(
@@ -55,8 +57,17 @@ sealed interface OieForecastUiState {
     data class Error(
         val selectedLocation: OieForecastLocation,
         val locations: List<OieForecastLocation> = OieForecastLocation.entries,
-        val messageKey: String = "forecast.error.generic"
-    ) : OieForecastUiState
+        val kind: RemoteErrorKind = RemoteErrorKind.SERVER
+    ) : OieForecastUiState {
+        val messageKey: String
+            get() = when (kind) {
+                RemoteErrorKind.OFFLINE -> "forecast.error.offline"
+                RemoteErrorKind.SERVER -> "forecast.error.server"
+            }
+
+        val showsConnectionHint: Boolean
+            get() = kind == RemoteErrorKind.OFFLINE
+    }
 }
 
 class OieForecastViewModel(
@@ -155,7 +166,7 @@ class OieForecastViewModel(
             throw e
         } catch (e: Exception) {
             logForecastLoadFailure(selectedLocation.locationId, e)
-            _uiState.value = OieForecastUiState.Error(selectedLocation, locations)
+            _uiState.value = OieForecastUiState.Error(selectedLocation, locations, e.remoteErrorKind())
         }
     }
 

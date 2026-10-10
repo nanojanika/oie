@@ -59,8 +59,10 @@ class OieRepository(
         }
     }
 
-    private suspend fun call(indicators: String, range: String, station: OieStation) =
-        api.getOieData(indicators = indicators, range = range, stations = station.stationId)
+    private suspend fun call(indicators: String, range: String, station: OieStation): List<OieMeasurement> =
+        apiCall { api.getOieData(indicators = indicators, range = range, stations = station.stationId) }
+            .getOrThrow()
+            .map { it.toDomain() }
 
     private fun apiRange(startIso: String, endIso: String) =
         "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(endIso)}"

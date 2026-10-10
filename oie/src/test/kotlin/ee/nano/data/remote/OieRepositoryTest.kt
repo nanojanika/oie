@@ -1,10 +1,13 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.remoteErrorKind
 import ee.nano.testsupport.TestClock
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -129,11 +132,41 @@ class OieRepositoryTest {
 
     @Test
     fun `an api failure in either part reaches the caller`() = runBlocking {
-        val repository = OieRepository(FailingOieApiService(), clock)
+        val repository = OieRepository(FailingOieApiService { throw java.io.IOException("ohuseire unreachable") }, clock)
 
         val failure = runCatching { repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN) }
 
-        assertTrue(failure.exceptionOrNull() is java.io.IOException)
+        assertEquals(RemoteErrorKind.OFFLINE, kindOf(failure.exceptionOrNull()))
+    }
+
+    @Test
+    fun `an http error status reaches the caller as a server fault`() = runBlocking {
+        val repository = OieRepository(FailingOieApiService { throw httpError(503) }, clock)
+
+        val failure = runCatching { repository.getOieData("25.09.2026,07.10.2026", OieStation.TALLINN) }
+
+        assertEquals(RemoteErrorKind.SERVER, kindOf(failure.exceptionOrNull()))
+    }
+
+    @Test
+    fun `a malformed body in a split fetch propagates unchanged and reads as a server fault`() = runBlocking {
+        val malformed = kotlinx.serialization.SerializationException("not a list")
+        val repository = OieRepository(FailingOieApiService { throw malformed }, clock)
+
+        val failure = runCatching { repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN) }.exceptionOrNull()
+
+        assertTrue("got $failure", failure is kotlinx.serialization.SerializationException)
+        assertEquals(RemoteErrorKind.SERVER, failure!!.remoteErrorKind())
+    }
+
+    @Test
+    fun `wire rows become measured domain rows`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
+
+        val rows = OieRepository(api, clock).getOieData("25.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertTrue(rows.isNotEmpty())
+        assertTrue(rows.none { it.isForecast })
     }
 
     private class OhuseireLikeApi(
@@ -150,7 +183,7 @@ class OieRepositoryTest {
             resolution: String,
             stations: String,
             type: String
-        ): List<OieMeasurement> {
+        ): List<OieMeasurementDto> {
             synchronized(ranges) { ranges += range }
             val (start, end) = range.split(",").map { DateUtils.apiToIso(it) }
             val archive = start < DateUtils.addDays(today, -14)
@@ -164,7 +197,7 @@ class OieRepositoryTest {
                         day == lastRealDay -> lastDayValue
                         else -> "3"
                     }
-                    OieMeasurement(
+                    OieMeasurementDto(
                         id = if (archive) null else day.hashCode() + i,
                         measured = if (archive) "$day 0${i + 1}:00:00" else "$day 01:00:00",
                         value = value,
@@ -176,14 +209,14 @@ class OieRepositoryTest {
         }
     }
 
-    private class FailingOieApiService : OieApiService {
+    private class FailingOieApiService(private val failure: () -> Nothing) : OieApiService {
         override suspend fun getOieData(
             indicators: String,
             range: String,
             resolution: String,
             stations: String,
             type: String
-        ): List<OieMeasurement> = throw java.io.IOException("ohuseire unreachable")
+        ): List<OieMeasurementDto> = failure()
     }
 
     private class RecordingOieApiService : OieApiService {
@@ -199,7 +232,7 @@ class OieRepositoryTest {
             resolution: String,
             stations: String,
             type: String
-        ): List<OieMeasurement> {
+        ): List<OieMeasurementDto> {
             lastIndicators = indicators
             lastRange = range
             lastResolution = resolution
@@ -207,5 +240,14 @@ class OieRepositoryTest {
             lastType = type
             return emptyList()
         }
+    }
+
+    private fun httpError(code: Int) = retrofit2.HttpException(
+        retrofit2.Response.error<Any>(code, "".toResponseBody(null))
+    )
+
+    private fun kindOf(thrown: Throwable?): RemoteErrorKind {
+        assertTrue("expected RemoteFetchException, got $thrown", thrown is RemoteFetchException)
+        return (thrown as RemoteFetchException).kind
     }
 }
