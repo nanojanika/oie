@@ -1,10 +1,13 @@
 package ee.nano.ui.diary
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.dp
-import ee.nano.ui.common.rememberIsCompactHeight
-import ee.nano.ui.common.rememberIsLargeWindow
-import ee.nano.ui.common.rememberIsWiderThanTall
+import ee.nano.ui.common.AppWindow
+import ee.nano.ui.common.isCompactHeight
+import ee.nano.ui.common.isLargeWindow
+import ee.nano.ui.common.isWiderThanTall
+import ee.nano.ui.common.rememberAppWindow
 
 internal object SymptomCalendarDefaults {
     const val NOTE_MAX_LENGTH = 120
@@ -40,13 +43,16 @@ internal object SymptomCalendarDefaults {
     const val ALPHA_MARK_BACKGROUND = 0.15f
 }
 
-@Composable
-internal fun rememberCalendarCellRatio(): Float {
-    val wide = rememberIsWiderThanTall()
-    return when {
-        rememberIsCompactHeight() -> SymptomCalendarDefaults.RATIO_COMPACT_HEIGHT
-        wide                      -> SymptomCalendarDefaults.RATIO_WIDE
-        rememberIsLargeWindow()   -> SymptomCalendarDefaults.RATIO_LARGE_TALL
-        else                      -> SymptomCalendarDefaults.RATIO_REGULAR
-    }
+internal fun calendarCellRatio(window: AppWindow): Float = when {
+    window.sizeClass.isCompactHeight -> SymptomCalendarDefaults.RATIO_COMPACT_HEIGHT
+    window.isWiderThanTall           -> SymptomCalendarDefaults.RATIO_WIDE
+    window.sizeClass.isLargeWindow   -> SymptomCalendarDefaults.RATIO_LARGE_TALL
+    else                             -> SymptomCalendarDefaults.RATIO_REGULAR
 }
+
+@Immutable
+internal data class CalendarCellLayout(val compactHeight: Boolean, val ratio: Float)
+
+@Composable
+internal fun rememberCalendarCellLayout(): CalendarCellLayout =
+    rememberAppWindow().let { CalendarCellLayout(compactHeight = it.sizeClass.isCompactHeight, ratio = calendarCellRatio(it)) }

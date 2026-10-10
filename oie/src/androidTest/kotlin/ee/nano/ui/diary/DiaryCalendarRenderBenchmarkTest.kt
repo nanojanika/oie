@@ -16,11 +16,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +37,7 @@ import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
 import java.util.Locale.ROOT
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,12 +62,15 @@ class DiaryCalendarRenderBenchmarkTest {
 
         activate(mode, BASELINE, BASELINE_TAG)
         activate(mode, CANDIDATE, CANDIDATE_TAG)
+        composeRule.runOnIdle {
+            assertEquals("the candidate's window must be a portrait phone's: $candidateLayout", PORTRAIT_PHONE_LAYOUT, candidateLayout)
+        }
         repeat(WARM_UP_RUNS) {
             activate(mode, BASELINE, BASELINE_TAG)
             activate(mode, CANDIDATE, CANDIDATE_TAG)
         }
-        val baselineRuns = mutableListOf<Double>()
-        val candidateRuns = mutableListOf<Double>()
+        val baselineRuns = mutableListOf<RenderTiming>()
+        val candidateRuns = mutableListOf<RenderTiming>()
         repeat(MEASURED_RUNS) { index ->
             if (index % 2 == 0) {
                 baselineRuns += activate(mode, BASELINE, BASELINE_TAG)
@@ -72,15 +81,16 @@ class DiaryCalendarRenderBenchmarkTest {
             }
         }
 
-        val baselineMedian = baselineRuns.median()
-        val candidateMedian = candidateRuns.median()
+        val baselineMedian = baselineRuns.medianMs { it.totalNanos }
+        val candidateMedian = candidateRuns.medianMs { it.totalNanos }
         val ratio = candidateMedian / baselineMedian
         Log.i(
             TAG,
             "baselineCommit=$BASELINE_COMMIT baselineSource=$BASELINE_SOURCE_SHA256 " +
-                "fixture=symptom_calendar_35_days warmups=$WARM_UP_RUNS runs=$MEASURED_RUNS " +
-                "baselineRuns=${baselineRuns.joinToString(",") { it.format() }} " +
-                "candidateRuns=${candidateRuns.joinToString(",") { it.format() }} " +
+                "method=composition_layout fixture=symptom_calendar_35_days warmups=$WARM_UP_RUNS runsPerSide=${MEASURED_RUNS / 2} " +
+                "baselineRuns=${baselineRuns.joinToString(",") { (it.totalNanos / NANOS_PER_MS).format() }} " +
+                "candidateRuns=${candidateRuns.joinToString(",") { (it.totalNanos / NANOS_PER_MS).format() }} " +
+                "baselineParts=${baselineRuns.partsMs()} candidateParts=${candidateRuns.partsMs()} " +
                 "baselineMedianMs=${baselineMedian.format()} candidateMedianMs=${candidateMedian.format()} " +
                 "ratio=${ratio.format()} limit=$MAX_RATIO"
         )
@@ -90,17 +100,25 @@ class DiaryCalendarRenderBenchmarkTest {
         )
     }
 
-    private fun activate(mode: MutableState<Int>, value: Int, readyTag: String): Double {
+    private fun activate(mode: MutableState<Int>, value: Int, readyTag: String): RenderTiming {
         composeRule.runOnIdle { mode.value = HIDDEN }
-        val started = SystemClock.elapsedRealtimeNanos()
-        composeRule.runOnIdle { mode.value = value }
+        composeRule.runOnIdle {
+            timing = RenderTiming()
+            mode.value = value
+        }
         composeRule.onNodeWithTag(readyTag).assertExists()
-        return (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+        return composeRule.runOnIdle {
+            val run = timing
+            check(run.compositionNanos > 0 && run.measureNanos > 0 && run.placeNanos > 0) { "$readyTag not timed: $run" }
+            check(run.rowsPlacedInPlace == WEEKS) { "$readyTag placed ${run.rowsPlacedInPlace} of $WEEKS rows in the timed placement: $run" }
+            run
+        }
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun CandidateCalendar(days: List<CalendarDay>) {
         ProvideAppWindow {
+            candidateLayout = rememberCalendarCellLayout()
             CalendarRows(days, CANDIDATE_TAG) { day ->
                 SymptomDayCell(
                     day = day,
@@ -113,7 +131,7 @@ class DiaryCalendarRenderBenchmarkTest {
         }
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun BaselineCalendar(days: List<CalendarDay>) {
         CalendarRows(days, BASELINE_TAG) { day ->
             val marked = day.dayNum % 3 == 0
@@ -146,15 +164,47 @@ class DiaryCalendarRenderBenchmarkTest {
         }
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun CalendarRows(
         days: List<CalendarDay>,
         tag: String,
-        cell: @androidx.compose.runtime.Composable RowScope.(CalendarDay) -> Unit
+        cell: @Composable RowScope.(CalendarDay) -> Unit
     ) {
-        Column(Modifier.fillMaxWidth().testTag(tag)) {
-            days.chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth()) { week.forEach { cell(it) } }
+        val run = timing
+        val compositionStart = remember(run) { SystemClock.elapsedRealtimeNanos() }
+        SideEffect {
+            if (run.compositionNanos == 0L) run.compositionNanos = SystemClock.elapsedRealtimeNanos() - compositionStart
+        }
+        Layout(
+            content = {
+                Column(Modifier.fillMaxWidth().testTag(tag)) {
+                    days.chunked(DAYS_PER_WEEK).forEach { week ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .layout { measurable, constraints ->
+                                    val row = measurable.measure(constraints)
+                                    layout(row.width, row.height) {
+                                        run.rowsPlaced++
+                                        row.place(0, 0)
+                                    }
+                                }
+                        ) { week.forEach { cell(it) } }
+                    }
+                }
+            }
+        ) { measurables, constraints ->
+            val measureStart = SystemClock.elapsedRealtimeNanos()
+            val rows = measurables.single().measure(constraints)
+            if (run.measureNanos == 0L) run.measureNanos = SystemClock.elapsedRealtimeNanos() - measureStart
+            layout(rows.width, rows.height) {
+                val placedBefore = run.rowsPlaced
+                val placeStart = SystemClock.elapsedRealtimeNanos()
+                rows.place(0, 0)
+                if (run.placeNanos == 0L) {
+                    run.placeNanos = SystemClock.elapsedRealtimeNanos() - placeStart
+                    run.rowsPlacedInPlace = run.rowsPlaced - placedBefore
+                }
             }
         }
     }
@@ -167,20 +217,53 @@ class DiaryCalendarRenderBenchmarkTest {
         )
     }
 
-    private fun List<Double>.median() = sorted().let { (it[4] + it[5]) / 2.0 }
+    private class RenderTiming {
+        var compositionNanos = 0L
+        var measureNanos = 0L
+        var placeNanos = 0L
+        var rowsPlaced = 0
+        var rowsPlacedInPlace = 0
+        val totalNanos get() = compositionNanos + measureNanos + placeNanos
+        override fun toString() =
+            "composition=$compositionNanos measure=$measureNanos place=$placeNanos rowsPlacedInPlace=$rowsPlacedInPlace"
+    }
+
+    private var timing = RenderTiming()
+    private var candidateLayout: CalendarCellLayout? = null
+
+    private fun List<RenderTiming>.medianMs(part: (RenderTiming) -> Long): Double {
+        require(isNotEmpty()) { "no runs" }
+        val sorted = map { part(it) / NANOS_PER_MS }.sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2.0
+    }
+
+    private fun List<RenderTiming>.partsMs() =
+        "composition:${medianMs { it.compositionNanos }.format()}" +
+            "/measure:${medianMs { it.measureNanos }.format()}" +
+            "/place:${medianMs { it.placeNanos }.format()}"
     private fun Double.format() = "%.3f".format(ROOT, this)
 
     private companion object {
         const val TAG = "DIARY_CALENDAR_BENCHMARK"
         const val BASELINE_COMMIT = ""
         const val BASELINE_SOURCE_SHA256 = ""
-        const val WARM_UP_RUNS = 3
-        const val MEASURED_RUNS = 10
+        const val WARM_UP_RUNS = 10
+
+        const val MEASURED_RUNS = 40
+        const val NANOS_PER_MS = 1_000_000.0
         const val MAX_RATIO = 1.15
         const val HIDDEN = 0
         const val BASELINE = 1
         const val CANDIDATE = 2
         const val BASELINE_TAG = "diary-calendar-baseline-ready"
         const val CANDIDATE_TAG = "diary-calendar-candidate-ready"
+        const val DAYS_PER_WEEK = 7
+        const val WEEKS = 5
+        val PORTRAIT_PHONE_LAYOUT = CalendarCellLayout(compactHeight = false, ratio = SymptomCalendarDefaults.RATIO_REGULAR)
+
+        init {
+            check(MEASURED_RUNS >= 2 && MEASURED_RUNS % 2 == 0) { "MEASURED_RUNS must be even and at least 2" }
+        }
     }
 }

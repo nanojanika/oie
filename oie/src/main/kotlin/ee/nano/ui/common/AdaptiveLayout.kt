@@ -33,6 +33,9 @@ import ee.nano.ui.theme.Spacing
 @Immutable
 class AppWindow(val sizeClass: WindowSizeClass, val size: DpSize)
 
+internal val AppWindow.isWiderThanTall: Boolean
+    get() = size.width > size.height
+
 private val LocalAppWindow = staticCompositionLocalOf<AppWindow?> { null }
 
 @Composable
@@ -47,6 +50,9 @@ private fun readAppWindow(): AppWindow =
 
 @Composable
 private fun appWindow(): AppWindow = LocalAppWindow.current ?: readAppWindow()
+
+@Composable
+internal fun rememberAppWindow(): AppWindow = appWindow()
 
 @Composable
 fun rememberWindowSizeClass(): WindowSizeClass = appWindow().sizeClass
@@ -64,7 +70,7 @@ fun rememberIsCompactHeight(): Boolean = rememberWindowSizeClass().isCompactHeig
 fun rememberIsLargeWindow(): Boolean = rememberWindowSizeClass().isLargeWindow
 
 @Composable
-fun rememberIsWiderThanTall(): Boolean = appWindow().size.let { it.width > it.height }
+fun rememberIsWiderThanTall(): Boolean = appWindow().isWiderThanTall
 
 @Composable
 fun rememberWindowHeight(): Dp = appWindow().size.height

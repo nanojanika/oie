@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -30,7 +31,6 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.ui.common.MonthNavigationHeader
-import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SymptomMarkColor
@@ -113,9 +113,13 @@ fun SymptomDayCell(
     onClick:     () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val compactHeight  = rememberIsCompactHeight()
-    val cellRatio      = rememberCalendarCellRatio()
+    val cellLayout     = rememberCalendarCellLayout()
+    val compactHeight  = cellLayout.compactHeight
+    val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
+    val description = if (day.isPadding) null else remember(day, lang, isMarked, markedLabel) {
+        lazy(LazyThreadSafetyMode.NONE) { calendarDayDescription(day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel) }
+    }
     val backgroundColor = if (isMarked) {
         SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND)
     } else {
@@ -146,10 +150,8 @@ fun SymptomDayCell(
                 )
             )
             .then(
-                if (day.isPadding) Modifier
-                else Modifier.semantics {
-                    contentDescription = calendarDayDescription(day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel)
-                }
+                if (description == null) Modifier
+                else Modifier.semantics { contentDescription = description.value }
             ),
         contentAlignment = Alignment.Center
     ) {
