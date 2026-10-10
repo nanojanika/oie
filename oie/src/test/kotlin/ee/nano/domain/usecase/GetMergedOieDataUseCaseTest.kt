@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
@@ -414,7 +415,7 @@ class GetMergedOieDataUseCaseTest {
                             trend = null,
                             quality = null,
                             isAvailable = true,
-                            disposition = "available",
+                            disposition = ForecastDisposition.AVAILABLE,
                             visibility = "visible",
                             forecastLabel = "forecast"
                         )

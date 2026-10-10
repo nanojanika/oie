@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import android.util.Log
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
@@ -977,7 +978,7 @@ class CorrelationViewModelTest {
                                 speciesKey = "BIRCH", labelEt = "", labelEn = "", value = 500.0,
                                 unit = "grains/m3",
                                 trend = null, quality = null, isAvailable = true,
-                                disposition = "available", visibility = "visible",
+                                disposition = ForecastDisposition.AVAILABLE, visibility = "visible",
                                 forecastLabel = "forecast"
                             )
                         )

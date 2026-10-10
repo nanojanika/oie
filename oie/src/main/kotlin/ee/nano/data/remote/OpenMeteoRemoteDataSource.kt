@@ -1,5 +1,6 @@
 package ee.nano.data.remote
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -86,7 +87,7 @@ class OpenMeteoRemoteDataSource(
         labelEt: String,
         labelEn: String,
         value: Double?,
-        disposition: String = "available"
+        disposition: ForecastDisposition = ForecastDisposition.AVAILABLE
     ): OieForecastSpecies {
         return OieForecastSpecies(
             speciesKey = key,

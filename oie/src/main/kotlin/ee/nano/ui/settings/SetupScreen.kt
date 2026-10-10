@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
@@ -82,7 +83,7 @@ fun SetupScreen(
 
     var nickname by rememberSaveable { mutableStateOf(existingProfile?.nickname ?: "") }
     var avatar by rememberSaveable { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
-    var role by rememberSaveable { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
+    var role by rememberSaveable { mutableStateOf(existingProfile?.role ?: UserRole.CHILD) }
     var openDialog by rememberSaveable { mutableStateOf<SetupDialog?>(null) }
 
     SetupDialogs(openDialog.takeIf { ownDataState == OwnDataState.READY || it == SetupDialog.ROLE_CHANGE }, { openDialog = null },
@@ -221,7 +222,7 @@ private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RoleChooser(selected: String, onSelect: (String) -> Unit) {
+private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
     val lang = LocalAppLanguage.current
     Text(
         text       = AppStrings.get("setup.role_question", lang),
@@ -235,8 +236,8 @@ private fun RoleChooser(selected: String, onSelect: (String) -> Unit) {
         modifier              = Modifier.fillMaxWidth()
     ) {
         listOf(
-            UserProfile.ROLE_CHILD  to AppStrings.get("setup.role.child", lang),
-            UserProfile.ROLE_PARENT to AppStrings.get("setup.role.parent", lang)
+            UserRole.CHILD  to AppStrings.get("setup.role.child", lang),
+            UserRole.PARENT to AppStrings.get("setup.role.parent", lang)
         ).forEach { (r, label) ->
             FilterChip(
                 selected = selected == r,

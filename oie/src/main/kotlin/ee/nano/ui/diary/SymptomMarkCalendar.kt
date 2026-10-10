@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.LocalUndoController
+import ee.nano.util.enumOrNull
 import java.util.Locale
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.domain.model.newRecordId
@@ -75,9 +76,7 @@ fun SymptomMarkCalendar(
     noteDialogDate
         ?.takeIf { noteDialogTargetUid == state.activeTargetUid }
         ?.let { date ->
-        val origin = noteDialogOrigin
-            ?.let { runCatching { SymptomNoteOrigin.valueOf(it) }.getOrNull() }
-            ?: return@let
+        val origin = enumOrNull<SymptomNoteOrigin>(noteDialogOrigin) ?: return@let
         val markIdAtOpen = noteDialogMarkId
         val existingMark = if (origin.isExisting) {
             SymptomMark(

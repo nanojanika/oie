@@ -2,8 +2,10 @@ package ee.nano.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -34,10 +36,10 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
     override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
         avatar           = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
-        role             = prefs.getString(KEY_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD,
+        role             = UserRole.fromKey(prefs.getString(KEY_ROLE, null)),
         firebaseUid      = prefs.getString(KEY_FIREBASE_UID, null),
         pairingCode      = prefs.getString(KEY_PAIRING_CODE, null),
-        defaultTab       = prefs.getString(KEY_DEFAULT_TAB, "") ?: "",
+        defaultTab       = DefaultTab.fromKeyOrNull(prefs.getString(KEY_DEFAULT_TAB, null)),
         selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id),
         showSymptoms     = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true),
         isInactive       = prefs.getBoolean(KEY_IS_INACTIVE, false),
@@ -63,12 +65,12 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         val ed = prefs.edit()
         ed.putString(KEY_NICKNAME, profile.nickname)
         ed.putString(KEY_AVATAR, profile.avatar)
-        ed.putString(KEY_ROLE, profile.role)
+        ed.putString(KEY_ROLE, profile.role.key)
         if (profile.firebaseUid != null) ed.putString(KEY_FIREBASE_UID, profile.firebaseUid)
         else ed.remove(KEY_FIREBASE_UID)
         if (profile.pairingCode != null) ed.putString(KEY_PAIRING_CODE, profile.pairingCode)
         else ed.remove(KEY_PAIRING_CODE)
-        ed.putString(KEY_DEFAULT_TAB, profile.defaultTab)
+        ed.putString(KEY_DEFAULT_TAB, profile.defaultTab?.key.orEmpty())
         ed.putInt(KEY_SELECTED_STATION, profile.selectedStation)
         ed.putBoolean(KEY_SHOW_SYMPTOMS, profile.showSymptoms)
         ed.putBoolean(KEY_IS_INACTIVE, profile.isInactive)
@@ -95,8 +97,8 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
     }
 
-    override fun setDefaultTab(tab: String) = write {
-        prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
+    override fun setDefaultTab(tab: DefaultTab) = write {
+        prefs.edit().putString(KEY_DEFAULT_TAB, tab.key).apply()
     }
 
     override fun savePersonName(uid: String, name: String) {
@@ -210,7 +212,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")
             ed.putString(KEY_AVATAR,      prefs.getString(KEY_BACKUP_AVATAR, "🦊") ?: "🦊")
-            ed.putString(KEY_ROLE,        prefs.getString(KEY_BACKUP_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD)
+            ed.putString(KEY_ROLE,        prefs.getString(KEY_BACKUP_ROLE, UserRole.CHILD.key) ?: UserRole.CHILD.key)
             val backupUid = prefs.getString(KEY_BACKUP_FIREBASE_UID, null)
             if (backupUid != null) ed.putString(KEY_FIREBASE_UID, backupUid) else ed.remove(KEY_FIREBASE_UID)
             val backupCode = prefs.getString(KEY_BACKUP_PAIRING_CODE, null)

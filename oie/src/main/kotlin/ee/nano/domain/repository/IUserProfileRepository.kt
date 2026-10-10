@@ -1,5 +1,6 @@
 package ee.nano.domain.repository
 
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
@@ -16,7 +17,7 @@ interface IUserProfileRepository {
     fun setSelectedStation(stationId: Int)
     fun isSetupComplete(): Boolean
     fun setFirebaseUid(uid: String)
-    fun setDefaultTab(tab: String)
+    fun setDefaultTab(tab: DefaultTab)
 
     val profileFlow: kotlinx.coroutines.flow.StateFlow<UserProfile>
 

@@ -109,8 +109,6 @@ class CancellationRethrowSourceTest {
 
         val ALLOWED = mapOf(
             "ui/analysis/AnalysisDataScreen.kt#CsvExportEffects" to 1,
-            "ui/diary/AddCustomMedicationDialog.kt#AddCustomMedicationDialog" to 1,
-            "ui/diary/SymptomMarkCalendar.kt#closeNoteDialog" to 1,
             "sync/AccountDeletionController.kt#deleteAccount" to 1,
             "sync/AuthSyncManager.kt#signOutAndRestore" to 1,
             "sync/DiarySyncManager.kt#fetchSymptomMarks" to 1,

@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
@@ -81,7 +82,7 @@ class AccountDeletionControllerTest {
 
     @Test
     fun `a closed account with parents and data is deleted once the own data has loaded`() = runTest {
-        profile.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD, isInactive = true))
+        profile.save(UserProfile(nickname = "Mari", role = UserRole.CHILD, isInactive = true))
         sync.hasLinkedParents.value = true
         hasOwnRemoteData.value = true
 
@@ -175,7 +176,7 @@ class AccountDeletionControllerTest {
 
     @Test
     fun `a child with linked parents and own data must request the deletion instead`() = runTest {
-        profile.save(UserProfile(role = UserProfile.ROLE_CHILD))
+        profile.save(UserProfile(role = UserRole.CHILD))
         sync.hasLinkedParents.value = true
         hasOwnRemoteData.value = true
 

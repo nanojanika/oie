@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -59,7 +60,7 @@ class SetupScreenRestorationTest {
             val profile = completed.single()
             assertEquals("Mari", profile.nickname)
             assertEquals("🐱", profile.avatar)
-            assertEquals(UserProfile.ROLE_PARENT, profile.role)
+            assertEquals(UserRole.PARENT, profile.role)
         }
     }
 
@@ -71,7 +72,7 @@ class SetupScreenRestorationTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT),
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.PARENT),
                         onCancel = {},
                         onDeleteAccount = { deletes++ }
                     ) {}

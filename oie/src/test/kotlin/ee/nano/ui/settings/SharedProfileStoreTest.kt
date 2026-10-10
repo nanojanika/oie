@@ -11,8 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import ee.nano.di.profileModule
+import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
-import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.appViewModel
@@ -65,7 +65,7 @@ class SharedProfileStoreTest {
     @Test
     fun `the default view chosen in Seaded is published on the shared profile flow`() {
         val store = koin.get<IUserProfileRepository>()
-        assertEquals(UserProfile.DEFAULT_TAB_SYMPTOM, store.profileFlow.value.resolvedDefaultTab)
+        assertEquals(DefaultTab.SYMPTOM, store.profileFlow.value.resolvedDefaultTab)
 
         render(store)
         composeRule.onNodeWithText(AppStrings.get("settings.default_allergy", lang))
@@ -75,7 +75,7 @@ class SharedProfileStoreTest {
 
         assertEquals(
             "The shared store's profileFlow (Seaded's profile) must carry the new default view",
-            UserProfile.DEFAULT_TAB_ALLERGY,
+            DefaultTab.ALLERGY,
             store.profileFlow.value.defaultTab
         )
     }

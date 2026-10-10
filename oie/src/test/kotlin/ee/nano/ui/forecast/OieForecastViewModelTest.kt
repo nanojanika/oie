@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.testsupport.FakeForecastRepository
 import ee.nano.data.repository.ForecastTimeoutException
 import ee.nano.domain.model.RemoteErrorKind
@@ -710,7 +711,7 @@ class OieForecastViewModelTest {
         disclaimerEn = null,
         coverageStatus = "partial",
         partial = true,
-        speciesDispositions = mapOf("BIRCH" to "available", "HAZEL" to "unavailable"),
+        speciesDispositions = mapOf("BIRCH" to ForecastDisposition.AVAILABLE, "HAZEL" to ForecastDisposition.UNAVAILABLE),
         missingSpecies = listOf("HAZEL"),
         failedSpecies = emptyList(),
         failedLocations = emptyList(),
@@ -758,7 +759,7 @@ class OieForecastViewModelTest {
         trend = null,
         quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
         isAvailable = value != null,
-        disposition = if (value != null) "available" else "unavailable",
+        disposition = if (value != null) ForecastDisposition.AVAILABLE else ForecastDisposition.UNAVAILABLE,
         visibility = "visible",
         forecastLabel = "prognoositud",
         unavailableReason = if (value == null) "source_variable_not_supported" else null

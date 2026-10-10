@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.enum.UserRole
 import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.FieldValue
 import ee.nano.data.local.UserProfileStore
@@ -48,7 +49,7 @@ class RelationSyncManagerTest {
         stubAndroidLog()
         mockkStatic(FieldValue::class)
         every { FieldValue.serverTimestamp() } returns serverTimestamp
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserRole.CHILD)
     }
 
     @After
@@ -106,7 +107,7 @@ class RelationSyncManagerTest {
     @Test
     fun `a refused profile update keeps the profile and its account flags and withdraws the code`() = runManagerTest {
         fixCode()
-        val stored = mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "isInactive" to true, "pendingDeletion" to true)
+        val stored = mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserRole.CHILD.key, "isInactive" to true, "pendingDeletion" to true)
         fake.seed("users/$KID/profile/data", stored)
         fake.fail("users/$KID/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
 
@@ -203,7 +204,7 @@ class RelationSyncManagerTest {
 
     @Test
     fun `approving a role change promotes the child and unlinks every parent in one batch`() = runManagerTest {
-        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserRole.CHILD.key))
         fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
         fake.seed("users/$KID/linkedParents/$PARENT")
         fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
@@ -227,7 +228,7 @@ class RelationSyncManagerTest {
     }
 
     private fun seedOpenRoleRequest() {
-        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserRole.CHILD.key))
         fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
         fake.seed("users/$KID/linkedParents/$PARENT")
     }
@@ -653,7 +654,7 @@ class RelationSyncManagerTest {
 
     @Test
     fun `a role change approval goes through for a half-unlinked parent the child still lists`() = runManagerTest {
-        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserRole.CHILD.key))
         fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
         fake.seed("users/$KID/linkedParents/$PARENT")
         fake.seed("users/$KID/linkedParents/$OTHER_PARENT")

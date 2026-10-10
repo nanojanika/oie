@@ -12,6 +12,7 @@ import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.util.enumOrNull
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -27,8 +28,7 @@ fun AddCustomMedicationDialog(
             save = { state: MutableState<MedicationCategory> -> state.value.name },
             restore = { name: String ->
                 mutableStateOf(
-                    runCatching { MedicationCategory.valueOf(name) }
-                        .getOrDefault(MedicationCategory.ANTIHISTAMINE)
+                    enumOrNull<MedicationCategory>(name) ?: MedicationCategory.ANTIHISTAMINE
                 )
             }
         )
