@@ -351,20 +351,20 @@ internal fun MedicationCatalogItem(
                 )
             }
 
-            if (!readOnly) IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+            if (!readOnly) IconButton(onClick = onEdit) {
                 Icon(
                     Icons.Default.Edit,
-                    contentDescription = AppStrings.get("catalog.edit_medication", lang),
+                    contentDescription = "${AppStrings.get("catalog.edit_medication", lang)}: $displayName",
                     modifier = Modifier.size(16.dp),
                     tint     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
             }
 
             if (record.isCustom && !readOnly) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = AppStrings.get("action.delete", lang),
+                        contentDescription = "${AppStrings.get("action.delete", lang)}: $displayName",
                         modifier = Modifier.size(16.dp),
                         tint     = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
                     )
@@ -382,6 +382,7 @@ internal fun SymptomCatalogItem(
     readOnly: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
+    val symptomName = AppStrings.translateSymptomName(record.nameEt, lang)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -402,7 +403,7 @@ internal fun SymptomCatalogItem(
                 style = MaterialTheme.typography.bodyLarge
             )
             Text(
-                text     = AppStrings.translateSymptomName(record.nameEt, lang),
+                text     = symptomName,
                 style    = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -417,10 +418,10 @@ internal fun SymptomCatalogItem(
             }
 
             if (record.isCustom && !readOnly) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onEdit) {
                     Icon(
                         Icons.Default.Edit,
-                        contentDescription = AppStrings.get("catalog.edit_symptom", lang),
+                        contentDescription = "${AppStrings.get("catalog.edit_symptom", lang)}: $symptomName",
                         modifier = Modifier.size(16.dp),
                         tint     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
@@ -428,10 +429,10 @@ internal fun SymptomCatalogItem(
             }
 
             if (record.isCustom && !readOnly) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = AppStrings.get("action.delete", lang),
+                        contentDescription = "${AppStrings.get("action.delete", lang)}: $symptomName",
                         modifier = Modifier.size(16.dp),
                         tint     = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
                     )

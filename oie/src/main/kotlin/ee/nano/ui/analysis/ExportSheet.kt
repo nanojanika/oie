@@ -3,6 +3,7 @@ package ee.nano.ui.analysis
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -12,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -24,6 +27,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.sheetContainer
 import ee.nano.util.NicknameKind
@@ -128,13 +132,20 @@ fun ExportSetupSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         people.forEach { person ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = MIN_TOUCH_TARGET)
+                                    .toggleable(
+                                        value = person.key in selectedKeys,
+                                        role = Role.Checkbox,
+                                        onValueChange = { onTogglePerson(person.key) }
+                                    )
+                                    .testTag("export-person-${person.key}")
+                                    .padding(start = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Checkbox(
-                                    checked = person.key in selectedKeys,
-                                    onCheckedChange = { onTogglePerson(person.key) }
-                                )
+                                Checkbox(checked = person.key in selectedKeys, onCheckedChange = null)
                                 Text(
                                     text = if (person.isActive) {
                                         "${person.displayName} (${AppStrings.get("analysis.export_active_person", lang)})"

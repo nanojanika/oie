@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.ui.common.DateInputDialog
+import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -341,7 +343,6 @@ private fun MedicationSelectorSection(
         }
         OutlinedButton(
             onClick      = { state.showCustomMedicationDialog.value = true },
-            modifier     = Modifier.height(32.dp),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Icon(Icons.Default.Add, null, Modifier.size(14.dp))
@@ -354,44 +355,55 @@ private fun MedicationSelectorSection(
 }
 
 @Composable
+internal fun SingleDayRow(state: MedicationPickerState) {
+    val lang = LocalAppLanguage.current
+    val today = remember { DateUtils.today() }
+    SwitchRow(AppStrings.get("med.picker.single_day", lang), state.isSingleDay.value) { on ->
+        state.isSingleDay.value = on
+        if (on) {
+            state.endDate.value = state.startDate.value
+            val isoStart = DateUtils.displayToIso(state.startDate.value) ?: ""
+            state.status.value = when {
+                isoStart < today -> MedicationStatus.COMPLETED
+                isoStart > today -> MedicationStatus.PLANNED
+                else             -> MedicationStatus.ACTIVE
+            }
+        } else {
+            state.endDate.value = null
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier          = Modifier
+            .fillMaxWidth()
+            .heightIn(min = MIN_TOUCH_TARGET)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text  = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
+        )
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun PeriodSection(
     state:          MedicationPickerState,
     startRequester: BringIntoViewRequester,
     endRequester:   BringIntoViewRequester
 ) {
     val lang = LocalAppLanguage.current
-    val today = remember { DateUtils.today() }
 
     SectionLabel(AppStrings.get("med.picker.period", lang))
 
-    Row(
-        modifier          = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text  = AppStrings.get("med.picker.single_day", lang),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-        )
-        Switch(
-            checked         = state.isSingleDay.value,
-            onCheckedChange = { on ->
-                state.isSingleDay.value = on
-                if (on) {
-                    state.endDate.value = state.startDate.value
-                    val isoStart = DateUtils.displayToIso(state.startDate.value) ?: ""
-                    state.status.value = when {
-                        isoStart < today -> MedicationStatus.COMPLETED
-                        isoStart > today -> MedicationStatus.PLANNED
-                        else             -> MedicationStatus.ACTIVE
-                    }
-                } else {
-                    state.endDate.value = null
-                }
-            }
-        )
-    }
+    SingleDayRow(state)
 
     OutlinedTextField(
         value         = state.startDate.value,
@@ -602,26 +614,12 @@ internal fun ReminderSection(
     val lang = LocalAppLanguage.current
 
     SectionLabel(AppStrings.get("med.picker.reminder", lang))
-    Row(
-        modifier          = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text  = AppStrings.get("med.picker.enable_reminder", lang),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-        )
-        Switch(
-            checked         = state.reminderEnabled.value,
-            onCheckedChange = { enabled ->
-                if (!enabled) {
-                    state.reminderEnabled.value = false
-                } else {
-                    turnReminderOn(state, permission, onRequestPermission, onShowRationale)
-                }
-            }
-        )
+    SwitchRow(AppStrings.get("med.picker.enable_reminder", lang), state.reminderEnabled.value) { enabled ->
+        if (!enabled) {
+            state.reminderEnabled.value = false
+        } else {
+            turnReminderOn(state, permission, onRequestPermission, onShowRationale)
+        }
     }
     ReminderPermissionRows(state, permission, onRequestPermission, onShowRationale, onOpenNotificationSettings, onOpenAlarmSettings)
     if (state.reminderEnabled.value) {

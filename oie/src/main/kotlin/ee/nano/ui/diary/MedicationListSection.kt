@@ -28,6 +28,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.MedicationStripAlpha
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -195,24 +196,19 @@ fun MedicationListSection(
                             )
                         }
                         if (!readOnly) {
-                            IconButton(
-                                onClick  = { confirmDeleteEntryId = entry.id },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            val courseLabel = courseA11yName(displayName, entry, lang)
+                            IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,
-                                    contentDescription = AppStrings.get("action.delete", lang),
+                                    contentDescription = "${AppStrings.get("action.delete", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                                 )
                             }
-                            IconButton(
-                                onClick  = { onEdit(entry) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            IconButton(onClick = { onEdit(entry) }) {
                                 Icon(
                                     imageVector        = Icons.Default.ChevronRight,
-                                    contentDescription = AppStrings.get("action.edit", lang),
+                                    contentDescription = "${AppStrings.get("action.edit", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                 )
@@ -253,7 +249,6 @@ fun MedicationListSection(
                             } else if (!readOnly) {
                                 Button(
                                     onClick        = { onMarkTaken(entry.id) },
-                                    modifier       = Modifier.height(28.dp),
                                     contentPadding = PaddingValues(
                                         horizontal = 10.dp, vertical = 2.dp
                                     ),
@@ -328,3 +323,9 @@ fun MedicationCalendarLegend() {
 }
 
 internal const val MEDICATION_LEGEND_TAG = "medication-calendar-legend"
+
+internal fun courseA11yName(displayName: String, entry: MedicationEntry, lang: AppLanguage): String {
+    val dates = DateUtils.formatFullDate(entry.startDate, lang) +
+        (entry.endDate?.let { " – ${DateUtils.formatFullDate(it, lang)}" } ?: "")
+    return "$displayName, ${entry.status.label(lang)}, $dates"
+}

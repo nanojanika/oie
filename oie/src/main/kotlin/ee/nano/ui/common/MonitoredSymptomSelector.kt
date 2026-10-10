@@ -93,7 +93,8 @@ fun MonitoredSymptomSelector(
                     onClick = {
                         onClearAll()
                         symptomMenuExpanded = false
-                    }
+                    },
+                    modifier = Modifier.selectedMenuItem(monitoredSymptomIds.isEmpty())
                 )
                 HorizontalDivider()
 
@@ -107,7 +108,8 @@ fun MonitoredSymptomSelector(
                     },
                     onClick = {
                         onToggleSymptom(MARKED_DAY_SYMPTOM_ID)
-                    }
+                    },
+                    modifier = Modifier.checkableMenuItem(MARKED_DAY_SYMPTOM_ID in monitoredSymptomIds)
                 )
                 HorizontalDivider()
 
@@ -123,7 +125,8 @@ fun MonitoredSymptomSelector(
                         },
                         onClick = {
                             onToggleSymptom(symptom.id)
-                        }
+                        },
+                        modifier = Modifier.checkableMenuItem(isSelected)
                     )
                 }
             }

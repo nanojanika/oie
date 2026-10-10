@@ -11,6 +11,7 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.ui.common.DateInputDialog
+import ee.nano.ui.common.CheckboxMenuItem
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.rememberIsLargeWindow
@@ -402,47 +403,11 @@ private fun IndicatorSelector(
                     HorizontalDivider()
 
                     allIndicators.forEach { ind ->
-                        val isSelected = ind.id in selectedIds
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment     = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Checkbox(
-                                        checked         = isSelected,
-                                        onCheckedChange = null,
-                                        modifier        = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        "${ind.icon} ${ind.displayName(lang)}",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            },
-                            onClick        = { onToggle(ind.id) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                        )
+                        CheckboxMenuItem("${ind.icon} ${ind.displayName(lang)}", ind.id in selectedIds) { onToggle(ind.id) }
                     }
 
                     HorizontalDivider()
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                verticalAlignment     = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Checkbox(
-                                    checked         = showSum,
-                                    onCheckedChange = null,
-                                    modifier        = Modifier.size(18.dp)
-                                )
-                                Text(AppStrings.get("analysis.sum_total", lang), style = MaterialTheme.typography.labelSmall)
-                            }
-                        },
-                        onClick        = { onToggleSum() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                    )
+                    CheckboxMenuItem(AppStrings.get("analysis.sum_total", lang), showSum, onToggleSum)
                 }
             }
         }

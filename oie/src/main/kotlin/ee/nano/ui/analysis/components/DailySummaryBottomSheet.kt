@@ -79,7 +79,8 @@ fun DailySummaryBottomSheet(
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.Top,
+                    key = { index -> timeline.getOrNull(index)?.date ?: "page-$index" }
                 ) { page ->
                     DailySummaryContent(
                         dayData = timeline[page],

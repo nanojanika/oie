@@ -55,7 +55,7 @@ fun MedicationDayBottomSheet(
     val sheetState = rememberModalBottomSheetState()
 
     val dates = remember(allDates, initialDate) {
-        if (initialDate == null || initialDate in allDates) allDates else (allDates + initialDate).sorted()
+        (if (initialDate == null || initialDate in allDates) allDates else (allDates + initialDate).sorted()).distinct()
     }
     val initialPage = remember(dates, initialDate) { dates.indexOf(initialDate).coerceAtLeast(0) }
     val pagerState = rememberPagerState(initialPage = initialPage) { dates.size }
@@ -90,7 +90,8 @@ fun MedicationDayBottomSheet(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.Top,
+                key = { index -> dates.getOrElse(index) { "page-$index" } }
             ) { page ->
                 val dateStr = dates[page]
                 val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
@@ -257,24 +258,19 @@ fun MedicationDayContent(
                             )
                         }
                         if (!readOnly) {
-                            IconButton(
-                                onClick  = { confirmDeleteEntryId = entry.id },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            val courseLabel = courseA11yName(displayName, entry, lang)
+                            IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,
-                                    contentDescription = AppStrings.get("action.delete", lang),
+                                    contentDescription = "${AppStrings.get("action.delete", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                                 )
                             }
-                            IconButton(
-                                onClick  = { onEdit(entry) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                            IconButton(onClick = { onEdit(entry) }) {
                                 Icon(
                                     imageVector        = Icons.Default.ChevronRight,
-                                    contentDescription = AppStrings.get("action.edit", lang),
+                                    contentDescription = "${AppStrings.get("action.edit", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                 )
@@ -311,7 +307,6 @@ fun MedicationDayContent(
                         } else if (!readOnly) {
                             Button(
                                 onClick        = { onMarkTaken(entry.id) },
-                                modifier       = Modifier.height(28.dp),
                                 contentPadding = PaddingValues(
                                     horizontal = 10.dp, vertical = 2.dp
                                 ),
