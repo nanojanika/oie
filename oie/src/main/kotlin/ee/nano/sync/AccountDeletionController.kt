@@ -31,7 +31,7 @@ internal class AccountDeletionController(
     private val contextRepo: ISelectedContextRepository,
     private val selection: PersonSelectionState,
     private val monitoredSymptoms: ResettableState,
-    private val rangeAndOverlays: ResettableState,
+    private val sharedRange: ResettableState,
     private val forecastHorizonDays: Int
 ) {
 
@@ -52,13 +52,13 @@ internal class AccountDeletionController(
         val snapshot = UiResetSnapshot(
             restoreMonitoredSymptoms = monitoredSymptoms.snapshot(),
             selection = selection.snapshot(),
-            restoreRangeAndOverlays = rangeAndOverlays.snapshot(),
+            restoreSharedRange = sharedRange.snapshot(),
             context = contextRepo.selectedContext.value
         )
         val emptyProfile = UserProfile()
         monitoredSymptoms.reset()
         selection.reset()
-        rangeAndOverlays.reset()
+        sharedRange.reset()
 
         contextRepo.updateContext(SelectedAppContext(
             activePerson = PersonTarget.Self,
@@ -94,13 +94,13 @@ internal class AccountDeletionController(
     private inner class UiResetSnapshot(
         val restoreMonitoredSymptoms: () -> Unit,
         val selection: PersonSelectionState.Snapshot,
-        val restoreRangeAndOverlays: () -> Unit,
+        val restoreSharedRange: () -> Unit,
         val context: SelectedAppContext
     ) {
         fun restore() {
             restoreMonitoredSymptoms()
             this@AccountDeletionController.selection.restore(selection)
-            restoreRangeAndOverlays()
+            restoreSharedRange()
             contextRepo.updateContext(context)
         }
     }

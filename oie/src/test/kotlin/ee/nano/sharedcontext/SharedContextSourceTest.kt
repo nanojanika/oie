@@ -136,7 +136,10 @@ class SharedContextSourceTest {
         assertTrue(oie.contains("onSelectedStationChanged = { syncViewModel.setSelectedStation(it) }"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.dateRange)"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.station)"))
-        assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
+        val forecastVm = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastViewModel.kt").readText()
+        assertTrue(forecastVm.contains("followCity(OieForecastLocation.fromStation(station))"))
+        assertTrue(forecast.contains("onSelectedStationChanged = { onEvent(ForecastEvent.StationSelected(it)) }"))
+        assertTrue(forecast.contains("is ForecastEvent.StationSelected -> syncViewModel.setSelectedStation(event.station)"))
     }
 
     @Test

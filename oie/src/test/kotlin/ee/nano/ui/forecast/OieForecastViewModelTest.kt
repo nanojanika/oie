@@ -59,10 +59,10 @@ class OieForecastViewModelTest {
         val viewModel = oieForecastViewModel(repository = repository, profileRepository = FakeUserProfileRepository())
 
         viewModel.onScreenShown()
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Loading)
+        assertTrue(viewModel.forecastState.value is OieForecastUiState.Loading)
         viewModel.viewModelScope.coroutineContext.cancelChildren()
 
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Loading)
+        assertTrue(viewModel.forecastState.value is OieForecastUiState.Loading)
         assertEquals(1, repository.cancelled)
         assertEquals(0, appLog.count("OieForecast") { it.startsWith("Load failed") })
     }
@@ -77,9 +77,9 @@ class OieForecastViewModelTest {
         val states = mutableListOf<OieForecastUiState>()
         viewModel.onScreenShown()
         repository.release("tallinn", forecastSnapshot(locationId = "tallinn"))
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Content)
+        assertTrue(viewModel.forecastState.value is OieForecastUiState.Content)
 
-        val recorder = viewModel.viewModelScope.launch { viewModel.uiState.collect { states += it } }
+        val recorder = viewModel.viewModelScope.launch { viewModel.forecastState.collect { states += it } }
         viewModel.retryForecastRead()
         viewModel.selectLocation(OieForecastLocation.TARTU)
         repository.release("tartu", forecastSnapshot(locationId = "tartu", locationName = "Tartu"))
@@ -87,7 +87,7 @@ class OieForecastViewModelTest {
 
         assertEquals(1, repository.cancelled)
         assertFalse("states: $states", states.any { it is OieForecastUiState.Error })
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TARTU, state.selectedLocation)
         assertEquals(0, appLog.count("OieForecast") { it.startsWith("Load failed") })
     }
@@ -122,7 +122,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value
+        val state = viewModel.forecastState.value
         assertTrue(state is OieForecastUiState.Content)
         state as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TARTU, state.selectedLocation)
@@ -140,7 +140,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Unavailable)
+        assertTrue(viewModel.forecastState.value is OieForecastUiState.Unavailable)
     }
 
     @Test
@@ -152,7 +152,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Error
+        val state = viewModel.forecastState.value as OieForecastUiState.Error
         assertEquals(RemoteErrorKind.SERVER, state.kind)
         assertEquals("forecast.error.server", state.messageKey)
         assertFalse("no connection hint for a service fault", state.showsConnectionHint)
@@ -172,7 +172,7 @@ class OieForecastViewModelTest {
 
             viewModel.onScreenShown()
 
-            val state = viewModel.uiState.value as OieForecastUiState.Error
+            val state = viewModel.forecastState.value as OieForecastUiState.Error
             assertEquals(RemoteErrorKind.OFFLINE, state.kind)
             assertEquals("forecast.error.offline", state.messageKey)
             assertTrue(state.showsConnectionHint)
@@ -193,7 +193,7 @@ class OieForecastViewModelTest {
 
         assertEquals(1, repository.calls)
         assertEquals(0, profileRepository.stationWrites)
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Content)
+        assertTrue(viewModel.forecastState.value is OieForecastUiState.Content)
     }
 
     @Test
@@ -243,7 +243,7 @@ class OieForecastViewModelTest {
         viewModel.selectLocation(OieForecastLocation.PARNU)
 
         assertEquals(listOf("tallinn", "parnu"), repository.requestedLocationIds)
-        assertEquals(OieForecastLocation.PARNU, (viewModel.uiState.value as OieForecastUiState.Content).selectedLocation)
+        assertEquals(OieForecastLocation.PARNU, (viewModel.forecastState.value as OieForecastUiState.Content).selectedLocation)
     }
 
     @Test
@@ -270,7 +270,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         val dates = state.selectableDays.map { it.date }
         assertTrue("Yesterday should be included", yesterday in dates)
         assertTrue("Eight days ago should be included", eightDaysAgo in dates)
@@ -293,7 +293,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(15, state.selectableDays.size)
         assertEquals(forecastDates.take(15), state.selectableDays.map { it.date })
     }
@@ -319,7 +319,7 @@ class OieForecastViewModelTest {
         viewModel.setLastMeasuredDate(measuredDate)
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TALLINN, state.selectedLocation)
         assertEquals(firstForecastDate, state.selectableDays.first().date)
         assertEquals(firstForecastDate, state.selectedDay.date)
@@ -344,6 +344,7 @@ class OieForecastViewModelTest {
 
         context.updateContext(context.selectedContext.value.copy(station = OieStation.TARTU, lastMeasuredDate = null))
         context.updateContext(context.selectedContext.value.copy(station = OieStation.TALLINN, lastMeasuredDate = null))
+        viewModel.onScreenShown()
         assertEquals(firstDay(withoutDate), firstDay(viewModel))
 
         context.updateContext(context.selectedContext.value.copy(lastMeasuredDate = "2026-07-10"))
@@ -351,7 +352,7 @@ class OieForecastViewModelTest {
     }
 
     private fun firstDay(viewModel: OieForecastViewModel): String? =
-        (viewModel.uiState.value as? OieForecastUiState.Content)?.selectableDays?.firstOrNull()?.date
+        (viewModel.forecastState.value as? OieForecastUiState.Content)?.selectableDays?.firstOrNull()?.date
 
     @Test
     fun `kuressaare forecast starts on day after later measured data`() = runBlocking {
@@ -373,7 +374,7 @@ class OieForecastViewModelTest {
         viewModel.setLastMeasuredDate("2026-07-11")
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
         assertEquals(listOf("2026-07-12", "2026-07-13"), state.selectableDays.map { it.date })
         assertEquals("2026-07-12", state.selectedDay.date)
@@ -398,12 +399,12 @@ class OieForecastViewModelTest {
         )
 
         viewModel.onScreenShown()
-        var state = viewModel.uiState.value as OieForecastUiState.Content
+        var state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(today, state.selectableDays.first().date)
 
         viewModel.setLastMeasuredDate(today)
 
-        state = viewModel.uiState.value as OieForecastUiState.Content
+        state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(listOf(tomorrow, dayAfter), state.selectableDays.map { it.date })
         assertEquals(tomorrow, state.selectedDay.date)
     }
@@ -431,7 +432,7 @@ class OieForecastViewModelTest {
         viewModel.selectDay(laterForecastDate)
         viewModel.setLastMeasuredDate(measuredDate)
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(firstForecastDate, state.selectableDays.first().date)
         assertEquals(firstForecastDate, state.selectedDay.date)
     }
@@ -470,12 +471,12 @@ class OieForecastViewModelTest {
 
         viewModel.setLastMeasuredDate(today)
         viewModel.onScreenShown()
-        var state = viewModel.uiState.value as OieForecastUiState.Content
+        var state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(listOf(tomorrow), state.selectableDays.map { it.date })
 
         viewModel.selectLocation(OieForecastLocation.PARNU)
 
-        state = viewModel.uiState.value as OieForecastUiState.Content
+        state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.PARNU, state.selectedLocation)
         assertEquals(listOf(yesterday, today, tomorrow), state.selectableDays.map { it.date })
     }
@@ -496,18 +497,18 @@ class OieForecastViewModelTest {
 
         viewModel.setLastMeasuredDate("2026-09-26", OieStation.TALLINN)
         viewModel.onScreenShown()
-        var state = viewModel.uiState.value as OieForecastUiState.Content
+        var state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
 
         viewModel.selectLocation(OieForecastLocation.KURESSAARE)
         viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
-        state = viewModel.uiState.value as OieForecastUiState.Content
+        state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
         assertEquals("2026-09-29", state.selectableDays.first().date)
         assertEquals("2026-09-29", state.selectedDay.date)
 
         viewModel.selectLocation(OieForecastLocation.TALLINN)
-        state = viewModel.uiState.value as OieForecastUiState.Content
+        state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
     }
 
@@ -527,11 +528,11 @@ class OieForecastViewModelTest {
         viewModel.onScreenShown()
 
         viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
-        var state = viewModel.uiState.value as OieForecastUiState.Content
+        var state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
 
         viewModel.selectLocation(OieForecastLocation.KURESSAARE)
-        state = viewModel.uiState.value as OieForecastUiState.Content
+        state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
         assertEquals(listOf("2026-09-29"), state.selectableDays.map { it.date })
     }
@@ -566,7 +567,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(listOf("ALDER", "BIRCH", "GRASS", "MUGWORT"), state.sortedSpeciesKeys)
         assertEquals("16.0", state.latestMeasurements["ALDER"]?.value)
         assertEquals("9.0", state.latestMeasurements["BIRCH"]?.value)
@@ -587,7 +588,7 @@ class OieForecastViewModelTest {
         viewModel.onScreenShown()
         viewModel.setLastMeasuredDate("2026-07-08 01:00:00")
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals("2026-07-08 01:00:00", state.latestMeasurements["BIRCH"]?.measured)
         assertEquals(OieForecastLocation.TARTU.mappedStationId, state.latestMeasurements["BIRCH"]?.station)
     }
@@ -611,7 +612,7 @@ class OieForecastViewModelTest {
         viewModel.onScreenShown()
         viewModel.selectDay(tomorrow)
 
-        val state = viewModel.uiState.value as OieForecastUiState.Content
+        val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.JOHVI, state.selectedLocation)
         assertEquals(tomorrow, state.selectedDay.date)
         assertEquals(65.0, state.selectedDay.species.first { it.speciesKey == "BIRCH" }.value)
@@ -639,7 +640,7 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        val state = viewModel.uiState.value
+        val state = viewModel.forecastState.value
         assertTrue(state is OieForecastUiState.Content)
         state as OieForecastUiState.Content
 

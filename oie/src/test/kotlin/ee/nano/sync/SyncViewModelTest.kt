@@ -366,12 +366,9 @@ class SyncViewModelTest {
         viewModel.toggleOwnData()
         viewModel.setSharedDateRange("2026-08-01", "2026-08-31")
         viewModel.toggleMonitoredSymptom(5L)
-        privateFlow<Set<String>>(viewModel, "_forecastTrendMarkedDates").value = setOf("2026-08-02")
-        privateFlow<Map<String, List<String>>>(viewModel, "_forecastMarkIconsByDate").value = mapOf("2026-08-02" to listOf("🤧"))
         val before = listOf(
             viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
-            viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value,
-            viewModel.forecastTrendMarkedDates.value, viewModel.forecastMarkIconsByDate.value
+            viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value
         )
         assertEquals(setOf(5L), viewModel.monitoredSymptomIds.value)
         val beforeContext = context.value
@@ -383,7 +380,6 @@ class SyncViewModelTest {
         assertEquals("Mari", viewModel.profile.value.nickname)
         assertEquals(PersonTarget.Self, context.value.activePerson)
         assertTrue(viewModel.monitoredSymptomIds.value.isEmpty())
-        assertTrue(viewModel.forecastTrendMarkedDates.value.isEmpty())
         assertTrue(viewModel.accountDeletionInProgress.value)
 
         remote.complete(false)
@@ -395,8 +391,7 @@ class SyncViewModelTest {
             before,
             listOf(
                 viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
-                viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value,
-                viewModel.forecastTrendMarkedDates.value, viewModel.forecastMarkIconsByDate.value
+                viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value
             )
         )
         assertEquals(beforeContext, context.value)
@@ -629,27 +624,6 @@ class SyncViewModelTest {
         assertEquals(before, sync.calls)
     }
 
-    @Test
-    fun `a null or blank start or end clears the forecast overlays`() {
-        every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext(activePerson = PersonTarget.LinkedChild("child")))
-        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
-        val vm = createViewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, " " to "2026-05-31", "2026-05-01" to "")) {
-            vm.loadForecastMarkOverlays("2026-05-01", "2026-05-31")
-            dispatcher.scheduler.advanceUntilIdle()
-            assertEquals(setOf("2026-05-02"), vm.forecastTrendMarkedDates.value)
-
-            vm.loadForecastMarkOverlays(start, end)
-
-            assertTrue("$start..$end must clear the overlays at once", vm.forecastTrendMarkedDates.value.isEmpty())
-            assertTrue(vm.forecastMarkIconsByDate.value.isEmpty())
-            assertTrue(vm.forecastSymptomsByDate.value.isEmpty())
-            assertTrue(vm.forecastMedicationPeriods.value.isEmpty())
-        }
-    }
-
     private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = sync)
 
     private fun calls(name: String): List<List<Any?>> = sync.calls.filter { it.name == name }.map { it.args }
@@ -657,10 +631,6 @@ class SyncViewModelTest {
     private fun assertCalled(name: String, vararg args: Any?) = assertEquals(listOf(args.toList()), calls(name))
 
     private fun assertNoCall(name: String) = assertEquals(emptyList<List<Any?>>(), calls(name))
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =
-        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(target) as MutableStateFlow<T>
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

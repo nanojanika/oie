@@ -11,7 +11,7 @@ class SurfaceInventorySourceTest {
         val productionSurfaceContracts = listOf(
             Triple("screen setup", "src/main/kotlin/ee/nano/ui/settings/SetupScreen.kt", "fun SetupScreen("),
             Triple("screen oie", "src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt", "fun OieSectionContent("),
-            Triple("screen forecast", "src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt", "fun OieForecastSectionContent("),
+            Triple("screen forecast", "src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt", "fun ForecastRoute("),
             Triple("screen diary symptom", "src/main/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt", "fun SymptomMarkCalendar("),
             Triple("screen diary allergy", "src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt", "DiarySubTab.ALLERGY"),
             Triple("screen diary medication", "src/main/kotlin/ee/nano/ui/diary/MedicationListSection.kt", "fun MedicationListSection("),

@@ -25,7 +25,11 @@ import org.koin.dsl.module
 val viewModelModule = module {
     viewModel { OieViewModel(get(), get(), get(), get(), get(), get(), get(), get(), savedState = get()) }
 
-    viewModel { OieForecastViewModel(get(), get(), get(), savedState = get()) }
+    viewModel {
+        OieForecastViewModel(
+            get(), get(), get(), get(), linkedChildrenData = get(), dependentsData = get(), loadOverlays = get(), savedState = get()
+        )
+    }
 
     viewModel {
         CalendarViewModel(
@@ -60,7 +64,7 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
 
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 

@@ -47,10 +47,11 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
@@ -100,46 +102,49 @@ import ee.nano.util.LocalAppLanguage
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OieForecastSectionContent(
+fun ForecastRoute(
     viewModel: OieForecastViewModel,
     syncViewModel: SyncViewModel,
     onLanguageChanged: (AppLanguage) -> Unit,
 ) {
-    val lang = LocalAppLanguage.current
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
-    val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
-    val allSymptoms by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
-    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
-    val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsStateWithLifecycle()
-    val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsStateWithLifecycle()
-    val forecastSymptomsByDate by syncViewModel.forecastSymptomsByDate.collectAsStateWithLifecycle()
-    val forecastMedicationPeriods by syncViewModel.forecastMedicationPeriods.collectAsStateWithLifecycle()
-    val ownProfile by syncViewModel.profile.collectAsStateWithLifecycle()
-    val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
-    val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
-    val showSymptoms by syncViewModel.showSymptomsFlow.collectAsStateWithLifecycle()
     var showMedications by rememberSaveable { mutableStateOf(false) }
 
+    val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.refreshUiState()
+        viewModel.onScreenShown()
+        onStopOrDispose { }
+    }
+
+    ForecastScreen(state = uiState.copy(showMedications = showMedications)) { event ->
+        when (event) {
+            ForecastEvent.Refresh -> viewModel.retryForecastRead()
+            is ForecastEvent.HeaderExpanded -> viewModel.setHeaderExpanded(event.expanded)
+            is ForecastEvent.TabSelected -> viewModel.setTab(event.tab)
+            is ForecastEvent.PersonSelected -> syncViewModel.selectExclusivePerson(event.uid)
+            is ForecastEvent.PresetSelected -> syncViewModel.setDateRangePreset(event.preset)
+            is ForecastEvent.SharedRangeChanged -> syncViewModel.setSharedDateRange(event.start, event.end, event.useCustom)
+            is ForecastEvent.StationSelected -> syncViewModel.setSelectedStation(event.station)
+            ForecastEvent.ShowSymptomsToggled -> syncViewModel.toggleShowSymptoms()
+            is ForecastEvent.MonitoredSymptomToggled -> syncViewModel.toggleMonitoredSymptom(event.symptomId)
+            ForecastEvent.MonitoredSymptomsCleared -> syncViewModel.clearMonitoredSymptoms()
+            ForecastEvent.ShowMedicationsToggled -> showMedications = !showMedications
+            is ForecastEvent.LanguageChanged -> onLanguageChanged(event.language)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ForecastScreen(
+    state: ForecastScreenState,
+    onEvent: (ForecastEvent) -> Unit,
+) {
+    val headerExpanded = state.headerExpanded
     val compactHeight = rememberIsCompactHeight()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsStateWithLifecycle()
-
-    LaunchedEffect(viewModel) {
-        viewModel.onScreenShown()
-    }
-
-    LaunchedEffect(selectedContext.station) {
-        viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
-    }
-
-    LaunchedEffect(state, monitoredSymptomIds, selectedContext.activePerson) {
-        val content = state as? OieForecastUiState.Content
-        val dates = content?.selectableDays?.map { it.date }.orEmpty()
-        syncViewModel.loadForecastMarkOverlays(dates.firstOrNull(), dates.lastOrNull())
-    }
 
     Column(
         modifier = Modifier
@@ -147,38 +152,7 @@ fun OieForecastSectionContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) {
 
-        AdaptiveTopBar(
-            title = AppStrings.get("forecast.title", lang),
-            compactHeight = compactHeight,
-            centerContent = {
-                CompactSharedContextSummary(
-                    selectedContext = selectedContext,
-                    profile = ownProfile,
-                    linkedChildren = linkedChildren,
-                    dependents = dependents,
-                    showPlace = true,
-                    showPerson = true,
-                    showPeriod = false,
-                    onExpandControls = {
-                        syncViewModel.setForecastHeaderExpanded(true)
-                    }
-                )
-            },
-            actions = {
-                IconButton(onClick = { viewModel.retryForecastRead() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
-                }
-                IconButton(onClick = { syncViewModel.setForecastHeaderExpanded(!headerExpanded) }) {
-                    Icon(
-                        imageVector = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
-                        else AppStrings.get("oie.expand_header", lang)
-                    )
-                }
-            },
-            scrollBehavior = scrollBehavior,
-            onLanguageChanged = onLanguageChanged
-        )
+        ForecastTopBar(state, compactHeight, scrollBehavior, onEvent)
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
@@ -187,118 +161,186 @@ fun OieForecastSectionContent(
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    Column {
-                        SharedContextExpandedControls(
-                            selectedContext = selectedContext,
-                            profile = ownProfile,
-                            linkedChildren = linkedChildren,
-                            dependents = dependents,
-                            onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) },
-                            onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
-                            onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
-                            onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
-                            showPlace = true,
-                            showPerson = true,
-                            showDateRange = false,
-                            showPresets = false
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FilterChip(
-                                selected = showSymptoms,
-                                onClick = { syncViewModel.toggleShowSymptoms() },
-                                label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            )
-
-                            if (showSymptoms) {
-                                MonitoredSymptomSelector(
-                                    monitoredSymptomIds = monitoredSymptomIds,
-                                    allSymptoms = allSymptoms,
-                                    onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
-                                    onClearAll = { syncViewModel.clearMonitoredSymptoms() }
-                                )
-                            }
-
-                            FilterChip(
-                                selected = showMedications,
-                                onClick = { showMedications = !showMedications },
-                                label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                                    selectedLabelColor = MedicationBlue
-                                )
-                            )
-                        }
-                    }
+                    ForecastHeaderControls(state, onEvent)
                 }
 
-                val tabs = ActiveTab.entries
-                TabRow(
-                    selectedTabIndex = tabs.indexOf(activeTab),
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                    tabs.forEach { tab ->
-                        val label = if (tab == ActiveTab.HISTORY) {
-                            AppStrings.get("forecast.daily_forecast", lang)
-                        } else {
-                            tab.label(lang)
-                        }
-                        Tab(
-                            selected = tab == activeTab,
-                            onClick = { viewModel.setTab(tab) },
-                            modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
-                            text = { Text(label, style = MaterialTheme.typography.labelLarge) }
-                        )
-                    }
-                }
+                ForecastTabs(state.activeTab, compactHeight, onEvent)
 
                 Box(modifier = Modifier.weight(1f)) {
-                    when (val currentState = state) {
-                        is OieForecastUiState.Loading -> ForecastLoadingContent()
-                        is OieForecastUiState.Content -> {
-                            if (activeTab == ActiveTab.CURRENT) {
-                                TrendsView(
-                                    state = currentState,
-                                    lastMeasuredDate = selectedContext.lastMeasuredDate,
-                                    markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
-                                    medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
-                                    symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
-                                )
-                            } else {
-                                ValuesView(
-                                    state = currentState,
-                                    lastMeasuredDate = selectedContext.lastMeasuredDate,
-                                    markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
-                                    medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
-                                    symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
-                                )
-                            }
-                        }
-                        is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
-                            reasonKey = currentState.reasonKey,
-                            onRetry = viewModel::retryForecastRead
-                        )
-                        is OieForecastUiState.Error -> ForecastUnavailableContent(
-                            reasonKey = currentState.messageKey,
-                            isError = true,
-                            showConnectionHint = currentState.showsConnectionHint,
-                            onRetry = viewModel::retryForecastRead
-                        )
-                    }
+                    ForecastBody(state, onEvent)
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ForecastTopBar(
+    state: ForecastScreenState,
+    compactHeight: Boolean,
+    scrollBehavior: TopAppBarScrollBehavior,
+    onEvent: (ForecastEvent) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val selectedContext = state.selectedContext
+    val headerExpanded = state.headerExpanded
+    AdaptiveTopBar(
+        title = AppStrings.get("forecast.title", lang),
+        compactHeight = compactHeight,
+        centerContent = {
+            CompactSharedContextSummary(
+                selectedContext = selectedContext,
+                profile = state.profile,
+                linkedChildren = state.linkedChildren,
+                dependents = state.dependents,
+                showPlace = true,
+                showPerson = true,
+                showPeriod = false,
+                onExpandControls = { onEvent(ForecastEvent.HeaderExpanded(true)) }
+            )
+        },
+        actions = {
+            IconButton(onClick = { onEvent(ForecastEvent.Refresh) }) {
+                Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
+            }
+            IconButton(onClick = { onEvent(ForecastEvent.HeaderExpanded(!headerExpanded)) }) {
+                Icon(
+                    imageVector = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
+                    else AppStrings.get("oie.expand_header", lang)
+                )
+            }
+        },
+        scrollBehavior = scrollBehavior,
+        onLanguageChanged = { onEvent(ForecastEvent.LanguageChanged(it)) }
+    )
+}
+
+@Composable
+private fun ForecastTabs(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (ForecastEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    val tabs = ActiveTab.entries
+    TabRow(
+        selectedTabIndex = tabs.indexOf(activeTab),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        tabs.forEach { tab ->
+            val label = if (tab == ActiveTab.HISTORY) {
+                AppStrings.get("forecast.daily_forecast", lang)
+            } else {
+                tab.label(lang)
+            }
+            Tab(
+                selected = tab == activeTab,
+                onClick = { onEvent(ForecastEvent.TabSelected(tab)) },
+                modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
+                text = { Text(label, style = MaterialTheme.typography.labelLarge) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (ForecastEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    val selectedContext = state.selectedContext
+    val showSymptoms = state.showSymptoms
+    Column {
+        SharedContextExpandedControls(
+            selectedContext = selectedContext,
+            profile = state.profile,
+            linkedChildren = state.linkedChildren,
+            dependents = state.dependents,
+            onPersonTargetChanged = { onEvent(ForecastEvent.PersonSelected(it)) },
+            onDateRangePresetChanged = { onEvent(ForecastEvent.PresetSelected(it)) },
+            onSharedDateRangeChanged = { s, e, u -> onEvent(ForecastEvent.SharedRangeChanged(s, e, u)) },
+            onSelectedStationChanged = { onEvent(ForecastEvent.StationSelected(it)) },
+            showPlace = true,
+            showPerson = true,
+            showDateRange = false,
+            showPresets = false
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = showSymptoms,
+                onClick = { onEvent(ForecastEvent.ShowSymptomsToggled) },
+                label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            )
+
+            if (showSymptoms) {
+                MonitoredSymptomSelector(
+                    monitoredSymptomIds = selectedContext.monitoredSymptomIds,
+                    allSymptoms = state.allSymptoms,
+                    onToggleSymptom = { symptomId -> onEvent(ForecastEvent.MonitoredSymptomToggled(symptomId)) },
+                    onClearAll = { onEvent(ForecastEvent.MonitoredSymptomsCleared) }
+                )
+            }
+
+            FilterChip(
+                selected = state.showMedications,
+                onClick = { onEvent(ForecastEvent.ShowMedicationsToggled) },
+                label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                    selectedLabelColor = MedicationBlue
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForecastBody(state: ForecastScreenState, onEvent: (ForecastEvent) -> Unit) {
+    val selectedContext = state.selectedContext
+    val showSymptoms = state.showSymptoms
+    val overlays = state.overlays
+    when (val currentState = state.forecast) {
+        is OieForecastUiState.Loading -> ForecastLoadingContent()
+        is OieForecastUiState.Content -> {
+            val markedDates = if (showSymptoms) overlays.trendMarkedDates else emptySet()
+            val medicationPeriods = if (state.showMedications) overlays.medicationPeriods else emptyList()
+            val symptomsByDate = if (showSymptoms) overlays.symptomsByDate else emptyMap()
+            if (state.activeTab == ActiveTab.CURRENT) {
+                TrendsView(
+                    state = currentState,
+                    lastMeasuredDate = selectedContext.lastMeasuredDate,
+                    markedDates = markedDates,
+                    medicationPeriods = medicationPeriods,
+                    symptomsByDate = symptomsByDate
+                )
+            } else {
+                ValuesView(
+                    state = currentState,
+                    lastMeasuredDate = selectedContext.lastMeasuredDate,
+                    markedDates = markedDates,
+                    medicationPeriods = medicationPeriods,
+                    symptomsByDate = symptomsByDate
+                )
+            }
+        }
+        is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
+            reasonKey = currentState.reasonKey,
+            onRetry = { onEvent(ForecastEvent.Refresh) }
+        )
+        is OieForecastUiState.Error -> ForecastUnavailableContent(
+            reasonKey = currentState.messageKey,
+            isError = true,
+            showConnectionHint = currentState.showsConnectionHint,
+            onRetry = { onEvent(ForecastEvent.Refresh) }
+        )
     }
 }
 
