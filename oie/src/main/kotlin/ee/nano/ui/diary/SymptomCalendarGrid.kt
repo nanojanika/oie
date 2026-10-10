@@ -116,9 +116,6 @@ fun SymptomDayCell(
     val compactHeight  = rememberIsCompactHeight()
     val cellRatio      = rememberCalendarCellRatio()
     val lang = LocalAppLanguage.current
-    val description = if (day.isPadding) null else calendarDayDescription(
-        day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel
-    )
     val backgroundColor = if (isMarked) {
         SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND)
     } else {
@@ -148,7 +145,12 @@ fun SymptomDayCell(
                     onLongClick      = onLongClick
                 )
             )
-            .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
+            .then(
+                if (day.isPadding) Modifier
+                else Modifier.semantics {
+                    contentDescription = calendarDayDescription(day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel)
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {
