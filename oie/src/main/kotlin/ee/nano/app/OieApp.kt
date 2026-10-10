@@ -1,5 +1,6 @@
 package ee.nano.app
 
+import ee.nano.BuildConfig
 import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
@@ -29,6 +30,7 @@ class OieApp : Application(), Configuration.Provider {
             modules(appModules)
         }
         firebaseAvailable = checkFirebase()
+        if (firebaseAvailable && BuildConfig.USE_FIRESTORE_EMULATOR) useFirestoreEmulator()
         koinApplication.koin.get<SyncService>()
         koinApplication.koin.get<OutboxFlusher>().start()
         koinApplication.koin.get<PendingRemoteCleanupFlusher>().start()
@@ -54,7 +56,13 @@ class OieApp : Application(), Configuration.Provider {
         }
     }
 
+    private fun useFirestoreEmulator() {
+        com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(BuildConfig.FIRESTORE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
+        AppLog.w(TAG, "Firestore uses the emulator at ${BuildConfig.FIRESTORE_EMULATOR_HOST}:$FIRESTORE_EMULATOR_PORT")
+    }
+
     companion object {
         private const val TAG = "OieApp"
+        private const val FIRESTORE_EMULATOR_PORT = 8080
     }
 }
