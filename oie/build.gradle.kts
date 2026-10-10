@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 
 plugins {
@@ -8,6 +9,12 @@ plugins {
     alias(libs.plugins.google.services)
     alias(libs.plugins.kover)
 }
+
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val useFirestoreEmulator = localProperties.getProperty("firestore.emulator")?.toBoolean() == true
+val firestoreEmulatorHost = localProperties.getProperty("firestore.emulator.host") ?: "10.0.2.2"
 
 android {
     namespace = "ee.nano"
@@ -27,7 +34,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "USE_FIRESTORE_EMULATOR", useFirestoreEmulator.toString())
+            buildConfigField("String", "FIRESTORE_EMULATOR_HOST", "\"$firestoreEmulatorHost\"")
+        }
         release {
+            buildConfigField("boolean", "USE_FIRESTORE_EMULATOR", "false")
+            buildConfigField("String", "FIRESTORE_EMULATOR_HOST", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
