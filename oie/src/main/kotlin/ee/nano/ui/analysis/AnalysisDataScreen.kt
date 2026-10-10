@@ -33,12 +33,6 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 import android.content.Intent
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import android.net.Uri
-import android.provider.DocumentsContract
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -104,8 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
-import java.io.File
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -166,14 +159,10 @@ fun AnalysisDataContent(
             return@rememberLauncherForActivityResult
         }
         val appContext = context.applicationContext
-        viewModel.savePendingTo(
-            writeCsv = { csv -> writeCsvToDocument(appContext, uri, csv) },
-            onDone = { saved ->
-                if (!saved) deleteDocumentQuietly(appContext, uri)
-                val key = if (saved) "analysis.export_save_success" else "analysis.export_save_failed"
-                Toast.makeText(appContext, AppStrings.get(key, lang), if (saved) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-            }
-        )
+        viewModel.savePendingTo(uri.toString()) { saved ->
+            val key = if (saved) "analysis.export_save_success" else "analysis.export_save_failed"
+            Toast.makeText(appContext, AppStrings.get(key, lang), if (saved) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+        }
     }
     val openExportSheet = {
         selectedExportPersonKeys = setOf(activeExportKey)
@@ -185,17 +174,9 @@ fun AnalysisDataContent(
             when (event) {
                 is CsvExportEvent.Save -> saveDocumentLauncher.launch(event.payload.fileName)
                 is CsvExportEvent.Share -> try {
-                    val payload = event.payload
-                    val file = File(context.cacheDir, payload.fileName)
-                    file.writeText(payload.csv)
-                    val uri = FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        file
-                    )
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/csv"
-                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_STREAM, Uri.parse(event.contentUri))
                         putExtra(Intent.EXTRA_SUBJECT, AppStrings.get("analysis.csv_subject", lang))
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
@@ -204,6 +185,8 @@ fun AnalysisDataContent(
                 } catch (_: Exception) {
                     Toast.makeText(context, AppStrings.get("analysis.export_share_failed", lang), Toast.LENGTH_LONG).show()
                 }
+                CsvExportEvent.ShareFailed ->
+                    Toast.makeText(context, AppStrings.get("analysis.export_share_failed", lang), Toast.LENGTH_LONG).show()
                 CsvExportEvent.Failed ->
                     Toast.makeText(context, AppStrings.get("analysis.export_failed", lang), Toast.LENGTH_LONG).show()
             }
@@ -650,28 +633,5 @@ private fun buildChartSeries(
         )
     } else {
         indicatorSeries
-    }
-}
-
-private suspend fun writeCsvToDocument(context: Context, uri: Uri, csv: String): Boolean = withContext(Dispatchers.IO) {
-    try {
-        context.contentResolver.openOutputStream(uri)?.use { stream ->
-            stream.write(csv.toByteArray(Charsets.UTF_8))
-        } ?: error("Document provider returned no output stream")
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false
-    }
-}
-
-private suspend fun deleteDocumentQuietly(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
-    try {
-        DocumentsContract.deleteDocument(context.contentResolver, uri)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false
     }
 }

@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.ICsvFileWriter
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IPendingExportFileStore
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,9 +99,11 @@ sealed interface CsvExportEvent {
     }
 
     data class Save(override val payload: CsvExportPayload) : Ready
-    data class Share(override val payload: CsvExportPayload) : Ready
+    data class Share(override val payload: CsvExportPayload, val contentUri: String) : Ready
 
     data object Failed : CsvExportEvent
+
+    data object ShareFailed : CsvExportEvent
 }
 
 class AnalysisDataViewModel(
@@ -114,6 +118,7 @@ class AnalysisDataViewModel(
     private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
     private val contextRepo: ISelectedContextRepository,
     private val pendingExports: IPendingExportFileStore,
+    private val csvFiles: ICsvFileWriter,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -163,10 +168,14 @@ class AnalysisDataViewModel(
             if (value == null) savedState.remove<String>(KEY_PENDING_SAVE) else savedState[KEY_PENDING_SAVE] = value
         }
 
-    fun savePendingTo(writeCsv: suspend (String) -> Boolean, onDone: suspend (saved: Boolean) -> Unit) {
-        viewModelScope.launch {
-            val csv = takePendingSaveCsv()
-            onDone(csv != null && writeCsv(csv))
+    fun savePendingTo(documentUri: String, onDone: (saved: Boolean) -> Unit) {
+        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) {
+                val csv = takePendingSaveCsv()
+                val saved = csv != null && csvFiles.writeDocument(documentUri, csv)
+                if (!saved) csvFiles.deleteDocument(documentUri)
+                onDone(saved)
+            }
         }
     }
 
@@ -299,7 +308,8 @@ class AnalysisDataViewModel(
                 val payload = CsvExportPayload(csv = csv, fileName = fileName)
                 when (action) {
                     CsvExportAction.SAVE -> if (stagePendingSave(payload)) CsvExportEvent.Save(payload) else CsvExportEvent.Failed
-                    CsvExportAction.SHARE -> CsvExportEvent.Share(payload)
+                    CsvExportAction.SHARE -> csvFiles.writeShareFile(payload.fileName, payload.csv)
+                        ?.let { CsvExportEvent.Share(payload, it) } ?: CsvExportEvent.ShareFailed
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -386,6 +396,7 @@ class AnalysisDataViewModel(
 
     init {
         viewModelScope.launch { pendingExports.deleteAllExcept(pendingSaveFileName) }
+        viewModelScope.launch { csvFiles.deleteOldShareFiles() }
 
         viewModelScope.launch {
             contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { updateMonitoredSymptomIds(it) }

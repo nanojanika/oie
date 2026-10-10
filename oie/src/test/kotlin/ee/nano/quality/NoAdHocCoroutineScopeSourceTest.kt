@@ -26,7 +26,6 @@ class NoAdHocCoroutineScopeSourceTest {
 
     private val allowlist = listOf(
         Allowed("main/kotlin/ee/nano/ui/common/UndoController.kt", "CoroutineScope(", 1),
-        Allowed("main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt", "Dispatchers.IO", 2),
     )
 
     @Test

@@ -1,5 +1,6 @@
 package ee.nano.export
 
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,12 +18,25 @@ class ExportFlowSourceTest {
         assertTrue(screen.contains("CsvExportEvent.Save"))
         assertTrue(screen.contains("CsvExportEvent.Share"))
         assertTrue(screen.contains("CsvExportEvent.Failed"))
-        assertTrue(screen.contains("FileProvider.getUriForFile"))
+        assertTrue(screen.contains("CsvExportEvent.ShareFailed"))
+        assertTrue(screen.contains("event.contentUri"))
         assertTrue(screen.contains("Intent.ACTION_SEND"))
         assertTrue(screen.contains("analysis.export_save_success"))
         assertTrue(screen.contains("analysis.export_save_cancelled"))
         assertTrue(screen.contains("analysis.export_save_failed"))
         assertTrue(screen.contains("analysis.export_share_failed"))
+    }
+
+    @Test
+    fun `the export screen leaves every file write to the writer the view model calls`() {
+        val screen = kotlinWithoutComments(sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText())
+        val writer = sourceFile("src/main/kotlin/ee/nano/data/repository/CsvFileWriterImpl.kt").readText()
+
+        for (call in listOf("writeText", "writeBytes", "openOutputStream", "outputStream", "FileOutputStream", "contentResolver", "deleteDocument", "FileProvider", "java.io", "Dispatchers")) {
+            assertFalse("AnalysisDataScreen still calls $call", screen.contains(call))
+        }
+        assertFalse("AnalysisDataScreen still builds a File", Regex("""\bFile\s*\(""").containsMatchIn(screen))
+        assertTrue(writer.contains("FileProvider.getUriForFile"))
     }
 
     @Test
