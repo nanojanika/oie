@@ -126,7 +126,25 @@ internal class AnalysisDataLoader(
         diarySymptomsByDate = emptyMap()
     )
 
+    private var batching = false
+    private var fetchPending = false
+
+    fun batch(forceFetch: Boolean = false, block: () -> Unit) {
+        batching = true
+        fetchPending = forceFetch
+        try {
+            block()
+        } finally {
+            batching = false
+        }
+        if (fetchPending) fetchData()
+    }
+
     fun fetchData() {
+        if (batching) {
+            fetchPending = true
+            return
+        }
         orchestrator.loadAnalysis {
             val state = uiState.updateAndGet { it.copy(isLoading = true, loadFailed = false) }
             try {

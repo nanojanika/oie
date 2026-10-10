@@ -52,11 +52,21 @@ val viewModelModule = module {
 
     factory { UpdateMeasuredDateUseCase(get()) }
 
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel {
+        AnalysisDataViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(), savedState = get()
+        )
+    }
 
     factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
-    viewModel { CorrelationViewModel(get(), get(), get(), get(), get()) }
+    viewModel {
+        CorrelationViewModel(
+            get(), get(), get(), get(), get(),
+            contextRepo = get(), ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get()
+        )
+    }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 

@@ -22,16 +22,15 @@ class HealthEventSourceTest {
     }
 
     @Test
-    fun `linked child dependent and remote own diary details feed allergen events`() {
-        val section = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
+    fun `linked child and remote own diary details feed allergen events`() {
+        val feed = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisScreenState.kt").readText()
+        val viewModel = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
 
-        assertTrue(section.contains("childrenDiaryDetails"))
-        assertTrue(section.contains("dependentDiaryDetails"))
-        assertTrue(section.contains("selectedDependentIds.flatMap"))
-        assertTrue(section.contains("dependentDataEntries"))
-        assertTrue(section.contains("remoteOwnDiaryDetails"))
-        assertTrue(section.contains("AllergenEvent(allergen.name, allergen.severity, allergen.category)"))
-        assertTrue(section.contains("dataViewModel?.setExternalSymptomData("))
+        assertTrue(feed.contains("childrenDiaryDetails"))
+        assertTrue(feed.contains("remoteOwnDiaryDetails"))
+        assertTrue(feed.contains("AllergenEvent(allergen.name, allergen.severity, allergen.category)"))
+        assertTrue(viewModel.contains("setExternalSymptomData("))
+        assertTrue(viewModel.contains("data.externalMarks, data.externalEntries, data.childAllergensByDate"))
     }
 
     @Test

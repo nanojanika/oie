@@ -223,10 +223,8 @@ class SyncViewModel(
     }
 
     val oieHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_OIE_HEADER, false)
-    val analysisHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_ANALYSIS_HEADER, false)
 
     fun setOieHeaderExpanded(expanded: Boolean) { savedState[KEY_OIE_HEADER] = expanded }
-    fun setAnalysisHeaderExpanded(expanded: Boolean) { savedState[KEY_ANALYSIS_HEADER] = expanded }
 
     fun setLastMeasuredDate(
         date: String?,
@@ -483,6 +481,5 @@ class SyncViewModel(
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
 
         const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"
-        const val KEY_ANALYSIS_HEADER = "sync.analysisHeaderExpanded"
     }
 }

@@ -3,6 +3,10 @@ package ee.nano.ui.analysis
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,27 +19,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SelectedAppContext
-import ee.nano.domain.model.UserProfile
-import ee.nano.sync.SyncViewModel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.androidx.viewmodel.dsl.viewModel
-import org.koin.compose.KoinContext
-import org.koin.core.Koin
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -48,26 +39,13 @@ open class KattuvusedLocationControlsTest {
 
     private val lang = AppLanguage.ET
     private val station = OieStation.TARTU
-    private val headerExpanded = MutableStateFlow(false)
+    private var headerExpanded = false
     private val tabs = listOf("analysis.overlaps_tab", "analysis.table_tab", "analysis.trends_tab")
         .map { AppStrings.get(it, lang) }
 
-    private lateinit var koin: Koin
-
-    @Before
-    fun setUp() {
-        stopKoin()
-        koin = startKoin {
-            modules(module { viewModel { mockk<EffectivenessTimelineViewModel>(relaxed = true) } })
-        }.koin
-    }
-
-    @After
-    fun tearDown() = stopKoin()
-
     @Test
     fun `the expanded control row shows every location button on every tab, above the tab row`() {
-        headerExpanded.value = true
+        headerExpanded = true
         render()
 
         val placeInfo = AppStrings.get("context.place_info", lang)
@@ -125,50 +103,22 @@ open class KattuvusedLocationControlsTest {
     }
 
     private fun render() {
-        val sync = syncViewModel()
         composeRule.setContent {
-            KoinContext(context = koin) {
-                CompositionLocalProvider(LocalAppLanguage provides lang) {
-                    MaterialTheme {
-                        CorrelationSectionContent(
-                            syncViewModel = sync,
-                            onLanguageChanged = {},
-                            onOpenDiary = {}
-                        )
+            var state by remember {
+                mutableStateOf(AnalysisScreenState(selectedContext = SelectedAppContext(station = station), headerExpanded = headerExpanded))
+            }
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    AnalysisScreen(state = state) { event ->
+                        when (event) {
+                            is AnalysisEvent.TabSelected -> state = state.copy(selectedTab = event.index)
+                            is AnalysisEvent.HeaderExpanded -> state = state.copy(headerExpanded = event.expanded)
+                            else -> Unit
+                        }
                     }
                 }
             }
         }
-    }
-
-    private fun syncViewModel(): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { vm ->
-        every { vm.selectedContext } returns MutableStateFlow(SelectedAppContext(station = station))
-        every { vm.profile } returns MutableStateFlow(UserProfile())
-        every { vm.linkedChildren } returns MutableStateFlow(emptyList())
-        every { vm.dependents } returns MutableStateFlow(emptyList())
-        every { vm.analysisHeaderExpanded } returns headerExpanded
-        every { vm.setAnalysisHeaderExpanded(any()) } answers { headerExpanded.value = firstArg() }
-        every { vm.selectedChildUids } returns MutableStateFlow(emptySet())
-        every { vm.selectedDependentIds } returns MutableStateFlow(emptySet())
-        every { vm.showOwnData } returns MutableStateFlow(true)
-        every { vm.hasLinkedParents } returns MutableStateFlow(false)
-        every { vm.childrenSymptomMarks } returns MutableStateFlow(emptyMap())
-        every { vm.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
-        every { vm.childrenDiaryDetails } returns MutableStateFlow(emptyMap())
-        every { vm.childrenMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { vm.childrenMedicationRecords } returns MutableStateFlow(emptyMap())
-        every { vm.dependentSymptomMarks } returns MutableStateFlow(emptyMap())
-        every { vm.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { vm.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
-        every { vm.remoteOwnSymptomMarks } returns MutableStateFlow(emptyList())
-        every { vm.remoteOwnMedicationEntries } returns MutableStateFlow(emptyList())
-        every { vm.remoteOwnMedicationRecords } returns MutableStateFlow(emptyList())
-        every { vm.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
-        every { vm.remoteOwnDiaryDetails } returns MutableStateFlow(emptyList())
-        every { vm.allSymptoms } returns MutableStateFlow(emptyList())
-        every { vm.monitoredSymptomIds } returns MutableStateFlow(emptySet())
-        every { vm.sharedStartDate } returns MutableStateFlow(null)
-        every { vm.sharedEndDate } returns MutableStateFlow(null)
     }
 
     private companion object {

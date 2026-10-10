@@ -40,7 +40,8 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
-import ee.nano.ui.analysis.CorrelationSectionContent
+import ee.nano.ui.analysis.AnalysisRoute
+import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberAppUndoController
@@ -65,8 +66,6 @@ fun AppShell(
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
     val oieVm:       OieViewModel         = koinViewModel()
-    val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
-    val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
     val appViewModel:   AppViewModel            = koinViewModel()
 
@@ -179,8 +178,6 @@ fun AppShell(
                     diarySubTab         = diarySubTab,
                     onDiarySubTabChanged = { diarySubTabName = it.name },
                     oieVm            = oieVm,
-                    analysisDataVm      = analysisDataVm,
-                    correlationVm       = correlationVm,
                     syncVm              = syncVm,
                     onEditProfile       = { showEditProfile = true },
                     onLanguageChanged   = appViewModel::setLanguage,
@@ -254,8 +251,6 @@ private fun SectionContent(
     diarySubTab:         DiarySubTab,
     onDiarySubTabChanged: (DiarySubTab) -> Unit,
     oieVm:            OieViewModel,
-    analysisDataVm:      AnalysisDataViewModel,
-    correlationVm:       CorrelationViewModel,
     syncVm:              SyncViewModel,
     onEditProfile:       () -> Unit,
     onLanguageChanged:   (AppLanguage) -> Unit,
@@ -278,7 +273,14 @@ private fun SectionContent(
             onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged, onOpenDiary)
+        NavSection.ANALYSIS        -> AnalysisRoute(
+            dataViewModel = koinViewModel<AnalysisDataViewModel>(),
+            correlationViewModel = koinViewModel<CorrelationViewModel>(),
+            timelineViewModel = koinViewModel<EffectivenessTimelineViewModel>(),
+            syncViewModel = syncVm,
+            onLanguageChanged = onLanguageChanged,
+            onOpenDiary = onOpenDiary
+        )
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,

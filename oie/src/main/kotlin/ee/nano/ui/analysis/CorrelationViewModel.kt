@@ -26,7 +26,18 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.ui.common.targetUid
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
@@ -55,7 +66,12 @@ class CorrelationViewModel(
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val medications: IMedicationRepository,
-    private val getMergedOieData: GetMergedOieDataUseCase
+    private val getMergedOieData: GetMergedOieDataUseCase,
+    contextRepo: ISelectedContextRepository,
+    ownRemoteData: OwnRemoteData,
+    linkedChildrenData: LinkedChildrenData,
+    dependentsData: DependentsData,
+    linkedParentsData: LinkedParentsData
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
@@ -103,8 +119,6 @@ class CorrelationViewModel(
 
     private var loadJob: Job? = null
 
-    init { loadCorrelation() }
-
     fun setExternalSymptomData(
         marks:                List<SymptomMark>,
         diaryDetailsByPerson: Map<String, List<DiaryEntryWithDetails>>
@@ -142,6 +156,48 @@ class CorrelationViewModel(
         externalMedicationEntries = entries
         externalMedicationRecords = records
         loadCorrelation()
+    }
+
+    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+
+    private fun applyFeed(snapshot: AnalysisSyncedSnapshot, forceLoad: Boolean = false) {
+        val range = snapshot.context.dateRange
+        val own = snapshot.hasLinkedParents
+        val changed = listOf(
+            setIfChanged(activeTargetUid, snapshot.context.activePerson.targetUid()) { activeTargetUid = it },
+            setIfChanged(showOwnData, snapshot.showOwnData) { showOwnData = it },
+            range.isComplete && setIfChanged(startDate to endDate, range.startIso.orEmpty() to range.endIso.orEmpty()) {
+                startDate = it.first
+                endDate = it.second
+            },
+            setIfChanged(extraChildSymptomMarks, snapshot.externalMarks) { extraChildSymptomMarks = it },
+            setIfChanged(extraChildDiaryDetails, snapshot.selectedChildUids.associateWith { uid -> snapshot.childrenDiaryDetails[uid].orEmpty() }) {
+                extraChildDiaryDetails = it
+            },
+            setIfChanged(ownRemoteSymptomMarks, if (own) snapshot.remoteOwnSymptomMarks else emptyList()) { ownRemoteSymptomMarks = it },
+            setIfChanged(ownRemoteMedicationEntries, if (own) snapshot.remoteOwnMedicationEntries else emptyList()) { ownRemoteMedicationEntries = it },
+            setIfChanged(ownRemoteMedicationRecords, if (own) snapshot.remoteOwnMedicationRecords else emptyList()) { ownRemoteMedicationRecords = it },
+            setIfChanged(ownRemoteDiaryDetails, snapshot.ownRemoteDiaryDetails) { ownRemoteDiaryDetails = it },
+            setIfChanged(externalMedicationEntries, snapshot.externalMedicationEntries) { externalMedicationEntries = it },
+            setIfChanged(externalMedicationRecords, snapshot.externalMedicationRecords) { externalMedicationRecords = it }
+        )
+        if (forceLoad || changed.any { it }) loadCorrelation()
+    }
+
+    fun refreshFeed() {
+        applyFeed(feed.snapshot())
+    }
+
+    init {
+        applyFeed(feed.snapshot(), forceLoad = true)
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command != SharingCommand.START) return@collectLatest
+                    combine(feed.sources) { feed.snapshot() }.distinctUntilChanged().collect { applyFeed(it) }
+                }
+        }
     }
 
     fun loadCorrelation() {
@@ -289,6 +345,12 @@ class CorrelationViewModel(
             }
         }
     }
+}
+
+private inline fun <T> setIfChanged(current: T, next: T, set: (T) -> Unit): Boolean {
+    if (current == next) return false
+    set(next)
+    return true
 }
 
 internal data class SyncedDiaryGroup(

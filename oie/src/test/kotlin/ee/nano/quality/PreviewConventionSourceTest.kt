@@ -180,7 +180,7 @@ class PreviewConventionSourceTest {
             "EffectivenessTimelinePreview", "TimelineColumnPreview", "DailySummaryBottomSheetFullPreview",
             "AppBottomBarPreview", "AppBottomBarIconOnlyPreview", "AppNavigationRailPreview",
             "OieCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview",
-            "ForecastScreenPreview"
+            "ForecastScreenPreview", "AnalysisScreenPreview"
         )
         val FONT_2X = setOf(
             "AppBottomBarPreview", "AppBottomBarEnglishPreview", "AppNavigationRailPreview", "AppNavigationRailEnglishPreview",

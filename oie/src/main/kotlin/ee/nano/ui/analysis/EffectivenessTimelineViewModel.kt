@@ -10,9 +10,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+
+data class TimelineScreenState(
+    val timeline: EffectivenessTimelineUiState = EffectivenessTimelineUiState.Loading,
+    val selectedDay: DailyEffectiveness? = null,
+    val selectedEvidence: SelectedComparisonEvidence? = null
+)
 
 sealed class EffectivenessTimelineUiState {
     object Loading : EffectivenessTimelineUiState()
@@ -26,8 +36,8 @@ class EffectivenessTimelineViewModel(
     private val contextRepo: ISelectedContextRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<EffectivenessTimelineUiState>(EffectivenessTimelineUiState.Loading)
-    val uiState: StateFlow<EffectivenessTimelineUiState> = _uiState.asStateFlow()
+    private val _timelineState = MutableStateFlow<EffectivenessTimelineUiState>(EffectivenessTimelineUiState.Loading)
+    val timelineState: StateFlow<EffectivenessTimelineUiState> = _timelineState.asStateFlow()
 
     private val _selectedDay = MutableStateFlow<DailyEffectiveness?>(null)
     val selectedDay: StateFlow<DailyEffectiveness?> = _selectedDay.asStateFlow()
@@ -50,7 +60,7 @@ class EffectivenessTimelineViewModel(
                 if (!range.isComplete) {
                     _selectedDay.value = null
                     _selectedEvidence.value = null
-                    _uiState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                    _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
                     return@collectLatest
                 }
 
@@ -59,7 +69,7 @@ class EffectivenessTimelineViewModel(
                     .collectLatest {
                         _selectedDay.value = null
                         _selectedEvidence.value = null
-                        _uiState.value = EffectivenessTimelineUiState.Loading
+                        _timelineState.value = EffectivenessTimelineUiState.Loading
 
                         val result = getEffectivenessTimelineUseCase(
                             startDate = range.startIso!!,
@@ -68,7 +78,7 @@ class EffectivenessTimelineViewModel(
                             station = context.station
                         )
 
-                        _uiState.value = when (result) {
+                        _timelineState.value = when (result) {
                             is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
                             is Result.Error -> {
                                 when {
@@ -102,7 +112,7 @@ class EffectivenessTimelineViewModel(
             return
         }
 
-        val analysis = (_uiState.value as? EffectivenessTimelineUiState.Success)?.analysis ?: return
+        val analysis = (_timelineState.value as? EffectivenessTimelineUiState.Success)?.analysis ?: return
         val comparison = analysis.oieComparisons.firstOrNull { it.indicator == indicator } ?: return
         val stats = when (cohort) {
             MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
@@ -118,5 +128,28 @@ class EffectivenessTimelineViewModel(
 
     fun clearEvidenceSelection() {
         _selectedEvidence.value = null
+    }
+
+    private fun stateNow() = TimelineScreenState(_timelineState.value, _selectedDay.value, _selectedEvidence.value)
+
+    private val _uiState = MutableStateFlow(stateNow())
+
+    val uiState: StateFlow<TimelineScreenState> = _uiState.asStateFlow()
+
+    fun refreshUiState(): StateFlow<TimelineScreenState> {
+        _uiState.value = stateNow()
+        return uiState
+    }
+
+    init {
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command == SharingCommand.START) {
+                        combine(_timelineState, _selectedDay, _selectedEvidence) { _, _, _ -> stateNow() }.collect { _uiState.value = it }
+                    }
+                }
+        }
     }
 }

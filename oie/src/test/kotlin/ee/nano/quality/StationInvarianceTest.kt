@@ -21,6 +21,7 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.Result
@@ -681,6 +682,7 @@ class StationInvarianceTest {
             val profileStore = mockk<UserProfileStore>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
             every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+            every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
             val viewModel = analysisDataViewModel(
                 diaryEntries = diaryEntries,
@@ -703,7 +705,7 @@ class StationInvarianceTest {
             viewModel.fetchData()
             dispatcher.scheduler.advanceUntilIdle()
 
-            val state = viewModel.uiState.value
+            val state = viewModel.dataState.value
             assertTrue("analysis never finished loading: $state", !state.isLoading && !state.loadFailed)
             return AnalysisRecords(
                 markedDates = state.symptomMarkedDates,

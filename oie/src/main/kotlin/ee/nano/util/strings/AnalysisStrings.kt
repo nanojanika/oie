@@ -19,7 +19,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.end_date"      to mapOf(AppLanguage.ET to "Lõppkuupäev",        AppLanguage.EN to "End date"),
     "analysis.export"        to mapOf(AppLanguage.ET to "Ekspordi",           AppLanguage.EN to "Export"),
     "analysis.no_data"       to mapOf(AppLanguage.ET to "Andmeid pole",       AppLanguage.EN to "No data"),
-    "analysis.data_not_available" to mapOf(AppLanguage.ET to "Andmete vaade pole saadaval", AppLanguage.EN to "Data view not available"),
     "analysis.collapse_header" to mapOf(AppLanguage.ET to "Ahenda päis",      AppLanguage.EN to "Collapse header"),
     "analysis.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",     AppLanguage.EN to "Expand header"),
     "analysis.hide_filters"    to mapOf(AppLanguage.ET to "Peida filtrid",    AppLanguage.EN to "Hide filters"),

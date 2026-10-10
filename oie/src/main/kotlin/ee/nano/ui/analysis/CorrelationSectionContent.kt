@@ -1,18 +1,12 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.model.SyncedSymptomCatalogue
-import ee.nano.sync.SyncViewModel
-import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AnalysisViewMode
-import ee.nano.domain.model.AllergenEvent
-import ee.nano.domain.model.MedicationEntry
-import ee.nano.domain.model.MedicationRecord
+import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
-import ee.nano.ui.common.targetUid
-import ee.nano.ui.diary.ChildFilterBar
+import ee.nano.ui.common.setStateSaver
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -22,16 +16,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -39,323 +26,207 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun AnalysisRoute(
+    dataViewModel: AnalysisDataViewModel,
+    correlationViewModel: CorrelationViewModel,
+    timelineViewModel: EffectivenessTimelineViewModel,
+    syncViewModel: SyncViewModel,
+    onLanguageChanged: (AppLanguage) -> Unit,
+    onOpenDiary: () -> Unit
+) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var exportSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var exportPersonKeys by rememberSaveable(saver = setStateSaver<String>()) { mutableStateOf(emptySet<String>()) }
+
+    val uiState by remember(dataViewModel) { dataViewModel.refreshUiState() }.collectAsStateWithLifecycle()
+    val correlation by remember(correlationViewModel) { correlationViewModel.refreshFeed(); correlationViewModel.uiState }
+        .collectAsStateWithLifecycle()
+    val timeline by remember(timelineViewModel) { timelineViewModel.refreshUiState() }.collectAsStateWithLifecycle()
+    LifecycleStartEffect(dataViewModel, correlationViewModel, timelineViewModel) {
+        dataViewModel.refreshUiState()
+        correlationViewModel.refreshFeed()
+        timelineViewModel.refreshUiState()
+        onStopOrDispose { }
+    }
+
+    val lang = LocalAppLanguage.current
+    val state = uiState.copy(correlation = correlation, timeline = timeline, selectedTab = selectedTab)
+    AnalysisScreen(state = state) { event ->
+        when (event) {
+            is AnalysisEvent.TabSelected -> selectedTab = event.index
+            AnalysisEvent.ExportRequested -> {
+                exportPersonKeys = setOf(activeExportKey(state, lang))
+                exportSheetOpen = true
+            }
+            AnalysisEvent.OpenDiary -> onOpenDiary()
+            is AnalysisEvent.LanguageChanged -> onLanguageChanged(event.language)
+            else -> sendToViewModels(event, dataViewModel, correlationViewModel, timelineViewModel, syncViewModel)
+        }
+    }
+
+    AnalysisExportHost(
+        viewModel = dataViewModel,
+        syncViewModel = syncViewModel,
+        state = state,
+        sheetOpen = exportSheetOpen,
+        selectedKeys = exportPersonKeys,
+        onSelectedKeysChange = { exportPersonKeys = it },
+        onCloseSheet = { exportSheetOpen = false }
+    )
+}
+
+private fun sendToViewModels(
+    event: AnalysisEvent,
+    data: AnalysisDataViewModel,
+    correlation: CorrelationViewModel,
+    timeline: EffectivenessTimelineViewModel,
+    sync: SyncViewModel
+) {
+    when (event) {
+        is AnalysisEvent.HeaderExpanded -> data.setHeaderExpanded(event.expanded)
+        is AnalysisEvent.PersonSelected -> sync.selectExclusivePerson(event.uid)
+        is AnalysisEvent.PresetSelected -> sync.setDateRangePreset(event.preset)
+        is AnalysisEvent.SharedRangeChanged -> sync.setSharedDateRange(event.start, event.end, event.useCustom)
+        is AnalysisEvent.StationSelected -> sync.setSelectedStation(event.station)
+        is AnalysisEvent.ViewModeSelected -> data.setViewMode(event.mode)
+        AnalysisEvent.ShowSymptomsToggled -> data.toggleShowSymptoms()
+        is AnalysisEvent.MonitoredSymptomToggled -> sync.toggleMonitoredSymptom(event.symptomId)
+        AnalysisEvent.MonitoredSymptomsCleared -> sync.clearMonitoredSymptoms()
+        AnalysisEvent.ShowMedicationsToggled -> data.toggleShowMedications()
+        is AnalysisEvent.IndicatorToggled -> data.toggleIndicator(event.id)
+        AnalysisEvent.AllIndicatorsSelected -> data.selectAllIndicators()
+        AnalysisEvent.AllIndicatorsDeselected -> data.deselectAllIndicators()
+        AnalysisEvent.ShowSumToggled -> data.toggleShowSum()
+        AnalysisEvent.ZoomIn -> data.zoomIn()
+        AnalysisEvent.ZoomOut -> data.zoomOut()
+        AnalysisEvent.ZoomReset -> data.resetZoom()
+        is AnalysisEvent.ZoomChanged -> data.setZoom(event.zoom)
+        is AnalysisEvent.WindowSized -> data.applyStartZoom(event.largeWindow)
+        AnalysisEvent.RetryData -> data.fetchData()
+        AnalysisEvent.RetryCorrelation -> correlation.loadCorrelation()
+        AnalysisEvent.RetryTimeline -> timeline.retry()
+        is AnalysisEvent.TimelineDaySelected -> timeline.selectDay(event.day)
+        is AnalysisEvent.EvidenceSelected -> timeline.selectEvidence(event.indicator, event.cohort)
+        AnalysisEvent.EvidenceCleared -> timeline.clearEvidenceSelection()
+        else -> Unit
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CorrelationSectionContent(
-    syncViewModel:       SyncViewModel? = null,
-    dataViewModel:       AnalysisDataViewModel? = null,
-    correlationViewModel: CorrelationViewModel? = null,
-    onLanguageChanged:   (AppLanguage) -> Unit,
-    onOpenDiary: () -> Unit
+fun AnalysisScreen(
+    state: AnalysisScreenState,
+    onEvent: (AnalysisEvent) -> Unit
 ) {
-    val timelineViewModel: EffectivenessTimelineViewModel = org.koin.androidx.compose.koinViewModel()
-
-    if (syncViewModel != null) {
-        val selectedChildUids      by syncViewModel.selectedChildUids.collectAsStateWithLifecycle()
-        val childrenSymptomMarks   by syncViewModel.childrenSymptomMarks.collectAsStateWithLifecycle()
-        val childrenDiaryEntries   by syncViewModel.childrenDiaryEntries.collectAsStateWithLifecycle()
-        val showOwnData            by syncViewModel.showOwnData.collectAsStateWithLifecycle()
-        val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsStateWithLifecycle()
-        val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsStateWithLifecycle()
-        val dependentMedEntries    by syncViewModel.dependentMedicationEntries.collectAsStateWithLifecycle()
-        val dependentMedRecords    by syncViewModel.dependentMedicationRecords.collectAsStateWithLifecycle()
-        val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsStateWithLifecycle()
-        val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsStateWithLifecycle()
-        val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsStateWithLifecycle()
-        val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsStateWithLifecycle()
-        val childrenMedEntries     by syncViewModel.childrenMedicationEntries.collectAsStateWithLifecycle()
-        val childrenMedRecords     by syncViewModel.childrenMedicationRecords.collectAsStateWithLifecycle()
-        val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsStateWithLifecycle()
-        val remoteOwnDiaryDetails  by syncViewModel.remoteOwnDiaryDetails.collectAsStateWithLifecycle()
-        val childrenDiaryDetails   by syncViewModel.childrenDiaryDetails.collectAsStateWithLifecycle()
-        val dependentDiaryDetails  by syncViewModel.dependentDiaryDetails.collectAsStateWithLifecycle()
-
-        val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
-        val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
-        val selectedDiaryDetails = selectedChildUids
-            .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
-            .plus(selectedDependentIds.flatMap { id -> dependentDiaryDetails[id] ?: emptyList() })
-        val dependentDataEntries = selectedDependentIds
-            .flatMap { id -> dependentDiaryDetails[id].orEmpty().map { it.entry } }
-        val externalAllergensByDate = selectedDiaryDetails
-            .flatMap { detail ->
-                detail.allergens.map { allergen ->
-                    detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
-                }
-            }
-            .groupBy({ it.first }, { it.second })
-        val localSymptoms by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
-        val ownRemoteDetails = if (hasLinkedParents) remoteOwnDiaryDetails else emptyList()
-        val resolvedSynced = remember(localSymptoms, selectedDiaryDetails, ownRemoteDetails) {
-            if (localSymptoms.isEmpty()) {
-                fun byDate(details: List<DiaryEntryWithDetails>) = details
-                    .flatMap { detail -> detail.symptoms.map { detail.entry.date to it } }
-                    .groupBy({ it.first }, { it.second })
-                Triple(byDate(selectedDiaryDetails), byDate(ownRemoteDetails), emptyList())
-            } else {
-                val catalogue = SyncedSymptomCatalogue(localSymptoms, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-                Triple(catalogue.symptomsByDate(selectedDiaryDetails), catalogue.symptomsByDate(ownRemoteDetails), catalogue.addedRecords)
-            }
-        }
-        val externalDiarySymptomsByDate = resolvedSynced.first
-        val externalSymptomsByDate = externalDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } }
-
-        val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
-        val allExternalMarks = childMarks + depMarks
-
-        val effectiveExternalDataEntries = if (hasLinkedParents)
-            childDataEntries + dependentDataEntries + remoteOwnDiaryEntries
-        else
-            childDataEntries + dependentDataEntries
-        val ownRemoteAllergensByDate = if (hasLinkedParents) {
-            remoteOwnDiaryDetails
-                .flatMap { detail ->
-                    detail.allergens.map { allergen ->
-                        detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
-                    }
-                }
-                .groupBy({ it.first }, { it.second })
-        } else {
-            emptyMap()
-        }
-        val ownRemoteDiarySymptomsByDate = resolvedSynced.second
-        val ownRemoteSymptomIdsByDate = ownRemoteDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } }
-        dataViewModel?.setSyncedSymptomRecords(resolvedSynced.third)
-
-        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate, externalDiarySymptomsByDate)
-        correlationViewModel?.setExternalSymptomData(
-            allExternalMarks,
-            selectedChildUids.associateWith { uid -> childrenDiaryDetails[uid] ?: emptyList() } +
-                selectedDependentIds.associateWith { id -> dependentDiaryDetails[id] ?: emptyList() }
-        )
-        dataViewModel?.setShowOwnData(showOwnData)
-        correlationViewModel?.setShowOwnData(showOwnData)
-
-        val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
-        LaunchedEffect(selectedContext.activePerson) {
-            val uid = selectedContext.activePerson.targetUid()
-            dataViewModel?.setActiveTargetUid(uid)
-            correlationViewModel?.setActiveTargetUid(uid)
-        }
-
-        LaunchedEffect(selectedContext.lastMeasuredDate) {
-            dataViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
-        }
-
-        if (hasLinkedParents) {
-            dataViewModel?.setOwnRemoteData(
-                remoteOwnSymptomMarks,
-                remoteOwnMedEntries,
-                remoteOwnMedRecords,
-                ownRemoteAllergensByDate,
-                ownRemoteSymptomIdsByDate,
-                ownRemoteDiarySymptomsByDate
-            )
-            correlationViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords, remoteOwnDiaryDetails)
-        } else {
-            dataViewModel?.clearOwnRemoteData()
-            correlationViewModel?.clearOwnRemoteData()
-        }
-
-        val extMedEntries = mutableListOf<MedicationEntry>()
-        val extMedRecords = mutableListOf<MedicationRecord>()
-        
-        selectedChildUids.forEach { uid -> 
-            extMedEntries.addAll(childrenMedEntries[uid] ?: emptyList())
-            extMedRecords.addAll(childrenMedRecords[uid] ?: emptyList())
-        }
-        selectedDependentIds.forEach { id ->
-            extMedEntries.addAll(dependentMedEntries[id] ?: emptyList())
-            extMedRecords.addAll(dependentMedRecords[id] ?: emptyList())
-        }
-        
-        dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
-        correlationViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
-
-        val sharedStartDate by syncViewModel.sharedStartDate.collectAsStateWithLifecycle()
-        val sharedEndDate   by syncViewModel.sharedEndDate.collectAsStateWithLifecycle()
-        LaunchedEffect(sharedStartDate, sharedEndDate) {
-            val start = sharedStartDate
-            val end   = sharedEndDate
-            if (start != null && end != null) {
-                dataViewModel?.setDateRange(start, end)
-                correlationViewModel?.setDateRange(start, end)
-            }
-        }
-    }
-
-    val compactHeight  = rememberIsCompactHeight()
-    val lang = LocalAppLanguage.current
-
-    var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
-    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsStateWithLifecycle()?.value ?: localHeaderExpanded
-
-    val updateHeader = { expanded: Boolean ->
-        if (syncViewModel != null) syncViewModel.setAnalysisHeaderExpanded(expanded)
-        else localHeaderExpanded = expanded
-    }
-
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
-        AdaptiveTopBar(
-            title = AppStrings.get("analysis.title", lang),
-            compactHeight = compactHeight,
-            centerContent = {
-                if (syncViewModel != null) {
-                    val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
-                    val profile by syncViewModel.profile.collectAsStateWithLifecycle()
-                    val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
-                    val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
-
-                    CompactSharedContextSummary(
-                        selectedContext = selectedContext,
-                        profile = profile,
-                        linkedChildren = linkedChildren,
-                        dependents = dependents,
-                        showPlace = true,
-                        onExpandControls = { updateHeader(true) }
-                    )
-                }
-            },
-            actions = {
-                IconButton(onClick = { updateHeader(!headerExpanded) }) {
-                    Icon(
-                        imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
-                                             else AppStrings.get("analysis.expand_header", lang)
-                    )
-                }
-            },
-            scrollBehavior = scrollBehavior,
-            onLanguageChanged = onLanguageChanged
-        )
+        AnalysisTopBar(state, scrollBehavior, onEvent)
 
         AnimatedVisibility(
-            visible = headerExpanded,
+            visible = state.headerExpanded,
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            if (syncViewModel != null) {
-                val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
-                val profile by syncViewModel.profile.collectAsStateWithLifecycle()
-                val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
-                val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
-
-                SharedContextExpandedControls(
-                    selectedContext = selectedContext,
-                    profile = profile,
-                    linkedChildren = linkedChildren,
-                    dependents = dependents,
-                    onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) },
-                    onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
-                    onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
-                    onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
-                    showPlace = true
-                )
-            }
-        }
-
-        SecondaryTabRow(
-            selectedTabIndex = selectedTabIndex,
-            containerColor = MaterialTheme.colorScheme.surface,
-            divider = {}
-        ) {
-            Tab(
-                selected = selectedTabIndex == 0,
-                onClick = { selectedTabIndex = 0 },
-                text = { Text(AppStrings.get("analysis.overlaps_tab", lang)) }
-            )
-            Tab(
-                selected = selectedTabIndex == 1,
-                onClick = { selectedTabIndex = 1 },
-                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
-            )
-            Tab(
-                selected = selectedTabIndex == 2,
-                onClick = { selectedTabIndex = 2 },
-                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
+            SharedContextExpandedControls(
+                selectedContext = state.selectedContext,
+                profile = state.profile,
+                linkedChildren = state.linkedChildren,
+                dependents = state.dependents,
+                onPersonTargetChanged = { onEvent(AnalysisEvent.PersonSelected(it)) },
+                onDateRangePresetChanged = { onEvent(AnalysisEvent.PresetSelected(it)) },
+                onSharedDateRangeChanged = { s, e, u -> onEvent(AnalysisEvent.SharedRangeChanged(s, e, u)) },
+                onSelectedStationChanged = { onEvent(AnalysisEvent.StationSelected(it)) },
+                showPlace = true
             )
         }
+
+        AnalysisTabRow(state.selectedTab, onEvent)
 
         Box(modifier = Modifier.weight(1f)) {
-            when (selectedTabIndex) {
-                0 -> {
-                    if (correlationViewModel != null) {
-                        CorrelationContent(
-                            viewModel = correlationViewModel,
-                            timelineViewModel = timelineViewModel,
-                            onRetry = { correlationViewModel.loadCorrelation() },
-                            onOpenDiary = onOpenDiary,
-                            onLanguageChanged = onLanguageChanged
-                        )
-                    } else {
-                        DataNotAvailablePlaceholder(lang)
-                    }
-                }
+            when (state.selectedTab) {
+                0 -> CorrelationContent(correlation = state.correlation, timeline = state.timeline, onEvent = onEvent)
                 1 -> {
-                    if (dataViewModel != null) {
-                        AnalysisDataContent(
-                            viewModel     = dataViewModel,
-                            syncViewModel = syncViewModel,
-                            headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.TABLE
-                        )
-                    } else {
-                        DataNotAvailablePlaceholder(lang)
-                    }
+                    AnalysisDataContent(state = state, forcedViewMode = AnalysisViewMode.TABLE, onEvent = onEvent)
                 }
                 2 -> {
-                    if (dataViewModel != null) {
-                        AnalysisDataContent(
-                            viewModel     = dataViewModel,
-                            syncViewModel = syncViewModel,
-                            headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.GRAPH
-                        )
-                    } else {
-                        DataNotAvailablePlaceholder(lang)
-                    }
+                    AnalysisDataContent(state = state, forcedViewMode = AnalysisViewMode.GRAPH, onEvent = onEvent)
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DataNotAvailablePlaceholder(lang: AppLanguage) {
-    Box(
-        modifier         = Modifier.fillMaxSize().padding(32.dp),
-        contentAlignment = Alignment.Center
+private fun AnalysisTopBar(
+    state: AnalysisScreenState,
+    scrollBehavior: TopAppBarScrollBehavior,
+    onEvent: (AnalysisEvent) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val headerExpanded = state.headerExpanded
+    AdaptiveTopBar(
+        title = AppStrings.get("analysis.title", lang),
+        compactHeight = rememberIsCompactHeight(),
+        centerContent = {
+            CompactSharedContextSummary(
+                selectedContext = state.selectedContext,
+                profile = state.profile,
+                linkedChildren = state.linkedChildren,
+                dependents = state.dependents,
+                showPlace = true,
+                onExpandControls = { onEvent(AnalysisEvent.HeaderExpanded(true)) }
+            )
+        },
+        actions = {
+            IconButton(onClick = { onEvent(AnalysisEvent.HeaderExpanded(!headerExpanded)) }) {
+                Icon(
+                    imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
+                                         else AppStrings.get("analysis.expand_header", lang)
+                )
+            }
+        },
+        scrollBehavior = scrollBehavior,
+        onLanguageChanged = { onEvent(AnalysisEvent.LanguageChanged(it)) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnalysisTabRow(selectedTabIndex: Int, onEvent: (AnalysisEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    SecondaryTabRow(
+        selectedTabIndex = selectedTabIndex,
+        containerColor = MaterialTheme.colorScheme.surface,
+        divider = {}
     ) {
-        Text(
-            text  = AppStrings.get("analysis.data_not_available", lang),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-        )
+        listOf("analysis.overlaps_tab", "analysis.table_tab", "analysis.trends_tab").forEachIndexed { index, key ->
+            Tab(
+                selected = selectedTabIndex == index,
+                onClick = { onEvent(AnalysisEvent.TabSelected(index)) },
+                text = { Text(AppStrings.get(key, lang)) }
+            )
+        }
     }
 }
