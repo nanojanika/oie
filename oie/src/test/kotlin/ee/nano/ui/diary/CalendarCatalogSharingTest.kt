@@ -48,6 +48,7 @@ class CalendarCatalogSharingTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
+        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns symptoms
         every { symptomCatalog.getAllCustomIcons() } returns icons
         every { medications.getAllMedications(any()) } returns medicationRecords

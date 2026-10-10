@@ -8,6 +8,7 @@ import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.sync.SyncViewModel
@@ -26,7 +27,14 @@ val viewModelModule = module {
 
     viewModel { OieForecastViewModel(get(), get(), get(), savedState = get()) }
 
-    viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get(), savedState = get()) }
+    viewModel {
+        CalendarViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            profileStore = get(), contextRepo = get(), syncAuth = get(), ownRemoteData = get(),
+            linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
+            listenerSettlement = get(), diaryWrites = get(), savedState = get()
+        )
+    }
 
     factory { SaveDiaryEntryUseCase(get(), get(), get(), get(), get()) }
 
@@ -35,6 +43,8 @@ val viewModelModule = module {
     factory { SaveMedicationCourseUseCase(get(), get(), get()) }
 
     factory { MarkMedicationTakenUseCase(get(), get()) }
+
+    factory { SyncMedicationStatusesUseCase(get(), get()) }
 
     factory { UpdateMeasuredDateUseCase(get()) }
 

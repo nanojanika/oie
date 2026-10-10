@@ -138,6 +138,7 @@ internal fun calendarViewModel(
     sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
     remoteWrites: RemoteWriteRouter = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = symptomCatalog),
     cleanupFlush: RemoteCleanupFlush = RemoteCleanupFlush { Job().apply { complete() } },
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
@@ -154,6 +155,14 @@ internal fun calendarViewModel(
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,
+    contextRepo = contextRepo,
+    syncAuth = sync,
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    linkedParentsData = sync,
+    listenerSettlement = sync,
+    diaryWrites = sync,
     savedState = savedState,
 )
 

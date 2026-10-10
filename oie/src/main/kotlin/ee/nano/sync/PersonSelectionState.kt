@@ -33,13 +33,13 @@ internal class PersonSelectionState(
         }
     }
 
-    private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
+    private val _selectedChildUids = MutableStateFlow(filtersFor(contextRepo.selectedContext.value.activePerson).first)
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids.asStateFlow()
 
-    private val _selectedDependentIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _selectedDependentIds = MutableStateFlow(filtersFor(contextRepo.selectedContext.value.activePerson).second)
     val selectedDependentIds: StateFlow<Set<String>> = _selectedDependentIds.asStateFlow()
 
-    private val _showOwnData = MutableStateFlow(true)
+    private val _showOwnData = MutableStateFlow(filtersFor(contextRepo.selectedContext.value.activePerson).third)
     val showOwnData: StateFlow<Boolean> = _showOwnData.asStateFlow()
 
     fun toggleOwnData() {
@@ -75,25 +75,22 @@ internal class PersonSelectionState(
     }
 
     fun setActivePerson(target: PersonTarget) {
-        when (target) {
-            PersonTarget.Self -> {
-                _selectedChildUids.value = emptySet()
-                _selectedDependentIds.value = emptySet()
-                _showOwnData.value = true
-            }
-            is PersonTarget.LinkedChild -> {
-                _selectedChildUids.value = setOf(target.uid)
-                _selectedDependentIds.value = emptySet()
-                _showOwnData.value = false
-            }
-            is PersonTarget.ManagedDependent -> {
-                _selectedDependentIds.value = setOf(target.id)
-                _selectedChildUids.value = emptySet()
-                _showOwnData.value = false
-            }
-        }
+        applyFilters(target)
         contextRepo.transformContext { it.copy(activePerson = target) }
         reloadForecastOverlays()
+    }
+
+    private fun filtersFor(target: PersonTarget): Triple<Set<String>, Set<String>, Boolean> = when (target) {
+        PersonTarget.Self -> Triple(emptySet(), emptySet(), true)
+        is PersonTarget.LinkedChild -> Triple(setOf(target.uid), emptySet(), false)
+        is PersonTarget.ManagedDependent -> Triple(emptySet(), setOf(target.id), false)
+    }
+
+    private fun applyFilters(target: PersonTarget) {
+        val (children, dependents, own) = filtersFor(target)
+        _selectedChildUids.value = children
+        _selectedDependentIds.value = dependents
+        _showOwnData.value = own
     }
 
     fun selectExclusivePerson(uid: String?) {

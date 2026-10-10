@@ -46,7 +46,7 @@ import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberAppUndoController
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.rememberWindowSizeClass
-import ee.nano.ui.diary.CalendarSectionContent
+import ee.nano.ui.diary.CalendarRoute
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastSectionContent
 import ee.nano.ui.forecast.OieForecastViewModel
@@ -66,7 +66,6 @@ fun AppShell(
 ) {
     val oieVm:       OieViewModel         = koinViewModel()
     val forecastVm:     OieForecastViewModel = koinViewModel()
-    val calendarVm:     CalendarViewModel       = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
@@ -182,7 +181,6 @@ fun AppShell(
                     onDiarySubTabChanged = { diarySubTabName = it.name },
                     oieVm            = oieVm,
                     forecastVm          = forecastVm,
-                    calendarVm          = calendarVm,
                     analysisDataVm      = analysisDataVm,
                     correlationVm       = correlationVm,
                     syncVm              = syncVm,
@@ -259,7 +257,6 @@ private fun SectionContent(
     onDiarySubTabChanged: (DiarySubTab) -> Unit,
     oieVm:            OieViewModel,
     forecastVm:          OieForecastViewModel,
-    calendarVm:          CalendarViewModel,
     analysisDataVm:      AnalysisDataViewModel,
     correlationVm:       CorrelationViewModel,
     syncVm:              SyncViewModel,
@@ -277,8 +274,8 @@ private fun SectionContent(
             syncViewModel = syncVm,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.DIARY           -> CalendarSectionContent(
-            viewModel     = calendarVm,
+        NavSection.DIARY           -> CalendarRoute(
+            viewModel     = koinViewModel<CalendarViewModel>(),
             syncViewModel = syncVm,
             activeSubTab  = diarySubTab,
             onSubTabChanged = onDiarySubTabChanged,

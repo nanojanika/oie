@@ -125,7 +125,6 @@ class SyncViewModelSavedStateTest {
         assertEquals(true, restored.oieHeaderExpanded.value)
         assertEquals(true, restored.analysisHeaderExpanded.value)
         assertEquals(false, restored.forecastHeaderExpanded.value)
-        assertEquals(false, restored.diaryHeaderExpanded.value)
     }
 
     private fun copyOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })

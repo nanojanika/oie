@@ -47,7 +47,6 @@ import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.SymptomMark
-import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls

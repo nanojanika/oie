@@ -93,6 +93,7 @@ class CalendarViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
+        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
 
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())

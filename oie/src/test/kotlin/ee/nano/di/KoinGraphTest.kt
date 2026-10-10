@@ -37,6 +37,7 @@ import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.data.repository.OieForecastRepository
@@ -276,6 +277,7 @@ class KoinGraphTest {
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,
             ToggleDayMarkUseCase::class,
+            SyncMedicationStatusesUseCase::class,
             UpdateMeasuredDateUseCase::class,
         )
 
