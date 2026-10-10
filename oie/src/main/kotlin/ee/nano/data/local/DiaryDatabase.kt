@@ -125,7 +125,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                 }
                 db.execSQL("DELETE FROM diary_symptoms WHERE diary_entry_id IN ($ids)")
                 DayRecordMerge.symptoms(symptoms.sortedBy { symptom -> group.indexOfFirst { it.id == symptom.diaryEntryId } }, survivor.id)
-                    .forEach { db.execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (?, ?, ?)", arrayOf(it.diaryEntryId, it.symptomId, it.severity)) }
+                    .forEach { db.execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (?, ?, ?)", arrayOf<Any?>(it.diaryEntryId, it.symptomId, it.severity)) }
 
                 data class Allergen(val id: Long, val entryId: Long, val name: String, val category: String, val severity: Int)
                 val allergens = db.query(
@@ -145,7 +145,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                     db.execSQL("DELETE FROM diary_entries WHERE id = ?", arrayOf<Any>(loser.id))
                     db.execSQL(
                         "INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES (?, ?, ?, ?)",
-                        arrayOf(PendingRemoteCleanup.KIND_DIARY_ENTRY, loser.id, survivor.id, loser.targetUid)
+                        arrayOf<Any?>(PendingRemoteCleanup.KIND_DIARY_ENTRY, loser.id, survivor.id, loser.targetUid)
                     )
                 }
             }
@@ -278,7 +278,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                         val misspelled = "SELECT id FROM medication_records WHERE name = ? AND is_custom = 0"
                         db.execSQL(
                             "UPDATE medication_entries SET medication_id = ? WHERE medication_id IN ($misspelled)",
-                            arrayOf(survivorId, oldName)
+                            arrayOf<Any>(survivorId, oldName)
                         )
                         db.execSQL("DELETE FROM medication_records WHERE id IN ($misspelled)", arrayOf(oldName))
                     }

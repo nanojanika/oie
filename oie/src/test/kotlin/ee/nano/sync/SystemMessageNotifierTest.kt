@@ -149,7 +149,7 @@ class SystemMessageNotifierTest {
             assertEquals("the app's own small icon", R.drawable.ic_notification, notification.smallIcon.resId)
             val tap = shadowOf(checkNotNull(notification.contentIntent))
             assertTrue("the tap's PendingIntent is immutable", tap.isImmutable)
-            assertTrue(tap.isActivityIntent)
+            assertTrue(tap.isActivity)
             assertEquals("one PendingIntent per kind", kind.id, tap.requestCode)
             val singleTop = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             assertEquals("a running app gets the tap in onNewIntent", singleTop, tap.savedIntent.flags and singleTop)

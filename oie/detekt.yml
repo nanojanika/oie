@@ -4,6 +4,14 @@ config:
   validation: true
 complexity:
   active: true
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+  NestedBlockDepth:
+    active: true
+    threshold: 4
+  ComplexCondition:
+    active: false
   LargeClass:
     active: true
     threshold: 600
@@ -24,3 +32,33 @@ complexity:
     thresholdInObjects: 11
     thresholdInEnums: 11
     excludes: ['**/domain/repository/**', '**/data/repository/**', '**/domain/sync/**', '**/ui/diary/CalendarSession.kt', '**/ui/diary/CalendarMonthGrid.kt', '**/ui/diary/CalendarDayMarkState.kt', '**/ui/diary/CalendarMedicationState.kt', '**/ui/analysis/AnalysisDataLoader.kt', '**/sync/PairingController.kt', '**/sync/RemoteWriteRouter.kt', '**/sync/PendingRemoteCleanupFlusher.kt', '**/sync/OutboxFlusher.kt', '**/sync/PersonSelectionState.kt', '**/sync/AccountDeletionController.kt']
+potential-bugs:
+  active: true
+  UnsafeCallOnNullableType:
+    active: true
+style:
+  active: true
+  MagicNumber:
+    active: true
+    ignoreAnnotated: ['Composable', 'Preview']
+  UnusedPrivateMember:
+    active: true
+    ignoreAnnotated: ['Preview', 'PreviewLightDark', 'PreviewScreenSizes']
+  MaxLineLength:
+    active: true
+    maxLineLength: 160
+naming:
+  active: true
+  FunctionNaming:
+    active: true
+    ignoreAnnotated: ['Composable']
+comments:
+  active: false
+coroutines:
+  active: false
+empty-blocks:
+  active: false
+exceptions:
+  active: false
+performance:
+  active: false

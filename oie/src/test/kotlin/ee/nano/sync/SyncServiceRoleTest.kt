@@ -212,7 +212,7 @@ class SyncServiceRoleTest {
         every { requestColl.document("kid1") } returns ownDoc
         every { ownDoc.addSnapshotListener(capture(listener)) } returns mockk(relaxed = true)
         val profileManager = getPrivateField(syncService, "profileManager")
-        (getPrivateField(profileManager, "_hasLinkedParents") as MutableStateFlow<Boolean>).value = true
+        stateField<Boolean>(profileManager, "_hasLinkedParents").value = true
         callPrivate(syncService, "listenToOwnRoleChangeRequest", "kid1")
 
         listener.captured.onEvent(requestSnapshot("kid1", exists = true), null)
@@ -382,8 +382,8 @@ class SyncServiceRoleTest {
         )
         val authManager = getPrivateField(syncService, "authManager")
         val profileManager = getPrivateField(syncService, "profileManager")
-        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = parentUid
-        (getPrivateField(profileManager, "_dependentsLoaded") as MutableStateFlow<Boolean>).value = true
+        stateField<String?>(authManager, "_currentUid").value = parentUid
+        stateField<Boolean>(profileManager, "_dependentsLoaded").value = true
 
         val marks = mockk<CollectionReference>()
         val childDocument = mockk<DocumentReference>()
@@ -420,9 +420,9 @@ class SyncServiceRoleTest {
         )
         val authManager = getPrivateField(syncService, "authManager")
         val profileManager = getPrivateField(syncService, "profileManager")
-        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = parentUid
-        (getPrivateField(profileManager, "_dependentsLoaded") as MutableStateFlow<Boolean>).value = true
-        (getPrivateField(profileManager, "_dependents") as MutableStateFlow<List<DependentPerson>>).value = 
+        stateField<String?>(authManager, "_currentUid").value = parentUid
+        stateField<Boolean>(profileManager, "_dependentsLoaded").value = true
+        stateField<List<DependentPerson>>(profileManager, "_dependents").value = 
             listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
 
         val marks = mockk<CollectionReference>()
@@ -450,6 +450,10 @@ class SyncServiceRoleTest {
         field.isAccessible = true
         field.set(target, value)
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> stateField(target: Any, fieldName: String): MutableStateFlow<T> =
+        getPrivateField(target, fieldName) as MutableStateFlow<T>
 
     private fun getPrivateField(target: Any, fieldName: String): Any {
         val field = target.javaClass.getDeclaredField(fieldName)

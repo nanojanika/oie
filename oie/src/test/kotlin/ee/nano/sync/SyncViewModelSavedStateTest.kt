@@ -180,16 +180,17 @@ class SyncViewModelSavedStateTest {
     fun `a restored custom range reaches the shared context in one write`() {
         val context = SelectedContextRepositoryImpl(profileStore)
         val seen = mutableListOf<Pair<DateRangePreset, Boolean>>()
-        val recording = object : ISelectedContextRepository by context {
-            override fun updateContext(updated: SelectedAppContext) {
-                val before = context.selectedContext.value
-                if (updated.copy(lastMeasuredDate = before.lastMeasuredDate, forecastDateRange = before.forecastDateRange) != before) {
-                    seen += updated.dateRangePreset to updated.useCustomRange
+        val stored = context
+        val recording = object : ISelectedContextRepository by stored {
+            override fun updateContext(context: SelectedAppContext) {
+                val before = stored.selectedContext.value
+                if (context.copy(lastMeasuredDate = before.lastMeasuredDate, forecastDateRange = before.forecastDateRange) != before) {
+                    seen += context.dateRangePreset to context.useCustomRange
                 }
-                context.updateContext(updated)
+                stored.updateContext(context)
             }
             override fun transformContext(transform: (SelectedAppContext) -> SelectedAppContext) {
-                updateContext(transform(context.selectedContext.value))
+                updateContext(transform(stored.selectedContext.value))
             }
         }
         syncViewModel(

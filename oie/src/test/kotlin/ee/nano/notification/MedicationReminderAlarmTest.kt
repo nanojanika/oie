@@ -22,6 +22,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
+import ee.nano.testsupport.pendingIntent
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,11 +90,11 @@ class MedicationReminderAlarmTest {
         val after = MedicationReminderScheduler.initialValidOccurrence(entry, System.currentTimeMillis())
 
         val alarm = alarms().single()
-        assertEquals(AlarmManager.RTC_WAKEUP, alarm.type)
+        assertEquals(AlarmManager.RTC_WAKEUP, alarm.getType())
         assertEquals("exact alarm", 0L, alarm.windowLengthMs)
         assertTrue(alarm.isAllowWhileIdle)
         assertTrue(alarm.triggerAtMs in setOf(before, after))
-        val pending = shadowOf(alarm.operation)
+        val pending = shadowOf(alarm.pendingIntent)
         assertTrue(pending.isBroadcast)
         assertEquals(requestCode(null, 11L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
         val intent = pending.savedIntent
@@ -113,7 +114,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.scheduleReminder(app, entry(id = 12L), "Zyrtec", isCustom = false)
 
         val alarm = alarms().single()
-        assertEquals(AlarmManager.RTC_WAKEUP, alarm.type)
+        assertEquals(AlarmManager.RTC_WAKEUP, alarm.getType())
         assertTrue("inexact alarm", alarm.windowLengthMs != 0L)
         assertTrue("still fires in Doze", alarm.isAllowWhileIdle)
     }
@@ -138,7 +139,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
         MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderTime = "21:15"), "Zyrtec", isCustom = false)
 
-        val intent = shadowOf(alarms().single().operation).savedIntent
+        val intent = shadowOf(alarms().single().pendingIntent).savedIntent
         assertEquals("21:15", intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME))
     }
 
@@ -152,11 +153,11 @@ class MedicationReminderAlarmTest {
                 requestCode(null, 16L, MedicationReminderIdentity.Purpose.ALARM),
                 requestCode("child-uid", 16L, MedicationReminderIdentity.Purpose.ALARM)
             ),
-            alarms().map { shadowOf(it.operation).requestCode }.toSet()
+            alarms().map { shadowOf(it.pendingIntent).requestCode }.toSet()
         )
         assertEquals(
             setOf(null, "child-uid"),
-            alarms().map { shadowOf(it.operation).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID) }.toSet()
+            alarms().map { shadowOf(it.pendingIntent).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID) }.toSet()
         )
     }
 
@@ -170,7 +171,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.cancelReminder(app, 17L, targetUid = null)
 
         val left = alarms().single()
-        assertEquals(requestCode(null, 18L, MedicationReminderIdentity.Purpose.ALARM), shadowOf(left.operation).requestCode)
+        assertEquals(requestCode(null, 18L, MedicationReminderIdentity.Purpose.ALARM), shadowOf(left.pendingIntent).requestCode)
     }
 
     @Test
@@ -208,7 +209,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.scheduleReminder(app, roomOnly.copy(remoteId = 900L), "Zyrtec", isCustom = false)
         MedicationReminderScheduler.scheduleReminder(app, entry(id = 900L, reminderTime = "21:15"), "Zyrtec", isCustom = false)
 
-        val pending = shadowOf(alarms().single().operation)
+        val pending = shadowOf(alarms().single().pendingIntent)
         assertEquals(requestCode(null, 900L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
         assertEquals(900L, pending.savedIntent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L))
         assertEquals("21:15", pending.savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME))
@@ -237,7 +238,7 @@ class MedicationReminderAlarmTest {
 
         receive(BootReminderReceiver(), Intent(Intent.ACTION_BOOT_COMPLETED))
 
-        val byCode = alarms().associate { shadowOf(it.operation).requestCode to shadowOf(it.operation).savedIntent }
+        val byCode = alarms().associate { shadowOf(it.pendingIntent).requestCode to shadowOf(it.pendingIntent).savedIntent }
         assertEquals(
             setOf(
                 requestCode(null, enabledId, MedicationReminderIdentity.Purpose.ALARM),
@@ -278,7 +279,7 @@ class MedicationReminderAlarmTest {
         val after = System.currentTimeMillis()
 
         val alarm = alarms().single()
-        assertEquals(requestCode(null, entryId, MedicationReminderIdentity.Purpose.ALARM), shadowOf(alarm.operation).requestCode)
+        assertEquals(requestCode(null, entryId, MedicationReminderIdentity.Purpose.ALARM), shadowOf(alarm.pendingIntent).requestCode)
         val expected = setOf(before, after).map {
             MedicationReminderScheduler.initialValidOccurrence(stored.copy(id = entryId), it)
         }
@@ -328,7 +329,7 @@ class MedicationReminderAlarmTest {
 
         receive(BootReminderReceiver(), Intent(Intent.ACTION_BOOT_COMPLETED))
 
-        val pending = shadowOf(alarms().single().operation)
+        val pending = shadowOf(alarms().single().pendingIntent)
         assertEquals(requestCode(null, 902L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
         assertEquals(902L, pending.savedIntent.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L))
     }
@@ -409,15 +410,15 @@ class MedicationReminderAlarmTest {
     @Test
     fun `alarms and snoozes carry the custom-name flag`() {
         MedicationReminderScheduler.scheduleReminder(app, entry(id = 31L), "Oma segu", isCustom = true)
-        assertTrue(shadowOf(alarms().single().operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        assertTrue(shadowOf(alarms().single().pendingIntent).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
         val fired = alarms().single()
-        alarmManager.cancel(fired.operation!!)
-        receive(MedicationReminderReceiver(), shadowOf(fired.operation).savedIntent)
+        alarmManager.cancel(fired.pendingIntent)
+        receive(MedicationReminderReceiver(), shadowOf(fired.pendingIntent).savedIntent)
         val next = alarms().single()
         assertTrue(next.triggerAtMs > fired.triggerAtMs)
-        assertTrue(shadowOf(next.operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        assertTrue(shadowOf(next.pendingIntent).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
         MedicationReminderScheduler.scheduleReminder(app, entry(id = 31L), "Zyrtec", isCustom = false)
-        assertFalse(shadowOf(alarms().single().operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true))
+        assertFalse(shadowOf(alarms().single().pendingIntent).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true))
 
         MedicationReminderReceiver().onReceive(
             app,
@@ -429,8 +430,8 @@ class MedicationReminderAlarmTest {
             }
         )
         val snoozeCode = requestCode(null, 32L, MedicationReminderIdentity.Purpose.SNOOZE)
-        val snooze = alarms().single { shadowOf(it.operation).requestCode == snoozeCode }
-        assertTrue(shadowOf(snooze.operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        val snooze = alarms().single { shadowOf(it.pendingIntent).requestCode == snoozeCode }
+        assertTrue(shadowOf(snooze.pendingIntent).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
     }
 
     @Test
@@ -448,7 +449,7 @@ class MedicationReminderAlarmTest {
         val after = System.currentTimeMillis()
 
         val snooze = alarms().single()
-        val pending = shadowOf(snooze.operation)
+        val pending = shadowOf(snooze.pendingIntent)
         assertEquals(requestCode("child-uid", 19L, MedicationReminderIdentity.Purpose.SNOOZE), pending.requestCode)
         assertTrue(pending.savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE, false))
         assertEquals("Zyrtec", pending.savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME))
@@ -462,7 +463,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.snoozeReminder(app, 23L, "Zyrtec", "", targetUid = null, isCustom = false)
 
         val snooze = alarms().single()
-        assertEquals(AlarmManager.RTC_WAKEUP, snooze.type)
+        assertEquals(AlarmManager.RTC_WAKEUP, snooze.getType())
         assertEquals("exact alarm", 0L, snooze.windowLengthMs)
         assertTrue(snooze.isAllowWhileIdle)
     }
@@ -474,7 +475,7 @@ class MedicationReminderAlarmTest {
         MedicationReminderScheduler.snoozeReminder(app, 24L, "Zyrtec", "", targetUid = null, isCustom = false)
 
         val snooze = alarms().single()
-        assertEquals(AlarmManager.RTC_WAKEUP, snooze.type)
+        assertEquals(AlarmManager.RTC_WAKEUP, snooze.getType())
         assertTrue("inexact alarm", snooze.windowLengthMs != 0L)
         assertTrue("still fires in Doze", snooze.isAllowWhileIdle)
     }
@@ -490,7 +491,7 @@ class MedicationReminderAlarmTest {
         assertNotNull(posted)
         MedicationReminderScheduler.snoozeReminder(app, entryId, "Zyrtec", "", targetUid = null, isCustom = false)
         val snoozeCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.SNOOZE)
-        assertTrue(alarms().any { shadowOf(it.operation).requestCode == snoozeCode })
+        assertTrue(alarms().any { shadowOf(it.pendingIntent).requestCode == snoozeCode })
 
         val takenIntent = shadowOf(posted.actions.single().actionIntent).savedIntent
         assertEquals(MedicationReminderReceiver.ACTION_TAKEN, takenIntent.action)
@@ -499,7 +500,7 @@ class MedicationReminderAlarmTest {
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
-        assertTrue(alarms().none { shadowOf(it.operation).requestCode == snoozeCode })
+        assertTrue(alarms().none { shadowOf(it.pendingIntent).requestCode == snoozeCode })
         assertNull(shadowOf(notificationManager).getNotification(notificationCode))
         assertEquals(1, alarms().size)
     }
@@ -682,8 +683,8 @@ class MedicationReminderAlarmTest {
     private fun fireableAlarmFor(entry: MedicationEntry, medicationName: String = "Zyrtec", isCustom: Boolean = false): FiredAlarm {
         MedicationReminderScheduler.scheduleReminder(app, entry, medicationName, isCustom = isCustom)
         val alarm = alarms().single()
-        val intent = shadowOf(alarm.operation).savedIntent
-        alarmManager.cancel(alarm.operation!!)
+        val intent = shadowOf(alarm.pendingIntent).savedIntent
+        alarmManager.cancel(alarm.pendingIntent)
         return FiredAlarm(intent, alarm.triggerAtMs)
     }
 

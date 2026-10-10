@@ -57,7 +57,13 @@ android {
     }
     lint {
         disable += "MutableCollectionMutableState"
-        abortOnError = false
+        disable += setOf(
+            "GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion",
+            "PlaySdkIndexNonCompliant", "PlaySdkIndexGenericIssues", "OutdatedLibrary", "RiskyLibrary",
+        )
+        warningsAsErrors = true
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
     }
 }
 
@@ -65,8 +71,15 @@ check(getKotlinPluginVersion() == libs.versions.kotlin.get()) {
     "AGP brings Kotlin ${getKotlinPluginVersion()}, but gradle/libs.versions.toml says kotlin = ${libs.versions.kotlin.get()}: set it to AGP's"
 }
 kotlin {
+    jvmToolchain(17)
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
+    }
+}
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("UnitTest") || name.contains("AndroidTest")) {
+        compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
     }
 }
 
@@ -101,10 +114,11 @@ val detektArgs = listOf(
     "--input", layout.projectDirectory.dir("src/main/kotlin").asFile.path,
     "--config", layout.projectDirectory.file("detekt.yml").asFile.path,
     "--baseline", layout.projectDirectory.file("detekt-baseline.xml").asFile.path,
+    "--build-upon-default-config",
 )
 tasks.register<JavaExec>("detekt") {
     group = "verification"
-    description = "Runs the four detekt size rules against oie/detekt-baseline.xml."
+    description = "Runs detekt (size, complexity, potential-bugs, style and naming rules) against oie/detekt-baseline.xml."
     classpath = detektCli
     mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
     javaLauncher.set(detektLauncher)
@@ -117,6 +131,20 @@ tasks.register<JavaExec>("detektBaseline") {
     mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
     javaLauncher.set(detektLauncher)
     args(detektArgs + "--create-baseline")
+}
+tasks.register<JavaExec>("detektFormatting") {
+    group = "verification"
+    description = "Reports ktlint formatting findings under .editorconfig; never fails."
+    classpath = detektCli + configurations.detachedConfiguration(dependencies.create(libs.detekt.formatting.get()))
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(
+        "--input", layout.projectDirectory.dir("src/main/kotlin").asFile.path,
+        "--config", layout.projectDirectory.file("detekt-formatting.yml").asFile.path,
+        "--build-upon-default-config",
+        "--report", "txt:" + layout.buildDirectory.file("reports/detekt/formatting.txt").get().asFile.path,
+    )
+    isIgnoreExitValue = true
 }
 tasks.named("check") { dependsOn("detekt") }
 
