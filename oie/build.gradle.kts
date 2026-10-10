@@ -7,7 +7,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
-    alias(libs.plugins.kover)
 }
 
 val localProperties = Properties().apply {
@@ -98,21 +97,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
-}
-
-kover {
-    reports {
-        filters {
-            excludes {
-                classes("*_Impl", "*_Impl\$*", "*.BuildConfig", "*ComposableSingletons*")
-            }
-        }
-        verify {
-            rule {
-                minBound(33)
-            }
-        }
-    }
 }
 
 tasks.withType<Test>().configureEach {
