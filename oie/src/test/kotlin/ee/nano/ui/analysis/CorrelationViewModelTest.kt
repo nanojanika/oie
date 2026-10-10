@@ -2,6 +2,7 @@ package ee.nano.ui.analysis
 
 import android.util.Log
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
@@ -85,6 +86,42 @@ class CorrelationViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         unmockkStatic(Log::class)
+    }
+
+    private class CountingRunner : IAnalysisRunner {
+        var runs = 0
+        override suspend fun <T> compute(block: suspend () -> T): T = block().also { runs++ }
+    }
+
+    @Test
+    fun `the analysis runs through the analysis runner, off Main`() = runTest {
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } coAnswers {
+            listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
+        }
+        val analysis = CountingRunner()
+        val viewModel = correlationViewModel(
+            diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications,
+            getMergedOieData = getMergedOieData, analysisRunner = analysis,
+        )
+        advanceUntilIdle()
+        val before = analysis.runs
+
+        viewModel.setDateRange("2026-08-30", "2026-09-01")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value is CorrelationUiState.Ready)
+        assertEquals("the load's analysis went through the runner", before + 1, analysis.runs)
+    }
+
+    @Test
+    fun `a period over a year shows the range message and reads nothing for it`() = runTest {
+        val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedOieData = getMergedOieData)
+
+        viewModel.setDateRange("2025-01-01", "2026-01-03")
+        advanceUntilIdle()
+
+        assertEquals(CorrelationUiState.RangeTooLong, viewModel.uiState.value)
+        coVerify(exactly = 0) { diaryEntries.getEntriesInRange("2025-01-01", any(), any()) }
     }
 
     @Test

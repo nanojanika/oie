@@ -217,13 +217,14 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
-    fun `sets range too long state when use case returns date range error`() = runTest {
-        coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Date range too large (max 1 year)")
+    fun `a period over a year shows range too long without running the use case`() = runTest {
+        selectedContextFlow.value = selectedContextFlow.value.copy(dateRange = DateRange.of("2025-01-01", "2026-01-03"))
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.RangeTooLong)
+        coVerify(exactly = 0) { useCase(any(), any(), any(), any()) }
     }
 
     @Test

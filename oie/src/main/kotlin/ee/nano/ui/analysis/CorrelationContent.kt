@@ -93,6 +93,7 @@ fun CorrelationContent(
                 modifier = Modifier.align(Alignment.Center),
                 onRetry = { onEvent(AnalysisEvent.RetryCorrelation) }
             )
+            is CorrelationUiState.RangeTooLong -> CorrelationRangeTooLongContent(Modifier.align(Alignment.Center))
             is CorrelationUiState.Ready -> {
                 CorrelationResultCard(
                     result = correlation.result,
@@ -131,6 +132,17 @@ fun CorrelationContent(
             )
         }
     }
+}
+
+@Composable
+private fun CorrelationRangeTooLongContent(modifier: Modifier) {
+    Text(
+        text = AppStrings.get("timeline.error.range_too_long", LocalAppLanguage.current),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = Spacing.xl)
+    )
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package ee.nano.di
 
 import android.util.Log
+import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.testsupport.AppLogRule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -10,8 +11,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
@@ -84,16 +87,19 @@ class CoroutineModuleTest {
     }
 
     @Test
-    fun `the module binds one io dispatcher and one application scope on it, both singles`() {
+    fun `the module binds the io and default dispatchers, the analysis runner and one application scope, all singles`() {
         val koin = startKoin { modules(coroutineModule) }.koin
         val appScope = koin.get<CoroutineScope>()
         try {
             val dispatcher = koin.get<CoroutineDispatcher>(IO_DISPATCHER)
 
             assertSame(Dispatchers.IO, dispatcher)
+            assertSame(Dispatchers.Default, koin.get<CoroutineDispatcher>(DEFAULT_DISPATCHER))
             assertSame(appScope, koin.get<CoroutineScope>())
             assertSame(dispatcher, appScope.coroutineContext[ContinuationInterceptor])
-            assertEquals(listOf(Kind.Singleton, Kind.Singleton), coroutineDefinitionKinds())
+            assertEquals(List(4) { Kind.Singleton }, coroutineDefinitionKinds())
+            val ranOn = runBlocking { koin.get<IAnalysisRunner>().compute { currentCoroutineContext()[ContinuationInterceptor] } }
+            assertSame(Dispatchers.Default, ranOn)
             assertSame("the receivers' accessor finds Koin's scope", appScope, runningApplicationScope())
         } finally {
             appScope.cancel()

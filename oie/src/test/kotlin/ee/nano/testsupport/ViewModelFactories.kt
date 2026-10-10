@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.ServerCopy
+import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ILocalDataWipe
@@ -77,6 +78,7 @@ internal fun correlationViewModel(
     getMergedOieData: GetMergedOieDataUseCase,
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(FakeUserProfileRepository()),
     sync: FakeSyncRoles = FakeSyncRoles(),
+    analysisRunner: IAnalysisRunner = InPlaceAnalysisRunner,
 ) = CorrelationViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -88,6 +90,7 @@ internal fun correlationViewModel(
     linkedChildrenData = sync,
     dependentsData = sync,
     linkedParentsData = sync,
+    analysisRunner = analysisRunner,
 )
 
 internal fun oieForecastViewModel(
@@ -187,7 +190,14 @@ internal fun <R> settingsViewModel(
 internal fun effectivenessTimelineViewModel(
     getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
     contextRepo: ISelectedContextRepository,
-) = EffectivenessTimelineViewModel(getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase, contextRepo = contextRepo)
+    analysisRunner: IAnalysisRunner = InPlaceAnalysisRunner,
+) = EffectivenessTimelineViewModel(
+    getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase, contextRepo = contextRepo, analysisRunner = analysisRunner,
+)
+
+internal object InPlaceAnalysisRunner : IAnalysisRunner {
+    override suspend fun <T> compute(block: suspend () -> T): T = block()
+}
 
 internal fun calendarViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
