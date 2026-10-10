@@ -25,9 +25,12 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.closedRestoreCheck
+import ee.nano.testsupport.openRestoreCheck
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -45,6 +48,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -74,9 +79,9 @@ class OutboxFlusherTest {
         body()
     }
 
-    private fun TestScope.flusher(queue: IOutboxRepository = outbox) = OutboxFlusher(
+    private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
         backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync
+        sync, sync, sync, profile, sync, sync, sync, restoreCheck
     )
 
     private suspend fun pending() = outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
@@ -376,10 +381,93 @@ class OutboxFlusherTest {
         assertEquals(1, sent("uploadSymptomMarkAwait").size)
     }
 
+    @Test
+    fun `a restored row whose server copy is newer is not written but marked synced, so the newer copy wins`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val stamp = dao.getQuickMarksForDate(DAY, null).single().updatedAt
+        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.QUICK_MARKS, id) to stamp + 1)
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf(FakeSyncRoles.Call("serverUpdatedAt", listOf(ME, SyncedCollection.QUICK_MARKS, id))), sync.calls)
+        assertEquals(SyncState.SYNCED, dao.getQuickMarksForDate(DAY, null).single().syncState)
+    }
+
+    @Test
+    fun `a restored row whose server copy is older, unstamped or missing is sent, read under its remote id`() = outboxTest {
+        dao.insertSymptom(SymptomRecord(id = 3, nameEt = "Nohu", icon = "🤧"))
+        val record = medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
+        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY, remoteId = 77))
+        medications.insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = 50, date = DAY, takenAt = 900, takenByUid = ME))
+        sync.serverStamps = mapOf(
+            Triple(ME, SyncedCollection.MEDICATION_RECORDS, record.id) to 1L,
+            Triple(ME, SyncedCollection.MEDICATION_ENTRIES, 77L) to 0L
+        )
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(
+            setOf(
+                listOf(ME, SyncedCollection.MEDICATION_RECORDS, record.id),
+                listOf(ME, SyncedCollection.MEDICATION_ENTRIES, 77L),
+                listOf(ME, SyncedCollection.MEDICATION_TAKEN_LOGS, medicationTakenFactId(77, DAY))
+            ),
+            sent("serverUpdatedAt").map { it.args }.toSet()
+        )
+        assertEquals(1, sent("uploadMedicationRecordAwait").size)
+        assertEquals(1, sent("uploadMedicationEntryAwait").size)
+        assertEquals(1, sent("uploadMedicationTakenLogAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `a restored row is not sent while the server cannot be read`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.serverStampFailure = IllegalStateException("offline")
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.RETRY, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverUpdatedAt"), sync.callNames())
+        assertEquals(listOf("Quick" to id), pending())
+    }
+
+    @Test
+    fun `a row written on this install is sent unchecked, also a restored row edited here, though its server copy is newer`() = outboxTest {
+        val restored = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        clock = INSTALLED + 1
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        dayMarks.updateQuickMark(dao.getQuickMarksForDate(DAY, null).single().copy(icon = "🌧"))
+        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.QUICK_MARKS, restored) to INSTALLED + 1_000)
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("uploadQuickMarkAwait", "uploadSymptomMarkAwait"), sync.callNames().sorted())
+    }
+
+    @Test
+    fun `the check closes once no restored row is left, and a later start reads nothing`() = outboxTest {
+        val dir = Files.createTempDirectory("no_backup").toFile()
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED, dir)).drain())
+        assertTrue("the emptied queue wrote the marker", File(dir, "checked").exists())
+        sync.calls.clear()
+        dayMarks.insertQuickMark(QuickMark(id = 12, date = "2026-06-16", icon = "🤧", createdAt = 600))
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(Long.MAX_VALUE, dir)).drain())
+
+        assertEquals("a marked install reads nothing, whatever the stamps", listOf("uploadQuickMarkAwait"), sync.callNames())
+    }
+
     private companion object {
         const val ME = "me"
         const val CHILD = "kid"
         const val DEP = "dep1"
         const val DAY = "2026-06-15"
+        const val INSTALLED = 10_000L
     }
 }

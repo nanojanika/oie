@@ -4,6 +4,7 @@ import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.repository.IPendingCleanupRepository
@@ -13,6 +14,11 @@ import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.closedRestoreCheck
+import ee.nano.testsupport.openRestoreCheck
+import ee.nano.domain.sync.SyncedCollection
+import java.nio.file.Files
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
@@ -33,10 +39,13 @@ class PendingRemoteCleanupFlusherTest {
     private val diaryEntries = FakeDiaryEntryRepository()
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val profile = FakeUserProfileRepository()
+    private var restoreCheck = closedRestoreCheck()
+
+    private var dayMarks = FakeDayMarkRepository()
 
     private fun TestScope.flusher(pending: IPendingCleanupRepository = queue, scope: CoroutineScope = this) = PendingRemoteCleanupFlusher(
-        scope, pending, diaryEntries, FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
-        profile, sync, sync, sync, clock = { NOW }
+        scope, pending, diaryEntries, FakeSymptomCatalogRepository(), dayMarks, sync, sync, sync,
+        profile, sync, sync, sync, sync, restoreCheck, clock = { NOW }
     )
 
     @Test
@@ -351,6 +360,107 @@ class PendingRemoteCleanupFlusherTest {
         runCurrent()
 
         assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a restored tombstone whose record the server holds a newer copy of is dropped, an older one is deleted`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 8L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        sync.serverStamps = mapOf(
+            Triple("me", SyncedCollection.QUICK_MARKS, 8L) to NOW + 1,
+            Triple("me", SyncedCollection.QUICK_MARKS, 9L) to NOW - 1
+        )
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals(
+            listOf(
+                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.QUICK_MARKS, 8L)),
+                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.QUICK_MARKS, 9L)),
+                FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))
+            ),
+            sync.calls
+        )
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a restored tombstone stays when the server cannot be read, and is checked again`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        sync.serverStampFailure = IllegalStateException("offline")
+
+        assertEquals(DrainResult.RETRY, flusher(scope = backgroundScope).drain())
+        assertEquals(listOf("serverUpdatedAt"), sync.calls.map { it.name })
+        assertEquals(1, queue.cleanups.size)
+
+        sync.serverStampFailure = null
+        sync.calls.clear()
+        assertEquals(DrainResult.CLEAR, flusher(scope = backgroundScope).drain())
+        assertEquals(listOf("serverUpdatedAt", "deleteQuickMarkRemoteAwait"), sync.calls.map { it.name })
+    }
+
+    @Test
+    fun `a delete made on this install is not checked, and the check closes once no restored tombstone is left`() = runTest {
+        val dir = Files.createTempDirectory("no_backup").toFile()
+        restoreCheck = openRestoreCheck(installedAt = NOW, dir = dir)
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+
+        flusher().flushPendingRemoteCleanups().join()
+        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        flusher().flushPendingRemoteCleanups().join()
+        assertTrue("the queue without a restored tombstone wrote the marker", File(dir, "checked").exists())
+    }
+
+    @Test
+    fun `a restored day merge keeps a newer server survivor and a loser written after the merge`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04", notes = "merged", updatedAt = NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        sync.serverStamps = mapOf(
+            Triple("me", SyncedCollection.DIARY_ENTRIES, 5L) to NOW + 1,
+            Triple("me", SyncedCollection.DIARY_ENTRIES, 77L) to NOW + 1
+        )
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals(listOf("serverUpdatedAt", "serverUpdatedAt"), sync.calls.map { it.name })
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a restored day merge with older server copies uploads the survivor and deletes the loser`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04", notes = "merged", updatedAt = NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        sync.serverStamps = mapOf(Triple("me", SyncedCollection.DIARY_ENTRIES, 5L) to NOW - 1)
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals(
+            listOf("serverUpdatedAt", "uploadDiaryEntryFullAwait", "serverUpdatedAt", "deleteDiaryEntryRemoteAwait"),
+            sync.calls.map { it.name }
+        )
+    }
+
+    @Test
+    fun `a restored self-mark reconcile leaves a mark the server holds newer and still deletes the other copies`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        dayMarks = FakeDayMarkRepository(symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-04", notes = "old", updatedAt = NOW)))
+        sync.fetchedSymptomMarks = mapOf(
+            "me" to listOf(
+                SymptomMark(id = 1L, date = "2026-05-04", notes = "edited later", updatedAt = NOW + 5),
+                SymptomMark(id = 2L, date = "2026-05-04", notes = "copy", updatedAt = NOW - 5)
+            )
+        )
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0L, survivorId = 0L))
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals(listOf("fetchSymptomMarks", "deleteSymptomMarkRemoteAwait"), sync.calls.map { it.name })
+        assertEquals("old", dayMarks.getSymptomMarkById(1L)?.notes)
         assertTrue(queue.cleanups.isEmpty())
     }
 

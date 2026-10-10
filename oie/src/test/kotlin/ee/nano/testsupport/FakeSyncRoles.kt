@@ -28,7 +28,9 @@ import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.sync.SyncService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal class FakeSyncRoles :
     SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
-    RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands {
+    RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
 
     data class Call(val name: String, val args: List<Any?> = emptyList())
 
@@ -158,6 +160,15 @@ internal class FakeSyncRoles :
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaited("uploadQuickMarkAwait", listOf(uid, mark))
     override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) = awaited("deleteQuickMarkRemoteAwait", listOf(uid, markId))
     override fun uploadSymptomMark(uid: String, mark: SymptomMark) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
+    var serverStamps: Map<Triple<String, SyncedCollection, Long>, Long> = emptyMap()
+    var serverStampFailure: Exception? = null
+
+    override suspend fun serverUpdatedAt(uid: String, collection: SyncedCollection, id: Long): Long? {
+        calls += Call("serverUpdatedAt", listOf(uid, collection, id))
+        serverStampFailure?.let { throw it }
+        return serverStamps[Triple(uid, collection, id)]
+    }
+
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> {
         calls += Call("fetchSymptomMarks", listOf(uid))
         fetchFailure?.let { throw it }

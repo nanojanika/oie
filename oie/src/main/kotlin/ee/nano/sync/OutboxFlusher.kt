@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOutboxRepository
@@ -12,7 +13,9 @@ import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OutboxFlush
+import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
@@ -46,7 +49,9 @@ internal class OutboxFlusher(
     private val syncAuth: SyncAuthState,
     private val profileStore: IUserProfileRepository,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData
+    private val dependentsData: DependentsData,
+    private val stamps: RemoteStamps,
+    private val restoreCheck: RestoredQueueCheck
 ) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
@@ -122,7 +127,7 @@ internal class OutboxFlusher(
             }
             if (outcomes.any { it.second == SendOutcome.FAILED }) return DrainResult.RETRY
             outcomes.filter { it.second == SendOutcome.SKIPPED || it.second == SendOutcome.REJECTED }.mapTo(settled) { it.first.key }
-            if (outcomes.none { it.second == SendOutcome.SENT || it.second == SendOutcome.CHANGED }) {
+            if (outcomes.none { it.second in PROGRESS }) {
                 return if (settled.isEmpty()) DrainResult.CLEAR else DrainResult.LEFT
             }
         }
@@ -141,6 +146,7 @@ internal class OutboxFlusher(
                 AppLog.w(TAG, "outbox unreadable", e)
                 throw e
             }
+            restoreCheck.onQueueRead(pending.map { it.updatedAt })
             pending.filterNot { it.key in skip }.map { row ->
                 val running = inFlight[row.key]?.takeUnless { it.isCompleted }
                 row to (running ?: scope.async { sends.withPermit { send(row, ownUid) } }.also { inFlight[row.key] = it })
@@ -152,6 +158,11 @@ internal class OutboxFlusher(
         var outcome = SendOutcome.SKIPPED
         try {
             val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return outcome
+            if (restoreCheck.needsCheck(row.updatedAt) && isOlderThanServer(row, uid)) {
+                outcome = if (outbox.markSynced(row)) SendOutcome.SUPERSEDED else SendOutcome.CHANGED
+                AppLog.i(TAG) { "restored ${row.javaClass.simpleName} ${row.id} not sent: the server holds a newer copy ($outcome)" }
+                return outcome
+            }
             val write = prepare(row, uid, ownUid)
             if (syncAuth.currentUid.value != ownUid || !outbox.isUnchanged(row)) {
                 outcome = SendOutcome.CHANGED
@@ -174,7 +185,7 @@ internal class OutboxFlusher(
         } finally {
             withContext(NonCancellable) { lock.withLock { inFlight.remove(row.key) } }
         }
-        if (outcome == SendOutcome.CHANGED) flushOutbox()
+        if (outcome == SendOutcome.CHANGED || outcome == SendOutcome.SUPERSEDED) flushOutbox()
         return outcome
     }
 
@@ -186,6 +197,19 @@ internal class OutboxFlusher(
             retryScheduled.set(false)
             flushOutbox()
         }
+    }
+
+    private suspend fun isOlderThanServer(row: OutboxRow, uid: String): Boolean {
+        val (collection, remoteId) = when (row) {
+            is OutboxRow.Record -> SyncedCollection.MEDICATION_RECORDS to row.id
+            is OutboxRow.Course -> SyncedCollection.MEDICATION_ENTRIES to row.entry.canonicalId
+            is OutboxRow.Taken -> SyncedCollection.MEDICATION_TAKEN_LOGS to medicationTakenFactId(row.course.canonicalId, row.log.date)
+            is OutboxRow.Diary -> SyncedCollection.DIARY_ENTRIES to row.id
+            is OutboxRow.Quick -> SyncedCollection.QUICK_MARKS to row.id
+            is OutboxRow.Symptom -> SyncedCollection.SYMPTOM_MARKS to row.id
+        }
+        val serverStamp = stamps.serverUpdatedAt(uid, collection, remoteId) ?: return false
+        return serverStamp > row.updatedAt
     }
 
     private suspend fun prepare(row: OutboxRow, uid: String, ownUid: String): suspend () -> Unit {
@@ -212,7 +236,7 @@ internal class OutboxFlusher(
         }
     }
 
-    private enum class SendOutcome { SENT, CHANGED, SKIPPED, REJECTED, FAILED }
+    private enum class SendOutcome { SENT, SUPERSEDED, CHANGED, SKIPPED, REJECTED, FAILED }
 
     private companion object {
         const val TAG = "OutboxFlusher"
@@ -220,5 +244,7 @@ internal class OutboxFlusher(
         const val MAX_PARALLEL_SENDS = 4
         const val FIRST_RETRY_DELAY_MILLIS = 30_000L
         const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L
+
+        val PROGRESS = setOf(SendOutcome.SENT, SendOutcome.SUPERSEDED, SendOutcome.CHANGED)
     }
 }

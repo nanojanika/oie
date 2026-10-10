@@ -24,6 +24,7 @@ import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.OutboxFlush
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.RemoteStamps
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.repository.IOutboxRepository
@@ -186,7 +187,7 @@ class KoinGraphTest {
         val roles: List<KClass<*>> = listOf(
             SyncAuthState::class, OwnRemoteData::class, LinkedChildrenData::class, DependentsData::class,
             LinkedParentsData::class, ListenerSettlement::class, RelationsState::class, RelationCommands::class,
-            DiaryRemoteWrites::class, MedicationRemoteWrites::class, AccountCommands::class,
+            DiaryRemoteWrites::class, MedicationRemoteWrites::class, AccountCommands::class, RemoteStamps::class,
         )
 
         roles.forEach { role -> assertSame("${role.simpleName} is not the SyncService single", syncService, koin.get<Any>(role)) }

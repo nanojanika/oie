@@ -101,7 +101,8 @@ private class DerivedStateFlow<A, B, T>(
 internal class SyncedMirror(
     private val own: OwnRemoteData,
     private val children: LinkedChildrenData,
-    private val dependents: DependentsData
+    private val dependents: DependentsData,
+    val restoredCopyStamp: suspend (tombstone: PendingRemoteCleanup, uid: String) -> Long? = { _, _ -> null }
 ) {
     fun updatedAtOf(kind: String, targetUid: String?, id: Long): Long? = when (kind) {
         KIND_DELETE_QUICK_MARK -> pick(targetUid, own.remoteOwnQuickMarks, children.childrenQuickMarks, dependents.dependentQuickMarks)

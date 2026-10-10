@@ -133,7 +133,8 @@ internal fun <R> remoteCleanupFlusher(
 ): PendingRemoteCleanupFlusher where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
         R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
-        scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync, clock,
+        scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync,
+        { _, _, _ -> error("no server read on a checked install") }, closedRestoreCheck(), clock,
     )
 
 internal fun appViewModel(

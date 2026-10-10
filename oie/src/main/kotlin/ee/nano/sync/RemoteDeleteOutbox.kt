@@ -5,6 +5,7 @@ import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +81,11 @@ internal class RemoteDeleteOutbox(
     }
 
     suspend fun sendQueued(tombstone: PendingRemoteCleanup, uid: String): Boolean {
+        val serverStamp = mirror.restoredCopyStamp(tombstone, uid)
+        if (serverStamp != null && serverStamp > tombstone.survivorId) {
+            AppLog.i(SYNC_VIEW_MODEL_LOG_TAG) { "restored ${tombstone.kind} ${tombstone.loserId} dropped: the server holds a newer copy" }
+            return true
+        }
         val sending = order.withLock {
             if (!pendingCleanups.pendingRemoteCleanupExists(tombstone.id)) return false
             liveSends[tombstone.id]?.let { return@withLock it }
@@ -126,6 +132,16 @@ internal class RemoteDeleteOutbox(
     private fun log(what: String, e: Exception, detail: (() -> String)? = null) {
         AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)
     }
+}
+
+internal fun collectionOf(kind: String): SyncedCollection = when (kind) {
+    PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> SyncedCollection.QUICK_MARKS
+    PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> SyncedCollection.SYMPTOM_MARKS
+    PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> SyncedCollection.DIARY_ENTRIES
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> SyncedCollection.MEDICATION_ENTRIES
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD -> SyncedCollection.MEDICATION_RECORDS
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG -> SyncedCollection.MEDICATION_TAKEN_LOGS
+    else -> error("not a delete kind: $kind")
 }
 
 internal class RemoteDeletes(private val diaryWrites: DiaryRemoteWrites, private val medicationWrites: MedicationRemoteWrites) {
