@@ -51,9 +51,10 @@ internal class FakeUserProfileRepository(
         _showSymptomsFlow.value = profile.showSymptoms
     }
 
-    private var language = AppLanguage.ET
-    override fun getLanguage(): AppLanguage = language
-    override fun setLanguage(lang: AppLanguage) { language = lang }
+    private val _languageFlow = MutableStateFlow(AppLanguage.ET)
+    override val languageFlow: StateFlow<AppLanguage> = _languageFlow.asStateFlow()
+    override fun getLanguage(): AppLanguage = _languageFlow.value
+    override fun setLanguage(lang: AppLanguage) { _languageFlow.value = lang }
     override fun getSelectedStation(): OieStation = OieStation.fromIdOrDefault(get().selectedStation)
     override fun setSelectedStation(stationId: Int) {
         stationWrites += 1

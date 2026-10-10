@@ -184,6 +184,32 @@ class UserProfileStoreTest {
     }
 
     @Test
+    fun `languageFlow starts from the stored language and publishes each pick at once`() {
+        assertEquals(AppLanguage.ET, store.languageFlow.value)
+        prefs.edit().putString("language", "en").apply()
+        val restarted = UserProfileStore(contextFor(prefs))
+        assertEquals(AppLanguage.EN, restarted.languageFlow.value)
+
+        restarted.setLanguage(AppLanguage.ET)
+
+        assertEquals(AppLanguage.ET, restarted.languageFlow.value)
+        assertEquals(AppLanguage.ET, UserProfileStore(contextFor(prefs)).getLanguage())
+    }
+
+    @Test
+    fun `languageFlow publishes the language a legacy guest backup restores, and clearProfile keeps it`() {
+        store.setLanguage(AppLanguage.ET)
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").putString("backup_language", "en").apply()
+
+        store.neutralizeLegacyGuestSession()
+        assertEquals(AppLanguage.EN, store.languageFlow.value)
+
+        store.clearProfile()
+        assertEquals(AppLanguage.EN, store.languageFlow.value)
+        assertEquals(AppLanguage.EN, store.getLanguage())
+    }
+
+    @Test
     fun `a new firebase uid resets the previous account's status flags`() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a", isInactive = true, pendingDeletion = true))
 

@@ -16,6 +16,7 @@ import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastViewModel
+import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.oie.OieViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
@@ -54,4 +55,6 @@ val viewModelModule = module {
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
+
+    viewModel { AppViewModel(get()) }
 }

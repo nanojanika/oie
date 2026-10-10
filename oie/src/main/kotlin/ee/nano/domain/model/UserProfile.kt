@@ -18,6 +18,8 @@ data class UserProfile(
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD
 
+    val isSetUp: Boolean get() = nickname.isNotBlank()
+
     val userRole: UserRole get() = UserRole.fromKey(role)
 
     val resolvedDefaultTab: String get() = when {

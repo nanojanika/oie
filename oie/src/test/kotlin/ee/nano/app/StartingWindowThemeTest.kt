@@ -80,7 +80,7 @@ class StartingWindowThemeTest {
         val body = source.substringAfter("private fun applySystemBars(").substringBefore("\n    }\n")
         assertTrue(body.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU"))
         assertTrue(body.contains("splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))"))
-        assertTrue(source.contains("val themeMode = get<IUserProfileRepository>().getThemeMode()"))
+        assertTrue(source.contains("val themeMode = appViewModel.themeMode.value"))
         assertTrue(source.contains("applySystemBars(themeMode, darkTheme = themeMode.isDark(systemDark = resources.configuration.isNightMode()))"))
         assertTrue(source.contains("val darkTheme = themeMode.isDarkTheme()"))
         assertTrue(source.contains("LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }"))

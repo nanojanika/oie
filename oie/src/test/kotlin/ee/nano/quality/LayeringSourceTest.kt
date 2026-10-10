@@ -248,6 +248,51 @@ class LayeringSourceTest {
     }
 
     @Test
+    fun `L5 keeps stores and injection out of compose files in ui and app`() {
+        val composable = "@Composable\nfun Screen() {\n}"
+        assertRefs(UI, "import ee.nano.domain.repository.IUserProfileRepository\n$composable", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
+        assertRefs(UI, "import ee.nano.domain.repository.*\n$composable", "L5" to "ee.nano.domain.repository.*")
+        assertRefs(UI, "$composable\nval s = ee.nano.domain.repository.IUserProfileRepository::class", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
+        assertRefs(
+            UI, "import org.koin.compose.koinInject\n$composable\nval s = koinInject<Store>()",
+            "L5" to "org.koin.compose.koinInject", "L5" to "koinInject()",
+        )
+        assertRefs(UI, "import org.koin.compose.*\n$composable\nval s = koinInject<Store>()", "L5" to "org.koin.compose.*", "L5" to "koinInject()")
+        assertRefs(UI, "$composable\nval s = org.koin.compose.koinInject<Store>()", "L5" to "org.koin.compose.koinInject", "L5" to "koinInject()")
+        assertRefs(UI, "$composable\nval s = org.koin.core.context.GlobalContext.get()", "L5" to "org.koin.core.context.GlobalContext")
+        assertRefs(
+            UI, "import ee.nano.data.local.UserProfileStore\n$composable",
+            "L1" to "ee.nano.data.local.UserProfileStore", "L5" to "ee.nano.data.local.UserProfileStore",
+        )
+        assertRefs(
+            "$MAIN/app/A.kt", "import org.koin.android.ext.android.get\nimport ee.nano.domain.repository.IUserProfileRepository\nclass A {\n    fun f() { setContent { } }\n}",
+            "L5" to "org.koin.android.ext.android.get", "L5" to "ee.nano.domain.repository.IUserProfileRepository",
+        )
+        assertRefs("$MAIN/app/A.kt", "import ee.nano.domain.repository.IUserProfileRepository\n@androidx.compose.runtime.Composable\nfun R() {}", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
+        assertRefs(
+            UI, "import androidx.compose.runtime.Composable as C\nimport ee.nano.domain.repository.IUserProfileRepository\n@C\nfun S() {}",
+            "L5" to "ee.nano.domain.repository.IUserProfileRepository",
+        )
+        assertRefs("$MAIN/app/A.kt", "import ee.nano.domain.sync.DiaryRemoteWrites\nclass A {\n    fun f() { setContent(parent) { } }\n}", "L5" to "ee.nano.domain.sync.DiaryRemoteWrites")
+        assertRefs(UI, "$composable\nval p = context.getSharedPreferences(name, 0)", "L5" to "getSharedPreferences")
+        assertRefs(UI, "$composable\nval p = PreferenceManager.getDefaultSharedPreferences(context)", "L5" to "PreferenceManager", "L5" to "getDefaultSharedPreferences")
+    }
+
+    @Test
+    fun `L5 allows view model accessors and spares non-compose files`() {
+        val composable = "@Composable\nfun Screen() {\n}"
+        assertRefs(UI, "import org.koin.androidx.compose.koinViewModel\n$composable\nval vm: V = koinViewModel()")
+        assertRefs(UI, "$composable\nval vm: V = org.koin.androidx.compose.koinViewModel()")
+        assertRefs(UI, "import org.koin.androidx.compose.koinViewModel\nimport org.koin.core.parameter.parametersOf\n$composable\nval vm: V = koinViewModel { parametersOf(id) }")
+        assertRefs("$MAIN/app/W.kt", "import ee.nano.domain.repository.IUserProfileRepository\nclass W {\n    fun f() { builder.setContent(views) }\n}")
+        assertRefs("$MAIN/app/A.kt", "import org.koin.androidx.viewmodel.ext.android.viewModel\nclass A {\n    val vm: V by viewModel()\n    fun f() { setContent { } }\n}")
+        assertRefs(UI, "import ee.nano.domain.repository.IDiaryEntryRepository\nclass Grid(val r: IDiaryEntryRepository)")
+        assertRefs("$MAIN/app/App.kt", "import ee.nano.domain.repository.IUserProfileRepository\nimport org.koin.android.ext.android.get\nclass App")
+        assertRefs("$MAIN/notification/N.kt", "import ee.nano.domain.repository.IUserProfileRepository\n$composable")
+        assertRefs(UI, "import ee.nano.domain.repository.IUserProfileRepository\n// @Composable\nval s = \"setContent { }\"")
+    }
+
+    @Test
     fun `comments and kdoc never count`() {
         val commented = """
             // import ee.nano.data.local.DiaryDao
@@ -297,7 +342,7 @@ class LayeringSourceTest {
         const val UI = "$MAIN/ui/x/S.kt"
         const val DOMAIN = "$MAIN/domain/x/S.kt"
         const val NOTIFICATION = "$MAIN/notification/S.kt"
-        val RULES = setOf("L1", "L2", "L3", "L4")
+        val RULES = setOf("L1", "L2", "L3", "L4", "L5")
 
         val MAIN_DAOS = DaoSet(setOf("DiaryDao", "SymptomDao", "MedicationDao"), setOf("diaryDao", "symptomDao", "medicationDao"))
 
@@ -375,6 +420,16 @@ internal fun violationsIn(
     if (layer == "domain") {
         refs.filter { isForbiddenInDomain(it.ref) }.forEach { violations += Violation(path, it.ref, "L3", it.line) }
     }
+    if ((layer == "ui" || layer == "app") && isComposeFile(code)) {
+        refs.filter { isForbiddenInCompose(it.ref) }.forEach { violations += Violation(path, it.ref, "L5", it.line) }
+        val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
+        PREFERENCES_CALL.findAll(body).forEach { violations += Violation(path, it.groupValues[1], "L5", lineOf(code, it.range.first)) }
+        KOIN_QUALIFIED.findAll(body).forEach { m ->
+            val ref = normalise(m.groupValues[1])
+            if (isForbiddenInCompose(ref)) violations += Violation(path, ref, "L5", lineOf(code, m.range.first))
+        }
+        KOIN_INJECT_CALL.find(body)?.let { violations += Violation(path, "koinInject()", "L5", lineOf(code, it.range.first)) }
+    }
     if (layer != "data" && layer != "di") {
         refs.filter { classSegment(it.ref) in daos.types || (it.ref.endsWith("()") && it.ref.removeSuffix("()") in daos.accessors) }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
     }
@@ -436,6 +491,37 @@ private fun normalise(name: String): String {
 }
 
 private fun classSegment(ref: String): String = ref.substringAfterLast('.')
+
+private fun isComposeFile(code: String): Boolean {
+    val aliases = Regex("""^[ \t]*import[ \t]+androidx\.compose\.runtime\.Composable[ \t]+as[ \t]+(\w+)""", RegexOption.MULTILINE)
+        .findAll(code).map { it.groupValues[1] }.toList()
+    val names = (listOf("Composable", "androidx\\.compose\\.runtime\\.Composable") + aliases).joinToString("|")
+    return Regex("""@(?:$names)\b|\bsetContent\s*(?:\([^)]*\)\s*)?\{""").containsMatchIn(code)
+}
+
+private val PREFERENCES_CALL = Regex("""\b(getSharedPreferences|getDefaultSharedPreferences|PreferenceManager)\b""")
+
+private val KOIN_QUALIFIED = Regex("""(?<![\w.])(org\.koin(?:\.\w+)+)""")
+
+private val KOIN_INJECT_CALL = Regex("""\bkoinInject\s*[<(]""")
+
+private val KOIN_VIEW_MODEL_ACCESSORS = setOf(
+    "org.koin.androidx.compose.koinViewModel",
+    "org.koin.androidx.compose.koinActivityViewModel",
+    "org.koin.androidx.compose.navigation.koinNavViewModel",
+    "org.koin.compose.viewmodel.koinViewModel",
+    "org.koin.compose.viewmodel.koinActivityViewModel",
+    "org.koin.androidx.viewmodel.ext.android.viewModel",
+    "org.koin.androidx.viewmodel.ext.android.activityViewModel",
+    "org.koin.androidx.viewmodel.ext.android.getViewModel",
+    "org.koin.core.parameter.parametersOf",
+)
+
+private fun isForbiddenInCompose(ref: String): Boolean =
+    ref.startsWith("ee.nano.domain.repository.") ||
+        ref.startsWith("ee.nano.domain.sync.") ||
+        ref.startsWith("ee.nano.data.") ||
+        (ref.startsWith("org.koin.") && ref !in KOIN_VIEW_MODEL_ACCESSORS)
 
 private fun isForbiddenInUi(ref: String): Boolean =
     ref.startsWith("ee.nano.data.") ||

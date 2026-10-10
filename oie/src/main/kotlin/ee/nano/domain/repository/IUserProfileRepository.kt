@@ -10,6 +10,8 @@ interface IUserProfileRepository {
     fun save(profile: UserProfile)
     fun getLanguage(): AppLanguage
     fun setLanguage(lang: AppLanguage)
+
+    val languageFlow: kotlinx.coroutines.flow.StateFlow<AppLanguage>
     fun getSelectedStation(): OieStation
     fun setSelectedStation(stationId: Int)
     fun isSetupComplete(): Boolean

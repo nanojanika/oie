@@ -3,14 +3,19 @@ package ee.nano.ui.settings
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import ee.nano.di.profileModule
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.appViewModel
 import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
@@ -78,6 +83,21 @@ class SharedProfileStoreTest {
     }
 
     @Test
+    fun `a theme picked in Seaded is stored and redraws Seaded with it`() {
+        val store = koin.get<IUserProfileRepository>()
+        assertEquals(ThemeMode.LIGHT, store.themeModeFlow.value)
+
+        render(store)
+        composeRule.onNodeWithText(AppStrings.get("settings.theme_dark", lang))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(ThemeMode.DARK, store.themeModeFlow.value)
+        composeRule.onNodeWithText(AppStrings.get("settings.theme_dark", lang)).assertIsSelected()
+    }
+
+    @Test
     fun `nothing outside the koin module constructs a profile store`() {
         val construction = Regex("""(?<!class )\bUserProfileStore\s*\(|::UserProfileStore\b""")
         listOf("UserProfileStore(context)", "ee.nano.data.local.UserProfileStore(appContext)", "val make = ::UserProfileStore")
@@ -96,11 +116,19 @@ class SharedProfileStoreTest {
 
     private fun render(store: IUserProfileRepository) {
         val sync = syncViewModel(store)
+        val app = appViewModel(store)
         composeRule.setContent {
             KoinContext(context = koin) {
                 CompositionLocalProvider(LocalAppLanguage provides lang) {
                     MaterialTheme {
-                        SettingsSectionContent(syncViewModel = sync, onEditProfile = {})
+                        val themeMode by app.themeMode.collectAsStateWithLifecycle()
+                        SettingsSectionContent(
+                            syncViewModel       = sync,
+                            themeMode           = themeMode,
+                            onThemeModeChanged  = app::setThemeMode,
+                            onEditProfile       = {},
+                            onDefaultTabChanged = app::setDefaultTab
+                        )
                     }
                 }
             }

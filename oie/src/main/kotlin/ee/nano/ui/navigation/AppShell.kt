@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,11 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
-import org.koin.compose.koinInject
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.UserProfile
-import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -70,18 +70,20 @@ fun AppShell(
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
+    val appViewModel:   AppViewModel            = koinViewModel()
 
-    val context      = LocalContext.current
-    val profileStore = koinInject<IUserProfileRepository>()
-    val profile      by syncVm.profile.collectAsStateWithLifecycle()
+    val context         = LocalContext.current
+    val profile         by appViewModel.profile.collectAsStateWithLifecycle()
+    val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
+    val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
 
-    var currentLanguage by remember { mutableStateOf(profileStore.getLanguage()) }
+    LaunchedEffect(currentLanguage) { ee.nano.notification.NotificationChannels.refresh(context, currentLanguage) }
 
     val (initialSectionName, initialSubTabName) = remember {
         startSection(forceOieTab, profile.resolvedDefaultTab).name to
             homeDiarySubTab(if (forceOieTab) "" else profile.resolvedDefaultTab).name
     }
-    val homeSection = startSection(setupPending = profile.nickname.isBlank(), resolvedDefaultTab = profile.resolvedDefaultTab)
+    val homeSection = startSection(setupPending = !profile.isSetUp, resolvedDefaultTab = profile.resolvedDefaultTab)
 
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
@@ -136,8 +138,7 @@ fun AppShell(
 
         if (showEditProfile) {
             BackHandler { showEditProfile = false }
-            val currentProfile = profileStore.get()
-            val setupComplete  = currentProfile.nickname.isNotBlank()
+            val setupComplete  = profile.isSetUp
             val roleChangePending by syncVm.roleChangePending.collectAsStateWithLifecycle()
             val hasLinkedParents by syncVm.hasLinkedParents.collectAsStateWithLifecycle()
             val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsStateWithLifecycle()
@@ -146,7 +147,7 @@ fun AppShell(
             val ownDataState by syncVm.ownDataState.collectAsStateWithLifecycle()
 
             SetupScreen(
-                existingProfile = if (setupComplete) currentProfile else null,
+                existingProfile = if (setupComplete) profile else null,
                 onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
                 roleChangePending = roleChangePending,
                 onRequestRoleChange = { syncVm.requestRoleChange() },
@@ -186,13 +187,11 @@ fun AppShell(
                     correlationVm       = correlationVm,
                     syncVm              = syncVm,
                     onEditProfile       = { showEditProfile = true },
-                    currentLanguage     = currentLanguage,
-                    onLanguageChanged   = { newLang ->
-                        currentLanguage = newLang
-                        profileStore.setLanguage(newLang)
-                        ee.nano.notification.NotificationChannels.refresh(context, newLang)
-                    },
+                    onLanguageChanged   = appViewModel::setLanguage,
+                    themeMode           = themeMode,
+                    onThemeModeChanged  = appViewModel::setThemeMode,
                     onDefaultTabChanged = { newTab ->
+                        appViewModel.setDefaultTab(newTab)
                         diarySubTabName = homeDiarySubTab(newTab).name
                     },
                     onOpenDiary = { activeSectionName = NavSection.DIARY.name }
@@ -265,8 +264,9 @@ private fun SectionContent(
     correlationVm:       CorrelationViewModel,
     syncVm:              SyncViewModel,
     onEditProfile:       () -> Unit,
-    currentLanguage:     AppLanguage,
     onLanguageChanged:   (AppLanguage) -> Unit,
+    themeMode:           ThemeMode,
+    onThemeModeChanged:  (ThemeMode) -> Unit,
     onDefaultTabChanged: (String) -> Unit,
     onOpenDiary:         () -> Unit
 ) {
@@ -288,6 +288,8 @@ private fun SectionContent(
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,
+                themeMode           = themeMode,
+                onThemeModeChanged  = onThemeModeChanged,
                 onEditProfile       = onEditProfile,
                 onLanguageChanged   = onLanguageChanged,
                 onDefaultTabChanged = onDefaultTabChanged

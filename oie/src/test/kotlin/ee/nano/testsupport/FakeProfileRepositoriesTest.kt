@@ -51,9 +51,12 @@ class FakeProfileRepositoriesTest {
         val profile = FakeUserProfileRepository()
         assertEquals(AppLanguage.ET, profile.getLanguage())
 
+        assertEquals(AppLanguage.ET, profile.languageFlow.value)
+
         profile.setLanguage(AppLanguage.EN)
 
         assertEquals(AppLanguage.EN, profile.getLanguage())
+        assertEquals("the store publishes a pick on languageFlow at once", AppLanguage.EN, profile.languageFlow.value)
     }
 
     @Test
