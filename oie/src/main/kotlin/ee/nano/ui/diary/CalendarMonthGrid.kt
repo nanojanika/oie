@@ -1,13 +1,13 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.statusOn
-import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.dominantSeverity
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -137,12 +137,7 @@ internal class CalendarMonthGrid(
 
         val maxOieSeverityByDate = oieData
             .groupBy { it.date }
-            .mapValues { (_, readings) ->
-                val dominantReading = readings.maxByOrNull { it.concentration ?: 0f }
-                val maxVal = dominantReading?.concentration ?: 0f
-                val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
-                OieSeverity.fromMeasured(maxVal, ind)
-            }
+            .mapValues { (_, readings) -> readings.dominantSeverity() }
 
         val cells = mutableListOf<CalendarDay>()
 

@@ -1,5 +1,11 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.quickMarkLabelsByDate
+import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
@@ -83,6 +89,48 @@ class BuildPersonExportBlockUseCaseTest {
         assertEquals("Mia", child.displayName)
         assertEquals(setOf("2026-05-02"), child.symptomMarkedDates)
         assertEquals(mapOf("2026-05-03" to 3), child.symptomSeverityByDate)
+    }
+
+    @Test
+    fun `a linked child's allergens, quick marks and taken logs come from the synced copy, kept to the period`() {
+        personCache.savePersonName("child", "Mia")
+        val oie = AllergenEntry(diaryEntryId = 5L, name = "Kask", category = AllergenCategory.entries.first(), severity = 4)
+        val withAllergen = DiaryEntryWithDetails(DiaryEntry(id = 5L, date = "2026-05-03", stationId = 8), listOf(DiarySymptom(5L, 1L, 3)), listOf(oie))
+        val lateEntry = DiaryEntryWithDetails(DiaryEntry(id = 6L, date = "2026-06-02"), listOf(DiarySymptom(6L, 1L, 5)), listOf(oie.copy(diaryEntryId = 6L)))
+        val quick = QuickMark(id = 7L, date = "2026-05-04", icon = "🌧", stationId = 3)
+        val drops = MedicationRecord(id = 3L, name = "Tilgad")
+        val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-04-20", endDate = "2026-05-10")
+        sync.childrenDiaryDetails.value = mapOf("child" to listOf(withAllergen, lateEntry))
+        sync.childrenQuickMarks.value = mapOf("child" to listOf(quick, QuickMark(id = 8L, date = "2026-04-30", icon = "☀")))
+        sync.childrenMedicationEntries.value = mapOf("child" to listOf(course))
+        sync.childrenMedicationRecords.value = mapOf("child" to listOf(drops))
+        sync.childrenMedicationTakenLogs.value = mapOf(
+            "child" to listOf(
+                MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-05-02", takenByUid = "child"),
+                MedicationTakenLog(id = 2L, medicationEntryId = 9L, date = "2026-04-25", takenByUid = "child")
+            )
+        )
+
+        val child = block("child:child")
+
+        assertEquals(
+            PersonExportBlock(
+                displayName = "Mia",
+                symptomSeverityByDate = mapOf("2026-05-03" to 3),
+                symptomsByDate = mapOf("2026-05-03" to listOf("🤧 Aevastamine")),
+                allergensByDate = mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 4))),
+                quickMarksByDate = quickMarkLabelsByDate(listOf(quick), AppLanguage.ET),
+                medicationPeriods = listOf(
+                    MedicationPeriodDisplay(
+                        medicationName = "Tilgad", category = drops.category, startDate = "2026-04-20", endDate = "2026-05-10",
+                        status = course.statusOn("2026-05-15"), isCustom = false
+                    )
+                ),
+                medicationTakenLogs = listOf(MedicationTakenFact("2026-05-02", "Tilgad", "child", false)),
+                stationIdsByDate = mapOf("2026-05-03" to setOf(8), "2026-05-04" to setOf(3))
+            ),
+            child
+        )
     }
 
     @Test

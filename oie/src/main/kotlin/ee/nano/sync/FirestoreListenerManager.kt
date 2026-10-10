@@ -44,9 +44,9 @@ internal class FirestoreListenerManager {
         val uid = currentUid ?: return
         val key = "${target.logLabel()}:$collection"
         val root = when (target) {
-            SyncTarget.Self -> db.collection("marks").document(uid)
-            is SyncTarget.Child -> db.collection("marks").document(target.uid)
-            is SyncTarget.Dependent -> db.collection("marks").document(uid).collection("dependents").document(target.id)
+            SyncTarget.Self -> db.marksRoot(uid, uid, isDependent = false)
+            is SyncTarget.Child -> db.marksRoot(uid, target.uid, isDependent = false)
+            is SyncTarget.Dependent -> db.marksRoot(uid, target.id, isDependent = true)
         }
 
         synchronized(lock) {

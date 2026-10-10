@@ -46,12 +46,14 @@ class ExportFlowSourceTest {
     fun `analysis viewmodel delegates csv generation to export use case`() {
         val viewModel = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
         val personBlocks = sourceFile("src/main/kotlin/ee/nano/domain/usecase/BuildPersonExportBlockUseCase.kt").readText()
+        val personRecords = sourceFile("src/main/kotlin/ee/nano/domain/usecase/PersonRecords.kt").readText()
 
         assertTrue(viewModel.contains("private val exportCsvUseCase: ExportCsvUseCase"))
         assertFalse(viewModel.contains("ExportCsvUseCase()"))
         assertTrue(viewModel.contains("buildPersonExportBlock(key, state.startDate, state.endDate, monitoredSymptomIds, lang)"))
         assertTrue(personBlocks.contains("PersonExportBlock"))
-        assertTrue(personBlocks.contains("MedicationTakenFact"))
+        assertTrue(personBlocks.contains("toExportBlock("))
+        assertTrue(personRecords.contains("MedicationTakenFact"))
         assertTrue(viewModel.contains("CsvExportAction.SAVE"))
         assertTrue(viewModel.contains("CsvExportAction.SHARE"))
         assertTrue(personBlocks.contains("getMedicationTakenLogsInRange"))
