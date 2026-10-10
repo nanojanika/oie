@@ -39,7 +39,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_TAKEN     -> handleTaken(context, intent)
-            ACTION_DISMISSED -> handleDismissed(context, intent)
+            ACTION_DISMISSED -> handleDismissed(intent)
             else             -> handleAlarm(context, intent)
         }
     }
@@ -47,7 +47,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     private fun handleAlarm(context: Context, intent: Intent) {
         val payload = ReminderPayload.from(intent) ?: return
 
-        val scope = ReminderCoroutines.scope
+        val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
         scope.launch(start = CoroutineStart.ATOMIC) {
             try {
@@ -67,8 +67,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                             remoteId = payload.remoteId
                         )
                             ?: payload.toMedicationEntry(today)
-                        MedicationReminderScheduler.scheduleNextReminder(
-                            context,
+                        ReminderEntryPoint.scheduler.scheduleNextReminder(
                             schedulingEntry,
                             payload.medicationName,
                             payload.triggerMillis,
@@ -106,7 +105,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         payload: ReminderPayload,
         today: String
     ): ReminderValidation = try {
-        val medications = DatabaseUpdateNotice.openOrNotify(context)?.let { ReminderMedications.repository }
+        val medications = DatabaseUpdateNotice.openOrNotify(context)?.let { ReminderEntryPoint.medications }
             ?: return ReminderValidation.Unavailable
         val localEntry = medications.getMedicationEntryByFlexibleId(
             payload.remoteId ?: payload.entryId,
@@ -122,7 +121,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             medications.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
         } ?: false
         val personRemoved = localEntry == null && payload.targetUid != null &&
-            ReminderProfiles.personCache.getPersonType(payload.targetUid) == null
+            ReminderEntryPoint.personCache.getPersonType(payload.targetUid) == null
         if (personRemoved) ReminderValidation.PersonRemoved else ReminderValidation.Available(localEntry, taken)
     } catch (e: Exception) {
         AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
@@ -185,7 +184,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
         val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
-        val personType = payload.targetUid?.let { ReminderProfiles.personCache.getPersonType(it) }
+        val personType = payload.targetUid?.let { ReminderEntryPoint.personCache.getPersonType(it) }
         val personName = reminderPersonName(payload.targetUid, payload.targetName, personType, lang)
         val title = personName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
         val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
@@ -210,7 +209,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         AppLog.d(TAG) { "Notification shown for entry ${payload.entryId} (isSnooze=${payload.isSnooze})" }
     }
 
-    private fun handleDismissed(context: Context, intent: Intent) {
+    private fun handleDismissed(intent: Intent) {
         val entryId    = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
         val medName    = intent.getStringExtra(EXTRA_MED_NAME) ?: ""
         val isCustom   = intent.getBooleanExtra(EXTRA_IS_CUSTOM, false)
@@ -222,8 +221,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
             ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
             ?.takeIf { it >= 0L }
-        MedicationReminderScheduler.snoozeReminder(
-            context,
+        ReminderEntryPoint.scheduler.snoozeReminder(
             entryId,
             medName,
             notes,
@@ -255,9 +253,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
         )
 
-        MedicationReminderScheduler.cancelSnoozeReminder(context, entryId, targetUid)
+        ReminderEntryPoint.scheduler.cancelSnoozeReminder(entryId, targetUid)
 
-        val scope = ReminderCoroutines.scope
+        val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
         scope.launch(start = CoroutineStart.ATOMIC) {
             completeTakenAction(
@@ -338,7 +336,7 @@ internal fun reminderPersonName(targetUid: String?, targetName: String?, personT
     return displayNickname(targetName, kind, lang)
 }
 
-internal fun reminderLanguage(): AppLanguage = ReminderProfiles.profile.getLanguage()
+internal fun reminderLanguage(): AppLanguage = ReminderEntryPoint.profile.getLanguage()
 
 internal suspend fun recordReminderTaken(
     context: Context,
@@ -348,14 +346,14 @@ internal suspend fun recordReminderTaken(
 ) {
     val (entryId, remoteId) = course
     val (syncAuth, linkedChildren, medicationWrites) = sync
-    val profileStore = ReminderProfiles.profile
-    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderProfiles.personCache))) {
+    val profileStore = ReminderEntryPoint.profile
+    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderEntryPoint.personCache))) {
         AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
         medicationWrites?.reportWriteRejected()
         return
     }
     DatabaseUpdateNotice.openOrNotify(context) ?: return
-    val medications = ReminderMedications.repository
+    val medications = ReminderEntryPoint.medications
     val today = ee.nano.util.DateUtils.today()
 
     val byId = if (remoteId != null) {

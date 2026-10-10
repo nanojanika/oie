@@ -74,7 +74,7 @@ class ReminderSyncRolesTest {
         startReceiverKoin(app)
         bindRoles()
 
-        runBlocking { rescheduleAfterBoot(app) }
+        runBlocking { rescheduleAfterBoot() }
 
         assertEquals(listOf("rescheduleSyncedReminders"), roles.callNames())
     }

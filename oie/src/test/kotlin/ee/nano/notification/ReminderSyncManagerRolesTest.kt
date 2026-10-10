@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
@@ -14,6 +16,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
+import ee.nano.util.DefaultClock
 import ee.nano.testsupport.pendingIntent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -146,8 +149,16 @@ class ReminderSyncManagerRolesTest {
         scope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         dayCheckIntervalMillis = 60_000L,
-        replanAllReminders = { replans++; replanSucceeds },
+        reminders = countingReplans(MedicationReminderScheduler(app, medications, UserProfileStore(app), DefaultClock(), backgroundScope)),
     )
+
+    private fun countingReplans(scheduler: MedicationReminderScheduler): IMedicationReminderScheduler =
+        object : IMedicationReminderScheduler by scheduler {
+            override suspend fun replanAllReminders(): Boolean {
+                replans++
+                return replanSucceeds
+            }
+        }
 
     private fun record(id: Long, name: String) = MedicationRecord(id = id, name = name)
 

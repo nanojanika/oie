@@ -11,6 +11,7 @@ import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IMedicationCatalog
 import ee.nano.domain.repository.IMedicationCourses
+import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationTakenLogs
 import ee.nano.domain.repository.IPersonCacheRepository
@@ -34,6 +35,7 @@ import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.sync.OutboxFlusher
+import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.DayWriteLocks
@@ -199,6 +201,14 @@ class KoinGraphTest {
     }
 
     @Test
+    fun `the reminder scheduler is one single behind its port`() {
+        val scheduler = koin.get<MedicationReminderScheduler>()
+
+        assertSame(scheduler, koin.get<IMedicationReminderScheduler>())
+        assertSame(scheduler, koin.get<MedicationReminderScheduler>())
+    }
+
+    @Test
     fun `every sync role is the one sync service single`() {
         val roles: List<KClass<*>> = listOf(
             SyncAuthState::class, OwnRemoteData::class, LinkedChildrenData::class, DependentsData::class,
@@ -237,6 +247,7 @@ class KoinGraphTest {
             koin.get<PendingRemoteCleanupFlusher>(),
             koin.get<SyncBacklogScheduler>(),
             koin.get<OieForecastRepository>(),
+            koin.get<MedicationReminderScheduler>(),
         )
 
         owners.forEach { owner ->

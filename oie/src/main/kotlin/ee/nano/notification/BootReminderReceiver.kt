@@ -26,8 +26,8 @@ internal suspend fun completeBootRescheduling(
     }
 }
 
-internal suspend fun rescheduleAfterBoot(appContext: Context) {
-    MedicationReminderScheduler.rescheduleAllRemindersGated(appContext)
+internal suspend fun rescheduleAfterBoot() {
+    ReminderEntryPoint.scheduler.rescheduleAllRemindersGated()
     ReminderSyncRoles.account?.rescheduleSyncedReminders()
 }
 
@@ -49,12 +49,11 @@ class BootReminderReceiver : BroadcastReceiver() {
         if (action !in RESCHEDULE_ACTIONS) return
 
         AppLog.d(TAG) { "Re-scheduling medication reminders on action: $action" }
-        val scope = ReminderCoroutines.scope
+        val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
         scope.launch(start = CoroutineStart.ATOMIC) {
             completeBootRescheduling(
-                reschedule = { rescheduleAfterBoot(appContext) },
+                reschedule = { rescheduleAfterBoot() },
                 onFailure = { error ->
                     AppLog.w(TAG, "Boot reminder rescheduling failed", error)
                 },
