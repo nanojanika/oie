@@ -17,6 +17,7 @@ import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
 import ee.nano.domain.sync.*
+import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
@@ -91,6 +92,8 @@ val repositoryModule = module {
     single<ICsvFileWriter> {
         CsvFileWriterImpl(cacheDir = androidContext().cacheDir, platform = AndroidCsvFilePlatform(androidContext()), io = get(IO_DISPATCHER))
     }
+
+    singleOf(::DayWriteLocks)
 
     single {
         val contextRepo = get<ISelectedContextRepository>()

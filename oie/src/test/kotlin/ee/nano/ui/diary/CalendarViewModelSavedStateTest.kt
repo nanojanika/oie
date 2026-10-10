@@ -63,6 +63,8 @@ class CalendarViewModelSavedStateTest {
         var writes = 0
         val diary = object : IDiaryEntryRepository by fake {
             override suspend fun insertEntry(entry: DiaryEntry): Long = fake.insertEntry(entry).also { writes++ }
+            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long =
+                fake.insertEntryWithRows(entry, symptoms, allergens).also { writes++ }
             override suspend fun updateEntry(entry: DiaryEntry) = fake.updateEntry(entry).also { writes++ }
             override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
                 fake.replaceEntryRows(entry, symptoms, allergens).also { writes++ }

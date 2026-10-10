@@ -7,6 +7,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,8 +15,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 internal class CalendarDayMarkState(
     private val scope: CoroutineScope,
@@ -24,7 +23,7 @@ internal class CalendarDayMarkState(
     private val diaryEntries: IDiaryEntryRepository,
     private val dayMarks: IDayMarkRepository,
     private val toggleDayMark: ToggleDayMarkUseCase,
-    private val dayLock: (String, String?) -> Mutex,
+    private val dayLocks: DayWriteLocks,
     private val selectedDay: MutableStateFlow<DiaryInitialData?>,
     private val monitoredSymptomIds: () -> Set<Long>,
     private val currentStationId: () -> Int,
@@ -90,25 +89,21 @@ internal class CalendarDayMarkState(
     fun toggleSymptomMark(dateStr: String, note: String) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, targetUid)
-            }
+            changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, targetUid)
         }
     }
 
     fun markDay(dateStr: String, note: String) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.Mark, dateStr, note, targetUid)
-            }
+            changeDayMark(ToggleDayMarkUseCase.Change.Mark, dateStr, note, targetUid)
         }
     }
 
     fun removeSymptomMark(dateStr: String, markId: Long) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
+            dayLocks.withDayLock(dateStr, targetUid) {
                 val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { it.id == markId }
                 if (existing != null) {
                     dayMarks.deleteSymptomMark(existing)
@@ -122,9 +117,7 @@ internal class CalendarDayMarkState(
     fun removeEntryDayMark(dateStr: String, entryId: Long) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.RemoveFromEntry(entryId), dateStr, "", targetUid)
-            }
+            changeDayMark(ToggleDayMarkUseCase.Change.RemoveFromEntry(entryId), dateStr, "", targetUid)
         }
     }
 
@@ -142,14 +135,14 @@ internal class CalendarDayMarkState(
     ) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
+            dayLocks.withDayLock(dateStr, targetUid) {
                 val fromDiaryEntry = ref?.fromDiaryEntry ?: (primaryMonitoredSymptomId() != null)
                 if (fromDiaryEntry) {
                     val entry = diaryEntries.getEntriesForDate(dateStr, targetUid)
                         .firstOrNull { ref == null || it.id == ref.id }
                     if (entry == null) {
                         onApplied(false)
-                        return@withLock
+                        return@withDayLock
                     }
                     val updated = entry.copy(notes = note, stationId = stationId)
                     diaryEntries.updateEntry(updated)
@@ -161,7 +154,7 @@ internal class CalendarDayMarkState(
                         ?.takeIf { ref == null || it.id == ref.id }
                     if (existing == null) {
                         onApplied(false)
-                        return@withLock
+                        return@withDayLock
                     }
                     val updated = existing.copy(notes = note, stationId = stationId)
                     dayMarks.updateSymptomMark(updated)

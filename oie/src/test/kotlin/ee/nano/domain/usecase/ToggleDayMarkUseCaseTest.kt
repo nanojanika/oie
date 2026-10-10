@@ -15,7 +15,11 @@ import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.remoteWriteRouter
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -51,7 +55,24 @@ class ToggleDayMarkUseCaseTest {
         targetUid: String? = null,
         diaryEntries: IDiaryEntryRepository = entries,
         marks: IDayMarkRepository = dayMarks,
-    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router)(change, DAY, note, targetUid, { monitored }, stationId) }
+    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router, DayWriteLocks())(change, DAY, note, targetUid, { monitored }, stationId) }
+
+    @Test
+    fun `a toggle waits for another writer holding the same day's lock`() = runTest {
+        val locks = DayWriteLocks()
+        val release = CompletableDeferred<Unit>()
+        launch { locks.withDayLock(DAY, null) { release.await() } }
+        runCurrent()
+
+        val toggle = launch { ToggleDayMarkUseCase(entries, dayMarks, router, locks)(Change.Toggle, DAY, "", null, { emptySet() }, stationId) }
+        runCurrent()
+        assertTrue("held back", toggle.isActive && dayMarks.getSymptomMarkForDate(DAY, null) == null)
+
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(toggle.isCompleted)
+        assertTrue(dayMarks.getSymptomMarkForDate(DAY, null) != null)
+    }
 
     @Test
     fun `only a specific symptom is a primary monitored symptom, any mark is not`() {
@@ -183,7 +204,7 @@ class ToggleDayMarkUseCaseTest {
         }
 
         val stored = runBlocking {
-            ToggleDayMarkUseCase(lookups, dayMarks, router)(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, stationId)
+            ToggleDayMarkUseCase(lookups, dayMarks, router, DayWriteLocks())(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, stationId)
         }
 
         assertEquals(Stored.DIARY_ENTRY, stored)
@@ -216,7 +237,7 @@ class ToggleDayMarkUseCaseTest {
             override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
                 if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
 
-            override suspend fun insertEntry(entry: DiaryEntry): Long {
+            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
                 entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "other"))
                 throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
             }
@@ -229,13 +250,35 @@ class ToggleDayMarkUseCaseTest {
     }
 
     @Test
+    fun `when the one-entry guard aborts a mark's insert, the entry written meanwhile takes the symptom and the note`() {
+        var lookups = 0
+        val racing = object : IDiaryEntryRepository by entries {
+            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
+                if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
+
+            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
+                entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "other"))
+                throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+            }
+        }
+
+        change(Change.Mark, setOf(8L), note = "mine", diaryEntries = racing)
+
+        runBlocking {
+            assertEquals(listOf(DiarySymptom(5L, 8L)), entries.getDiarySymptomsForEntry(5L))
+            assertEquals("other\nmine", entries.getEntryById(5L)?.notes)
+        }
+        assertEquals(listOf("saved 5 [8] 0"), events)
+    }
+
+    @Test
     fun `any other insert failure propagates`() {
         val failure = abort("FOREIGN KEY constraint failed")
         val failingMarks = object : IDayMarkRepository by dayMarks {
             override suspend fun insertSymptomMark(mark: SymptomMark): Long = throw failure
         }
         val failingEntries = object : IDiaryEntryRepository by entries {
-            override suspend fun insertEntry(entry: DiaryEntry): Long = throw failure
+            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long = throw failure
         }
 
         assertSame(failure, failureOf { change(Change.Toggle, emptySet(), marks = failingMarks) })

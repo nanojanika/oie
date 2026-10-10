@@ -58,4 +58,6 @@ interface IMedicationRepository {
     suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?): List<MedicationTakenLog>
     suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
     suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
+
+    suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 }

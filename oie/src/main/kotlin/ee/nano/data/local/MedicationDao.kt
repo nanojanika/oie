@@ -176,6 +176,17 @@ interface MedicationDao {
     @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid) ORDER BY l.date ASC")
     suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 
+    @Query(
+        "DELETE FROM medication_taken_log WHERE medication_entry_id = :entryId AND (date BETWEEN :startDate AND :endDate) " +
+            "AND medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid IS :targetUid)"
+    )
+    suspend fun deleteTakenLogRowsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): Int
+
+    @Transaction
+    suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog> =
+        getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
+            .also { deleteTakenLogRowsForEntryInRange(entryId, startDate, endDate, targetUid) }
+
     @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId LIMIT 1")
     suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry?
 

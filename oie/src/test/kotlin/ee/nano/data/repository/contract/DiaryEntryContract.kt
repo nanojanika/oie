@@ -8,6 +8,7 @@ import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -24,6 +25,8 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     protected abstract suspend fun seedSymptomRecord(symptomId: Long)
     protected abstract suspend fun seedSymptomMark(mark: SymptomMark)
     protected abstract suspend fun seedQuickMark(mark: QuickMark)
+
+    protected abstract suspend fun queuedCleanups(): List<PendingRemoteCleanup>
 
     private suspend fun seedDiarySymptom(symptom: DiarySymptom) {
         seedSymptomRecord(symptom.symptomId)
@@ -361,6 +364,83 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     @Test
+    fun `an entry inserted with its rows stores them under its id, and an abort stores nothing`() = runBlocking<Unit> {
+        seedSymptomRecord(1)
+        val id = repository.insertEntryWithRows(entry(DAY, notes = "uus"), listOf(DiarySymptom(0, 1, severity = 3)), listOf(allergen(0, "piim")))
+
+        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
+        assertEquals(listOf(DiarySymptom(id, 1, severity = 3)), repository.getDiarySymptomsForEntry(id))
+        assertEquals(listOf("piim"), repository.getAllergensForEntryOnce(id).map { it.name })
+
+        val taken = repository.getAllergensForEntryOnce(id).single().id
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { repository.insertEntryWithRows(entry("2026-06-16"), listOf(DiarySymptom(0, 1)), listOf(allergen(0, "kala").copy(id = taken))) }
+        }
+        assertEquals(emptyList<DiaryEntry>(), repository.getEntriesForDate("2026-06-16", null))
+        assertEquals(listOf(DiarySymptom(id, 1, severity = 3)), repository.getDiarySymptomsForEntry(id))
+
+        assertAborts(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE) {
+            repository.insertEntryWithRows(entry(DAY), listOf(DiarySymptom(0, 1)), emptyList())
+        }
+        assertEquals(listOf(id), repository.getEntriesForDate(DAY, null).map { it.id })
+    }
+
+    @Test
+    fun `an entry update with a new symptom is one write`() = runBlocking<Unit> {
+        seedSymptomRecord(1)
+        val id = repository.insertEntry(entry(DAY, notes = "vana"))
+
+        repository.updateEntryWithSymptom(entry(DAY, notes = "uus", id = id), DiarySymptom(id, 1))
+        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
+        assertEquals(listOf(DiarySymptom(id, 1)), repository.getDiarySymptomsForEntry(id))
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { repository.updateEntryWithSymptom(entry(DAY, notes = "x", id = id), DiarySymptom(id, NO_SUCH_SYMPTOM)) }
+        }
+        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
+    }
+
+    @Test
+    fun `removing a symptom drops the entry only when nothing is left in it`() = runBlocking<Unit> {
+        seedSymptomRecord(1)
+        seedSymptomRecord(2)
+        val bare = repository.insertEntryWithRows(entry(DAY), listOf(DiarySymptom(0, 1), DiarySymptom(0, 2)), emptyList())
+        val noted = repository.insertEntryWithRows(entry("2026-06-16", notes = "märkus"), listOf(DiarySymptom(0, 1)), emptyList())
+        val withAllergen = repository.insertEntryWithRows(entry("2026-06-17"), listOf(DiarySymptom(0, 1)), listOf(allergen(0, "kass")))
+
+        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 1))
+        assertEquals(listOf(DiarySymptom(bare, 2)), repository.getDiarySymptomsForEntry(bare))
+        assertTrue(repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 2))
+        assertNull(repository.getEntryById(bare))
+
+        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry("2026-06-16", id = noted), 1))
+        assertEquals("märkus", repository.getEntryById(noted)?.notes)
+        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry("2026-06-17", id = withAllergen), 1))
+        assertEquals(withAllergen, repository.getEntryById(withAllergen)?.id)
+
+        assertFalse("an entry no longer stored", repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 1))
+    }
+
+    @Test
+    fun `a fold and the queued cleanup of what it replaced are one write`() = runBlocking<Unit> {
+        seedSymptomRecord(1)
+        val id = repository.insertEntry(entry(DAY, notes = "vana"))
+        val other = repository.insertEntry(entry("2026-06-16"))
+        val otherAllergen = repository.insertAllergen(allergen(other, "kass"))
+        val cleanup = PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77, survivorId = id, targetUid = null)
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { repository.replaceEntryRowsQueuingCleanup(entry(DAY, notes = "x", id = id), emptyList(), listOf(allergen(id, "kala").copy(id = otherAllergen)), cleanup) }
+        }
+        assertEquals(emptyList<PendingRemoteCleanup>(), queuedCleanups())
+        assertEquals("vana", repository.getEntryById(id)?.notes)
+
+        repository.replaceEntryRowsQueuingCleanup(entry(DAY, notes = "uus", id = id), listOf(DiarySymptom(id, 1)), emptyList(), cleanup)
+        assertEquals("uus", repository.getEntryById(id)?.notes)
+        assertEquals(listOf(77L to id), queuedCleanups().map { it.loserId to it.survivorId })
+    }
+
+    @Test
     fun `a replace whose re-insert aborts leaves the entry and its old rows as they were`() = runBlocking<Unit> {
         val id = repository.insertEntry(entry(DAY, notes = "vana"))
         val other = repository.insertEntry(entry("2026-06-16"))
@@ -388,6 +468,7 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
 
     private companion object {
         const val DAY = "2026-06-15"
+        const val NO_SUCH_SYMPTOM = 999L
         const val MONTH = "2026-06"
         const val MONTH_START = "2026-06-01"
         const val MONTH_END = "2026-06-30"

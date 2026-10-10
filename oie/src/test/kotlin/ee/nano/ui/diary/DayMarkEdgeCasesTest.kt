@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.domain.sync.RemoteCleanupFlush
 import kotlinx.coroutines.Job
@@ -68,6 +69,7 @@ class DayMarkEdgeCasesTest {
 
     @Before
     fun setup() {
+        diaryEntries.answerTransactionsWithSteps(pendingCleanups)
         Dispatchers.setMain(dispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())

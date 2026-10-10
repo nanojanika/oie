@@ -33,6 +33,7 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
+import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
@@ -57,8 +58,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 class CalendarViewModel(
     private val diaryEntries: IDiaryEntryRepository,
@@ -72,6 +71,7 @@ class CalendarViewModel(
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val markTaken: MarkMedicationTakenUseCase,
     private val remoteWrites: RemoteWriteRouter,
+    private val dayLocks: DayWriteLocks,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository,
@@ -139,7 +139,6 @@ class CalendarViewModel(
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         medicationState.setExternalMedicationData(entries, records)
 
-    private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
 
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
     val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
@@ -158,7 +157,7 @@ class CalendarViewModel(
     )
 
     private val dayMarkState = CalendarDayMarkState(
-        viewModelScope, session, monthGrid, diaryEntries, dayMarks, toggleDayMark, ::dayLock, _selectedDay,
+        viewModelScope, session, monthGrid, diaryEntries, dayMarks, toggleDayMark, dayLocks, _selectedDay,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
         currentStationId = ::currentStationId,
         remoteWrites = remoteWrites
@@ -613,13 +612,11 @@ class CalendarViewModel(
         forgetSavedDay()
         viewModelScope.launch {
             val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                val form = SaveDiaryEntryUseCase.EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
-                    selectedSymptoms, allergens, stationId, targetUid)
-                saveDiaryEntry(form, syncedSymptomRecords)
-                _selectedDay.value = null
-                loadCalendar()
-            }
+            val form = SaveDiaryEntryUseCase.EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
+                selectedSymptoms, allergens, stationId, targetUid)
+            saveDiaryEntry(form, syncedSymptomRecords)
+            _selectedDay.value = null
+            loadCalendar()
         }
     }
 
@@ -694,11 +691,6 @@ class CalendarViewModel(
         internal const val KEY_LAST_OPENING = "calendar.lastOpening"
 
         internal const val KEY_HEADER = "calendar.headerExpanded"
-
-        private val dayLocks = mutableMapOf<String, Mutex>()
-
-        private fun dayLock(date: String, targetUid: String?): Mutex =
-            synchronized(dayLocks) { dayLocks.getOrPut("${targetUid.orEmpty()}|$date") { Mutex() } }
 
         fun resolveTakenEntryIds(
             logs: List<MedicationTakenLog>,

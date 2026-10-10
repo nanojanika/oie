@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
@@ -60,6 +61,7 @@ class DiaryEntrySaveWiringTest {
 
     @Before
     fun setup() {
+        diaryEntries.answerTransactionsWithSteps()
         Dispatchers.setMain(testDispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())

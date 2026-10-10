@@ -234,9 +234,7 @@ internal class CalendarMedicationState(
         scope.launch {
             val entry = medications.getMedicationEntry(entryId)
             val canonicalEntryId = entry?.remoteId ?: entryId
-            val logs = medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
-            logs.forEach { log ->
-                medications.deleteMedicationTakenLog(log)
+            medications.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid).forEach { log ->
                 emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id, targetUid)
             }
             refreshTakenToday()

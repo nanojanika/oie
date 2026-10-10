@@ -40,7 +40,7 @@ val viewModelModule = module {
         CalendarViewModel(
             diaryEntries = get(), symptomCatalog = get(), dayMarks = get(), medications = get(), oieRepo = get(),
             reminderScheduler = get(), saveDiaryEntry = get(), toggleDayMark = get(), saveMedicationCourse = get(),
-            markTaken = get(), remoteWrites = get(), profileStore = get(), contextRepo = get(), syncAuth = get(),
+            markTaken = get(), remoteWrites = get(), dayLocks = get(), profileStore = get(), contextRepo = get(), syncAuth = get(),
             ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
             listenerSettlement = get(), diaryWrites = get(), savedState = get()
         )
