@@ -89,6 +89,19 @@ class ReminderLanguageTest {
     }
 
     @Test
+    fun `a blank person name gives the bare medication name, not a colon prefix`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        MedicationReminderReceiver().showNotification(app, payload("Desloratadine", isCustom = true).copy(targetName = ""))
+        assertEquals("Desloratadine", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+        manager.cancelAll()
+
+        MedicationReminderReceiver().showNotification(app, payload("Desloratadine", isCustom = true).copy(targetName = "Mia"))
+        assertEquals("Mia: Desloratadine", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+    }
+
+    @Test
     fun `refresh creates both channels with their ids, importances and app-language names`() {
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
