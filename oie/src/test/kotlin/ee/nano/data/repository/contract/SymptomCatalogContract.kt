@@ -49,7 +49,7 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
     }
 
     @Test
-    fun `inserting an id already stored replaces that row`() = runBlocking {
+    fun `inserting an id already stored updates that row in place`() = runBlocking {
         repository.insertSymptom(predefined("Nohu", id = 4))
 
         val id = repository.insertSymptom(custom("Nohu ja köha", id = 4))
@@ -92,18 +92,21 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
     }
 
     @Test
-    fun `inserting an id already stored drops the diary entries' use of the old row`() = runBlocking {
-        val replaced = repository.insertSymptom(predefined("Nohu"))
-        val kept = repository.insertSymptom(custom("Peavalu"))
-        seedDiaryUse("2026-09-01", replaced, kept)
+    fun `inserting an id already stored updates it in place and keeps the diary entries' use of it`() = runBlocking {
+        val updated = repository.insertSymptom(predefined("Nohu"))
+        val other = repository.insertSymptom(custom("Peavalu"))
+        seedDiaryUse("2026-09-01", updated, other)
+        seedDiaryUse("2026-09-02", updated)
 
-        repository.insertSymptom(predefined("Nohu ja köha", id = replaced))
+        val id = repository.insertSymptom(predefined("Nohu ja köha", id = updated))
 
-        assertEquals(listOf(kept), diaryUses())
+        assertEquals(updated, id)
+        assertEquals(listOf(predefined("Nohu ja köha", id = updated), custom("Peavalu", id = other)), repository.getAllSymptomsOnce())
+        assertEquals(listOf(updated, updated, other).sorted(), diaryUses())
     }
 
     @Test
-    fun `the symptom flow emits again after an update or a replace that leaves the row equal`() = runBlocking {
+    fun `the symptom flow emits again after an update or an insert of its id that leaves the row equal`() = runBlocking {
         val id = repository.insertSymptom(custom("Peavalu"))
 
         repository.getAllSymptoms().collectLive {

@@ -7,11 +7,13 @@ import ee.nano.domain.model.courseProblems
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.util.IClock
 
 class SaveMedicationCourseUseCase(
     private val medications: IMedicationRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
     private val remoteWrites: RemoteWriteRouter,
+    private val clock: IClock,
 ) {
 
     suspend operator fun invoke(
@@ -25,7 +27,8 @@ class SaveMedicationCourseUseCase(
             ?.takeIf { medications.getMedicationRecord(it.id) == null }
             ?.let { medications.adoptMedicationRecord(it, targetUid()) }
             ?: requested.medicationId
-        val saved = medications.saveMedicationEntryByMatch(requested.copy(medicationId = medicationId))
+        val stamped = if (requested.id == 0L) requested.copy(createdAt = clock.nowMillis()) else requested
+        val saved = medications.saveMedicationEntryByMatch(stamped.copy(medicationId = medicationId))
         val entryWithId = saved.entry
         saved.replaced?.takeIf { it.reminderEnabled }?.let { reminderScheduler.cancelReminder(it) }
         val medication = medications.getMedicationRecord(entryWithId.medicationId)

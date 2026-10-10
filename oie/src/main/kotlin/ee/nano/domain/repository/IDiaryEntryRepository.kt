@@ -2,6 +2,7 @@ package ee.nano.domain.repository
 
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 
@@ -16,6 +17,10 @@ interface IDiaryEntryRepository {
     suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry>
 
     suspend fun getEntryById(id: Long): DiaryEntry?
+
+    suspend fun getEntryWithRows(id: Long): DiaryEntryWithRows?
+
+    suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows?
 
     suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String>
 

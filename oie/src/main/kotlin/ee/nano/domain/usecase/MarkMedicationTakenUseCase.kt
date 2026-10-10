@@ -4,12 +4,15 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.util.IClock
 
 class MarkMedicationTakenUseCase(
     private val medications: IMedicationRepository,
     private val remoteWrites: RemoteWriteRouter,
+    private val clock: IClock,
 ) {
 
     suspend operator fun invoke(
@@ -21,7 +24,7 @@ class MarkMedicationTakenUseCase(
     ) {
         if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
         val entry = medications.getMedicationEntry(entryId)
-        val fact = takenFact(entry?.remoteId ?: entryId, date, takenByUid())
+        val fact = stampedFact(entry?.remoteId ?: entryId, date, takenByUid())
 
         medications.insertMedicationTakenLog(fact.copy(id = 0, medicationEntryId = entryId))
 
@@ -32,6 +35,17 @@ class MarkMedicationTakenUseCase(
             onCourseCompleted(entry)
         }
     }
+
+    fun stampedFact(canonicalEntryId: Long, date: String, takenByUid: String?): MedicationTakenLog =
+        takenFact(canonicalEntryId, date, takenByUid).copy(takenAt = clock.nowMillis())
+
+    fun personLog(canonicalEntryId: Long, date: String, takenByUid: String?): MedicationTakenLog = MedicationTakenLog(
+        id                = newRecordId(),
+        medicationEntryId = canonicalEntryId,
+        date              = date,
+        takenAt           = clock.nowMillis(),
+        takenByUid        = takenByUid
+    )
 
     companion object {
         fun takenFact(canonicalEntryId: Long, date: String, takenByUid: String?) = MedicationTakenLog(

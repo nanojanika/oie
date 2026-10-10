@@ -7,6 +7,7 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
@@ -295,6 +296,35 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(listOf("kass"), repository.getAllergensForEntryOnce(other).map { it.name })
         assertEquals(entry(DAY, id = id), repository.getEntryById(id))
     }
+
+    @Test
+    fun `an entry reads with its own symptoms and allergens, by id and by its date and person`() = runBlocking {
+        val id = repository.insertEntry(entry(DAY, notes = "nohu"))
+        val child = repository.insertEntry(entry(DAY, targetUid = "child"))
+        val bare = repository.insertEntry(entry(MONTH_END))
+        seedDiarySymptom(DiarySymptom(id, 1, severity = 2))
+        seedDiarySymptom(DiarySymptom(id, 2, severity = null))
+        seedDiarySymptom(DiarySymptom(child, 1, severity = 5))
+        val piim = repository.insertAllergen(allergen(id, "piim"))
+        val muna = repository.insertAllergen(allergen(id, "muna"))
+        val kass = repository.insertAllergen(allergen(child, "kass"))
+
+        val own = DiaryEntryWithRows(
+            entry(DAY, notes = "nohu", id = id),
+            listOf(DiarySymptom(id, 1, severity = 2), DiarySymptom(id, 2, severity = null)),
+            listOf(allergen(id, "piim").copy(id = piim), allergen(id, "muna").copy(id = muna)),
+        )
+        val childs = DiaryEntryWithRows(entry(DAY, targetUid = "child", id = child), listOf(DiarySymptom(child, 1, severity = 5)), listOf(allergen(child, "kass").copy(id = kass)))
+        assertEquals(own.unordered(), repository.getEntryWithRows(id)?.unordered())
+        assertEquals(own.unordered(), repository.getEntryWithRowsForDate(DAY, null)?.unordered())
+        assertEquals(childs.unordered(), repository.getEntryWithRowsForDate(DAY, "child")?.unordered())
+        assertEquals(DiaryEntryWithRows(entry(MONTH_END, id = bare), emptyList(), emptyList()), repository.getEntryWithRows(bare))
+        assertNull(repository.getEntryWithRows(99))
+        assertNull(repository.getEntryWithRowsForDate(MONTH_START, null))
+        assertNull(repository.getEntryWithRowsForDate(DAY, "other"))
+    }
+
+    private fun DiaryEntryWithRows.unordered() = Triple(entry, symptoms.toSet(), allergens.toSet())
 
     @Test
     fun `an allergen is read back whole under the id it returns, and a stored id aborts`() = runBlocking<Unit> {

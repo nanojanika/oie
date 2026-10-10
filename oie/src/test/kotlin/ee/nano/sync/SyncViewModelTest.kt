@@ -4,6 +4,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -360,9 +361,7 @@ class SyncViewModelTest {
     fun `a collapsed diary entry's document is deleted and its survivor uploaded, once`() {
         val survivor = DiaryEntry(id = 1, date = TEST_DATE, notes = "a\nb")
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
-        coEvery { diaryEntries.getEntryById(1) } returns survivor
-        coEvery { diaryEntries.getDiarySymptomsForEntry(1) } returns listOf(DiarySymptom(1, 5, 3))
-        coEvery { diaryEntries.getAllergensForEntryOnce(1) } returns emptyList()
+        coEvery { diaryEntries.getEntryWithRows(1) } returns DiaryEntryWithRows(survivor, listOf(DiarySymptom(1, 5, 3)), emptyList())
         val record = SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤒")
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
 
@@ -386,7 +385,7 @@ class SyncViewModelTest {
         coVerify(exactly = 0) { pendingCleanups.deletePendingRemoteCleanup(any()) }
 
         sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = false))
-        coEvery { diaryEntries.getEntryById(1) } returns null
+        coEvery { diaryEntries.getEntryWithRows(1) } returns null
         dispatcher.scheduler.runCurrent()
 
         assertCalled("deleteDiaryEntryRemoteAwait", "child", 2L)
@@ -415,7 +414,7 @@ class SyncViewModelTest {
     @Test
     fun `a rejected remote write keeps the cleanup queued`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
-        coEvery { diaryEntries.getEntryById(1) } returns null
+        coEvery { diaryEntries.getEntryWithRows(1) } returns null
         sync.awaitFailure = IllegalStateException("PERMISSION_DENIED")
 
         createViewModel()

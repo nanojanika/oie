@@ -8,6 +8,7 @@ import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ class MarkMedicationTakenUseCaseTest {
     private val record = MedicationRecord(id = 3L, name = "Tsetirisiin")
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+    private val clock = TestClock("2026-06-15T08:00:00Z")
 
     private val uploaded: List<MedicationTakenLog>
         get() = sync.calls.filter { it.name == "uploadMedicationTakenLog" }.map { it.args[1] as MedicationTakenLog }
@@ -30,7 +32,7 @@ class MarkMedicationTakenUseCaseTest {
     private var uidReads = 0
 
     private fun mark(medications: FakeMedicationRepository, entryId: Long, targetUid: String? = null) = runBlocking {
-        MarkMedicationTakenUseCase(medications, router)(
+        MarkMedicationTakenUseCase(medications, router, clock)(
             entryId,
             DAY,
             targetUid,
@@ -50,7 +52,7 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(9L to DAY, stored.medicationEntryId to stored.date)
         assertEquals("me", stored.takenByUid)
         val fact = uploaded.single()
-        assertEquals(MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = stored.takenAt, takenByUid = "me"), fact)
+        assertEquals(MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = clock.nowMillis(), takenByUid = "me"), fact)
         assertEquals(0, completions)
         assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
     }
@@ -97,7 +99,7 @@ class MarkMedicationTakenUseCaseTest {
         }
 
         runBlocking {
-            MarkMedicationTakenUseCase(missing, router)(9L, DAY, null, { "me" }, onCourseCompleted = { completions++ })
+            MarkMedicationTakenUseCase(missing, router, clock)(9L, DAY, null, { "me" }, onCourseCompleted = { completions++ })
         }
 
         assertEquals(medicationTakenFactId(9L, DAY) to 9L, uploaded.single().id to uploaded.single().medicationEntryId)

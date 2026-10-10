@@ -62,9 +62,7 @@ fun isMedicationScheduledOn(
     if (startDate.isNotBlank() && date < startDate) return false
     if (endDate != null && date > endDate) return false
 
-    val dayList = weekdays.split(",")
-        .mapNotNull { it.trim().toIntOrNull() }
-        .filter { it in 1..7 }
+    val dayList = ReminderWeekdays.parse(weekdays)
 
     return when (reminderType) {
         ReminderType.DAYS ->

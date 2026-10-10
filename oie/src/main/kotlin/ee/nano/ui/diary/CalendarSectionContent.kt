@@ -9,8 +9,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
-import ee.nano.domain.model.newRecordId
-import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.util.AppLanguage
 
@@ -174,13 +172,7 @@ internal fun buildCalendarSectionActions(
                     viewModel.markMedicationTaken(entryId)
                 } else if (state.selectedChildUid != null) {
                     val entry = state.mergedEntries.find { it.id == entryId }
-                    val log = MedicationTakenLog(
-                        id = newRecordId(),
-                        medicationEntryId = entry?.remoteId ?: entryId,
-                        date = state.currentDay,
-                        takenByUid = viewModel.currentUid()
-                    )
-                    viewModel.uploadMedicationTakenLog(log, state.selectedChildUid)
+                    viewModel.markPersonEntryTaken(entry?.remoteId ?: entryId, state.selectedChildUid, state.currentDay)
                 } else {
                     viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid())
                 }
@@ -212,13 +204,7 @@ internal fun buildCalendarSectionActions(
                     viewModel.markMedicationTaken(entryId, date)
                 } else if (state.activeTargetUid != null) {
                     val entry = state.mergedEntries.find { it.id == entryId }
-                    val log = MedicationTakenLog(
-                        id = newRecordId(),
-                        medicationEntryId = entry?.remoteId ?: entryId,
-                        date = date,
-                        takenByUid = viewModel.currentUid()
-                    )
-                    viewModel.uploadMedicationTakenLog(log, state.activeTargetUid)
+                    viewModel.markPersonEntryTaken(entry?.remoteId ?: entryId, state.activeTargetUid, date)
                 } else {
                     viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid(), date)
                 }

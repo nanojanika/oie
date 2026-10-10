@@ -15,6 +15,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
@@ -26,7 +27,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -45,6 +46,7 @@ class MedicationReminderTakenGateTest {
     private val syncAuth = mockk<SyncAuthState>(relaxed = true)
     private val linkedChildren = mockk<LinkedChildrenData>(relaxed = true)
     private val medicationWrites = mockk<MedicationRemoteWrites>(relaxed = true)
+    private val clock = TestClock("2026-06-15T08:00:00Z")
 
     @Before
     fun setUp() {
@@ -52,7 +54,7 @@ class MedicationReminderTakenGateTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
         DiaryDatabase.resetInstanceForTests()
         app = ApplicationProvider.getApplicationContext()
-        startReceiverKoin(app)
+        startReceiverKoin(app, clock)
         every { syncAuth.currentUid } returns MutableStateFlow(PARENT)
         coEvery { syncAuth.awaitCurrentUid(any()) } returns PARENT
     }
@@ -88,8 +90,8 @@ class MedicationReminderTakenGateTest {
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
-        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
-        coVerify(exactly = 1) { medicationWrites.uploadMedicationTakenLogAwait(CHILD, any()) }
+        assertEquals(clock.nowMillis(), runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) }?.takenAt)
+        coVerify(exactly = 1) { medicationWrites.uploadMedicationTakenLogAwait(CHILD, match { it.takenAt == clock.nowMillis() }) }
         verify(exactly = 1) { medicationWrites.reportWriteRejected() }
     }
 

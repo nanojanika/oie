@@ -22,6 +22,14 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM diary_entries WHERE id = :id")
     suspend fun getEntryById(id: Long): DiaryEntry?
 
+    @Transaction
+    @Query("SELECT * FROM diary_entries WHERE id = :id")
+    suspend fun getEntryWithRows(id: Long): DiaryEntryWithRows?
+
+    @Transaction
+    @Query("SELECT * FROM diary_entries WHERE date = :date AND target_uid IS :targetUid ORDER BY created_at DESC LIMIT 1")
+    suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows?
+
     @Query("SELECT DISTINCT date FROM diary_entries WHERE date >= :yearMonth || '-' AND date < :yearMonth || '.' AND target_uid IS :targetUid")
     suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String>
 
@@ -93,9 +101,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun removeDiarySymptomOrEmptyEntry(entryId: Long, symptomId: Long, updatedAt: Long): Boolean {
         deleteDiarySymptom(entryId, symptomId)
-        val entry = getEntryById(entryId) ?: return false
-        val empty = getDiarySymptomsForEntry(entryId).isEmpty() && getAllergensForEntryOnce(entryId).isEmpty() && entry.notes.isBlank()
-        if (empty) deleteEntry(entry) else markDiaryEntryPending(entryId, updatedAt)
+        val stored = getEntryWithRows(entryId) ?: return false
+        val empty = stored.symptoms.isEmpty() && stored.allergens.isEmpty() && stored.entry.notes.isBlank()
+        if (empty) deleteEntry(stored.entry) else markDiaryEntryPending(entryId, updatedAt)
         return empty
     }
 

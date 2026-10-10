@@ -273,6 +273,8 @@ class DiaryEntrySaveWiringTest {
         val updated = slot<DiaryEntry>()
         val insertedSymptoms = slot<List<DiarySymptom>>()
         coEvery { diaryEntries.getEntriesForDate(DATE, "child-1") } returns listOf(local)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(local.id) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(local.id) } returns emptyList()
         coEvery { diaryEntries.replaceEntryRows(capture(updated), capture(insertedSymptoms), any()) } returns Unit
 
         viewModel.saveEntry(
@@ -412,6 +414,8 @@ class DiaryEntrySaveWiringTest {
         testDispatcher.scheduler.runCurrent()
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(existing)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(existing.id) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(existing.id) } returns emptyList()
         coEvery { diaryEntries.replaceEntryRows(capture(updated), emptyList(), emptyList()) } returns Unit
 
         viewModel.saveEntry(

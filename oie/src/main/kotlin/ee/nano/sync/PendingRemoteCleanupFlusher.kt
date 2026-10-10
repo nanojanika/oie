@@ -175,16 +175,17 @@ internal class PendingRemoteCleanupFlusher(
         when (cleanup.kind) {
             in PendingRemoteCleanup.DELETE_KINDS -> return remoteDeletes.sendQueued(cleanup, uid)
             PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
-                val survivor = diaryEntries.getEntryById(cleanup.survivorId)
+                val survivor = diaryEntries.getEntryWithRows(cleanup.survivorId)?.entry
                 val restored = survivor != null && restoreCheck.needsCheck(survivor.updatedAt)
                 fun newerOnServer(stamp: Long?) = survivor != null && stamp != null && stamp > survivor.updatedAt
                 if (survivor != null && !(restored && newerOnServer(serverStamp(uid, survivor.id)))) {
-                    val symptoms = diaryEntries.getDiarySymptomsForEntry(survivor.id)
-                    val symptomIds = symptoms.map { it.symptomId }.toSet()
-                    diaryWrites.uploadDiaryEntryFullAwait(
-                        uid, survivor, symptoms, diaryEntries.getAllergensForEntryOnce(survivor.id),
-                        symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
-                    )
+                    diaryEntries.getEntryWithRows(survivor.id)?.let { now ->
+                        val symptomIds = now.symptoms.map { it.symptomId }.toSet()
+                        diaryWrites.uploadDiaryEntryFullAwait(
+                            uid, now.entry, now.symptoms, now.allergens,
+                            symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
+                        )
+                    }
                 }
                 if (cleanup.loserId != cleanup.survivorId && !(restored && newerOnServer(serverStamp(uid, cleanup.loserId)))) {
                     diaryWrites.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)

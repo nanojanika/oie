@@ -366,10 +366,12 @@ internal suspend fun recordReminderTaken(
     val existing = trustedEntry?.let {
         medications.getMedicationTakenLogForDate(it.id, today, targetUid)
     }
+    val takenAt = ReminderEntryPoint.clock.nowMillis()
     if (existing == null && trustedEntry != null) {
         val log = MedicationTakenLog(
             medicationEntryId = trustedEntry.id,
             date = today,
+            takenAt = takenAt,
             takenByUid = syncAuth?.currentUid?.value
                 ?: profileStore.get().firebaseUid
         )
@@ -383,10 +385,10 @@ internal suspend fun recordReminderTaken(
         AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${singleDayCourse.id} marked as COMPLETED" }
     }
 
-    uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, targetUid, sync)
+    uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, takenAt, targetUid, sync)
 }
 
-private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, targetUid: String?, sync: TakenActionSync) {
+private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, takenAt: Long, targetUid: String?, sync: TakenActionSync) {
     val (syncAuth, _, medicationWrites, remoteDeletes) = sync
     remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
@@ -398,6 +400,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
                     id                = medicationTakenFactId(canonicalEntryId, today),
                     medicationEntryId = canonicalEntryId,
                     date              = today,
+                    takenAt           = takenAt,
                     takenByUid        = currentUid
                 )
                 medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)

@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -168,6 +169,17 @@ internal class FakeDiaryEntryRepository(
     }
 
     override suspend fun getEntryById(id: Long): DiaryEntry? = entryRows[id]
+
+    override suspend fun getEntryWithRows(id: Long): DiaryEntryWithRows? = entryRows[id]?.let { withRows(it) }
+
+    override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+        getEntriesForDate(date, targetUid).firstOrNull()?.let { withRows(it) }
+
+    private fun withRows(entry: DiaryEntry) = DiaryEntryWithRows(
+        entry,
+        symptomRows.values.filter { it.diaryEntryId == entry.id },
+        allergenRows.values.filter { it.diaryEntryId == entry.id },
+    )
 
     override suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry> =
         entriesIn(startDate, endDate, targetUid)

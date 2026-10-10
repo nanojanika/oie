@@ -63,7 +63,6 @@ internal class FakeSymptomCatalogRepository(
     private fun insertSymptomRow(symptom: SymptomRecord): Long {
         val id = if (symptom.id == 0L) lastSymptomId + 1 else symptom.id
         val rows = symptomRows.value
-        if (id in rows.byId) symptomRemovedHooks.forEach { it(id) }
         symptomRows.value = rows.write(rows.byId + (id to symptom.copy(id = id)))
         lastSymptomId = maxOf(lastSymptomId, id)
         return id
