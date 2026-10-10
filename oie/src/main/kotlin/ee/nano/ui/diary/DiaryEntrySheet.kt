@@ -609,7 +609,7 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text  = "${ind?.icon ?:"🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
+                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
                             style = MaterialTheme.typography.labelSmall,
                             color = sev.color,
                             fontWeight = FontWeight.SemiBold,

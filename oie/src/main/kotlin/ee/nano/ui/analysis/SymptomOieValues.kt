@@ -47,7 +47,7 @@ import java.text.NumberFormat
 import java.text.Collator
 import java.util.Locale
 
-private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|pollen|value|unit)\\}")
+private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
 
 private val MIN_CARD_WIDTH = 300.dp
 private val MIN_SUB_CARD_WIDTH = 150.dp

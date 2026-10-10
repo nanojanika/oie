@@ -99,7 +99,7 @@ class StartingWindowThemeTest {
         assertEquals(listOf("themes.xml"), nightFiles)
         val styles = Regex("<style name=\"([^\"]+)\"")
             .findAll(res.resolve("values-night-v31/themes.xml").readText()).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("Theme.Pollen.Starting.System"), styles)
+        assertEquals(listOf("Theme.Oie.Starting.System"), styles)
         res.walkTopDown().filter { it.extension == "xml" }.forEach {
             assertFalse(it.path, it.readText().contains("DayNight"))
         }
@@ -108,12 +108,12 @@ class StartingWindowThemeTest {
     @Test
     fun `before api 31 the base theme disables the preview and sets no splash`() {
         val base = repoFile("oie/src/main/res/values/themes.xml").readText()
-        val baseStyle = base.substringAfter("<style name=\"Base.Theme.Pollen\"").substringBefore("</style>")
+        val baseStyle = base.substringAfter("<style name=\"Base.Theme.Oie\"").substringBefore("</style>")
         assertTrue(baseStyle.contains("<item name=\"android:windowDisablePreview\">true</item>"))
-        assertTrue(base.contains("<style name=\"Theme.Pollen\" parent=\"Base.Theme.Pollen\""))
+        assertTrue(base.contains("<style name=\"Theme.Oie\" parent=\"Base.Theme.Oie\""))
         assertFalse(base.contains("windowSplashScreenBackground"))
         val v31 = repoFile("oie/src/main/res/values-v31/themes.xml").readText()
-        assertTrue(v31.contains("<style name=\"Theme.Pollen\" parent=\"Base.Theme.Pollen\">"))
+        assertTrue(v31.contains("<style name=\"Theme.Oie\" parent=\"Base.Theme.Oie\">"))
     }
 
     private fun splashBackground(style: Int): Int {

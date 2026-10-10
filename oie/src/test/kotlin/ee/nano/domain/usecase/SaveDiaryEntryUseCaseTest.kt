@@ -174,7 +174,7 @@ class SaveDiaryEntryUseCaseTest {
         }
         val synced = DiaryEntry(id = 77L, date = DAY, notes = "remote")
         val syncedRecords = listOf(
-            SymptomRecord(id = -1L, nameEt = " Nohu", icon = "🤧"),
+            SymptomRecord(id = -1L, nameEt = " Nohu ", icon = "🤧"),
             SymptomRecord(id = -2L, nameEt = "Köha", icon = "😮‍💨"),
         )
 

@@ -81,6 +81,7 @@ class GestureAndTimeInputTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `the keyboard toggle keeps the time and OK returns it`() {
         var confirmed: String? = null
         composeRule.setContent {

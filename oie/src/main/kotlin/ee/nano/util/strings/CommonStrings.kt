@@ -19,7 +19,7 @@ internal val CommonStrings = mapOf(
         AppLanguage.EN to "Check your internet connection and try again. Forecast data loads from the Open-Meteo service."
     ),
     "season.title"    to mapOf(AppLanguage.ET to "Õietolmu hooaeg",    AppLanguage.EN to "Pollen season"),
-    "season.measured" to mapOf(AppLanguage.ET to "Mõõdetud:",         AppLanguage.EN to "Measured:"),
+    "season.measured" to mapOf(AppLanguage.ET to "Mõõdetud: ",         AppLanguage.EN to "Measured: "),
     "season.unit"     to mapOf(AppLanguage.ET to "tk/m³",              AppLanguage.EN to "particles/m³"),
     "season.station"  to mapOf(AppLanguage.ET to "jaam",               AppLanguage.EN to "station"),
     "stats.max"      to mapOf(AppLanguage.ET to "Max",       AppLanguage.EN to "Max"),

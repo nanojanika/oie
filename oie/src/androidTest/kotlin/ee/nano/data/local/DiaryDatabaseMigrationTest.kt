@@ -31,15 +31,15 @@ class DiaryDatabaseMigrationTest {
     fun migration11To12_preservesEveryRowAndStampsTallinn() {
         helper.createDatabase(TEST_DB, 11).apply {
             execSQL(
-                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid)" +
+                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid) " +
                     "VALUES (1, '2026-04-11', 'HOURLY', 9, 7, 'birch week', 1700000000000, 'child-uid')"
             )
             execSQL(
-                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid)" +
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid) " +
                     "VALUES (1, '2026-04-12', 'FULL_DAY', NULL, '🤧', 1700000001000, NULL)"
             )
             execSQL(
-                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid)" +
+                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid) " +
                     "VALUES (1, '2026-04-13', 'rough day', 1700000002000, NULL)"
             )
             close()
@@ -126,7 +126,7 @@ class DiaryDatabaseMigrationTest {
             recreateSymptomMarksIndexUnderLegacyName()
             execSQL(selfMark(id = 10, date = "2026-05-03", notes = "", createdAt = 1000))
             execSQL(selfMark(id = 11, date = "2026-05-03", notes = "itchy", createdAt = 2000))
-            execSQL(selfMark(id = 12, date = "2026-05-03", notes = " later", createdAt = 3000))
+            execSQL(selfMark(id = 12, date = "2026-05-03", notes = " later ", createdAt = 3000))
             execSQL(selfMark(id = 13, date = "2026-05-03", notes = "itchy", createdAt = 3500))
             execSQL(selfMark(id = 20, date = "2026-05-04", notes = "only one", createdAt = 4000))
             close()
@@ -172,7 +172,7 @@ class DiaryDatabaseMigrationTest {
         helper.createDatabase(TEST_DB, 12).apply {
             execSQL(selfMark(id = 1, date = "2026-05-03", notes = "", createdAt = 1000))
             execSQL(
-                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES" +
+                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES " +
                     "(2, '2026-05-03', 'a', 900, 'child-a', 23), (3, '2026-05-03', 'b', 800, 'child-b', 23)"
             )
             close()
@@ -212,7 +212,7 @@ class DiaryDatabaseMigrationTest {
 
         db.execSQL(selfMark(id = 1, date = "2026-05-03", notes = "", createdAt = 1000))
         db.execSQL(
-            "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id)" +
+            "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) " +
                 "VALUES (2, '2026-05-03', '', 1000, 'child-a', 23)"
         )
         try {
@@ -238,7 +238,7 @@ class DiaryDatabaseMigrationTest {
     fun migration13To14_makesOffScaleFeelingsNotRatedAndKeepsOneToFive() {
         helper.createDatabase(TEST_DB, 13).apply {
             execSQL(
-                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
+                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
                     "VALUES (1, '2026-05-03', 'FULL_DAY', NULL, 7, '', 1000, NULL, 23)"
             )
             execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0), (2, 'Nohu', '🤒', 0), (3, 'Köha', '🗣', 0)")
@@ -323,7 +323,7 @@ class DiaryDatabaseMigrationTest {
             execSQL(selfMark(id = 3, date = "2026-05-03", notes = "", createdAt = 3000))
             execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (4, 'Oma', '', 'OTHER', '', 1, NULL, 4000)")
             execSQL(
-                "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled," +
+                "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                     "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays) VALUES (5, 4, '2026-05-01', 'ACTIVE', '', 5000, 0, 1, '08:00', 'DAYS', '')"
             )
             execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (6, 5, '2026-05-02', 6000, NULL)")
@@ -382,8 +382,8 @@ class DiaryDatabaseMigrationTest {
     }
 
     private fun entry(id: Long, targetUid: String?, notes: String, severity: Int, createdAt: Long) =
-        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
-            "VALUES ($id, '2026-05-03', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let {"'$it'" } ?:"NULL"}, 23)"
+        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+            "VALUES ($id, '2026-05-03', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
 
     private fun SupportSQLiteDatabase.recreateSymptomMarksIndexUnderLegacyName() {
         execSQL("DROP INDEX IF EXISTS index_symptom_marks_date_target_uid")
@@ -391,7 +391,7 @@ class DiaryDatabaseMigrationTest {
     }
 
     private fun selfMark(id: Long, date: String, notes: String, createdAt: Long) =
-        "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id)" +
+        "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) " +
             "VALUES ($id, '$date', '$notes', $createdAt, NULL, 23)"
 
     private fun indexNames(db: SupportSQLiteDatabase, table: String): Set<String> =

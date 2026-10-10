@@ -31,7 +31,7 @@ class LayeringSourceTest {
 
         val notKept = layeringAllowlist.filterNot { it.removedBy == "kept" }
         assertEquals(
-            "Every entry must be a deliberate \"kept\" exception; fix the violation instead:\n" +
+            "Every entry must be a deliberate \"kept\" exception; fix the violation instead of adding one:\n" +
                 notKept.joinToString("\n") { "${it.file} → ${it.ref} (removedBy=${it.removedBy})" },
             emptyList<Allowed>(),
             notKept,
@@ -308,21 +308,21 @@ class LayeringSourceTest {
     fun `the ratchet reports unlisted violations and stale entries`() {
         val (unlisted, stale) = ratchet(
             listOf(Violation("A", "r", "L1", 3), Violation("C", "s", "L4", 7)),
-            listOf(Allowed("A", "r", setOf("L1"), "temporary"), Allowed("B", "q", setOf("L3"), "temporary")),
+            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L3"), "11.5")),
         )
         assertEquals(1, unlisted.size)
         assertTrue(unlisted.single(), listOf("C:7", "s", "L4").all { it in unlisted.single() })
-        assertEquals(listOf("B → q (L3; removedBy=temporary)"), stale)
+        assertEquals(listOf("B → q (L3; removedBy=11.5)"), stale)
     }
 
     @Test
     fun `the ratchet reports a new rule on a listed pair and a rule that is gone`() {
         val (unlisted, stale) = ratchet(
             listOf(Violation("A", "r", "L1", 3), Violation("A", "r", "L2", 5), Violation("B", "q", "L1", 2)),
-            listOf(Allowed("A", "r", setOf("L1"), "temporary"), Allowed("B", "q", setOf("L1", "L4"), "temporary")),
+            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L1", "L4"), "11.17")),
         )
         assertEquals(listOf("A:5 → r (L2)"), unlisted)
-        assertEquals(listOf("B → q (L4; removedBy=temporary)"), stale)
+        assertEquals(listOf("B → q (L4; removedBy=11.17)"), stale)
     }
 
     private fun assertRefs(
@@ -464,7 +464,7 @@ private fun references(code: String, declared: Map<String, Set<String>>, daos: D
         val ref = if (m.groupValues[2].isNotEmpty()) "$name.*" else normalise(name)
         refs += Ref(ref, lineOf(code, m.range.first + m.value.indexOf("import")))
     }
-    val body = HEADER_LINE.replace(code) { "".repeat(it.value.length) }
+    val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
     QUALIFIED.findAll(body).forEach { refs += Ref(normalise(it.groupValues[1]), lineOf(code, it.range.first)) }
     if (daos.accessors.isNotEmpty()) {
         Regex("""\b(${daos.accessors.joinToString("|")})\s*\(""").findAll(body)
@@ -663,7 +663,7 @@ private val TYPE_ANNOTATIONS = Regex("""^(\s*@[\w.:]+(\([^)]*\))?)+\s*""")
 private fun unwrapType(type: String): String {
     var t = type
     while (true) {
-        val next = t.replace(TYPE_ANNOTATIONS, "").trim().removePrefix("suspend").trim().removeSuffix("?").trim()
+        val next = t.replace(TYPE_ANNOTATIONS, "").trim().removePrefix("suspend ").trim().removeSuffix("?").trim()
             .let { if (it.startsWith("(") && matchingClose(it, 0) == it.lastIndex) it.substring(1, it.lastIndex) else it }
         if (next == t) return t
         t = next
