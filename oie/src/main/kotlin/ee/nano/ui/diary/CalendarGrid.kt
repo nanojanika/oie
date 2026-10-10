@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
@@ -36,7 +35,7 @@ fun CalendarGrid(
     onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
 
         MonthNavigationHeader(
             year             = state.year,
@@ -84,22 +83,22 @@ fun CalendarGrid(
 @Composable
 fun CalendarLegend() {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement   = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
         ) {
             EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
             OieLevelLegendItems()
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Box(
                     modifier = Modifier
@@ -108,8 +107,7 @@ fun CalendarLegend() {
                 )
                 Text(
                     text     = AppStrings.get("calendar.legend.medication", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
+                    style    = MaterialTheme.typography.labelExtraSmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
             }
@@ -138,7 +136,7 @@ fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
     Row(
         modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Box(
             modifier = Modifier
@@ -148,8 +146,7 @@ fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
         )
         Text(
             text     = label,
-            style    = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
+            style    = MaterialTheme.typography.labelExtraSmall,
             color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
         )
     }
@@ -159,13 +156,12 @@ fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
 fun EmojiLegendItem(symbol: String, label: String) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        Text(text = symbol, fontSize = 10.sp)
+        Text(text = symbol, fontSize = EmojiSize.Legend)
         Text(
             text     = label,
-            style    = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
+            style    = MaterialTheme.typography.labelExtraSmall,
             color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
         )
     }

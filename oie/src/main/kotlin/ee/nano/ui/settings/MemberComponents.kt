@@ -15,8 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
@@ -24,6 +22,8 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun LinkedParentRow(
@@ -33,15 +33,15 @@ fun LinkedParentRow(
     Row(
         modifier              = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text(parent.avatar, fontSize = 28.sp)
+            Text(parent.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
                     text  = displayNickname(parent.nickname, NicknameKind.PARENT, lang),
@@ -66,15 +66,15 @@ fun LinkedChildRow(
     Row(
         modifier              = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment    = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text(child.avatar, fontSize = 28.sp)
+            Text(child.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
                     text  = displayNickname(child.nickname, NicknameKind.CHILD, lang),
@@ -111,15 +111,15 @@ fun DependentPersonRow(
     Row(
         modifier              = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text(person.avatar, fontSize = 28.sp)
+            Text(person.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
                     text  = displayNickname(person.nickname, NicknameKind.PERSON, lang),

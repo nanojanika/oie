@@ -8,7 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.util.AppStrings
@@ -68,8 +67,7 @@ fun AddCustomMedicationDialog(
                             label    = {
                                 Text(
                                     "${cat.icon} ${cat.label(lang)}",
-                                    style    = MaterialTheme.typography.labelSmall,
-                                    fontSize = 11.sp
+                                    style    = MaterialTheme.typography.labelSmall
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(

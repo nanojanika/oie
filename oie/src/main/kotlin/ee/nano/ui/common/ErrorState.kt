@@ -21,23 +21,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun ErrorState(kind: RemoteErrorKind, onRetry: () -> Unit) {
     val lang = LocalAppLanguage.current
     Box(
-        modifier         = Modifier.fillMaxSize().padding(32.dp),
+        modifier         = Modifier.fillMaxSize().padding(Spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Text("⚠️", fontSize = 48.sp)
+            Text("⚠️", fontSize = EmojiSize.Hero)
             Text(
                 text       = AppStrings.get("error.title", lang),
                 style      = MaterialTheme.typography.titleMedium,
@@ -50,10 +51,10 @@ fun ErrorState(kind: RemoteErrorKind, onRetry: () -> Unit) {
                 color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.xs))
             Button(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.sm))
                 Text(AppStrings.get("error.retry", lang))
             }
         }

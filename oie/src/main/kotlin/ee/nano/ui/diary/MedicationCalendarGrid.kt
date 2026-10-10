@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
 import ee.nano.domain.model.MedicationEntry
@@ -26,6 +25,9 @@ import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.bodyExtraSmall
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun MedicationCalendarGrid(
@@ -38,7 +40,7 @@ fun MedicationCalendarGrid(
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
@@ -128,14 +130,13 @@ fun MedicationDayCell(
             ) {
                 Text(
                     text      = day.dayNum.toString(),
-                    style     = MaterialTheme.typography.bodySmall,
-                    fontSize  = if (compactHeight) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
+                    style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface
                 )
                 if (day.activeMedications.isNotEmpty()) {
-                    Text(text = "💊", fontSize = 9.sp)
+                    Text(text = "💊", fontSize = EmojiSize.CellLarge)
                 }
                 if (day.oieMaxSeverity != OieSeverity.NONE) {
                     DotIndicator(color = day.oieMaxSeverity.color)

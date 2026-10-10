@@ -15,12 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
@@ -32,6 +30,10 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelExtraSmall
+import ee.nano.ui.theme.labelTiny
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,7 +99,7 @@ fun MedicationListSection(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -148,13 +150,13 @@ fun MedicationListSection(
                     Row(
                         modifier          = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(
                             text  = record?.icon?.ifEmpty { "💊" } ?: "💊",
-                            fontSize = 18.sp
+                            fontSize = EmojiSize.Row
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -186,13 +188,12 @@ fun MedicationListSection(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(color.copy(alpha = 0.20f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
                             Text(
                                 text  = entry.status.label(lang),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = color,
-                                fontSize = 9.sp
+                                style = MaterialTheme.typography.labelTiny,
+                                color = color
                             )
                         }
                         if (!readOnly) {
@@ -222,9 +223,9 @@ fun MedicationListSection(
                         Row(
                             modifier              = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 42.dp, bottom = 4.dp),
+                                .padding(start = 42.dp, bottom = Spacing.xs),
                             verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
                             if (isTaken) {
                                 Text(
@@ -275,15 +276,15 @@ fun MedicationListSection(
 @Composable
 fun MedicationCalendarLegend() {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth().testTag(MEDICATION_LEGEND_TAG),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement   = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
         ) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Box(
                     modifier = Modifier
@@ -292,14 +293,13 @@ fun MedicationCalendarLegend() {
                 )
                 Text(
                     text     = AppStrings.get("calendar.med_active_legend", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
+                    style    = MaterialTheme.typography.labelExtraSmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
             }
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Canvas(modifier = Modifier.size(width = 3.dp, height = 16.dp)) {
                     drawLine(
@@ -312,8 +312,7 @@ fun MedicationCalendarLegend() {
                 }
                 Text(
                     text     = AppStrings.get("calendar.med_planned_legend", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
+                    style    = MaterialTheme.typography.labelExtraSmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
             }

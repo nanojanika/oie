@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.SystemMessage
 import ee.nano.ui.common.AdaptiveTopBar
@@ -21,6 +20,7 @@ import ee.nano.ui.oie.sampleOieStats
 import ee.nano.ui.theme.OiePreviewTheme
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 @PreviewLightDark
 @Preview(name = "Font 2x", fontScale = 2f)
@@ -81,7 +81,7 @@ private fun ShellScaffoldPreview() {
                         title         = NavSection.OIE.label(LocalAppLanguage.current),
                         compactHeight = rememberIsCompactHeight()
                     )
-                    Column(Modifier.padding(16.dp)) {
+                    Column(Modifier.padding(Spacing.lg)) {
                         OieCard(measurement = sampleOieMeasurement, stats = sampleOieStats)
                     }
                 }

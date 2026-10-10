@@ -51,9 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Stable
 internal class ChildLinkDialogState {
@@ -229,7 +230,7 @@ private fun LinkChildDialog(
 
 @Composable
 private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang: AppLanguage) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
             AppStrings.get("settings.link_child_prompt", lang),
             style = MaterialTheme.typography.bodySmall,
@@ -269,7 +270,7 @@ private fun UpdateChildLinkDialog(
         onDismissRequest = { state.closeUpdateDialog(); onClearError() },
         title = { Text(AppStrings.get("settings.update_child_link_title", lang)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     AppStrings.get("settings.update_child_link_body", lang)
                         .replace("{child}", "${pendingLink.avatar} ${displayNickname(pendingLink.nickname, NicknameKind.CHILD, lang)}")
@@ -351,12 +352,12 @@ private fun AnonymousShareInfo(lang: AppLanguage) {
         )
     ) {
         Row(
-            modifier              = Modifier.padding(16.dp),
+            modifier              = Modifier.padding(Spacing.lg),
             verticalAlignment     = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text("🤝", fontSize = 24.sp, modifier = Modifier.alpha(0.5f))
-            Spacer(Modifier.width(12.dp))
+            Text("🤝", fontSize = EmojiSize.AvatarSmall, modifier = Modifier.alpha(0.5f))
+            Spacer(Modifier.width(Spacing.md))
             Text(
                 text       = AppStrings.get("settings.anon.share_info", lang),
                 style      = MaterialTheme.typography.bodySmall,
@@ -415,12 +416,12 @@ private fun ShareCode(
                         }
                         showCode = true
                     }
-                    .padding(16.dp),
+                    .padding(Spacing.lg),
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text("🤝", fontSize = 24.sp)
-                Spacer(Modifier.width(12.dp))
+                Text("🤝", fontSize = EmojiSize.AvatarSmall)
+                Spacer(Modifier.width(Spacing.md))
                 Text(
                     text       = AppStrings.get("settings.share_code_btn", lang),
                     style      = MaterialTheme.typography.titleMedium,
@@ -442,7 +443,7 @@ private fun LinkedParentsList(linkedParents: List<LinkedParent>, lang: AppLangua
             text     = AppStrings.get("settings.no_linked_parents", lang),
             style    = MaterialTheme.typography.bodySmall,
             color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.padding(vertical = Spacing.xs)
         )
     } else {
         linkedParents.forEach { parent ->
@@ -452,7 +453,7 @@ private fun LinkedParentsList(linkedParents: List<LinkedParent>, lang: AppLangua
         }
     }
 
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.sm))
 }
 
 @Composable
@@ -480,7 +481,7 @@ private fun LinkedChildrenList(
             text  = AppStrings.get("settings.no_children", lang),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.padding(vertical = Spacing.xs)
         )
     } else {
         linkedChildren.forEach { child ->

@@ -14,9 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
@@ -45,7 +45,7 @@ internal fun BoxScope.UndoSnackbar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(Spacing.lg),
         action = actionLabel?.let { label ->
             {
                 TextButton(

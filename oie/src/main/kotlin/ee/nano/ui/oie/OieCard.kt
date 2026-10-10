@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieTrend
@@ -54,6 +53,9 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.text.SimpleDateFormat
 import java.util.Locale
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.measurementValue
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun TrendArrow(trend: OieTrend) {
@@ -62,7 +64,7 @@ fun TrendArrow(trend: OieTrend) {
         OieTrend.DOWN   -> "↓" to SeverityLow
         OieTrend.STABLE -> "→" to SeverityNone
     }
-    Text(symbol, fontSize = 16.sp, color = color, fontWeight = FontWeight.Bold)
+    Text(symbol, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -109,18 +111,18 @@ fun OieCard(
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Spacing.lg)) {
 
             FlowRow(
                 modifier              = Modifier.fillMaxWidth(),
                 itemVerticalAlignment = Alignment.CenterVertically,
-                verticalArrangement   = Arrangement.spacedBy(4.dp)
+                verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Row(
                     verticalAlignment    = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    Text(indicator?.icon ?: "🌿", fontSize = 22.sp)
+                    Text(indicator?.icon ?: "🌿", fontSize = EmojiSize.Card)
                     Text(
                         text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
                         style      = MaterialTheme.typography.titleMedium,
@@ -164,7 +166,7 @@ fun OieCard(
                     text     = indicator?.description(lang) ?: "",
                     style    = MaterialTheme.typography.bodySmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = Spacing.sm)
                 )
             }
 
@@ -172,14 +174,12 @@ fun OieCard(
 
             Row(
                 verticalAlignment     = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Text(
                     text       = measurement.value,
-                    style      = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color      = severity.color,
-                    lineHeight = 40.sp
+                    style      = MaterialTheme.typography.measurementValue,
+                    color      = severity.color
                 )
                 Text(
                     text     = AppStrings.get("season.unit", lang),
@@ -197,7 +197,7 @@ fun OieCard(
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     StatLabel(AppStrings.get("stats.avg", lang), "%.1f $unit".format(stats.avgValue))
                     StatLabel(
@@ -208,7 +208,7 @@ fun OieCard(
             }
 
             if (stats != null && stats.dataPoints.size >= 2) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.md))
                 OieSparkline(
                     dataPoints           = stats.dataPoints,
                     lineColor            = severity.color,
@@ -222,8 +222,8 @@ fun OieCard(
             }
 
             if (timeLabel.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(Modifier.height(Spacing.sm))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(
                         text  = timeLabel,
                         style = MaterialTheme.typography.bodySmall,

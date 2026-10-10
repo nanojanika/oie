@@ -23,10 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import ee.nano.ui.theme.childColor
+import ee.nano.ui.theme.dependentColor
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,8 +49,8 @@ fun ChildFilterBar(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         if (showOwnChip) {
             val ownName = profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }
@@ -98,6 +99,7 @@ private fun ChildChip(
     onClick:  () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val personColor = MaterialTheme.colorScheme.childColor(child.colorIndex)
     FilterChip(
         selected = selected,
         onClick  = onClick,
@@ -111,8 +113,8 @@ private fun ChildChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = child.color.copy(alpha = 0.20f),
-            selectedLabelColor     = child.color,
+            selectedContainerColor = personColor.accent.copy(alpha = 0.20f),
+            selectedLabelColor     = personColor.label,
             containerColor         = MaterialTheme.colorScheme.surfaceVariant,
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -127,6 +129,7 @@ private fun DependentChip(
     onClick:   () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val personColor = MaterialTheme.colorScheme.dependentColor(dependent.colorIndex)
     FilterChip(
         selected = selected,
         onClick  = onClick,
@@ -140,8 +143,8 @@ private fun DependentChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = dependent.color.copy(alpha = 0.20f),
-            selectedLabelColor     = dependent.color,
+            selectedContainerColor = personColor.accent.copy(alpha = 0.20f),
+            selectedLabelColor     = personColor.label,
             containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
         )

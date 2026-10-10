@@ -68,7 +68,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 internal val SYMPTOM_EMOJIS = listOf(
     "🤧", "🤒", "🫳", "😷", "👁", "🔴", "😤", "🤕", "😴", "🧣", "👃", "😢", 
@@ -103,7 +104,7 @@ fun SymptomPicker(
             ?: SYMPTOM_EMOJIS[allSymptoms.count { it.isCustom } % SYMPTOM_EMOJIS.size]
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text       = AppStrings.get("symptom.title", lang),
@@ -114,7 +115,7 @@ fun SymptomPicker(
         }
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms
@@ -222,7 +223,7 @@ fun SymptomPicker(
                     text     = AppStrings.get("allergen.level_info", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     color    = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    modifier = Modifier.padding(vertical = Spacing.xs)
                 )
             }
         }
@@ -232,7 +233,7 @@ fun SymptomPicker(
             Row(
                 modifier          = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 Text(
                     text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
@@ -319,7 +320,7 @@ private fun SymptomEditDialog(
         text  = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 OutlinedTextField(
                     value         = name,
@@ -355,14 +356,14 @@ private fun SymptomEditDialog(
                 )
 
                 if (onDelete != null) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.sm))
                     TextButton(
                         onClick = onDelete,
                         colors  = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Spacing.sm))
                         Text(AppStrings.get("symptom.delete", lang))
                     }
                 }
@@ -405,7 +406,7 @@ private fun EmojiButton(
     ) {
         Text(
             text      = emoji,
-            fontSize  = 20.sp,
+            fontSize  = EmojiSize.Control,
             textAlign = TextAlign.Center
         )
     }

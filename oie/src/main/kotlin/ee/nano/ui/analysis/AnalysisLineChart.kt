@@ -75,24 +75,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-val IndicatorSeriesColors: List<Color> = listOf(
-    Color(0xFF43A047),
-    Color(0xFF9C27B0),
-    Color(0xFFF9A825),
-    Color(0xFF8D6E63),
-    Color(0xFF26A69A),
-    Color(0xFFEF5350),
-    Color(0xFF5C6BC0),
-    Color(0xFF29B6F6),
-)
+import androidx.compose.ui.unit.TextUnit
+import ee.nano.ui.theme.ChartTextSize
+import ee.nano.ui.theme.chartAxisLabel
+import ee.nano.ui.theme.feelingBadgeDigit
+import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.chartGridLine
+import ee.nano.ui.theme.forecastLineLegend
 
 private val SymptomVerticalColor = SymptomMarkColor
 
@@ -144,6 +136,8 @@ fun AnalysisLineChart(
 
     val density        = LocalDensity.current
     val largeWindow    = rememberIsLargeWindow()
+    val axisLabelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
+    val gridLineColor  = MaterialTheme.colorScheme.chartGridLine
     val yAxisWidth     = if (largeWindow) 52.dp else 44.dp
     val vPadding       = 0.08f
 
@@ -257,7 +251,7 @@ fun AnalysisLineChart(
                             listOf(t1, t2).forEach { tv ->
                                 if (tv <= maxValue) {
                                     drawLine(
-                                        color = Color.Gray.copy(alpha = 0.25f),
+                                        color = gridLineColor,
                                         start = Offset(0f, yOf(tv)),
                                         end = Offset(w, yOf(tv)),
                                         strokeWidth = 0.5.dp.toPx(),
@@ -376,16 +370,16 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        fun iconPaint(sizeSp: Int) = android.graphics.Paint().apply {
-                            textSize    = with(density) { sizeSp.sp.toPx() }
+                        fun iconPaint(size: TextUnit) = android.graphics.Paint().apply {
+                            textSize    = with(density) { size.toPx() }
                             textAlign   = android.graphics.Paint.Align.CENTER
                             isAntiAlias = true
                         }
-                        val markedIconPaint = iconPaint(12)
-                        val stackIconPaint  = iconPaint(11)
-                        val rowIconPaint    = iconPaint(10)
+                        val markedIconPaint = iconPaint(ChartTextSize.MarkedDayIcon)
+                        val stackIconPaint  = iconPaint(ChartTextSize.StackIcon)
+                        val rowIconPaint    = iconPaint(ChartTextSize.RowIcon)
                         val badgePaint = android.graphics.Paint().apply {
-                            textSize    = with(density) { 9.sp.toPx() }
+                            textSize    = with(density) { ChartTextSize.BadgeDigit.toPx() }
                             textAlign   = android.graphics.Paint.Align.CENTER
                             isAntiAlias = true
                             typeface    = android.graphics.Typeface.DEFAULT_BOLD
@@ -475,8 +469,8 @@ fun AnalysisLineChart(
 
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
-                        val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
-                        val xLabelSp    = if (largeWindow) 12.sp else 10.sp
+                        val labelColor  = axisLabelColor
+                        val xLabelSp    = if (largeWindow) ChartTextSize.AxisLabelLarge else ChartTextSize.AxisLabel
                         val labelPaint  = android.graphics.Paint().apply {
                             color     = labelColor
                             textSize  = with(density) { xLabelSp.toPx() }
@@ -519,12 +513,13 @@ private fun YAxisLabels(
     val density    = LocalDensity.current
     val vPadding   = 0.08f
     val ticks      = listOf(maxValue, maxValue * 0.75f, maxValue * 0.5f, maxValue * 0.25f, 0f)
-    val yLabelSp   = if (largeWindow) 11.sp else 9.sp
+    val yLabelSp   = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel
+    val labelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
 
     Canvas(modifier = modifier.height(height)) {
         val canvasH = size.height
         val paint   = android.graphics.Paint().apply {
-            color       = android.graphics.Color.argb(153, 100, 100, 100)
+            color       = labelColor
             textSize    = with(density) { yLabelSp.toPx() }
             textAlign   = android.graphics.Paint.Align.RIGHT
             isAntiAlias = true
@@ -580,15 +575,15 @@ private fun ChartLegend(
             modifier              = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement   = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
         ) {
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
             }
             if (activeSeries.any { it.forecastDates.isNotEmpty() }) {
                 LegendItem(
-                    color = Color.Gray.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.forecastLineLegend,
                     label = AppStrings.get("analysis.prognosed_label", lang),
                     dashed = true,
                     lineThicknessDp = 1.5f
@@ -635,10 +630,10 @@ private fun ChartLegend(
 internal fun SymptomFeelingLegendItem(label: String) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        val badgeSize = with(LocalDensity.current) { 16.sp.toDp() }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        val badgeSize = with(LocalDensity.current) { ChartTextSize.BadgeDiameter.toDp() }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             SymptomFeelingColors.indices.forEach { idx ->
                 val feeling = idx + 1
                 Box(
@@ -652,13 +647,7 @@ internal fun SymptomFeelingLegendItem(label: String) {
                     Text(
                         text       = "$feeling",
                         color      = symptomFeelingTextColor(feeling),
-                        fontWeight = FontWeight.Bold,
-                        style      = TextStyle(
-                            fontSize        = 9.sp,
-                            lineHeight      = 9.sp,
-                            platformStyle   = PlatformTextStyle(includeFontPadding = false),
-                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
-                        )
+                        style      = MaterialTheme.typography.feelingBadgeDigit
                     )
                 }
             }
@@ -683,14 +672,13 @@ private fun LegendItem(
 ) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         when {
             icon != null -> {
                 Text(
                     text       = icon,
-                    style      = MaterialTheme.typography.labelMedium,
-                    fontSize   = 12.sp
+                    style      = MaterialTheme.typography.labelMedium
                 )
             }
             label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
@@ -698,8 +686,7 @@ private fun LegendItem(
                     text       = MARKED_DAY_ICON,
                     style      = MaterialTheme.typography.titleSmall,
                     color      = color,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize   = 14.sp
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
             lineThicknessDp != null -> {
@@ -743,7 +730,7 @@ private fun LegendItem(
 private fun OhusereLegendItem(severity: OieSeverity, label: String) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         OhuseireOieLevelBadge(severity = severity, sizeDp = 12)
         Text(

@@ -56,6 +56,7 @@ import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,13 +122,13 @@ fun CalendarSectionView(
 
                 if (state.isInactive) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
                             Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Text(
@@ -141,13 +142,13 @@ fun CalendarSectionView(
 
                 if (state.writeRejected) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 8.dp),
+                            modifier = Modifier.padding(start = Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
                             Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Text(
@@ -209,7 +210,7 @@ fun CalendarSectionView(
                                         .fillMaxSize()
                                         .verticalScroll(rememberScrollState())
                                         .padding(if (compactHeight) 8.dp else 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                 ) {
                                     CalendarGrid(
                                         state            = calendarState,
@@ -223,7 +224,7 @@ fun CalendarSectionView(
                                         onMonthSelected  = { y, m -> actions.onNavigateToMonth(y, m) }
                                     )
 
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(Spacing.sm))
                                     CalendarLegend()
                                     SymptomCatalogSection(
                                         symptoms = state.allSymptoms,
@@ -255,7 +256,7 @@ fun CalendarSectionView(
                                                     .weight(1f)
                                                     .verticalScroll(rememberScrollState())
                                                     .padding(if (compactHeight) 8.dp else 16.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                             ) {
                                                 MedicationCalendarGrid(
                                                     state                = calendarState,
@@ -266,9 +267,9 @@ fun CalendarSectionView(
                                                     onDayTap        = { actions.onDayMedicationsTap(it) },
                                                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                                                 )
-                                                Spacer(Modifier.height(8.dp))
+                                                Spacer(Modifier.height(Spacing.sm))
                                                 MedicationCalendarLegend()
-                                                Spacer(Modifier.height(8.dp))
+                                                Spacer(Modifier.height(Spacing.sm))
                                                 MedicationListSection(
                                                     entries        = state.mergedEntries,
                                                     medications    = state.mergedMedications,
@@ -289,7 +290,7 @@ fun CalendarSectionView(
                                                     onDelete = actions.onDeleteMedicationRecord,
                                                     readOnly = state.isInactive
                                                 )
-                                                Spacer(Modifier.height(8.dp))
+                                                Spacer(Modifier.height(Spacing.sm))
                                             }
                                         }
                                     }

@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
@@ -31,6 +30,9 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.sheetContainer
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelTiny
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +82,7 @@ fun MedicationDayBottomSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                 LanguageSwitcher(
                     onLanguageChanged = onLanguageChanged,
                     modifier = Modifier.align(Alignment.CenterEnd)
@@ -127,7 +129,7 @@ fun MedicationDayBottomSheet(
                     readOnly = readOnly
                 )
             }
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(Spacing.xxl))
         }
     }
 }
@@ -186,9 +188,9 @@ fun MedicationDayContent(
         modifier            = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = Spacing.xl)
+            .padding(bottom = Spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Text(
             text = DateUtils.isoToDisplay(dateStr),
@@ -222,11 +224,11 @@ fun MedicationDayContent(
                     Row(
                         modifier              = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = Spacing.sm),
                         verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = 18.sp)
+                        Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = EmojiSize.Row)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text       = displayName,
@@ -248,13 +250,12 @@ fun MedicationDayContent(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(color.copy(alpha = 0.20f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
                             Text(
                                 text  = entry.status.label(lang),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = color,
-                                fontSize = 9.sp
+                                style = MaterialTheme.typography.labelTiny,
+                                color = color
                             )
                         }
                         if (!readOnly) {
@@ -282,9 +283,9 @@ fun MedicationDayContent(
                     Row(
                         modifier              = Modifier
                             .fillMaxWidth()
-                            .padding(start = 42.dp, bottom = 8.dp),
+                            .padding(start = 42.dp, bottom = Spacing.sm),
                         verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         if (isTaken) {
                             Text(

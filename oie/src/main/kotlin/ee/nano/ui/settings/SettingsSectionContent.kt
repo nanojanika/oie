@@ -59,8 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun SettingsRoute(
@@ -130,8 +131,8 @@ fun SettingsScreen(
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             SettingsAccountSection(profile, isFirebase, lang) { onEvent(SettingsEvent.EditProfile) }
 
@@ -147,7 +148,7 @@ fun SettingsScreen(
 
             SettingsSourcesSection(lang, onOpen = { uriHandler.openUri(it) })
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.sm))
         }
         }
     }
@@ -217,7 +218,7 @@ private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) 
     )
     Column(
         modifier            = Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         langOptions.forEach { (langKey, langLabel, langName) ->
             Row(
@@ -229,9 +230,9 @@ private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) 
                         onClick  = { onLanguageChanged?.invoke(langKey) }
                     )
                     .semantics { contentDescription = langName }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = Spacing.xs),
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Icon(
                     imageVector        = if (lang == langKey)
@@ -247,7 +248,8 @@ private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) 
                 )
                 Text(
                     text  = langLabel,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = EmojiSize.AvatarSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -290,7 +292,7 @@ internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(emoji, fontSize = 20.sp)
+                Text(emoji, fontSize = EmojiSize.Control)
             }
         }
     }

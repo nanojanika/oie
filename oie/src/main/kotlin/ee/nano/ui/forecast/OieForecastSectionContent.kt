@@ -66,7 +66,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
@@ -101,6 +100,9 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
 import kotlin.math.roundToInt
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.bodyFinePrint
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun ForecastRoute(
@@ -266,8 +268,8 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
@@ -350,7 +352,7 @@ private fun ForecastLoadingContent() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             CircularProgressIndicator(
                 modifier = Modifier.size(52.dp),
@@ -375,7 +377,7 @@ private fun ForecastUnavailableContent(
     onRetry: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = Modifier.fillMaxSize().padding(Spacing.lg), contentAlignment = Alignment.TopCenter) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -407,14 +409,14 @@ private fun ForecastUnavailableContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(Spacing.xxs))
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onRetry
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Spacing.sm))
                         Text(AppStrings.get("forecast.retry", lang))
                     }
                 }
@@ -437,7 +439,7 @@ internal fun TrendsView(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
             ForecastBanner(
@@ -535,7 +537,7 @@ internal fun ForecastDayValueCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -566,7 +568,7 @@ internal fun ForecastDayValueCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.sm))
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -613,9 +615,9 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(severity.color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Box(
             modifier = Modifier
@@ -627,8 +629,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
             text = "Σ $total",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = severity.color,
-            fontSize = 11.sp
+            color = severity.color
         )
     }
 }
@@ -645,20 +646,20 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Text(
             text = species.icon(),
-            fontSize = 13.sp
+            fontSize = EmojiSize.SpeciesChip
         )
         Text(
             text = if (lang == AppLanguage.EN) species.labelEn else species.labelEt,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.width(2.dp))
+        Spacer(modifier = Modifier.width(Spacing.xxs))
         Text(
             text = String.format(Locale.US, "%.1f", species.value ?: 0.0),
             style = MaterialTheme.typography.labelSmall,
@@ -690,7 +691,7 @@ private fun ForecastBanner(
     ) {
         val vPad = if (compactHeight) 12.dp else 16.dp
         val hPad = if (compactHeight) 16.dp else 20.dp
-        val emojiSize = if (compactHeight) 28.sp else 36.sp
+        val emojiSize = if (compactHeight) EmojiSize.Avatar else EmojiSize.EmptyState
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
@@ -698,7 +699,7 @@ private fun ForecastBanner(
                 horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp)
             ) {
                 Text("🔮", fontSize = emojiSize)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (showLegend) {
                         Text(
                             text = AppStrings.get("legend.forecast.title", lang),
@@ -720,7 +721,7 @@ private fun ForecastBanner(
             }
 
             periodText?.let {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = it,
                     style = MaterialTheme.typography.labelSmall,
@@ -731,7 +732,7 @@ private fun ForecastBanner(
             if (showLegend) {
                 Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
                         ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
                         ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
@@ -741,7 +742,7 @@ private fun ForecastBanner(
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
                         ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
@@ -773,13 +774,12 @@ private fun ForecastBanner(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Spacing.md))
             val disclaimer = AppStrings.get("forecast.disclaimer", lang)
             Text(
                 text = disclaimer,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                lineHeight = 14.sp
+                style = MaterialTheme.typography.bodyFinePrint,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
@@ -814,9 +814,9 @@ private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
         )
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Icon(
                 Icons.Outlined.Info,
@@ -824,7 +824,7 @@ private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     text = AppStrings.get("forecast.species_info.title", lang),
                     style = MaterialTheme.typography.labelLarge,
@@ -886,7 +886,7 @@ private fun PartialDataNote(speciesKeys: List<String>) {
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
         ) {
             Text(
                 text = AppStrings.get("forecast.partial.title", lang),
@@ -927,11 +927,11 @@ private fun ForecastSpeciesMissingRow(speciesKey: String) {
                 .semantics(mergeDescendants = true) {}
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Text(
                 text = OieIndicator.fromSpeciesKey(speciesKey)?.icon ?: "🌿",
-                fontSize = 16.sp,
+                fontSize = EmojiSize.Body,
                 modifier = Modifier.clearAndSetSemantics {}
             )
             Text(

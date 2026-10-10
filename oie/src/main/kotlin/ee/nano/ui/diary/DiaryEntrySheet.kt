@@ -77,13 +77,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.model.CustomIcon
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -207,8 +206,8 @@ fun DiaryEntrySheet(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
 
                     readOnlyMessage?.let { message ->
@@ -265,7 +264,7 @@ fun DiaryEntrySheet(
                         Row(
                             modifier          = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             Text(
                                 text  = "${AppStrings.get("entry.hour_label", lang)}  ${hour ?: 0}:00",
@@ -285,7 +284,7 @@ fun DiaryEntrySheet(
 
                     HorizontalDivider()
 
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                         SymptomPicker(
                             allSymptoms      = allSymptoms,
                             selectedSymptoms = selectedSymptoms,
@@ -336,18 +335,18 @@ fun DiaryEntrySheet(
                         maxLines      = 5
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.sm))
                 }
 
                 if (!readOnly) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.md)
                 ) {
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         verticalAlignment     = Alignment.CenterVertically
                     ) {
                         if (initialData.existingEntry != null) {
@@ -363,7 +362,7 @@ fun DiaryEntrySheet(
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(Spacing.xs))
                                 Text(AppStrings.get("entry.delete", lang))
                             }
                         }
@@ -459,7 +458,7 @@ private fun DeleteConfirmDialog(
 @Composable
 private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionLabel(AppStrings.get("entry.medications", lang))
 
         if (activeMedications.isEmpty()) {
@@ -476,14 +475,13 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
                     Box(
                         modifier = Modifier
                             .background(color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     ) {
                         Text(
                             text  = "${med.category.icon} $displayName  •  ${med.status.label(lang)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
                     }
                 }
@@ -502,7 +500,7 @@ private fun QuickMarksSection(
     readOnly:        Boolean = false
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionLabel(AppStrings.get("entry.quick_marks", lang))
         Text(
             text  = AppStrings.get("entry.quick_marks_hint", lang),
@@ -581,7 +579,7 @@ private fun QuickMarksSection(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(Spacing.xs))
                 Text(AppStrings.get("entry.add_quick_mark", lang))
             }
         }
@@ -592,7 +590,7 @@ private fun QuickMarksSection(
 @Composable
 private fun OieDaySummary(oieList: List<OieMeasurement>) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SectionLabel(AppStrings.get("entry.oie_today", lang))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -606,14 +604,13 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                     Box(
                         modifier = Modifier
                             .background(sev.color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     ) {
                         Text(
                             text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
                             style = MaterialTheme.typography.labelSmall,
                             color = sev.color,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

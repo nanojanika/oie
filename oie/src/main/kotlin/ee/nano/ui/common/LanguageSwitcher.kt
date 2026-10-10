@@ -20,10 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.EmojiSize
 
 @Composable
 fun LanguageSwitcher(
@@ -49,7 +49,7 @@ fun LanguageSwitcher(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = AppStrings.get("settings.lang.et", currentLanguage),
-                            fontSize = 32.sp
+                            fontSize = EmojiSize.Display
                         )
                     }
                 },
@@ -65,7 +65,7 @@ fun LanguageSwitcher(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = AppStrings.get("settings.lang.en", currentLanguage),
-                            fontSize = 32.sp
+                            fontSize = EmojiSize.Display
                         )
                     }
                 },

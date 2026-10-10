@@ -26,8 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.Spacing
 
 @Composable
 internal fun SettingsAccountSection(
@@ -53,7 +53,7 @@ internal fun SettingsAccountSection(
                 text    = AppStrings.get("settings.firebase_warning", lang),
                 style   = MaterialTheme.typography.bodySmall,
                 color   = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(12.dp)
+                modifier = Modifier.padding(Spacing.md)
             )
         }
     }
@@ -69,8 +69,8 @@ private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
         )
     ) {
         Column(
-            modifier              = Modifier.padding(16.dp),
-            verticalArrangement   = Arrangement.spacedBy(8.dp)
+            modifier              = Modifier.padding(Spacing.lg),
+            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
         ) {
             Text(
                 text       = AppStrings.get("settings.setup_profile", lang),
@@ -103,11 +103,11 @@ private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: 
         )
     ) {
         Row(
-            modifier              = Modifier.padding(16.dp),
+            modifier              = Modifier.padding(Spacing.lg),
             verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
-            Text(profile.avatar, fontSize = 48.sp)
+            Text(profile.avatar, fontSize = EmojiSize.Hero)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text       = profile.nickname,
@@ -164,7 +164,7 @@ internal fun SettingsRelationRequests(
                 )
             }
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
     }
 }
 
@@ -178,7 +178,7 @@ internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, onDismiss:
             )
         ) {
             Row(
-                modifier              = Modifier.padding(12.dp),
+                modifier              = Modifier.padding(Spacing.md),
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {

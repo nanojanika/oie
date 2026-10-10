@@ -50,7 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelExtraSmall
+import ee.nano.ui.theme.labelTiny
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -76,7 +79,7 @@ internal fun MedicationCatalogSection(
 
     Column(
         modifier            = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         HorizontalDivider()
 
@@ -199,7 +202,7 @@ internal fun SymptomCatalogSection(
 
     Column(
         modifier            = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         HorizontalDivider()
 
@@ -310,7 +313,7 @@ internal fun MedicationCatalogItem(
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -336,17 +339,15 @@ internal fun MedicationCatalogItem(
                 }
                 Text(
                     text  = record.category.label(lang),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = color.copy(alpha = 0.80f),
-                    fontSize = 10.sp
+                    style = MaterialTheme.typography.labelExtraSmall,
+                    color = color.copy(alpha = 0.80f)
                 )
             }
 
             if (!record.isCustom) {
                 Text(
                     text     = AppStrings.get("catalog.predefined", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
+                    style    = MaterialTheme.typography.labelTiny,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )
             }
@@ -394,7 +395,7 @@ internal fun SymptomCatalogItem(
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -411,8 +412,7 @@ internal fun SymptomCatalogItem(
             if (!record.isCustom) {
                 Text(
                     text     = AppStrings.get("catalog.predefined", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
+                    style    = MaterialTheme.typography.labelTiny,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )
             }
@@ -494,8 +494,7 @@ internal fun MedicationCatalogEditDialog(
                             label    = {
                                 Text(
                                     "${cat.icon} ${cat.label(lang)}",
-                                    style    = MaterialTheme.typography.labelSmall,
-                                    fontSize = 11.sp
+                                    style    = MaterialTheme.typography.labelSmall
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -562,7 +561,7 @@ internal fun SymptomCatalogEditDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
@@ -590,7 +589,7 @@ internal fun SymptomCatalogEditDialog(
                         FilterChip(
                             selected = icon == option,
                             onClick  = { pickedIcon = option },
-                            label    = { Text(option, fontSize = 18.sp) }
+                            label    = { Text(option, fontSize = EmojiSize.Row) }
                         )
                     }
                 }

@@ -41,6 +41,7 @@ import java.time.YearMonth
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
+import ee.nano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +73,7 @@ internal fun DatePickerFrame(
                 ) {
                     Column(verticalArrangement = Arrangement.SpaceBetween) {
                         Box(Modifier.weight(1f, fill = false)) { content() }
-                        Box(Modifier.align(Alignment.End).padding(bottom = 8.dp, end = 6.dp)) {
+                        Box(Modifier.align(Alignment.End).padding(bottom = Spacing.sm, end = 6.dp)) {
                             CompositionLocalProvider(
                                 LocalContentColor provides MaterialTheme.colorScheme.primary,
                                 LocalTextStyle provides MaterialTheme.typography.labelLarge

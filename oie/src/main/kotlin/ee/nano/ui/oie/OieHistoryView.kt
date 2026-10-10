@@ -44,10 +44,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.labelExtraSmall
+import ee.nano.ui.theme.Spacing
 
 @Composable
 fun OieHistoryView(
@@ -89,7 +90,7 @@ fun OieHistoryView(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = Spacing.xs)
                 )
             }
 
@@ -126,7 +127,7 @@ fun OieHistoryView(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(8.dp)) }
+            item { Spacer(modifier = Modifier.height(Spacing.sm)) }
         }
     }
 }
@@ -158,7 +159,7 @@ private fun DayCard(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,7 +198,7 @@ private fun DayCard(
                 TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.sm))
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -227,17 +228,16 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(severity.color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         OhuseireOieLevelBadge(severity = severity, sizeDp = 14)
         Text(
             text       = "Σ $total",
             style      = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color      = severity.color,
-            fontSize   = 11.sp
+            color      = severity.color
         )
     }
 }
@@ -252,20 +252,20 @@ private fun IndicatorChip(measurement: OieMeasurement) {
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Text(
             text     = indicator?.icon ?: "🌿",
-            fontSize = 13.sp
+            fontSize = EmojiSize.SpeciesChip
         )
         Text(
             text  = indicator?.displayName(lang) ?: "${measurement.indicator}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.width(2.dp))
+        Spacer(modifier = Modifier.width(Spacing.xxs))
         Text(
             text       = measurement.value,
             style      = MaterialTheme.typography.labelSmall,
@@ -281,7 +281,7 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
     val overflow = medications.size - visible.size
     Row(
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
     ) {
         visible.forEach { med ->
             val color = medicationCategoryColor(med.category, med.medicationName)
@@ -292,17 +292,15 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
                 Text(
                     text     = med.category.icon,
                     style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = Spacing.xxs)
                 )
             }
         }
         if (overflow > 0) {
             Text(
                 text     = "+$overflow",
-                style    = MaterialTheme.typography.labelSmall,
-                color    = MedicationGrey,
-                fontSize = 10.sp
+                style    = MaterialTheme.typography.labelExtraSmall,
+                color    = MedicationGrey
             )
         }
     }
@@ -319,14 +317,14 @@ internal fun MarkedDayBadge() {
             style    = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color    = SymptomMarkColor,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = Spacing.xxs)
         )
     }
 }
 
 @Composable
 internal fun AllergySymptomsBadge(symptoms: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         symptoms.take(3).forEach { s ->
             val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
             if (icon.isNotEmpty()) {
@@ -336,8 +334,8 @@ internal fun AllergySymptomsBadge(symptoms: List<String>) {
                 ) {
                     Text(
                         text = icon,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        fontSize = EmojiSize.Chip,
+                        modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xxs)
                     )
                 }
             }

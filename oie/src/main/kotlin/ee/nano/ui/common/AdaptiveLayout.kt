@@ -26,9 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import ee.nano.util.AppLanguage
+import ee.nano.ui.theme.Spacing
 
 @Immutable
 class AppWindow(val sizeClass: WindowSizeClass, val size: DpSize)
@@ -91,9 +91,9 @@ fun AdaptiveTopBar(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp, vertical = 2.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
             verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Text(
                 text = title,
@@ -113,7 +113,7 @@ fun AdaptiveTopBar(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Text(
                         text = title,

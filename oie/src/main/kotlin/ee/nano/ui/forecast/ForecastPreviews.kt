@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieIndicator
@@ -16,6 +15,7 @@ import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.OiePreviewTheme
+import ee.nano.ui.theme.Spacing
 
 private fun sampleSpecies(indicator: OieIndicator, value: Double?) = OieForecastSpecies(
     speciesKey    = indicator.name,
@@ -47,7 +47,7 @@ private val sampleForecastDay = OieForecastDay(
 @Composable
 private fun ForecastDayValueCardPreview() {
     OiePreviewTheme {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Spacing.lg)) {
             ForecastDayValueCard(day = sampleForecastDay, isMarked = true, symptoms = listOf("🤧"))
         }
     }

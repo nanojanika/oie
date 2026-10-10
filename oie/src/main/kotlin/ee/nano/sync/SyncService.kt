@@ -307,7 +307,7 @@ class SyncService(
                 .set(linkedChildFields(preview.nickname, preview.avatar)).await()
             db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
                 .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar, "pairingCode" to preview.code)).await()
-            val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size)
+            val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_COLOR_COUNT)
             profileManager.updateLinkedChildren { list -> list.filterNot { it.uid == child.uid } + child }
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
