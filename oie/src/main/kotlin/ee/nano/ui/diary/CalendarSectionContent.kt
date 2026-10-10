@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.util.AppLanguage
@@ -174,7 +175,7 @@ internal fun buildCalendarSectionActions(
                 } else if (state.selectedChildUid != null) {
                     val entry = state.mergedEntries.find { it.id == entryId }
                     val log = MedicationTakenLog(
-                        id = System.currentTimeMillis(),
+                        id = newRecordId(),
                         medicationEntryId = entry?.remoteId ?: entryId,
                         date = state.currentDay,
                         takenByUid = viewModel.currentUid()
@@ -212,7 +213,7 @@ internal fun buildCalendarSectionActions(
                 } else if (state.activeTargetUid != null) {
                     val entry = state.mergedEntries.find { it.id == entryId }
                     val log = MedicationTakenLog(
-                        id = System.currentTimeMillis(),
+                        id = newRecordId(),
                         medicationEntryId = entry?.remoteId ?: entryId,
                         date = date,
                         takenByUid = viewModel.currentUid()

@@ -1,5 +1,6 @@
 package ee.nano.domain.sync
 
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -150,7 +151,7 @@ class RemoteWriteRouter(
     }
 
     private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
-        id = System.currentTimeMillis(),
+        id = newRecordId(),
         date = dateStr,
         createdAt = System.currentTimeMillis(),
         stationId = currentStationId()

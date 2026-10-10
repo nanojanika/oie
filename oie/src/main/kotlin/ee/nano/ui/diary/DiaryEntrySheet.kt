@@ -9,6 +9,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.enumStateSaver
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -144,7 +145,7 @@ fun DiaryEntrySheet(
             onAddCustomIcon = onAddCustomIcon,
             onPick = { icon, slot, h ->
                 onQuickMarkInserted(QuickMark(
-                    id = System.currentTimeMillis(),
+                    id = newRecordId(),
                     date = initialData.dateStr,
                     timeSlot = slot,
                     hour = h,
