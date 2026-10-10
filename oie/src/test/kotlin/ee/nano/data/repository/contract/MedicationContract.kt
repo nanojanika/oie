@@ -166,6 +166,36 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `a save by match updates the matching course in place and inserts any other`() = runBlocking {
+        val med = insertRecord(record("Zyrtec"))
+        val stored = checkNotNull(repository.getMedicationEntry(insertCourse(course(med, DAY, remoteId = 900))))
+
+        val over = repository.saveMedicationEntryByMatch(course(med, DAY, endDate = OTHER_DAY))
+        assertEquals(stored, over.replaced)
+        assertEquals(stored.id, over.entry.id)
+        assertEquals(900L, over.entry.remoteId)
+        assertEquals(OTHER_DAY, repository.getMedicationEntry(stored.id)?.endDate)
+        assertEquals(900L, repository.getMedicationEntry(stored.id)?.remoteId)
+
+        val other = repository.saveMedicationEntryByMatch(course(med, DAY, targetUid = "child"))
+        assertNull(other.replaced)
+        assertNotEquals(0L, other.entry.id)
+        assertNotEquals(stored.id, other.entry.id)
+        assertEquals("child", repository.getMedicationEntry(other.entry.id)?.targetUid)
+
+        val keyed = repository.saveMedicationEntryByMatch(course(med, OTHER_DAY, id = 77))
+        assertNull(keyed.replaced)
+        assertEquals(77L, keyed.entry.id)
+
+        val taken = repository.saveMedicationEntryByMatch(course(med, "2026-01-01", id = stored.id))
+        assertNull(taken.replaced)
+        assertTrue(taken.entry.id != stored.id && taken.entry.id != 0L)
+        assertEquals(DAY, repository.getMedicationEntry(stored.id)?.startDate)
+        assertEquals(setOf(stored.id, 77L, taken.entry.id), repository.getAllMedicationEntriesOwn().map { it.id }.toSet())
+        assertEquals(listOf(other.entry.id), repository.getAllMedicationEntriesTarget("child").map { it.id })
+    }
+
+    @Test
     fun `the reminder lookups match a course by remote id, or by id or remote id, for the asked person only`() = runBlocking {
         val med = insertRecord(record("Zyrtec"))
         val own = insertCourse(course(med, DAY, remoteId = 900))

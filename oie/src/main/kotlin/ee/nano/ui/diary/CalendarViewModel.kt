@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
@@ -9,6 +10,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.courseProblems
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -544,8 +546,11 @@ class CalendarViewModel(
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String?): Unit = remoteWrites.deleteMedicationTakenLogRemote(logId, targetUid)
 
-    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?): Unit =
-        remoteWrites.uploadMedicationEntry(entry, targetUid, record)
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?) {
+        val problems = entry.courseProblems()
+        if (problems.isEmpty()) remoteWrites.uploadMedicationEntry(entry, targetUid, record)
+        else AppLog.w("CalendarViewModel", "uploadMedicationEntry refused: $problems")
+    }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String?): Unit = remoteWrites.deleteMedicationEntryRemote(entryId, targetUid)
 

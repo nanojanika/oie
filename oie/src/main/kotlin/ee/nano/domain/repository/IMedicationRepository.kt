@@ -1,5 +1,6 @@
 package ee.nano.domain.repository
 
+import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
@@ -24,6 +25,8 @@ interface IMedicationRepository {
     suspend fun getMedicationRecord(id: Long): MedicationRecord?
 
     suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
+
+    suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry
 
     suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?
     suspend fun updateMedicationEntry(entry: MedicationEntry)

@@ -2,6 +2,7 @@ package ee.nano.testsupport
 
 import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -107,6 +108,17 @@ internal class FakeMedicationRepository(
         entryRows[id] = entry.copy(id = id)
         lastEntryId = maxOf(lastEntryId, id)
         return id
+    }
+
+    override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry {
+        val existing = getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+        if (existing != null) {
+            val updated = entry.copy(id = existing.id, remoteId = existing.remoteId)
+            updateMedicationEntry(updated)
+            return SavedMedicationEntry(updated, existing)
+        }
+        val fresh = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
+        return SavedMedicationEntry(insertMedicationEntryWithFreshId(fresh), replaced = null)
     }
 
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry {

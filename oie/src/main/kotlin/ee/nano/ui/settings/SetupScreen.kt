@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
@@ -105,7 +106,7 @@ fun SetupScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 SetupHeader(isEditMode = isEditMode, hasTopBar = hasTopBar)
-                NicknameField(nickname = nickname, onChange = { nickname = it.take(30) })
+                NicknameField(nickname = nickname, onChange = { nickname = Nickname.limit(it) })
                 AvatarPicker(selected = avatar, onSelect = { avatar = it })
                 if (!isEditMode) RoleChooser(selected = role, onSelect = { role = it })
 

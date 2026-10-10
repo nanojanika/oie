@@ -1,5 +1,8 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.CourseSchedule
+import ee.nano.domain.model.medicationCourseProblems
+import ee.nano.domain.model.MedicationCourseProblem
 import ee.nano.domain.enum.ReminderType
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -39,29 +42,11 @@ internal fun validateMedicationCourse(
     reminderType: ReminderType,
     intervalText: String,
     weekdays: Set<Int> = emptySet()
-): Set<MedicationCourseError> {
-    val errors = linkedSetOf<MedicationCourseError>()
-    if (medicationId == 0L) errors += MedicationCourseError.MEDICATION
+): Set<MedicationCourseError> = medicationCourseProblems(
+    medicationId = medicationId,
+    startIso = strictDisplayToIso(startDisplay),
+    endIso = if (!isSingleDay && !endDisplay.isNullOrBlank()) strictDisplayToIso(endDisplay) ?: "" else null,
+    schedule = CourseSchedule(reminderType, intervalText.toIntOrNull(), weekdays).takeIf { scheduleShown },
+).mapTo(linkedSetOf()) { it.toEditorError() }
 
-    val isoStart = strictDisplayToIso(startDisplay)
-    if (isoStart == null) errors += MedicationCourseError.START_DATE
-
-    if (!isSingleDay && !endDisplay.isNullOrBlank()) {
-        val isoEnd = strictDisplayToIso(endDisplay)
-        when {
-            isoEnd == null -> errors += MedicationCourseError.END_DATE
-            isoStart != null && isoEnd < isoStart -> errors += MedicationCourseError.END_BEFORE_START
-        }
-    }
-
-    if (scheduleShown) {
-        val n = intervalText.toIntOrNull()
-        when (reminderType) {
-            ReminderType.DAYS -> if (n == null || n < 1) errors += MedicationCourseError.INTERVAL
-            ReminderType.MONTHLY -> if (n == null || n !in 1..31) errors += MedicationCourseError.MONTH_DAY
-            ReminderType.WEEKDAYS -> if (weekdays.none { it in 1..7 }) errors += MedicationCourseError.WEEKDAY
-            ReminderType.WEEKLY -> Unit
-        }
-    }
-    return errors
-}
+internal fun MedicationCourseProblem.toEditorError(): MedicationCourseError = MedicationCourseError.valueOf(name)

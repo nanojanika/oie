@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.courseProblems
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -86,12 +87,16 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
-        saveMedicationCourse(
+        val problems = saveMedicationCourse(
             requested,
             record,
             targetUid = { session.activeTargetUid },
             personName = { session.activeTargetName ?: profileStore.get().nickname }
         )
+        if (problems.isNotEmpty()) {
+            AppLog.w("CalendarViewModel", "insertMedicationEntry refused: $problems")
+            return
+        }
         session.reload()
         refreshActiveMedicationEntries()
         refreshAllMedicationEntries()
@@ -99,6 +104,11 @@ internal class CalendarMedicationState(
 
     fun updateMedicationEntry(edited: MedicationEntry) {
         val targetUid = session.activeTargetUid
+        val problems = edited.courseProblems()
+        if (problems.isNotEmpty()) {
+            AppLog.w("CalendarViewModel", "updateMedicationEntry refused: $problems")
+            return
+        }
         scope.launch {
             val stored = medications.getMedicationEntry(edited.id)
             val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)

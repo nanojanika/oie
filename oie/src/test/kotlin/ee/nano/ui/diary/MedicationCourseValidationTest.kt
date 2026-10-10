@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.model.MedicationCourseProblem
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -9,6 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MedicationCourseValidationTest {
+
+    @Test
+    fun `every course problem has exactly one editor error`() {
+        assertEquals(
+            MedicationCourseProblem.entries.map { it.name },
+            MedicationCourseError.entries.map { it.name },
+        )
+        MedicationCourseProblem.entries.forEach { assertEquals(it.name, it.toEditorError().name) }
+    }
 
     private fun validate(
         medicationId: Long = 5L,

@@ -61,6 +61,7 @@ fun MedicationPickerSheet(
 
     val errorRequesters = remember { MedicationEditorArea.entries.associateWith { BringIntoViewRequester() } }
     var failedSaves by rememberSaveable { mutableIntStateOf(0) }
+    var saveSent by remember { mutableStateOf(false) }
     var announcedSave by rememberSaveable { mutableIntStateOf(0) }
     var announcedLine by rememberSaveable { mutableStateOf("") }
     val errorLine = medicationErrorLine(state.visibleErrors, lang)
@@ -216,7 +217,8 @@ fun MedicationPickerSheet(
                 isEdit      = initialEntry != null && onDelete != null,
                 errorLine   = errorLine,
                 onDelete    = { state.showConfirmDelete.value = true },
-                onSave      = {
+                onSave      = save@{
+                    if (saveSent) return@save
                     if (state.errors.isNotEmpty()) {
                         state.showErrors.value = true
                         failedSaves++
@@ -239,6 +241,7 @@ fun MedicationPickerSheet(
                             targetUid            = initialEntry?.targetUid,
                             remoteId             = initialEntry?.remoteId
                         )
+                        saveSent = true
                         onSave(entry)
                     }
                 }
