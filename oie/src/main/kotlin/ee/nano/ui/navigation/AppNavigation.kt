@@ -91,7 +91,7 @@ internal fun AppBottomBar(
                 onClick  = { onSelect(section) },
                 icon     = {
                     Icon(
-                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
+                        imageVector        = section.icon(selected),
                         contentDescription = if (iconOnly) section.label(lang) else null
                     )
                 },
@@ -126,7 +126,7 @@ internal fun AppNavigationRail(
                         onClick  = { onSelect(section) },
                         icon     = {
                             Icon(
-                                imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
+                                imageVector        = section.icon(selected),
                                 contentDescription = if (iconOnly) section.label(lang) else null
                             )
                         },

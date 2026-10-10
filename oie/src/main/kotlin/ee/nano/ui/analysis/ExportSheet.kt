@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.*
 import ee.nano.domain.usecase.selfExportName
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -219,7 +219,7 @@ fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
             contentDescription = AppStrings.get("analysis.export_save_cd", lang)
         }
     ) {
-        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
         Text(AppStrings.get("analysis.export_save", lang))
     }

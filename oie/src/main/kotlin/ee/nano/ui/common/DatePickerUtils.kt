@@ -1,5 +1,6 @@
 package ee.nano.ui.common
 
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -10,9 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.Button
@@ -303,7 +301,7 @@ fun MonthYearPickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { selectedYear-- }) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_year", lang))
+                        Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_year", lang))
                     }
                     Text(
                         text       = selectedYear.toString(),
@@ -312,7 +310,7 @@ fun MonthYearPickerDialog(
                         textAlign  = TextAlign.Center
                     )
                     IconButton(onClick = { selectedYear++ }) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_year", lang))
+                        Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_year", lang))
                     }
                 }
 
@@ -385,7 +383,7 @@ fun MonthNavigationHeader(
     ) {
         val lang = LocalAppLanguage.current
         IconButton(onClick = onPrev) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
+            Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
         }
         Text(
             text       = monthLabel,
@@ -400,7 +398,7 @@ fun MonthNavigationHeader(
                 ) { showPicker = true }
         )
         IconButton(onClick = onNext) {
-            Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
+            Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
         }
     }
 }

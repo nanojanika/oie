@@ -2,22 +2,4 @@ package ee.nano.quality
 
 internal data class Allowed(val file: String, val ref: String, val rules: Set<String>, val removedBy: String)
 
-private const val MAIN = "oie/src/main/kotlin/ee/nano"
-
-private fun allowed(file: String, ref: String, rules: String, removedBy: String) =
-    Allowed("$MAIN/$file", ref, rules.split(' ').toSet(), removedBy)
-
-internal val layeringAllowlist: List<Allowed> = listOf(
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.Icons", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.filled.Air", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.filled.AutoGraph", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.filled.CalendarMonth", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.filled.LocalFlorist", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.filled.Settings", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.outlined.Air", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.outlined.AutoGraph", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.outlined.CalendarMonth", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.outlined.LocalFlorist", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.outlined.Settings", "L3", "kept"),
-    allowed("domain/enum/NavSection.kt", "androidx.compose.ui.graphics.vector.ImageVector", "L3", "kept"),
-)
+internal val layeringAllowlist: List<Allowed> = emptyList()

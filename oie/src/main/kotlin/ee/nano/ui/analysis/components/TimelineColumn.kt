@@ -5,8 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,7 @@ import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
 import ee.nano.ui.analysis.isOverlap
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -135,7 +134,7 @@ fun TimelineColumn(
 
             if (dayData.takenMedication || dayData.isMedicationCourseActive) {
                 Icon(
-                    imageVector = Icons.Default.Medication,
+                    imageVector = AppIcons.Medication,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
                     tint = if (dayData.takenMedication) 

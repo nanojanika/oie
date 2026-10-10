@@ -22,6 +22,11 @@ class LayeringSourceTest {
     }
 
     @Test
+    fun `the allowlist stays empty`() {
+        assertEquals("the layering allowlist is empty; fix the violation instead", emptyList<Allowed>(), layeringAllowlist)
+    }
+
+    @Test
     fun `the allowlist is well formed`() {
         val duplicates = layeringAllowlist.groupBy { it.file to it.ref }.filterValues { it.size > 1 }.keys
         assertEquals("more than one allowlist entry for the same file and ref", emptySet<Pair<String, String>>(), duplicates)

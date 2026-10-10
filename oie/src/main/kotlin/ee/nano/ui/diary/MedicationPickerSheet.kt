@@ -34,6 +34,7 @@ import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -635,7 +636,7 @@ internal fun ReminderSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val contentColor = MaterialTheme.colorScheme.primary
-            Icon(Icons.Default.Schedule, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Schedule, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.sm))
             Text(
                 "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",

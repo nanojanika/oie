@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,6 +67,7 @@ import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.SharedSelectionActions
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -170,7 +169,7 @@ private fun OieTopBar(
             }
             IconButton(onClick = { onEvent(OieEvent.HeaderExpanded(!headerExpanded)) }) {
                 Icon(
-                    imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector        = if (headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
                                          else AppStrings.get("oie.expand_header", lang)
                 )

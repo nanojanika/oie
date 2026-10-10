@@ -1,12 +1,9 @@
 package ee.nano.ui.theme
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import ee.nano.R
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.analysis.components.TimelineBadgeColors
 import ee.nano.ui.analysis.components.timelineBadgeColors
@@ -22,18 +19,18 @@ class OieSeverityStyleTest {
     private class Expected(
         val color: Long,
         val badgeColor: Long,
-        val badgeIcon: ImageVector?,
+        val badgeIcon: Int?,
         val timeline: (ColorScheme) -> TimelineBadgeColors,
         val a11yKey: String?
     )
 
     private val expected = mapOf(
         OieSeverity.NONE to Expected(
-            0xFF9E9E9E, 0xFF3AB734, Icons.Filled.ThumbUp,
+            0xFF9E9E9E, 0xFF3AB734, R.drawable.ic_thumb_up,
             { TimelineBadgeColors(it.surfaceContainerLow, it.onSurface, border = null) }, null
         ),
         OieSeverity.LOW to Expected(
-            0xFF43A047, 0xFF3AB734, Icons.Filled.ThumbUp,
+            0xFF43A047, 0xFF3AB734, R.drawable.ic_thumb_up,
             { TimelineBadgeColors(it.primaryContainer, it.onPrimaryContainer, border = Color(0xFF43A047)) },
             "calendar.legend.oie_low"
         ),
@@ -43,7 +40,7 @@ class OieSeverityStyleTest {
             "calendar.legend.oie_mod"
         ),
         OieSeverity.HIGH to Expected(
-            0xFFE65100, 0xFFF13838, Icons.Filled.ThumbDown,
+            0xFFE65100, 0xFFF13838, R.drawable.ic_thumb_down,
             { TimelineBadgeColors(it.errorContainer, it.onErrorContainer, border = null) },
             "calendar.legend.oie_high"
         )

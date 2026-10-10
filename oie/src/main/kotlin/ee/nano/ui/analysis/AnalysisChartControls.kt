@@ -1,15 +1,12 @@
 package ee.nano.ui.analysis
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
@@ -41,7 +38,7 @@ fun ActionBar(
                     enabled = zoomLevel > 1f
                 ) {
                     Icon(
-                        Icons.Filled.ZoomOut,
+                        AppIcons.ZoomOut,
                         contentDescription = AppStrings.get("analysis.zoom_out", lang),
                         tint = if (zoomLevel > 1f) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
@@ -60,7 +57,7 @@ fun ActionBar(
                     enabled = zoomLevel < 4f
                 ) {
                     Icon(
-                        Icons.Filled.ZoomIn,
+                        AppIcons.ZoomIn,
                         contentDescription = AppStrings.get("analysis.zoom_in", lang),
                         tint = if (zoomLevel < 4f) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
@@ -76,7 +73,7 @@ fun ActionBar(
             if (compactHeight) {
                 IconButton(onClick = onExport) {
                     Icon(
-                        imageVector = Icons.Filled.Download,
+                        imageVector = AppIcons.Download,
                         contentDescription = AppStrings.get("analysis.csv_export", lang),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary
@@ -91,7 +88,7 @@ fun ActionBar(
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("CSV", style = MaterialTheme.typography.labelMedium)
                 }

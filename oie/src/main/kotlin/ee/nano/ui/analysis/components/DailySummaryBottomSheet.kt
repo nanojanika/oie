@@ -5,8 +5,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,6 +26,7 @@ import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
 import ee.nano.ui.analysis.isOverlap
 import ee.nano.ui.common.LanguageSwitcher
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -195,7 +194,7 @@ private fun DailySummaryContent(
                     Text(text = medication.icon, fontSize = EmojiSize.Row)
                 } else {
                     Icon(
-                        imageVector = Icons.Default.Medication,
+                        imageVector = AppIcons.Medication,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.secondary
