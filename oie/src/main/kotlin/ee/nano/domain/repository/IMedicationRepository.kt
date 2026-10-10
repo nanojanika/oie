@@ -8,8 +8,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import kotlinx.coroutines.flow.Flow
 
-interface IMedicationRepository {
-
+interface IMedicationCatalog {
     suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord
 
     suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long
@@ -23,7 +22,9 @@ interface IMedicationRepository {
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
     suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
     suspend fun getMedicationRecord(id: Long): MedicationRecord?
+}
 
+interface IMedicationCourses {
     suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
 
     suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry
@@ -51,7 +52,9 @@ interface IMedicationRepository {
     suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
     suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
     suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
+}
 
+interface IMedicationTakenLogs {
     suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
     suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
     suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog?
@@ -61,3 +64,5 @@ interface IMedicationRepository {
 
     suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 }
+
+interface IMedicationRepository : IMedicationCatalog, IMedicationCourses, IMedicationTakenLogs

@@ -6,9 +6,9 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
 import ee.nano.data.remote.getSafeTimestamp
@@ -32,7 +32,7 @@ import ee.nano.util.AppLog
 
 class RelationSyncManager(
     private val scope: CoroutineScope,
-    private val profileStore: UserProfileStore,
+    private val profileStore: ISyncProfileStore,
     private val newPairingCode: () -> String = ::securePairingCode
 ) {
     private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())

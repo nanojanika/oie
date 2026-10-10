@@ -9,7 +9,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IMedicationCatalog
+import ee.nano.domain.repository.IMedicationCourses
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IMedicationTakenLogs
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.DependentsData
@@ -181,6 +186,16 @@ class KoinGraphTest {
 
         assertSame(store, koin.get<IUserProfileRepository>())
         assertSame(store, koin.get<IPersonCacheRepository>())
+        assertSame(store, koin.get<ISyncProfileStore>())
+    }
+
+    @Test
+    fun `every medication role is the one medication repository single`() {
+        val repository = koin.get<IMedicationRepository>()
+
+        assertSame(repository, koin.get<IMedicationCatalog>())
+        assertSame(repository, koin.get<IMedicationCourses>())
+        assertSame(repository, koin.get<IMedicationTakenLogs>())
     }
 
     @Test

@@ -144,9 +144,11 @@ val repositoryModule = module {
 }
 
 val profileModule = module {
-    singleOf(::UserProfileStore) { binds(listOf(IUserProfileRepository::class, IPersonCacheRepository::class)) }
+    singleOf(::UserProfileStore) { binds(listOf(IUserProfileRepository::class, IPersonCacheRepository::class, ISyncProfileStore::class)) }
 }
 
 val medicationModule = module {
-    single<IMedicationRepository> { MedicationRepositoryImpl(dao = get()) }
+    single<IMedicationRepository> { MedicationRepositoryImpl(dao = get()) } binds arrayOf(
+        IMedicationCatalog::class, IMedicationCourses::class, IMedicationTakenLogs::class,
+    )
 }

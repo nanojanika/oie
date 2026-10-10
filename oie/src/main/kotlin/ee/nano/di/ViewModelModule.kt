@@ -25,7 +25,6 @@ import ee.nano.ui.settings.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.androidx.viewmodel.dsl.viewModelOf
 import org.koin.core.module.dsl.factoryOf
-import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 val viewModelModule = module {
@@ -64,9 +63,9 @@ val viewModelModule = module {
 
     viewModelOf(::CorrelationViewModel)
 
-    singleOf(::GetEffectivenessTimelineUseCase)
+    factoryOf(::GetEffectivenessTimelineUseCase)
 
-    single { GetMergedOieDataUseCase(oieRepo = get(), forecastRepo = get(), clock = get()) }
+    factory { GetMergedOieDataUseCase(oieRepo = get(), forecastRepo = get(), clock = get()) }
 
     factoryOf(::ExportCsvUseCase)
 
