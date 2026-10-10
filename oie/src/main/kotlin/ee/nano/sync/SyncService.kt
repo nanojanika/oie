@@ -304,7 +304,7 @@ class SyncService(
         if (preview.isAlreadyLinked && !allowExistingUpdate) { authManager.setLastError("sync.error.already_linked"); return null }
         return try {
             db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid)
-                .set(mapOf("nickname" to preview.nickname, "avatar" to preview.avatar)).await()
+                .set(linkedChildFields(preview.nickname, preview.avatar)).await()
             db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
                 .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar, "pairingCode" to preview.code)).await()
             val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size)
@@ -587,7 +587,7 @@ class SyncService(
                 return@listenToRoleChangeRequest
             }
             if (doc == null) return@listenToRoleChangeRequest
-            val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
+            val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
             relationManager.updateRoleChangeRequests { upsertRoleChangeRequest(it, childUid, req) }
         }
     }
@@ -596,7 +596,7 @@ class SyncService(
         listenerManager.listenToAccountDeletionRequest(dbOrThrow(), childUid) { doc, err ->
             if (err != null) { AppLog.w(TAG, "accountDeletionRequests listener failed", err) { childUid }; return@listenToAccountDeletionRequest }
             if (doc == null) return@listenToAccountDeletionRequest
-            val req = if (doc.exists()) AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
+            val req = if (doc.exists()) AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
             val before = relationManager.updateAccountDeletionRequests { upsertAccountDeletionRequest(it, childUid, req) }
             if (req != null && before.none { it.uid == childUid }) systemNotifier.showSystemNotification("delete_request", req.nickname, childUid)
         }
@@ -705,3 +705,6 @@ internal fun expiredNotificationMessageIds(messages: List<SystemMessage>, nowMil
 private fun sendTime(): Long = System.currentTimeMillis()
 
 private const val UPLOADED_BUFFER = 64
+
+internal fun linkedChildFields(nickname: String, avatar: String): Map<String, String> =
+    if (nickname.isBlank()) mapOf("avatar" to avatar) else mapOf("nickname" to nickname, "avatar" to avatar)
