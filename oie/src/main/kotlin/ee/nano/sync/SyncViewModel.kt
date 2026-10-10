@@ -32,8 +32,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
@@ -69,9 +67,6 @@ class SyncViewModel(
 
     val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext
 
-    fun getPersonName(uid: String?): String? = personCache.getPersonName(uid)
-
-    val isFirebaseAvailable:  StateFlow<Boolean>                        = syncAuth.isAvailable
     val currentUid:           StateFlow<String?>                        = syncAuth.currentUid
     val linkedChildren:       StateFlow<List<LinkedChild>>              = linkedChildrenData.linkedChildren
     val linkedChildrenLoaded: StateFlow<Boolean>                        = linkedChildrenData.linkedChildrenLoaded
@@ -86,14 +81,11 @@ class SyncViewModel(
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = dependentsData.dependentSymptomMarks
     val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = dependentsData.dependentQuickMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = dependentsData.dependentDiaryDetails
-    val lastError:            StateFlow<String?>                        = syncAuth.lastError
     val writeRejected:        StateFlow<Boolean>                        = diaryWrites.writeRejected
 
     val hasLinkedParents: StateFlow<Boolean> = linkedParentsData.hasLinkedParents
 
     val linkedParentsLoaded: StateFlow<Boolean> get() = linkedParentsData.linkedParentsLoaded
-
-    val linkedParentsList: StateFlow<List<LinkedParent>> = linkedParentsData.linkedParentsList
 
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = ownRemoteData.remoteOwnSymptomMarks
 
@@ -144,10 +136,6 @@ class SyncViewModel(
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = linkedChildrenData.childrenMedicationRecords
 
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = linkedChildrenData.childrenMedicationTakenLogs
-
-    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = relationsState.roleChangeRequests
-
-    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = relationsState.accountDeletionRequests
 
     val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
 
@@ -251,82 +239,18 @@ class SyncViewModel(
 
     fun selectExclusivePerson(uid: String?): Unit = selection.selectExclusivePerson(uid)
 
-    fun createDependent(nickname: String, avatar: String) {
-        val parentUid = syncAuth.currentUid.value ?: return
-        accountCommands.createDependent(parentUid, nickname, avatar)
-    }
-
-    fun updateDependent(id: String, nickname: String, avatar: String) {
-        val parentUid = syncAuth.currentUid.value ?: return
-        accountCommands.updateDependent(parentUid, id, nickname, avatar)
-    }
-
-    private val _deletingDependentIds = MutableStateFlow<Set<String>>(emptySet())
-    val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds.asStateFlow()
-
-    fun deleteDependent(id: String) {
-        val parentUid = syncAuth.currentUid.value ?: return
-        if (id in _deletingDependentIds.getAndUpdate { it + id }) return
-        viewModelScope.launch {
-            try {
-                if (!accountCommands.deleteDependent(parentUid, id)) return@launch
-                selection.deselectDependent(id)
-                selection.leaveIfActive(PersonTarget.ManagedDependent(id))
-            } finally {
-                _deletingDependentIds.update { it - id }
-            }
-        }
-    }
-
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = writes.toggleDependentSymptomMark(dependentId, dateStr)
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Unit = writes.uploadDependentSymptomMark(dependentId, mark)
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long): Unit = writes.deleteDependentSymptomMark(dependentId, markId)
 
-    enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
-
-    private val pairing = PairingController(viewModelScope, relationCommands) { uid ->
-        selection.leaveIfActive(PersonTarget.LinkedChild(uid))
-    }
-
-    val pairingStatus: StateFlow<PairingStatus> = pairing.pairingStatus
-
-    val pairingCode: StateFlow<String?> = pairing.pairingCode
-
-    fun generatePairingCode(): Unit = pairing.generatePairingCode()
-
-    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? = pairing.previewChildLinkByCode(code)
-
-    suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
-        pairing.linkChildByCodeAndWait(code, allowExistingUpdate)
-
-    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false): Unit = pairing.linkChildByCode(code, allowExistingUpdate)
-
-    fun unlinkChild(uid: String): Unit = pairing.unlinkChild(uid)
-
     fun requestRoleChange() {
         relationCommands.requestRoleChange()
     }
 
-    fun approveRoleChange(childUid: String) {
-        relationCommands.approveRoleChange(childUid)
-    }
-
-    fun denyRoleChange(childUid: String) {
-        relationCommands.denyRoleChange(childUid)
-    }
-
     fun requestAccountDeletion() {
         relationCommands.requestAccountDeletion()
-    }
-
-    fun approveAccountDeletion(childUid: String) {
-        relationCommands.approveAccountDeletion(childUid)
-    }
-
-    fun denyAccountDeletion(childUid: String) {
-        relationCommands.denyAccountDeletion(childUid)
     }
 
     fun deleteMessage(messageId: String) {
@@ -362,7 +286,6 @@ class SyncViewModel(
 
     suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
 
-    fun clearLastError(): Unit = syncAuth.clearLastError()
     fun dismissWriteRejected(): Unit = diaryWrites.dismissWriteRejected()
 
     fun saveProfile(profile: UserProfile) {
@@ -370,19 +293,6 @@ class SyncViewModel(
         val role = if (profileStore.isSetupComplete()) stored.role else profile.role
         profileStore.save(profile.copy(role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
         accountCommands.uploadCurrentProfile()
-    }
-
-    fun selectedChildEntries(): List<DiaryEntry> =
-        selectedChildUids.value.flatMap { uid ->
-            childrenDiaryEntries.value[uid] ?: emptyList()
-        }
-
-    fun hasChildData(childUid: String): Boolean {
-        val hasDiary = childrenDiaryEntries.value[childUid]?.isNotEmpty() == true
-        val hasMarks = childrenSymptomMarks.value[childUid]?.isNotEmpty() == true
-        val hasQuick = childrenQuickMarks.value[childUid]?.isNotEmpty() == true
-        val hasMeds  = childrenMedicationEntries.value[childUid]?.isNotEmpty() == true
-        return hasDiary || hasMarks || hasQuick || hasMeds
     }
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean =
@@ -433,10 +343,6 @@ class SyncViewModel(
         }
 
         viewModelScope.launch {
-            linkedParentsList.collect { parents -> pairing.onLinkedParents(parents) }
-        }
-
-        viewModelScope.launch {
             linkedChildren.collect { children ->
                 children.forEach { 
                     personCache.savePersonName(it.uid, it.nickname)
@@ -459,7 +365,7 @@ class SyncViewModel(
         restoredPeriod?.takeIf { !it.matches(contextRepo.selectedContext.value) }?.let(::restorePeriod)
         restoredPerson?.takeIf { it != contextRepo.selectedContext.value.activePerson }?.let { restored ->
             selection.setActivePerson(restored)
-            viewModelScope.launch { if (!stillExists(restored)) selection.leaveIfActive(restored) }
+            viewModelScope.launch { if (!stillExists(restored)) contextRepo.leaveIfActive(restored) }
         }
     }
 

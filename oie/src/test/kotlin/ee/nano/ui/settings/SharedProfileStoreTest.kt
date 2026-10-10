@@ -14,16 +14,14 @@ import ee.nano.di.profileModule
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.appViewModel
+import ee.nano.testsupport.settingsViewModel
 import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,7 +74,7 @@ class SharedProfileStoreTest {
         composeRule.waitForIdle()
 
         assertEquals(
-            "The shared store's profileFlow (SyncViewModel.profile) must carry the new default view",
+            "The shared store's profileFlow (Seaded's profile) must carry the new default view",
             UserProfile.DEFAULT_TAB_ALLERGY,
             store.profileFlow.value.defaultTab
         )
@@ -115,15 +113,15 @@ class SharedProfileStoreTest {
     }
 
     private fun render(store: IUserProfileRepository) {
-        val sync = syncViewModel(store)
+        val settings = settingsViewModel(profiles = store, sync = FakeSyncRoles())
         val app = appViewModel(store)
         composeRule.setContent {
             KoinContext(context = koin) {
                 CompositionLocalProvider(LocalAppLanguage provides lang) {
                     MaterialTheme {
                         val themeMode by app.themeMode.collectAsStateWithLifecycle()
-                        SettingsSectionContent(
-                            syncViewModel       = sync,
+                        SettingsRoute(
+                            viewModel           = settings,
                             themeMode           = themeMode,
                             onThemeModeChanged  = app::setThemeMode,
                             onEditProfile       = {},
@@ -133,20 +131,5 @@ class SharedProfileStoreTest {
                 }
             }
         }
-    }
-
-    private fun syncViewModel(store: IUserProfileRepository): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { vm ->
-        every { vm.profile } returns store.profileFlow
-        every { vm.pairingCode } returns MutableStateFlow(null)
-        every { vm.pairingStatus } returns MutableStateFlow(SyncViewModel.PairingStatus.IDLE)
-        every { vm.linkedChildren } returns MutableStateFlow(emptyList())
-        every { vm.linkedParentsList } returns MutableStateFlow(emptyList())
-        every { vm.roleChangeRequests } returns MutableStateFlow(emptyList())
-        every { vm.accountDeletionRequests } returns MutableStateFlow(emptyList())
-        every { vm.roleChangePending } returns MutableStateFlow(false)
-        every { vm.dependents } returns MutableStateFlow(emptyList())
-        every { vm.deletingDependentIds } returns MutableStateFlow(emptySet())
-        every { vm.isFirebaseAvailable } returns MutableStateFlow(false)
-        every { vm.lastError } returns MutableStateFlow(null)
     }
 }

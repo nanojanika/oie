@@ -4,7 +4,6 @@ import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.sync.RelationCommands
-import ee.nano.sync.SyncViewModel.PairingStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
 
 internal class PairingController(
     private val scope: CoroutineScope,
@@ -27,20 +28,31 @@ internal class PairingController(
     private val _pairingCode = MutableStateFlow<String?>(null)
     val pairingCode: StateFlow<String?> = _pairingCode.asStateFlow()
 
+    private var knownParentUids: Set<String> = emptySet()
+    private var parentsAtCode: Set<String> = emptySet()
+
     fun generatePairingCode() {
         scope.launch {
             val code = relationCommands.generatePairingCode()
             _pairingCode.value = code
             if (code != null) {
+                parentsAtCode = knownParentUids
                 _pairingStatus.value = PairingStatus.GENERATED
                 relationCommands.listenToPairingCodeDeletion(code) {
-                    if (_pairingStatus.value == PairingStatus.GENERATED) {
+                    if (_pairingCode.value == code && _pairingStatus.value == PairingStatus.GENERATED) {
                         _pairingStatus.value = PairingStatus.FAILED
                     }
                 }
                 startPairingTimeout()
             }
         }
+    }
+
+    fun reset() {
+        pairingTimeoutJob?.cancel()
+        _pairingCode.value = null
+        _pairingStatus.value = PairingStatus.IDLE
+        parentsAtCode = emptySet()
     }
 
     private fun startPairingTimeout() {
@@ -54,7 +66,8 @@ internal class PairingController(
     }
 
     fun onLinkedParents(parents: List<LinkedParent>) {
-        if (_pairingStatus.value == PairingStatus.GENERATED && parents.isNotEmpty()) {
+        knownParentUids = parents.mapTo(mutableSetOf()) { it.uid }
+        if (_pairingStatus.value == PairingStatus.GENERATED && parents.any { it.uid !in parentsAtCode }) {
             _pairingStatus.value = PairingStatus.SUCCESS
             pairingTimeoutJob?.cancel()
         }

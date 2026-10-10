@@ -2,7 +2,6 @@ package ee.nano.sync
 
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.sync.RelationCommands
-import ee.nano.sync.SyncViewModel.PairingStatus
 import ee.nano.testsupport.FakeSyncRoles
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -58,6 +57,39 @@ class PairingControllerTest {
         assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
         runCurrent()
         assertEquals("the expiry is cancelled, not merely ignored", 0, pendingJobs())
+    }
+
+    @Test
+    fun `a parent list re-sent with no new parent is no success`() = runTest {
+        val pairing = controller()
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
+        pairing.generatePairingCode()
+        runCurrent()
+
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Emme", "🦊")))
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Emme", "🦊"), LinkedParent("q", "Isa", "🐻")))
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `a reset forgets the code, and the old code's deletion changes nothing`() = runTest {
+        val pairing = controller()
+        pairing.generatePairingCode()
+        runCurrent()
+        val oldCodeDeleted = onCodeDeleted!!
+
+        pairing.reset()
+        assertNull(pairing.pairingCode.value)
+        assertEquals(PairingStatus.IDLE, pairing.pairingStatus.value)
+        runCurrent()
+        assertEquals("the expiry is cancelled", 0, pendingJobs())
+
+        roles.pairingCode = "NEW456"
+        pairing.generatePairingCode()
+        runCurrent()
+        oldCodeDeleted()
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
     }
 
     @Test

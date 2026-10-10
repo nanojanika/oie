@@ -189,13 +189,14 @@ class SettingsSectionContentSourceTest {
     @Test
     fun `managed dependents can be edited from settings`() {
         val settingsSource = settingsSource()
-        val syncVmSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val settingsVmSource = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsViewModel.kt").readText()
         val syncServiceSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
 
         assertTrue(settingsSource.contains("settings.edit_managed_title"))
         assertTrue(settingsSource.contains("onEdit    = { state.editingDependentId = dep.id }"))
-        assertTrue(settingsSource.contains("syncViewModel.updateDependent("))
-        assertTrue(syncVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
+        assertTrue(settingsSource.contains("onEvent(SettingsEvent.UpdateDependent("))
+        assertTrue(settingsVmSource.contains("is SettingsEvent.UpdateDependent -> updateDependent("))
+        assertTrue(settingsVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
         assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)"))
     }
 
