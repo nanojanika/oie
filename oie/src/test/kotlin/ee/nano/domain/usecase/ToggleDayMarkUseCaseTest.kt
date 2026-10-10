@@ -4,6 +4,7 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
@@ -14,6 +15,7 @@ import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -47,6 +49,7 @@ class ToggleDayMarkUseCaseTest {
             }
         }
     private val targets: List<Any?> get() = sync.calls.map { it.args.firstOrNull() }
+    private val clock = TestClock("2026-06-15T08:00:00Z")
 
     private fun change(
         change: Change,
@@ -55,7 +58,7 @@ class ToggleDayMarkUseCaseTest {
         targetUid: String? = null,
         diaryEntries: IDiaryEntryRepository = entries,
         marks: IDayMarkRepository = dayMarks,
-    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router, DayWriteLocks())(change, DAY, note, targetUid, { monitored }, stationId) }
+    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router, DayWriteLocks(), clock)(change, DAY, note, targetUid, { monitored }, stationId) }
 
     @Test
     fun `a toggle waits for another writer holding the same day's lock`() = runTest {
@@ -64,7 +67,7 @@ class ToggleDayMarkUseCaseTest {
         launch { locks.withDayLock(DAY, null) { release.await() } }
         runCurrent()
 
-        val toggle = launch { ToggleDayMarkUseCase(entries, dayMarks, router, locks)(Change.Toggle, DAY, "", null, { emptySet() }, stationId) }
+        val toggle = launch { ToggleDayMarkUseCase(entries, dayMarks, router, locks, clock)(Change.Toggle, DAY, "", null, { emptySet() }, stationId) }
         runCurrent()
         assertTrue("held back", toggle.isActive && dayMarks.getSymptomMarkForDate(DAY, null) == null)
 
@@ -109,7 +112,7 @@ class ToggleDayMarkUseCaseTest {
         assertEquals(Stored.DIARY_ENTRY, change(Change.Toggle, setOf(8L)))
 
         val entry = entries.entries.single()
-        assertEquals(DiaryEntry(id = entry.id, date = DAY, overallSeverity = 7, stationId = STATION, createdAt = entry.createdAt), entry)
+        assertEquals(DiaryEntry(id = entry.id, date = DAY, overallSeverity = 7, stationId = STATION, createdAt = clock.nowMillis()), entry)
         runBlocking { assertEquals(listOf(DiarySymptom(entry.id, 8L, null)), entries.getDiarySymptomsForEntry(entry.id)) }
         assertTrue(dayMarks.symptomMarks.isEmpty())
 
@@ -199,12 +202,12 @@ class ToggleDayMarkUseCaseTest {
         }
         val reads = mutableListOf<String>()
         val lookups = object : IDiaryEntryRepository by entries {
-            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
-                entries.getEntriesForDate(date, targetUid).also { reads += "entry lookup" }
+            override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+                entries.getEntryWithRowsForDate(date, targetUid).also { reads += "entry lookup" }
         }
 
         val stored = runBlocking {
-            ToggleDayMarkUseCase(lookups, dayMarks, router, DayWriteLocks())(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, stationId)
+            ToggleDayMarkUseCase(lookups, dayMarks, router, DayWriteLocks(), clock)(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, stationId)
         }
 
         assertEquals(Stored.DIARY_ENTRY, stored)
@@ -234,8 +237,8 @@ class ToggleDayMarkUseCaseTest {
     fun `when the one-entry guard aborts the insert, the entry written meanwhile takes the symptom`() {
         var lookups = 0
         val racing = object : IDiaryEntryRepository by entries {
-            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
-                if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
+            override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+                if (lookups++ == 0) null else entries.getEntryWithRowsForDate(date, targetUid)
 
             override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
                 entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "other"))
@@ -253,8 +256,8 @@ class ToggleDayMarkUseCaseTest {
     fun `when the one-entry guard aborts a mark's insert, the entry written meanwhile takes the symptom and the note`() {
         var lookups = 0
         val racing = object : IDiaryEntryRepository by entries {
-            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
-                if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
+            override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+                if (lookups++ == 0) null else entries.getEntryWithRowsForDate(date, targetUid)
 
             override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
                 entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "other"))

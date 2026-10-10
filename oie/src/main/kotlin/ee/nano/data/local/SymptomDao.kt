@@ -10,11 +10,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface SymptomDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSymptom(symptom: SymptomRecord): Long
+    @Transaction
+    suspend fun insertSymptom(symptom: SymptomRecord): Long =
+        if (symptom.id != 0L && updateSymptom(symptom) > 0) symptom.id else insertNewSymptom(symptom)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewSymptom(symptom: SymptomRecord): Long
 
     @Update
-    suspend fun updateSymptom(record: SymptomRecord)
+    suspend fun updateSymptom(record: SymptomRecord): Int
 
     @Delete
     suspend fun deleteSymptom(record: SymptomRecord)

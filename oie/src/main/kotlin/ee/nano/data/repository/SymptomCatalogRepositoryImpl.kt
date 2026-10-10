@@ -10,7 +10,9 @@ class SymptomCatalogRepositoryImpl(private val dao: SymptomDao) : ISymptomCatalo
     override fun getAllSymptoms(): Flow<List<SymptomRecord>> = dao.getAllSymptoms()
     override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = dao.getAllSymptomsOnce()
     override suspend fun insertSymptom(symptom: SymptomRecord): Long = dao.insertSymptom(symptom)
-    override suspend fun updateSymptom(record: SymptomRecord) = dao.updateSymptom(record)
+    override suspend fun updateSymptom(record: SymptomRecord) {
+        dao.updateSymptom(record)
+    }
     override suspend fun deleteSymptomWithJunctions(record: SymptomRecord) = dao.deleteSymptomWithJunctions(record)
     override fun getAllCustomIcons(): Flow<List<CustomIcon>> = dao.getAllCustomIcons()
     override suspend fun insertCustomIcon(icon: CustomIcon): Long = dao.insertCustomIcon(icon)

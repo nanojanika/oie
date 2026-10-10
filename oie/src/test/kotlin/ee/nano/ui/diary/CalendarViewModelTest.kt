@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
 import ee.nano.testsupport.medicationEntriesDeleted
@@ -82,6 +83,7 @@ class CalendarViewModelTest {
     private val medications = mockk<IMedicationRepository>()
 
     private val diaryEntries = mockk<IDiaryEntryRepository>()
+    private val writeClock = TestClock("2026-06-15T08:00:00Z")
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
@@ -360,6 +362,8 @@ class CalendarViewModelTest {
     fun `a day change first seen by a taken toggle still redraws the grid with the new today`() {
         var day = "2026-08-14"
         coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null
+        coEvery { medications.getMedicationEntry(42L) } returns null
+        coEvery { medications.deleteMedicationTakenLogsForEntryInRange(any(), any(), any(), any()) } returns emptyList()
         val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
         testDispatcher.scheduler.runCurrent()
@@ -1000,6 +1004,8 @@ class CalendarViewModelTest {
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(existing.id) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(existing.id) } returns emptyList()
         coEvery { diaryEntries.replaceEntryRows(capture(updated), emptyList(), emptyList()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
@@ -1511,8 +1517,27 @@ class CalendarViewModelTest {
         val fact = sync.takenLogsUploaded.single()
         assertEquals(medicationTakenFactId(900L, TEST_DATE) to 900L, fact.id to fact.medicationEntryId)
         assertEquals("me", fact.takenByUid)
+        assertEquals("taken at the use case's clock", writeClock.nowMillis(), fact.takenAt)
         assertEquals(listOf(77L), sync.takenLogsDeleted)
         assertEquals(listOf("dep-1", "dep-1"), sync.calls.map { it.args[0] })
+    }
+
+    @Test
+    fun `marking a person's remote-only course taken uploads a minted log for that person at the clock's time`() {
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        sync.dependents.value = listOf(DependentPerson("dep-1", "Isa", "👴", 0))
+        val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.markPersonEntryTaken(900L, "dep-1", TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        val log = sync.takenLogsUploaded.single()
+        assertEquals(Triple(900L, TEST_DATE, "me"), Triple(log.medicationEntryId, log.date, log.takenByUid))
+        assertEquals(writeClock.nowMillis(), log.takenAt)
+        assertEquals(listOf("dep-1"), sync.calls.map { it.args[0] })
     }
 
     @Test
@@ -1661,7 +1686,10 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(
+            sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, writeClock = writeClock
+        )
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

@@ -8,8 +8,10 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.domain.model.medicationStatusOn
 import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.weekdaySet
 import ee.nano.util.DateUtils
 
 @Composable
@@ -64,22 +66,11 @@ fun rememberMedicationPickerState(
     ) { mutableStateOf(initialEntry?.reminderType ?: ReminderType.DAYS) }
     val reminderWeekdays = rememberSaveable(
         saver = Saver(
-            save    = { state: MutableState<Set<Int>> -> state.value.sorted().joinToString(",") },
-            restore = { s: String ->
-                mutableStateOf(
-                    if (s.isEmpty()) emptySet()
-                    else s.split(",").mapNotNull { it.toIntOrNull() }.toSet()
-                )
-            }
+            save    = { state: MutableState<Set<Int>> -> ReminderWeekdays.format(state.value) },
+            restore = { s: String -> mutableStateOf(ReminderWeekdays.parse(s)) }
         )
     ) {
-        mutableStateOf(
-            initialEntry?.reminderWeekdays
-                ?.split(",")
-                ?.mapNotNull { it.trim().toIntOrNull() }
-                ?.toSet()
-                ?: emptySet()
-        )
+        mutableStateOf(initialEntry?.weekdaySet ?: emptySet())
     }
 
     return remember(

@@ -388,7 +388,8 @@ class CalendarViewModel(
         val remoteMedicationRecords = rows?.medicationRecords.orEmpty()
         dayJob = viewModelScope.launch {
             val remoteDetail = remoteDiaryDetails.firstOrNull { it.entry.date == dateStr }
-            val localEntry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
+            val localDay = diaryEntries.getEntryWithRowsForDate(dateStr, targetUid)
+            val localEntry = localDay?.entry
             val existingEntry = localEntry ?: remoteDetail?.entry
 
             val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
@@ -398,16 +399,16 @@ class CalendarViewModel(
                     catalogue.symptomsOf(remoteDetail)
                         .groupBy({ it.symptomId }, { it.severity })
                         .mapValues { (_, feelings) -> feelings.reduce(DayRecordMerge::severity) }
-                localEntry != null ->
-                    diaryEntries.getDiarySymptomsForEntry(localEntry.id).associate { it.symptomId to it.severity }
+                localDay != null ->
+                    localDay.symptoms.associate { it.symptomId to it.severity }
                 else -> emptyMap()
             }
 
             val allergens = when {
                 remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id) ->
                     remoteDetail.allergens
-                localEntry != null ->
-                    diaryEntries.getAllergensForEntryOnce(localEntry.id)
+                localDay != null ->
+                    localDay.allergens
                 else -> emptyList()
             }
 
@@ -517,6 +518,9 @@ class CalendarViewModel(
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value): Unit =
         medicationState.markRemoteEntryTakenToday(remoteEntryId, takenByUid, date)
+
+    fun markPersonEntryTaken(canonicalEntryId: Long, targetUid: String, date: String = currentDay.value): Unit =
+        medicationState.markPersonEntryTaken(canonicalEntryId, date, currentUid(), targetUid)
 
     fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value): Unit =
         medicationState.unmarkRemoteEntryTakenToday(remoteEntryId, remoteLogId, date)

@@ -73,10 +73,10 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
     } ?: false
 
     private suspend fun confirmDiaryEntry(sent: SentRecord.Diary): Boolean {
-        val stored = dao.getEntryById(sent.entry.id)?.takeIf { it.content() == sent.entry.content() } ?: return false
-        if (symptomContent(dao.getDiarySymptomsForEntry(stored.id)) != symptomContent(sent.symptoms)) return false
-        if (allergenContent(dao.getAllergensForEntryOnce(stored.id)) != allergenContent(sent.allergens)) return false
-        return markSynced(OutboxRow.Diary(stored))
+        val stored = dao.getEntryWithRows(sent.entry.id)?.takeIf { it.entry.content() == sent.entry.content() } ?: return false
+        if (symptomContent(stored.symptoms) != symptomContent(sent.symptoms)) return false
+        if (allergenContent(stored.allergens) != allergenContent(sent.allergens)) return false
+        return markSynced(OutboxRow.Diary(stored.entry))
     }
 
     private fun DiaryEntry.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)

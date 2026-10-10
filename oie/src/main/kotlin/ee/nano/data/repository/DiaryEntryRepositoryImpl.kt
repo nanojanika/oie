@@ -3,6 +3,7 @@ package ee.nano.data.repository
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SyncState
@@ -25,6 +26,9 @@ class DiaryEntryRepositoryImpl(
     override suspend fun deleteEntry(entry: DiaryEntry) = dao.deleteEntry(entry)
     override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> = dao.getEntriesForDate(date, targetUid)
     override suspend fun getEntryById(id: Long): DiaryEntry? = dao.getEntryById(id)
+    override suspend fun getEntryWithRows(id: Long): DiaryEntryWithRows? = dao.getEntryWithRows(id)
+    override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+        dao.getEntryWithRowsForDate(date, targetUid)
     override suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String> =
         dao.getDatesWithEntries(yearMonth, targetUid)
     override suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry> =

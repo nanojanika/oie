@@ -246,10 +246,11 @@ internal class OutboxFlusher(
                 return { medicationWrites.uploadMedicationTakenLogAwait(uid, fact) }
             }
             is OutboxRow.Diary -> {
-                val symptoms = diaryEntries.getDiarySymptomsForEntry(row.id)
+                val stored = diaryEntries.getEntryWithRows(row.id)
+                val symptoms = stored?.symptoms.orEmpty()
                 val symptomIds = symptoms.mapTo(HashSet()) { it.symptomId }
                 val records = if (symptomIds.isEmpty()) emptyList() else symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
-                val allergens = diaryEntries.getAllergensForEntryOnce(row.id)
+                val allergens = stored?.allergens.orEmpty()
                 return { diaryWrites.uploadDiaryEntryFullAwait(uid, row.entry, symptoms, allergens, records) }
             }
             is OutboxRow.Quick -> return { diaryWrites.uploadQuickMarkAwait(uid, row.mark) }

@@ -12,6 +12,7 @@ import ee.nano.testsupport.FakeMedicationReminderScheduler.Call
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,6 +30,7 @@ class SaveMedicationCourseUseCaseTest {
 
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+    private val clock = TestClock("2026-06-15T08:00:00Z")
     private var uploadsSeen = 0
 
     private fun noteUploads() {
@@ -67,7 +69,7 @@ class SaveMedicationCourseUseCaseTest {
         record: MedicationRecord? = null,
         targetUid: () -> String? = { null },
     ): Set<MedicationCourseProblem> = runBlocking {
-        SaveMedicationCourseUseCase(recording(medications), recordingReminders, router)(
+        SaveMedicationCourseUseCase(recording(medications), recordingReminders, router, clock)(
             requested,
             record,
             targetUid,
@@ -83,6 +85,7 @@ class SaveMedicationCourseUseCaseTest {
 
         val stored = medications.entries.single()
         assertNotEquals(0L, stored.id)
+        assertEquals("a new course is recorded at the clock's time", clock.nowMillis(), stored.createdAt)
         assertEquals(listOf("insert ${stored.id}", "uploaded ${stored.id} to me"), events)
         assertTrue(reminders.calls.isEmpty())
         assertEquals(0, personNameReads)

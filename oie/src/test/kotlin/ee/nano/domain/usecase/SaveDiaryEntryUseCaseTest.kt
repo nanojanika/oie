@@ -6,6 +6,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomRecord
@@ -15,6 +16,7 @@ import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteWriteRouter
 import ee.nano.domain.sync.RemoteCleanupFlush
 import kotlinx.coroutines.Job
@@ -48,8 +50,9 @@ class SaveDiaryEntryUseCaseTest {
         get() = runBlocking { catalog.getAllSymptomsOnce() }.filter { it.id !in setOf(1L, 2L) }
     private var cleanupsQueued = 0
     private val flush = RemoteCleanupFlush { cleanupsQueued++; Job().apply { complete() } }
+    private val clock = TestClock("2026-06-15T08:00:00Z")
 
-    private fun useCase(diaryEntries: IDiaryEntryRepository = entries) = SaveDiaryEntryUseCase(diaryEntries, catalog, router, flush, dayLocks)
+    private fun useCase(diaryEntries: IDiaryEntryRepository = entries) = SaveDiaryEntryUseCase(diaryEntries, catalog, router, flush, dayLocks, clock)
 
     private fun form(
         existingEntry: DiaryEntry? = null,
@@ -75,6 +78,7 @@ class SaveDiaryEntryUseCaseTest {
         assertEquals(TimeSlot.MORNING, stored.timeSlot)
         assertEquals(23, stored.stationId)
         assertNotEquals("a new entry gets a minted id", 0L, stored.id)
+        assertEquals("a new entry is recorded at the clock's time", clock.nowMillis(), stored.createdAt)
         runBlocking {
             assertEquals(listOf(DiarySymptom(stored.id, 1L, 3)), entries.getDiarySymptomsForEntry(stored.id))
             assertEquals(listOf("Kass"), entries.getAllergensForEntryOnce(stored.id).map { it.name })
@@ -129,7 +133,7 @@ class SaveDiaryEntryUseCaseTest {
         val brokenCatalog = object : ee.nano.domain.repository.ISymptomCatalogRepository by catalog {
             override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = throw IllegalStateException("catalogue unreadable")
         }
-        val useCase = SaveDiaryEntryUseCase(entries, catalog, remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog), flush, dayLocks)
+        val useCase = SaveDiaryEntryUseCase(entries, catalog, remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog), flush, dayLocks, clock)
 
         val thrown = runCatching {
             runBlocking { useCase(form(existingEntry = DiaryEntry(id = 77L, date = DAY, notes = "remote"), symptoms = mapOf(1L to 2)), emptyList()) }
@@ -254,8 +258,8 @@ class SaveDiaryEntryUseCaseTest {
         val racing = DiaryEntry(id = 5L, date = DAY, notes = "racing")
         var lookups = 0
         val raceOnce = object : IDiaryEntryRepository by entries {
-            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
-                if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
+            override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+                if (lookups++ == 0) null else entries.getEntryWithRowsForDate(date, targetUid)
 
             override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long {
                 entries.insertEntry(racing)
@@ -302,8 +306,8 @@ class SaveDiaryEntryUseCaseTest {
         val secondAbort = abort("UNIQUE constraint failed: diary_entries.date, diary_entries.target_uid")
         var lookups = 0
         val abortsTwice = object : IDiaryEntryRepository by entries {
-            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
-                if (lookups++ == 0) emptyList() else listOf(racing)
+            override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
+                if (lookups++ == 0) null else DiaryEntryWithRows(racing, emptyList(), emptyList())
 
             override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long = throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
 

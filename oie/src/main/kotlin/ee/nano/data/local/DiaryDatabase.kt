@@ -7,7 +7,17 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ee.nano.BuildConfig
 import ee.nano.domain.model.*
+import ee.nano.util.AppLog
+
+internal object SqlQueryLog : RoomDatabase.QueryCallback {
+    const val TAG = "RoomSql"
+
+    override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+        AppLog.d(TAG) { "$sqlQuery (${bindArgs.size} bound)" }
+    }
+}
 
 @Database(
     entities  = [
@@ -57,6 +67,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             )
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
             .addCallback(PrepopulateCallback())
+            .apply { if (BuildConfig.DEBUG) setQueryCallback(SqlQueryLog, Runnable::run) }
             .build()
 
         val MIGRATION_16_17 = object : Migration(16, 17) {

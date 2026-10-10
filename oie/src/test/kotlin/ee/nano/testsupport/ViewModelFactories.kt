@@ -71,6 +71,7 @@ import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.util.DateUtils
+import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -225,6 +226,7 @@ internal fun calendarViewModel(
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
     savedState: SavedStateHandle = SavedStateHandle(),
     dayLocks: DayWriteLocks = DayWriteLocks(),
+    writeClock: IClock = DefaultClock(),
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -232,17 +234,17 @@ internal fun calendarViewModel(
     medications = medications,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
-    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, remoteWrites, cleanupFlush, dayLocks),
-    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks),
-    saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
-    markTaken = MarkMedicationTakenUseCase(medications, remoteWrites),
+    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, remoteWrites, cleanupFlush, dayLocks, writeClock),
+    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks, writeClock),
+    saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler, remoteWrites, writeClock),
+    markTaken = MarkMedicationTakenUseCase(medications, remoteWrites, writeClock),
     updateMedicationEntry = UpdateMedicationEntryUseCase(medications, reminderScheduler, remoteWrites),
     deleteMedicationCourse = DeleteMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
-    saveMedicationRecord = SaveMedicationRecordUseCase(medications, remoteWrites),
+    saveMedicationRecord = SaveMedicationRecordUseCase(medications, remoteWrites, writeClock),
     deleteMedicationRecord = DeleteMedicationRecordUseCase(medications, reminderScheduler, remoteWrites),
     deleteTakenLogsInRange = DeleteTakenLogsInRangeUseCase(medications, remoteWrites),
     editDayMark = EditDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks),
-    changeQuickMark = ChangeQuickMarkUseCase(dayMarks, remoteWrites),
+    changeQuickMark = ChangeQuickMarkUseCase(dayMarks, remoteWrites, writeClock),
     deleteDiaryEntry = DeleteDiaryEntryUseCase(diaryEntries, remoteWrites),
     editSymptomCatalog = EditSymptomCatalogUseCase(symptomCatalog),
     remoteWrites = remoteWrites,

@@ -4,18 +4,21 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.util.IClock
 
 class ToggleDayMarkUseCase(
     private val diaryEntries: IDiaryEntryRepository,
     private val dayMarks: IDayMarkRepository,
     private val remoteWrites: RemoteWriteRouter,
     private val dayLocks: DayWriteLocks,
+    private val clock: IClock,
 ) {
 
     sealed interface Change {
@@ -77,39 +80,38 @@ class ToggleDayMarkUseCase(
     }
 
     private suspend fun toggleDiarySymptom(dateStr: String, note: String, targetUid: String?, symptomId: Long, writes: Writes) {
-        val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
-        if (entry == null) {
+        val day = diaryEntries.getEntryWithRowsForDate(dateStr, targetUid)
+        if (day == null) {
             createDiaryEntryWithSymptom(dateStr, note, targetUid, symptomId, writes)
             return
         }
 
-        val symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-        if (symptoms.any { it.symptomId == symptomId }) {
-            removeDiarySymptom(entry, symptoms, symptomId, writes)
+        if (day.symptoms.any { it.symptomId == symptomId }) {
+            removeDiarySymptom(day, symptomId, writes)
         } else {
-            markEntry(entry, "", symptomId, writes)
+            markEntry(day, "", symptomId, writes)
         }
     }
 
     private suspend fun markWithDiarySymptom(dateStr: String, note: String, targetUid: String?, symptomId: Long, writes: Writes) {
-        val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
-        if (entry == null) {
+        val day = diaryEntries.getEntryWithRowsForDate(dateStr, targetUid)
+        if (day == null) {
             createDiaryEntryWithSymptom(dateStr, note, targetUid, symptomId, writes)
             return
         }
-        markEntry(entry, note, symptomId, writes)
+        markEntry(day, note, symptomId, writes)
     }
 
-    private suspend fun markEntry(entry: DiaryEntry, note: String, symptomId: Long, writes: Writes) {
+    private suspend fun markEntry(day: DiaryEntryWithRows, note: String, symptomId: Long, writes: Writes) {
+        val entry = day.entry
         val withNote = if (note.isBlank()) entry else entry.copy(notes = DayRecordMerge.notes(listOf(entry.notes, note)))
-        val symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-        if (symptoms.none { it.symptomId == symptomId }) {
+        if (day.symptoms.none { it.symptomId == symptomId }) {
             val symptom = DiarySymptom(entry.id, symptomId, severity = null)
             if (withNote != entry) diaryEntries.updateEntryWithSymptom(withNote, symptom) else diaryEntries.insertDiarySymptom(symptom)
-            writes.onDiaryEntrySaved(withNote, symptoms + symptom, diaryEntries.getAllergensForEntryOnce(entry.id))
+            writes.onDiaryEntrySaved(withNote, day.symptoms + symptom, day.allergens)
         } else if (withNote != entry) {
             diaryEntries.updateEntry(withNote)
-            writes.onDiaryEntrySaved(withNote, symptoms, diaryEntries.getAllergensForEntryOnce(entry.id))
+            writes.onDiaryEntrySaved(withNote, day.symptoms, day.allergens)
         }
     }
 
@@ -120,12 +122,11 @@ class ToggleDayMarkUseCase(
         monitoredSymptomIds: () -> Set<Long>,
         writes: Writes
     ) {
-        val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull { it.id == entryId } ?: return
+        var day = diaryEntries.getEntryWithRowsForDate(dateStr, targetUid)?.takeIf { it.entry.id == entryId } ?: return
         val monitored = monitoredSymptomIds().filter { it > 0 }.toSet()
-        var symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-        for (symptom in symptoms.filter { it.symptomId in monitored }) {
-            if (removeDiarySymptom(entry, symptoms, symptom.symptomId, writes)) return
-            symptoms = symptoms - symptom
+        for (symptom in day.symptoms.filter { it.symptomId in monitored }) {
+            if (removeDiarySymptom(day, symptom.symptomId, writes)) return
+            day = day.copy(symptoms = day.symptoms - symptom)
         }
     }
 
@@ -134,6 +135,7 @@ class ToggleDayMarkUseCase(
             id = newRecordId(),
             date = dateStr,
             notes = note,
+            createdAt = clock.nowMillis(),
             overallSeverity = ONE_TAP_ENTRY_OVERALL_SEVERITY,
             targetUid = targetUid,
             stationId = writes.currentStationId()
@@ -143,18 +145,18 @@ class ToggleDayMarkUseCase(
             diaryEntries.insertEntryWithRows(entry, listOf(symptom), emptyList())
         } catch (e: RuntimeException) {
             if (!DayRecordConstraints.isOneEntryPerDateViolation(e)) throw e
-            markEntry(diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e, note, symptomId, writes)
+            markEntry(diaryEntries.getEntryWithRowsForDate(dateStr, targetUid) ?: throw e, note, symptomId, writes)
             return
         }
         writes.onDiaryEntrySaved(entry.copy(id = entryId), listOf(symptom.copy(diaryEntryId = entryId)), emptyList())
     }
 
-    private suspend fun removeDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long, writes: Writes): Boolean {
-        if (diaryEntries.removeDiarySymptomOrEmptyEntry(entry, symptomId)) {
-            writes.onDiaryEntryDeleted(entry.id)
+    private suspend fun removeDiarySymptom(day: DiaryEntryWithRows, symptomId: Long, writes: Writes): Boolean {
+        if (diaryEntries.removeDiarySymptomOrEmptyEntry(day.entry, symptomId)) {
+            writes.onDiaryEntryDeleted(day.entry.id)
             return true
         }
-        writes.onDiaryEntrySaved(entry, symptoms.filterNot { it.symptomId == symptomId }, diaryEntries.getAllergensForEntryOnce(entry.id))
+        writes.onDiaryEntrySaved(day.entry, day.symptoms.filterNot { it.symptomId == symptomId }, day.allergens)
         return false
     }
 
@@ -182,7 +184,9 @@ class ToggleDayMarkUseCase(
     }
 
     private suspend fun insertLocalSymptomMark(dateStr: String, note: String, targetUid: String?, writes: Writes) {
-        val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid, stationId = writes.currentStationId())
+        val mark = SymptomMark(
+            id = newRecordId(), date = dateStr, notes = note, createdAt = clock.nowMillis(), targetUid = targetUid, stationId = writes.currentStationId()
+        )
         val id = try {
             dayMarks.insertSymptomMark(mark)
         } catch (e: RuntimeException) {

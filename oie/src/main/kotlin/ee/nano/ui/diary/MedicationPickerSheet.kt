@@ -31,6 +31,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -237,7 +238,7 @@ fun MedicationPickerSheet(
                             reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                             reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
                             reminderType         = state.reminderType.value,
-                            reminderWeekdays     = state.reminderWeekdays.value.sorted().joinToString(","),
+                            reminderWeekdays     = ReminderWeekdays.format(state.reminderWeekdays.value),
                             targetUid            = initialEntry?.targetUid,
                             remoteId             = initialEntry?.remoteId
                         )
