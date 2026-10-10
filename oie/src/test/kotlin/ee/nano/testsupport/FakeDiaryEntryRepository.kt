@@ -64,7 +64,7 @@ internal class FakeDiaryEntryRepository(
         entryRows.values.filter { it.targetUid == targetUid && it.date == date }.sortedByDescending { it.createdAt }
 
     override suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String> =
-        entryRows.values.filter { it.targetUid == targetUid && it.date.startsWith(yearMonth) }.map { it.date }.distinct()
+        entryRows.values.filter { it.targetUid == targetUid && it.date.startsWith("$yearMonth-") }.map { it.date }.distinct()
 
     override suspend fun insertDiarySymptom(ds: DiarySymptom) {
         requireEntry(ds.diaryEntryId)

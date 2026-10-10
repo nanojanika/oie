@@ -51,7 +51,7 @@ interface SymptomDao {
         SELECT ds.* FROM diary_symptoms ds
         INNER JOIN diary_entries de ON ds.diary_entry_id = de.id
         WHERE de.date BETWEEN :start AND :end
-        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
+        AND de.target_uid IS :targetUid
     """)
     suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 
@@ -60,7 +60,7 @@ interface SymptomDao {
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
         WHERE ds.symptom_id IN (:symptomIds)
         AND de.date BETWEEN :startDate AND :endDate
-        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
+        AND de.target_uid IS :targetUid
     """)
     suspend fun getDatesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<String>
 
@@ -69,7 +69,7 @@ interface SymptomDao {
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
         WHERE ds.symptom_id IN (:symptomIds)
         AND de.date BETWEEN :startDate AND :endDate
-        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
+        AND de.target_uid IS :targetUid
         ORDER BY de.date ASC
     """)
     suspend fun getEntriesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>

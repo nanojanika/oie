@@ -50,7 +50,7 @@ internal class FakeDayMarkRepository(
         quickFor(targetUid) { it.date == date }
 
     override suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?): List<QuickMark> =
-        quickFor(targetUid) { it.date.startsWith(yearMonth) }
+        quickFor(targetUid) { it.date.startsWith("$yearMonth-") }
 
     override suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?): List<QuickMark> =
         quickFor(targetUid) { it.date in startDate..endDate }

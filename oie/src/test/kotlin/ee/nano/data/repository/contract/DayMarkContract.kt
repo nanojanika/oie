@@ -73,6 +73,16 @@ abstract class DayMarkContract : RepositoryContract<IDayMarkRepository>() {
     }
 
     @Test
+    fun `a month read keeps every date of that month, even one synced unpadded or with a time`() = runBlocking {
+        repository.insertQuickMark(quick("2026-06-9", createdAt = 1, icon = "unpadded"))
+        repository.insertQuickMark(quick("2026-06-31T08:00", createdAt = 2, icon = "timed"))
+        repository.insertQuickMark(quick("2026-060-01", createdAt = 3, icon = "not june"))
+        repository.insertQuickMark(quick("2026-07-01", createdAt = 4, icon = "july"))
+
+        assertEquals(setOf("unpadded", "timed"), repository.getQuickMarksForMonth("2026-06", null).map { it.icon }.toSet())
+    }
+
+    @Test
     fun `a quick mark update keeps its id and returns 1, and returns 0 once the mark is deleted`() = runBlocking {
         val id = repository.insertQuickMark(quick(DAY, createdAt = 1))
 

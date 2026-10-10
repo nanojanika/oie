@@ -20,7 +20,7 @@ import java.time.LocalDate
             onDelete      = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("medication_id"), Index("start_date"), Index("end_date")]
+    indices = [Index("medication_id"), Index("start_date"), Index("end_date"), Index("target_uid")]
 )
 data class MedicationEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
