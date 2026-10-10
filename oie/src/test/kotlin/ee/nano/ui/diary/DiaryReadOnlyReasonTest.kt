@@ -115,6 +115,22 @@ class DiaryReadOnlyReasonTest {
     }
 
     @Test
+    fun `a renamed closed child keeps its kind`() {
+        assertEquals(DiaryReadOnlyReason.ChildInactive("Mari").kind, DiaryReadOnlyReason.ChildInactive("Mari-Liis").kind)
+        assertEquals(ReadOnlyKind.CHILD_LOADING, DiaryReadOnlyReason.ChildLoading.kind)
+    }
+
+    @Test
+    fun `loading alone closes nothing, a closed child found after it does`() {
+        assertFalse(shouldCloseDiarySheets("kid-a", ReadOnlyKind.NONE, "kid-a", DiaryReadOnlyReason.ChildLoading))
+        assertFalse(shouldCloseDiarySheets("kid-a", ReadOnlyKind.NONE, "kid-a", DiaryReadOnlyReason.None))
+        assertTrue(shouldCloseDiarySheets("kid-a", ReadOnlyKind.NONE, "kid-a", DiaryReadOnlyReason.ChildInactive("Mari")))
+        assertFalse(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.None, "kid-a", DiaryReadOnlyReason.ChildLoading))
+        assertTrue(shouldCloseDiarySheets("kid-a", ReadOnlyKind.NONE, "kid-b", DiaryReadOnlyReason.ChildLoading))
+        assertTrue(shouldCloseDiarySheets("kid-b", ReadOnlyKind.CHILD_LOADING, "kid-b", DiaryReadOnlyReason.ChildInactive("Jaan")))
+    }
+
+    @Test
     fun `the banner names why the diary is read-only`() {
         assertEquals(
             "The child's details are still loading. The diary can be changed once they have loaded.",

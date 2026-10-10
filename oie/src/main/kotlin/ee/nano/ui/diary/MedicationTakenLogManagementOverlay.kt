@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +95,7 @@ fun MedicationTakenLogManagementOverlay(
     onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>
 ) {
     val lang = LocalAppLanguage.current
+    BackHandler(onBack = onDismiss)
     val medMap = medications.associateBy { it.id }
 
     val manageableEntries = entries
