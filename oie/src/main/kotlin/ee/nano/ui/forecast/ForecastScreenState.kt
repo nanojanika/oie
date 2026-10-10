@@ -1,0 +1,41 @@
+package ee.nano.ui.forecast
+
+import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.usecase.ForecastMarkOverlays
+import ee.nano.util.AppLanguage
+
+data class ForecastScreenState(
+    val forecast: OieForecastUiState,
+    val activeTab: ActiveTab = ActiveTab.CURRENT,
+    val headerExpanded: Boolean = false,
+    val selectedContext: SelectedAppContext = SelectedAppContext(),
+    val profile: UserProfile = UserProfile(),
+    val linkedChildren: List<LinkedChild> = emptyList(),
+    val dependents: List<DependentPerson> = emptyList(),
+    val allSymptoms: List<SymptomRecord> = emptyList(),
+    val showSymptoms: Boolean = false,
+    val overlays: ForecastMarkOverlays = ForecastMarkOverlays.NONE,
+    val showMedications: Boolean = false
+)
+
+sealed interface ForecastEvent {
+    data object Refresh : ForecastEvent
+    data class HeaderExpanded(val expanded: Boolean) : ForecastEvent
+    data class TabSelected(val tab: ActiveTab) : ForecastEvent
+    data class PersonSelected(val uid: String?) : ForecastEvent
+    data class PresetSelected(val preset: DateRangePreset) : ForecastEvent
+    data class SharedRangeChanged(val start: String, val end: String, val useCustom: Boolean) : ForecastEvent
+    data class StationSelected(val station: OieStation) : ForecastEvent
+    data object ShowSymptomsToggled : ForecastEvent
+    data class MonitoredSymptomToggled(val symptomId: Long) : ForecastEvent
+    data object MonitoredSymptomsCleared : ForecastEvent
+    data object ShowMedicationsToggled : ForecastEvent
+    data class LanguageChanged(val language: AppLanguage) : ForecastEvent
+}
