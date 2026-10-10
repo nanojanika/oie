@@ -1,0 +1,190 @@
+package ee.nano.quality
+
+import ee.nano.testsupport.kotlinWithoutComments
+import ee.nano.testsupport.repoFile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PreviewConventionSourceTest {
+
+    @Test
+    fun `every preview is private, drawn in the app theme and free of Koin`() {
+        val root = repoFile("oie/src/main")
+        val sources = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        assertTrue("Scanned only ${sources.size} files under $root", sources.size > 100)
+
+        val scans = sources.associate { it.relativeTo(root).path to scan(it.readText()) }
+        val offenders = scans.filterValues { it.problems.isNotEmpty() }.mapValues { it.value.problems }
+        assertTrue("Every preview must be private, have OiePreviewTheme as its body and use no Koin: $offenders", offenders.isEmpty())
+
+        val previews = scans.values.flatMap { it.previews.entries }.associate { it.key to it.value }
+        val missing = REQUIRED_PREVIEWS - previews.keys
+        assertTrue("previews missing: $missing", missing.isEmpty())
+        LIGHT_DARK.forEach { assertTrue("$it must be @PreviewLightDark", "PreviewLightDark" in previews.getValue(it)) }
+        FONT_2X.forEach { assertTrue("$it needs a fontScale = 2f variant", "fontScale = 2f" in previews.getValue(it)) }
+        assertTrue("the shell preview must be @PreviewScreenSizes", "PreviewScreenSizes" in previews.getValue("ShellScaffoldPreview"))
+    }
+
+    @Test
+    fun `the scan flags each broken form and passes good previews`() {
+        val source = """
+            @Preview
+            @Composable
+            private fun Good() {
+                OiePreviewTheme { Text("a") }
+            }
+
+            @Preview(name = "Phone (dark)", fontScale = 2f)
+            @Composable
+            private fun GoodExpression(onClick: () -> Unit = {}) = OiePreviewTheme { Text("}") }
+
+            @PreviewLightDark
+            @Composable
+            fun Public() {
+                OiePreviewTheme { Text("b") }
+            }
+
+            @androidx.compose.ui.tooling.preview.PreviewScreenSizes
+            @Composable
+            internal inline fun Internal() {
+                OiePreviewTheme { Text("c") }
+            }
+
+            @Preview
+            @Composable
+            private fun PlainTheme() {
+                androidx.compose.material3.MaterialTheme { Text("OiePreviewTheme {") }
+            }
+
+            @Preview
+            @Composable
+            private fun NoTheme() {
+                Text("e")
+                OiePreviewThemeX { }
+            }
+
+            @Preview
+            @Composable
+            private fun WithKoin() {
+                OiePreviewTheme { val vm: X = koinViewModel() }
+            }
+
+            @PreviewLightDark
+            @Preview(fontScale = 2f)
+            annotation class ThemePreviews
+
+            @ThemePreviews
+            @Composable
+            fun ByMultiPreview() {
+                OiePreviewTheme { }
+            }
+
+            @Composable
+            fun NotAPreview() {
+                MaterialTheme { Text("f") }
+            }
+        """.trimIndent()
+
+        val scan = scan(source)
+        assertEquals(
+            listOf(
+                "Public: not private",
+                "Internal: not private",
+                "PlainTheme: plain MaterialTheme",
+                "PlainTheme: not in OiePreviewTheme",
+                "NoTheme: not in OiePreviewTheme",
+                "WithKoin: uses Koin",
+                "ByMultiPreview: not private"
+            ),
+            scan.problems
+        )
+        assertEquals(
+            setOf("Good", "GoodExpression", "Public", "Internal", "PlainTheme", "NoTheme", "WithKoin", "ByMultiPreview"),
+            scan.previews.keys
+        )
+        assertEquals(listOf("imports Koin"), scan("import org.koin.compose.koinInject\n@Preview\n@Composable\nprivate fun A() { OiePreviewTheme { } }").problems)
+        assertEquals(listOf("unparsed preview at line 1"), scan("@Preview\nval notAFunction = 1").problems)
+    }
+
+    private class Scan(val previews: Map<String, String>, val problems: List<String>)
+
+    private fun scan(text: String): Scan {
+        val code = withoutLiterals(kotlinWithoutComments(text))
+        val previews = linkedMapOf<String, String>()
+        val problems = mutableListOf<String>()
+
+        val multiPreviews = annotationRuns(code, PREVIEW_NAME).mapNotNull { run ->
+            DECLARATION.find(code.substring(run.range.last + 1))?.takeIf { it.groupValues[2] == "class" }?.groupValues?.get(3)
+        }.toList()
+        val names = if (multiPreviews.isEmpty()) PREVIEW_NAME else "$PREVIEW_NAME|${multiPreviews.joinToString("|")}"
+
+        for (run in annotationRuns(code, names)) {
+            val after = run.range.last + 1
+            val declaration = DECLARATION.find(code.substring(after))
+            if (declaration == null) {
+                problems += "unparsed preview at line ${code.substring(0, run.range.first).count { it == '\n' } + 1}"
+                continue
+            }
+            val (modifiers, kind, name) = declaration.destructured
+            if (kind == "class") continue
+            previews[name] = run.value
+            if ("private" !in modifiers.split(WHITESPACE)) problems += "$name: not private"
+            val body = bodyAfterParameters(code, after + declaration.range.last + 1)
+            if (PLAIN_MATERIAL_THEME.containsMatchIn(body)) problems += "$name: plain MaterialTheme"
+            if (!THEME_BODY.containsMatchIn(body)) problems += "$name: not in OiePreviewTheme"
+            if (KOIN_CALL.containsMatchIn(body)) problems += "$name: uses Koin"
+        }
+        if (previews.isNotEmpty() && KOIN_IMPORT.containsMatchIn(code)) problems += "imports Koin"
+        return Scan(previews, problems)
+    }
+
+    private fun annotationRuns(code: String, names: String): Sequence<MatchResult> =
+        Regex("""@(?:[\w.]+\.)?(?:$names)\b(?:\([^)]*\))?(?:\s*@[\w.:]+(?:\([^)]*\))?)*""").findAll(code)
+
+    private fun bodyAfterParameters(code: String, from: Int): String {
+        val open = code.indexOf('(', from).takeIf { it >= 0 } ?: return ""
+        val close = matching(code, open, '(', ')')
+        val brace = code.indexOf('{', close).takeIf { it >= 0 } ?: return code.substring(close)
+        return code.substring(close, matching(code, brace, '{', '}') + 1)
+    }
+
+    private fun matching(code: String, open: Int, opening: Char, closing: Char): Int {
+        var depth = 0
+        for (i in open until code.length) {
+            if (code[i] == opening) depth++
+            if (code[i] == closing && --depth == 0) return i
+        }
+        return code.length - 1
+    }
+
+    private fun withoutLiterals(code: String): String =
+        code.replace(RAW_STRING, "\"\"").replace(STRING, "\"\"").replace(CHAR, "' '")
+
+    private companion object {
+        const val PREVIEW_NAME = """Preview(?!Parameter)\w*"""
+        val DECLARATION = Regex(
+            """^\s*((?:(?:private|internal|public|protected|inline|actual|expect|override|open|suspend|annotation)\s+)*)""" +
+                """(fun|class)\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)"""
+        )
+        val THEME_BODY = Regex("""^\)\s*(?::\s*Unit\s*)?(?:=|\{)\s*OiePreviewTheme\s*[({]""")
+        val PLAIN_MATERIAL_THEME = Regex("""(?<![\w.])(?:\w+\.)*MaterialTheme\s*[({]""")
+        val KOIN_CALL = Regex("""\bkoin\w*\s*[(<]|\borg\.koin\b""")
+        val KOIN_IMPORT = Regex("""^\s*import\s+org\.koin\.""", RegexOption.MULTILINE)
+        val RAW_STRING = Regex("\"\"\"[\\s\\S]*?\"\"\"")
+        val STRING = Regex(""""(?:\\.|[^"\\\n])*"""")
+        val CHAR = Regex("""'(?:\\.|[^'\\\n])'""")
+        val WHITESPACE = Regex("""\s+""")
+
+        val LIGHT_DARK = setOf(
+            "EffectivenessTimelinePreview", "TimelineColumnPreview", "DailySummaryBottomSheetFullPreview",
+            "AppBottomBarPreview", "AppBottomBarIconOnlyPreview", "AppNavigationRailPreview",
+            "OieCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview"
+        )
+        val FONT_2X = setOf(
+            "AppBottomBarPreview", "AppBottomBarEnglishPreview", "AppNavigationRailPreview", "AppNavigationRailEnglishPreview",
+            "OieCardPreview", "DayCellPreview", "ForecastDayValueCardPreview"
+        )
+        val REQUIRED_PREVIEWS = LIGHT_DARK + FONT_2X + "ShellScaffoldPreview"
+    }
+}
