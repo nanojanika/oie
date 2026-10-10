@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
@@ -11,7 +10,12 @@ import ee.nano.domain.enum.UserRole
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
+import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.getSafeTimestamp
+import ee.nano.data.remote.pairingCodeToFirestore
+import ee.nano.data.remote.parentMessageToFirestore
+import ee.nano.data.remote.profileCardToFirestore
+import ee.nano.data.remote.relationRequestToFirestore
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -65,11 +69,7 @@ class RelationSyncManager(
             val code = newPairingCode()
 
             db.collection("pairingCodes").document(code)
-                .set(mapOf(
-                    "uid"      to currentUid,
-                    "nickname" to profile.nickname,
-                    "avatar"   to profile.avatar
-                ))
+                .set(pairingCodeToFirestore(currentUid, profile.nickname, profile.avatar))
                 .await()
 
             try {
@@ -114,11 +114,7 @@ class RelationSyncManager(
             if (e.code != FirebaseFirestoreException.Code.NOT_FOUND) throw e
             db.collection("users").document(currentUid)
                 .collection("profile").document("data")
-                .set(mapOf(
-                    "nickname"    to profile.nickname,
-                    "avatar"      to profile.avatar,
-                    "pairingCode" to code
-                ), SetOptions.merge())
+                .set(profileCardToFirestore(profile.nickname, profile.avatar, pairingCode = code), SetOptions.merge())
                 .await()
         }
     }
@@ -184,11 +180,7 @@ class RelationSyncManager(
                 }
                 val requestRef = db.collection("roleChangeRequests").document(uid)
                 if (!requestRef.get().await().exists()) {
-                    val sent = sentOrQueued(requestRef.set(mapOf(
-                        "nickname" to profile.nickname,
-                        "avatar" to profile.avatar,
-                        "timestamp" to FieldValue.serverTimestamp()
-                    )))
+                    val sent = sentOrQueued(requestRef.set(relationRequestToFirestore(profile.nickname, profile.avatar)))
                     if (!sent) outcome = CommandOutcome.QUEUED
                 }
             } catch (e: CancellationException) {
@@ -202,12 +194,7 @@ class RelationSyncManager(
                 try {
                     val ref = roleRequestMessageRef(db, parentUid, uid)
                     sentOrQueued(ref.delete(), wait)
-                    sentOrQueued(ref.set(mapOf(
-                        "type" to "role_request",
-                        "childUid" to uid,
-                        "childNickname" to profile.nickname,
-                        "timestamp" to FieldValue.serverTimestamp()
-                    )), wait)
+                    sentOrQueued(ref.set(parentMessageToFirestore("role_request", uid, profile.nickname)), wait)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -293,7 +280,7 @@ class RelationSyncManager(
                 batch.delete(requestRef)
                 batch.set(
                     db.collection("users").document(childUid).collection("messages").document(),
-                    mapOf("type" to "role_denied", "timestamp" to FieldValue.serverTimestamp())
+                    childMessageToFirestore("role_denied")
                 )
                 withdrawRoleRequestMessages(db, batch, childUid, parentUids + parentUid)
                 if (sentOrQueued(batch.commit())) CommandOutcome.DONE else CommandOutcome.QUEUED
@@ -326,11 +313,7 @@ class RelationSyncManager(
                 val batch = db.batch()
                 batch.update(db.collection("users").document(uid).collection("profile").document("data"), "pendingDeletion", true)
                 if (!reqRef.get(Source.SERVER).await().exists()) {
-                    batch.set(reqRef, mapOf(
-                        "nickname" to profile.nickname,
-                        "avatar" to profile.avatar,
-                        "timestamp" to FieldValue.serverTimestamp()
-                    ))
+                    batch.set(reqRef, relationRequestToFirestore(profile.nickname, profile.avatar))
                 }
                 outcome = if (sentOrQueued(batch.commit())) CommandOutcome.DONE else CommandOutcome.QUEUED
             } catch (e: CancellationException) {
@@ -344,12 +327,7 @@ class RelationSyncManager(
                 try {
                     val ref = accountMessageRef(db, parentUid, DELETE_REQUEST, uid)
                     sentOrQueued(ref.delete(), wait)
-                    sentOrQueued(ref.set(mapOf(
-                        "type" to DELETE_REQUEST,
-                        "childUid" to uid,
-                        "childNickname" to profile.nickname,
-                        "timestamp" to FieldValue.serverTimestamp()
-                    )), wait)
+                    sentOrQueued(ref.set(parentMessageToFirestore(DELETE_REQUEST, uid, profile.nickname)), wait)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -395,14 +373,12 @@ class RelationSyncManager(
                 }
                 batch.delete(requestRef)
                 val msgRef = db.collection("users").document(childUid).collection("messages").document()
-                batch.set(msgRef, mapOf("type" to "delete_approved", "timestamp" to FieldValue.serverTimestamp()))
+                batch.set(msgRef, childMessageToFirestore("delete_approved"))
                 coParents.forEach { pUid ->
-                    batch.set(accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid), buildMap {
-                        put("type", CHILD_DELETION_APPROVED)
-                        put("childUid", childUid)
-                        childNickname?.takeIf { it.isNotBlank() }?.let { put("childNickname", it) }
-                        put("timestamp", FieldValue.serverTimestamp())
-                    })
+                    batch.set(
+                        accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid),
+                        parentMessageToFirestore(CHILD_DELETION_APPROVED, childUid, childNickname?.takeIf { it.isNotBlank() })
+                    )
                 }
                 (parentUids + parentUid).distinct().forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 if (sentOrQueued(batch.commit())) CommandOutcome.DONE else CommandOutcome.QUEUED

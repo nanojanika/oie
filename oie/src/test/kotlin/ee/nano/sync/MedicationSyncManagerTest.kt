@@ -59,7 +59,7 @@ class MedicationSyncManagerTest {
     }
 
     @Test
-    fun `medication record is set under the owner's marks with a server createdAt`() = runManagerTest {
+    fun `medication record is set under the owner's marks with its own createdAt`() = runManagerTest {
         manager.uploadMedicationRecord(db, ME, ME, record, isDependent = false)
         advanceUntilIdle()
 
@@ -94,6 +94,15 @@ class MedicationSyncManagerTest {
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload())), fake.writes)
+    }
+
+    @Test
+    fun `an edited course keeps the createdAt it was recorded with`() = runManagerTest {
+        manager.uploadMedicationEntry(db, ME, CHILD, entry, record = null, isDependent = false)
+        manager.uploadMedicationEntry(db, ME, CHILD, entry.copy(notes = "before bed"), record = null, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(RECORDED_TIMESTAMP, RECORDED_TIMESTAMP), fake.writes.map { it.data!!["createdAt"] })
     }
 
     @Test
@@ -189,13 +198,13 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `the outbox's record and course writes carry their edit stamp and complete before returning`() = runManagerTest {
-        manager.uploadMedicationRecordAwait(db, ME, DEP, record.copy(createdAt = RECORDED, updatedAt = 7_001L), isDependent = true)
-        manager.uploadMedicationEntryAwait(db, ME, CHILD, entry.copy(createdAt = RECORDED, updatedAt = 7_002L), record = null, isDependent = false)
+        manager.uploadMedicationRecordAwait(db, ME, DEP, record.copy(updatedAt = 7_001L), isDependent = true)
+        manager.uploadMedicationEntryAwait(db, ME, CHILD, entry.copy(updatedAt = 7_002L), record = null, isDependent = false)
 
         assertEquals(
             listOf(
-                Write(Op.SET, "marks/$ME/dependents/$DEP/medicationRecords/41", recordPayload() + ("createdAt" to RECORDED_TIMESTAMP) + ("updatedAt" to 7_001L)),
-                Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload() + ("createdAt" to RECORDED_TIMESTAMP) + ("updatedAt" to 7_002L))
+                Write(Op.SET, "marks/$ME/dependents/$DEP/medicationRecords/41", recordPayload() + ("updatedAt" to 7_001L)),
+                Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload() + ("updatedAt" to 7_002L))
             ),
             fake.writes
         )
@@ -209,8 +218,8 @@ class MedicationSyncManagerTest {
         assertEquals(0, rejections)
 
         fake.fail("marks/$ME/medicationRecords/41", RuntimeException("offline"))
-        manager.uploadMedicationEntryAwait(db, ME, ME, entry.copy(id = 52L, createdAt = RECORDED), record, isDependent = false)
-        assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationEntries/52", entryPayload() + ("createdAt" to RECORDED_TIMESTAMP))), fake.writes)
+        manager.uploadMedicationEntryAwait(db, ME, ME, entry.copy(id = 52L), record, isDependent = false)
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationEntries/52", entryPayload())), fake.writes)
     }
 
     @Test
@@ -349,7 +358,7 @@ class MedicationSyncManagerTest {
 
     private fun recordPayload() = mapOf<String, Any?>(
         "name" to "Zyrtec", "dosage" to "10 mg", "category" to "NASAL_SPRAY", "icon" to "👃",
-        "isCustom" to true, "targetUid" to CHILD, "createdAt" to serverTimestamp
+        "isCustom" to true, "targetUid" to CHILD, "createdAt" to RECORDED_TIMESTAMP
     )
 
     private fun entryPayload() = mapOf<String, Any?>(
@@ -358,7 +367,7 @@ class MedicationSyncManagerTest {
         "endDate" to "2026-05-31",
         "status" to "COMPLETED",
         "notes" to "after breakfast",
-        "createdAt" to serverTimestamp,
+        "createdAt" to RECORDED_TIMESTAMP,
         "reminderEnabled" to true,
         "reminderIntervalDays" to 2,
         "reminderTime" to "08:30",
@@ -399,13 +408,13 @@ class MedicationSyncManagerTest {
 
         val record = MedicationRecord(
             id = 41L, name = "Zyrtec", dosage = "10 mg", category = MedicationCategory.NASAL_SPRAY,
-            icon = "👃", isCustom = true, targetUid = CHILD
+            icon = "👃", isCustom = true, targetUid = CHILD, createdAt = RECORDED
         )
         val entry = MedicationEntry(
             id = 51L, medicationId = 41L, startDate = "2026-05-01", endDate = "2026-05-31",
             status = MedicationStatus.ACTIVE, notes = "after breakfast", reminderEnabled = true,
             reminderIntervalDays = 2, reminderTime = "08:30", targetUid = CHILD,
-            reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "1,3"
+            reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "1,3", createdAt = RECORDED
         )
         val takenLog = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenByUid = ME)
         val FACT_ID = medicationTakenFactId(51L, "2026-05-04")

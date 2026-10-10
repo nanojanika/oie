@@ -1,15 +1,22 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -166,6 +173,7 @@ class FirestoreMappersTest {
         every { snap.id } returns docId
         every { snap.getString(any()) } answers { fields[firstArg<String>()] as? String }
         every { snap.getLong(any()) } answers { (fields[firstArg<String>()] as? Number)?.toLong() }
+        every { snap.getBoolean(any()) } answers { fields[firstArg<String>()] as? Boolean }
         every { snap.get(any<String>()) } answers { fields[firstArg<String>()] }
         return snap
     }
@@ -403,6 +411,92 @@ class FirestoreMappersTest {
                 com.google.firebase.firestore.FieldValue.serverTimestamp(),
                 diaryEntryToFirestore(DiaryEntry(id = 1L, date = "2026-06-01", createdAt = bad), emptyList(), emptyList())["createdAt"]
             )
+        }
+    }
+
+    private val course = MedicationEntry(
+        id = 51L, medicationId = 41L, startDate = "2026-05-01", endDate = "2026-05-31",
+        notes = "after breakfast", createdAt = 1_750_489_261_789L, reminderEnabled = true,
+        reminderIntervalDays = 2, reminderTime = "08:30", targetUid = "kid",
+        reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "1,3", updatedAt = 7_002L
+    )
+
+    private val medication = MedicationRecord(
+        id = 41L, name = "Zyrtec", dosage = "10 mg", category = MedicationCategory.NASAL_SPRAY,
+        icon = "👃", isCustom = true, targetUid = "kid", createdAt = 1_750_489_261_789L, updatedAt = 7_001L
+    )
+
+    @Test
+    fun `a medication course round-trips through its payload and reader`() {
+        val parsed = snapshot("51", stored(medicationEntryToFirestore(course, today = "2026-05-10"))).toMedicationEntry()
+
+        assertEquals(course.copy(remoteId = 51L), parsed)
+    }
+
+    @Test
+    fun `an edited medication course writes its original createdAt`() {
+        val edited = course.copy(notes = "before bed", endDate = "2026-06-30")
+
+        assertEquals(firestoreTimestampOf(course.createdAt), medicationEntryToFirestore(edited, today = "2026-05-10")["createdAt"])
+        assertEquals(course.createdAt, snapshot("51", stored(medicationEntryToFirestore(edited, "2026-05-10"))).toMedicationEntry()!!.createdAt)
+    }
+
+    @Test
+    fun `a medication course with an implausible createdAt falls back to the server clock`() {
+        assertEquals(FieldValue.serverTimestamp(), medicationEntryToFirestore(course.copy(createdAt = 0L), "2026-05-10")["createdAt"])
+    }
+
+    @Test
+    fun `a medication round-trips through its payload and reader, its createdAt kept on every upload`() {
+        assertEquals(medication, snapshot("41", stored(medicationRecordToFirestore(medication))).toMedicationRecord())
+        assertEquals(medication, snapshot("41", stored(medicationRecordToFirestore(medication.copy(name = "edited")))).toMedicationRecord()?.copy(name = medication.name))
+        assertEquals(FieldValue.serverTimestamp(), medicationRecordToFirestore(medication.copy(createdAt = 0L))["createdAt"])
+    }
+
+    @Test
+    fun `a taken log round-trips through its payload and reader with the server's takenAt`() {
+        val log = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenAt = 1L, takenByUid = "me", updatedAt = 7_003L)
+
+        val parsed = snapshot("61", stored(medicationTakenLogToFirestore(log))).toMedicationTakenLog()
+
+        assertEquals(log.copy(takenAt = SERVER_NOW), parsed)
+    }
+
+    @Test
+    fun `no medication payload drops a field an older build depends on`() {
+        assertTrue(
+            medicationEntryToFirestore(course, "2026-05-10").keys.containsAll(
+                listOf(
+                    "medicationId", "startDate", "endDate", "status", "notes", "createdAt", "reminderEnabled",
+                    "reminderIntervalDays", "reminderTime", "targetUid", "reminderType", "reminderWeekdays"
+                )
+            )
+        )
+        assertTrue(
+            medicationRecordToFirestore(medication).keys
+                .containsAll(listOf("name", "dosage", "category", "icon", "isCustom", "targetUid", "createdAt"))
+        )
+        assertTrue(
+            medicationTakenLogToFirestore(MedicationTakenLog(medicationEntryId = 51L, date = "2026-05-04")).keys
+                .containsAll(listOf("medicationEntryId", "date", "takenAt", "takenByUid"))
+        )
+    }
+
+    @Test
+    fun `a medication course carries the status on the upload day as its enum name`() {
+        assertEquals(MedicationStatus.COMPLETED.name, medicationEntryToFirestore(course, today = "2026-06-01")["status"])
+        assertEquals(MedicationStatus.PLANNED.name, medicationEntryToFirestore(course, today = "2026-04-01")["status"])
+    }
+
+    private companion object {
+        const val SERVER_NOW = 1_760_000_000_000L
+
+        fun stored(wire: Map<String, Any?>): Map<String, Any?> = wire.mapValues { (_, value) ->
+            when (value) {
+                FieldValue.serverTimestamp() -> firestoreTimestampOf(SERVER_NOW)
+                is Int -> value.toLong()
+                else -> value
+            }
         }
     }
 }

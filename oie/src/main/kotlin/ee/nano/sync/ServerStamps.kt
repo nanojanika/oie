@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import ee.nano.data.remote.FirestoreFields
 import ee.nano.data.remote.toDiaryEntryWithDetails
 import ee.nano.util.AppLog
 import ee.nano.data.remote.toMedicationEntry
@@ -47,7 +48,7 @@ internal suspend fun readServerCopy(root: DocumentReference, collection: SyncedC
             SyncedCollection.DIARY_ENTRIES -> doc.toDiaryEntryWithDetails()?.let(ServerCopy::Diary)
             SyncedCollection.MEDICATION_RECORDS -> doc.toMedicationRecord()?.let(ServerCopy::Record)
             SyncedCollection.MEDICATION_ENTRIES -> doc.toMedicationEntry()?.let(ServerCopy::Course)
-            SyncedCollection.MEDICATION_TAKEN_LOGS -> doc.takeIf { it.get("takenAt") != null }?.toMedicationTakenLog()?.let(ServerCopy::Taken)
+            SyncedCollection.MEDICATION_TAKEN_LOGS -> doc.takeIf { it.get(FirestoreFields.TAKEN_AT) != null }?.toMedicationTakenLog()?.let(ServerCopy::Taken)
         }
     }.onFailure { AppLog.w(SERVER_STAMPS_TAG, "Server copy could not be read", it) }.getOrNull()
     return copy ?: ServerCopy.Unreadable(doc.updatedAtOf())
