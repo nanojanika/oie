@@ -293,6 +293,12 @@ class AnalysisDataViewModel(
         setZoom(startZoom(_uiState.value.zoomLevel, largeWindow))
     }
 
+    fun exportFileName(startDate: String, endDate: String, selectedKeys: Set<String>, lang: AppLanguage): String =
+        ExportCsvUseCase.suggestFileName(
+            DateRange.of(startDate, endDate),
+            selectedKeys.map { buildPersonExportBlock.displayName(it, lang) }
+        )
+
     fun exportCsv(
         action: CsvExportAction,
         lang: AppLanguage = AppLanguage.ET,
@@ -304,7 +310,7 @@ class AnalysisDataViewModel(
             val event = try {
                 val input = buildExportInput(state, monitoredSymptomIds, lang, selectedKeys)
                 val csv = exportCsvUseCase(input, lang)
-                val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
+                val fileName = exportFileName(state.startDate, state.endDate, selectedKeys, lang)
                 val payload = CsvExportPayload(csv = csv, fileName = fileName)
                 when (action) {
                     CsvExportAction.SAVE -> if (stagePendingSave(payload)) CsvExportEvent.Save(payload) else CsvExportEvent.Failed

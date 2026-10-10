@@ -11,6 +11,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.SyncedSymptomCatalogue
+import ee.nano.domain.model.UserProfile
 import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.domain.model.knownStamp
@@ -56,8 +57,22 @@ class BuildPersonExportBlockUseCase(
         key == "self" -> selfExportBlock(startDate, endDate, monitoredSymptomIds, lang)
         key.startsWith("child:") -> childExportBlock(key.removePrefix("child:"), startDate, endDate, monitoredSymptomIds, lang)
         key.startsWith("dependent:") -> dependentExportBlock(key.removePrefix("dependent:"), startDate, endDate, monitoredSymptomIds, lang)
-        else -> PersonExportBlock(displayName = key)
+        else -> PersonExportBlock(displayName = displayName(key, lang))
     }
+
+    fun displayName(key: String, lang: AppLanguage): String = when {
+        key == "self" -> selfExportName(profileStore.profileFlow.value, lang)
+        key.startsWith("child:") -> key.removePrefix("child:").let { uid ->
+            listedOrCachedName(uid, linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }?.nickname)
+        }
+        key.startsWith("dependent:") -> key.removePrefix("dependent:").let { id ->
+            listedOrCachedName(id, dependentsData.dependents.value.firstOrNull { it.id == id }?.nickname)
+        }
+        else -> key
+    }
+
+    private fun listedOrCachedName(id: String, listed: String?): String =
+        listed?.takeIf { it.isNotBlank() } ?: personCache.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id
 
     private suspend fun selfExportBlock(startDate: String, endDate: String, activeSymptomIds: Set<Long>, lang: AppLanguage): PersonExportBlock {
         val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
@@ -110,8 +125,7 @@ class BuildPersonExportBlockUseCase(
         )
 
         return PersonExportBlock(
-            displayName = profileStore.profileFlow.value
-                .let { "${it.avatar} ${it.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}" },
+            displayName = displayName("self", lang),
             symptomMarkedDates = combinedMarks,
             symptomSeverityByDate = severityByDate,
             markedDayDates = combinedMarks,
@@ -154,7 +168,7 @@ class BuildPersonExportBlockUseCase(
             ?.filter { it.date in startDate..endDate } ?: emptyList()
 
         return PersonExportBlock(
-            displayName = personCache.getPersonName(uid)?.takeIf { it.isNotBlank() } ?: uid,
+            displayName = displayName("child:$uid", lang),
             symptomMarkedDates = marks,
             symptomSeverityByDate = severity,
             markedDayDates = marks,
@@ -213,7 +227,7 @@ class BuildPersonExportBlockUseCase(
         )
 
         return PersonExportBlock(
-            displayName = personCache.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id,
+            displayName = displayName("dependent:$id", lang),
             symptomMarkedDates = marks,
             symptomSeverityByDate = severity,
             markedDayDates = marks,
@@ -254,6 +268,11 @@ class BuildPersonExportBlockUseCase(
         return if (pendingIds.isEmpty()) mirror else mirror.filterNot { it.entry.id in pendingIds }
     }
 }
+
+fun selfExportName(profile: UserProfile, lang: AppLanguage): String =
+    listOf(profile.avatar, profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) })
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
 
 private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> =
     details.groupBy { it.entry.date }

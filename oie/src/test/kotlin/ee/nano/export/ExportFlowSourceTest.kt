@@ -25,6 +25,9 @@ class ExportFlowSourceTest {
         assertTrue(screen.contains("analysis.export_save_cancelled"))
         assertTrue(screen.contains("analysis.export_save_failed"))
         assertTrue(screen.contains("analysis.export_share_failed"))
+        assertTrue(screen.contains("viewModel.exportFileName(uiState.startDate, uiState.endDate, exportKeys, lang)"))
+        assertTrue(screen.contains("viewModel.exportCsv(CsvExportAction.SAVE, lang, exportKeys)"))
+        assertTrue(screen.contains("viewModel.exportCsv(CsvExportAction.SHARE, lang, exportKeys)"))
     }
 
     @Test
