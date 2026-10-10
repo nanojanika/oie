@@ -38,6 +38,13 @@ import ee.nano.sync.OutboxFlusher
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
+import ee.nano.domain.usecase.ChangeQuickMarkUseCase
+import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
+import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
+import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
+import ee.nano.domain.usecase.EditDayMarkUseCase
+import ee.nano.domain.usecase.EditSymptomCatalogUseCase
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
@@ -47,9 +54,11 @@ import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
@@ -302,7 +311,14 @@ class KoinGraphTest {
 
         val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(
             BuildPersonExportBlockUseCase::class,
+            ChangeQuickMarkUseCase::class,
             DayWriteLocks::class,
+            DeleteDiaryEntryUseCase::class,
+            DeleteMedicationCourseUseCase::class,
+            DeleteMedicationRecordUseCase::class,
+            DeleteTakenLogsInRangeUseCase::class,
+            EditDayMarkUseCase::class,
+            EditSymptomCatalogUseCase::class,
             ExportCsvUseCase::class,
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,
@@ -311,9 +327,11 @@ class KoinGraphTest {
             MarkMedicationTakenUseCase::class,
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,
+            SaveMedicationRecordUseCase::class,
             ToggleDayMarkUseCase::class,
             SyncMedicationStatusesUseCase::class,
             UpdateMeasuredDateUseCase::class,
+            UpdateMedicationEntryUseCase::class,
         )
 
         val allModules = appModules

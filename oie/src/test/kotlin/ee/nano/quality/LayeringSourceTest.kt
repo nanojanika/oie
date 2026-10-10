@@ -61,6 +61,42 @@ class LayeringSourceTest {
         val daos = daosOf(prepared)
         assertTrue("the @Dao scan found only ${daos.types}", daos.types.containsAll(MAIN_DAOS.types))
         assertTrue("the accessor scan found only ${daos.accessors}", daos.accessors.containsAll(MAIN_DAOS.accessors))
+
+        val writes = repositoryWritesOf(prepared, daos).writesByType
+        val roomContracts = setOf(
+            "IDiaryEntryRepository", "IDayMarkRepository", "IMedicationRepository", "IMedicationCatalog", "IMedicationCourses",
+            "IMedicationTakenLogs", "ISymptomCatalogRepository", "IOutboxRepository", "IPendingCleanupRepository", "ILocalDataWipe",
+        )
+        assertTrue("the Room repository scan found only ${writes.keys}", writes.keys.containsAll(roomContracts))
+        val otherPorts = setOf("IUserProfileRepository", "ICsvFileWriter", "IPendingExportFileStore")
+        assertTrue("non-Room ports are not L6's: ${writes.keys}", writes.keys.none { it in otherPorts })
+        assertTrue("${writes["IDiaryEntryRepository"]}", writes["IDiaryEntryRepository"].orEmpty().containsAll(setOf("insertEntry", "deleteEntry", "replaceEntryRows")))
+        assertTrue("${writes["IMedicationRepository"]}", writes["IMedicationRepository"].orEmpty().containsAll(setOf("adoptMedicationRecord", "deleteMedicationTakenLog")))
+        assertTrue("${writes["IDayMarkRepository"]}", writes["IDayMarkRepository"].orEmpty().none { it.startsWith("get") })
+    }
+
+    @Test
+    fun `the Room repositories come from the classes taking a DAO, with their contracts' supertypes`() {
+        val writes = repositoryWritesOf(
+            listOf(
+                "package ee.nano.data.local\n\n@Dao\ninterface FooDao {\n}",
+                "package ee.nano.domain.repository\n\ninterface IJoined : IFoo, IOther\n\ninterface IOther {\n    fun deleteY()\n}",
+                "package ee.nano.data.repository\n\nclass JoinedImpl(\n    private val dao: ee.nano.data.local.FooDao,\n) : IJoined {\n}",
+                "package ee.nano.domain.repository\n\ninterface IRead {\n    suspend fun getX(): Int\n    suspend fun removeX(id: Long)\n}",
+                "package ee.nano.domain.repository\n\ninterface IFoo : IRead {\n    suspend fun insertX(x: Int): Long\n    fun <T> saveAll(items: List<T>)\n    fun all(): Flow<Int>\n}",
+                "package ee.nano.domain.repository\n\ninterface IPrefs {\n    fun setX(x: Int)\n    fun deleteX()\n}",
+                "package ee.nano.data.repository\n\nclass FooImpl(private val dao: FooDao) : IFoo {\n}",
+                "package ee.nano.data.repository\n\nclass PrefsImpl(private val store: Store) : IPrefs {\n}",
+            ),
+            DaoSet(setOf("FooDao"), emptySet()),
+        ).writesByType
+        assertEquals(
+            mapOf(
+                "IFoo" to setOf("insertX", "saveAll", "removeX"), "IRead" to setOf("removeX"),
+                "IJoined" to setOf("insertX", "saveAll", "removeX", "deleteY"), "IOther" to setOf("deleteY"),
+            ),
+            writes,
+        )
     }
 
     @Test
@@ -298,6 +334,36 @@ class LayeringSourceTest {
     }
 
     @Test
+    fun `L6 catches Room repository writes from ui, and only those`() {
+        val writes = RepositoryWrites(
+            mapOf("IDiaryEntryRepository" to setOf("deleteEntry", "insertEntry"), "IMedicationTakenLogs" to setOf("deleteMedicationTakenLog")),
+        )
+        val imports = "import ee.nano.domain.repository.IDiaryEntryRepository\nimport ee.nano.domain.repository.IMedicationTakenLogs\n"
+        assertRefs(
+            UI, "${imports}class S(private val repo: IDiaryEntryRepository, logs: IMedicationTakenLogs?) {\n    fun f() { repo.deleteEntry(e); logs?.deleteMedicationTakenLog(l) }\n}",
+            "L6" to "IDiaryEntryRepository.deleteEntry()", "L6" to "IMedicationTakenLogs.deleteMedicationTakenLog()", writes = writes,
+        )
+        assertRefs(
+            UI, "class S(val repo: ee.nano.domain.repository.IDiaryEntryRepository) {\n    val f = repo::insertEntry\n}",
+            "L6" to "IDiaryEntryRepository.insertEntry()", writes = writes,
+        )
+        assertRefs(
+            UI, "${imports}class S {\n    private val repo: IDiaryEntryRepository = get()\n    fun f() = repo\n        .insertEntry(e)\n}",
+            "L6" to "IDiaryEntryRepository.insertEntry()", writes = writes,
+        )
+        assertRefs(
+            UI, "${imports}class S(private val repo: IDiaryEntryRepository) {\n    fun f() { this.repo.deleteEntry(e) }\n}",
+            "L6" to "IDiaryEntryRepository.deleteEntry()", writes = writes,
+        )
+        assertRefs(
+            UI, "${imports}class S(private val repo: IDiaryEntryRepository, private val vm: CalendarViewModel) {\n    fun f() { repo.getEntryById(1); vm.deleteEntry(e) }\n}",
+            writes = writes,
+        )
+        assertRefs("$MAIN/domain/usecase/U.kt", "${imports}class U(private val repo: IDiaryEntryRepository) {\n    suspend fun f() = repo.deleteEntry(e)\n}", writes = writes)
+        assertRefs(UI, "${imports}class S(private val repo: IDiaryEntryRepository) {\n    // repo.deleteEntry(e)\n    val s = \"repo.deleteEntry(e)\"\n}", writes = writes)
+    }
+
+    @Test
     fun `comments and kdoc never count`() {
         val commented = """
             // import ee.nano.data.local.DiaryDao
@@ -337,8 +403,9 @@ class LayeringSourceTest {
         declared: Map<String, Set<String>> = emptyMap(),
         daos: DaoSet = MAIN_DAOS,
         bases: Set<String> = VIEW_MODEL_ROOTS,
+        writes: RepositoryWrites = RepositoryWrites.NONE,
     ) {
-        val actual = violationsIn(path, code, declared, daos, bases).map { it.rule to it.ref }.toSet()
+        val actual = violationsIn(path, code, declared, daos, bases, writes).map { it.rule to it.ref }.toSet()
         assertEquals("violations in sample at $path:\n$code", expected.toSet(), actual)
     }
 
@@ -347,7 +414,7 @@ class LayeringSourceTest {
         const val UI = "$MAIN/ui/x/S.kt"
         const val DOMAIN = "$MAIN/domain/x/S.kt"
         const val NOTIFICATION = "$MAIN/notification/S.kt"
-        val RULES = setOf("L1", "L2", "L3", "L4", "L5")
+        val RULES = setOf("L1", "L2", "L3", "L4", "L5", "L6")
 
         val MAIN_DAOS = DaoSet(setOf("DiaryDao", "SymptomDao", "MedicationDao"), setOf("diaryDao", "symptomDao", "medicationDao"))
 
@@ -369,12 +436,59 @@ internal data class ViewModelClass(val name: String, val parameters: String)
 
 internal data class DaoSet(val types: Set<String>, val accessors: Set<String>)
 
+internal data class RepositoryWrites(val writesByType: Map<String, Set<String>>) {
+    companion object {
+        val NONE = RepositoryWrites(emptyMap())
+    }
+}
+
 internal fun scan(sources: List<Source>): List<Violation> {
     val prepared = sources.map { prepare(it.text) }
     val declared = declaredTypes(prepared)
     val daos = daosOf(prepared)
     val bases = viewModelBases(prepared)
-    return sources.flatMap { violationsIn(it.path, it.text, declared, daos, bases) }
+    val writes = repositoryWritesOf(prepared, daos)
+    return sources.flatMap { violationsIn(it.path, it.text, declared, daos, bases, writes) }
+}
+
+private val WRITE_FUNCTION = Regex("""^(?:insert|update|delete|save|replace|remove|adopt)(?:[A-Z_]\w*)?$""")
+
+private val INTERFACE_HEADER = Regex("""\binterface\s+(\w+)[ \t]*(?::[ \t]*([^{\n]*))?""")
+private val FUNCTION_NAME = Regex("""\bfun\s+(?:<[^>]*>\s*)?(\w+)\s*\(""")
+
+internal fun repositoryWritesOf(preparedSources: List<String>, daos: DaoSet): RepositoryWrites {
+    val contracts = preparedSources.flatMap { code ->
+        INTERFACE_HEADER.findAll(code).map { m ->
+            val open = (m.range.last + 1 until code.length).firstOrNull { !code[it].isWhitespace() }?.takeIf { code[it] == '{' }
+            val body = open?.let { code.substring(it, matchingClose(code, it) ?: code.length) }.orEmpty()
+            val supertypes = splitTopLevel(m.groupValues[2], ',').map { it.trim().substringBefore('<').substringAfterLast('.') }.filter { it.isNotEmpty() }
+            m.groupValues[1] to Contract(supertypes, FUNCTION_NAME.findAll(body).map { it.groupValues[1] }.filter(WRITE_FUNCTION::matches).toSet())
+        }.toList()
+    }.toMap()
+    val room = preparedSources.flatMap(::classHeaders)
+        .filter { h -> constructorTypes(h.parameters).any { unwrapType(it).substringBefore('<').substringAfterLast('.') in daos.types } }
+        .flatMap { it.supertypes }
+        .filter { it in contracts }
+        .toMutableSet()
+    while (room.addAll(room.flatMap { contracts.getValue(it).supertypes }.filter { it in contracts })) Unit
+    fun writesOf(type: String): Set<String> = contracts.getValue(type).let { c -> c.writes + c.supertypes.filter { it in contracts }.flatMap(::writesOf) }
+    return RepositoryWrites(room.associateWith(::writesOf))
+}
+
+private data class Contract(val supertypes: List<String>, val writes: Set<String>)
+
+private fun repositoryWriteCalls(code: String, writes: RepositoryWrites): List<Pair<String, Int>> {
+    if (writes.writesByType.isEmpty()) return emptyList()
+    val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
+    val types = writes.writesByType.keys.joinToString("|")
+    val receivers = Regex("""\b(\w+)\s*:\s*(?:[\w.]+\.)?($types)\b(?!\s*[.<(])""").findAll(body)
+        .associate { it.groupValues[1] to it.groupValues[2] }
+    return receivers.flatMap { (name, type) ->
+        Regex("""(?<![\w.])(?:this\s*\.\s*)?$name\s*(?:\?\.|\.|::)\s*(\w+)""").findAll(body)
+            .filter { it.groupValues[1] in writes.writesByType.getValue(type) }
+            .map { "$type.${it.groupValues[1]}()" to lineOf(code, it.range.first) }
+            .toList()
+    }
 }
 
 private val DAO_DECLARATION = Regex(
@@ -412,6 +526,7 @@ internal fun violationsIn(
     declared: Map<String, Set<String>>,
     daos: DaoSet,
     bases: Set<String>,
+    writes: RepositoryWrites = RepositoryWrites.NONE,
 ): List<Violation> {
     val code = prepare(text)
     val layer = path.substringAfter("/ee/nano/", "").substringBefore('/')
@@ -421,6 +536,9 @@ internal fun violationsIn(
 
     if (layer == "ui" || viewModels.isNotEmpty()) {
         refs.filter { isForbiddenInUi(it.ref) }.forEach { violations += Violation(path, it.ref, "L1", it.line) }
+    }
+    if (layer == "ui") {
+        repositoryWriteCalls(code, writes).forEach { (ref, line) -> violations += Violation(path, ref, "L6", line) }
     }
     if (layer == "domain") {
         refs.filter { isForbiddenInDomain(it.ref) }.forEach { violations += Violation(path, it.ref, "L3", it.line) }
@@ -597,7 +715,7 @@ private fun resolveType(
 
 internal val VIEW_MODEL_ROOTS = setOf("ViewModel", "AndroidViewModel")
 
-private data class ClassHeader(val name: String, val parameters: String, val superCalls: List<String>)
+private data class ClassHeader(val name: String, val parameters: String, val superCalls: List<String>, val supertypes: List<String>)
 
 private val NEXT_DECLARATION = Regex(
     """\n[ \t]*(?:@|(?:(?:public|internal|private|protected|abstract|open|data|sealed|enum|inline|value|annotation)\s+)*(?:class|interface|object|fun|val|var|typealias)\b)""",
@@ -620,13 +738,16 @@ private fun classHeaders(code: String): List<ClassHeader> = CLASS_KEYWORD.findAl
     val supertypes = code.substring(i).substringBefore('{').substringBefore("\n\n")
         .let { text -> NEXT_DECLARATION.find(text)?.let { text.substring(0, it.range.first) } ?: text }
         .trimStart()
+    val supertypeNames = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').map { entry ->
+        entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
+    }.filter { it.isNotEmpty() }
     val superCalls = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').mapNotNull { entry ->
         val name = entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
         val afterName = entry.trim().substring(entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.length).trimStart()
         val call = afterName.startsWith("(") || (afterName.startsWith("<") && matchingAngle(afterName, 0)?.let { afterName.substring(it + 1).trimStart().startsWith("(") } == true)
         name.takeIf { call && it.isNotEmpty() }
     }
-    ClassHeader(m.groupValues[1], parameters, superCalls)
+    ClassHeader(m.groupValues[1], parameters, superCalls, supertypeNames)
 }.toList()
 
 internal fun viewModelBases(preparedSources: List<String>): Set<String> {

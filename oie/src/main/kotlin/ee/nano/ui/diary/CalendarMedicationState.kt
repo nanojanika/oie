@@ -1,18 +1,20 @@
 package ee.nano.ui.diary
 
-import ee.nano.domain.model.courseProblems
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.medicationTakenFactId
-import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
+import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.util.AppLog
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,7 @@ internal class CalendarMedicationState(
     private val reminderScheduler: IMedicationReminderScheduler,
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val markTaken: MarkMedicationTakenUseCase,
+    private val writes: MedicationWrites,
     private val profileStore: IUserProfileRepository,
     private val todayProvider: () -> String,
     private val remoteWrites: RemoteWriteRouter,
@@ -104,97 +107,53 @@ internal class CalendarMedicationState(
 
     fun updateMedicationEntry(edited: MedicationEntry) {
         val targetUid = session.activeTargetUid
-        val problems = edited.courseProblems()
-        if (problems.isNotEmpty()) {
-            AppLog.w("CalendarViewModel", "updateMedicationEntry refused: $problems")
-            return
-        }
         scope.launch {
-            val stored = medications.getMedicationEntry(edited.id)
-            val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
-            medications.updateMedicationEntry(entry)
-            reminderScheduler.cancelReminder(stored ?: entry)
-            val record = medications.getMedicationRecord(entry.medicationId)
-            if (entry.reminderEnabled) {
-                val personName = session.activeTargetName ?: profileStore.get().nickname
-                reminderScheduler.scheduleReminder(
-                    entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
-                )
+            val problems = writes.updateMedicationEntry(edited, targetUid, personName = { session.activeTargetName ?: profileStore.get().nickname })
+            if (problems.isNotEmpty()) {
+                AppLog.w("CalendarViewModel", "updateMedicationEntry refused: $problems")
+                return@launch
             }
-            remoteWrites.uploadMedicationEntry(entry, entry.targetUid ?: targetUid, record)
-            session.reload()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
+            reloadAfterCourseChange()
         }
     }
 
     fun deleteMedicationEntry(entry: MedicationEntry) {
         val targetUid = session.activeTargetUid
         scope.launch {
-            medications.deleteMedicationEntry(entry)
-            reminderScheduler.cancelDeletedReminder(entry)
-            remoteWrites.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: targetUid)
-            session.reload()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
+            writes.deleteMedicationCourse(entry, targetUid)
+            reloadAfterCourseChange()
         }
     }
 
     fun deleteMedicationEntryLocal(id: Long) {
         scope.launch {
-            val stored = medications.getMedicationEntry(id)
-            medications.deleteMedicationEntryById(id)
-            if (stored != null) {
-                reminderScheduler.cancelDeletedReminder(stored)
-            } else {
-                reminderScheduler.cancelDeletedReminder(id, null)
-            }
-            session.reload()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
+            writes.deleteMedicationCourse.deleteLocalCopy(id)
+            reloadAfterCourseChange()
         }
     }
 
     fun insertMedicationRecord(medication: MedicationRecord) {
-        val tagged = medication.copy(targetUid = session.activeTargetUid)
-        scope.launch {
-            val existing = medications.getMedicationByName(tagged.name, tagged.targetUid)
-            if (existing != null) {
-                val updated = tagged.copy(id = existing.id)
-                medications.updateMedication(updated)
-                remoteWrites.uploadMedicationRecord(updated, tagged.targetUid)
-            } else {
-                val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
-                remoteWrites.uploadMedicationRecord(medications.insertMedicationWithFreshId(newRecord), tagged.targetUid)
-            }
-        }
+        val targetUid = session.activeTargetUid
+        scope.launch { writes.saveMedicationRecord(medication, targetUid) }
     }
 
     fun updateMedicationRecord(record: MedicationRecord) {
-        val tagged = record.copy(targetUid = session.activeTargetUid)
-        scope.launch {
-            medications.updateMedication(tagged)
-            remoteWrites.uploadMedicationRecord(tagged, tagged.targetUid)
-        }
+        val targetUid = session.activeTargetUid
+        scope.launch { writes.saveMedicationRecord.update(record, targetUid) }
     }
 
     fun deleteMedicationRecord(record: MedicationRecord) {
         val targetUid = session.activeTargetUid
         scope.launch {
-            cancelRemindersReferencing(record)
-            medications.deleteMedication(record)
-            remoteWrites.deleteMedicationRecordRemote(record.id, record.targetUid ?: targetUid)
-            session.reload()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
+            writes.deleteMedicationRecord(record, targetUid)
+            reloadAfterCourseChange()
         }
     }
 
-    private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
-        val entries = fallbackOnError(emptyList(), "Active courses before deleting a medication") { medications.getUncompletedMedicationEntries() }
-        entries.filter { it.medicationId == record.id }.forEach { entry ->
-            reminderScheduler.cancelDeletedReminder(entry)
-        }
+    private suspend fun reloadAfterCourseChange() {
+        session.reload()
+        refreshActiveMedicationEntries()
+        refreshAllMedicationEntries()
     }
 
     fun markMedicationTaken(entryId: Long, date: String) {
@@ -219,12 +178,7 @@ internal class CalendarMedicationState(
         val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = medications.getMedicationTakenLogForDate(entryId, date, targetUid)
-            if (existing != null) {
-                medications.deleteMedicationTakenLog(existing)
-                val entry = medications.getMedicationEntry(entryId)
-                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id, targetUid)
-            }
+            writes.deleteTakenLogsInRange(entryId, date, date, targetUid)
             if (date == currentDay.value) refreshTakenToday()
         }
     }
@@ -232,11 +186,7 @@ internal class CalendarMedicationState(
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
         val targetUid = session.activeTargetUid
         scope.launch {
-            val entry = medications.getMedicationEntry(entryId)
-            val canonicalEntryId = entry?.remoteId ?: entryId
-            medications.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid).forEach { log ->
-                emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id, targetUid)
-            }
+            writes.deleteTakenLogsInRange(entryId, startDate, endDate, targetUid)
             refreshTakenToday()
         }
     }
@@ -273,12 +223,6 @@ internal class CalendarMedicationState(
         if (date == currentDay.value) {
             _takenEntryIdsToday.update { it - remoteEntryId }
         }
-    }
-
-    private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long, targetUid: String?) {
-        val factId = medicationTakenFactId(canonicalEntryId, date)
-        remoteWrites.deleteMedicationTakenLogRemote(factId, targetUid)
-        if (legacyId != factId) remoteWrites.deleteMedicationTakenLogRemote(legacyId, targetUid)
     }
 
     suspend fun refreshTakenToday() {
@@ -334,3 +278,11 @@ internal class CalendarMedicationState(
         refreshAllMedicationEntries()
     }
 }
+
+internal class MedicationWrites(
+    val updateMedicationEntry: UpdateMedicationEntryUseCase,
+    val deleteMedicationCourse: DeleteMedicationCourseUseCase,
+    val saveMedicationRecord: SaveMedicationRecordUseCase,
+    val deleteMedicationRecord: DeleteMedicationRecordUseCase,
+    val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
+)

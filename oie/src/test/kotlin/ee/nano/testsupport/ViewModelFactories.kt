@@ -36,6 +36,13 @@ import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
+import ee.nano.domain.usecase.ChangeQuickMarkUseCase
+import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
+import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
+import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
+import ee.nano.domain.usecase.EditDayMarkUseCase
+import ee.nano.domain.usecase.EditSymptomCatalogUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -45,8 +52,10 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
@@ -227,8 +236,16 @@ internal fun calendarViewModel(
     toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks),
     saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
     markTaken = MarkMedicationTakenUseCase(medications, remoteWrites),
+    updateMedicationEntry = UpdateMedicationEntryUseCase(medications, reminderScheduler, remoteWrites),
+    deleteMedicationCourse = DeleteMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
+    saveMedicationRecord = SaveMedicationRecordUseCase(medications, remoteWrites),
+    deleteMedicationRecord = DeleteMedicationRecordUseCase(medications, reminderScheduler, remoteWrites),
+    deleteTakenLogsInRange = DeleteTakenLogsInRangeUseCase(medications, remoteWrites),
+    editDayMark = EditDayMarkUseCase(diaryEntries, dayMarks, remoteWrites, dayLocks),
+    changeQuickMark = ChangeQuickMarkUseCase(dayMarks, remoteWrites),
+    deleteDiaryEntry = DeleteDiaryEntryUseCase(diaryEntries, remoteWrites),
+    editSymptomCatalog = EditSymptomCatalogUseCase(symptomCatalog),
     remoteWrites = remoteWrites,
-    dayLocks = dayLocks,
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,

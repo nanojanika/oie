@@ -33,11 +33,19 @@ import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.usecase.ChangeQuickMarkUseCase
+import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
+import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
+import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
+import ee.nano.domain.usecase.EditDayMarkUseCase
+import ee.nano.domain.usecase.EditSymptomCatalogUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
-import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.sync.SyncReadinessSource
 import ee.nano.sync.SyncTarget
@@ -71,8 +79,16 @@ class CalendarViewModel(
     private val toggleDayMark: ToggleDayMarkUseCase,
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val markTaken: MarkMedicationTakenUseCase,
+    private val updateMedicationEntry: UpdateMedicationEntryUseCase,
+    private val deleteMedicationCourse: DeleteMedicationCourseUseCase,
+    private val saveMedicationRecord: SaveMedicationRecordUseCase,
+    private val deleteMedicationRecord: DeleteMedicationRecordUseCase,
+    private val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
+    private val editDayMark: EditDayMarkUseCase,
+    private val changeQuickMark: ChangeQuickMarkUseCase,
+    private val deleteDiaryEntry: DeleteDiaryEntryUseCase,
+    private val editSymptomCatalog: EditSymptomCatalogUseCase,
     private val remoteWrites: RemoteWriteRouter,
-    private val dayLocks: DayWriteLocks,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository,
@@ -114,8 +130,9 @@ class CalendarViewModel(
     )
 
     private val medicationState = CalendarMedicationState(
-        viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken, profileStore, todayProvider,
-        remoteWrites,
+        viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken,
+        MedicationWrites(updateMedicationEntry, deleteMedicationCourse, saveMedicationRecord, deleteMedicationRecord, deleteTakenLogsInRange),
+        profileStore, todayProvider, remoteWrites,
         onDayChanged = ::onDayChanged
     )
 
@@ -158,10 +175,9 @@ class CalendarViewModel(
     )
 
     private val dayMarkState = CalendarDayMarkState(
-        viewModelScope, session, monthGrid, diaryEntries, dayMarks, toggleDayMark, dayLocks, _selectedDay,
+        viewModelScope, session, monthGrid, dayMarks, toggleDayMark, editDayMark, changeQuickMark, _selectedDay,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
-        currentStationId = ::currentStationId,
-        remoteWrites = remoteWrites
+        currentStationId = ::currentStationId
     )
 
     val localQuickMarkIds: StateFlow<Set<Long>> = dayMarkState.localQuickMarkIds
@@ -462,15 +478,11 @@ class CalendarViewModel(
     }
 
     fun addCustomSymptom(nameEt: String, icon: String) {
-        viewModelScope.launch {
-            symptomCatalog.insertSymptom(SymptomRecord(nameEt = nameEt, icon = icon, isCustom = true))
-        }
+        viewModelScope.launch { editSymptomCatalog.addCustomSymptom(nameEt, icon) }
     }
 
     fun addCustomIcon(icon: String) {
-        viewModelScope.launch {
-            symptomCatalog.insertCustomIcon(CustomIcon(icon = icon))
-        }
+        viewModelScope.launch { editSymptomCatalog.addCustomIcon(icon) }
     }
 
     fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null): Unit =
@@ -560,15 +572,11 @@ class CalendarViewModel(
     internal fun updateCurrentDayIfNeeded(): Boolean = medicationState.updateCurrentDayIfNeeded()
 
     fun updateSymptomRecord(record: SymptomRecord) {
-        viewModelScope.launch {
-            symptomCatalog.updateSymptom(record)
-        }
+        viewModelScope.launch { editSymptomCatalog.update(record) }
     }
 
     fun deleteSymptomRecord(record: SymptomRecord) {
-        viewModelScope.launch {
-            symptomCatalog.deleteSymptomWithJunctions(record)
-        }
+        viewModelScope.launch { editSymptomCatalog.delete(record) }
     }
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int): Unit =
@@ -626,8 +634,7 @@ class CalendarViewModel(
         val targetUid = session.activeTargetUid
         forgetSavedDay()
         viewModelScope.launch {
-            diaryEntries.deleteEntry(entry)
-            remoteWrites.deleteDiaryEntryRemote(entry.id, targetUid)
+            deleteDiaryEntry(entry, targetUid)
             _selectedDay.value = null
             loadCalendar()
         }
