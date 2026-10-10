@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
 import java.util.Locale.ROOT
@@ -99,14 +100,16 @@ class DiaryCalendarRenderBenchmarkTest {
 
     @androidx.compose.runtime.Composable
     private fun CandidateCalendar(days: List<CalendarDay>) {
-        CalendarRows(days, CANDIDATE_TAG) { day ->
-            SymptomDayCell(
-                day = day,
-                isMarked = day.dayNum % 3 == 0,
-                modifier = Modifier.weight(1f),
-                onClick = {},
-                onLongClick = {}
-            )
+        ProvideAppWindow {
+            CalendarRows(days, CANDIDATE_TAG) { day ->
+                SymptomDayCell(
+                    day = day,
+                    isMarked = day.dayNum % 3 == 0,
+                    modifier = Modifier.weight(1f),
+                    onClick = {},
+                    onLongClick = {}
+                )
+            }
         }
     }
 
