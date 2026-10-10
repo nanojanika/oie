@@ -1,6 +1,7 @@
 package ee.nano.app
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.R
 import ee.nano.notification.ExactAlarmGrant
@@ -138,15 +139,31 @@ class BackupRulesTest {
     }
 
     @Test
-    fun `the manifest keeps backup on and points at both rule files`() {
+    fun `the manifest takes allowBackup from the per-API resource and points at both rule files`() {
         val application = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
             .newDocumentBuilder().parse(repoFile("oie/src/main/AndroidManifest.xml"))
             .getElementsByTagName("application").item(0) as Element
         fun attr(name: String) = application.getAttributeNS(ANDROID_NS, name)
 
-        assertEquals("true", attr("allowBackup"))
+        assertEquals("@bool/oie_allow_backup", attr("allowBackup"))
         assertEquals("@xml/data_extraction_rules", attr("dataExtractionRules"))
         assertEquals("@xml/backup_rules", attr("fullBackupContent"))
+    }
+
+    private val allowBackupFlag get() = app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0
+
+    @Test
+    @Config(sdk = [24, 26, 27])
+    fun `allowBackup resolves off on API 24 to 27`() {
+        assertFalse(app.resources.getBoolean(R.bool.oie_allow_backup))
+        assertFalse(allowBackupFlag)
+    }
+
+    @Test
+    @Config(sdk = [28, 34])
+    fun `allowBackup resolves on from API 28`() {
+        assertTrue(app.resources.getBoolean(R.bool.oie_allow_backup))
+        assertTrue(allowBackupFlag)
     }
 
     private companion object {
