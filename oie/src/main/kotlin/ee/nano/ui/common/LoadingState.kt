@@ -17,9 +17,9 @@ import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
 
 @Composable
-fun LoadingState() {
+fun LoadingState(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)

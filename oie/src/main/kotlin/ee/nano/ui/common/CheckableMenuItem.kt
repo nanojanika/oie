@@ -28,7 +28,7 @@ fun Modifier.checkableMenuItem(checked: Boolean): Modifier = semantics {
 fun Modifier.selectedMenuItem(selected: Boolean): Modifier = semantics { this.selected = selected }
 
 @Composable
-internal fun CheckboxMenuItem(label: String, checked: Boolean, onClick: () -> Unit) {
+internal fun CheckboxMenuItem(label: String, checked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -37,7 +37,7 @@ internal fun CheckboxMenuItem(label: String, checked: Boolean, onClick: () -> Un
             }
         },
         onClick        = onClick,
-        modifier       = Modifier.checkableMenuItem(checked),
+        modifier       = modifier.checkableMenuItem(checked),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     )
 }

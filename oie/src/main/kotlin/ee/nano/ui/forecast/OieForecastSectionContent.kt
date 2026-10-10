@@ -142,6 +142,7 @@ fun ForecastRoute(
 @Composable
 fun ForecastScreen(
     state: ForecastScreenState,
+    modifier: Modifier = Modifier,
     onEvent: (ForecastEvent) -> Unit,
 ) {
     val headerExpanded = state.headerExpanded
@@ -149,7 +150,7 @@ fun ForecastScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) {
@@ -429,6 +430,7 @@ private fun ForecastUnavailableContent(
 internal fun TrendsView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
+    modifier: Modifier = Modifier,
     markedDates: Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptomsByDate: Map<String, List<String>> = emptyMap()
@@ -437,7 +439,7 @@ internal fun TrendsView(
     val snapshot = state.snapshot
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
@@ -479,13 +481,14 @@ internal fun TrendsView(
 internal fun ValuesView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
+    modifier: Modifier = Modifier,
     markedDates: Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptomsByDate: Map<String, List<String>> = emptyMap()
 ) {
     val lang = LocalAppLanguage.current
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -518,6 +521,7 @@ internal fun ValuesView(
 @Composable
 internal fun ForecastDayValueCard(
     day: OieForecastDay,
+    modifier: Modifier = Modifier,
     isMarked: Boolean = false,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptoms: List<String> = emptyList()
@@ -532,7 +536,7 @@ internal fun ForecastDayValueCard(
     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)

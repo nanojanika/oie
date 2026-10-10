@@ -70,6 +70,7 @@ internal fun shellNavigation(sizeClass: WindowSizeClass): ShellNavigation {
 internal fun AppBottomBar(
     activeSection: NavSection,
     iconOnly: Boolean,
+    modifier: Modifier = Modifier,
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -78,7 +79,7 @@ internal fun AppBottomBar(
     val bottomInset = insets.exclude(consumed).asPaddingValues().calculateBottomPadding()
     val barColors = NavigationBarItemDefaults.colors()
     NavigationBar(
-        modifier = Modifier
+        modifier = modifier
             .onConsumedWindowInsetsChanged { consumed = it }
             .then(if (iconOnly) Modifier.height(40.dp + bottomInset) else Modifier),
         windowInsets = insets
@@ -106,11 +107,12 @@ internal fun AppBottomBar(
 internal fun AppNavigationRail(
     activeSection: NavSection,
     iconOnly: Boolean,
+    modifier: Modifier = Modifier,
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val railColors = NavigationRailItemDefaults.colors()
-    NavigationRail(modifier = if (iconOnly) Modifier else Modifier.width(104.dp)) {
+    NavigationRail(modifier = if (iconOnly) modifier else modifier.width(104.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(
                 modifier            = Modifier.verticalScroll(rememberScrollState()),

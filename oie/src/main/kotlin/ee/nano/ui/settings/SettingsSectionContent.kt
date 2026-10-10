@@ -98,6 +98,7 @@ fun SettingsRoute(
 fun SettingsScreen(
     state:             SettingsScreenState,
     linkCalls:         ChildLinkCalls,
+    modifier:          Modifier = Modifier,
     hasLanguagePicker: Boolean = true,
     onEvent:           (SettingsEvent) -> Unit
 ) {
@@ -117,7 +118,7 @@ fun SettingsScreen(
         onDeleteDependent = { onEvent(SettingsEvent.DeleteDependent(it)) }
     )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
 
         AdaptiveTopBar(
             title = AppStrings.get("settings.title", lang),
@@ -269,8 +270,8 @@ internal fun avatarOptionBorderColor(selected: Boolean, scheme: ColorScheme): Co
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit) {
-    FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+internal fun DependentAvatarPicker(selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    FlowRow(modifier = modifier.fillMaxWidth().selectableGroup()) {
         AVATAR_OPTIONS.forEach { emoji ->
             Box(
                 modifier = Modifier

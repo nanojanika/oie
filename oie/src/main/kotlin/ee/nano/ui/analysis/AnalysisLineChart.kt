@@ -99,6 +99,7 @@ data class ChartSeries(
 @Composable
 fun AnalysisLineChart(
     series:                 List<ChartSeries>,
+    modifier:               Modifier                   = Modifier,
     startDate:              String?                    = null,
     endDate:                String?                    = null,
     markedDates:            Set<String>                = emptySet(),
@@ -110,12 +111,11 @@ fun AnalysisLineChart(
     monitoredSymptomIds:    Set<Long>                  = emptySet(),
     allSymptoms:            List<SymptomRecord>        = emptyList(),
     chartHeight:            Dp                         = 220.dp,
-    modifier:               Modifier                   = Modifier.fillMaxWidth(),
     onZoomChange:           ((Float) -> Unit)?         = null
 ) {
     val activeSeries = series.filter { it.points.size >= 2 }
     if (activeSeries.isEmpty()) {
-        EmptyChartPlaceholder(modifier)
+        EmptyChartPlaceholder(modifier.fillMaxWidth())
         return
     }
 
@@ -125,7 +125,7 @@ fun AnalysisLineChart(
         activeSeries.flatMap { s -> s.points.map { it.first } }
             .distinct().sorted()
     }
-    if (allDates.isEmpty()) { EmptyChartPlaceholder(modifier); return }
+    if (allDates.isEmpty()) { EmptyChartPlaceholder(modifier.fillMaxWidth()); return }
 
     val maxValue = activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull()
         ?.coerceAtLeast(1f) ?: 1f
@@ -151,7 +151,7 @@ fun AnalysisLineChart(
         analysisChartDescription(activeSeries, allDates, markedDates, symptomSeverityByDate, showSymptoms, chartLang)
     }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val screenWidth    = maxWidth
             val chartBodyWidth = (screenWidth - yAxisWidth) * localZoom
@@ -627,8 +627,9 @@ private fun ChartLegend(
 }
 
 @Composable
-internal fun SymptomFeelingLegendItem(label: String) {
+internal fun SymptomFeelingLegendItem(label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {

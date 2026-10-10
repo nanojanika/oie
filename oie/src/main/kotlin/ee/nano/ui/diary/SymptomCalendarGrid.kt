@@ -52,13 +52,14 @@ fun SymptomCalendarGrid(
     onNext:          () -> Unit,
     onDayTap:        (String) -> Unit,
     onDayLongPress:  (String) -> Unit,
+    modifier:        Modifier = Modifier,
     dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
     markedLabel:     String? = null,
     isReadOnly:      Boolean = false
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
@@ -203,10 +204,10 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
+fun SymptomCalendarLegend(monitoredSymptomLabel: String?, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     FlowRow(
-        modifier              = Modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
+        modifier              = modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
         horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
         verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
     ) {

@@ -28,9 +28,9 @@ internal fun SettingsSourcesSection(lang: AppLanguage, onOpen: (String) -> Unit)
 }
 
 @Composable
-internal fun SourceCredits(lang: AppLanguage, onOpen: (String) -> Unit) {
+internal fun SourceCredits(lang: AppLanguage, modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     Column(
-        modifier            = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+        modifier            = modifier.fillMaxWidth().padding(vertical = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

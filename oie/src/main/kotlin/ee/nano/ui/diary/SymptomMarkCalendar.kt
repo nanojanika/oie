@@ -22,6 +22,7 @@ import ee.nano.util.LocalAppLanguage
 fun SymptomMarkCalendar(
     state: CalendarSectionState,
     actions: CalendarSectionActions,
+    modifier:               Modifier = Modifier,
     monitoredSymptomLabel:  String? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -171,7 +172,7 @@ fun SymptomMarkCalendar(
     val compactHeight = rememberIsCompactHeight()
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING),

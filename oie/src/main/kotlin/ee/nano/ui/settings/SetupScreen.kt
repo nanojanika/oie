@@ -61,6 +61,7 @@ import ee.nano.ui.theme.Spacing
 
 @Composable
 fun SetupScreen(
+    modifier: Modifier = Modifier,
     existingProfile: UserProfile? = null,
     onCancel: (() -> Unit)? = null,
     roleChangePending: Boolean = false,
@@ -89,7 +90,7 @@ fun SetupScreen(
     BackHandler(enabled = onCancel != null) { onCancel?.invoke() }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         color    = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {

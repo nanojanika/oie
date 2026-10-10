@@ -20,6 +20,7 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun CorrelationAnonymousContent(
     hasAnyDataOverall: Boolean,
+    modifier: Modifier = Modifier,
     onOpenDiary: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -27,7 +28,7 @@ fun CorrelationAnonymousContent(
     val descKey  = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.description" else "analysis.overlaps.description"
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(Spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,

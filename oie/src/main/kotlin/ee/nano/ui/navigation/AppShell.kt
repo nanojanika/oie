@@ -177,12 +177,14 @@ internal fun ShellScaffold(
     activeSection: NavSection,
     startSection:  NavSection,
     onSelect:      (NavSection) -> Unit,
+    modifier:      Modifier = Modifier,
     sectionKey:    String = activeSection.name,
     sectionStates: SaveableStateHolder = rememberSaveableStateHolder(),
     section:       @Composable () -> Unit
 ) {
     BackHandler(enabled = activeSection != startSection) { onSelect(startSection) }
     Scaffold(
+        modifier = modifier,
         contentWindowInsets = shellContentInsets(),
         bottomBar = {
             if (!navigation.rail) {

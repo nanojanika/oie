@@ -169,10 +169,10 @@ internal fun SettingsRelationRequests(
 }
 
 @Composable
-internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, onDismiss: () -> Unit) {
+internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, modifier: Modifier = Modifier, onDismiss: () -> Unit) {
     lastError?.let { err ->
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             colors   = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer
             )

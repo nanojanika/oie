@@ -190,9 +190,9 @@ fun ExportSetupSheet(
 }
 
 @Composable
-fun ExportPreviewRow(label: String, value: String) {
+fun ExportPreviewRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(

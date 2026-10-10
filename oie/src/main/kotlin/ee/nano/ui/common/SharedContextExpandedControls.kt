@@ -61,6 +61,7 @@ fun SharedContextExpandedControls(
     onDateRangePresetChanged: (DateRangePreset) -> Unit,
     onSharedDateRangeChanged: (String, String, Boolean) -> Unit,
     onSelectedStationChanged: (OieStation) -> Unit,
+    modifier: Modifier = Modifier,
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
     showPerson: Boolean = true,
@@ -89,7 +90,7 @@ fun SharedContextExpandedControls(
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
 
-    Column {
+    Column(modifier = modifier) {
         if (showPerson) {
             ChildFilterBar(
                 linkedChildren = linkedChildren,

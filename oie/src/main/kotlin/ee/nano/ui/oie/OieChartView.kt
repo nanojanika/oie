@@ -13,8 +13,8 @@ import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.diary.medicationCategoryColor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.contentDescription
@@ -35,14 +35,12 @@ import ee.nano.ui.theme.ChartTextSize
 fun OieSparkline(
     dataPoints:         List<OieDataPoint>,
     lineColor:          Color,
+    modifier:           Modifier                   = Modifier,
     indicator:          OieIndicator?           = null,
     markedDates:         Set<String>                = emptySet(),
     medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
     useSeverityColoring: Boolean                    = true,
-    symptomsByDate:      Map<String, List<String>>  = emptyMap(),
-    modifier:            Modifier                   = Modifier
-        .fillMaxWidth()
-        .height(56.dp)
+    symptomsByDate:      Map<String, List<String>>  = emptyMap()
 ) {
     if (dataPoints.size < 2) return
 
@@ -55,8 +53,10 @@ fun OieSparkline(
     }
 
     Canvas(
-        modifier = if (description.isBlank()) modifier
-                   else modifier.semantics { contentDescription = description }
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .then(if (description.isBlank()) Modifier else Modifier.semantics { contentDescription = description })
     ) {
         val w       = size.width
         val h       = size.height

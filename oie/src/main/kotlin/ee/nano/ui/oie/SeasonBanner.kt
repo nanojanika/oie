@@ -50,6 +50,7 @@ import ee.nano.ui.theme.forecastLineLegend
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonBanner(
+    modifier: Modifier = Modifier,
     station: OieStation = OieStation.DEFAULT,
     showForecastLegend: Boolean = false,
     lastMeasuredDate: String? = null,
@@ -73,7 +74,7 @@ fun SeasonBanner(
         ?.let { OieIndicator.fromId(it) }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
@@ -176,15 +177,16 @@ private fun oiePeriodText(dateRange: DateRange?, measurements: List<OieMeasureme
 internal fun BannerSourceLocationLine(
     text: String,
     isHeadline: Boolean,
+    modifier: Modifier = Modifier,
     clickLabel: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     if (onClick == null) {
-        BannerSourceLocationText(text, isHeadline, isLink = false)
+        BannerSourceLocationText(text, isHeadline, isLink = false, modifier = modifier)
         return
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
         contentAlignment = Alignment.CenterStart
@@ -194,10 +196,11 @@ internal fun BannerSourceLocationLine(
 }
 
 @Composable
-private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: Boolean) {
+private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: Boolean, modifier: Modifier = Modifier) {
     val compactHeight = rememberIsCompactHeight()
     Text(
         text       = text,
+        modifier   = modifier,
         style      = when {
             !isHeadline -> MaterialTheme.typography.bodyMedium
             compactHeight -> MaterialTheme.typography.titleSmall
@@ -210,9 +213,10 @@ private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: 
 }
 
 @Composable
-internal fun BannerLastMeasuredLine(text: String) {
+internal fun BannerLastMeasuredLine(text: String, modifier: Modifier = Modifier) {
     Text(
         text  = text,
+        modifier = modifier,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     )
@@ -220,9 +224,9 @@ internal fun BannerLastMeasuredLine(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SeverityLegendRow(spacing: Dp, items: @Composable () -> Unit) {
+internal fun SeverityLegendRow(spacing: Dp, modifier: Modifier = Modifier, items: @Composable () -> Unit) {
     Row(
-        modifier          = Modifier.fillMaxWidth(),
+        modifier          = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FlowRow(
@@ -237,8 +241,9 @@ internal fun SeverityLegendRow(spacing: Dp, items: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun OieSeverityLegendItem(severity: OieSeverity, label: String) {
+internal fun OieSeverityLegendItem(severity: OieSeverity, label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -252,8 +257,9 @@ internal fun OieSeverityLegendItem(severity: OieSeverity, label: String) {
 }
 
 @Composable
-internal fun TrendLegendItem(trend: OieTrend, label: String) {
+internal fun TrendLegendItem(trend: OieTrend, label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -267,10 +273,11 @@ internal fun TrendLegendItem(trend: OieTrend, label: String) {
 }
 
 @Composable
-internal fun ForecastLineLegendItem() {
+internal fun ForecastLineLegendItem(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     val lineColor = MaterialTheme.colorScheme.forecastLineLegend
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

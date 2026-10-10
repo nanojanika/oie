@@ -146,6 +146,7 @@ fun MedicationDayContent(
     onEdit:        (MedicationEntry) -> Unit,
     onDelete:      (MedicationEntry) -> Unit,
     lang:          AppLanguage,
+    modifier:      Modifier = Modifier,
     readOnly:      Boolean = false
 ) {
     var confirmDeleteEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -185,7 +186,7 @@ fun MedicationDayContent(
     }
 
     Column(
-        modifier            = Modifier
+        modifier            = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.xl)

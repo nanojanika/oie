@@ -28,10 +28,10 @@ import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
 
 @Composable
-fun ErrorState(kind: RemoteErrorKind, onRetry: () -> Unit) {
+fun ErrorState(kind: RemoteErrorKind, modifier: Modifier = Modifier, onRetry: () -> Unit) {
     val lang = LocalAppLanguage.current
     Box(
-        modifier         = Modifier.fillMaxSize().padding(Spacing.xxl),
+        modifier         = modifier.fillMaxSize().padding(Spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
         Column(

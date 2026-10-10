@@ -27,11 +27,12 @@ import ee.nano.ui.theme.Spacing
 
 @Composable
 fun LinkedParentRow(
-    parent: LinkedParent
+    parent: LinkedParent,
+    modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = Modifier
+        modifier              = modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
@@ -60,11 +61,12 @@ fun LinkedParentRow(
 @Composable
 fun LinkedChildRow(
     child:    LinkedChild,
+    modifier: Modifier = Modifier,
     onUnlink: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = Modifier
+        modifier              = modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
@@ -105,11 +107,12 @@ fun DependentPersonRow(
     person: DependentPerson,
     onEdit:     () -> Unit,
     onDelete:  () -> Unit,
+    modifier:  Modifier = Modifier,
     deleteEnabled: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = Modifier
+        modifier              = modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,

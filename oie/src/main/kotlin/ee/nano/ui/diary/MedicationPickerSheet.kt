@@ -353,10 +353,10 @@ private fun MedicationSelectorSection(
 }
 
 @Composable
-internal fun SingleDayRow(state: MedicationPickerState) {
+internal fun SingleDayRow(state: MedicationPickerState, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     val today = remember { DateUtils.today() }
-    SwitchRow(AppStrings.get("med.picker.single_day", lang), state.isSingleDay.value) { on ->
+    SwitchRow(AppStrings.get("med.picker.single_day", lang), state.isSingleDay.value, modifier) { on ->
         state.isSingleDay.value = on
         if (on) {
             state.endDate.value = state.startDate.value
@@ -373,9 +373,9 @@ internal fun SingleDayRow(state: MedicationPickerState) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier          = Modifier
+        modifier          = modifier
             .fillMaxWidth()
             .heightIn(min = MIN_TOUCH_TARGET)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),

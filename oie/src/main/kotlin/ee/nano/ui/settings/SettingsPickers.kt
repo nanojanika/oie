@@ -42,9 +42,14 @@ internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (The
 }
 
 @Composable
-internal fun <T> RadioOptions(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> RadioOptions(
+    options: List<Pair<T, String>>,
+    selected: T,
+    modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit
+) {
     Column(
-        modifier            = Modifier.selectableGroup(),
+        modifier            = modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         options.forEach { (key, label) ->

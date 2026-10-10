@@ -32,11 +32,11 @@ import ee.nano.util.displayNickname
 @Composable
 fun CompactSharedContextSummary(
     selectedContext: SelectedAppContext,
+    modifier: Modifier = Modifier,
     profile: UserProfile? = null,
     linkedChildren: List<LinkedChild> = emptyList(),
     dependents: List<DependentPerson> = emptyList(),
     showPlace: Boolean,
-    modifier: Modifier = Modifier,
     showPerson: Boolean = true,
     showPeriod: Boolean = true,
     useForecastDates: Boolean = false,

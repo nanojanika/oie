@@ -53,6 +53,7 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun OieHistoryView(
     measurements:      List<OieMeasurement>,
+    modifier:          Modifier = Modifier,
     markedDates:       Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptomsByDate:    Map<String, List<String>> = emptyMap(),
@@ -66,7 +67,7 @@ fun OieHistoryView(
         .entries
         .sortedByDescending { it.key }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoColumns = maxWidth >= TWO_COLUMN_MIN_WIDTH
 
         LazyColumn(
@@ -276,10 +277,11 @@ private fun IndicatorChip(measurement: OieMeasurement) {
 }
 
 @Composable
-internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
+internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>, modifier: Modifier = Modifier) {
     val visible  = medications.take(2)
     val overflow = medications.size - visible.size
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
     ) {
@@ -307,8 +309,9 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
 }
 
 @Composable
-internal fun MarkedDayBadge() {
+internal fun MarkedDayBadge(modifier: Modifier = Modifier) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(4.dp),
         color = SymptomMarkColor.copy(alpha = MarkedDayBadgeTintAlpha)
     ) {
@@ -323,8 +326,8 @@ internal fun MarkedDayBadge() {
 }
 
 @Composable
-internal fun AllergySymptomsBadge(symptoms: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+internal fun AllergySymptomsBadge(symptoms: List<String>, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         symptoms.take(3).forEach { s ->
             val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
             if (icon.isNotEmpty()) {

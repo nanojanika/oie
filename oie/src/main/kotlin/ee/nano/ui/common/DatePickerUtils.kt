@@ -361,6 +361,7 @@ fun MonthNavigationHeader(
     monthLabel:       String,
     onPrev:           () -> Unit,
     onNext:           () -> Unit,
+    modifier:         Modifier = Modifier,
     onMonthSelected:  (year: Int, month: Int) -> Unit
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
@@ -378,7 +379,7 @@ fun MonthNavigationHeader(
     }
 
     Row(
-        modifier              = Modifier.fillMaxWidth(),
+        modifier              = modifier.fillMaxWidth(),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
