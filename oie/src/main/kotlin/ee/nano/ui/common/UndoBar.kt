@@ -26,15 +26,30 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
 
     val pending = request ?: return
 
+    UndoSnackbar(
+        message     = pending.message,
+        actionLabel = pending.actionLabel,
+        modifier    = modifier,
+        onUndo      = { scope.launch { controller.undo() } }
+    )
+}
+
+@Composable
+internal fun BoxScope.UndoSnackbar(
+    message: String,
+    actionLabel: String?,
+    modifier: Modifier = Modifier,
+    onUndo: () -> Unit
+) {
     Snackbar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(16.dp),
-        action = pending.actionLabel?.let { label ->
+        action = actionLabel?.let { label ->
             {
                 TextButton(
-                    onClick = { scope.launch { controller.undo() } },
+                    onClick = onUndo,
                     colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
                 ) {
                     Text(label)
@@ -42,6 +57,6 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
             }
         }
     ) {
-        Text(pending.message)
+        Text(message)
     }
 }

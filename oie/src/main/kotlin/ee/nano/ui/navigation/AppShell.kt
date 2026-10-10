@@ -164,64 +164,70 @@ fun AppShell(
                 showEditProfile = false
             }
         } else {
-            Scaffold(
-            contentWindowInsets = shellContentInsets(),
-            bottomBar = {
-                if (!navigation.rail) {
-                    AppBottomBar(
-                        activeSection = activeSection,
-                        iconOnly      = navigation.iconOnly,
-                        onSelect      = { activeSectionName = it.name }
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().shellContentPadding(innerPadding)) {
-            Row(
-                modifier = Modifier.fillMaxSize()
+            ShellScaffold(
+                navigation    = navigation,
+                activeSection = activeSection,
+                onSelect      = { activeSectionName = it.name }
             ) {
-                if (navigation.rail) {
-                    AppNavigationRail(
-                        activeSection = activeSection,
-                        iconOnly      = navigation.iconOnly,
-                        onSelect      = { activeSectionName = it.name }
-                    )
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    SectionContent(
-                        activeSection       = activeSection,
-                        diarySubTab         = diarySubTab,
-                        oieVm            = oieVm,
-                        forecastVm          = forecastVm,
-                        calendarVm          = calendarVm,
-                        analysisDataVm      = analysisDataVm,
-                        correlationVm       = correlationVm,
-                        syncVm              = syncVm,
-                        onEditProfile       = { showEditProfile = true },
-                        currentLanguage     = currentLanguage,
-                        onLanguageChanged   = { newLang ->
-                            currentLanguage = newLang
-                            profileStore.setLanguage(newLang)
-                            ee.nano.notification.NotificationChannels.refresh(context, newLang)
-                        },
-                        onDefaultTabChanged = { newTab ->
-                            val (_, subTab) = when (newTab) {
-                                UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
-                                UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
-                                else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
-                            }
-                            diarySubTabName = subTab.name
-                        },
-                        onOpenDiary = { activeSectionName = NavSection.DIARY.name }
-                    )
-                }
-            }
-            UndoBar()
+                SectionContent(
+                    activeSection       = activeSection,
+                    diarySubTab         = diarySubTab,
+                    oieVm            = oieVm,
+                    forecastVm          = forecastVm,
+                    calendarVm          = calendarVm,
+                    analysisDataVm      = analysisDataVm,
+                    correlationVm       = correlationVm,
+                    syncVm              = syncVm,
+                    onEditProfile       = { showEditProfile = true },
+                    currentLanguage     = currentLanguage,
+                    onLanguageChanged   = { newLang ->
+                        currentLanguage = newLang
+                        profileStore.setLanguage(newLang)
+                        ee.nano.notification.NotificationChannels.refresh(context, newLang)
+                    },
+                    onDefaultTabChanged = { newTab ->
+                        val (_, subTab) = when (newTab) {
+                            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                            else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                        }
+                        diarySubTabName = subTab.name
+                    },
+                    onOpenDiary = { activeSectionName = NavSection.DIARY.name }
+                )
             }
         }
     }
 }
 }
+
+@Composable
+internal fun ShellScaffold(
+    navigation:    ShellNavigation,
+    activeSection: NavSection,
+    onSelect:      (NavSection) -> Unit,
+    section:       @Composable () -> Unit
+) {
+    Scaffold(
+        contentWindowInsets = shellContentInsets(),
+        bottomBar = {
+            if (!navigation.rail) {
+                AppBottomBar(activeSection = activeSection, iconOnly = navigation.iconOnly, onSelect = onSelect)
+            }
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().shellContentPadding(innerPadding)) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (navigation.rail) {
+                    AppNavigationRail(activeSection = activeSection, iconOnly = navigation.iconOnly, onSelect = onSelect)
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    section()
+                }
+            }
+            UndoBar()
+        }
+    }
 }
 
 @Composable

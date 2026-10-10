@@ -22,9 +22,10 @@ import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.OiePreviewTheme
 
 @Composable
 fun EffectivenessTimeline(
@@ -124,10 +125,10 @@ private fun UnknownDayLegend() {
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
-fun EffectivenessTimelinePreview() {
-    MaterialTheme {
+private fun EffectivenessTimelinePreview() {
+    OiePreviewTheme {
         val sampleDay = DailyEffectiveness(
             date = "2026-08-10",
             dominantOie = OieIndicator.BIRCH,
