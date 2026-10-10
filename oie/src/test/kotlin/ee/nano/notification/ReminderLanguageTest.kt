@@ -1,6 +1,7 @@
 package ee.nano.notification
 
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -10,6 +11,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -80,7 +82,32 @@ class ReminderLanguageTest {
         assertEquals("Medication reminders", manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID).name)
         val posted = shadowOf(manager).allNotifications.single()
         assertEquals("Taken", posted.actions.single().title)
+        assertEquals("the app's own icons", ee.nano.R.drawable.ic_notification, posted.smallIcon.resId)
+        assertEquals(ee.nano.R.drawable.ic_notification_taken, posted.actions.single().getIcon().resId)
+        assertEquals("the channel no longer sets lock-screen visibility, so the reminder does", Notification.VISIBILITY_PUBLIC, posted.visibility)
         assertEquals("", shadowOf(posted.deleteIntent).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME))
+    }
+
+    @Test
+    fun `refresh creates both channels with their ids, importances and app-language names`() {
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        NotificationChannels.refresh(app, AppLanguage.EN)
+
+        val medication = manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID)
+        assertEquals("Medication reminders", medication.name)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, medication.importance)
+        assertEquals(true, medication.shouldVibrate())
+        assertEquals(true, medication.shouldShowLights())
+        assertEquals(AppStrings.get("notif.med_channel_desc", AppLanguage.EN), medication.description)
+        val system = manager.getNotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, system.importance)
+        assertEquals(AppStrings.get("notif.system_channel_name", AppLanguage.EN), system.name)
+        assertEquals(AppStrings.get("notif.system_channel_desc", AppLanguage.EN), system.description)
+
+        NotificationChannels.refresh(app, AppLanguage.ET)
+        assertEquals("Ravimi meeldetuletused", manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID).name)
+        assertEquals(AppStrings.get("notif.system_channel_name", AppLanguage.ET), manager.getNotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID).name)
     }
 
     @Test

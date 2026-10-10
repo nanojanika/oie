@@ -10,7 +10,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import ee.nano.R
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
 import ee.nano.util.AppStrings
 
@@ -47,10 +49,9 @@ object DatabaseUpdateNotice {
             return
         }
         val lang = reminderLanguage()
-        NotificationChannels.ensureMedication(context, lang, renameExisting = false)
         val body = AppStrings.get("notif.db_update_body", lang)
-        val notification = NotificationCompat.Builder(context, MedicationReminderReceiver.CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+        val notification = NotificationCompat.Builder(context, channelFor(context, lang))
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(AppStrings.get("notif.db_update_title", lang))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -64,13 +65,26 @@ object DatabaseUpdateNotice {
         manager(context)?.notify(NOTIFICATION_TAG, NOTIFICATION_ID, notification)
     }
 
+    internal fun channelFor(context: Context, lang: AppLanguage): String {
+        NotificationChannels.ensureSystem(context, lang, renameExisting = false)
+        if (!NotificationChannels.isBlocked(context, NotificationChannels.SYSTEM_CHANNEL_ID)) return NotificationChannels.SYSTEM_CHANNEL_ID
+        NotificationChannels.ensureMedication(context, lang, renameExisting = false)
+        if (NotificationChannels.isBlocked(context, MedicationReminderReceiver.CHANNEL_ID)) {
+            AppLog.w(TAG, "Database update notice not shown: both notification channels are blocked")
+        }
+        return MedicationReminderReceiver.CHANNEL_ID
+    }
+
     fun clear(context: Context) {
         manager(context)?.cancel(NOTIFICATION_TAG, NOTIFICATION_ID)
     }
 
     private fun launchIntent(context: Context): PendingIntent? =
         context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP) }
+            ?.apply {
+                action = ACTION_OPEN_APP
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
             ?.let { PendingIntent.getActivity(context, NOTIFICATION_ID, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
 
     private fun manager(context: Context): NotificationManager? =
@@ -79,5 +93,6 @@ object DatabaseUpdateNotice {
     private fun openDiaryDatabase(context: Context): DiaryDatabase =
         DiaryDatabase.getInstance(context).also { it.openHelper.writableDatabase }
 
+    private const val ACTION_OPEN_APP = "ee.nano.action.OPEN_FROM_DATABASE_NOTICE"
     private const val TAG = "DatabaseUpdateNotice"
 }

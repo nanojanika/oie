@@ -2,12 +2,14 @@ package ee.nano.app
 
 import android.content.Intent
 import ee.nano.notification.MedicationReminderReceiver
+import ee.nano.sync.SystemMessageNotifier
 import ee.nano.ui.navigation.LaunchNavigation
 
 private val launchNavigationExtras = listOf(
     MedicationReminderReceiver.EXTRA_GOTO_DIARY_MED,
     MedicationReminderReceiver.EXTRA_TARGET_UID,
-    MedicationReminderReceiver.EXTRA_ENTRY_ID
+    MedicationReminderReceiver.EXTRA_ENTRY_ID,
+    SystemMessageNotifier.EXTRA_OPEN_SETTINGS
 )
 
 internal fun launchNavigationOf(intent: Intent): LaunchNavigation? = when {
@@ -16,6 +18,7 @@ internal fun launchNavigationOf(intent: Intent): LaunchNavigation? = when {
             targetUid = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID),
             entryId   = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L)
         )
+    intent.getBooleanExtra(SystemMessageNotifier.EXTRA_OPEN_SETTINGS, false) -> LaunchNavigation.Settings
     else -> null
 }
 

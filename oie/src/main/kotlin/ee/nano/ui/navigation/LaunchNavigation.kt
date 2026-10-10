@@ -10,6 +10,8 @@ import ee.nano.domain.enum.NavSection
 sealed interface LaunchNavigation {
 
     data class DiaryMedication(val targetUid: String?, val entryId: Long) : LaunchNavigation
+
+    data object Settings : LaunchNavigation
 }
 
 internal data class LaunchTarget(
@@ -26,6 +28,7 @@ internal fun LaunchNavigation.target(): LaunchTarget = when (this) {
         selectsPerson = true,
         personUid     = targetUid
     )
+    LaunchNavigation.Settings -> LaunchTarget(section = NavSection.SETTINGS)
 }
 
 @Composable

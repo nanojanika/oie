@@ -2,12 +2,16 @@ package ee.nano.sync
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import ee.nano.data.local.UserProfileStore
+import ee.nano.R
 import ee.nano.domain.model.SystemMessage
+import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppStrings
 
 internal class SystemMessageNotifier(
@@ -33,11 +37,30 @@ internal class SystemMessageNotifier(
         val title = AppStrings.get(kind.titleKey, lang)
         val body = AppStrings.get(kind.bodyKey, lang).replace("{name}", name)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = ee.nano.notification.NotificationChannels.SYSTEM_CHANNEL_ID
-        ee.nano.notification.NotificationChannels.ensureSystem(context, lang, renameExisting = false)
-        val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body).setPriority(NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true)
+        NotificationChannels.ensureSystem(context, lang, renameExisting = false)
+        val builder = NotificationCompat.Builder(context, NotificationChannels.SYSTEM_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .apply { openSettingsIntent(kind)?.let { setContentIntent(it) } }
         manager.notify(childUid, kind.id, builder.build())
         return true
+    }
+
+    private fun openSettingsIntent(kind: SystemNotificationKind): PendingIntent? =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                action = ACTION_OPEN_SETTINGS
+                putExtra(EXTRA_OPEN_SETTINGS, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            ?.let { PendingIntent.getActivity(context, kind.id, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "ee.nano.extra.OPEN_SETTINGS"
+        const val ACTION_OPEN_SETTINGS = "ee.nano.action.OPEN_SETTINGS"
     }
 }
 
