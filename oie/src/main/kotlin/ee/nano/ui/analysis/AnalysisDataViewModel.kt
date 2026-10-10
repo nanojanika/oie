@@ -278,10 +278,10 @@ class AnalysisDataViewModel(
 
     private var startZoomApplied = false
 
-    fun applyStartZoom(isTablet: Boolean) {
-        if (startZoomApplied) return
+    fun applyStartZoom(largeWindow: Boolean) {
+        if (startZoomApplied || !largeWindow) return
         startZoomApplied = true
-        setZoom(startZoom(_uiState.value.zoomLevel, isTablet))
+        setZoom(startZoom(_uiState.value.zoomLevel, largeWindow))
     }
 
     fun exportCsv(
@@ -393,7 +393,7 @@ class AnalysisDataViewModel(
     }
 }
 
-private const val TABLET_START_ZOOM = 1.5f
+private const val LARGE_WINDOW_START_ZOOM = 1.5f
 
-internal fun startZoom(zoomLevel: Float, isTablet: Boolean): Float =
-    if (isTablet) zoomLevel.coerceAtLeast(TABLET_START_ZOOM) else zoomLevel
+internal fun startZoom(zoomLevel: Float, largeWindow: Boolean): Float =
+    if (largeWindow) zoomLevel.coerceAtLeast(LARGE_WINDOW_START_ZOOM) else zoomLevel

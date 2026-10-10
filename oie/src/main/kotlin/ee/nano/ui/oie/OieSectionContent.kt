@@ -70,7 +70,7 @@ import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.targetUid
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
@@ -119,7 +119,7 @@ fun OieSectionContent(
     val allSymptoms          by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
     val monitoredSymptomIds  by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
 
-    val isLandscape      = rememberIsLandscape()
+    val compactHeight    = rememberIsCompactHeight()
     val selectedChildUid = selectedChildUids.firstOrNull()
     val selectedDepId    = selectedDependentIds.firstOrNull()
 
@@ -165,7 +165,7 @@ fun OieSectionContent(
 
         AdaptiveTopBar(
             title       = AppStrings.get("oie.title", lang),
-            isLandscape = isLandscape,
+            compactHeight = compactHeight,
             centerContent = {
                 CompactSharedContextSummary(
                     selectedContext = selectedContext,
@@ -208,7 +208,6 @@ fun OieSectionContent(
                 onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
                 onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
                 onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
-                isLandscape = isLandscape,
                 showPlace = true
             )
 
@@ -261,7 +260,7 @@ fun OieSectionContent(
                 Tab(
                     selected = tab == activeTab,
                     onClick  = { viewModel.setTab(tab) },
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                    modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
                     text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
                 )
             }

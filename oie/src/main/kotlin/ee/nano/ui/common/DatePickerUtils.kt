@@ -75,7 +75,7 @@ fun DateInputDialog(
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     val minSelectableMillis = remember(minSelectableIso) { minSelectableIso?.let { DateUtils.isoToUtcMillis(it) } }
     val minSelectableYear = remember(minSelectableIso) { minSelectableIso?.take(4)?.toIntOrNull() }
     val selectableDates = remember(minSelectableMillis, minSelectableYear) {
@@ -101,7 +101,7 @@ fun DateInputDialog(
     remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 
     val datePickerState = rememberSaveable(
-        lang, isLandscape, minSelectableIso, initialIso,
+        lang, minSelectableIso, initialIso,
         saver = Saver(
             save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->
@@ -110,7 +110,7 @@ fun DateInputDialog(
                 DatePickerState(
                     locale                    = pickerLocale,
                     initialSelectedDateMillis = selectedMillis,
-                    initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker,
+                    initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
                     selectableDates           = selectableDates
                 )
             }
@@ -119,9 +119,12 @@ fun DateInputDialog(
         DatePickerState(
             locale                    = pickerLocale,
             initialSelectedDateMillis = coerceToSelectableDate(DateUtils.isoToUtcMillis(initialIso)),
-            initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker,
+            initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
             selectableDates           = selectableDates
         )
+    }
+    LaunchedEffect(compactHeight) {
+        if (compactHeight) datePickerState.displayMode = DisplayMode.Input
     }
     val typedDigits = rememberTypedDateDigits(inputMode = datePickerState.displayMode == DisplayMode.Input)
 

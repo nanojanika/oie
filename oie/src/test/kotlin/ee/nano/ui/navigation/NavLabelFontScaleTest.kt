@@ -61,7 +61,7 @@ class NavLabelFontScaleTest {
     @Config(qualifiers = "w360dp-h800dp", fontScale = 2f)
     fun `at font scale 2 on a 360 dp phone a label fits or ends in an ellipsis only at 8 sp`() {
         AppLanguage.entries.forEach { lang ->
-            show(lang) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) }
+            show(lang) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) }
             labels(lang).forEach(::assertFitsOrEllipsizedAtFloor)
         }
     }
@@ -69,7 +69,7 @@ class NavLabelFontScaleTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
     fun `at font scale 2 on a 320 dp phone a word too wide at 8 sp ends in an ellipsis`() {
-        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) }
+        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) }
 
         labels(AppLanguage.ET).forEach(::assertFitsOrEllipsizedAtFloor)
         assertTrue("no label reached the ellipsis fallback", labels(AppLanguage.ET).any { layoutOf(it).isLineEllipsized(0) })
@@ -77,7 +77,7 @@ class NavLabelFontScaleTest {
 
     @Test
     fun `at font scale 1 the labels keep their 10 sp tracked look`() {
-        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) }
+        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) }
 
         labels(AppLanguage.ET).forEach { label ->
             assertEquals(label, natural(label, MAX, tracked = true), layoutOf(label).size.width.toFloat(), 1f)
@@ -87,7 +87,7 @@ class NavLabelFontScaleTest {
     @Test
     @Config(fontScale = 2f)
     fun `the label colour follows the selection`() {
-        show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, isLandscape = false, onSelect = {}) }
+        show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
         NavSection.entries.forEach { section ->
             val expected = if (section == NavSection.DIARY) barColors.selectedTextColor else barColors.unselectedTextColor
@@ -97,8 +97,8 @@ class NavLabelFontScaleTest {
 
     @Test
     @Config(fontScale = 2f)
-    fun `a portrait item names itself once, by its label`() {
-        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) }
+    fun `a labelled item names itself once, by its label`() {
+        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) }
 
         labels(AppLanguage.ET).forEach { label ->
             val icon = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().parent!!.children
@@ -109,8 +109,8 @@ class NavLabelFontScaleTest {
 
     @Test
     @Config(fontScale = 2f)
-    fun `the landscape bar shows no labels`() {
-        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, isLandscape = true, onSelect = {}) }
+    fun `the icon-only bar shows no labels`() {
+        show(AppLanguage.ET) { AppBottomBar(NavSection.OIE, iconOnly = true, onSelect = {}) }
 
         labels(AppLanguage.ET).forEach {
             assertEquals(0, composeRule.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes().size)
@@ -121,13 +121,13 @@ class NavLabelFontScaleTest {
     @Config(fontScale = 2f)
     fun `at font scale 2 every rail label fits or ends in an ellipsis only at 8 sp`() {
         AppLanguage.entries.forEach { lang ->
-            show(lang) { AppNavigationRail(NavSection.OIE, onSelect = {}) }
+            show(lang) { AppNavigationRail(NavSection.OIE, iconOnly = false, onSelect = {}) }
             labels(lang).forEach(::assertFitsOrEllipsizedAtFloor)
         }
     }
 
     private fun assertBarAt411(lang: AppLanguage) {
-        show(lang) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) }
+        show(lang) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) }
 
         labels(lang).forEach { label ->
             val layout = layoutOf(label)

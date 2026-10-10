@@ -33,7 +33,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.ui.common.DateInputDialog
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -55,7 +55,7 @@ fun MedicationPickerSheet(
     val lang  = LocalAppLanguage.current
     val state = rememberMedicationPickerState(medications, initialEntry, initialDate)
     val context = LocalContext.current
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
 
     val errorRequesters = remember { MedicationEditorArea.entries.associateWith { BringIntoViewRequester() } }
     var failedSaves by rememberSaveable { mutableIntStateOf(0) }
@@ -168,7 +168,7 @@ fun MedicationPickerSheet(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             MedicationPickerTopBar(
-                isLandscape      = isLandscape,
+                compactHeight    = compactHeight,
                 isEdit           = initialEntry != null,
                 targetPersonName = targetPersonName,
                 onDismiss        = onDismiss
@@ -178,8 +178,8 @@ fun MedicationPickerSheet(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (isLandscape) 12.dp else 16.dp, vertical = if (isLandscape) 4.dp else 8.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 16.dp)
+                    .padding(horizontal = if (compactHeight) 12.dp else 16.dp, vertical = if (compactHeight) 4.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 16.dp)
             ) {
                 MedicationSelectorSection(medications, state, errorRequesters.getValue(MedicationEditorArea.MEDICATION))
 
@@ -206,11 +206,11 @@ fun MedicationPickerSheet(
                     )
                 }
 
-                NotesSection(state, isLandscape)
+                NotesSection(state, compactHeight)
             }
 
             MedicationPickerActionButtons(
-                isLandscape = isLandscape,
+                compactHeight = compactHeight,
                 isEdit      = initialEntry != null && onDelete != null,
                 errorLine   = errorLine,
                 onDelete    = { state.showConfirmDelete.value = true },
@@ -247,7 +247,7 @@ fun MedicationPickerSheet(
 
 @Composable
 private fun MedicationPickerTopBar(
-    isLandscape:      Boolean,
+    compactHeight:    Boolean,
     isEdit:           Boolean,
     targetPersonName: String?,
     onDismiss:        () -> Unit
@@ -256,7 +256,7 @@ private fun MedicationPickerTopBar(
     val title = if (isEdit) AppStrings.get("med.picker.edit_title", lang)
                 else AppStrings.get("med.picker.add_title", lang)
 
-    if (isLandscape) {
+    if (compactHeight) {
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
@@ -659,21 +659,21 @@ internal fun ReminderSection(
 }
 
 @Composable
-private fun NotesSection(state: MedicationPickerState, isLandscape: Boolean) {
+private fun NotesSection(state: MedicationPickerState, compactHeight: Boolean) {
     val lang = LocalAppLanguage.current
     SectionLabel(AppStrings.get("med.picker.notes", lang))
     OutlinedTextField(
         value         = state.dosage.value,
         onValueChange = { state.dosage.value = it },
         placeholder   = { Text(AppStrings.get("med.picker.notes_placeholder", lang)) },
-        modifier      = Modifier.fillMaxWidth().height(if (isLandscape) 56.dp else 80.dp),
+        modifier      = Modifier.fillMaxWidth().height(if (compactHeight) 56.dp else 80.dp),
         maxLines      = 3
     )
 }
 
 @Composable
 private fun MedicationPickerActionButtons(
-    isLandscape: Boolean,
+    compactHeight: Boolean,
     isEdit:      Boolean,
     errorLine:   String,
     onDelete:    () -> Unit,
@@ -684,7 +684,7 @@ private fun MedicationPickerActionButtons(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = if (isLandscape) 12.dp else 16.dp, vertical = if (isLandscape) 4.dp else 12.dp)
+            .padding(horizontal = if (compactHeight) 12.dp else 16.dp, vertical = if (compactHeight) 4.dp else 12.dp)
     ) {
         if (errorLine.isNotEmpty()) {
             Text(

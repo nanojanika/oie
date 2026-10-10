@@ -18,8 +18,10 @@ import ee.nano.ui.common.rememberSyncReadiness
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
-import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.common.rememberIsLargeWindow
+import ee.nano.ui.common.rememberIsWiderThanTall
+import ee.nano.ui.common.rememberWindowHeight
 import ee.nano.ui.common.setStateSaver
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
@@ -37,7 +39,6 @@ import kotlinx.coroutines.CancellationException
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.content.Context
-import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -96,7 +97,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -133,9 +133,9 @@ fun AnalysisDataContent(
     val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptySet()) }
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
-    val isLandscape = rememberIsLandscape()
-    val isTablet = rememberIsActualTablet()
-    LaunchedEffect(isTablet) { viewModel.applyStartZoom(isTablet) }
+    val compactHeight = rememberIsCompactHeight()
+    val largeWindow = rememberIsLargeWindow()
+    LaunchedEffect(largeWindow) { viewModel.applyStartZoom(largeWindow) }
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
@@ -316,20 +316,20 @@ fun AnalysisDataContent(
                     allSymptoms  = allSymptoms + uiState.syncedSymptomRecords,
                     onRetry      = { viewModel.fetchData() },
                     onZoomChange = { viewModel.setZoom(it) },
-                    isTablet     = isTablet
+                    largeWindow  = largeWindow
                 )
             }
         }
 
         ActionBar(
             onExport    = if (viewMode == AnalysisViewMode.TABLE) openExportSheet else null,
-            modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (isLandscape) 0.dp else 2.dp),
+            modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
             zoomLevel   = uiState.zoomLevel,
             onZoomIn    = { viewModel.zoomIn() },
             onZoomOut   = { viewModel.zoomOut() },
             onZoomReset = { viewModel.resetZoom() },
             showZoomControls = viewMode == AnalysisViewMode.GRAPH,
-            isLandscape = isLandscape
+            compactHeight = compactHeight
         )
     }
     }
@@ -479,15 +479,17 @@ private fun DataContentArea(
     allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
-    isTablet:     Boolean         = false
+    largeWindow:  Boolean         = false
 ) {
     val lang = LocalAppLanguage.current
-    val isLandscapeLocal = rememberIsLandscape()
+    val wide          = rememberIsWiderThanTall()
+    val compactHeight = rememberIsCompactHeight()
+    val windowHeight  = rememberWindowHeight()
     val chartHeight = when {
-        isTablet && isLandscapeLocal -> 400.dp
-        isTablet                     -> 320.dp
-        isLandscapeLocal             -> 260.dp
-        else                         -> 220.dp
+        largeWindow && wide -> minOf(400.dp, windowHeight / 2)
+        largeWindow         -> 320.dp
+        compactHeight       -> 260.dp
+        else                -> 220.dp
     }
     Card(
         modifier  = Modifier
@@ -578,7 +580,7 @@ private fun DataContentArea(
                     uiState = uiState,
                     monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms = allSymptoms,
-                    isTablet = isTablet
+                    largeWindow = largeWindow
                 )
             }
         }

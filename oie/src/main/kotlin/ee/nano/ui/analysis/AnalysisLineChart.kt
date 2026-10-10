@@ -8,7 +8,7 @@ import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.analysisChartDescription
-import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLargeWindow
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.oie.OhuseireOieLevelBadge
@@ -71,8 +71,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -145,8 +143,8 @@ fun AnalysisLineChart(
     }
 
     val density        = LocalDensity.current
-    val isActualTablet = rememberIsActualTablet()
-    val yAxisWidth     = if (isActualTablet) 52.dp else 44.dp
+    val largeWindow    = rememberIsLargeWindow()
+    val yAxisWidth     = if (largeWindow) 52.dp else 44.dp
     val vPadding       = 0.08f
 
     var localZoom by remember { mutableFloatStateOf(zoomLevel) }
@@ -168,7 +166,7 @@ fun AnalysisLineChart(
                 YAxisLabels(
                     maxValue = maxValue,
                     height   = chartHeight,
-                    isTablet = isActualTablet,
+                    largeWindow = largeWindow,
                     modifier = Modifier.width(yAxisWidth)
                 )
 
@@ -478,7 +476,7 @@ fun AnalysisLineChart(
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
                         val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
-                        val xLabelSp    = if (isActualTablet) 12.sp else 10.sp
+                        val xLabelSp    = if (largeWindow) 12.sp else 10.sp
                         val labelPaint  = android.graphics.Paint().apply {
                             color     = labelColor
                             textSize  = with(density) { xLabelSp.toPx() }
@@ -515,13 +513,13 @@ fun AnalysisLineChart(
 private fun YAxisLabels(
     maxValue: Float,
     height:   Dp,
-    isTablet: Boolean  = false,
+    largeWindow: Boolean  = false,
     modifier: Modifier = Modifier
 ) {
     val density    = LocalDensity.current
     val vPadding   = 0.08f
     val ticks      = listOf(maxValue, maxValue * 0.75f, maxValue * 0.5f, maxValue * 0.25f, 0f)
-    val yLabelSp   = if (isTablet) 11.sp else 9.sp
+    val yLabelSp   = if (largeWindow) 11.sp else 9.sp
 
     Canvas(modifier = modifier.height(height)) {
         val canvasH = size.height

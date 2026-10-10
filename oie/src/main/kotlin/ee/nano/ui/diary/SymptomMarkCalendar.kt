@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.LocalUndoController
 import java.util.Locale
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
@@ -168,13 +168,13 @@ fun SymptomMarkCalendar(
         )
     }
 
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(if (isLandscape) SymptomCalendarDefaults.SCREEN_PADDING_LANDSCAPE else SymptomCalendarDefaults.SCREEN_PADDING),
+            .padding(if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING),
         verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
     ) {
         when (val calendarState = state.calendarState) {

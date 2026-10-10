@@ -23,7 +23,7 @@ fun ActionBar(
     onZoomOut:   () -> Unit = {},
     onZoomReset: () -> Unit = {},
     showZoomControls: Boolean = true,
-    isLandscape: Boolean = false
+    compactHeight: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -34,42 +34,42 @@ fun ActionBar(
         if (showZoomControls) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 2.dp else 4.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 2.dp else 4.dp)
             ) {
                 IconButton(
                     onClick = onZoomOut,
                     enabled = zoomLevel > 1f,
-                    modifier = if (isLandscape) Modifier.size(32.dp) else Modifier
+                    modifier = if (compactHeight) Modifier.size(32.dp) else Modifier
                 ) {
                     Icon(
                         Icons.Filled.ZoomOut,
                         contentDescription = AppStrings.get("analysis.zoom_out", lang),
                         tint = if (zoomLevel > 1f) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                        modifier = if (isLandscape) Modifier.size(20.dp) else Modifier
+                        modifier = if (compactHeight) Modifier.size(20.dp) else Modifier
                     )
                 }
                 TextButton(
                     onClick = onZoomReset,
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier
+                    modifier = if (compactHeight) Modifier.height(32.dp) else Modifier
                 ) {
                     Text(
                         "×${String.format(Locale.ROOT, "%.1f", zoomLevel)}",
-                        style = if (isLandscape) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                        style = if (compactHeight) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
                 }
                 IconButton(
                     onClick = onZoomIn,
                     enabled = zoomLevel < 4f,
-                    modifier = if (isLandscape) Modifier.size(32.dp) else Modifier
+                    modifier = if (compactHeight) Modifier.size(32.dp) else Modifier
                 ) {
                     Icon(
                         Icons.Filled.ZoomIn,
                         contentDescription = AppStrings.get("analysis.zoom_in", lang),
                         tint = if (zoomLevel < 4f) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                        modifier = if (isLandscape) Modifier.size(20.dp) else Modifier
+                        modifier = if (compactHeight) Modifier.size(20.dp) else Modifier
                     )
                 }
             }
@@ -78,7 +78,7 @@ fun ActionBar(
         }
 
         if (onExport != null) {
-            if (isLandscape) {
+            if (compactHeight) {
                 IconButton(
                     onClick = onExport,
                     modifier = Modifier.size(32.dp)

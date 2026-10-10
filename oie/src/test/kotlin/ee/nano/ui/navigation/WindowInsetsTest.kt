@@ -78,15 +78,15 @@ class WindowInsetsTest {
     }
 
     @Test
-    fun `a portrait section top bar applies the status bar once`() {
-        show { Shell { AdaptiveTopBar(title = TITLE, isLandscape = false) } }
+    fun `a regular section top bar applies the status bar once`() {
+        show { Shell { AdaptiveTopBar(title = TITLE, compactHeight = false) } }
 
         assertEquals(STATUS_PX + px(TOP_BAR_HEIGHT / 2), titleCentre(), 2f)
     }
 
     @Test
-    fun `a landscape compact top bar applies the status bar once`() {
-        show { Shell { AdaptiveTopBar(title = TITLE, isLandscape = true) } }
+    fun `a compact-height top bar applies the status bar once`() {
+        show { Shell { AdaptiveTopBar(title = TITLE, compactHeight = true) } }
 
         assertEquals(STATUS_PX + px(2.dp), composeRule.onNodeWithText(TITLE).fetchSemanticsNode().boundsInRoot.top, 2f)
     }
@@ -96,7 +96,7 @@ class WindowInsetsTest {
         show {
             Scaffold { innerPadding ->
                 Box(Modifier.fillMaxSize().padding(innerPadding)) {
-                    AdaptiveTopBar(title = TITLE, isLandscape = false)
+                    AdaptiveTopBar(title = TITLE, compactHeight = false)
                 }
             }
         }
@@ -105,8 +105,8 @@ class WindowInsetsTest {
     }
 
     @Test
-    fun `the tablet rail centres its items between the status bar and the navigation bar`() {
-        show { Shell { AppNavigationRail(activeSection = NavSection.OIE, onSelect = {}) } }
+    fun `the labelled rail centres its items between the status bar and the navigation bar`() {
+        show { Shell { AppNavigationRail(activeSection = NavSection.OIE, iconOnly = false, onSelect = {}) } }
 
         val middle = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes()
             .sortedBy { it.boundsInRoot.top }[NavSection.values().size / 2].boundsInRoot
@@ -114,24 +114,33 @@ class WindowInsetsTest {
     }
 
     @Test
-    fun `the portrait bar is the M3 height plus the navigation bar inset`() {
-        show { Box(Modifier.testTag(BAR)) { AppBottomBar(NavSection.OIE, isLandscape = false, onSelect = {}) } }
+    fun `the icon-only rail also centres its items between the status bar and the navigation bar`() {
+        show { Shell { AppNavigationRail(activeSection = NavSection.OIE, iconOnly = true, onSelect = {}) } }
+
+        val items = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }
+        assertEquals((STATUS_PX + rootHeight() - NAV_PX) / 2, items[NavSection.values().size / 2].boundsInRoot.center.y, 2f)
+        assertTrue("the first item must sit below the status bar", items.first().boundsInRoot.top >= STATUS_PX)
+    }
+
+    @Test
+    fun `the labelled bar is the M3 height plus the navigation bar inset`() {
+        show { Box(Modifier.testTag(BAR)) { AppBottomBar(NavSection.OIE, iconOnly = false, onSelect = {}) } }
 
         assertEquals(px(80.dp) + NAV_PX, barHeight(), 2f)
     }
 
     @Test
-    fun `the landscape bar is 40 dp plus the navigation bar inset`() {
-        show { Box(Modifier.testTag(BAR)) { AppBottomBar(NavSection.OIE, isLandscape = true, onSelect = {}) } }
+    fun `the icon-only bar is 40 dp plus the navigation bar inset`() {
+        show { Box(Modifier.testTag(BAR)) { AppBottomBar(NavSection.OIE, iconOnly = true, onSelect = {}) } }
 
         assertEquals(px(40.dp) + NAV_PX, barHeight(), 2f)
     }
 
     @Test
-    fun `the landscape bar adds no inset an ancestor already consumed`() {
+    fun `the icon-only bar adds no inset an ancestor already consumed`() {
         show {
             Box(Modifier.testTag(BAR).consumeWindowInsets(WindowInsets.navigationBars)) {
-                AppBottomBar(NavSection.OIE, isLandscape = true, onSelect = {})
+                AppBottomBar(NavSection.OIE, iconOnly = true, onSelect = {})
             }
         }
 

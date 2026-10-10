@@ -7,7 +7,6 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.MARKED_DAY_ICON
-import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
 import ee.nano.ui.theme.MedicationGrey
@@ -20,6 +19,7 @@ import ee.nano.util.LocalAppLanguage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -65,69 +65,73 @@ fun OieHistoryView(
         .entries
         .sortedByDescending { it.key }
 
-    val isTablet = rememberIsActualTablet()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val twoColumns = maxWidth >= TWO_COLUMN_MIN_WIDTH
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            SeasonBanner(
-                station = station,
-                lastMeasuredDate = lastMeasuredDate,
-                dateRange = dateRange,
-                measurements = measurements,
-                showLegend = false
-            )
-        }
-
-        item {
-            Text(
-                text  = AppStrings.get("history.daily_readings", lang),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
-
-        if (isTablet) {
-            val pairs = readingsByDayNewestFirst.chunked(2)
-            items(pairs, key = { it.first().key }) { pair ->
-                Row(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { (dateIso, readings) ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            DayCard(
-                                dateIso           = dateIso,
-                                readings          = readings,
-                                isMarked          = dateIso in markedDates,
-                                medicationPeriods = medicationPeriods,
-                                symptoms          = symptomsByDate[dateIso] ?: emptyList()
-                            )
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        } else {
-            items(readingsByDayNewestFirst, key = { it.key }) { (dateIso, readings) ->
-                DayCard(
-                    dateIso           = dateIso,
-                    readings          = readings,
-                    isMarked          = dateIso in markedDates,
-                    medicationPeriods = medicationPeriods,
-                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                SeasonBanner(
+                    station = station,
+                    lastMeasuredDate = lastMeasuredDate,
+                    dateRange = dateRange,
+                    measurements = measurements,
+                    showLegend = false
                 )
             }
-        }
 
-        item { Spacer(modifier = Modifier.height(8.dp)) }
+            item {
+                Text(
+                    text  = AppStrings.get("history.daily_readings", lang),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+
+            if (twoColumns) {
+                val pairs = readingsByDayNewestFirst.chunked(2)
+                items(pairs, key = { it.first().key }) { pair ->
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { (dateIso, readings) ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                DayCard(
+                                    dateIso           = dateIso,
+                                    readings          = readings,
+                                    isMarked          = dateIso in markedDates,
+                                    medicationPeriods = medicationPeriods,
+                                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                items(readingsByDayNewestFirst, key = { it.key }) { (dateIso, readings) ->
+                    DayCard(
+                        dateIso           = dateIso,
+                        readings          = readings,
+                        isMarked          = dateIso in markedDates,
+                        medicationPeriods = medicationPeriods,
+                        symptoms          = symptomsByDate[dateIso] ?: emptyList()
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(8.dp)) }
+        }
     }
 }
+
+private val TWO_COLUMN_MIN_WIDTH = 600.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

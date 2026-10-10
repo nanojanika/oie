@@ -41,7 +41,7 @@ fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
     monitoredSymptomIds: Set<Long>,
     allSymptoms: List<SymptomRecord>,
-    isTablet: Boolean = false
+    largeWindow: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val selectedIndicators = OieIndicator.entries
@@ -58,11 +58,11 @@ fun AnalysisDataTable(
     }
     val sortedDates = DateUtils.generateDateSequence(uiState.startDate, uiState.endDate).toList()
 
-    val cellFontSize  = if (isTablet) 14.sp else 12.sp
-    val cellPadding   = if (isTablet) 6.dp else 4.dp
-    val dateColWidth  = if (isTablet) 96.dp  else 72.dp
-    val dataCellWidth = if (isTablet) 100.dp else 80.dp
-    val rowMinHeight  = if (isTablet) 48.dp  else 0.dp
+    val cellFontSize  = if (largeWindow) 14.sp else 12.sp
+    val cellPadding   = if (largeWindow) 6.dp else 4.dp
+    val dateColWidth  = if (largeWindow) 96.dp  else 72.dp
+    val dataCellWidth = if (largeWindow) 100.dp else 80.dp
+    val rowMinHeight  = if (largeWindow) 48.dp  else 0.dp
 
     val sumByDate: Map<String, Float> = sortedDates.associateWith { date ->
         selectedIndicators.sumOf { ind ->
@@ -195,7 +195,7 @@ fun AnalysisDataTable(
                 }
             }
         }
-        if (isTablet) {
+        if (largeWindow) {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
 

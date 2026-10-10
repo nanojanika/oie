@@ -5,8 +5,7 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
-import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -81,8 +80,7 @@ fun SettingsSectionContent(
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsStateWithLifecycle()
     val lastError      by syncViewModel.lastError.collectAsStateWithLifecycle()
 
-    val isLandscape    = rememberIsLandscape()
-    val isActualTablet = rememberIsActualTablet()
+    val compactHeight  = rememberIsCompactHeight()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
     val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
@@ -94,7 +92,7 @@ fun SettingsSectionContent(
 
         AdaptiveTopBar(
             title = AppStrings.get("settings.title", lang),
-            isLandscape = isLandscape && !isActualTablet,
+            compactHeight = compactHeight,
             onLanguageChanged = onLanguageChanged
         )
 

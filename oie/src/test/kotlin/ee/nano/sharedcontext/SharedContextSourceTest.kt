@@ -161,7 +161,7 @@ class SharedContextSourceTest {
         val oieVm = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieViewModel.kt").readText()
         val analysisVm = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
 
-        assertTrue(datePicker.contains("if (isLandscape) DisplayMode.Input else DisplayMode.Picker"))
+        assertTrue(datePicker.contains("if (compactHeight) DisplayMode.Input else DisplayMode.Picker"))
         assertTrue(dateRange.contains("fun normalized()"))
         assertTrue(oieVm.contains("DateRange.of(start, end)"))
         assertTrue(analysisVm.contains("DateRange.of(start, end)"))

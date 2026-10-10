@@ -44,12 +44,12 @@ class AppNavigationTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun portraitBarShowsFiveEstonianItemsInOrderAndForwardsTaps() =
-        assertPortraitBar(AppLanguage.ET)
+    fun labelledBarShowsFiveEstonianItemsInOrderAndForwardsTaps() =
+        assertLabelledBar(AppLanguage.ET)
 
     @Test
-    fun portraitBarShowsFiveEnglishItemsInOrderAndForwardsTaps() =
-        assertPortraitBar(AppLanguage.EN)
+    fun labelledBarShowsFiveEnglishItemsInOrderAndForwardsTaps() =
+        assertLabelledBar(AppLanguage.EN)
 
     @Test
     fun tappingPrognoosMovesTheSelection() {
@@ -57,7 +57,7 @@ class AppNavigationTest {
             var active by remember { mutableStateOf(NavSection.OIE) }
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
-                    AppBottomBar(activeSection = active, isLandscape = false, onSelect = { active = it })
+                    AppBottomBar(activeSection = active, iconOnly = false, onSelect = { active = it })
                 }
             }
         }
@@ -74,13 +74,13 @@ class AppNavigationTest {
     }
 
     @Test
-    fun phoneLandscapeBarIs40dpWithIconsOnlyThatKeepTheirDescriptions() {
+    fun iconOnlyBarIs40dpWithIconsThatKeepTheirDescriptions() {
         val selected = mutableListOf<NavSection>()
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
                     Box(Modifier.testTag(BAR).consumeWindowInsets(WindowInsets.systemBars)) {
-                        AppBottomBar(activeSection = NavSection.OIE, isLandscape = true, onSelect = { selected += it })
+                        AppBottomBar(activeSection = NavSection.OIE, iconOnly = true, onSelect = { selected += it })
                     }
                 }
             }
@@ -89,7 +89,7 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(40.dp)
         val items = itemsLeftToRight()
         assertEquals(NavSection.values().size, items.size)
-        items.forEach { assertEquals("a landscape item has no label", null, it.config.getOrNull(SemanticsProperties.Text)) }
+        items.forEach { assertEquals("an icon-only item has no label", null, it.config.getOrNull(SemanticsProperties.Text)) }
         assertEquals(
             NavSection.values().map { label(it, AppLanguage.ET) },
             items.map { it.config[SemanticsProperties.ContentDescription].joinToString() }
@@ -103,18 +103,18 @@ class AppNavigationTest {
     }
 
     @Test
-    fun estonianTabletRailShowsFiveLabelledItemsAndForwardsTaps() = assertRail(AppLanguage.ET)
+    fun estonianLabelledRailShowsFiveLabelledItemsAndForwardsTaps() = assertRail(AppLanguage.ET)
 
     @Test
-    fun englishTabletRailShowsFiveLabelledItemsAndForwardsTaps() = assertRail(AppLanguage.EN)
+    fun englishLabelledRailShowsFiveLabelledItemsAndForwardsTaps() = assertRail(AppLanguage.EN)
 
-    private fun assertPortraitBar(lang: AppLanguage) {
+    private fun assertLabelledBar(lang: AppLanguage) {
         val selected = mutableListOf<NavSection>()
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     Box(Modifier.testTag(BAR).consumeWindowInsets(WindowInsets.systemBars)) {
-                        AppBottomBar(activeSection = NavSection.OIE, isLandscape = false, onSelect = { selected += it })
+                        AppBottomBar(activeSection = NavSection.OIE, iconOnly = false, onSelect = { selected += it })
                     }
                 }
             }
@@ -142,7 +142,7 @@ class AppNavigationTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     Box(Modifier.testTag(RAIL)) {
-                        AppNavigationRail(activeSection = NavSection.SETTINGS, onSelect = { selected += it })
+                        AppNavigationRail(activeSection = NavSection.SETTINGS, iconOnly = false, onSelect = { selected += it })
                     }
                 }
             }

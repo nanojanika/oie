@@ -79,7 +79,7 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.domain.enum.OieTrend
 import ee.nano.ui.oie.AllergySymptomsBadge
 import ee.nano.ui.oie.MedicationDayBadge
@@ -123,7 +123,7 @@ fun OieForecastSectionContent(
     val showSymptoms by syncViewModel.showSymptomsFlow.collectAsStateWithLifecycle()
     var showMedications by rememberSaveable { mutableStateOf(false) }
 
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsStateWithLifecycle()
 
@@ -149,7 +149,7 @@ fun OieForecastSectionContent(
 
         AdaptiveTopBar(
             title = AppStrings.get("forecast.title", lang),
-            isLandscape = isLandscape,
+            compactHeight = compactHeight,
             centerContent = {
                 CompactSharedContextSummary(
                     selectedContext = selectedContext,
@@ -197,7 +197,6 @@ fun OieForecastSectionContent(
                             onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
                             onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
                             onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
-                            isLandscape = isLandscape,
                             showPlace = true,
                             showPerson = true,
                             showDateRange = false,
@@ -258,7 +257,7 @@ fun OieForecastSectionContent(
                         Tab(
                             selected = tab == activeTab,
                             onClick = { viewModel.setTab(tab) },
-                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                            modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
                             text = { Text(label, style = MaterialTheme.typography.labelLarge) }
                         )
                     }
@@ -636,7 +635,7 @@ private fun ForecastBanner(
     val lang = LocalAppLanguage.current
     val formatted = modelRun?.let(::formatForecastDate)
     val periodText = forecastPeriodText(days, lang)
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -645,21 +644,21 @@ private fun ForecastBanner(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
     ) {
-        val vPad = if (isLandscape) 12.dp else 16.dp
-        val hPad = if (isLandscape) 16.dp else 20.dp
-        val emojiSize = if (isLandscape) 28.sp else 36.sp
+        val vPad = if (compactHeight) 12.dp else 16.dp
+        val hPad = if (compactHeight) 16.dp else 20.dp
+        val emojiSize = if (compactHeight) 28.sp else 36.sp
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp)
             ) {
                 Text("🔮", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (showLegend) {
                         Text(
                             text = AppStrings.get("legend.forecast.title", lang),
-                            style = if (isLandscape) MaterialTheme.typography.titleSmall
+                            style = if (compactHeight) MaterialTheme.typography.titleSmall
                             else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -686,10 +685,10 @@ private fun ForecastBanner(
             }
 
             if (showLegend) {
-                Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
+                Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SeverityLegendRow(spacing = if (isLandscape) 16.dp else 20.dp) {
+                    SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
                         ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
                         ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
                         ForecastLegendSeverityItem(OieSeverity.HIGH, severityRangeLabel(OieSeverity.HIGH, null, lang))
@@ -697,7 +696,7 @@ private fun ForecastBanner(
 
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))

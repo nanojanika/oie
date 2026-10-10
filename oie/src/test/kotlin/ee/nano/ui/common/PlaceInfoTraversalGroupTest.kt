@@ -52,7 +52,6 @@ class PlaceInfoTraversalGroupTest {
                         onDateRangePresetChanged = {},
                         onSharedDateRangeChanged = { _, _, _ -> },
                         onSelectedStationChanged = {},
-                        isLandscape = false,
                         showDateRange = showDateRange,
                         showPerson = false
                     )

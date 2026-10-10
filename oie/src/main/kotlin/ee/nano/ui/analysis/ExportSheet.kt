@@ -24,7 +24,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.sheetContainer
 
 const val EXPORT_SELF_KEY = "self"
@@ -50,7 +50,7 @@ fun ExportSetupSheet(
 ) {
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     val fileName = ExportCsvUseCase.suggestFileName(
         DateRange.of(uiState.startDate, uiState.endDate),
@@ -157,7 +157,7 @@ fun ExportSetupSheet(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
-            if (isLandscape) {
+            if (compactHeight) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
