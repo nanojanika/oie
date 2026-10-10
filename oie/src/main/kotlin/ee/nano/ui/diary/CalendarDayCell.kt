@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
-import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.*
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.util.LocalAppLanguage
@@ -38,8 +37,9 @@ fun DayCell(
     extraQuickIcons: List<String> = emptyList(),
     onClick:         () -> Unit
 ) {
-    val compactHeight  = rememberIsCompactHeight()
-    val cellRatio      = rememberCalendarCellRatio()
+    val cellLayout     = rememberCalendarCellLayout()
+    val compactHeight  = cellLayout.compactHeight
+    val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
     val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
     val symptomIcons = day.symptomIcons + extraSymptomIcons

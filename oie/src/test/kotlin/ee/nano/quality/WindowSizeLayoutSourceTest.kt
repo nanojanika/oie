@@ -45,18 +45,31 @@ class WindowSizeLayoutSourceTest {
             val k = WindowMetricsCalculator.getOrCreate()
             val l = listState.layoutInfo.orientation
             val m = resources.configuration.orientation
+            val n = window.isWiderThanTall
+            val o = rememberAppWindow()
         """.trimIndent()
 
-        assertEquals(listOf(1, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 14), violations("Other.kt", source))
+        assertEquals(listOf(1, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16), violations("Other.kt", source))
         assertEquals(listOf(1, 1, 2, 3, 5, 9, 10, 14), violations("AdaptiveLayout.kt", source))
         assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14), violations("SymptomCalendarDefaults.kt", source))
+        assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14, 16), violations("AnalysisDataScreen.kt", source))
+    }
+
+    @Test
+    fun `each calendar day cell reads the window once, through rememberCalendarCellLayout`() {
+        DAY_CELL_FILES.forEach { name ->
+            val code = kotlinWithoutComments(repoFile("oie/src/main/kotlin/ee/nano/ui/diary/$name").readText())
+            assertEquals("$name: rememberCalendarCellLayout() calls", 1, Regex("""\brememberCalendarCellLayout\(\)""").findAll(code).count())
+            assertEquals("$name: other window reads", emptyList<String>(), windowHelpers.findAll(code).map { it.value }.toList())
+        }
     }
 
     private fun violations(name: String, text: String): List<Int> {
         val code = kotlinWithoutComments(text)
         val rules = forbidden +
             (if (name == ADAPTIVE_LAYOUT) emptyList() else listOf(windowRead)) +
-            (if (name in ASPECT_ALLOW_LIST) emptyList() else listOf(aspect))
+            (if (name in ASPECT_ALLOW_LIST) emptyList() else listOf(aspect)) +
+            (if (name in APP_WINDOW_ALLOW_LIST) emptyList() else listOf(appWindowRead))
         return rules.flatMap { pattern -> pattern.findAll(code).map { lineOf(code, it.range.first) } }.sorted()
     }
 
@@ -67,6 +80,10 @@ class WindowSizeLayoutSourceTest {
 
         val ASPECT_ALLOW_LIST = setOf(ADAPTIVE_LAYOUT, "SymptomCalendarDefaults.kt", "AnalysisDataScreen.kt")
 
+        val APP_WINDOW_ALLOW_LIST = setOf(ADAPTIVE_LAYOUT, "SymptomCalendarDefaults.kt")
+
+        val DAY_CELL_FILES = listOf("CalendarDayCell.kt", "MedicationCalendarGrid.kt", "SymptomCalendarGrid.kt")
+
         val forbidden = listOf(
             Regex("""\b(?:LocalConfiguration\.current|[cC]onfig(?:uration)?)\.orientation\b"""),
             Regex("""\bORIENTATION_(?:LANDSCAPE|PORTRAIT)\b"""),
@@ -74,6 +91,8 @@ class WindowSizeLayoutSourceTest {
             Regex("""\b(?:rememberIsLandscape|rememberIsActualTablet|isLandscape|isActualTablet)\b""")
         )
         val windowRead = Regex("""\b(?:currentWindowAdaptiveInfo|currentWindowSize|currentWindowDpSize|LocalWindowInfo|WindowMetricsCalculator)\b""")
-        val aspect = Regex("""\brememberIsWiderThanTall\b""")
+        val aspect = Regex("""\b(?:rememberIsWiderThanTall|isWiderThanTall)\b""")
+        val appWindowRead = Regex("""\brememberAppWindow\b""")
+        val windowHelpers = Regex("""\b(?:rememberWindowSizeClass|rememberIsCompactHeight|rememberIsLargeWindow|rememberIsWiderThanTall|rememberWindowHeight|rememberAppWindow)\b""")
     }
 }

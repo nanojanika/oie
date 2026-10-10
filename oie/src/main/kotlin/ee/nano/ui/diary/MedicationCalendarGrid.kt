@@ -22,7 +22,6 @@ import ee.nano.ui.theme.color
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.MonthNavigationHeader
-import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -104,8 +103,9 @@ fun MedicationDayCell(
     onClick:  () -> Unit
 ) {
     val lang           = LocalAppLanguage.current
-    val compactHeight  = rememberIsCompactHeight()
-    val cellRatio      = rememberCalendarCellRatio()
+    val cellLayout     = rememberCalendarCellLayout()
+    val compactHeight  = cellLayout.compactHeight
+    val cellRatio      = cellLayout.ratio
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
