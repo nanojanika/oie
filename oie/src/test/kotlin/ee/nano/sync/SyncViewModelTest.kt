@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
@@ -23,11 +24,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -38,7 +35,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import ee.nano.domain.enum.OieStation
@@ -48,6 +44,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.syncViewModel
+import ee.nano.util.DateUtils
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncViewModelTest {
@@ -145,7 +142,7 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `the 32 pass-through flows are the roles' own state flows`() {
+    fun `the 30 pass-through flows are the roles' own state flows`() {
         val roles = FakeSyncRoles()
         val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, contextRepo = contextRepository, sync = roles)
 
@@ -177,14 +174,12 @@ class SyncViewModelTest {
             "childrenMedicationEntries" to (viewModel.childrenMedicationEntries to roles.childrenMedicationEntries),
             "childrenMedicationRecords" to (viewModel.childrenMedicationRecords to roles.childrenMedicationRecords),
             "childrenMedicationTakenLogs" to (viewModel.childrenMedicationTakenLogs to roles.childrenMedicationTakenLogs),
-            "systemMessages" to (viewModel.systemMessages to roles.systemMessages),
-            "roleChangePending" to (viewModel.roleChangePending to roles.roleChangePending),
             "dependentMedicationEntries" to (viewModel.dependentMedicationEntries to roles.dependentMedicationEntries),
             "dependentMedicationRecords" to (viewModel.dependentMedicationRecords to roles.dependentMedicationRecords),
             "dependentMedicationTakenLogs" to (viewModel.dependentMedicationTakenLogs to roles.dependentMedicationTakenLogs),
         )
 
-        assertEquals(32, pairs.size)
+        assertEquals(30, pairs.size)
         pairs.forEach { (name, flows) -> assertSame(name, flows.second, flows.first) }
     }
 
@@ -317,135 +312,42 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `saving an edited profile keeps the stored deletion flags`() {
-        storedProfile.value = UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true)
-        val viewModel = createViewModel()
-
-        viewModel.saveProfile(UserProfile(nickname = "Mari-Liis"))
-
-        verify {
-            profileStore.save(UserProfile(nickname = "Mari-Liis", isInactive = true, pendingDeletion = true))
-        }
-    }
-
-    @Test
-    fun `an edit after setup keeps the stored role and the first setup takes the chosen one`() {
-        storedProfile.value = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)
-        every { profileStore.isSetupComplete() } returns true
-        val viewModel = createViewModel()
-
-        viewModel.saveProfile(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_CHILD))
-        verify { profileStore.save(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_PARENT)) }
-
-        storedProfile.value = UserProfile()
-        every { profileStore.isSetupComplete() } returns false
-        viewModel.saveProfile(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT))
-        verify { profileStore.save(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT)) }
-    }
-
-    @Test
-    fun `a failed account deletion returns false only once it failed and restores everything it reset`() {
-        storedProfile.value = UserProfile(nickname = "Mari")
-        val original = SelectedAppContext(activePerson = PersonTarget.ManagedDependent("dependent"), useCustomRange = true)
-        val context = MutableStateFlow(original)
+    fun `the shared dates, monitored symptoms and filters follow a context another writer resets and puts back`() {
+        val context = MutableStateFlow(SelectedAppContext())
         every { contextRepository.selectedContext } returns context
-        every { contextRepository.updateContext(any()) } answers { context.value = firstArg() }
         every { contextRepository.transformContext(any()) } answers {
             context.value = firstArg<(SelectedAppContext) -> SelectedAppContext>()(context.value)
         }
-        val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { remote.await() }
-        sync.linkedParentsSettled.value = true
-        sync.linkedParentsLoaded.value = true
         val viewModel = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
-        viewModel.toggleChildSelection("kid")
         viewModel.toggleDependentSelection("dependent")
-        dispatcher.scheduler.advanceUntilIdle()
         viewModel.setSharedDateRange("2026-08-01", "2026-08-31")
         viewModel.toggleMonitoredSymptom(5L)
-        val before = listOf(
+        dispatcher.scheduler.advanceUntilIdle()
+        fun shown() = listOf(
             viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
             viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value
         )
-        assertEquals(setOf(5L), viewModel.monitoredSymptomIds.value)
+        val before = shown()
+        assertEquals(listOf(emptySet<String>(), setOf("dependent"), false, "2026-08-01", "2026-08-31", setOf(5L)), before)
         val beforeContext = context.value
 
-        var result: Boolean? = null
-        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
+        context.value = SelectedAppContext(activePerson = PersonTarget.Self, dateRange = DateRange(), monitoredSymptomIds = emptySet())
         dispatcher.scheduler.advanceUntilIdle()
-        assertNull(result)
-        assertEquals("Mari", viewModel.profile.value.nickname)
-        assertEquals(PersonTarget.Self, context.value.activePerson)
-        assertTrue(viewModel.monitoredSymptomIds.value.isEmpty())
-        assertTrue(viewModel.accountDeletionInProgress.value)
+        assertEquals(listOf(emptySet<String>(), emptySet<String>(), true, null, null, emptySet<Long>()), shown())
 
-        remote.complete(false)
+        context.value = beforeContext
         dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(false, result)
-        assertEquals("Mari", viewModel.profile.value.nickname)
-        assertEquals(
-            before,
-            listOf(
-                viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
-                viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value
-            )
-        )
-        assertEquals(beforeContext, context.value)
-        assertFalse(viewModel.accountDeletionInProgress.value)
+        assertEquals(before, shown())
     }
 
     @Test
-    fun `a successful account deletion returns true`() {
-        storedProfile.value = UserProfile(nickname = "Mari")
-        sync.deleteAccountAnswer = { storedProfile.value = UserProfile(); true }
-        sync.linkedParentsSettled.value = true
-        sync.linkedParentsLoaded.value = true
+    fun `a context with the seeded period leaves the fallback dates at start`() {
+        every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext(dateRange = DateRange()))
         val viewModel = createViewModel()
-
-        var result: Boolean? = null
-        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(true, result)
-        assertEquals(UserProfile(), viewModel.profile.value)
-        assertFalse(viewModel.accountDeletionInProgress.value)
-    }
-
-    @Test
-    fun `an account deletion before the own data has loaded is refused and nothing is deleted`() {
-        sync.currentUid.value = "kid"
-        storedProfile.value = UserProfile(nickname = "Mari")
-        val viewModel = createViewModel()
-
-        var result: Boolean? = null
-        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(false, result)
-        assertTrue(sync.calls.none { it.name == "deleteAccount" })
-    }
-
-    @Test
-    fun `a second account deletion while one runs is refused and deletes once`() {
-        val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { remote.await() }
-        sync.linkedParentsSettled.value = true
-        sync.linkedParentsLoaded.value = true
-        val viewModel = createViewModel()
-        val scope = TestScope(dispatcher)
-
-        val results = mutableListOf<Boolean>()
-        scope.launch { results += viewModel.deleteAccount() }
-        dispatcher.scheduler.advanceUntilIdle()
-        scope.launch { results += viewModel.deleteAccount() }
-        dispatcher.scheduler.advanceUntilIdle()
-        remote.complete(true)
-        dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(listOf(false, true), results)
-        assertCalled("deleteAccount")
+        assertEquals(DateUtils.daysAgo(29) to DateUtils.today(), viewModel.sharedStartDate.value to viewModel.sharedEndDate.value)
     }
 
     private fun stubCleanupQueue(pending: List<PendingRemoteCleanup>) {

@@ -9,16 +9,13 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
-import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RemoteWriteRouter
-import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.DateUtils
@@ -29,7 +26,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
@@ -48,12 +44,9 @@ class SyncViewModel(
     private val dependentsData: DependentsData,
     private val linkedParentsData: LinkedParentsData,
     private val listenerSettlement: ListenerSettlement,
-    private val relationsState: RelationsState,
-    private val relationCommands: RelationCommands,
     private val diaryWrites: DiaryRemoteWrites,
     private val writes: RemoteWriteRouter,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
-    private val accountCommands: AccountCommands,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -101,45 +94,11 @@ class SyncViewModel(
 
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = ownRemoteData.remoteOwnDiaryDetails
 
-    val hasOwnRemoteData: StateFlow<Boolean> = combine(
-        remoteOwnSymptomMarks,
-        remoteOwnQuickMarks,
-        remoteOwnDiaryEntries,
-        remoteOwnMedicationEntries,
-        remoteOwnMedicationRecords,
-        remoteOwnMedicationTakenLogs
-    ) { flows ->
-        flows.any { (it as? List<*>)?.isNotEmpty() == true }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val ownDataState: StateFlow<OwnDataState> = combine(
-        currentUid, linkedParentsSettled, linkedParentsLoaded, hasLinkedParents,
-        combine(settledListenerKeys, listenerSettlement.failedListenerKeys) { settled, failed -> settled to failed }
-    ) { uid, settled, loaded, hasParents, (settledKeys, failedKeys) ->
-        AccountDeletionReadiness(uid != null, settled, loaded, hasParents, settledKeys, failedKeys).state
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OwnDataState.LOADING)
-
-    private fun ownDataStateNow(): OwnDataState = AccountDeletionReadiness(
-        currentUid.value != null, linkedParentsSettled.value, linkedParentsLoaded.value, hasLinkedParents.value,
-        settledListenerKeys.value, listenerSettlement.failedListenerKeys.value
-    ).state
-
-    private fun hasOwnRemoteDataNow(): Boolean = listOf(
-        remoteOwnSymptomMarks.value, remoteOwnQuickMarks.value, remoteOwnDiaryEntries.value,
-        remoteOwnMedicationEntries.value, remoteOwnMedicationRecords.value, remoteOwnMedicationTakenLogs.value
-    ).any { it.isNotEmpty() }
-
-    fun reloadOwnData() = accountCommands.reloadOwnData()
-
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = linkedChildrenData.childrenMedicationEntries
 
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = linkedChildrenData.childrenMedicationRecords
 
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = linkedChildrenData.childrenMedicationTakenLogs
-
-    val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
-
-    val roleChangePending: StateFlow<Boolean> = relationsState.roleChangePending
 
     val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = dependentsData.dependentMedicationEntries
 
@@ -229,10 +188,6 @@ class SyncViewModel(
 
     fun toggleChildSelection(uid: String): Unit = selection.toggleChildSelection(uid)
 
-    fun selectAllChildren(): Unit = selection.selectAllChildren()
-
-    fun deselectAllChildren(): Unit = selection.deselectAllChildren()
-
     fun toggleDependentSelection(id: String): Unit = selection.toggleDependentSelection(id)
 
     fun setActivePerson(target: PersonTarget): Unit = selection.setActivePerson(target)
@@ -245,55 +200,7 @@ class SyncViewModel(
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long): Unit = writes.deleteDependentSymptomMark(dependentId, markId)
 
-    fun requestRoleChange() {
-        relationCommands.requestRoleChange()
-    }
-
-    fun requestAccountDeletion() {
-        relationCommands.requestAccountDeletion()
-    }
-
-    fun deleteMessage(messageId: String) {
-        relationCommands.deleteMessage(messageId)
-    }
-
-    private val accountDeletion = AccountDeletionController(
-        viewModelScope, accountCommands, profileStore, linkedParentsData, ::hasOwnRemoteDataNow, ::ownDataStateNow,
-        contextRepo, selection,
-        monitoredSymptoms = ResettableState(
-            snapshot = { _monitoredSymptomIds.value.let { ids -> { _monitoredSymptomIds.value = ids } } },
-            reset = { _monitoredSymptomIds.value = emptySet() }
-        ),
-        sharedRange = ResettableState(
-            snapshot = {
-                val sharedStartDate = _sharedStartDate.value
-                val sharedEndDate = _sharedEndDate.value
-                val restore: () -> Unit = {
-                    _sharedStartDate.value = sharedStartDate
-                    _sharedEndDate.value = sharedEndDate
-                }
-                restore
-            },
-            reset = {
-                _sharedStartDate.value = null
-                _sharedEndDate.value = null
-            }
-        ),
-        forecastHorizonDays = FORECAST_HORIZON_DAYS
-    )
-
-    val accountDeletionInProgress: StateFlow<Boolean> = accountDeletion.accountDeletionInProgress
-
-    suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
-
     fun dismissWriteRejected(): Unit = diaryWrites.dismissWriteRejected()
-
-    fun saveProfile(profile: UserProfile) {
-        val stored = profileStore.get()
-        val role = if (profileStore.isSetupComplete()) stored.role else profile.role
-        profileStore.save(profile.copy(role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
-        accountCommands.uploadCurrentProfile()
-    }
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean =
         writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
@@ -336,7 +243,9 @@ class SyncViewModel(
     init {
         viewModelScope.launch {
             contextRepo.selectedContext.collect {
+                val previous = selection.selectedContext.value
                 selection.mirror(it)
+                followContext(previous, it)
                 savedState[KEY_ACTIVE_PERSON] = it.activePerson.toSavedKey()
                 SavedPeriod.of(it).write(savedState)
             }
@@ -369,6 +278,14 @@ class SyncViewModel(
         }
     }
 
+    private fun followContext(previous: SelectedAppContext, context: SelectedAppContext) {
+        if (previous.dateRange != context.dateRange) {
+            _sharedStartDate.value = context.dateRange.startIso
+            _sharedEndDate.value = context.dateRange.endIso
+        }
+        if (previous.monitoredSymptomIds != context.monitoredSymptomIds) _monitoredSymptomIds.value = context.monitoredSymptomIds
+    }
+
     private suspend fun stillExists(target: PersonTarget): Boolean = when (target) {
         PersonTarget.Self -> true
         is PersonTarget.LinkedChild -> {
@@ -382,8 +299,6 @@ class SyncViewModel(
     }
 
     internal companion object {
-        private const val FORECAST_HORIZON_DAYS = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
-
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
 
         const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"

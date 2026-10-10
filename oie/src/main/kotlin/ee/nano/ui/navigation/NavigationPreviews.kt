@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.NavSection
+import ee.nano.domain.model.SystemMessage
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -86,5 +87,13 @@ private fun ShellScaffoldPreview() {
                 }
             }
         }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SystemMessageDialogPreview() {
+    OiePreviewTheme {
+        SystemMessageDialog(message = SystemMessage(id = "m", type = "removal"), onDismiss = {})
     }
 }

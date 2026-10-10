@@ -19,6 +19,7 @@ import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.oie.OieViewModel
+import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
@@ -75,13 +76,20 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
 
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 
-    viewModel { AppViewModel(get()) }
+    viewModel { AppViewModel(get(), relationsState = get(), relationCommands = get()) }
 
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+
+    viewModel {
+        ProfileEditorViewModel(
+            get(), get(), syncAuth = get(), ownRemoteData = get(), linkedParentsData = get(), listenerSettlement = get(),
+            relationsState = get(), relationCommands = get(), accountCommands = get()
+        )
+    }
 }

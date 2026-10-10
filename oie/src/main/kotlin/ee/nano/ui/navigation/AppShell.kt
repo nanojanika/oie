@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -55,7 +52,8 @@ import ee.nano.ui.oie.OieSectionContent
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsRoute
 import ee.nano.ui.settings.SettingsViewModel
-import ee.nano.ui.settings.SetupScreen
+import ee.nano.ui.settings.ProfileEditorRoute
+import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 
@@ -105,66 +103,21 @@ fun AppShell(
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
 
     val undoController = rememberAppUndoController()
-    val shellScope = rememberCoroutineScope()
 
     ProvideAppWindow {
     CompositionLocalProvider(
         LocalAppLanguage provides currentLanguage,
         LocalUndoController provides undoController
     ) {
-        val lang = LocalAppLanguage.current
         val navigation = shellNavigation(rememberWindowSizeClass())
 
-        val systemMessages by syncVm.systemMessages.collectAsStateWithLifecycle()
-        systemMessages.firstOrNull { it.type in ee.nano.sync.DIALOG_MESSAGE_TYPES }?.let { sysMsg ->
-            val (titleKey, bodyKey) = when (sysMsg.type) {
-                "removal" -> "settings.account.parent_removed_title" to "settings.account.parent_removed_body"
-                "delete_approved" -> "settings.account.delete_approved_title" to "settings.account.delete_approved_body"
-                else -> "settings.role.denied_title" to "settings.role.denied_body"
-            }
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { syncVm.deleteMessage(sysMsg.id) },
-                title = { Text(ee.nano.util.AppStrings.get(titleKey, lang)) },
-                text = { Text(ee.nano.util.AppStrings.get(bodyKey, lang)) },
-                confirmButton = {
-                    androidx.compose.material3.Button(onClick = { syncVm.deleteMessage(sysMsg.id) }) {
-                        Text(ee.nano.util.AppStrings.get("action.ok", lang))
-                    }
-                }
-            )
-        }
+        val systemMessages by appViewModel.systemMessages.collectAsStateWithLifecycle()
+        val dismissedMessageIds by appViewModel.dismissedMessageIds.collectAsStateWithLifecycle()
+        dialogSystemMessage(systemMessages, dismissedMessageIds)?.let { SystemMessageDialog(it, onDismiss = appViewModel::dismissSystemMessage) }
 
         if (showEditProfile) {
             BackHandler { showEditProfile = false }
-            val setupComplete  = profile.isSetUp
-            val roleChangePending by syncVm.roleChangePending.collectAsStateWithLifecycle()
-            val hasLinkedParents by syncVm.hasLinkedParents.collectAsStateWithLifecycle()
-            val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsStateWithLifecycle()
-            val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsStateWithLifecycle()
-            val accountDeletionInProgress by syncVm.accountDeletionInProgress.collectAsStateWithLifecycle()
-            val ownDataState by syncVm.ownDataState.collectAsStateWithLifecycle()
-
-            SetupScreen(
-                existingProfile = if (setupComplete) profile else null,
-                onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
-                roleChangePending = roleChangePending,
-                onRequestRoleChange = { syncVm.requestRoleChange() },
-                onDeleteAccount = {
-                    shellScope.launch {
-                        if (syncVm.deleteAccount()) showEditProfile = false
-                    }
-                },
-                accountDeletionInProgress = accountDeletionInProgress,
-                onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
-                hasLinkedParents = hasLinkedParents,
-                linkedParentsLoaded = linkedParentsLoaded,
-                hasOwnRemoteData = hasOwnRemoteData,
-                ownDataState = ownDataState,
-                onReloadOwnData = { syncVm.reloadOwnData() }
-            ) { updated ->
-                syncVm.saveProfile(updated)
-                showEditProfile = false
-            }
+            ProfileEditorRoute(viewModel = koinViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
         } else {
             ShellScaffold(
                 navigation    = navigation,

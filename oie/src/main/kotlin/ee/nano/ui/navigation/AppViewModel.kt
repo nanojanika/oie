@@ -2,12 +2,22 @@ package ee.nano.ui.navigation
 
 import androidx.lifecycle.ViewModel
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RelationsState
 import ee.nano.util.AppLanguage
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 
-class AppViewModel(private val profiles: IUserProfileRepository) : ViewModel() {
+class AppViewModel(
+    private val profiles: IUserProfileRepository,
+    relationsState: RelationsState,
+    private val relationCommands: RelationCommands,
+) : ViewModel() {
 
     val profile: StateFlow<UserProfile> = profiles.profileFlow
 
@@ -20,4 +30,15 @@ class AppViewModel(private val profiles: IUserProfileRepository) : ViewModel() {
     fun setThemeMode(mode: ThemeMode) = profiles.setThemeMode(mode)
 
     fun setDefaultTab(tab: String) = profiles.setDefaultTab(tab)
+
+    val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
+
+    private val _dismissedMessageIds = MutableStateFlow<Set<String>>(emptySet())
+
+    val dismissedMessageIds: StateFlow<Set<String>> = _dismissedMessageIds.asStateFlow()
+
+    fun dismissSystemMessage(id: String) {
+        if (id in _dismissedMessageIds.getAndUpdate { it + id }) return
+        relationCommands.deleteMessage(id)
+    }
 }

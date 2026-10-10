@@ -86,14 +86,18 @@ class PersonSelectionStateTest {
     }
 
     @Test
-    fun `a reset and restore put the filters back`() {
+    fun `a context reset and restored by another writer moves the filters and puts them back`() {
         selection.setActivePerson(PersonTarget.LinkedChild("child"))
-        val snapshot = selection.snapshot()
+        selection.mirror(context.flow.value)
+        val before = context.flow.value
 
-        selection.reset()
+        context.updateContext(before.copy(activePerson = PersonTarget.Self))
+        selection.mirror(context.flow.value)
+        assertEquals(emptySet<String>(), selection.selectedChildUids.value)
         assertEquals(true, selection.showOwnData.value)
-        selection.restore(snapshot)
 
+        context.updateContext(before)
+        selection.mirror(context.flow.value)
         assertEquals(setOf("child"), selection.selectedChildUids.value)
         assertEquals(false, selection.showOwnData.value)
     }
