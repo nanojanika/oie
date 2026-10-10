@@ -175,7 +175,8 @@ class SharedContextSourceTest {
         assertFalse(appShell.contains("setLastMeasuredDate"))
         assertTrue(oieVm.contains("updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)"))
         val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
-        assertTrue(syncVm.contains("updateMeasuredDate.setLastMeasuredDate(rows.lastMeasuredDay(DateUtils.today()), station)"))
+        assertTrue(syncVm.contains("updateMeasuredDate.setLastMeasuredDate(loadMeasured.latestMeasuredDay(preset, station), station)"))
+        assertTrue(oieVm.contains("loadMeasured.latestMeasuredDay(preset, station, refresh)"))
         assertTrue(forecastVm.contains("setLastMeasuredDate(date, station)"))
         assertTrue(useCase.contains("accepted = current.station == station"))
     }

@@ -1,0 +1,179 @@
+package ee.nano.domain.usecase
+
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.repository.IOieRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LoadMeasuredOieUseCaseTest {
+
+    private class CountingRepository(var failNext: Boolean = false, val gate: CompletableDeferred<Unit>? = null) : IOieRepository {
+        val calls = mutableListOf<Pair<String, OieStation>>()
+        override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+            calls += range to station
+            gate?.await()
+            if (failNext) { failNext = false; error("offline") }
+            return listOf(
+                OieMeasurement(measured = "2026-05-03 00:00:00", value = "5", station = station.id, indicator = 44),
+                OieMeasurement(measured = "2026-05-04 00:00:00", value = "9", station = station.id, indicator = 44, isForecast = true)
+            )
+        }
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = getOieData(range, station)
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = getOieData("", station)
+    }
+
+    @Test
+    fun `the same period and city is asked once, a refresh or another key asks again, and forecast rows are dropped`() = runTest {
+        val repository = CountingRepository()
+        val load = LoadMeasuredOieUseCase(repository)
+
+        val first = load(RANGE, OieStation.TALLINN)
+        load(RANGE, OieStation.TALLINN)
+        assertEquals(1, repository.calls.size)
+        assertTrue("measured data only, never a forecast", first.none { it.isForecast })
+
+        load(RANGE, OieStation.TALLINN, refresh = true)
+        load(RANGE, OieStation.TARTU)
+        load("01.08.2026,20.08.2026", OieStation.TARTU)
+        assertEquals(4, repository.calls.size)
+    }
+
+    @Test
+    fun `a failure is never kept`() = runTest {
+        val repository = CountingRepository(failNext = true)
+        val load = LoadMeasuredOieUseCase(repository)
+
+        runCatching { load(RANGE, OieStation.TALLINN) }
+        assertEquals(1, load(RANGE, OieStation.TALLINN).size)
+        assertEquals(2, repository.calls.size)
+    }
+
+    @Test
+    fun `a second caller for the same key waits for the first answer instead of asking again`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val repository = CountingRepository(gate = gate)
+        val load = LoadMeasuredOieUseCase(repository)
+
+        val a = async { load(RANGE, OieStation.TALLINN) }
+        val b = async { load(RANGE, OieStation.TALLINN) }
+        advanceUntilIdle()
+        gate.complete(Unit)
+
+        assertEquals(a.await(), b.await())
+        assertEquals(1, repository.calls.size)
+    }
+
+    @Test
+    fun `another city never waits behind a slow request, and a refresh asked meanwhile reuses the answer that arrives`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val slowTallinn = object : IOieRepository by CountingRepository() {
+            val calls = mutableListOf<OieStation>()
+            override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+                calls += station
+                if (station == OieStation.TALLINN) gate.await()
+                return emptyList()
+            }
+        }
+        val load = LoadMeasuredOieUseCase(slowTallinn)
+
+        val first = async { load(RANGE, OieStation.TALLINN) }
+        val refresh = async { load(RANGE, OieStation.TALLINN, refresh = true) }
+        advanceUntilIdle()
+        assertEquals(emptyList<OieMeasurement>(), load(RANGE, OieStation.TARTU))
+        assertEquals("Tartu went ahead while Tallinn waited", listOf(OieStation.TALLINN, OieStation.TARTU), slowTallinn.calls)
+
+        gate.complete(Unit)
+        first.await(); refresh.await()
+        assertEquals("the refresh reused the answer that arrived after it was asked for", 2, slowTallinn.calls.size)
+    }
+
+    @Test
+    fun `a new day asks afresh for the same range`() = runTest {
+        val repository = CountingRepository()
+        var day = "2026-05-04"
+        val load = LoadMeasuredOieUseCase(repository) { day }
+
+        load(RANGE, OieStation.TALLINN)
+        day = "2026-05-05"
+        load(RANGE, OieStation.TALLINN)
+
+        assertEquals(2, repository.calls.size)
+    }
+
+    @Test
+    fun `the window and a custom range are both kept and a newer custom range pushes out the older one`() = runTest {
+        val repository = CountingRepository()
+        val load = LoadMeasuredOieUseCase(repository)
+        val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+
+        load(window, OieStation.TALLINN)
+        load(RANGE, OieStation.TALLINN)
+        load(window, OieStation.TALLINN)
+        load(RANGE, OieStation.TALLINN)
+        assertEquals(2, repository.calls.size)
+
+        load(window, OieStation.TALLINN)
+        load("01.08.2026,20.08.2026", OieStation.TALLINN)
+        load(window, OieStation.TALLINN)
+        assertEquals("the window, used last, outlived the older custom range", 3, repository.calls.size)
+        load(RANGE, OieStation.TALLINN)
+        assertEquals(4, repository.calls.size)
+    }
+
+    @Test
+    fun `the latest measured day is read from the preset window, forecast rows aside`() = runTest {
+        val repository = CountingRepository()
+        val load = LoadMeasuredOieUseCase(repository) { "2026-05-05" }
+
+        assertEquals("2026-05-03", load.latestMeasuredDay(DateRangePreset.DAYS_30, OieStation.TARTU))
+        assertEquals(listOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null) to OieStation.TARTU), repository.calls)
+    }
+
+    @Test
+    fun `a kept window answers without asking, and a load across midnight is judged on the day it was asked for`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val repository = object : IOieRepository by CountingRepository() {
+            override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+                gate.await()
+                return listOf(
+                    OieMeasurement(measured = "2026-05-03 00:00:00", value = "5", station = station.id, indicator = 44),
+                    OieMeasurement(measured = "2026-05-04 00:00:00", value = "Ei tuvastatud", station = station.id, indicator = 44)
+                )
+            }
+        }
+        var day = "2026-05-04"
+        val load = LoadMeasuredOieUseCase(repository) { day }
+        assertEquals(null, load.keptLatestMeasuredDay(DateRangePreset.DAYS_7, OieStation.TALLINN))
+
+        val latest = async { load.latestMeasuredDay(DateRangePreset.DAYS_7, OieStation.TALLINN) }
+        advanceUntilIdle()
+        day = "2026-05-05"
+        gate.complete(Unit)
+        assertEquals("today's placeholder is not a measurement", "2026-05-03", latest.await())
+
+        day = "2026-05-04"
+        assertEquals("2026-05-03", load.keptLatestMeasuredDay(DateRangePreset.DAYS_7, OieStation.TALLINN))
+    }
+
+    @Test
+    fun `the range is the custom one or the preset with the lagging-station buffer`() {
+        assertEquals("01.08.2026,20.08.2026", LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, "2026-08-01" to "2026-08-20"))
+        assertEquals(
+            DateRangePreset.DAYS_30.toRange(extraDays = LoadMeasuredOieUseCase.LAGGING_STATION_BUFFER_DAYS),
+            LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null)
+        )
+    }
+
+    private companion object {
+        const val RANGE = "01.05.2026,04.05.2026"
+    }
+}
