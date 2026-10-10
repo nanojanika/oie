@@ -531,7 +531,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                     val label = when {
                         n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
                         n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
-                        else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
+                        else -> AppStrings.getPlural("med.picker.freq_every_n", n, lang).replace("{n}", n.toString())
                     }
                     FilterChip(
                         selected = state.reminderIntervalDays.value == n.toString(),
@@ -857,7 +857,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
                 when {
                     n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
                     n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
-                    else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
+                    else -> AppStrings.getPlural("med.picker.freq_every_n", n, lang).replace("{n}", n.toString())
                 }
             }
             ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {

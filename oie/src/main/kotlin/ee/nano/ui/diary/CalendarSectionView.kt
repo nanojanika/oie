@@ -52,6 +52,8 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -379,7 +381,7 @@ fun CalendarSectionView(
 
 internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage): String = when (reason) {
     is DiaryReadOnlyReason.ChildInactive -> AppStrings.get("calendar.child_inactive_msg", lang)
-        .replace("{name}", reason.childName.ifBlank { AppStrings.get("setup.role.child", lang) })
+        .replace("{name}", displayNickname(reason.childName, NicknameKind.CHILD, lang))
     DiaryReadOnlyReason.ChildLoading -> AppStrings.get("calendar.child_loading_msg", lang)
     DiaryReadOnlyReason.ChildNotLinked -> AppStrings.get("calendar.child_not_linked_msg", lang)
     DiaryReadOnlyReason.OwnAccountInactive, DiaryReadOnlyReason.None ->

@@ -30,6 +30,8 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
 import ee.nano.util.AppStrings
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 import kotlinx.coroutines.CancellationException
 
 private const val TAG = "AnalysisDataViewModel"
@@ -63,16 +65,22 @@ class BuildPersonExportBlockUseCase(
     fun displayName(key: String, lang: AppLanguage): String = when {
         key == "self" -> selfExportName(profileStore.profileFlow.value, lang)
         key.startsWith("child:") -> key.removePrefix("child:").let { uid ->
-            listedOrCachedName(uid, linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }?.nickname)
+            listedOrCachedName(uid, linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }?.nickname, NicknameKind.CHILD, lang)
         }
         key.startsWith("dependent:") -> key.removePrefix("dependent:").let { id ->
-            listedOrCachedName(id, dependentsData.dependents.value.firstOrNull { it.id == id }?.nickname)
+            listedOrCachedName(id, dependentsData.dependents.value.firstOrNull { it.id == id }?.nickname, NicknameKind.PERSON, lang)
         }
         else -> key
     }
 
-    private fun listedOrCachedName(id: String, listed: String?): String =
-        listed?.takeIf { it.isNotBlank() } ?: personCache.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id
+    private fun listedOrCachedName(id: String, listed: String?, kind: NicknameKind, lang: AppLanguage): String {
+        val named = listed?.takeIf { it.isNotBlank() } ?: personCache.getPersonName(id)?.takeIf { it.isNotBlank() }
+        return when {
+            named != null -> displayNickname(named, kind, lang)
+            listed != null -> displayNickname(listed, kind, lang)
+            else -> id
+        }
+    }
 
     private suspend fun selfExportBlock(startDate: String, endDate: String, activeSymptomIds: Set<Long>, lang: AppLanguage): PersonExportBlock {
         val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)

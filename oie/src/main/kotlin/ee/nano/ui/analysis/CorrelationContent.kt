@@ -423,7 +423,7 @@ internal fun dominantTriggerSummary(result: CorrelationResult, lang: AppLanguage
     if (triggers.isEmpty() || result.dominantCount <= 0) {
         return DominantTriggerSummary.None(AppStrings.get("analysis.none", lang))
     }
-    val days = "(" + AppStrings.get("analysis.day_count", lang)
+    val days = "(" + AppStrings.getPlural("analysis.day_count", result.dominantCount, lang)
         .replace("{count}", result.dominantCount.toString()) + ")"
     val names = triggers.map { it.displayName(lang) }
     return if (result.dominantCount == 1 && triggers.size > 3) {
@@ -621,7 +621,7 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
             .fillMaxWidth()
             .clearAndSetSemantics {
                 contentDescription = "$name, " + 
-                    AppStrings.get("analysis.count_with_breakdown", lang)
+                    AppStrings.getPlural("analysis.count_with_breakdown", count, lang)
                         .replace("{total}", count.toString())
                         .replace("{medicated}", medicated.toString())
                         .replace("{nonMedicated}", nonMedicated.toString())
@@ -689,7 +689,7 @@ private fun UnavailableLocationsNote(
             Text(
                 text = String.format(
                     Locale.ROOT,
-                    AppStrings.get("analysis.overlaps_location_unavailable", lang),
+                    AppStrings.getPlural("analysis.overlaps_location_unavailable", excludedRecordCount, lang),
                     names,
                     excludedRecordCount
                 ),

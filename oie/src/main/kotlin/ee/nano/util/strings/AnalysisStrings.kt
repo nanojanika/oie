@@ -28,7 +28,8 @@ internal val AnalysisStrings = mapOf(
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
     "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad", AppLanguage.EN to "Allergies"),
-    "analysis.indicators_selected_count" to mapOf(AppLanguage.ET to "{selected}/{total} indikaatorit", AppLanguage.EN to "{selected}/{total} indicators"),
+    "analysis.indicators_selected_count" to mapOf(AppLanguage.ET to "{selected}/{total} indikaator", AppLanguage.EN to "{selected}/{total} indicator"),
+    "analysis.indicators_selected_count.plural" to mapOf(AppLanguage.ET to "{selected}/{total} indikaatorit", AppLanguage.EN to "{selected}/{total} indicators"),
     "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
     "analysis.select_all"     to mapOf(AppLanguage.ET to "Vali kõik",           AppLanguage.EN to "Select all"),
     "analysis.deselect_all"   to mapOf(AppLanguage.ET to "Eemalda kõik",        AppLanguage.EN to "Deselect all"),
@@ -94,16 +95,20 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "{label}: {value}"
     ),
     "analysis.count_with_breakdown" to mapOf(
+        AppLanguage.ET to "{total} kord: {medicated} ravimiga, {nonMedicated} ravimita",
+        AppLanguage.EN to "{total} time: {medicated} with medication, {nonMedicated} without"
+    ),
+    "analysis.count_with_breakdown.plural" to mapOf(
         AppLanguage.ET to "{total} korda: {medicated} ravimiga, {nonMedicated} ravimita",
         AppLanguage.EN to "{total} times: {medicated} with medication, {nonMedicated} without"
     ),
     "analysis.exposure_info" to mapOf(
+        AppLanguage.ET to "{exposed} kord mõõdetud",
+        AppLanguage.EN to "{exposed} time measured"
+    ),
+    "analysis.exposure_info.plural" to mapOf(
         AppLanguage.ET to "{exposed} korda mõõdetud",
         AppLanguage.EN to "{exposed} times measured"
-    ),
-    "analysis.accessibility.medicated_count" to mapOf(
-        AppLanguage.ET to "{count} ravimiga",
-        AppLanguage.EN to "{count} with medication"
     ),
     "analysis.no_symptoms_logged" to mapOf(
         AppLanguage.ET to "Sümptomeid pole märgitud",
@@ -196,6 +201,10 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "No measured exposure days"
     ),
     "analysis.effectiveness.progress_format" to mapOf(
+        AppLanguage.ET to "{current}/{total} päev",
+        AppLanguage.EN to "{current}/{total} day"
+    ),
+    "analysis.effectiveness.progress_format.plural" to mapOf(
         AppLanguage.ET to "{current}/{total} päeva",
         AppLanguage.EN to "{current}/{total} days"
     ),

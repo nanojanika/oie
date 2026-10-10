@@ -3,6 +3,8 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -100,11 +102,11 @@ private fun ChildChip(
         selected = selected,
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${child.avatar} ${child.nickname}", selected, "diary.person_chip.linked_child", lang)
+            contentDescription = personChipContentDescription("${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}", selected, "diary.person_chip.linked_child", lang)
         },
         label    = {
             Text(
-                "${child.avatar} ${child.nickname}",
+                "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}",
                 style = MaterialTheme.typography.labelMedium
             )
         },
@@ -129,11 +131,11 @@ private fun DependentChip(
         selected = selected,
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${dependent.avatar} ${dependent.nickname}", selected, "diary.person_chip.managed", lang)
+            contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)
         },
         label    = {
             Text(
-                "${dependent.avatar} ${dependent.nickname}",
+                "${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}",
                 style = MaterialTheme.typography.labelMedium
             )
         },

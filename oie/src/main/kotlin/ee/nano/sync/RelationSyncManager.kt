@@ -152,7 +152,7 @@ class RelationSyncManager(
             ChildLinkPreview(
                 code = upperCode,
                 childUid = childUid,
-                nickname = codeDoc.getString("nickname") ?: "Laps",
+                nickname = codeDoc.getString("nickname") ?: "",
                 avatar = codeDoc.getString("avatar") ?: "🦊",
                 isAlreadyLinked = alreadyLinked
             )
@@ -384,12 +384,12 @@ class RelationSyncManager(
                 val msgRef = db.collection("users").document(childUid).collection("messages").document()
                 batch.set(msgRef, mapOf("type" to "delete_approved", "timestamp" to FieldValue.serverTimestamp()))
                 coParents.forEach { pUid ->
-                    batch.set(accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid), mapOf(
-                        "type" to CHILD_DELETION_APPROVED,
-                        "childUid" to childUid,
-                        "childNickname" to (childNickname ?: "Laps"),
-                        "timestamp" to FieldValue.serverTimestamp()
-                    ))
+                    batch.set(accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid), buildMap {
+                        put("type", CHILD_DELETION_APPROVED)
+                        put("childUid", childUid)
+                        childNickname?.takeIf { it.isNotBlank() }?.let { put("childNickname", it) }
+                        put("timestamp", FieldValue.serverTimestamp())
+                    })
                 }
                 (parentUids + parentUid).distinct().forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 batch.commit().await()

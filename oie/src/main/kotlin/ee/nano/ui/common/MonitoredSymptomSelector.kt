@@ -61,7 +61,7 @@ fun MonitoredSymptomSelector(
                                     val id = monitoredSymptomIds.first()
                                     allSymptoms.find { it.id == id }?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
                                 }
-                                else -> AppStrings.get("oie.symptoms_selected_count", lang).replace("{count}", monitoredSymptomIds.size.toString())
+                                else -> AppStrings.getPlural("oie.symptoms_selected_count", monitoredSymptomIds.size, lang).replace("{count}", monitoredSymptomIds.size.toString())
                             },
                             style = MaterialTheme.typography.labelMedium
                         )

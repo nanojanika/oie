@@ -182,7 +182,7 @@ class ProfileSyncManager(
                 val children = snap.documents.map { doc ->
                     LinkedChild(
                         uid = doc.id,
-                        nickname = doc.getString("nickname") ?: "Laps",
+                        nickname = doc.getString("nickname") ?: "",
                         avatar = doc.getString("avatar") ?: "🦊",
                         colorIndex = doc.id.hashCode().absoluteValue % CHILD_PALETTE.size,
                         isInactive = doc.getBoolean("isInactive") ?: false
@@ -245,7 +245,7 @@ class ProfileSyncManager(
                 _linkedParentsList.value = snap.documents.map { doc ->
                     LinkedParent(
                         uid = doc.id,
-                        nickname = doc.getString("nickname") ?: "Vanem",
+                        nickname = doc.getString("nickname") ?: "",
                         avatar = doc.getString("avatar") ?: "👤"
                     )
                 }
@@ -429,7 +429,7 @@ class ProfileSyncManager(
                 val deps = snap.documents.filter { it.id !in flagged }.map { doc ->
                     DependentPerson(
                         id = doc.id,
-                        nickname = doc.getString("nickname") ?: "Isik",
+                        nickname = doc.getString("nickname") ?: "",
                         avatar = doc.getString("avatar") ?: "👤",
                         colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
                     )

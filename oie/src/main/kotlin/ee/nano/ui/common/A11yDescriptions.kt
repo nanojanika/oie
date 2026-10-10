@@ -55,9 +55,10 @@ fun sparklineDescription(
     val summarised = finite.filterNot { it.isForecast }.ifEmpty { finite }
     val values = summarised.map { it.value }
     if (values.isEmpty()) return ""
+    val days = summarised.map { it.date }.distinct().size
     val parts = mutableListOf(
-        AppStrings.get("chart.a11y.sparkline", lang)
-            .replace("{days}", summarised.map { it.date }.distinct().size.toString())
+        AppStrings.getPlural("chart.a11y.sparkline", days, lang)
+            .replace("{days}", days.toString())
             .replace("{min}", formatA11yValue(values.min()))
             .replace("{max}", formatA11yValue(values.max()))
             .replace("{last}", formatA11yValue(values.last()))
@@ -71,7 +72,7 @@ fun sparklineDescription(
     if (marked > 0) parts += markedDaysText(marked, lang)
     val symptomDays = symptomsByDate.count { (date, symptoms) -> symptoms.isNotEmpty() && inRange(date) }
     if (symptomDays > 0) {
-        parts += AppStrings.get("chart.a11y.symptom_days", lang).replace("{count}", symptomDays.toString())
+        parts += AppStrings.getPlural("chart.a11y.symptom_days", symptomDays, lang).replace("{count}", symptomDays.toString())
     }
     val medications = medicationPeriods
         .filter { period -> pointDates.any(period::isActiveOnDate) }
@@ -124,7 +125,7 @@ fun analysisChartDescription(
 }
 
 private fun markedDaysText(count: Int, lang: AppLanguage): String =
-    AppStrings.get("chart.a11y.marked_days", lang).replace("{count}", count.toString())
+    AppStrings.getPlural("chart.a11y.marked_days", count, lang).replace("{count}", count.toString())
 
 internal fun formatA11yValue(value: Float): String =
     if (value == value.toLong().toFloat()) value.toLong().toString()

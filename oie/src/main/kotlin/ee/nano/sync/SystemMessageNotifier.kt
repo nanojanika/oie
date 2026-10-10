@@ -13,6 +13,8 @@ import ee.nano.R
 import ee.nano.domain.model.SystemMessage
 import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppStrings
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 
 internal class SystemMessageNotifier(
     private val context: Context,
@@ -35,7 +37,7 @@ internal class SystemMessageNotifier(
         if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val lang = profileStore.getLanguage()
         val title = AppStrings.get(kind.titleKey, lang)
-        val body = AppStrings.get(kind.bodyKey, lang).replace("{name}", name)
+        val body = AppStrings.get(kind.bodyKey, lang).replace("{name}", displayNickname(name, NicknameKind.CHILD, lang))
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         NotificationChannels.ensureSystem(context, lang, renameExisting = false)
         val builder = NotificationCompat.Builder(context, NotificationChannels.SYSTEM_CHANNEL_ID)

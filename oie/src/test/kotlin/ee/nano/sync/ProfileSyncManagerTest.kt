@@ -325,7 +325,7 @@ class ProfileSyncManagerTest {
         assertEquals(
             listOf(
                 LinkedChild(CHILD, "Mari", "🐻", childColor(CHILD)),
-                LinkedChild(CHILD2, "Laps", "🦊", childColor(CHILD2), isInactive = true)
+                LinkedChild(CHILD2, "", "🦊", childColor(CHILD2), isInactive = true)
             ),
             manager.linkedChildren.value
         )
@@ -434,7 +434,7 @@ class ProfileSyncManagerTest {
         fake.emit("users/$CHILD/linkedParents")
 
         assertTrue(manager.hasLinkedParents.value)
-        assertEquals(listOf(LinkedParent("p2", "Vanem", "👤"), LinkedParent(PARENT, "Ema", "🌷")), manager.linkedParentsList.value)
+        assertEquals(listOf(LinkedParent("p2", "", "👤"), LinkedParent(PARENT, "Ema", "🌷")), manager.linkedParentsList.value)
         assertEquals(CHILD, hasParentsFor)
 
         fake.remove("users/$CHILD/linkedParents/$PARENT")
@@ -619,7 +619,7 @@ class ProfileSyncManagerTest {
         assertEquals(
             listOf(
                 DependentPerson(DEP, "Vanaema", "👵", dependentColor(DEP)),
-                DependentPerson("dep2", "Isik", "👤", dependentColor("dep2"))
+                DependentPerson("dep2", "", "👤", dependentColor("dep2"))
             ),
             manager.dependents.value
         )

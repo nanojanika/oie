@@ -179,7 +179,7 @@ class RelationSyncManagerTest {
         assertFalse(unlinked.isAlreadyLinked)
         assertTrue(byList.isAlreadyLinked)
         assertTrue(byDoc.isAlreadyLinked)
-        assertEquals("Laps" to "🦊", unlinked.nickname to unlinked.avatar)
+        assertEquals("" to "🦊", unlinked.nickname to unlinked.avatar)
     }
 
     @Test
@@ -549,7 +549,7 @@ class RelationSyncManagerTest {
                     Op.SET, "users/$OTHER_PARENT/messages/child_deletion_approved_$KID",
                     mapOf(
                         "type" to "child_deletion_approved", "childUid" to KID,
-                        "childNickname" to "Laps", "timestamp" to serverTimestamp
+                        "timestamp" to serverTimestamp
                     ),
                     batched = true
                 ),

@@ -22,6 +22,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
@@ -183,7 +185,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
         val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
-        val title = payload.targetName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
+        val personType = payload.targetUid?.let { ReminderProfiles.personCache.getPersonType(it) }
+        val personName = reminderPersonName(payload.targetUid, payload.targetName, personType, lang)
+        val title = personName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
         val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -322,6 +326,16 @@ internal suspend fun completeTakenAction(
     } finally {
         finish()
     }
+}
+
+internal fun reminderPersonName(targetUid: String?, targetName: String?, personType: String?, lang: AppLanguage): String? {
+    if (targetUid == null || targetName == null) return targetName
+    val kind = when (personType) {
+        IPersonCacheRepository.TYPE_CHILD -> NicknameKind.CHILD
+        IPersonCacheRepository.TYPE_DEPENDENT -> NicknameKind.PERSON
+        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: NicknameKind.PERSON
+    }
+    return displayNickname(targetName, kind, lang)
 }
 
 internal fun reminderLanguage(): AppLanguage = ReminderProfiles.profile.getLanguage()

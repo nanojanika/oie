@@ -368,7 +368,7 @@ private fun IndicatorSelector(
     val allIndicators = OieIndicator.entries
     val selCount = allIndicators.count { it.id in selectedIds }
     val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
-                   else AppStrings.get("analysis.indicators_selected_count", lang)
+                   else AppStrings.getPlural("analysis.indicators_selected_count", allIndicators.size, lang)
                        .replace("{selected}", selCount.toString())
                        .replace("{total}", allIndicators.size.toString())
 
