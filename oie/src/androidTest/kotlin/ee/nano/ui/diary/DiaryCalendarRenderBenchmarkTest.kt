@@ -69,6 +69,7 @@ class DiaryCalendarRenderBenchmarkTest {
 
     @Test
     fun symptomCalendarCandidateRemainsWithinAcceptedRatio() {
+        check(MEASURED_RUNS >= 2 && MEASURED_RUNS % 2 == 0) { "MEASURED_RUNS must be even and at least 2" }
         val mode = mutableIntStateOf(HIDDEN)
         val days = fixtureDays()
         composeRule.setContent {
@@ -353,9 +354,5 @@ class DiaryCalendarRenderBenchmarkTest {
         const val DAYS_PER_WEEK = 7
         const val WEEKS = 5
         val PORTRAIT_PHONE_LAYOUT = CalendarCellLayout(compactHeight = false, ratio = SymptomCalendarDefaults.RATIO_REGULAR)
-
-        init {
-            check(MEASURED_RUNS >= 2 && MEASURED_RUNS % 2 == 0) { "MEASURED_RUNS must be even and at least 2" }
-        }
     }
 }

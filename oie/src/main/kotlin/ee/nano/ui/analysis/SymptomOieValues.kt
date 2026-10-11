@@ -44,25 +44,29 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.text.NumberFormat
 import java.text.Collator
+import java.util.EnumMap
 import java.util.Locale
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.Spacing
+import kotlin.concurrent.getOrSet
 
-private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
-
-private val MIN_CARD_WIDTH = 300.dp
 private val MIN_SUB_CARD_WIDTH = 150.dp
 
 internal fun localeFor(lang: AppLanguage): Locale =
     if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
 
+private val oieAverageFormats = ThreadLocal<EnumMap<AppLanguage, NumberFormat>>()
+
 internal fun formatOieAverage(value: Float, lang: AppLanguage): String {
-    return NumberFormat.getNumberInstance(localeFor(lang)).apply {
-        minimumFractionDigits = 0
-        maximumFractionDigits = 1
-        isGroupingUsed = false
-    }.format(value.toDouble())
+    val format = oieAverageFormats.getOrSet { EnumMap(AppLanguage::class.java) }.getOrPut(lang) {
+        NumberFormat.getNumberInstance(localeFor(lang)).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 1
+            isGroupingUsed = false
+        }
+    }
+    return format.format(value.toDouble())
 }
 
 internal fun oieValueAccessibilityText(
@@ -77,19 +81,38 @@ internal fun oieValueAccessibilityText(
 
     val exposureInfo = AppStrings.getPlural("analysis.exposure_info", oieValue.exposedCount, lang)
         .replace("{exposed}", oieValue.exposedCount.toString())
-    
-    val replacements = mapOf(
-        "symptom" to symptomName,
-        "oie" to oieValue.indicator.displayName(lang),
-        "value" to formatOieAverage(oieValue.averageValue, lang),
-        "unit" to AppStrings.get("season.unit", lang)
-    )
-    val base = ACCESSIBILITY_PLACEHOLDER.replace(
-        AppStrings.get("analysis.symptom_oie.accessibility", lang)
-    ) { match -> replacements.getValue(match.groupValues[1]) }
-    
+
+    val base = fillPlaceholders(AppStrings.get("analysis.symptom_oie.accessibility", lang)) { name ->
+        when (name) {
+            "symptom" -> symptomName
+            "oie" -> oieValue.indicator.displayName(lang)
+            "value" -> formatOieAverage(oieValue.averageValue, lang)
+            "unit" -> AppStrings.get("season.unit", lang)
+            else -> null
+        }
+    }
+
     return "$base ($countBreakdown, $exposureInfo)"
 }
+
+internal fun fillPlaceholders(template: String, valueOf: (String) -> String?): String {
+    val out = StringBuilder(template.length + PLACEHOLDER_EXTRA_CAPACITY)
+    var index = 0
+    while (index < template.length) {
+        val end = if (template[index] == '{') template.indexOf('}', index + 1) else -1
+        val value = if (end > index) valueOf(template.substring(index + 1, end)) else null
+        if (value != null) {
+            out.append(value)
+            index = end + 1
+        } else {
+            out.append(template[index])
+            index++
+        }
+    }
+    return out.toString()
+}
+
+private const val PLACEHOLDER_EXTRA_CAPACITY = 64
 
 internal fun showStrongAllergenHint(
     markedDayOieValues: List<OieValueSummary>,
@@ -174,9 +197,8 @@ internal fun SymptomOieValueSections(
                 modifier = Modifier.padding(horizontal = Spacing.xs)
             )
         } else {
-            FlowRow(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 localizedSummaries.forEach { summary ->
@@ -188,9 +210,7 @@ internal fun SymptomOieValueSections(
                         totalCount = summary.totalCount,
                         medicatedCount = summary.medicatedCount,
                         nonMedicatedCount = summary.nonMedicatedCount,
-                        modifier = Modifier
-                            .widthIn(min = MIN_CARD_WIDTH)
-                            .weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
