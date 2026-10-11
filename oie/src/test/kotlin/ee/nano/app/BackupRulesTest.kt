@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.w3c.dom.Element
 import org.xmlpull.v1.XmlPullParser
+import java.util.Base64
 import javax.xml.parsers.DocumentBuilderFactory
 
 @RunWith(RobolectricTestRunner::class)
@@ -74,6 +75,18 @@ class BackupRulesTest {
 
     private fun firestoreCache(projectId: String) = "firestore.%5BDEFAULT%5D.$projectId.%28default%29"
 
+    private fun persistenceKey(appId: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        return encoder.encodeToString("[DEFAULT]".toByteArray()) + "+" + encoder.encodeToString(appId.toByteArray())
+    }
+
+    private fun firebaseInstallFiles(key: String) = setOf(
+        Rule("exclude", "sharedpref", "$AUTH_STORE$key.xml"),
+        Rule("exclude", "sharedpref", "com.google.firebase.auth.api.crypto.$key.xml"),
+        Rule("exclude", "file", "datastore/FirebaseHeartBeat$key.preferences_pb"),
+        Rule("exclude", "sharedpref", "FirebaseHeartBeat$key.xml"),
+    )
+
     private fun List<Rule>.unflagged() = map { it.copy(requireFlags = null) }.distinct()
 
     @Test
@@ -107,6 +120,7 @@ class BackupRulesTest {
         assertEquals(includes, rules.filter { it.kind == "include" }.toSet())
 
         val cache = rules.single { it.kind == "exclude" && it.path.startsWith("firestore.") && it.path.endsWith("%28default%29") }.path
+        val authKey = rules.single { it.kind == "exclude" && it.path.startsWith(AUTH_STORE) }.path.removePrefix(AUTH_STORE).removeSuffix(".xml")
         val expectedExcludes = setOf(
             Rule("exclude", "database", "pollen_diary.db-shm"),
             Rule("exclude", "database", cache),
@@ -117,17 +131,34 @@ class BackupRulesTest {
             Rule("exclude", "sharedpref", "${ReminderFireLog.PREFS}.xml"),
             Rule("exclude", "sharedpref", "com.google.firebase.auth.api.crypto.GenericIdpKeyset.xml"),
             Rule("exclude", "file", "profileInstalled"),
-        )
+        ) + firebaseInstallFiles(authKey)
         assertEquals(expectedExcludes, rules.filter { it.kind == "exclude" }.toSet())
     }
 
     @Test
-    fun `the diary, the identity prefs and the Firebase Auth session are never excluded`() {
+    fun `the diary and the identity prefs are never excluded`() {
         val excluded = legacy.getValue("full-backup-content").filter { it.kind == "exclude" }.map { it.path }
         listOf("pollen_diary.db", "pollen_diary.db-wal", "user_profile.xml", ".").forEach {
             assertFalse("$it must be backed up", it in excluded)
         }
-        assertTrue(excluded.none { it.startsWith("com.google.firebase.auth.api.Store") })
+    }
+
+    @Test
+    fun `the persistence key matches Firebase's own encoding and the rules use pollen's app`() {
+        val key = "W0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw"
+        assertEquals(key, persistenceKey(OIE_APP_ID))
+        val excluded = legacy.getValue("full-backup-content").filter { it.kind == "exclude" }.toSet()
+        val missing = firebaseInstallFiles(key) - excluded
+        assertTrue("not excluded: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `the excluded Auth session, keyset and heartbeat are this build's Firebase app`() {
+        val appId = app.getString(R.string.google_app_id)
+        assumeTrue("placeholder google-services.json", appId != CI_PLACEHOLDER_APP_ID)
+        val excluded = legacy.getValue("full-backup-content").filter { it.kind == "exclude" }.toSet()
+        val missing = firebaseInstallFiles(persistenceKey(appId)) - excluded
+        assertTrue("not excluded: $missing", missing.isEmpty())
     }
 
     @Test
@@ -169,5 +200,8 @@ class BackupRulesTest {
     private companion object {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         val SECTIONS = setOf("full-backup-content", "cloud-backup", "device-transfer")
+        const val AUTH_STORE = "com.google.firebase.auth.api.Store."
+        const val CI_PLACEHOLDER_APP_ID = "1:000000000000:android:0000000000000000"
+        const val OIE_APP_ID = "1:000000000000:android:0000000000000000000000"
     }
 }

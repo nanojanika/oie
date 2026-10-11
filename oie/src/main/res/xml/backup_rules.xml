@@ -14,5 +14,9 @@
     <exclude domain="sharedpref" path="exact_alarm_grant.xml" />
     <exclude domain="sharedpref" path="medication_reminder_fire_log.xml" />
     <exclude domain="sharedpref" path="com.google.firebase.auth.api.crypto.GenericIdpKeyset.xml" />
+    <exclude domain="sharedpref" path="com.google.firebase.auth.api.Store.W0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw.xml" />
+    <exclude domain="sharedpref" path="com.google.firebase.auth.api.crypto.W0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw.xml" />
+    <exclude domain="file" path="datastore/FirebaseHeartBeatW0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw.preferences_pb" />
+    <exclude domain="sharedpref" path="FirebaseHeartBeatW0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw.xml" />
     <exclude domain="file" path="profileInstalled" />
 </full-backup-content>
