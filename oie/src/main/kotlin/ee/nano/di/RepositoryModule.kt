@@ -21,6 +21,9 @@ import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
+import ee.nano.sync.FirestoreDependentAdoption
+import ee.nano.sync.IdentitySwitchTidyUp
+import ee.nano.sync.LocalPersonCopyRemoval
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.OUTBOX_CHECKED_MARKER
 import ee.nano.sync.PendingRemoteCleanupFlusher
@@ -120,6 +123,14 @@ val repositoryModule = module {
             reminders = get()
         )
     } bind OutboxFlush::class
+
+    single {
+        IdentitySwitchTidyUp(
+            syncAuth = get(), profileStore = get(), outbox = get(),
+            childCopies = LocalPersonCopyRemoval(reminders = get(), localDataWipe = get()),
+            adoption = FirestoreDependentAdoption(firebase = get()), outboxFlush = get()
+        )
+    }
 
     single {
         val syncAuth = get<SyncAuthState>()

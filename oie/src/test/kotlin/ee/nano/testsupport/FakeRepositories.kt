@@ -89,11 +89,14 @@ internal class FakePersonCacheRepository(
     private val names = mutableMapOf<String, String>()
     private val types = mutableMapOf<String, String>()
     private val inactive = mutableMapOf<String, Boolean>()
+    private val avatars = mutableMapOf<String, String>()
 
     override fun getPersonName(uid: String?): String? = if (uid == null) profile.get().nickname else names[uid]
     override fun savePersonName(uid: String, name: String) { names[uid] = name }
     override fun getPersonType(uid: String): String? = types[uid]
     override fun savePersonType(uid: String, type: String) { types[uid] = type }
+    override fun getPersonAvatar(uid: String): String? = avatars[uid]
+    override fun savePersonAvatar(uid: String, avatar: String) { avatars[uid] = avatar }
     override fun savePersonInactive(uid: String, inactive: Boolean) { this.inactive[uid] = inactive }
     override fun isPersonInactive(uid: String): Boolean = inactive[uid] ?: false
 }

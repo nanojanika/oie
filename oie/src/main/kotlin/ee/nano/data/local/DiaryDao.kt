@@ -269,6 +269,47 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("UPDATE medication_records SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
     suspend fun markTargetMedicationRecordsSynced(targetUid: String)
 
+    @Transaction
+    suspend fun requeueSyncedRows(targetUid: String?) {
+        requeueSyncedMedicationRecords(targetUid)
+        requeueSyncedMedicationEntries(targetUid)
+        requeueSyncedMedicationTakenLogs(targetUid)
+        requeueSyncedDiaryEntries(targetUid)
+        requeueSyncedQuickMarks(targetUid)
+        requeueSyncedSymptomMarks(targetUid)
+    }
+
+    @Query("UPDATE medication_records SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND is_custom = 1")
+    suspend fun requeueSyncedMedicationRecords(targetUid: String?): Int
+
+    @Query("UPDATE medication_entries SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
+    suspend fun requeueSyncedMedicationEntries(targetUid: String?): Int
+
+    @Query(
+        "UPDATE medication_taken_log SET sync_state = 'PENDING' WHERE sync_state = 'SYNCED' " +
+            "AND medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid IS :targetUid)"
+    )
+    suspend fun requeueSyncedMedicationTakenLogs(targetUid: String?): Int
+
+    @Query("UPDATE diary_entries SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
+    suspend fun requeueSyncedDiaryEntries(targetUid: String?): Int
+
+    @Query("UPDATE quick_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
+    suspend fun requeueSyncedQuickMarks(targetUid: String?): Int
+
+    @Query("UPDATE symptom_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
+    suspend fun requeueSyncedSymptomMarks(targetUid: String?): Int
+
+    @Query(
+        "SELECT target_uid FROM diary_entries WHERE target_uid IS NOT NULL" +
+            " UNION SELECT target_uid FROM quick_marks WHERE target_uid IS NOT NULL" +
+            " UNION SELECT target_uid FROM symptom_marks WHERE target_uid IS NOT NULL" +
+            " UNION SELECT target_uid FROM medication_records WHERE target_uid IS NOT NULL" +
+            " UNION SELECT target_uid FROM medication_entries WHERE target_uid IS NOT NULL" +
+            " UNION SELECT target_uid FROM pending_remote_cleanups WHERE target_uid IS NOT NULL"
+    )
+    suspend fun getRowTargets(): List<String>
+
     @Insert
     suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
 

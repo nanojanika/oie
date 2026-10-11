@@ -53,6 +53,8 @@ class SyncBacklogSchedulerTest {
         override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy) = false
         override suspend fun isUnchanged(row: OutboxRow) = false
         override suspend fun confirmSent(sent: SentRecord) = false
+        override suspend fun requeueSyncedRows(targetUid: String?) = Unit
+        override suspend fun rowTargets(): Set<String> = emptySet()
     }
 
     @Before

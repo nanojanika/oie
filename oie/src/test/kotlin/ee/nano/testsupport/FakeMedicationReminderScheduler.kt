@@ -13,6 +13,7 @@ internal class FakeMedicationReminderScheduler : IMedicationReminderScheduler {
         data class CancelDeletedId(val entryId: Long, val targetUid: String?) : Call
         data class CancelDeletedEntry(val entry: MedicationEntry) : Call
         data class CancelRemovedPerson(val targetUid: String, val entryIds: Set<Long>) : Call
+        data class RemovePerson(val targetUid: String) : Call
         data object ForgetAll : Call
         data class CancelAndScheduleNext(val entry: MedicationEntry, val medicationName: String, val personName: String?, val isCustom: Boolean) : Call
         data object RescheduleAll : Call
@@ -58,6 +59,11 @@ internal class FakeMedicationReminderScheduler : IMedicationReminderScheduler {
 
     override fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>) {
         calls += Call.CancelRemovedPerson(targetUid, entryIds)
+    }
+
+    override suspend fun removePersonWithReminders(targetUid: String, removeRows: suspend () -> Unit) {
+        calls += Call.RemovePerson(targetUid)
+        removeRows()
     }
 
     override fun forgetAllReminders() {

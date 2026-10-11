@@ -34,6 +34,7 @@ import ee.nano.domain.sync.RemoteStamps
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.sync.IdentitySwitchTidyUp
 import ee.nano.sync.OutboxFlusher
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.domain.sync.SyncAuthState
@@ -243,9 +244,10 @@ class KoinGraphTest {
     }
 
     @Test
-    fun `the sync worker factory and the backlog scheduler resolve as process singles`() {
+    fun `the sync worker factory, the backlog scheduler and the identity-switch tidy-up resolve as process singles`() {
         assertSame(koin.get<SyncWorkerFactory>(), koin.get<SyncWorkerFactory>())
         assertSame(koin.get<SyncBacklogScheduler>(), koin.get<SyncBacklogScheduler>())
+        assertSame(koin.get<IdentitySwitchTidyUp>(), koin.get<IdentitySwitchTidyUp>())
     }
 
     @Test

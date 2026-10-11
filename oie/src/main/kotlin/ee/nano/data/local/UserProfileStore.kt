@@ -2,6 +2,7 @@ package ee.nano.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.ThemeMode
@@ -90,9 +91,38 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
             ed.putBoolean(KEY_IS_INACTIVE, false)
             ed.putBoolean(KEY_PENDING_DELETION, false)
             ed.remove(KEY_PAIRING_CODE)
+            ed.putStringSet(KEY_IDENTITY_SWITCH_FROM, pendingIdentitySwitches() + stored - uid)
         }
         ed.apply()
     }
+
+    override fun pendingIdentitySwitches(): Set<String> = stringSet(KEY_IDENTITY_SWITCH_FROM)
+
+    override fun dependentsToAdopt(): Set<String> = stringSet(KEY_DEPENDENTS_TO_ADOPT)
+
+    override fun addDependentsToAdopt(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        synchronized(lock) { prefs.edit { putStringSet(KEY_DEPENDENTS_TO_ADOPT, dependentsToAdopt() + ids) } }
+    }
+
+    override fun removeDependentToAdopt(id: String) {
+        synchronized(lock) {
+            val left = dependentsToAdopt() - id
+            prefs.edit { if (left.isEmpty()) remove(KEY_DEPENDENTS_TO_ADOPT) else putStringSet(KEY_DEPENDENTS_TO_ADOPT, left) }
+        }
+    }
+
+    override fun finishIdentitySwitch(oldUids: Set<String>) {
+        synchronized(lock) {
+            val left = pendingIdentitySwitches() - oldUids
+            prefs.edit {
+                oldUids.forEach { remove(knownDependentIdsKey(it)).remove(shownMessageIdsKey(it)) }
+                if (left.isEmpty()) remove(KEY_IDENTITY_SWITCH_FROM) else putStringSet(KEY_IDENTITY_SWITCH_FROM, left)
+            }
+        }
+    }
+
+    private fun stringSet(key: String): Set<String> = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
 
     override fun setPairingCode(code: String?) = write {
         if (code != null) prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
@@ -118,6 +148,10 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         return prefs.getString(personNameKey(uid), null)
     }
 
+    override fun savePersonAvatar(uid: String, avatar: String) = prefs.edit { putString(personAvatarKey(uid), avatar) }
+
+    override fun getPersonAvatar(uid: String): String? = prefs.getString(personAvatarKey(uid), null)
+
     override fun savePersonType(uid: String, type: String) {
         prefs.edit().putString(personTypeKey(uid), type).apply()
     }
@@ -130,6 +164,7 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         prefs.edit()
             .remove(personNameKey(uid))
             .remove(personTypeKey(uid))
+            .remove(personAvatarKey(uid))
             .remove(personInactiveKey(uid))
             .apply()
     }
@@ -137,6 +172,7 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
     private fun personNameKey(uid: String) = "person_name_$uid"
     private fun personTypeKey(uid: String) = "person_type_$uid"
     private fun personInactiveKey(uid: String) = "person_inactive_$uid"
+    private fun personAvatarKey(uid: String) = "person_avatar_$uid"
 
     override fun setSelectedStation(stationId: Int) = write {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
@@ -309,6 +345,8 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
         const val KEY_IS_INACTIVE             = "is_inactive"
         const val KEY_PENDING_DELETION        = "pending_deletion"
+        const val KEY_IDENTITY_SWITCH_FROM    = "identity_switch_from"
+        const val KEY_DEPENDENTS_TO_ADOPT     = "identity_switch_dependents_to_adopt"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"

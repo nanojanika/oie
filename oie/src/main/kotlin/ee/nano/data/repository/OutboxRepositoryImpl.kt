@@ -72,6 +72,10 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
             dao.getPendingTakenLogsOfFact(sent.canonicalEntryId, sent.date).count { dao.markMedicationTakenLogSynced(it.id, it.updatedAt) > 0 } > 0
     } ?: false
 
+    override suspend fun requeueSyncedRows(targetUid: String?) = dao.requeueSyncedRows(targetUid)
+
+    override suspend fun rowTargets(): Set<String> = dao.getRowTargets().toSet()
+
     private suspend fun confirmDiaryEntry(sent: SentRecord.Diary): Boolean {
         val stored = dao.getEntryWithRows(sent.entry.id)?.takeIf { it.entry.content() == sent.entry.content() } ?: return false
         if (symptomContent(stored.symptoms) != symptomContent(sent.symptoms)) return false

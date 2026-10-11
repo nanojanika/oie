@@ -11,6 +11,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OutboxRow
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
@@ -210,7 +211,55 @@ class OutboxRepositoryImplTest {
         )
     }
 
+    @Test
+    fun `a re-queue takes one person's synced rows into the queue under their stamps, and leaves predefined records`() = runBlocking {
+        writeRowsFor(null, base = 100)
+        writeRowsFor("dep", base = 200)
+        writeRowsFor("kid", base = 300)
+        dao.insertMedication(MedicationRecord(id = 1_000, name = "Predefined", isCustom = false, updatedAt = 5))
+        outbox.getPendingRows().forEach { assertTrue(outbox.markSynced(it)) }
+        val stampsBefore = listOf(dao.getEntryById(170)!!.updatedAt, dao.getMedicationTakenLogById(160)!!.updatedAt)
+
+        outbox.requeueSyncedRows(null)
+        outbox.requeueSyncedRows("dep")
+
+        assertEquals(
+            listOf(
+                "Record" to 140L, "Record" to 240L, "Course" to 150L, "Course" to 250L, "Taken" to 160L, "Taken" to 260L,
+                "Diary" to 170L, "Diary" to 270L, "Quick" to 110L, "Quick" to 210L, "Symptom" to 107L, "Symptom" to 207L,
+            ),
+            outbox.getPendingRows().map { it.javaClass.simpleName to it.id }.sortedWith(compareBy({ KINDS.indexOf(it.first) }, { it.second }))
+        )
+        assertEquals("a re-queue keeps the edit time", stampsBefore, listOf(dao.getEntryById(170)!!.updatedAt, dao.getMedicationTakenLogById(160)!!.updatedAt))
+        assertEquals(SyncState.SYNCED, dao.getMedicationRecord(1_000)!!.syncState)
+        assertEquals(SyncState.SYNCED, dao.getEntryById(370)!!.syncState)
+
+        outbox.requeueSyncedRows(null)
+        assertEquals("a second re-queue changes nothing", 12, outbox.getPendingRows().size)
+    }
+
+    @Test
+    fun `the row targets are every person a row or a queued cleanup names, never the owner`() = runBlocking {
+        writeRowsFor(null, base = 100)
+        writeRowsFor("dep", base = 200)
+        dao.insertMedication(MedicationRecord(id = 900, name = "Only a record", isCustom = true, targetUid = "rec-only"))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 1, survivorId = 2, targetUid = "gone-kid"))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0))
+
+        assertEquals(setOf("dep", "rec-only", "gone-kid"), outbox.rowTargets())
+    }
+
+    private suspend fun writeRowsFor(target: String?, base: Long) {
+        dayMarks.insertQuickMark(QuickMark(id = base + 10, date = DAY, icon = "🤧", createdAt = 1, targetUid = target))
+        dayMarks.insertSymptomMark(SymptomMark(id = base + 7, date = DAY, targetUid = target))
+        medications.insertMedicationWithFreshId(MedicationRecord(id = base + 40, name = "Oma $base", isCustom = true, targetUid = target))
+        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = base + 50, medicationId = base + 40, startDate = DAY, targetUid = target))
+        medications.insertMedicationTakenLog(MedicationTakenLog(id = base + 60, medicationEntryId = base + 50, date = DAY))
+        diaryEntries.insertEntry(DiaryEntry(id = base + 70, date = DAY, targetUid = target))
+    }
+
     private companion object {
         const val DAY = "2026-06-15"
+        val KINDS = listOf("Record", "Course", "Taken", "Diary", "Quick", "Symptom")
     }
 }

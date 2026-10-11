@@ -1,0 +1,308 @@
+package ee.nano.sync
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.repository.DayMarkRepositoryImpl
+import ee.nano.data.repository.LocalDataWipeImpl
+import ee.nano.data.repository.MedicationRepositoryImpl
+import ee.nano.data.repository.MonotonicRowStamp
+import ee.nano.data.repository.OutboxRepositoryImpl
+import ee.nano.data.repository.contract.InMemoryDiaryDatabase
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.OutboxRow
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
+import ee.nano.testsupport.AppLogRule
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.FakeMedicationReminderScheduler
+import ee.nano.testsupport.FakeSyncRoles
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class IdentitySwitchTidyUpTest {
+
+    @get:Rule
+    val database = InMemoryDiaryDatabase()
+
+    @get:Rule
+    val appLog = AppLogRule()
+
+    private val context: Application = ApplicationProvider.getApplicationContext()
+    private val store = UserProfileStore(context)
+    private val sync = FakeSyncRoles()
+    private val reminders = FakeMedicationReminderScheduler()
+    private var flushes = 0
+    private val stamp = MonotonicRowStamp { 1_000L }
+    private val dao get() = database.dao
+    private val outbox by lazy { OutboxRepositoryImpl(dao) }
+    private val dayMarks by lazy { DayMarkRepositoryImpl(dao, stamp) }
+    private val medications by lazy { MedicationRepositoryImpl(dao, stamp) }
+
+    @After
+    fun clearPrefs() = store.clearProfile()
+
+    private val adopted = mutableListOf<List<String>>()
+
+    private var adoptAnswer: suspend (depId: String) -> Unit = {}
+
+    private val adoption = DependentAdoption { parentUid, depId, nickname, avatar ->
+        adopted += listOf(parentUid, depId, nickname, avatar)
+        adoptAnswer(depId)
+    }
+
+    private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao)) =
+        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, { flushes++; Job() })
+
+    private suspend fun restoredPhoneSwitchedToB() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+        dayMarks.insertQuickMark(QuickMark(id = 1, date = DAY, icon = "🤧", createdAt = 1))
+        dayMarks.insertQuickMark(QuickMark(id = 2, date = DAY, icon = "🤧", createdAt = 1, targetUid = "dep"))
+        dayMarks.insertQuickMark(QuickMark(id = 3, date = DAY, icon = "🤧", createdAt = 1, targetUid = "kid"))
+        medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Kid's", isCustom = true, targetUid = "kid"))
+        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY, targetUid = "kid", reminderEnabled = true, remoteId = 55))
+        outbox.getPendingRows().forEach { outbox.markSynced(it) }
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 9, survivorId = 1, targetUid = "kid"))
+        store.setKnownDependentIds("uid-a", setOf("dep"))
+        store.setShownMessageIds("uid-a", setOf("m@1"))
+        store.savePersonName("dep", "Vanaema"); store.savePersonType("dep", TYPE_DEPENDENT); store.savePersonAvatar("dep", "👵")
+        store.savePersonName("kid", "Mia"); store.savePersonType("kid", TYPE_CHILD)
+        store.setFirebaseUid("uid-b")
+        sync.currentUid.value = "uid-b"
+    }
+
+    private suspend fun pending(): List<Pair<Long, String?>> =
+        outbox.getPendingRows().map { it.id to (it as? OutboxRow.Quick)?.mark?.targetUid }
+
+    @Test
+    fun `a switch re-queues the own and the dependent's rows, adopts the dependent, and drops the child with its alarms`() = runTest {
+        restoredPhoneSwitchedToB()
+
+        tidyUp().run("uid-b")
+
+        assertEquals(listOf(1L to null, 2L to "dep"), pending())
+        assertEquals(setOf("dep"), outbox.rowTargets())
+        assertEquals("the child's custom record goes too", null, dao.getMedicationRecord(40))
+        assertEquals(listOf(FakeMedicationReminderScheduler.Call.RemovePerson("kid")), reminders.calls)
+        assertEquals(listOf(listOf("uid-b", "dep", "Vanaema", "👵")), adopted)
+        assertNull(store.getPersonType("kid"))
+        assertEquals(emptySet<String>(), store.getKnownDependentIds("uid-a"))
+        assertEquals(emptySet<String>(), store.getShownMessageIds("uid-a"))
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+        assertEquals("after each phase", 2, flushes)
+    }
+
+    @Test
+    fun `no switch, no tidy-up`() = runTest {
+        store.save(UserProfile(nickname = "Mari"))
+        dayMarks.insertQuickMark(QuickMark(id = 3, date = DAY, icon = "🤧", createdAt = 1, targetUid = "kid"))
+        outbox.getPendingRows().forEach { outbox.markSynced(it) }
+        store.setFirebaseUid("uid-a")
+        store.setFirebaseUid("uid-a")
+
+        tidyUp().run("uid-a")
+
+        assertEquals(emptyList<Pair<Long, String?>>(), pending())
+        assertEquals(setOf("kid"), outbox.rowTargets())
+        assertEquals(0, flushes)
+    }
+
+    @Test
+    fun `start runs once the signed-in uid is the stored one, and not on a first install`() = runTest {
+        tidyUp().start(backgroundScope)
+        sync.currentUid.value = "uid-a"
+        store.setFirebaseUid("uid-a")
+        runCurrent()
+        assertEquals(0, flushes)
+
+        restoredPhoneSwitchedToB()
+        runCurrent()
+
+        assertEquals(listOf(1L to null, 2L to "dep"), pending())
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+    }
+
+    @Test
+    fun `a run cut off while dropping a child goes on at the next start and ends the same`() = runTest {
+        restoredPhoneSwitchedToB()
+        val real = LocalDataWipeImpl(dao)
+        var attempts = 0
+        val dying = object : ILocalDataWipe by real {
+            override suspend fun deleteAllForTarget(targetUid: String) {
+                attempts++
+                throw IllegalStateException("process died")
+            }
+        }
+
+        tidyUp(dying).run("uid-b")
+
+        assertEquals("tried again at once a few times", 4, attempts)
+
+        assertEquals("the switch stays recorded", setOf("uid-a"), store.pendingIdentitySwitches())
+        assertEquals("the dependent was recorded first", setOf("dep"), store.dependentsToAdopt())
+        assertTrue(adopted.isEmpty())
+
+        tidyUp(real).run("uid-b")
+
+        assertEquals(listOf(1L to null, 2L to "dep"), pending())
+        assertEquals(setOf("dep"), outbox.rowTargets())
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+    }
+
+    @Test
+    fun `a local phase that fails once is tried again in the same run`() = runTest {
+        restoredPhoneSwitchedToB()
+        val real = LocalDataWipeImpl(dao)
+        var failures = 1
+        val flaky = object : ILocalDataWipe by real {
+            override suspend fun deleteAllForTarget(targetUid: String) =
+                if (failures-- > 0) throw IllegalStateException("database busy") else real.deleteAllForTarget(targetUid)
+        }
+
+        tidyUp(flaky).run("uid-b")
+
+        assertEquals(setOf("dep"), outbox.rowTargets())
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+        assertEquals(listOf("uid-b", "dep"), adopted.single().take(2))
+    }
+
+    @Test
+    fun `a repeated run sends nothing new and adopts nothing twice`() = runTest {
+        restoredPhoneSwitchedToB()
+        tidyUp().run("uid-b")
+        outbox.getPendingRows().forEach { outbox.markSynced(it) }
+
+        tidyUp().run("uid-b")
+
+        assertEquals(emptyList<Pair<Long, String?>>(), pending())
+        assertEquals(1, adopted.size)
+    }
+
+    @Test
+    fun `an adoption that fails offline stays recorded and is done at the next start`() = runTest {
+        restoredPhoneSwitchedToB()
+        adoptAnswer = { throw IOException("offline") }
+
+        tidyUp().run("uid-b")
+
+        assertEquals(setOf("dep"), store.dependentsToAdopt())
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+        adoptAnswer = {}
+
+        tidyUp().run("uid-b")
+
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+        assertEquals(2, adopted.size)
+    }
+
+    @Test
+    fun `a refused adoption stays recorded, one failure does not hold back the others, and a deleted dependent is not listed again`() = runTest {
+        restoredPhoneSwitchedToB()
+        store.savePersonName("dep-2", "Isa")
+        store.addDependentsToAdopt(setOf("dep-2", "deleted"))
+        adoptAnswer = { if (it == "dep") throw FakeFirestore.permissionDenied() }
+        flushes = 0
+
+        tidyUp().run("uid-b")
+
+        assertEquals("a refusal is tried again at the next start", setOf("dep"), store.dependentsToAdopt())
+        assertEquals(setOf("dep", "dep-2"), adopted.map { it[1] }.toSet())
+        assertEquals("the local phase and the adoption that listed dep-2", 2, flushes)
+    }
+
+    @Test
+    fun `an adoption stops when another uid is signed in`() = runTest {
+        restoredPhoneSwitchedToB()
+        adoptAnswer = { sync.currentUid.value = "uid-c" }
+        store.addDependentsToAdopt(setOf("dep", "dep-2"))
+        store.savePersonName("dep-2", "Isa")
+
+        tidyUp().run("uid-b")
+
+        assertEquals(1, adopted.size)
+        assertEquals("the other one waits for its own uid's next run", 1, store.dependentsToAdopt().size)
+    }
+
+    @Test
+    fun `dependents are the typed ones, or untyped but known before, and only with a cached name`() {
+        val dependents = IdentitySwitchTidyUp.previousDependents(
+            targets = setOf("typed-dep", "kid", "untyped-known", "deleted-leftover", "untyped-unknown"),
+            knownBefore = setOf("untyped-known", "deleted-leftover", "known-no-rows", "known-forgotten"),
+            personType = mapOf("typed-dep" to TYPE_DEPENDENT, "kid" to TYPE_CHILD)::get,
+            personName = mapOf("typed-dep" to "Vanaema", "kid" to "Mia", "untyped-known" to "Onu", "known-no-rows" to "Isa")::get,
+        )
+
+        assertEquals(setOf("typed-dep", "untyped-known", "known-no-rows"), dependents)
+    }
+
+    @Test
+    fun `a dependent still waiting from an earlier switch is not dropped by the next one`() = runTest {
+        restoredPhoneSwitchedToB()
+        adoptAnswer = { throw IOException("offline") }
+        tidyUp().run("uid-b")
+        assertEquals(setOf("dep"), store.dependentsToAdopt())
+        store.savePersonType("dep", "")
+
+        store.setFirebaseUid("uid-c")
+        sync.currentUid.value = "uid-c"
+        adoptAnswer = {}
+        tidyUp().run("uid-c")
+
+        assertEquals(setOf("dep"), outbox.rowTargets())
+        assertEquals(listOf("uid-c", "dep"), adopted.last().take(2))
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+    }
+
+    @Test
+    fun `an adopted dependent's synced rows are queued again and a child's queued cleanup goes`() = runTest {
+        restoredPhoneSwitchedToB()
+
+        tidyUp().run("uid-b")
+
+        assertEquals(SyncState.PENDING, dao.getQuickMarkById(2)!!.syncState)
+        assertEquals(emptyList<PendingRemoteCleanup>(), dao.getPendingRemoteCleanups())
+    }
+
+    @Test
+    fun `the firestore adoption merges the cached name and avatar into the dependent's own doc, keeping a deleting flag`() = runTest {
+        val fake = FakeFirestore()
+        fake.seed("users/uid-b/dependents/dep", mapOf("deleting" to true))
+        val firebase = object : IFirebaseProvider {
+            override val isAvailable = true
+            override val auth: FirebaseAuth get() = error("not used")
+            override val firestore: FirebaseFirestore = fake.db
+        }
+
+        FirestoreDependentAdoption(firebase).adopt("uid-b", "dep", "Vanaema", "👵")
+
+        assertEquals(mapOf("deleting" to true, "nickname" to "Vanaema", "avatar" to "👵"), fake.data("users/uid-b/dependents/dep"))
+        assertTrue(fake.writes.single().merge)
+    }
+
+    private companion object {
+        const val DAY = "2026-06-15"
+    }
+}

@@ -13,6 +13,14 @@ interface ISyncProfileStore : IUserProfileRepository, IPersonCacheRepository {
     fun getKnownDependentIds(parentUid: String): Set<String>
     fun setKnownDependentIds(parentUid: String, ids: Set<String>)
 
+    fun pendingIdentitySwitches(): Set<String>
+
+    fun finishIdentitySwitch(oldUids: Set<String>)
+
+    fun dependentsToAdopt(): Set<String>
+    fun addDependentsToAdopt(ids: Set<String>)
+    fun removeDependentToAdopt(id: String)
+
     fun restoreLegacyGuestBackup()
 
     fun neutralizeLegacyGuestSession(): Boolean
