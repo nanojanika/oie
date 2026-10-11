@@ -89,6 +89,7 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         if (stored != null && stored != uid) {
             ed.putBoolean(KEY_IS_INACTIVE, false)
             ed.putBoolean(KEY_PENDING_DELETION, false)
+            ed.remove(KEY_PAIRING_CODE)
         }
         ed.apply()
     }

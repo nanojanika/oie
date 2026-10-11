@@ -13,6 +13,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -238,6 +239,28 @@ class UserProfileStoreTest {
         assertEquals(store.get(), store.profileFlow.value)
         val restarted = UserProfileStore(contextFor(prefs)).get()
         assertFalse(restarted.isInactive || restarted.pendingDeletion)
+    }
+
+    @Test
+    fun `a new firebase uid drops the previous account's pairing code`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a", pairingCode = "ABC123"))
+
+        store.setFirebaseUid("uid-b")
+
+        assertNull(store.get().pairingCode)
+        assertEquals(store.get(), store.profileFlow.value)
+        assertNull(UserProfileStore(contextFor(prefs)).get().pairingCode)
+    }
+
+    @Test
+    fun `the same or a first stored firebase uid keeps the pairing code`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a", pairingCode = "ABC123"))
+        store.setFirebaseUid("uid-a")
+        assertEquals("ABC123", store.get().pairingCode)
+
+        store.save(UserProfile(nickname = "Mari", pairingCode = "XYZ789"))
+        store.setFirebaseUid("uid-a")
+        assertEquals("XYZ789", store.get().pairingCode)
     }
 
     @Test
