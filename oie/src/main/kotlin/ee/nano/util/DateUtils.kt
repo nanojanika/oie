@@ -4,6 +4,8 @@ import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Month
+import java.time.Year
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -12,7 +14,7 @@ import java.util.Locale
 
 object DateUtils {
 
-    private val isoFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd")
+    internal val isoFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd")
     private val displayFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val shortDisplayFormatter = DateTimeFormatter.ofPattern("dd.MM")
     private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
@@ -108,15 +110,46 @@ object DateUtils {
     )
 
     fun formatFullDate(iso: String, lang: AppLanguage = AppLanguage.ET): String {
-        return try {
-            val date = LocalDate.parse(iso.take(10), isoFormatter)
-            val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
-            val monthName = months.getOrElse(date.monthValue - 1) { date.month.name }
-            val day = if (lang == AppLanguage.EN) "${date.dayOfMonth}" else "${date.dayOfMonth}."
-            "$day $monthName ${date.year}"
-        } catch (_: DateTimeException) {
-            iso
+        val date = if (hasPlainIsoDateShape(iso)) plainIsoDate(iso) else formatterIsoDate(iso)
+        return date?.let { fullDateText(it, lang) } ?: iso
+    }
+
+    private const val ISO_DATE_LENGTH = 10
+    private const val ISO_YEAR_END = 4
+    private const val ISO_MONTH_END = 7
+    private const val DECIMAL_BASE = 10
+    private const val LAST_MONTH = 12
+    private const val LAST_DAY_OF_ANY_MONTH = 31
+
+    private fun hasPlainIsoDateShape(iso: String): Boolean =
+        iso.length >= ISO_DATE_LENGTH && (0 until ISO_DATE_LENGTH).all { i ->
+            if (i == ISO_YEAR_END || i == ISO_MONTH_END) iso[i] == '-' else iso[i] in '0'..'9'
         }
+
+    private fun plainIsoDate(iso: String): LocalDate? {
+        val year = digitsValue(iso, 0, ISO_YEAR_END)
+        val month = digitsValue(iso, ISO_YEAR_END + 1, ISO_MONTH_END)
+        val day = digitsValue(iso, ISO_MONTH_END + 1, ISO_DATE_LENGTH)
+        return if (month in 1..LAST_MONTH && day in 1..LAST_DAY_OF_ANY_MONTH) {
+            LocalDate.of(year, month, minOf(day, Month.of(month).length(Year.isLeap(year.toLong()))))
+        } else {
+            null
+        }
+    }
+
+    private fun digitsValue(text: String, from: Int, until: Int): Int =
+        (from until until).fold(0) { value, i -> value * DECIMAL_BASE + (text[i] - '0') }
+
+    private fun formatterIsoDate(iso: String): LocalDate? = try {
+        LocalDate.parse(iso.take(ISO_DATE_LENGTH), isoFormatter)
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    private fun fullDateText(date: LocalDate, lang: AppLanguage): String {
+        val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
+        val day = if (lang == AppLanguage.EN) "${date.dayOfMonth}" else "${date.dayOfMonth}."
+        return "$day ${months.getOrElse(date.monthValue - 1) { date.month.name }} ${date.year}"
     }
 
     fun formatDisplayDate(iso: String, lang: AppLanguage = AppLanguage.ET): String = isoToDisplay(iso)

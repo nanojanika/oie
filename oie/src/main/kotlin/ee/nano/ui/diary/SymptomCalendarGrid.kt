@@ -3,8 +3,10 @@ package ee.nano.ui.diary
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -120,6 +123,7 @@ fun SymptomDayCell(
     val description = if (day.isPadding) null else remember(day, lang, isMarked, markedLabel) {
         lazy(LazyThreadSafetyMode.NONE) { calendarDayDescription(day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel) }
     }
+    val interactions = remember { MutableInteractionSource() }
     val backgroundColor = if (isMarked) {
         SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND)
     } else {
@@ -130,7 +134,7 @@ fun SymptomDayCell(
         modifier = modifier
             .aspectRatio(cellRatio)
             .padding(if (compactHeight) SymptomCalendarDefaults.CELL_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.CELL_PADDING_REGULAR)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS))
             .background(backgroundColor)
             .testTag("symptom-day-${day.dateStr}")
             .then(
@@ -139,10 +143,27 @@ fun SymptomDayCell(
                 ) else Modifier
             )
             .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-            .focusable(enabled = !day.isPadding)
+            .then(
+                if (day.isPadding) Modifier
+                else Modifier
+                    .dayKeyboard(
+                        clickable         = !isReadOnly,
+                        interactionSource = interactions,
+                        focusOutline      = DayFocusOutline(
+                            color        = MaterialTheme.colorScheme.onSurface,
+                            width        = SymptomCalendarDefaults.FOCUS_OUTLINE_WIDTH,
+                            cornerRadius = SymptomCalendarDefaults.CELL_CORNER_RADIUS
+                        ),
+                        onClick           = onClick,
+                        onLongClick       = onLongClick
+                    )
+                    .focusable()
+            )
             .then(
                 if (day.isPadding || isReadOnly) Modifier
-                else Modifier.combinedClickable(
+                else NonFocusableClick.combinedClickable(
+                    interactionSource = interactions,
+                    indication       = LocalIndication.current,
                     onClickLabel     = symptomDayClickLabel(isMarked, isReadOnly, lang),
                     onLongClickLabel = AppStrings.get("calendar.day.note_action", lang),
                     onClick          = onClick,
@@ -199,6 +220,8 @@ fun SymptomDayCell(
         }
     }
 }
+
+private val NonFocusableClick = Modifier.focusProperties { canFocus = false }
 
 internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: AppLanguage): String? = when {
     isReadOnly -> null

@@ -29,6 +29,8 @@ internal object SymptomCalendarDefaults {
     val CELL_PADDING_COMPACT_HEIGHT = 1.dp
     val CELL_PADDING_REGULAR = 2.dp
     val TODAY_BORDER_WIDTH = 1.5.dp
+    val FOCUS_OUTLINE_WIDTH = 2.dp
+    val CELL_CORNER_RADIUS = 8.dp
     val SCREEN_PADDING = 16.dp
     val SCREEN_PADDING_COMPACT_HEIGHT = 8.dp
     val SPACING_COMPACT = 4.dp
