@@ -27,13 +27,19 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.closedRestoreCheck
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -151,6 +157,7 @@ class SyncWorkerTest {
             .allowMainThreadQueries()
             .setQueryCoroutineContext(StandardTestDispatcher(testScheduler))
             .build()
+        val flusherJob = SupervisorJob(backgroundScope.coroutineContext.job)
         try {
             val dao = db.diaryDao()
             val stamp = MonotonicRowStamp { 1_000L }
@@ -158,7 +165,7 @@ class SyncWorkerTest {
             DayMarkRepositoryImpl(dao, stamp).insertSymptomMark(SymptomMark(id = 70, date = "2026-06-15"))
             DayMarkRepositoryImpl(dao, stamp).insertSymptomMark(SymptomMark(id = 71, date = "2026-06-15", targetUid = "kid"))
             val outbox = OutboxRepositoryImpl(dao)
-            val flusher = outboxFlusher(outbox, DiaryEntryRepositoryImpl(dao, stamp), SymptomCatalogRepositoryImpl(dao), MedicationRepositoryImpl(dao, stamp), sync)
+            val flusher = outboxFlusher(outbox, DiaryEntryRepositoryImpl(dao, stamp), SymptomCatalogRepositoryImpl(dao), MedicationRepositoryImpl(dao, stamp), sync, backgroundScope + flusherJob)
 
             sync.awaitFailure = IllegalStateException("offline")
             assertEquals(ListenableWorker.Result.retry(), worker(listOf(flusher)).doWork())
@@ -175,15 +182,20 @@ class SyncWorkerTest {
             assertTrue(outbox.getPendingRows().isEmpty())
             assertFalse(events.contains("stop"))
         } finally {
-            db.close()
+            try {
+                withContext(NonCancellable) { flusherJob.cancelAndJoin() }
+            } finally {
+                db.close()
+            }
         }
     }
 
-    private fun TestScope.outboxFlusher(
+    private fun outboxFlusher(
         outbox: OutboxRepositoryImpl,
         diary: DiaryEntryRepositoryImpl,
         symptoms: SymptomCatalogRepositoryImpl,
         medications: MedicationRepositoryImpl,
-        sync: FakeSyncRoles
-    ) = OutboxFlusher(backgroundScope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler())
+        sync: FakeSyncRoles,
+        scope: CoroutineScope
+    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler())
 }
