@@ -17,4 +17,8 @@ interface IOutboxRepository {
     suspend fun isUnchanged(row: OutboxRow): Boolean
 
     suspend fun confirmSent(sent: SentRecord): Boolean
+
+    suspend fun requeueSyncedRows(targetUid: String?)
+
+    suspend fun rowTargets(): Set<String>
 }

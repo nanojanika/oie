@@ -283,6 +283,87 @@ class UserProfileStoreTest {
     }
 
     @Test
+    fun `a uid switch records the previous uid with the new one, and a restart still sees it`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+
+        store.setFirebaseUid("uid-b")
+
+        assertEquals(setOf("uid-a"), store.pendingIdentitySwitches())
+        val restarted = UserProfileStore(contextFor(prefs))
+        assertEquals("uid-b" to setOf("uid-a"), restarted.get().firebaseUid to restarted.pendingIdentitySwitches())
+    }
+
+    @Test
+    fun `a first install, the sign-in after a cleared profile and the same uid record no switch`() {
+        store.setFirebaseUid("uid-a")
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+
+        store.setFirebaseUid("uid-a")
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+
+        store.clearProfile()
+        store.setFirebaseUid("uid-b")
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+    }
+
+    @Test
+    fun `a second switch before the tidy-up adds to the record, and the tidy-up ends only the uids it handled`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+        store.setFirebaseUid("uid-b")
+        store.setFirebaseUid("uid-c")
+        assertEquals(setOf("uid-a", "uid-b"), store.pendingIdentitySwitches())
+
+        store.finishIdentitySwitch(setOf("uid-a"))
+
+        assertEquals(setOf("uid-b"), store.pendingIdentitySwitches())
+        store.finishIdentitySwitch(setOf("uid-b"))
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+        assertFalse(prefs.contains("identity_switch_from"))
+    }
+
+    @Test
+    fun `ending a switch forgets the previous uid's known dependents and shown messages, not the new uid's`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+        store.setKnownDependentIds("uid-a", setOf("dep-1"))
+        store.setShownMessageIds("uid-a", setOf("m@1"))
+        store.setFirebaseUid("uid-b")
+        store.setKnownDependentIds("uid-b", setOf("dep-2"))
+        store.setShownMessageIds("uid-b", setOf("m@2"))
+
+        store.finishIdentitySwitch(setOf("uid-a"))
+
+        assertEquals(emptySet<String>(), store.getKnownDependentIds("uid-a"))
+        assertEquals(emptySet<String>(), store.getShownMessageIds("uid-a"))
+        assertEquals(setOf("dep-2"), store.getKnownDependentIds("uid-b"))
+        assertEquals(setOf("m@2"), store.getShownMessageIds("uid-b"))
+    }
+
+    @Test
+    fun `dependents to adopt are added, removed one by one, and cleared with the profile`() {
+        store.addDependentsToAdopt(setOf("dep-1", "dep-2"))
+        store.addDependentsToAdopt(setOf("dep-3"))
+        store.removeDependentToAdopt("dep-2")
+        assertEquals(setOf("dep-1", "dep-3"), UserProfileStore(contextFor(prefs)).dependentsToAdopt())
+
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+        store.setFirebaseUid("uid-b")
+        store.clearProfile()
+
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+        assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+    }
+
+    @Test
+    fun `a dependent's avatar is cached and forgotten with the person`() {
+        store.savePersonAvatar("dep-1", "👵")
+        assertEquals("👵", store.getPersonAvatar("dep-1"))
+
+        store.clearPerson("dep-1")
+
+        assertNull(store.getPersonAvatar("dep-1"))
+    }
+
+    @Test
     fun `the local backup restore keeps the guest flag until the session is neutralized`() {
         store.save(UserProfile(nickname = "Guest"))
         prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").apply()

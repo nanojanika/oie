@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -34,6 +36,8 @@ class MedicationReminderScheduler(
 ) : IMedicationReminderScheduler {
 
     private val context: Context = context.applicationContext
+
+    private val replanLock = Mutex()
 
     private fun nowMillis(): Long = clock.nowInstant().toEpochMilli()
 
@@ -194,6 +198,12 @@ class MedicationReminderScheduler(
 
     override fun forgetAllReminders() = ReminderFireLog.clear(context)
 
+    override suspend fun removePersonWithReminders(targetUid: String, removeRows: suspend () -> Unit): Unit = replanLock.withLock {
+        val ids = medications.getAllMedicationEntriesTarget(targetUid).flatMapTo(mutableSetOf()) { listOfNotNull(it.id, it.remoteId) }
+        cancelRemovedPersonReminders(targetUid, ids)
+        removeRows()
+    }
+
     private fun cancelSnooze(entry: MedicationEntry) {
         val alarmId = alarmEntryId(entry)
         cancelSnoozeReminder(alarmId, entry.targetUid)
@@ -325,7 +335,7 @@ class MedicationReminderScheduler(
 
     override suspend fun replanAllReminders(): Boolean = rescheduleAllRemindersGated()
 
-    suspend fun rescheduleAllRemindersAndAwait() {
+    suspend fun rescheduleAllRemindersAndAwait(): Unit = replanLock.withLock {
         val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
         val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }

@@ -5,6 +5,7 @@ import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.notification.NotificationChannels
+import ee.nano.sync.IdentitySwitchTidyUp
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncBacklogScheduler
@@ -34,6 +35,7 @@ class OieApp : Application(), Configuration.Provider {
         koinApplication.koin.get<SyncService>()
         koinApplication.koin.get<OutboxFlusher>().start()
         koinApplication.koin.get<PendingRemoteCleanupFlusher>().start()
+        koinApplication.koin.get<IdentitySwitchTidyUp>().start(koinApplication.koin.get())
         koinApplication.koin.get<SyncBacklogScheduler>().start()
         koinApplication.koin.get<SyncMedicationStatusesUseCase>().startDaily(koinApplication.koin.get())
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())

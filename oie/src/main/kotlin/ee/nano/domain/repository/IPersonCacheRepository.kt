@@ -7,6 +7,9 @@ interface IPersonCacheRepository {
     fun getPersonType(uid: String): String?
     fun savePersonType(uid: String, type: String)
 
+    fun getPersonAvatar(uid: String): String?
+    fun savePersonAvatar(uid: String, avatar: String)
+
     fun savePersonInactive(uid: String, inactive: Boolean)
     fun isPersonInactive(uid: String): Boolean
 

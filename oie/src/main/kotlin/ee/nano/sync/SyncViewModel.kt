@@ -269,6 +269,7 @@ class SyncViewModel(
                 deps.forEach { 
                     personCache.savePersonName(it.id, it.nickname)
                     personCache.savePersonType(it.id, TYPE_DEPENDENT)
+                    personCache.savePersonAvatar(it.id, it.avatar)
                 }
             }
         }

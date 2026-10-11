@@ -15,6 +15,8 @@ interface IMedicationReminderScheduler {
 
     fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>)
 
+    suspend fun removePersonWithReminders(targetUid: String, removeRows: suspend () -> Unit)
+
     fun forgetAllReminders()
 
     fun cancelAndScheduleNext(entry: MedicationEntry, medicationName: String, personName: String? = null, isCustom: Boolean)
