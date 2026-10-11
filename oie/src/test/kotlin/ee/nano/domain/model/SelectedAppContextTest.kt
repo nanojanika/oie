@@ -12,8 +12,10 @@ class SelectedAppContextTest {
     @Test
     fun `person target distinguishes self linked child and managed dependent`() {
         assertEquals(PersonTarget.Self, PersonTarget.Self)
-        assertEquals("child-1", (PersonTarget.LinkedChild("child-1") as PersonTarget.LinkedChild).uid)
-        assertEquals("dep-1", (PersonTarget.ManagedDependent("dep-1") as PersonTarget.ManagedDependent).id)
+        val child: PersonTarget = PersonTarget.LinkedChild("child-1")
+        val dependent: PersonTarget = PersonTarget.ManagedDependent("dep-1")
+        assertEquals("child-1", (child as PersonTarget.LinkedChild).uid)
+        assertEquals("dep-1", (dependent as PersonTarget.ManagedDependent).id)
     }
 
     @Test

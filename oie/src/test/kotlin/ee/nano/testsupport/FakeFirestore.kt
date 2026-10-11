@@ -228,7 +228,7 @@ class FakeFirestore {
     private fun register(path: String, isDocument: Boolean, listener: EventListener<*>): ListenerRegistration {
         val entry = Listener(path, isDocument, listener)
         listeners += entry
-        return mockk { every { remove() } answers { entry.removed = true; Unit } }
+        return mockk { every { remove() } answers { entry.removed = true } }
     }
 
     @Suppress("UNCHECKED_CAST")

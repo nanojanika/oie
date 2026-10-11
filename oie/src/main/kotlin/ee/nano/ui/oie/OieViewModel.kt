@@ -163,9 +163,11 @@ class OieViewModel(
         _externalMedicationEntries.value = snapshot.medicationEntries
         _externalMedicationRecords.value = snapshot.medicationRecords
         if (!load) return
-        if (showSymptoms.value && (personChanged || before?.marks != snapshot.marks)) loadSymptomMarks()
-        val medicationsChanged = before?.medicationEntries != snapshot.medicationEntries || before?.medicationRecords != snapshot.medicationRecords
-        if (_showMedications.value && (personChanged || medicationsChanged)) loadMedicationPeriods()
+        if (showSymptoms.value && (personChanged || before.marks != snapshot.marks)) loadSymptomMarks()
+        val reloadMedications = personChanged ||
+            before.medicationEntries != snapshot.medicationEntries ||
+            before.medicationRecords != snapshot.medicationRecords
+        if (_showMedications.value && reloadMedications) loadMedicationPeriods()
     }
 
     val showSymptoms: StateFlow<Boolean> = profileStore.showSymptomsFlow

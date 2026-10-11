@@ -68,7 +68,6 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     lint {
-        disable += "MutableCollectionMutableState"
         disable += setOf(
             "GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion",
             "PlaySdkIndexNonCompliant", "PlaySdkIndexGenericIssues", "OutdatedLibrary", "RiskyLibrary",
@@ -80,7 +79,9 @@ android {
 }
 
 check(getKotlinPluginVersion() == libs.versions.kotlin.get()) {
-    "AGP brings Kotlin ${getKotlinPluginVersion()}, but gradle/libs.versions.toml says kotlin = ${libs.versions.kotlin.get()}: set it to AGP's"
+    "The build runs Kotlin Gradle plugin ${getKotlinPluginVersion()}, but gradle/libs.versions.toml says kotlin = " +
+        "${libs.versions.kotlin.get()}. Keep classpath(libs.kotlin.gradle.plugin) in the root build.gradle.kts, and keep " +
+        "the catalog's kotlin at or above the Kotlin Gradle plugin AGP (or another plugin) brings"
 }
 kotlin {
     jvmToolchain(17)

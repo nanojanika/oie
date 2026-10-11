@@ -470,7 +470,9 @@ internal fun repositoryWritesOf(preparedSources: List<String>, daos: DaoSet): Re
         .flatMap { it.supertypes }
         .filter { it in contracts }
         .toMutableSet()
-    while (room.addAll(room.flatMap { contracts.getValue(it).supertypes }.filter { it in contracts })) Unit
+    do {
+        val grew = room.addAll(room.flatMap { contracts.getValue(it).supertypes }.filter { it in contracts })
+    } while (grew)
     fun writesOf(type: String): Set<String> = contracts.getValue(type).let { c -> c.writes + c.supertypes.filter { it in contracts }.flatMap(::writesOf) }
     return RepositoryWrites(room.associateWith(::writesOf))
 }
@@ -753,7 +755,9 @@ private fun classHeaders(code: String): List<ClassHeader> = CLASS_KEYWORD.findAl
 internal fun viewModelBases(preparedSources: List<String>): Set<String> {
     val headers = preparedSources.flatMap(::classHeaders)
     val bases = VIEW_MODEL_ROOTS.toMutableSet()
-    while (bases.addAll(headers.filter { h -> h.superCalls.any { it in bases } }.map { it.name })) Unit
+    do {
+        val grew = bases.addAll(headers.filter { h -> h.superCalls.any { it in bases } }.map { it.name })
+    } while (grew)
     return bases
 }
 
