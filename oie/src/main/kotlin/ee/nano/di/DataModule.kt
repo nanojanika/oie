@@ -1,5 +1,6 @@
 package ee.nano.di
 
+import androidx.annotation.VisibleForTesting
 import ee.nano.BuildConfig
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.AppJson
@@ -33,20 +34,24 @@ val dataModule = module {
 
     single {
         createRetrofitService<OieApiService>(
-            baseUrl = "https://www.ohuseire.ee/",
+            baseUrl = OHUSEIRE_BASE_URL,
             client = get()
         )
     }
 
     single(named("openMeteo")) {
         createRetrofitService<OieForecastApiService>(
-            baseUrl = "https://air-quality-api.open-meteo.com/",
+            baseUrl = OPEN_METEO_BASE_URL,
             client = get()
         )
     }
 
     single { OpenMeteoRemoteDataSource(apiService = get(named("openMeteo"))) }
 }
+
+internal const val OHUSEIRE_BASE_URL = "https://www.ohuseire.ee/"
+
+internal const val OPEN_METEO_BASE_URL = "https://air-quality-api.open-meteo.com/"
 
 internal val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
 
@@ -64,7 +69,8 @@ internal fun buildHttpClient(debug: Boolean): OkHttpClient =
         }
         .build()
 
-private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
     return Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)
