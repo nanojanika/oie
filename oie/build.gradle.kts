@@ -84,7 +84,7 @@ check(getKotlinPluginVersion() == libs.versions.kotlin.get()) {
         "the catalog's kotlin at or above the Kotlin Gradle plugin AGP (or another plugin) brings"
 }
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         allWarningsAsErrors.set(true)
@@ -102,6 +102,7 @@ ksp {
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
+    jvmArgs("-XX:+EnableDynamicAgentLoading", "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED")
 }
 
 val detektCli = configurations.detachedConfiguration(
