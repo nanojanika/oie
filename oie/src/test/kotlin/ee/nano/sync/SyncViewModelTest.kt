@@ -354,7 +354,7 @@ class SyncViewModelTest {
     private fun stubCleanupQueue(pending: List<PendingRemoteCleanup>) {
         val rows = pending.toMutableList()
         coEvery { pendingCleanups.getPendingRemoteCleanups() } answers { rows.toList() }
-        coEvery { pendingCleanups.deletePendingRemoteCleanup(any()) } answers { rows.removeAll { it.id == firstArg<Long>() }; Unit }
+        coEvery { pendingCleanups.deletePendingRemoteCleanup(any()) } answers { rows.removeAll { it.id == firstArg<Long>() } }
     }
 
     @Test

@@ -341,8 +341,9 @@ class UndoControllerTest {
         controller.requestReported("first", "Undo", "nothing restored") { report = it }
         controller.undo()
 
-        report!!(true)
-        report!!(false)
+        val reportRestore = checkNotNull(report)
+        reportRestore(true)
+        reportRestore(false)
 
         assertNull(controller.pending.value)
     }

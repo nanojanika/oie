@@ -680,7 +680,7 @@ class FirestoreListenerManagerTest {
                 start.await()
                 repeat(perThread) {
                     val reg = mockk<ListenerRegistration>()
-                    every { reg.remove() } answers { removed.incrementAndGet(); Unit }
+                    every { reg.remove() } answers { removed.incrementAndGet() }
                     all += reg
                     manager.setMessagesListener(reg)
                     manager.setPairingCodeListener(reg)

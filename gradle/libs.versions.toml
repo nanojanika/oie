@@ -1,6 +1,6 @@
 [versions]
 agp = "9.4.1"
-kotlin = "2.2.10"
+kotlin = "2.4.21"
 ksp = "2.3.12"
 googleServices = "4.5.0"
 desugarJdkLibs = "2.1.5"
@@ -27,6 +27,7 @@ espresso = "3.7.0"
 detekt = "1.23.8"
 
 [libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

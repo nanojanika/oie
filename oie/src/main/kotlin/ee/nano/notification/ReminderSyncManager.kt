@@ -287,7 +287,7 @@ class ReminderSyncManager(
                 localEntry.reminderEnabled &&
                     localEntry.statusOn(today) != MedicationStatus.COMPLETED &&
                     localEntry.remoteId != null &&
-                    (localEntry.remoteId ?: localEntry.id) !in activeRemoteIds
+                    localEntry.remoteId !in activeRemoteIds
             }
             staleLocalEntries.forEach { staleEntry ->
                 reminders.cancelReminder(staleEntry)

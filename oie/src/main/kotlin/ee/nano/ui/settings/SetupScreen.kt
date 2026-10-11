@@ -113,7 +113,7 @@ fun SetupScreen(
 
                 Spacer(Modifier.height(Spacing.sm))
 
-                if (isEditMode && existingProfile?.isChild == true) {
+                if (existingProfile != null && existingProfile.isChild) {
                     RoleChangeSection(roleChangePending, hasLinkedParents, linkedParentsLoaded) { openDialog = SetupDialog.ROLE_CHANGE }
                 }
 
