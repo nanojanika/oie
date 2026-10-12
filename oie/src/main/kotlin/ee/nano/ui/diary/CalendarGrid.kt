@@ -80,7 +80,6 @@ fun CalendarGrid(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current

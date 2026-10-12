@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +46,6 @@ import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.forecastLineLegend
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonBanner(
     modifier: Modifier = Modifier,
@@ -222,7 +220,6 @@ internal fun BannerLastMeasuredLine(text: String, modifier: Modifier = Modifier)
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SeverityLegendRow(spacing: Dp, modifier: Modifier = Modifier, items: @Composable () -> Unit) {
     Row(

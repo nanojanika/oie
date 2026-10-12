@@ -35,6 +35,7 @@ import ee.nano.util.LocalAppLanguage
 import java.time.LocalDate
 import java.time.YearMonth
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 internal data class InclusiveDateRange(val start: String, val end: String) {
     operator fun contains(date: String): Boolean = date in start..end
@@ -76,7 +77,6 @@ private val PendingLogDeletionSaver = Saver<PendingLogDeletion?, Any>(
     }
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationTakenLogManagementOverlay(
     entries:                        List<MedicationEntry>,
@@ -318,6 +318,7 @@ fun MedicationTakenLogManagementOverlay(
                         } ?: MedicationGrey
                         FilterChip(
                             selected = entry.id == selectedEntryId,
+                            border = outlinedFilterChipBorder(selected = entry.id == selectedEntryId),
                             onClick  = { selectedEntryId = entry.id },
                             label    = { Text(label, style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(

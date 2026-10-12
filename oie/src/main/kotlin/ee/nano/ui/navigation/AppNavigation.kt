@@ -2,7 +2,6 @@ package ee.nano.ui.navigation
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -65,7 +64,6 @@ internal fun shellNavigation(sizeClass: WindowSizeClass): ShellNavigation {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppBottomBar(
     activeSection: NavSection,
@@ -77,7 +75,7 @@ internal fun AppBottomBar(
     val insets = NavigationBarDefaults.windowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
     var consumed by remember { mutableStateOf(WindowInsets(0)) }
     val bottomInset = insets.exclude(consumed).asPaddingValues().calculateBottomPadding()
-    val barColors = NavigationBarItemDefaults.colors()
+    val barColors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface)
     NavigationBar(
         modifier = modifier
             .onConsumedWindowInsetsChanged { consumed = it }
@@ -111,7 +109,7 @@ internal fun AppNavigationRail(
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val railColors = NavigationRailItemDefaults.colors()
+    val railColors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface)
     NavigationRail(modifier = if (iconOnly) modifier else modifier.width(104.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(

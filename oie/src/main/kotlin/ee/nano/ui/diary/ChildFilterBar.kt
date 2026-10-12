@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import ee.nano.ui.theme.childColor
 import ee.nano.ui.theme.dependentColor
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChildFilterBar(
     linkedChildren: List<LinkedChild>,
@@ -58,6 +57,7 @@ fun ChildFilterBar(
             val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,
+                border = outlinedFilterChipBorder(selected = showOwnData),
                 onClick  = { onSelectPerson(null) },
                 label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
                 modifier = Modifier.semantics {
@@ -92,7 +92,6 @@ fun ChildFilterBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChildChip(
     child:    LinkedChild,
@@ -103,6 +102,7 @@ private fun ChildChip(
     val personColor = MaterialTheme.colorScheme.childColor(child.colorIndex)
     FilterChip(
         selected = selected,
+        border = outlinedFilterChipBorder(selected = selected),
         onClick  = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription("${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}", selected, "diary.person_chip.linked_child", lang)
@@ -122,7 +122,6 @@ private fun ChildChip(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DependentChip(
     dependent: DependentPerson,
@@ -133,6 +132,7 @@ private fun DependentChip(
     val personColor = MaterialTheme.colorScheme.dependentColor(dependent.colorIndex)
     FilterChip(
         selected = selected,
+        border = outlinedFilterChipBorder(selected = selected),
         onClick  = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)

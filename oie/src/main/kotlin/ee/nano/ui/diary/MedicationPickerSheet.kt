@@ -42,8 +42,8 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import kotlinx.coroutines.delay
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationPickerSheet(
     medications:          List<MedicationRecord>,
@@ -311,7 +311,6 @@ private fun MedicationPickerTopBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MedicationSelectorSection(
     medications: List<MedicationRecord>,
@@ -330,8 +329,10 @@ private fun MedicationSelectorSection(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         medications.forEach { med ->
             val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
+            val chipSelected = med.id == state.selectedMedicationId.value
             FilterChip(
-                selected = med.id == state.selectedMedicationId.value,
+                selected = chipSelected,
+                border = outlinedFilterChipBorder(selected = chipSelected),
                 onClick  = { state.selectedMedicationId.value = med.id },
                 label    = {
                     Text(
@@ -497,7 +498,6 @@ private fun StatusSection(state: MedicationPickerState) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoViewRequester) {
     val lang = LocalAppLanguage.current
@@ -514,8 +514,10 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
             ReminderType.entries.forEach { type ->
+                val chipSelected = type == state.reminderType.value
                 FilterChip(
-                    selected = type == state.reminderType.value,
+                    selected = chipSelected,
+                    border = outlinedFilterChipBorder(selected = chipSelected),
                     onClick  = {
                         if (type == ReminderType.DAYS && type != state.reminderType.value &&
                             state.reminderIntervalDays.value !in DAYS_INTERVAL_CHOICES.map { it.toString() }
@@ -538,8 +540,10 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                         n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
                         else -> AppStrings.getPlural("med.picker.freq_every_n", n, lang).replace("{n}", n.toString())
                     }
+                    val chipSelected = state.reminderIntervalDays.value == n.toString()
                     FilterChip(
-                        selected = state.reminderIntervalDays.value == n.toString(),
+                        selected = chipSelected,
+                        border = outlinedFilterChipBorder(selected = chipSelected),
                         onClick = { state.reminderIntervalDays.value = n.toString() },
                         label = { Text(label, style = MaterialTheme.typography.labelSmall) }
                     )
@@ -556,6 +560,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                     val selected = dayNum in state.reminderWeekdays.value
                     FilterChip(
                         selected = selected,
+                        border = outlinedFilterChipBorder(selected = selected),
                         onClick  = {
                             state.reminderWeekdays.value = if (selected)
                                 state.reminderWeekdays.value - dayNum
@@ -581,8 +586,10 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..31).forEach { d ->
+                        val chipSelected = state.reminderIntervalDays.value == d.toString()
                         FilterChip(
-                            selected = state.reminderIntervalDays.value == d.toString(),
+                            selected = chipSelected,
+                            border = outlinedFilterChipBorder(selected = chipSelected),
                             onClick  = { state.reminderIntervalDays.value = d.toString() },
                             label    = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.width(44.dp)

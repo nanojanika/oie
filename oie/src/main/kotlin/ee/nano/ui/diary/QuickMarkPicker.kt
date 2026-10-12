@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.CustomIcon
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuickMarkPicker(
     customIcons: List<CustomIcon>,
@@ -101,6 +99,7 @@ fun QuickMarkPicker(
                     TimeSlot.values().forEach { slot ->
                         FilterChip(
                             selected = slot == timeSlot,
+                            border = outlinedFilterChipBorder(selected = slot == timeSlot),
                             onClick  = {
                                 timeSlot = slot
                                 if (slot != TimeSlot.HOURLY) hour = 0
@@ -187,7 +186,6 @@ private fun EmojiButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomIconDialog(
     onConfirm: (String) -> Unit,

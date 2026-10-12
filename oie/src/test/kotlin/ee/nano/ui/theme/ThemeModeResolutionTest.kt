@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import ee.nano.app.isNightMode
 import ee.nano.domain.enum.ThemeMode
 import org.junit.Assert.assertEquals

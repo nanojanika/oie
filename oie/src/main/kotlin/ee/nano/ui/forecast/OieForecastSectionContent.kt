@@ -11,7 +11,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,7 +41,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -102,6 +102,7 @@ import kotlin.math.roundToInt
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun ForecastRoute(
@@ -223,9 +224,10 @@ private fun ForecastTopBar(
 private fun ForecastTabs(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (ForecastEvent) -> Unit) {
     val lang = LocalAppLanguage.current
     val tabs = ActiveTab.entries
-    TabRow(
+    SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = TabRowDefaults.primaryContentColor
     ) {
         tabs.forEach { tab ->
             val label = if (tab == ActiveTab.HISTORY) {
@@ -274,6 +276,7 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
         ) {
             FilterChip(
                 selected = showSymptoms,
+                border = outlinedFilterChipBorder(selected = showSymptoms),
                 onClick = { onEvent(ForecastEvent.ShowSymptomsToggled) },
                 label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
                 colors = FilterChipDefaults.filterChipColors(
@@ -293,6 +296,7 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
 
             FilterChip(
                 selected = state.showMedications,
+                border = outlinedFilterChipBorder(selected = state.showMedications),
                 onClick = { onEvent(ForecastEvent.ShowMedicationsToggled) },
                 label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
                 colors = FilterChipDefaults.filterChipColors(
@@ -516,7 +520,6 @@ internal fun ValuesView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ForecastDayValueCard(
     day: OieForecastDay,
@@ -672,7 +675,6 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ForecastBanner(
     modelRun: String?,

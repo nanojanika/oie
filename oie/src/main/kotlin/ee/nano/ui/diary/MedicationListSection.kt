@@ -36,7 +36,6 @@ import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicationListSection(
     entries:         List<MedicationEntry>,
@@ -276,7 +275,6 @@ fun MedicationListSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicationCalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current

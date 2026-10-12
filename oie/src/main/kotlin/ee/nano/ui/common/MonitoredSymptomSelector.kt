@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -25,7 +24,6 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonitoredSymptomSelector(
     monitoredSymptomIds: Set<Long>,
@@ -49,6 +47,7 @@ fun MonitoredSymptomSelector(
         Box {
             FilterChip(
                 selected = true,
+                border = outlinedFilterChipBorder(selected = true),
                 onClick = { symptomMenuExpanded = true },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {

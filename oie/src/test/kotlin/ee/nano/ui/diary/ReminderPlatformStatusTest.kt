@@ -7,7 +7,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.notification.MedicationReminderReceiver

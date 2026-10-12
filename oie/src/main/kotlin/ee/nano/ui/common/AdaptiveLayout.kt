@@ -7,12 +7,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowDpSize
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.foundation.background
@@ -43,10 +44,12 @@ fun ProvideAppWindow(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAppWindow provides readAppWindow(), content = content)
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun readAppWindow(): AppWindow =
-    AppWindow(currentWindowAdaptiveInfo().windowSizeClass, currentWindowDpSize())
+private fun readAppWindow(): AppWindow {
+    val sizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val size = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    return AppWindow(sizeClass, size)
+}
 
 @Composable
 private fun appWindow(): AppWindow = LocalAppWindow.current ?: readAppWindow()

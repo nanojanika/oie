@@ -47,12 +47,13 @@ class WindowSizeLayoutSourceTest {
             val m = resources.configuration.orientation
             val n = window.isWiderThanTall
             val o = rememberAppWindow()
+            val p = currentWindowAdaptiveInfoV2().windowSizeClass
         """.trimIndent()
 
-        assertEquals(listOf(1, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16), violations("Other.kt", source))
+        assertEquals(listOf(1, 1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17), violations("Other.kt", source))
         assertEquals(listOf(1, 1, 2, 3, 5, 9, 10, 14), violations("AdaptiveLayout.kt", source))
-        assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14), violations("SymptomCalendarDefaults.kt", source))
-        assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14, 16), violations("AnalysisDataScreen.kt", source))
+        assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14, 17), violations("SymptomCalendarDefaults.kt", source))
+        assertEquals(listOf(1, 1, 2, 3, 5, 7, 9, 10, 11, 12, 14, 16, 17), violations("AnalysisDataScreen.kt", source))
     }
 
     @Test
@@ -90,7 +91,7 @@ class WindowSizeLayoutSourceTest {
             Regex("""\b(?:smallestScreenWidthDp|screenWidthDp|screenHeightDp)\b"""),
             Regex("""\b(?:rememberIsLandscape|rememberIsActualTablet|isLandscape|isActualTablet)\b""")
         )
-        val windowRead = Regex("""\b(?:currentWindowAdaptiveInfo|currentWindowSize|currentWindowDpSize|LocalWindowInfo|WindowMetricsCalculator)\b""")
+        val windowRead = Regex("""\b(?:currentWindowAdaptiveInfo(?:V2)?|currentWindowSize|currentWindowDpSize|LocalWindowInfo|WindowMetricsCalculator)\b""")
         val aspect = Regex("""\b(?:rememberIsWiderThanTall|isWiderThanTall)\b""")
         val appWindowRead = Regex("""\brememberAppWindow\b""")
         val windowHelpers = Regex("""\b(?:rememberWindowSizeClass|rememberIsCompactHeight|rememberIsLargeWindow|rememberIsWiderThanTall|rememberWindowHeight|rememberAppWindow)\b""")

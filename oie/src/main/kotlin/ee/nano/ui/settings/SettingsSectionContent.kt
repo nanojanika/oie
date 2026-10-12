@@ -21,7 +21,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -266,7 +265,6 @@ private fun copyToClipboard(context: Context, text: String) {
 internal fun avatarOptionBorderColor(selected: Boolean, scheme: ColorScheme): Color =
     if (selected) scheme.primary else scheme.outline
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DependentAvatarPicker(selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     FlowRow(modifier = modifier.fillMaxWidth().selectableGroup()) {

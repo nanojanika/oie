@@ -11,7 +11,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -73,6 +73,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun OieRoute(
@@ -206,6 +207,7 @@ private fun OieHeaderControls(state: OieScreenState, onEvent: (OieEvent) -> Unit
         ) {
             FilterChip(
                 selected = state.showSymptoms,
+                border = outlinedFilterChipBorder(selected = state.showSymptoms),
                 onClick  = { onEvent(OieEvent.ShowSymptomsToggled) },
                 label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
                 colors   = FilterChipDefaults.filterChipColors(
@@ -225,6 +227,7 @@ private fun OieHeaderControls(state: OieScreenState, onEvent: (OieEvent) -> Unit
 
             FilterChip(
                 selected = state.showMedications,
+                border = outlinedFilterChipBorder(selected = state.showMedications),
                 onClick  = { onEvent(OieEvent.ShowMedicationsToggled) },
                 label    = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
                 colors   = FilterChipDefaults.filterChipColors(
@@ -240,9 +243,10 @@ private fun OieHeaderControls(state: OieScreenState, onEvent: (OieEvent) -> Unit
 private fun OieTabRow(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (OieEvent) -> Unit) {
     val lang = LocalAppLanguage.current
     val tabs = ActiveTab.values()
-    TabRow(
+    SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
-        containerColor   = MaterialTheme.colorScheme.surface
+        containerColor   = MaterialTheme.colorScheme.surface,
+        contentColor     = TabRowDefaults.primaryContentColor
     ) {
         tabs.forEach { tab ->
             Tab(

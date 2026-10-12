@@ -58,7 +58,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -100,6 +99,7 @@ import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.indicatorSeriesColors
 import ee.nano.ui.theme.sumSeriesColor
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 private const val ANALYSIS_SCREEN_TAG = "AnalysisDataScreen"
 
@@ -161,7 +161,6 @@ fun AnalysisDataContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnalysisDataControls(
     state: AnalysisScreenState,
@@ -182,6 +181,7 @@ private fun AnalysisDataControls(
 
         FilterChip(
             selected = uiState.showSymptoms,
+            border = outlinedFilterChipBorder(selected = uiState.showSymptoms),
             onClick  = { onEvent(AnalysisEvent.ShowSymptomsToggled) },
             label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
             colors = FilterChipDefaults.filterChipColors(
@@ -201,6 +201,7 @@ private fun AnalysisDataControls(
 
         FilterChip(
             selected = uiState.showMedications,
+            border = outlinedFilterChipBorder(selected = uiState.showMedications),
             onClick  = { onEvent(AnalysisEvent.ShowMedicationsToggled) },
             label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
             colors = FilterChipDefaults.filterChipColors(
@@ -220,7 +221,6 @@ private fun AnalysisDataControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewModeToggle(viewMode: AnalysisViewMode, onEvent: (AnalysisEvent) -> Unit) {
     val lang = LocalAppLanguage.current
@@ -344,7 +344,6 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IndicatorSelector(
     selectedIds:   Set<Int>,
@@ -366,6 +365,7 @@ private fun IndicatorSelector(
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
             selected     = selCount > 0,
+            border       = outlinedFilterChipBorder(selected = selCount > 0),
             onClick      = { expanded = true },
             label        = { Text(label, style = MaterialTheme.typography.labelSmall) },
             modifier     = Modifier.height(40.dp),

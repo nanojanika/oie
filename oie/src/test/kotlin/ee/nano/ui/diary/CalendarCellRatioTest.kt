@@ -13,7 +13,7 @@ import org.junit.Test
 class CalendarCellRatioTest {
 
     private fun window(widthDp: Int, heightDp: Int) = AppWindow(
-        WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(widthDp.toFloat(), heightDp.toFloat()),
+        WindowSizeClass.BREAKPOINTS_V2.computeWindowSizeClass(widthDp.toFloat(), heightDp.toFloat()),
         DpSize(widthDp.dp, heightDp.dp)
     )
 

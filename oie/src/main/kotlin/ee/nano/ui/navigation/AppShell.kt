@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,7 +59,6 @@ import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(
     forceOieTab: Boolean = false,

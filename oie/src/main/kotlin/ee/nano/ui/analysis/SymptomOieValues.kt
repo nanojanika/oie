@@ -3,7 +3,6 @@ package ee.nano.ui.analysis
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +119,6 @@ internal fun showStrongAllergenHint(
 ): Boolean = hasSeverityTieBreak(markedDayOieValues) ||
     allergySymptomOieValues.any { hasSeverityTieBreak(it.oieValues) }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SymptomOieValueSections(
     markedDayOieValues: List<OieValueSummary>,
@@ -241,7 +239,6 @@ internal fun SymptomOieValueSections(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SymptomOieValueSection(
     sectionKey: String,
@@ -337,7 +334,6 @@ private fun SymptomOieValueSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieValueItem(
     symptomName: String,

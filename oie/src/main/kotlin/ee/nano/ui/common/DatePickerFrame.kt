@@ -1,6 +1,8 @@
 package ee.nano.ui.common
 
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotMutableState
@@ -43,7 +46,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import ee.nano.ui.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DatePickerFrame(
     paneTitle:        String,
@@ -129,18 +131,27 @@ private fun DialogButtonRows(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun rememberTypedDateDigits(inputMode: Boolean): State<String?> {
+internal fun rememberTypedDateDigits(inputMode: Boolean, onTyped: (String) -> Unit = {}): State<String?> {
     val typed = rememberSaveable(inputMode) { mutableStateOf<String?>(null) }
+    val currentOnTyped by rememberUpdatedState(onTyped)
     DisposableEffect(typed, inputMode) {
         val handle = if (inputMode) {
             val field = AtomicReference<Any?>(null)
-            Snapshot.registerGlobalWriteObserver { written ->
-                val text = ((written as? SnapshotMutableState<*>)?.value as? TextFieldValue)?.text
-                if (text != null && text.length <= TYPED_DATE_DIGITS && text.all(Char::isDigit) &&
-                    (field.compareAndSet(null, written) || field.get() === written)
-                ) {
-                    typed.value = text
+            val mainThread = Handler(Looper.getMainLooper())
+            fun record(text: String) {
+                typed.value = text
+                currentOnTyped(text)
+            }
+            Snapshot.registerApplyObserver { changed, _ ->
+                val candidates = changed.filter { state -> typedDigitsOf(state) != null }
+                val latched = field.get()
+                val state = when {
+                    latched != null -> candidates.firstOrNull { it === latched }
+                    candidates.size == 1 && field.compareAndSet(null, candidates.single()) -> candidates.single()
+                    else -> null
                 }
+                val text = state?.let(::typedDigitsOf) ?: return@registerApplyObserver
+                if (Looper.myLooper() === Looper.getMainLooper()) record(text) else mainThread.post { record(text) }
             }
         } else {
             null
@@ -149,6 +160,10 @@ internal fun rememberTypedDateDigits(inputMode: Boolean): State<String?> {
     }
     return typed
 }
+
+private fun typedDigitsOf(state: Any): String? =
+    ((state as? SnapshotMutableState<*>)?.value as? TextFieldValue)?.text
+        ?.takeIf { text -> text.length <= TYPED_DATE_DIGITS && text.all(Char::isDigit) }
 
 private const val TYPED_DATE_DIGITS = 8
 

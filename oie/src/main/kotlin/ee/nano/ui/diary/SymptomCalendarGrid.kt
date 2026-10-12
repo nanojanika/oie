@@ -1,6 +1,5 @@
 package ee.nano.ui.diary
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
@@ -104,7 +103,6 @@ fun SymptomCalendarGrid(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SymptomDayCell(
     day:         CalendarDay,
@@ -229,7 +227,6 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
     else       -> AppStrings.get("calendar.day.mark_action", lang)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SymptomCalendarLegend(monitoredSymptomLabel: String?, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current

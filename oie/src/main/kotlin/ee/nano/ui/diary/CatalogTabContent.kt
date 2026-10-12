@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -54,8 +52,8 @@ import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MedicationCatalogSection(
     medications: List<MedicationRecord>,
@@ -174,7 +172,6 @@ private val AllergySymptomIconOptions = listOf(
     "😴", "🔴", "🔥", "🩸", "🌡️", "🌿", "💨", "⭐"
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SymptomCatalogSection(
     symptoms: List<SymptomRecord>,
@@ -446,7 +443,6 @@ internal fun SymptomCatalogItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MedicationCatalogEditDialog(
     initial:   MedicationRecord?,
@@ -494,6 +490,7 @@ internal fun MedicationCatalogEditDialog(
                     MedicationCategory.values().forEach { cat ->
                         FilterChip(
                             selected = cat == category,
+                            border = outlinedFilterChipBorder(selected = cat == category),
                             onClick  = { category = cat },
                             label    = {
                                 Text(
@@ -542,7 +539,6 @@ internal fun MedicationCatalogEditDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SymptomCatalogEditDialog(
     initial:       SymptomRecord?,
@@ -592,6 +588,7 @@ internal fun SymptomCatalogEditDialog(
                     AllergySymptomIconOptions.forEach { option ->
                         FilterChip(
                             selected = icon == option,
+                            border = outlinedFilterChipBorder(selected = icon == option),
                             onClick  = { pickedIcon = option },
                             label    = { Text(option, fontSize = EmojiSize.Row) }
                         )

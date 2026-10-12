@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DisplayMode
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -62,7 +61,6 @@ internal fun datePickerLocale(lang: AppLanguage): Locale = when (lang) {
     AppLanguage.ET -> ESTONIAN_PICKER_LOCALE
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateInputDialog(
     title:      String,
@@ -123,8 +121,6 @@ fun DateInputDialog(
     LaunchedEffect(compactHeight) {
         if (compactHeight) datePickerState.displayMode = DisplayMode.Input
     }
-    val typedDigits = rememberTypedDateDigits(inputMode = datePickerState.displayMode == DisplayMode.Input)
-
     fun rejectsTypedDate(digits: String?): Boolean {
         if (datePickerState.displayMode != DisplayMode.Input || digits == null || !isImpossibleTypedDate(digits)) {
             return false
@@ -133,6 +129,10 @@ fun DateInputDialog(
         val monthEndMillis = monthEnd.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         return monthEnd.year in datePickerState.yearRange &&
             (minSelectableMillis == null || monthEndMillis >= minSelectableMillis)
+    }
+
+    val typedDigits = rememberTypedDateDigits(inputMode = datePickerState.displayMode == DisplayMode.Input) { digits ->
+        if (rejectsTypedDate(digits)) datePickerState.selectedDateMillis = null
     }
 
     val impossibleTypedDate = rejectsTypedDate(typedDigits.value)
@@ -167,6 +167,7 @@ fun DateInputDialog(
     ) {
         DatePicker(
             state          = datePickerState,
+            focusRequester = null,
             title          = {
                 Text(
                     text     = title,
@@ -248,7 +249,6 @@ internal object PickerDefaultLocale {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
     val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
     val dayDot = if (lang == AppLanguage.EN) "" else "."
@@ -276,7 +276,6 @@ fun utcMillisToIso(millis: Long): String = DateUtils.utcMillisToIso(millis)
 private val ESTONIAN_MONTHS_SHORT = DateUtils.ESTONIAN_MONTHS_SHORT
 private val ENGLISH_MONTHS_SHORT = DateUtils.ENGLISH_MONTHS_SHORT
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthYearPickerDialog(
     initialYear:  Int,
@@ -324,6 +323,7 @@ fun MonthYearPickerDialog(
                             val isSelected = monthNum == selectedMonth
                             FilterChip(
                                 selected = isSelected,
+                                border = outlinedFilterChipBorder(selected = isSelected),
                                 onClick  = { selectedMonth = monthNum },
                                 label    = {
                                     Text(

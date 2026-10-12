@@ -6,14 +6,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemColors
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -46,6 +49,8 @@ class NavLabelFontScaleTest {
     private lateinit var measurer: TextMeasurer
     private lateinit var typography: Typography
     private lateinit var barColors: NavigationBarItemColors
+    private lateinit var railColors: NavigationRailItemColors
+    private var onSurface = Color.Unspecified
     private val language = mutableStateOf(AppLanguage.ET)
     private var shown = false
 
@@ -90,9 +95,17 @@ class NavLabelFontScaleTest {
         show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
         NavSection.entries.forEach { section ->
-            val expected = if (section == NavSection.DIARY) barColors.selectedTextColor else barColors.unselectedTextColor
+            val expected = if (section == NavSection.DIARY) onSurface else barColors.unselectedTextColor
             assertEquals(section.name, expected, layoutOf(section.label(AppLanguage.ET)).layoutInput.style.color)
         }
+    }
+
+    @Test
+    fun `the rail's selected label is onSurface too`() {
+        show(AppLanguage.ET) { AppNavigationRail(NavSection.DIARY, iconOnly = false, onSelect = {}) }
+
+        assertEquals(onSurface, layoutOf(NavSection.DIARY.label(AppLanguage.ET)).layoutInput.style.color)
+        assertEquals(railColors.unselectedTextColor, layoutOf(NavSection.OIE.label(AppLanguage.ET)).layoutInput.style.color)
     }
 
     @Test
@@ -174,6 +187,8 @@ class NavLabelFontScaleTest {
                         measurer = rememberTextMeasurer()
                         typography = MaterialTheme.typography
                         barColors = NavigationBarItemDefaults.colors()
+                        railColors = NavigationRailItemDefaults.colors()
+                        onSurface = MaterialTheme.colorScheme.onSurface
                         Box(Modifier.fillMaxWidth()) { content() }
                     }
                 }

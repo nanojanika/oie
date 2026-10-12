@@ -14,7 +14,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -46,7 +46,7 @@ class ShellNavigationTest {
     val composeRule = createComposeRule()
 
     private fun sizeClass(widthDp: Int, heightDp: Int): WindowSizeClass =
-        WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(widthDp.toFloat(), heightDp.toFloat())
+        WindowSizeClass.BREAKPOINTS_V2.computeWindowSizeClass(widthDp.toFloat(), heightDp.toFloat())
 
     @Test
     fun `each window gets its navigation by width and height class`() {
@@ -58,7 +58,10 @@ class ShellNavigationTest {
             (411 to 430) to ShellNavigation.ICON_BAR,
             (640 to 800) to ShellNavigation.RAIL,
             (599 to 480) to ShellNavigation.BAR,
-            (600 to 479) to ShellNavigation.ICON_RAIL
+            (600 to 479) to ShellNavigation.ICON_RAIL,
+            (1200 to 800) to ShellNavigation.RAIL,
+            (1600 to 1000) to ShellNavigation.RAIL,
+            (1600 to 479) to ShellNavigation.ICON_RAIL
         )
         expected.forEach { (window, navigation) ->
             assertEquals("${window.first} × ${window.second} dp", navigation, shellNavigation(sizeClass(window.first, window.second)))
@@ -72,6 +75,9 @@ class ShellNavigationTest {
         assertTrue(sizeClass(600, 480).isLargeWindow)
         assertFalse(sizeClass(599, 1280).isLargeWindow)
         assertFalse(sizeClass(891, 411).isLargeWindow)
+        assertTrue(sizeClass(1200, 800).isLargeWindow)
+        assertTrue(sizeClass(1600, 1000).isLargeWindow)
+        assertFalse(sizeClass(1600, 479).isLargeWindow)
     }
 
     @Test
