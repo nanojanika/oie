@@ -1,6 +1,8 @@
 package ee.nano.ui.settings
 
 import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -25,19 +27,23 @@ import ee.nano.util.LocalAppLanguage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.android.ext.koin.androidContext
-import org.koin.compose.KoinContext
+import org.koin.compose.koinInject
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -48,6 +54,7 @@ class SharedProfileStoreTest {
 
     private val lang = AppLanguage.ET
     private lateinit var koin: Koin
+    private var injected: IUserProfileRepository? = null
 
     @Before
     fun setUp() {
@@ -96,6 +103,29 @@ class SharedProfileStoreTest {
     }
 
     @Test
+    fun `compose resolves the running koin, not one an earlier composition saw and that was stopped since`() {
+        stopKoin()
+        val app = RuntimeEnvironment.getApplication()
+        val earlierKoin = startKoin { androidContext(app); modules(profileModule) }.koin
+        val earlier = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        var fromEarlier: IUserProfileRepository? = null
+        try {
+            earlier.get().setContent { fromEarlier = koinInject() }
+            ShadowLooper.idleMainLooper()
+        } finally {
+            earlier.destroy()
+        }
+        assertSame(earlierKoin.get<IUserProfileRepository>(), fromEarlier)
+        stopKoin()
+        koin = startKoin { androidContext(app); modules(profileModule) }.koin
+        val store = koin.get<IUserProfileRepository>()
+
+        render(store)
+
+        assertNotSame(fromEarlier, store)
+    }
+
+    @Test
     fun `nothing outside the koin module constructs a profile store`() {
         val construction = Regex("""(?<!class )\bUserProfileStore\s*\(|::UserProfileStore\b""")
         listOf("UserProfileStore(context)", "ee.nano.data.local.UserProfileStore(appContext)", "val make = ::UserProfileStore")
@@ -116,20 +146,21 @@ class SharedProfileStoreTest {
         val settings = settingsViewModel(profiles = store, sync = FakeSyncRoles())
         val app = appViewModel(store)
         composeRule.setContent {
-            KoinContext(context = koin) {
-                CompositionLocalProvider(LocalAppLanguage provides lang) {
-                    MaterialTheme {
-                        val themeMode by app.themeMode.collectAsStateWithLifecycle()
-                        SettingsRoute(
-                            viewModel           = settings,
-                            themeMode           = themeMode,
-                            onThemeModeChanged  = app::setThemeMode,
-                            onEditProfile       = {},
-                            onDefaultTabChanged = app::setDefaultTab
-                        )
-                    }
+            injected = koinInject<IUserProfileRepository>()
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    val themeMode by app.themeMode.collectAsStateWithLifecycle()
+                    SettingsRoute(
+                        viewModel           = settings,
+                        themeMode           = themeMode,
+                        onThemeModeChanged  = app::setThemeMode,
+                        onEditProfile       = {},
+                        onDefaultTabChanged = app::setDefaultTab
+                    )
                 }
             }
         }
+        composeRule.waitForIdle()
+        assertSame("Compose must resolve this test's Koin, not a stopped one's", store, injected)
     }
 }
