@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class ReminderFireLogTest {
 
     private val context: Application get() = ApplicationProvider.getApplicationContext()

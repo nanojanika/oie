@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.selfExportName
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ExportSetupSheetSyncTest {
 

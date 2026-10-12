@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class DiaryDaoSharedCustomRecordTest {
 
     private lateinit var db: DiaryDatabase

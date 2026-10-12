@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.UndoController
@@ -53,7 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class ShellScaffoldTest {
 
     @get:Rule

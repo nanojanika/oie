@@ -1,5 +1,6 @@
 package ee.nano.app
 
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
@@ -27,6 +28,22 @@ class ConnectedTestSetupSourceTest {
         assertEquals(FirebaseTarget.AUTH_EMULATOR_PORT, emulators.getValue("auth").jsonObject.getValue("port").jsonPrimitive.int)
         assertEquals(FirebaseTarget.FIRESTORE_EMULATOR_PORT, emulators.getValue("firestore").jsonObject.getValue("port").jsonPrimitive.int)
         assertFalse("singleProjectMode must stay false", emulators.getValue("singleProjectMode").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun `only the debug app may reach the local network, and the runner grants it`() {
+        val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+        val manifests = repoFile("oie/src").walkTopDown().filter { it.name == "AndroidManifest.xml" }.toList()
+        assertEquals(
+            "only the debug manifest declares $permission",
+            listOf("debug"),
+            manifests.filter { it.readText().contains(permission) }.map { it.parentFile?.name }
+        )
+        val runner = kotlinWithoutComments(repoFile("oie/src/androidTest/kotlin/ee/nano/OieTestRunner.kt").readText())
+        assertTrue(
+            "the runner no longer grants $permission",
+            Regex("""grantRuntimePermission\(\s*targetContext\.packageName,\s*Manifest\.permission\.ACCESS_LOCAL_NETWORK\s*\)""").containsMatchIn(runner)
+        )
     }
 
     @Test

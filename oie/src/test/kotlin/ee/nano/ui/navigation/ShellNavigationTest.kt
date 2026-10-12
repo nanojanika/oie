@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
 import ee.nano.domain.enum.NavSection
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.isCompactHeight
 import ee.nano.ui.common.isLargeWindow
@@ -39,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class ShellNavigationTest {
 
     @get:Rule

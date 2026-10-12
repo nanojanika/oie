@@ -12,7 +12,10 @@ import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncWorkerFactory
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.annotation.VisibleForTesting
 import androidx.work.Configuration
 import ee.nano.util.AppLog
@@ -92,9 +95,27 @@ class OieApp : Application(), Configuration.Provider {
             com.google.firebase.auth.FirebaseAuth.getInstance().useEmulator(target.host, FirebaseTarget.AUTH_EMULATOR_PORT)
             AppLog.w(TAG, "Auth uses the emulator at ${target.host}:${FirebaseTarget.AUTH_EMULATOR_PORT}")
         }
+        warnIfLocalNetworkBlocked(target.host)
+    }
+
+    private fun warnIfLocalNetworkBlocked(host: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || isLoopback(host)) return
+        if (checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return
+        AppLog.w(
+            TAG,
+            "The emulators at $host are on the local network, which stays blocked until " +
+                "`adb shell pm grant $packageName ${Manifest.permission.ACCESS_LOCAL_NETWORK}` " +
+                "(or Settings > Apps > Pollen > Permissions > Nearby devices)"
+        )
     }
 
     companion object {
         private const val TAG = "OieApp"
+
+        @VisibleForTesting
+        internal fun isLoopback(host: String): Boolean {
+            val name = host.trim().lowercase()
+            return name == "localhost" || name == "::1" || name == "[::1]" || name.startsWith("127.")
+        }
     }
 }

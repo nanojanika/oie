@@ -21,6 +21,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -34,7 +35,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OieCardNameWrapTest {
 

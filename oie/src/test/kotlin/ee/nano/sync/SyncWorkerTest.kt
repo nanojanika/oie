@@ -25,6 +25,7 @@ import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.closedRestoreCheck
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SyncWorkerTest {
 
     @get:Rule

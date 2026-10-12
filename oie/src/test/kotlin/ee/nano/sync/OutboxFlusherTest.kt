@@ -34,6 +34,7 @@ import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.closedRestoreCheck
 import ee.nano.testsupport.openRestoreCheck
 import kotlinx.coroutines.CompletableDeferred
@@ -59,7 +60,7 @@ import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class OutboxFlusherTest {
 
     private lateinit var db: DiaryDatabase

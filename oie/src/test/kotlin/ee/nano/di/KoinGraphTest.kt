@@ -65,6 +65,7 @@ import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.testsupport.AppLogRule
@@ -112,7 +113,7 @@ import kotlin.reflect.KClass
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class KoinGraphTest {
 
     @get:Rule

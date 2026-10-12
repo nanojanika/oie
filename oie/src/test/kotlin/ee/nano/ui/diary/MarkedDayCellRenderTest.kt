@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.MARKED_DAY_ICON
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MarkedDayCellRenderTest {
 

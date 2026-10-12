@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.theme.OiePreviewTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -13,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class MedicationTakenLogOverlayBackTest {
 
     @get:Rule

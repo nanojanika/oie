@@ -1,6 +1,9 @@
 package ee.nano
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -20,7 +23,16 @@ class OieTestRunner : AndroidJUnitRunner() {
     override fun onCreate(arguments: Bundle?) {
         emulatorHost = arguments?.getString(HOST_ARGUMENT)?.trim()?.takeIf { it.isNotEmpty() }
             ?: BuildConfig.FIRESTORE_EMULATOR_HOST.trim().ifEmpty { DEFAULT_HOST }
+        grantLocalNetwork()
         super.onCreate(arguments)
+    }
+
+    private fun grantLocalNetwork() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || !BuildConfig.DEBUG) return
+        uiAutomation.grantRuntimePermission(targetContext.packageName, Manifest.permission.ACCESS_LOCAL_NETWORK)
+        check(targetContext.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
+            "${Manifest.permission.ACCESS_LOCAL_NETWORK} was not granted; the app cannot reach the Firebase emulators at $emulatorHost"
+        }
     }
 
     override fun callApplicationOnCreate(app: Application) {

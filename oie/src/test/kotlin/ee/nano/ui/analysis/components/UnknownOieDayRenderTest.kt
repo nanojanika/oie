@@ -13,6 +13,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.EffectivenessAnalysis
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -26,7 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UnknownOieDayRenderTest {
 

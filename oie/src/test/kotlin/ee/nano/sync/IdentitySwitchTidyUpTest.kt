@@ -25,6 +25,7 @@ import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class IdentitySwitchTidyUpTest {
 
     @get:Rule
