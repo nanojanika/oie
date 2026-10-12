@@ -526,6 +526,7 @@ class SyncServiceDeletionTest {
         assertNull(syncService.lastError.value)
 
         fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.emit("users/$UID/dependents", fromCache = true)
         fake.emit("users/$UID/dependents")
         assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
     }
@@ -546,10 +547,12 @@ class SyncServiceDeletionTest {
         assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
         assertEquals(setOf(DEP), known[UID])
 
+        fake.emit("users/$UID/dependents", fromCache = true)
         fake.emit("users/$UID/dependents")
         coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
         assertEquals(emptySet<String>(), known[UID])
 
+        fake.emit("users/$UID/dependents", fromCache = true)
         fake.emit("users/$UID/dependents")
         coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
     }
@@ -563,6 +566,7 @@ class SyncServiceDeletionTest {
         callPrivate(syncService, "listenToDependents", UID)
 
         fake.emit("users/$UID/dependents")
+        fake.emit("users/$UID/dependents", fromCache = true)
         fake.emit("users/$UID/dependents")
 
         assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))

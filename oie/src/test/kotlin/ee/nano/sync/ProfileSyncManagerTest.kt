@@ -8,6 +8,8 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.QuerySnapshot
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.CHILD_COLOR_COUNT
 import ee.nano.domain.model.DEPENDENT_COLOR_COUNT
@@ -786,16 +788,16 @@ class ProfileSyncManagerTest {
         fake.emit("users/$PARENT/dependents")
         assertEquals(listOf(DEP), removed)
         assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
-        fake.emit("users/$PARENT/dependents")
+        reconnect("users/$PARENT/dependents")
         assertEquals(listOf(DEP, DEP), removed)
 
         manager.forgetKnownDependent(PARENT, DEP)
-        fake.emit("users/$PARENT/dependents")
+        reconnect("users/$PARENT/dependents")
         assertEquals(listOf(DEP, DEP), removed)
         assertEquals(setOf("dep2"), knownDependentIds[PARENT])
 
         manager.rememberRemovedDependent(PARENT, DEP)
-        fake.emit("users/$PARENT/dependents")
+        reconnect("users/$PARENT/dependents")
         assertEquals(listOf(DEP, DEP, DEP), removed)
     }
 
@@ -962,10 +964,117 @@ class ProfileSyncManagerTest {
         assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
             fake.emit("users/$PARENT/dependents")
         })
-        fake.emit("users/$PARENT/dependents")
+        reconnect("users/$PARENT/dependents")
 
         assertTrue(removed.isEmpty())
         assertEquals(setOf("dep2"), knownDependentIds[PARENT])
+    }
+
+    private fun reconnect(path: String) {
+        fake.emit(path, fromCache = true)
+        fake.emit(path)
+    }
+
+    @Test
+    fun `the server confirming a cached snapshot without a change persists the known ids`() = runManagerTest {
+        val added = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP")
+        manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, id -> added += id }
+
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertNull(knownDependentIds[PARENT])
+
+        fake.emit("users/$PARENT/dependents")
+
+        assertEquals(setOf(DEP), knownDependentIds[PARENT])
+        assertTrue(removed.isEmpty())
+        assertEquals(listOf(DEP, DEP), added)
+        assertEquals(listOf(DEP), manager.dependents.value.map { it.id })
+    }
+
+    @Test
+    fun `the server confirming a cached snapshot reports a known dependent the cache no longer has`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        knownDependentIds[PARENT] = setOf(DEP, "dep2")
+        fake.seed("users/$PARENT/dependents/dep2")
+        manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, _ -> }
+
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertTrue(removed.isEmpty())
+
+        fake.emit("users/$PARENT/dependents")
+
+        assertEquals(listOf(DEP), removed)
+        assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
+    }
+
+    @Test
+    fun `a metadata-only event that does not turn a cached view into a server one is skipped`() = runManagerTest {
+        val added = mutableListOf<String>()
+        val deleting = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP")
+        fake.seed("users/$PARENT/dependents/dep2", mapOf("deleting" to true))
+        manager.listenToDependents(fake.db, PARENT, onDependentDeleting = { deleting += it }) { _, id -> added += id }
+        fake.emit("users/$PARENT/dependents")
+        verify(exactly = 1) { profileStore.setKnownDependentIds(PARENT, any()) }
+
+        fake.emit("users/$PARENT/dependents")
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+
+        assertEquals(listOf(DEP), added)
+        assertEquals(listOf("dep2"), deleting)
+        verify(exactly = 1) { profileStore.setKnownDependentIds(PARENT, any()) }
+
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP, DEP), added)
+        verify(exactly = 2) { profileStore.setKnownDependentIds(PARENT, any()) }
+    }
+
+    @Test
+    fun `a document change is handled whatever the metadata, and a new registration starts afresh`() = runManagerTest {
+        val added = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP")
+        manager.listenToDependents(fake.db, PARENT) { _, id -> added += id }
+        fake.emit("users/$PARENT/dependents")
+
+        fake.seed("users/$PARENT/dependents/dep2")
+        fake.emit("users/$PARENT/dependents")
+        fake.seed("users/$PARENT/dependents/dep2", mapOf("nickname" to "Vanaisa"))
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertEquals(listOf(DEP, DEP, "dep2", DEP, "dep2"), added)
+        assertEquals("Vanaisa", manager.dependents.value.single { it.id == "dep2" }.nickname)
+
+        manager.listenToDependents(fake.db, PARENT) { _, id -> added += id }
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertEquals(listOf(DEP, DEP, "dep2", DEP, "dep2", DEP, "dep2"), added)
+        assertEquals(listOf("users/$PARENT/dependents"), fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `a first server snapshot without dependents persists the empty set`() = runManagerTest {
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+
+        fake.emit("users/$PARENT/dependents")
+
+        assertEquals(emptySet<String>(), knownDependentIds[PARENT])
+        assertTrue(manager.dependentsLoaded.value)
+    }
+
+    @Test
+    fun `the dependents listener asks for metadata changes`() {
+        val coll = mockk<CollectionReference>()
+        val users = mockk<CollectionReference>()
+        val userDoc = mockk<DocumentReference>()
+        every { db.collection("users") } returns users
+        every { users.document(PARENT) } returns userDoc
+        every { userDoc.collection("dependents") } returns coll
+        every { coll.addSnapshotListener(any<MetadataChanges>(), any<EventListener<QuerySnapshot>>()) } returns mockk(relaxed = true)
+
+        ProfileSyncManager(TestScope(), profileStore).listenToDependents(db, PARENT) { _, _ -> }
+
+        verify(exactly = 1) { coll.addSnapshotListener(MetadataChanges.INCLUDE, any<EventListener<QuerySnapshot>>()) }
     }
 
     @Test

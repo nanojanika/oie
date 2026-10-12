@@ -1,9 +1,11 @@
 package ee.nano.testsupport
 
 import com.google.android.gms.tasks.Task
+import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
@@ -216,7 +218,7 @@ class FakeFirestoreTest {
         db.collection("users").document("u").collection("profile").document("data")
             .addSnapshotListener { snap, _ -> docCache += snap!!.metadata.isFromCache }
         db.collection("users").document("u").collection("dependents")
-            .addSnapshotListener { snap, _ -> collCache += snap!!.metadata.isFromCache }
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, _ -> collCache += snap!!.metadata.isFromCache }
 
         fake.emit("users/u/profile/data", fromCache = true)
         fake.emit("users/u/profile/data")
@@ -225,5 +227,50 @@ class FakeFirestoreTest {
 
         assertEquals(listOf(true, false), docCache)
         assertEquals(listOf(true, false), collCache)
+    }
+
+    @Test
+    fun `a query snapshot's document changes compare it with the listener's last one`() {
+        val coll = db.collection("users").document("u").collection("dependents")
+        val events = mutableListOf<List<Pair<DocumentChange.Type, String>>>()
+        coll.addSnapshotListener(MetadataChanges.INCLUDE) { snap, _ ->
+            events += snap!!.documentChanges.map { it.type to it.document.id }
+        }
+        fake.seed("users/u/dependents/a")
+        fake.seed("users/u/dependents/b")
+
+        fake.emit("users/u/dependents", fromCache = true)
+        fake.emit("users/u/dependents")
+        fake.seed("users/u/dependents/a", mapOf("nickname" to "Mari"))
+        fake.remove("users/u/dependents/b")
+        fake.seed("users/u/dependents/c")
+        fake.emit("users/u/dependents")
+
+        assertEquals(
+            listOf(
+                listOf(DocumentChange.Type.ADDED to "a", DocumentChange.Type.ADDED to "b"),
+                emptyList(),
+                listOf(DocumentChange.Type.MODIFIED to "a", DocumentChange.Type.REMOVED to "b", DocumentChange.Type.ADDED to "c")
+            ),
+            events
+        )
+    }
+
+    @Test
+    fun `a query listener without metadata changes gets no event that changes no document`() {
+        val coll = db.collection("users").document("u").collection("dependents")
+        val plain = mutableListOf<Int>()
+        val withMetadata = mutableListOf<Int>()
+        coll.addSnapshotListener { snap, _ -> plain += snap!!.size() }
+        coll.addSnapshotListener(MetadataChanges.EXCLUDE) { snap, _ -> plain += snap!!.size() }
+        coll.addSnapshotListener(MetadataChanges.INCLUDE) { snap, _ -> withMetadata += snap!!.size() }
+
+        fake.emit("users/u/dependents", fromCache = true)
+        fake.emit("users/u/dependents")
+        fake.seed("users/u/dependents/a")
+        fake.emit("users/u/dependents")
+
+        assertEquals(listOf(0, 0, 1, 1), plain)
+        assertEquals(listOf(0, 0, 1), withMetadata)
     }
 }

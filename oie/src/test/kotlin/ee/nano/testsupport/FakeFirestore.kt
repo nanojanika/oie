@@ -5,12 +5,15 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.QueryDocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.SnapshotMetadata
@@ -99,6 +102,9 @@ class FakeFirestore {
             every { c.get(any<Source>()) } answers { read(path) { querySnapshot(path) } }
             every { c.addSnapshotListener(any<EventListener<QuerySnapshot>>()) } answers {
                 register(path, isDocument = false, firstArg())
+            }
+            every { c.addSnapshotListener(any<MetadataChanges>(), any<EventListener<QuerySnapshot>>()) } answers {
+                register(path, isDocument = false, secondArg(), metadataChanges = firstArg<MetadataChanges>() == MetadataChanges.INCLUDE)
             }
         }
     }
@@ -211,22 +217,54 @@ class FakeFirestore {
         return snap
     }
 
-    private fun querySnapshot(path: String, fromCache: Boolean = false): QuerySnapshot {
-        val docs = store.keys
-            .filter { it.startsWith("$path/") && '/' !in it.removePrefix("$path/") }
-            .sorted()
-            .map { documentSnapshot(it) }
-        val meta = mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
+    private fun collectionState(path: String): Map<String, Map<String, Any?>> =
+        store.filterKeys { it.startsWith("$path/") && '/' !in it.removePrefix("$path/") }.mapValues { copyOf(it.value) }
+
+    private fun querySnapshot(
+        path: String,
+        fromCache: Boolean = false,
+        previous: Map<String, Map<String, Any?>>? = null,
+        pendingWrites: Boolean = false
+    ): QuerySnapshot {
+        val state = collectionState(path)
+        val docs = state.keys.sorted().map { documentSnapshot(it) }
+        val before = previous.orEmpty()
+        val changes = (state.keys + before.keys).sorted().mapNotNull { key ->
+            when {
+                key !in before -> DocumentChange.Type.ADDED
+                key !in state -> DocumentChange.Type.REMOVED
+                state[key] != before[key] -> DocumentChange.Type.MODIFIED
+                else -> null
+            }?.let { documentChange(key, it) }
+        }
+        val meta = mockk<SnapshotMetadata> {
+            every { isFromCache } returns fromCache
+            every { hasPendingWrites() } returns pendingWrites
+        }
         return mockk {
             every { metadata } returns meta
             every { documents } returns docs
+            every { documentChanges } returns changes
             every { isEmpty } returns docs.isEmpty()
             every { size() } returns docs.size
         }
     }
 
-    private fun register(path: String, isDocument: Boolean, listener: EventListener<*>): ListenerRegistration {
-        val entry = Listener(path, isDocument, listener)
+    private fun documentChange(path: String, changeType: DocumentChange.Type): DocumentChange {
+        val doc = mockk<QueryDocumentSnapshot> { every { id } returns path.substringAfterLast('/') }
+        return mockk {
+            every { type } returns changeType
+            every { document } returns doc
+        }
+    }
+
+    private fun register(
+        path: String,
+        isDocument: Boolean,
+        listener: EventListener<*>,
+        metadataChanges: Boolean = false
+    ): ListenerRegistration {
+        val entry = Listener(path, isDocument, listener, metadataChanges)
         listeners += entry
         return mockk { every { remove() } answers { entry.removed = true } }
     }
@@ -240,13 +278,27 @@ class FakeFirestore {
             if (l.isDocument) {
                 (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache, pendingWrites) else null, error)
             } else {
-                (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path, fromCache) else null, error)
+                if (error == null) {
+                    val snap = querySnapshot(path, fromCache, l.lastDelivered, pendingWrites)
+                    if (!l.metadataChanges && l.lastDelivered != null && snap.documentChanges.isEmpty()) return@forEach
+                    l.lastDelivered = collectionState(path)
+                    (l.listener as EventListener<QuerySnapshot>).onEvent(snap, null)
+                } else {
+                    (l.listener as EventListener<QuerySnapshot>).onEvent(null, error)
+                }
             }
         }
     }
 
-    private class Listener(val path: String, val isDocument: Boolean, val listener: EventListener<*>) {
+    private class Listener(
+        val path: String,
+        val isDocument: Boolean,
+        val listener: EventListener<*>,
+        val metadataChanges: Boolean
+    ) {
         var removed = false
+
+        var lastDelivered: Map<String, Map<String, Any?>>? = null
     }
 
     private class Fault(val on: On, val error: Exception?, val whenData: ((Map<String, Any?>) -> Boolean)? = null) {
