@@ -13,7 +13,7 @@ val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 val useFirestoreEmulator = localProperties.getProperty("firestore.emulator")?.toBoolean() == true
-val firestoreEmulatorHost = localProperties.getProperty("firestore.emulator.host") ?: "10.0.2.2"
+val firestoreEmulatorHost = localProperties.getProperty("firestore.emulator.host")?.trim()?.takeIf { it.isNotEmpty() } ?: "10.0.2.2"
 
 android {
     namespace = "ee.nano"
@@ -26,7 +26,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "ee.nano.OieTestRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -146,6 +146,45 @@ tasks.register<JavaExec>("detektFormatting") {
     isIgnoreExitValue = true
 }
 tasks.named("check") { dependsOn("detekt") }
+
+val connectedAppIds = checkNotNull(android.defaultConfig.applicationId).let { listOf(it, "$it.test") }
+val connectedAdb = androidComponents.sdkComponents.adb
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    val results = layout.buildDirectory.dir("outputs/androidTest-results/connected/debug")
+    val adb = connectedAdb
+    val appIds = connectedAppIds
+    doFirst {
+        results.get().asFile.deleteRecursively()
+        val adbPath = adb.get().asFile.absolutePath
+        val onlySerial = System.getenv("ANDROID_SERIAL")?.takeIf { it.isNotBlank() }
+        val serials = ProcessBuilder(adbPath, "devices").redirectErrorStream(true).start().inputStream.bufferedReader()
+            .readLines().drop(1).mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[1] == "device" }?.get(0) }
+            .filter { onlySerial == null || it == onlySerial }
+        for (serial in serials) {
+            for (appId in appIds) {
+                ProcessBuilder(adbPath, "-s", serial, "uninstall", appId).redirectErrorStream(true).start().apply {
+                    inputStream.readBytes()
+                    waitFor()
+                }
+            }
+        }
+    }
+    doLast {
+        val testsAttribute = Regex("""<testsuites?\b[^>]*?\btests="(\d+)"""")
+        val counts = results.get().asFile.walkTopDown()
+            .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
+            .map { testsAttribute.find(it.readText())?.groupValues?.get(1)?.toInt() ?: 0 }
+            .toList()
+        if (counts.isEmpty() || counts.any { it == 0 }) {
+            throw GradleException(
+                "No test ran on at least one device: the instrumentation crashed before the first test, or a test filter " +
+                    "matched nothing. Most often the Firebase emulators are not running: start them with " +
+                    "`firebase emulators:start --only auth,firestore --project demo-oie` from the repository root. " +
+                    "The cause is in `adb logcat -d AndroidRuntime:E '*:S'`."
+            )
+        }
+    }
+}
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)

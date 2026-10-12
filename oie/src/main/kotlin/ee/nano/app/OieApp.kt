@@ -13,16 +13,28 @@ import ee.nano.sync.SyncService
 import ee.nano.sync.SyncWorkerFactory
 
 import android.app.Application
+import androidx.annotation.VisibleForTesting
 import androidx.work.Configuration
 import ee.nano.util.AppLog
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
+import java.io.File
 
 class OieApp : Application(), Configuration.Provider {
 
     var firebaseAvailable = false
         private set
+
+    private var instrumentedRunHost: String? = null
+
+    var firebaseTarget: FirebaseTarget? = null
+        private set
+
+    @VisibleForTesting
+    fun useInstrumentedRunEmulators(host: String) {
+        if (BuildConfig.DEBUG) instrumentedRunHost = host
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -31,7 +43,21 @@ class OieApp : Application(), Configuration.Provider {
             modules(appModules)
         }
         firebaseAvailable = checkFirebase()
-        if (firebaseAvailable && BuildConfig.USE_FIRESTORE_EMULATOR) useFirestoreEmulator()
+        if (firebaseAvailable) {
+            val target = FirebaseTarget.resolve(
+                instrumentedRunHost = instrumentedRunHost,
+                connectedRunMarker = BuildConfig.DEBUG && File(noBackupFilesDir, FirebaseTarget.CONNECTED_RUN_MARKER).exists(),
+                debugFirestoreEmulator = BuildConfig.USE_FIRESTORE_EMULATOR,
+                debugFirestoreHost = BuildConfig.FIRESTORE_EMULATOR_HOST,
+            )
+            firebaseTarget = target
+            if (target == FirebaseTarget.Off) {
+                firebaseAvailable = false
+                AppLog.w(TAG, "This install ran connected tests; Firebase stays off until the app is reinstalled or its data cleared")
+            } else {
+                applyFirebaseTarget(target)
+            }
+        }
         koinApplication.koin.get<SyncService>()
         koinApplication.koin.get<OutboxFlusher>().start()
         koinApplication.koin.get<PendingRemoteCleanupFlusher>().start()
@@ -58,13 +84,17 @@ class OieApp : Application(), Configuration.Provider {
         }
     }
 
-    private fun useFirestoreEmulator() {
-        com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(BuildConfig.FIRESTORE_EMULATOR_HOST, FIRESTORE_EMULATOR_PORT)
-        AppLog.w(TAG, "Firestore uses the emulator at ${BuildConfig.FIRESTORE_EMULATOR_HOST}:$FIRESTORE_EMULATOR_PORT")
+    private fun applyFirebaseTarget(target: FirebaseTarget) {
+        if (target !is FirebaseTarget.Emulators) return
+        com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(target.host, FirebaseTarget.FIRESTORE_EMULATOR_PORT)
+        AppLog.w(TAG, "Firestore uses the emulator at ${target.host}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT}")
+        if (target.authOnEmulator) {
+            com.google.firebase.auth.FirebaseAuth.getInstance().useEmulator(target.host, FirebaseTarget.AUTH_EMULATOR_PORT)
+            AppLog.w(TAG, "Auth uses the emulator at ${target.host}:${FirebaseTarget.AUTH_EMULATOR_PORT}")
+        }
     }
 
     companion object {
         private const val TAG = "OieApp"
-        private const val FIRESTORE_EMULATOR_PORT = 8080
     }
 }
