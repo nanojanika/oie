@@ -1,0 +1,37 @@
+package ee.nano.app
+
+import ee.nano.testsupport.repoFile
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConnectedTestSetupSourceTest {
+
+    @Test
+    fun `the module runs its connected tests with the emulator runner and fails a run where no test ran`() {
+        val build = repoFile("oie/build.gradle.kts").readText()
+        assertTrue("OieTestRunner is not the instrumentation runner", build.contains("testInstrumentationRunner = \"ee.nano.OieTestRunner\""))
+        assertTrue("the runner's source is missing", repoFile("oie/src/androidTest/kotlin/ee/nano/OieTestRunner.kt").isFile)
+        assertTrue("the zero-test check is gone", build.contains("No test ran on at least one device"))
+    }
+
+    @Test
+    fun `firebase json serves the emulators on the app's ports and accepts the app's project id`() {
+        val emulators = Json.parseToJsonElement(repoFile("firebase.json").readText()).jsonObject.getValue("emulators").jsonObject
+        assertEquals(FirebaseTarget.AUTH_EMULATOR_PORT, emulators.getValue("auth").jsonObject.getValue("port").jsonPrimitive.int)
+        assertEquals(FirebaseTarget.FIRESTORE_EMULATOR_PORT, emulators.getValue("firestore").jsonObject.getValue("port").jsonPrimitive.int)
+        assertFalse("singleProjectMode must stay false", emulators.getValue("singleProjectMode").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun `the app runs in one process, the one the runner configures`() {
+        val manifest = repoFile("oie/src/main/AndroidManifest.xml").readText()
+        assertFalse("a component in another process would start OieApp without the runner", manifest.contains("android:process"))
+    }
+}
