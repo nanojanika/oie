@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = android.app.Application::class, sdk = [34])
+@Config(application = android.app.Application::class, sdk = [RobolectricSdk.TARGET])
 class FakeMedicationRepositoryTest {
 
     private val custom = MedicationRecord(id = 7_000_001, name = "Vanema rohi", isCustom = true, createdAt = 1_000L)

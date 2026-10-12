@@ -17,6 +17,7 @@ import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.appViewModel
 import ee.nano.testsupport.settingsViewModel
 import ee.nano.testsupport.kotlinWithoutComments
@@ -46,7 +47,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SharedProfileStoreTest {
 
     @get:Rule

@@ -8,6 +8,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import kotlinx.coroutines.runBlocking
@@ -26,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class ReminderSyncRolesTest {
 
     private lateinit var app: Application

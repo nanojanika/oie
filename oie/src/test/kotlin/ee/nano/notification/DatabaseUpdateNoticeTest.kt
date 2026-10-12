@@ -13,6 +13,7 @@ import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.receiverScheduler
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
@@ -38,7 +39,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class DatabaseUpdateNoticeTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()

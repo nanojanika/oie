@@ -13,6 +13,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
@@ -38,7 +39,7 @@ import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class ReminderSyncManagerRolesTest {
 
     private lateinit var app: Application

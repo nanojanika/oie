@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -37,7 +38,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SymptomDayCellFocusTest {
 
     @get:Rule

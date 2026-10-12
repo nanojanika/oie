@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import ee.nano.R
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.ui.theme.DarkColors
@@ -19,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class StartingWindowThemeTest {
 
     private val context: Context get() = RuntimeEnvironment.getApplication()

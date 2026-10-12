@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
@@ -26,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SymptomDayCellDescriptionTest {
 
     @get:Rule

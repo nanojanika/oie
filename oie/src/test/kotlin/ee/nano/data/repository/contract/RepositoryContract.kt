@@ -1,6 +1,7 @@
 package ee.nano.data.repository.contract
 
 import android.app.Application
+import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +15,7 @@ import org.robolectric.annotation.Config
 const val CONTRACT_STAMP = 1_234L
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 abstract class RepositoryContract<R : Any> {
 
     protected abstract fun createRepository(): R

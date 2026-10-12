@@ -4,8 +4,10 @@ import android.app.Application
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.repoFile
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -14,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class DaoIndexUsageTest {
 
     private lateinit var db: DiaryDatabase
@@ -87,6 +89,19 @@ class DaoIndexUsageTest {
         assertTrue(NULL_TOLERANT.none { it.containsMatchIn("WHERE target_uid IS :t AND date = :d") })
     }
 
+    @Test
+    fun `the plan reader takes the table or its alias in either SQLite format`() {
+        val sql = "SELECT me.* FROM medication_entries me INNER JOIN x ON x.a = me.b WHERE me.c IS ?"
+        assertEquals(setOf("medication_entries", "me"), namesOf("medication_entries", sql))
+        assertEquals(setOf("medication_entries"), namesOf("medication_entries", "SELECT * FROM medication_entries WHERE id = ?"))
+        assertEquals(setOf("medication_entries"), namesOf("medication_entries", "SELECT * FROM medication_entries e WHERE x IN (SELECT y FROM medications e)"))
+        assertEquals(setOf("medication_entries", "me"), namesOf("medication_entries", "SELECT * FROM medication_entries AS me LEFT JOIN m ON 1"))
+        assertEquals(listOf("me"), planSubjects("SEARCH me USING INDEX index_medication_entries_target_uid (target_uid=?)"))
+        assertEquals(listOf("medication_entries", "me"), planSubjects("SEARCH TABLE medication_entries AS me USING INDEX i (a=?)"))
+        assertEquals(listOf("medication_entries"), planSubjects("SCAN medication_entries"))
+        assertEquals(emptyList<String>(), planSubjects("USE TEMP B-TREE FOR ORDER BY"))
+    }
+
     private fun assertSearches(daoFile: String, function: String, table: String, index: String?) {
         val sql = querySql(daoFile, function)
         val params = PARAM.findAll(sql.replace(QUOTED, "''")).count()
@@ -95,14 +110,25 @@ class DaoIndexUsageTest {
             val plan = db.openHelper.readableDatabase
                 .query(SimpleSQLiteQuery("EXPLAIN QUERY PLAN $planned", Array(params) { value }))
                 .use { c -> buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) } }
-            val searched = plan.filter { it.startsWith("SEARCH") && Regex("""\b$table\b""").containsMatchIn(it) }
+            val names = namesOf(table, sql)
+            val searched = plan.filter { it.startsWith("SEARCH") && planSubjects(it).any(names::contains) }
             assertTrue(
                 "$function (bound $value) should search $table${index?.let { " with $it" }.orEmpty()}, plan was $plan",
                 searched.any { index == null || it.contains(index) }
             )
-            assertTrue("$function (bound $value) scans $table: $plan", plan.none { it.startsWith("SCAN") && Regex("""\b$table\b""").containsMatchIn(it) })
+            assertTrue("$function (bound $value) scans $table: $plan", plan.none { it.startsWith("SCAN") && planSubjects(it).any(names::contains) })
         }
     }
+
+    private fun namesOf(table: String, sql: String): Set<String> {
+        val aliases = FROM_OR_JOIN.findAll(sql)
+            .mapNotNull { m -> m.groupValues[2].takeIf { it.isNotEmpty() && it.uppercase() !in SQL_KEYWORDS }?.let { it to m.groupValues[1] } }
+            .groupBy({ it.first }, { it.second })
+        return setOf(table) + aliases.filterValues { tables -> tables.all { it == table } }.keys
+    }
+
+    private fun planSubjects(detail: String): List<String> =
+        PLAN_SUBJECT.find(detail)?.groupValues?.drop(1)?.filter { it.isNotEmpty() }.orEmpty()
 
     private fun querySql(daoFile: String, function: String): String {
         val source = repoFile("$DAO_DIR/$daoFile").readText()
@@ -126,6 +152,12 @@ class DaoIndexUsageTest {
         const val MEDICATION_DAO = "MedicationDao.kt"
         val PARAM = Regex(""":\w+""")
         val QUOTED = Regex("""'[^']*'""")
+        val PLAN_SUBJECT = Regex("""^(?:SEARCH|SCAN) (?:TABLE )?(\w+)(?: AS (\w+))?""")
+        val FROM_OR_JOIN = Regex("""\b(?:FROM|JOIN)\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?""", RegexOption.IGNORE_CASE)
+        val SQL_KEYWORDS = setOf(
+            "WHERE", "ON", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "NATURAL", "JOIN", "USING", "INDEXED", "NOT",
+            "ORDER", "GROUP", "HAVING", "LIMIT", "UNION", "EXCEPT", "INTERSECT", "WINDOW", "RETURNING", "SET", "VALUES", "AND", "OR",
+        )
 
         val NULL_TOLERANT = listOf(
             Regex("""OR\s*\(\s*:\w+\s+IS\s+NULL""", RegexOption.IGNORE_CASE),

@@ -12,6 +12,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.SystemMessage
 import ee.nano.notification.NotificationChannels
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.navigation.target
 import ee.nano.util.AppStrings
@@ -27,7 +28,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SystemMessageNotifierTest {
 
     private lateinit var app: Application

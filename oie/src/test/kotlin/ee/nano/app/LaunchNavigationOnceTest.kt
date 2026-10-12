@@ -19,6 +19,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.notification.ReminderPayload
 import ee.nano.sync.SystemMessageNotifier
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.ui.navigation.LaunchNavigation
@@ -37,7 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class LaunchNavigationOnceTest {
 
     @get:Rule

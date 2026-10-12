@@ -35,6 +35,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.analysis.ActionBar
 import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.ui.analysis.EXPORT_SELF_KEY
@@ -72,7 +73,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AccessibilityTargetsTest {
 

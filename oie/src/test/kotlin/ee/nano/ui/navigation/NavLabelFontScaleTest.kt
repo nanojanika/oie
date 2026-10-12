@@ -25,6 +25,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.NavSection
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h891dp")
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET], qualifiers = "w411dp-h891dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NavLabelFontScaleTest {
 

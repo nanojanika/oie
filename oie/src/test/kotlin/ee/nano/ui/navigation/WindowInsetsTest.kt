@@ -31,6 +31,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.UserProfile
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.settings.SetupScreen
 import ee.nano.util.AppLanguage
@@ -46,7 +47,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h891dp")
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET], qualifiers = "w411dp-h891dp")
 class WindowInsetsTest {
 
     @get:Rule

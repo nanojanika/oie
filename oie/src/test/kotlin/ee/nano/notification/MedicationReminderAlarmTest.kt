@@ -19,6 +19,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.receiverScheduler
 import ee.nano.testsupport.startReceiverKoin
@@ -56,7 +57,7 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class MedicationReminderAlarmTest {
 
     private lateinit var app: Application

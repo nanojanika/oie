@@ -22,7 +22,7 @@ android {
     defaultConfig {
         applicationId = "ee.nano"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -102,7 +102,12 @@ ksp {
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
-    jvmArgs("-XX:+EnableDynamicAgentLoading", "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED")
+    jvmArgs(
+        "-XX:+EnableDynamicAgentLoading",
+        "--sun-misc-unsafe-memory-access=allow",
+        "--enable-native-access=ALL-UNNAMED",
+        "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
+    )
 }
 
 val detektCli = configurations.detachedConfiguration(
@@ -232,6 +237,7 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.espresso.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)

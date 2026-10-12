@@ -9,6 +9,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.appViewModel
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
@@ -31,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class AppViewModelTest {
 
     private lateinit var store: UserProfileStore

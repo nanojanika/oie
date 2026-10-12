@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.R
 import ee.nano.notification.ExactAlarmGrant
 import ee.nano.notification.ReminderFireLog
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +22,7 @@ import java.util.Base64
 import javax.xml.parsers.DocumentBuilderFactory
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class BackupRulesTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
@@ -191,7 +192,7 @@ class BackupRulesTest {
     }
 
     @Test
-    @Config(sdk = [28, 34])
+    @Config(sdk = [28, RobolectricSdk.TARGET])
     fun `allowBackup resolves on from API 28`() {
         assertTrue(app.resources.getBoolean(R.bool.oie_allow_backup))
         assertTrue(allowBackupFlag)

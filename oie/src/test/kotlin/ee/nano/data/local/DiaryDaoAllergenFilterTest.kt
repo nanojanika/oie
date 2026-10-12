@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class DiaryDaoAllergenFilterTest {
 
     private lateinit var db: DiaryDatabase

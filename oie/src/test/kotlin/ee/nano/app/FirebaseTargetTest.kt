@@ -42,4 +42,14 @@ class FirebaseTargetTest {
     fun `without a run, a marker or the flag the app uses the project`() {
         assertEquals(FirebaseTarget.Production, resolve(null))
     }
+
+    @Test
+    fun `only a loopback emulator host escapes android 17's local network block`() {
+        listOf("localhost", " LOCALHOST ", "127.0.0.1", "127.0.0.2", "::1", "[::1]").forEach {
+            assertEquals(it, true, OieApp.isLoopback(it))
+        }
+        listOf("10.0.2.2", "192.168.1.5", "host.example", "1270.0.0.1x").forEach {
+            assertEquals(it, false, OieApp.isLoopback(it))
+        }
+    }
 }

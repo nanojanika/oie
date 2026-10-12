@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.testsupport.RobolectricSdk
 import io.mockk.coVerifyOrder
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -38,7 +39,7 @@ import org.robolectric.annotation.Config
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class MedicationReminderTakenGateTest {
 
     private lateinit var app: Application
