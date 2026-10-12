@@ -3,6 +3,7 @@ package ee.nano.sync
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import ee.nano.data.remote.ownProfileToFirestore
@@ -418,15 +419,21 @@ class ProfileSyncManager(
         onDependentAdded: (String, String) -> Unit
     ) {
         dependentsListener?.remove()
+        var lastFromCache: Boolean? = null
         dependentsListener = db.collection("users").document(parentUid)
             .collection("dependents")
-            .addSnapshotListener { snap, err ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if (err != null) {
                     AppLog.w(TAG, "dependents listener failed", err)
                     _dependentsSettled.value = true
                     return@addSnapshotListener
                 }
                 if (snap == null) return@addSnapshotListener
+                val fromCache = snap.metadata.isFromCache
+                val previousFromCache = lastFromCache
+                lastFromCache = fromCache
+                val confirmsCache = previousFromCache == true && !fromCache
+                if (previousFromCache != null && !confirmsCache && snap.documentChanges.isEmpty()) return@addSnapshotListener
                 val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
                 val deps = snap.documents.filter { it.id !in flagged }.map { doc ->
                     DependentPerson(
@@ -441,7 +448,7 @@ class ProfileSyncManager(
                 _dependents.value = deps
                 _dependentsLoaded.value = true
                 _dependentsSettled.value = true
-                val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), snap.metadata.isFromCache)
+                val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), fromCache)
                 deps.forEach { onDependentAdded(parentUid, it.id) }
                 removed.forEach(onDependentRemoved)
                 flagged.forEach(onDependentDeleting)
