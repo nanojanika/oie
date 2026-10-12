@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +49,6 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedContextExpandedControls(
     selectedContext: SelectedAppContext,
@@ -118,14 +116,16 @@ fun SharedContextExpandedControls(
                 if (showDateRange) {
                     if (showPresets) {
                         DateRangePreset.entries.forEach { preset ->
+                            val presetSelected = !useCustomRange && preset == selectedPreset
                             FilterChip(
-                                selected = !useCustomRange && preset == selectedPreset,
+                                selected = presetSelected,
+                                border = outlinedFilterChipBorder(selected = presetSelected),
                                 onClick = { onDateRangePresetChanged(preset) },
                                 label = {
                                     Text(
                                         text = preset.label(lang),
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                        fontWeight = if (presetSelected) FontWeight.Bold
                                         else FontWeight.Normal
                                     )
                                 },
@@ -142,8 +142,10 @@ fun SharedContextExpandedControls(
                                 .background(MaterialTheme.colorScheme.outlineVariant)
                         )
                     }
+                    val datesSelected = useCustomRange || usesForecastDates
                     InputChip(
-                        selected = useCustomRange || usesForecastDates,
+                        selected = datesSelected,
+                        border = outlinedInputChipBorder(selected = datesSelected),
                         onClick = { showStartDatePicker = true },
                         label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
                         leadingIcon = {
@@ -151,7 +153,8 @@ fun SharedContextExpandedControls(
                         }
                     )
                     InputChip(
-                        selected = useCustomRange || usesForecastDates,
+                        selected = datesSelected,
+                        border = outlinedInputChipBorder(selected = datesSelected),
                         onClick = { showEndDatePicker = true },
                         label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
                         leadingIcon = {
@@ -172,6 +175,7 @@ fun SharedContextExpandedControls(
                     OieStation.entries.forEach { station ->
                         FilterChip(
                             selected = station == selectedStation,
+                            border = outlinedFilterChipBorder(selected = station == selectedStation),
                             onClick = { onSelectedStationChanged(station) },
                             label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                             colors = FilterChipDefaults.filterChipColors(

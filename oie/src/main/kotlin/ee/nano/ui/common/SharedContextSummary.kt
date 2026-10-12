@@ -63,6 +63,7 @@ fun CompactSharedContextSummary(
         if (showPerson) {
             AssistChip(
                 onClick = onExpandControls,
+                border = outlinedAssistChipBorder(),
                 label = { CompactChipText(labels.personValue) },
                 trailingIcon = {
                     Icon(
@@ -77,12 +78,14 @@ fun CompactSharedContextSummary(
         if (showPeriod) {
             AssistChip(
                 onClick = onExpandControls,
+                border = outlinedAssistChipBorder(),
                 label = { CompactChipText(labels.periodValue) }
             )
         }
         if (showPlace) {
             AssistChip(
                 onClick = onExpandControls,
+                border = outlinedAssistChipBorder(),
                 label = { CompactChipText(labels.placeValue) }
             )
         }

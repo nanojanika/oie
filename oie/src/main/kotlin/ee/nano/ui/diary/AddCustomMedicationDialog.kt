@@ -13,8 +13,8 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.enumOrNull
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddCustomMedicationDialog(
     onSave:    (MedicationRecord) -> Unit,
@@ -62,6 +62,7 @@ fun AddCustomMedicationDialog(
                     MedicationCategory.entries.forEach { cat ->
                         FilterChip(
                             selected = cat == category,
+                            border = outlinedFilterChipBorder(selected = cat == category),
                             onClick  = { category = cat },
                             modifier = Modifier.testTag("custom-medication-category-${cat.name}"),
                             label    = {

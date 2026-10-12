@@ -1,7 +1,6 @@
 package ee.nano.ui.common
 
 import android.app.Application
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,13 +11,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -36,7 +37,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
 class DateInputDialogLocaleTest {
@@ -159,6 +159,7 @@ class DateInputDialogLocaleTest {
         composeRule.waitForIdle()
         assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
         assertFalse(shown("30. aprill 2026"))
+        assertEquals("31.04.2026", typedText())
         okButton().assertIsNotEnabled()
 
         composeRule.onNode(hasSetTextAction()).performTextReplacement("30042026")
@@ -171,11 +172,25 @@ class DateInputDialogLocaleTest {
 
     @Test
     @Config(qualifiers = "en-rUS-land")
+    fun `a day past the end of the month typed key by key stays as typed`() {
+        openOnEnglishPhone(AppLanguage.ET)
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextClearance()
+        "31042026".forEach { digit -> field.performTextInput(digit.toString()) }
+        composeRule.waitForIdle()
+        assertEquals("31.04.2026", typedText())
+        assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        okButton().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
     fun `the twenty-ninth of february needs a leap year`() {
         openOnEnglishPhone(AppLanguage.ET)
         composeRule.onNode(hasSetTextAction()).performTextReplacement("29022027")
         composeRule.waitForIdle()
         assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        assertEquals("29.02.2027", typedText())
         assertFalse(shown("28. veebruar 2027"))
         okButton().assertIsNotEnabled()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("29022028")

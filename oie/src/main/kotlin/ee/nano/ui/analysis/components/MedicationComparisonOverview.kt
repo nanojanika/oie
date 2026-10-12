@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -58,8 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedAssistChipBorder
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
@@ -85,6 +84,7 @@ fun MedicationComparisonOverview(
             if (selectedEvidence != null) {
                 AssistChip(
                     onClick = onClearSelection,
+                    border = outlinedAssistChipBorder(),
                     label = { Text(AppStrings.get("analysis.effectiveness.action.clear", lang)) },
                     leadingIcon = {
                         Icon(

@@ -2,7 +2,6 @@ package ee.nano.ui.diary
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,8 +25,8 @@ import ee.nano.ui.common.LocalUndoController
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickMarkLocationDialog(
     mark:      QuickMark,
@@ -59,6 +58,7 @@ fun QuickMarkLocationDialog(
                     OieStation.entries.forEach { station ->
                         FilterChip(
                             selected = station.id == stationId,
+                            border = outlinedFilterChipBorder(selected = station.id == stationId),
                             onClick  = { stationId = station.id },
                             label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(

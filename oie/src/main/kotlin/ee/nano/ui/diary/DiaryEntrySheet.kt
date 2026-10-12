@@ -22,12 +22,10 @@ import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,8 +82,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.model.CustomIcon
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedAssistChipBorder
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiaryEntrySheet(
     initialData: DiaryInitialData,
@@ -231,6 +231,7 @@ fun DiaryEntrySheet(
                         OieStation.entries.forEach { station ->
                             FilterChip(
                                 selected = station.id == stationId,
+                                border = outlinedFilterChipBorder(selected = station.id == stationId, enabled = !readOnly),
                                 enabled  = !readOnly,
                                 onClick  = { stationId = station.id },
                                 label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
@@ -250,6 +251,7 @@ fun DiaryEntrySheet(
                         TimeSlot.values().forEach { slot ->
                             FilterChip(
                                 selected = slot == timeSlot,
+                                border = outlinedFilterChipBorder(selected = slot == timeSlot, enabled = !readOnly),
                                 enabled  = !readOnly,
                                 onClick  = { timeSlot = slot; hour = hourFor(slot, hour) },
                                 label    = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
@@ -455,7 +457,6 @@ private fun DeleteConfirmDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
     val lang = LocalAppLanguage.current
@@ -491,7 +492,6 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun QuickMarksSection(
     marks:           List<QuickMark>,
@@ -523,6 +523,7 @@ private fun QuickMarksSection(
                     if (readOnly) {
                         AssistChip(
                             onClick = { },
+                            border = outlinedAssistChipBorder(enabled = false),
                             enabled = false,
                             label   = {
                                 Text(
@@ -543,6 +544,7 @@ private fun QuickMarksSection(
                     ) {
                         AssistChip(
                             onClick  = { },
+                            border   = outlinedAssistChipBorder(),
                             modifier = Modifier.combinedClickable(
                                 interactionSource = interactionSource,
                                 indication = null,
@@ -587,7 +589,6 @@ private fun QuickMarksSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieDaySummary(oieList: List<OieMeasurement>) {
     val lang = LocalAppLanguage.current

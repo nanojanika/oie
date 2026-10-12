@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +89,6 @@ fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
     if (date != null) "${AppStrings.get("season.measured", lang)}${fmt.format(date)}" else measured
 } catch (_: ParseException) { measured }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OieCard(
     measurement:       OieMeasurement,

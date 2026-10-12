@@ -210,7 +210,6 @@ private fun AnalysisTopBar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnalysisTabRow(selectedTabIndex: Int, onEvent: (AnalysisEvent) -> Unit) {
     val lang = LocalAppLanguage.current

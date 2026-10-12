@@ -12,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.SoundEffectOnInteraction
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.ThemeMode
 
@@ -215,7 +216,8 @@ fun OieTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        shapes      = OieShapes,
-        content     = content
-    )
+        shapes      = OieShapes
+    ) {
+        SoundEffectOnInteraction(enabled = false, content = content)
+    }
 }

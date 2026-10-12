@@ -17,7 +17,6 @@ import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +37,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -70,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 internal val SYMPTOM_EMOJIS = listOf(
     "🤧", "🤒", "🫳", "😷", "👁", "🔴", "😤", "🤕", "😴", "🧣", "👃", "😢", 
@@ -78,7 +77,6 @@ internal val SYMPTOM_EMOJIS = listOf(
 
 private const val MID_SCALE_SEVERITY = 3
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SymptomPicker(
     allSymptoms:      List<SymptomRecord>,
@@ -125,6 +123,7 @@ fun SymptomPicker(
                 val chip: @Composable () -> Unit = {
                     FilterChip(
                         selected = isSelected,
+                        border = outlinedFilterChipBorder(selected = isSelected, enabled = enabled),
                         enabled  = enabled,
                         onClick  = {
                             if (longPressed) {
@@ -188,6 +187,7 @@ fun SymptomPicker(
             if (enabled) {
                 FilterChip(
                     selected = false,
+                    border = outlinedFilterChipBorder(selected = false),
                     onClick  = { showAddDialog = true },
                     label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
@@ -300,7 +300,6 @@ fun SymptomPicker(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SymptomEditDialog(
     title:         String,

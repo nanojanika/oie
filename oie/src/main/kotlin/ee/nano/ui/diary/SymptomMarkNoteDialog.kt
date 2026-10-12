@@ -3,7 +3,6 @@ package ee.nano.ui.diary
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,8 +11,8 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.common.outlinedFilterChipBorder
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SymptomMarkNoteDialog(
     date:               String,
@@ -65,6 +64,7 @@ fun SymptomMarkNoteDialog(
                         OieStation.entries.forEach { station ->
                             FilterChip(
                                 selected = station.id == stationId,
+                                border = outlinedFilterChipBorder(selected = station.id == stationId),
                                 onClick  = { onStationChange(station.id) },
                                 label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                                 colors   = FilterChipDefaults.filterChipColors(

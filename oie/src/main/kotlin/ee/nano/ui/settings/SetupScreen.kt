@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun SetupScreen(
@@ -199,7 +199,6 @@ private fun NicknameField(nickname: String, onChange: (String) -> Unit) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
     val lang = LocalAppLanguage.current
@@ -220,7 +219,6 @@ private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
     val lang = LocalAppLanguage.current
@@ -241,6 +239,7 @@ private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
         ).forEach { (r, label) ->
             FilterChip(
                 selected = selected == r,
+                border = outlinedFilterChipBorder(selected = selected == r),
                 onClick  = { onSelect(r) },
                 label    = { Text(label) },
                 colors   = FilterChipDefaults.filterChipColors(
