@@ -632,8 +632,6 @@ private val KOIN_INJECT_CALL = Regex("""\bkoinInject\s*[<(]""")
 
 private val KOIN_VIEW_MODEL_ACCESSORS = setOf(
     "org.koin.androidx.compose.koinViewModel",
-    "org.koin.androidx.compose.koinActivityViewModel",
-    "org.koin.androidx.compose.navigation.koinNavViewModel",
     "org.koin.compose.viewmodel.koinViewModel",
     "org.koin.compose.viewmodel.koinActivityViewModel",
     "org.koin.androidx.viewmodel.ext.android.viewModel",

@@ -31,9 +31,9 @@ import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
-import org.koin.androidx.viewmodel.dsl.viewModel
-import org.koin.androidx.viewmodel.dsl.viewModelOf
 import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val viewModelModule = module {

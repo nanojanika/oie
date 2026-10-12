@@ -193,6 +193,15 @@ class KoinGraphTest {
     }
 
     @Test
+    fun `no module binds a saved state handle, which would win over the owner's own`() {
+        val bound = allModules.flatMap { it.definitions() }
+            .filter { definition -> SavedStateHandle::class in listOf(definition.primaryType) + definition.secondaryTypes }
+            .map { it.toString() }
+
+        assertEquals(emptyList<String>(), bound)
+    }
+
+    @Test
     fun `both profile roles are the one user profile store single`() {
         val store = koin.get<UserProfileStore>()
 

@@ -25,7 +25,11 @@ import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeSyncRoles
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -54,6 +58,8 @@ class IdentitySwitchTidyUpTest {
     private val sync = FakeSyncRoles()
     private val reminders = FakeMedicationReminderScheduler()
     private var flushes = 0
+
+    private val secondFlush = CompletableDeferred<Unit>()
     private val stamp = MonotonicRowStamp { 1_000L }
     private val dao get() = database.dao
     private val outbox by lazy { OutboxRepositoryImpl(dao) }
@@ -73,7 +79,10 @@ class IdentitySwitchTidyUpTest {
     }
 
     private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao)) =
-        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, { flushes++; Job() })
+        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, {
+            if (++flushes == 2) secondFlush.complete(Unit)
+            Job()
+        })
 
     private suspend fun restoredPhoneSwitchedToB() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
@@ -138,7 +147,7 @@ class IdentitySwitchTidyUpTest {
         assertEquals(0, flushes)
 
         restoredPhoneSwitchedToB()
-        runCurrent()
+        withContext(Dispatchers.Default) { withTimeout(10_000) { secondFlush.await() } }
 
         assertEquals(listOf(1L to null, 2L to "dep"), pending())
         assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
