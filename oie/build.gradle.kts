@@ -312,7 +312,6 @@ dependencies {
     implementation(libs.androidx.window.core)
 
     implementation(libs.androidx.room3.runtime)
-    implementation(libs.androidx.room3.sqlite.wrapper)
     implementation(libs.androidx.sqlite.framework)
     ksp(libs.androidx.room3.compiler)
 

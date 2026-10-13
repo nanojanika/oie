@@ -19,7 +19,7 @@ internal class SqlLoggingDriver(private val delegate: SQLiteDriver) : SQLiteDriv
     override fun open(fileName: String): SQLiteConnection = SqlLoggingConnection(delegate.open(fileName))
 }
 
-internal class SqlLoggingConnection(val delegate: SQLiteConnection) : SQLiteConnection by delegate {
+private class SqlLoggingConnection(private val delegate: SQLiteConnection) : SQLiteConnection by delegate {
     override fun prepare(sql: String): SQLiteStatement = SqlLoggingStatement(sql, delegate.prepare(sql))
 }
 

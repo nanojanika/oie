@@ -6,9 +6,12 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.room3.support.getSupportWrapper
+import androidx.room3.migration.Migration
+import androidx.sqlite.driver.SupportSQLiteConnection
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.testsupport.RobolectricSdk
+import ee.nano.testsupport.RoomSql
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,7 +45,7 @@ class DiaryDatabaseLegacyMigrationTest {
     fun `the migration list here is the contiguous production chain from 1 to 17`() {
         assertEquals((1..16).toList(), CHAIN.map { it.startVersion })
         assertEquals((2..17).toList(), CHAIN.map { it.endVersion })
-        assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).getSupportWrapper().version)
+        assertEquals(CHAIN.last().endVersion, RoomSql(DiaryDatabase.getInstance(app)).version)
     }
 
     @Test
@@ -483,7 +486,7 @@ class DiaryDatabaseLegacyMigrationTest {
                 V1_SCHEMA.forEach(db::execSQL)
                 db.seed(1)
                 CHAIN.take(version - 1).forEach { migration ->
-                    migration.migrate(db)
+                    runBlocking { migration.migrate(SupportSQLiteConnection(db)) }
                     db.seed(migration.endVersion)
                 }
             }
@@ -498,8 +501,8 @@ class DiaryDatabaseLegacyMigrationTest {
         helper.close()
     }
 
-    private fun openProduction(): SupportSQLiteDatabase =
-        DiaryDatabase.getInstance(app).getSupportWrapper().also { db ->
+    private fun openProduction(): RoomSql =
+        RoomSql(DiaryDatabase.getInstance(app)).also { db ->
             assertTrue("dangling foreign keys after the upgrade", db.rows("PRAGMA foreign_key_check").isEmpty())
         }
 
@@ -524,22 +527,7 @@ class DiaryDatabaseLegacyMigrationTest {
         "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
             "VALUES ($id, '$date', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
 
-    private fun SupportSQLiteDatabase.rows(sql: String, vararg args: Any?): List<List<Any?>> =
-        query(sql, args).use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    add((0 until c.columnCount).map { i ->
-                        when (c.getType(i)) {
-                            android.database.Cursor.FIELD_TYPE_NULL -> null
-                            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
-                            else -> c.getString(i)
-                        }
-                    })
-                }
-            }
-        }
-
-    private fun assertConstraintFails(db: SupportSQLiteDatabase, sql: String, reason: String) {
+    private fun assertConstraintFails(db: RoomSql, sql: String, reason: String) {
         try {
             db.execSQL(sql)
         } catch (expected: SQLiteConstraintException) {
@@ -552,7 +540,7 @@ class DiaryDatabaseLegacyMigrationTest {
     private companion object {
         const val DB_NAME = "pollen_diary.db"
 
-        val CHAIN: List<SupportMigration> = listOf(
+        val CHAIN: List<Migration> = listOf(
             DiaryDatabase.MIGRATION_1_2, DiaryDatabase.MIGRATION_2_3, DiaryDatabase.MIGRATION_3_4,
             DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,

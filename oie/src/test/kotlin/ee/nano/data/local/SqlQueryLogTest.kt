@@ -9,9 +9,8 @@ import androidx.sqlite.execSQL
 import ee.nano.testsupport.RecordedLog
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.recordingAppLog
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,22 +104,30 @@ class SqlQueryLogTest {
     }
 
     @Test
-    fun `the Room 2 code reaches the framework database behind the logging connection, and only on the Android driver`() {
-        val plain = AndroidSQLiteDriver().open(":memory:")
-        val logged = SqlLoggingDriver(AndroidSQLiteDriver()).open(":memory:")
-        plain.use { assertSame((plain as androidx.sqlite.driver.SupportSQLiteConnection).db, plain.supportDatabase()) }
-        logged.use {
-            val db = logged.supportDatabase()
-            db.execSQL("CREATE TABLE t (a INTEGER)")
-            db.execSQL("INSERT INTO t VALUES (?)", arrayOf<Any>(4))
-            db.query("SELECT a FROM t").use { c -> c.moveToFirst(); assertEquals(4, c.getInt(0)) }
+    fun `migration and callback statements reach the debug log with their bound count`() {
+        var setUp = 0
+        val lines = recordingAppLog(debug = true) { recorded ->
+            openLogged().use { connection ->
+                connection.execSQL("CREATE TABLE quick_marks (date TEXT, target_uid TEXT)")
+                connection.execSQL("CREATE TABLE medication_entries (target_uid TEXT)")
+                connection.execSQL("CREATE TABLE symptom_marks (id INTEGER PRIMARY KEY, date TEXT, target_uid TEXT)")
+                connection.execSQL("CREATE TABLE diary_entries (id INTEGER PRIMARY KEY, date TEXT, target_uid TEXT)")
+                setUp = recorded.size
+                runBlocking {
+                    DiaryDatabase.MIGRATION_16_17.migrate(connection)
+                    DiaryDatabase.Companion.PrepopulateCallback().onOpen(connection)
+                }
+                connection.execSQL("INSERT INTO diary_entries (date, target_uid) VALUES (?, ?)", arrayOf<Any?>("2026-05-01", null))
+            }
+            recorded.drop(setUp).map { it.message }
         }
-        val other = object : SQLiteConnection {
-            override fun prepare(sql: String) = error("not used")
-            override fun close() = Unit
-        }
-        assertThrows(UnsupportedOperationException::class.java) { other.supportDatabase() }
-        assertThrows(UnsupportedOperationException::class.java) { SqlLoggingConnection(other).supportDatabase() }
+
+        assertTrue(lines.toString(), lines.any { it.startsWith("CREATE INDEX IF NOT EXISTS `index_quick_marks_date_target_uid`") && it.endsWith("(0 bound)") })
+        assertTrue(lines.toString(), lines.any { it.startsWith("CREATE INDEX IF NOT EXISTS `index_medication_entries_target_uid`") })
+        assertTrue(lines.toString(), "DROP TRIGGER IF EXISTS symptom_marks_one_self_mark_per_date_insert (0 bound)" in lines)
+        assertEquals(lines.toString(), 4, lines.count { it.startsWith("CREATE TRIGGER IF NOT EXISTS ") })
+        assertEquals("INSERT INTO diary_entries (date, target_uid) VALUES (?, ?) (2 bound)", lines.last())
+        assertTrue(lines.none { "2026-05-01" in it })
     }
 
     private fun openLogged(driver: SQLiteDriver = SqlLoggingDriver(AndroidSQLiteDriver())): SQLiteConnection =

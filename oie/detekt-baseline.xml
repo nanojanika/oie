@@ -434,7 +434,6 @@
     <ID>MaxLineLength:CommonStrings.kt$AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet."</ID>
     <ID>MaxLineLength:DiaryDao.kt$DiaryDao$@Query("SELECT * FROM quick_marks WHERE date &gt;= :yearMonth || '-' AND date &lt; :yearMonth || '.' AND target_uid IS :targetUid ORDER BY date ASC, created_at ASC")</ID>
     <ID>MaxLineLength:DiaryDatabase.kt$DiaryDatabase.Companion$.</ID>
-    <ID>MaxLineLength:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medication_taken_log_medication_entry_id_date ON medication_taken_log (medication_entry_id, date)")</ID>
     <ID>MaxLineLength:DiaryStrings.kt$"entry.quick_marks_hint" to mapOf(AppLanguage.ET to "Vali kellaaeg või kogu päev; salvestub kohe.", AppLanguage.EN to "Choose a time of day or the whole day; saves immediately.")</ID>
     <ID>MaxLineLength:DiaryStrings.kt$"quickmark.custom_hint" to mapOf(AppLanguage.ET to "Sisesta emoji (võid selle ka kopeerida ja kleepida):", AppLanguage.EN to "Enter an emoji (copy and paste works too):")</ID>
     <ID>MaxLineLength:FirestoreMappers.kt$return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())</ID>

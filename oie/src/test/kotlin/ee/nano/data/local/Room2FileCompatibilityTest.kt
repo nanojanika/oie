@@ -4,7 +4,9 @@ import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import androidx.room3.Room
-import androidx.room3.support.getSupportWrapper
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.enum.MedicationCategory
@@ -26,6 +28,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
 import ee.nano.notification.DatabaseUpdateNotice
 import ee.nano.testsupport.RobolectricSdk
+import ee.nano.testsupport.RoomSql
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -70,7 +73,7 @@ class Room2FileCompatibilityTest {
     fun `the Room 2 file opens at 17 with its identity, its triggers and no migration`() {
         val db = DatabaseUpdateNotice.openOrNotify(app)
         assertSame("the database-update path opens it", DiaryDatabase.getInstance(app), db)
-        val sqlite = DiaryDatabase.getInstance(app).getSupportWrapper()
+        val sqlite = RoomSql(DiaryDatabase.getInstance(app))
 
         assertEquals(17, sqlite.version)
         assertEquals(listOf(listOf(42L, ROOM2_IDENTITY_17)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
@@ -156,18 +159,18 @@ class Room2FileCompatibilityTest {
             val dao = db.diaryDao()
             assertEquals("kevad '26", dao.getEntryById(1)?.notes)
             assertEquals(4, dao.observePendingOutboxCount().first())
-            assertEquals(17, db.getSupportWrapper().version)
-            assertEquals(listOf(listOf(ROOM2_IDENTITY_17)), db.getSupportWrapper().rows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(17, RoomSql(db).version)
+            assertEquals(listOf(listOf(ROOM2_IDENTITY_17)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
         } finally {
             db.close()
         }
     }
 
     @Test
-    fun `the open re-creates guard triggers the file lost, through the Room 2 callback body`() {
+    fun `the open re-creates guard triggers the file lost, through the callback`() {
         onFixture { execSQL("DROP TRIGGER diary_entries_one_self_entry_per_date_insert"); execSQL("DROP TRIGGER symptom_marks_one_self_mark_per_date_update") }
 
-        val sqlite = DiaryDatabase.getInstance(app).getSupportWrapper()
+        val sqlite = RoomSql(DiaryDatabase.getInstance(app))
 
         assertEquals(4, sqlite.rows("SELECT name FROM sqlite_master WHERE type = 'trigger'").size)
     }
@@ -177,7 +180,7 @@ class Room2FileCompatibilityTest {
         onFixture { execSQL("UPDATE room_master_table SET identity_hash = 'not-this-schema'") }
 
         assertNull(DatabaseUpdateNotice.openOrNotify(app))
-        val thrown = assertThrows(IllegalStateException::class.java) { DiaryDatabase.getInstance(app).getSupportWrapper().version }
+        val thrown = assertThrows(IllegalStateException::class.java) { RoomSql(DiaryDatabase.getInstance(app)).version }
         assertTrue(thrown.message.orEmpty(), DatabaseUpdateNotice.needsUpdate(thrown))
         DiaryDatabase.resetInstanceForTests()
         onFixture { assertEquals(2, count("SELECT id FROM diary_entries")) }
@@ -190,10 +193,10 @@ class Room2FileCompatibilityTest {
             execSQL("DROP INDEX index_medication_entries_target_uid")
             version = 16
         }
-        val failing = object : SupportMigration(16, 17) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                DiaryDatabase.MIGRATION_16_17.migrate(db)
-                db.execSQL("DELETE FROM diary_entries")
+        val failing = object : Migration(16, 17) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                DiaryDatabase.MIGRATION_16_17.migrate(connection)
+                connection.execSQL("DELETE FROM diary_entries")
                 error("step failed half way")
             }
         }
@@ -201,7 +204,7 @@ class Room2FileCompatibilityTest {
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(failing)
             .build()
-        assertThrows(IllegalStateException::class.java) { broken.getSupportWrapper().version }
+        assertThrows(IllegalStateException::class.java) { RoomSql(broken).version }
         broken.close()
 
         onFixture {
@@ -209,7 +212,7 @@ class Room2FileCompatibilityTest {
             assertEquals(2, count("SELECT id FROM diary_entries"))
             assertEquals(0, count("SELECT name FROM sqlite_master WHERE name = 'index_quick_marks_date_target_uid'"))
         }
-        assertEquals(17, DiaryDatabase.getInstance(app).getSupportWrapper().version)
+        assertEquals(17, RoomSql(DiaryDatabase.getInstance(app)).version)
         assertEquals("kevad '26", runBlocking { DiaryDatabase.getInstance(app).diaryDao().getEntryById(1)?.notes })
     }
 
@@ -219,21 +222,6 @@ class Room2FileCompatibilityTest {
     }
 
     private fun SQLiteDatabase.count(sql: String): Int = rawQuery(sql, null).use { it.count }
-
-    private fun androidx.sqlite.db.SupportSQLiteDatabase.rows(sql: String): List<List<Any?>> =
-        query(sql).use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    add((0 until c.columnCount).map { i ->
-                        when (c.getType(i)) {
-                            android.database.Cursor.FIELD_TYPE_NULL -> null
-                            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
-                            else -> c.getString(i)
-                        }
-                    })
-                }
-            }
-        }
 
     private companion object {
         const val FIXTURE = "/room2-diary-v17/pollen_diary.db"

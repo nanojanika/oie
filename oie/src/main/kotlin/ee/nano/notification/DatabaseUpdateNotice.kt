@@ -10,12 +10,15 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.room3.support.getSupportWrapper
+import androidx.room3.useReaderConnection
 import ee.nano.R
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
 import ee.nano.util.AppStrings
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import kotlinx.coroutines.runBlocking
 
 object DatabaseUpdateNotice {
     const val NOTIFICATION_TAG = "database_update"
@@ -96,13 +99,27 @@ object DatabaseUpdateNotice {
 
     private fun openDiaryDatabase(context: Context): DiaryDatabase =
         DiaryDatabase.getInstance(context).also { db ->
-            val interrupted = Thread.interrupted()
-            try {
-                db.getSupportWrapper().version
-            } finally {
-                if (interrupted) Thread.currentThread().interrupt()
-            }
+            uninterruptibly { runBlocking { db.useReaderConnection { it.usePrepared("PRAGMA user_version") { version -> version.step() } } } }
         }
+
+    internal fun <T> uninterruptibly(block: () -> T): T {
+        val task = FutureTask(block)
+        Thread(task, "pollen-diary-open").start()
+        var interrupted = false
+        try {
+            while (true) {
+                try {
+                    return task.get()
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                } catch (e: ExecutionException) {
+                    throw e.cause ?: e
+                }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
 
     private const val ACTION_OPEN_APP = "ee.nano.action.OPEN_FROM_DATABASE_NOTICE"
     private const val TAG = "DatabaseUpdateNotice"

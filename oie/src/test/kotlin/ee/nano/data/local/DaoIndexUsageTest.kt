@@ -2,7 +2,10 @@ package ee.nano.data.local
 
 import android.app.Application
 import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.driver.SupportSQLiteConnection
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
@@ -30,9 +33,11 @@ class DaoIndexUsageTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Application>(), DiaryDatabase::class.java)
             .setDriver(AndroidSQLiteDriver())
-            .addCallback(object : SupportCallback() {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    sqlite = db
+            .addCallback(object : RoomDatabase.Callback() {
+                override suspend fun onOpen(connection: SQLiteConnection) {
+                    sqlite = checkNotNull((connection as? SupportSQLiteConnection)?.db) {
+                        "EXPLAIN QUERY PLAN needs AndroidSQLiteDriver's own connection, not ${connection::class.qualifiedName}"
+                    }
                 }
             })
             .allowMainThreadQueries()
