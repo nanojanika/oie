@@ -10,7 +10,6 @@ import android.util.Log
 import androidx.test.runner.AndroidJUnitRunner
 import ee.nano.app.FirebaseTarget
 import ee.nano.app.OieApp
-import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,7 +21,7 @@ class OieTestRunner : AndroidJUnitRunner() {
 
     override fun onCreate(arguments: Bundle?) {
         emulatorHost = arguments?.getString(HOST_ARGUMENT)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: BuildConfig.FIRESTORE_EMULATOR_HOST.trim().ifEmpty { DEFAULT_HOST }
+            ?: BuildConfig.FIREBASE_EMULATOR_HOST.trim().ifEmpty { DEFAULT_HOST }
         grantLocalNetwork()
         super.onCreate(arguments)
     }
@@ -39,11 +38,10 @@ class OieTestRunner : AndroidJUnitRunner() {
         val oieApp = checkNotNull(app as? OieApp) { "Expected OieApp, got ${app.javaClass.name}" }
         check(BuildConfig.DEBUG) { "Connected tests need the debug app; this one is a release build" }
         this.app = oieApp
-        File(oieApp.noBackupFilesDir, FirebaseTarget.CONNECTED_RUN_MARKER).createNewFile()
         oieApp.useInstrumentedRunEmulators(emulatorHost)
         super.callApplicationOnCreate(app)
-        val expected = FirebaseTarget.Emulators(emulatorHost, authOnEmulator = true)
-        check(!oieApp.firebaseAvailable || oieApp.firebaseTarget == expected) {
+        val expected = FirebaseTarget.Emulators(emulatorHost)
+        check(oieApp.firebaseTarget == expected || (!oieApp.firebaseAvailable && oieApp.firebaseTarget == null)) {
             "OieApp applied ${oieApp.firebaseTarget} instead of $expected; the run could reach the production project"
         }
     }

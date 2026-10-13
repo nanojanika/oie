@@ -12,8 +12,17 @@ plugins {
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
-val useFirestoreEmulator = localProperties.getProperty("firestore.emulator")?.toBoolean() == true
-val firestoreEmulatorHost = localProperties.getProperty("firestore.emulator.host")?.trim()?.takeIf { it.isNotEmpty() } ?: "10.0.2.2"
+fun localFlag(name: String): Boolean = when (val value = localProperties.getProperty(name)?.trim()?.lowercase()) {
+    null, "", "false" -> false
+    "true" -> true
+    else -> throw GradleException("local.properties: $name must be true or false, not \"$value\"")
+}
+val useFirebaseEmulators = localFlag("firestore.emulator")
+val firebaseEmulatorHost = localProperties.getProperty("firestore.emulator.host")?.trim()?.takeIf { it.isNotEmpty() } ?: "10.0.2.2"
+check(Regex("[A-Za-z0-9.:\\[\\]-]+").matches(firebaseEmulatorHost)) {
+    "local.properties: firestore.emulator.host must be a host name or IP address, not \"$firebaseEmulatorHost\""
+}
+val firebaseDebugProduction = localFlag("firebase.debug.production")
 
 android {
     namespace = "ee.nano"
@@ -34,12 +43,14 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("boolean", "USE_FIRESTORE_EMULATOR", useFirestoreEmulator.toString())
-            buildConfigField("String", "FIRESTORE_EMULATOR_HOST", "\"$firestoreEmulatorHost\"")
+            buildConfigField("boolean", "USE_FIREBASE_EMULATORS", useFirebaseEmulators.toString())
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$firebaseEmulatorHost\"")
+            buildConfigField("boolean", "FIREBASE_DEBUG_PRODUCTION", firebaseDebugProduction.toString())
         }
         release {
-            buildConfigField("boolean", "USE_FIRESTORE_EMULATOR", "false")
-            buildConfigField("String", "FIRESTORE_EMULATOR_HOST", "\"\"")
+            buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
+            buildConfigField("boolean", "FIREBASE_DEBUG_PRODUCTION", "false")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

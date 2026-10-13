@@ -47,19 +47,23 @@ class OieApp : Application(), Configuration.Provider {
         }
         firebaseAvailable = checkFirebase()
         if (firebaseAvailable) {
-            val target = FirebaseTarget.resolve(
+            val resolved = FirebaseTarget.resolve(
+                debugBuild = BuildConfig.DEBUG,
                 instrumentedRunHost = instrumentedRunHost,
-                connectedRunMarker = BuildConfig.DEBUG && File(noBackupFilesDir, FirebaseTarget.CONNECTED_RUN_MARKER).exists(),
-                debugFirestoreEmulator = BuildConfig.USE_FIRESTORE_EMULATOR,
-                debugFirestoreHost = BuildConfig.FIRESTORE_EMULATOR_HOST,
+                emulatorDataMarker = BuildConfig.DEBUG && FirebaseTarget.hasEmulatorDataMarker(noBackupFilesDir),
+                unmarkedFirestoreCache = BuildConfig.DEBUG && hasUnmarkedFirestoreCache(),
+                optIns = FirebaseTarget.OptIns(
+                    emulators = BuildConfig.USE_FIREBASE_EMULATORS,
+                    emulatorHost = BuildConfig.FIREBASE_EMULATOR_HOST,
+                    production = BuildConfig.FIREBASE_DEBUG_PRODUCTION,
+                ),
             )
+            val target = markInstall(resolved)
             firebaseTarget = target
-            if (target == FirebaseTarget.Off) {
-                firebaseAvailable = false
-                AppLog.w(TAG, "This install ran connected tests; Firebase stays off until the app is reinstalled or its data cleared")
-            } else {
-                applyFirebaseTarget(target)
-            }
+            applyFirebaseTarget(target)
+            if (target is FirebaseTarget.Off) firebaseAvailable = false
+        } else {
+            AppLog.i(TAG) { "Firebase target: none (no usable google-services.json); the app runs offline" }
         }
         koinApplication.koin.get<SyncService>()
         koinApplication.koin.get<OutboxFlusher>().start()
@@ -87,15 +91,58 @@ class OieApp : Application(), Configuration.Provider {
         }
     }
 
-    private fun applyFirebaseTarget(target: FirebaseTarget) {
-        if (target !is FirebaseTarget.Emulators) return
-        com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(target.host, FirebaseTarget.FIRESTORE_EMULATOR_PORT)
-        AppLog.w(TAG, "Firestore uses the emulator at ${target.host}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT}")
-        if (target.authOnEmulator) {
-            com.google.firebase.auth.FirebaseAuth.getInstance().useEmulator(target.host, FirebaseTarget.AUTH_EMULATOR_PORT)
-            AppLog.w(TAG, "Auth uses the emulator at ${target.host}:${FirebaseTarget.AUTH_EMULATOR_PORT}")
+    private fun hasUnmarkedFirestoreCache(): Boolean =
+        databaseList().any(FirebaseTarget::isFirestoreCache) && !File(noBackupFilesDir, FirebaseTarget.PRODUCTION_DATA_MARKER).isFile
+
+    private fun markInstall(target: FirebaseTarget): FirebaseTarget {
+        val marked = when {
+            target is FirebaseTarget.Emulators -> FirebaseTarget.markEmulatorData(noBackupFilesDir)
+            target == FirebaseTarget.Production && BuildConfig.DEBUG -> FirebaseTarget.markProductionData(noBackupFilesDir)
+            else -> true
         }
-        warnIfLocalNetworkBlocked(target.host)
+        return if (marked) target else FirebaseTarget.Off(FirebaseTarget.Reason.MARKER_UNWRITABLE)
+    }
+
+    private fun applyFirebaseTarget(target: FirebaseTarget) {
+        when (target) {
+            FirebaseTarget.Production -> if (BuildConfig.DEBUG) {
+                AppLog.w(TAG, "Firebase target: the production project (firebase.debug.production=true); sign-in and sync reach it")
+            }
+            is FirebaseTarget.Off -> AppLog.w(TAG, offMessage(target.reason))
+            is FirebaseTarget.Emulators -> {
+                com.google.firebase.firestore.FirebaseFirestore.getInstance().useEmulator(target.host, FirebaseTarget.FIRESTORE_EMULATOR_PORT)
+                com.google.firebase.auth.FirebaseAuth.getInstance().useEmulator(target.host, FirebaseTarget.AUTH_EMULATOR_PORT)
+                AppLog.w(
+                    TAG,
+                    "Firebase target: the local emulators, Firestore at ${target.host}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT} " +
+                        "and Auth at ${target.host}:${FirebaseTarget.AUTH_EMULATOR_PORT} " +
+                        "(firebase emulators:start --only auth,firestore --project demo-pollen)"
+                )
+                if (instrumentedRunHost == null && File(noBackupFilesDir, FirebaseTarget.PRODUCTION_DATA_MARKER).isFile) {
+                    AppLog.w(TAG, "This install used the production project; its session and cache now go to the emulators (pm clear for a clean start)")
+                }
+                if (instrumentedRunHost == null && BuildConfig.FIREBASE_DEBUG_PRODUCTION) {
+                    AppLog.w(TAG, "firebase.debug.production=true is ignored while firestore.emulator=true")
+                }
+                warnIfLocalNetworkBlocked(target.host)
+            }
+        }
+    }
+
+    private fun offMessage(reason: FirebaseTarget.Reason): String = when (reason) {
+        FirebaseTarget.Reason.NOT_OPTED_IN ->
+            "Firebase target: off, the debug default (no sign-in, no sync). Opt in through local.properties: " +
+                "firestore.emulator=true for the local emulators, or firebase.debug.production=true for the production project"
+        FirebaseTarget.Reason.EMULATOR_DATA ->
+            "Firebase target: off. This install used the Firebase emulators, so firebase.debug.production=true is refused " +
+                "until the app is reinstalled or its data cleared (adb shell pm clear $packageName)"
+        FirebaseTarget.Reason.UNMARKED_FIRESTORE_CACHE ->
+            "Firebase target: off. This install holds a Firestore cache from that may come from the emulators, " +
+                "so firebase.debug.production=true is refused until the app is reinstalled or its data cleared " +
+                "(adb shell pm clear $packageName)"
+        FirebaseTarget.Reason.MARKER_UNWRITABLE ->
+            "Firebase target: off. The install's Firebase marker in no_backup/ could not be written, and without it " +
+                "a later production opt-in could carry emulator data to the project"
     }
 
     private fun warnIfLocalNetworkBlocked(host: String) {

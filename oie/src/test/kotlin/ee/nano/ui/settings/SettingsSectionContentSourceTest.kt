@@ -2,6 +2,9 @@ package ee.nano.ui.settings
 
 import ee.nano.testsupport.repoFile
 import ee.nano.testsupport.repoPath
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -233,6 +236,15 @@ class SettingsSectionContentSourceTest {
             "Firebase warning English copy must match the baseline contract",
             source.contains("Firebase is not available. Add Firebase project configuration to enable sync.")
         )
+    }
+
+    @Test
+    fun `a debug build's warning points at the local properties opt-in`() {
+        assertEquals("settings.firebase_warning_debug", firebaseWarningKey(debugBuild = true))
+        assertEquals("settings.firebase_warning", firebaseWarningKey(debugBuild = false))
+        assertTrue(settingsSource().contains("AppStrings.get(firebaseWarningKey(BuildConfig.DEBUG), lang)"))
+        assertTrue(AppStrings.get("settings.firebase_warning_debug", AppLanguage.ET).contains("arendusversioonis"))
+        assertTrue(AppStrings.get("settings.firebase_warning_debug", AppLanguage.EN).contains("debug build"))
     }
 
     private fun allStringsSource(): String {

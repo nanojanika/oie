@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import ee.nano.BuildConfig
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.UserProfile
@@ -50,7 +51,7 @@ internal fun SettingsAccountSection(
             )
         ) {
             Text(
-                text    = AppStrings.get("settings.firebase_warning", lang),
+                text    = AppStrings.get(firebaseWarningKey(BuildConfig.DEBUG), lang),
                 style   = MaterialTheme.typography.bodySmall,
                 color   = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.padding(Spacing.md)
@@ -58,6 +59,9 @@ internal fun SettingsAccountSection(
         }
     }
 }
+
+internal fun firebaseWarningKey(debugBuild: Boolean): String =
+    if (debugBuild) "settings.firebase_warning_debug" else "settings.firebase_warning"
 
 @Composable
 private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {

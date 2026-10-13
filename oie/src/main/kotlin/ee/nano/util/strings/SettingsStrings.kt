@@ -31,6 +31,10 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Firebase pole saadaval. Lisa Firebase projekti seadistus, et sünkroonimine lubada.",
         AppLanguage.EN to "Firebase is not available. Add Firebase project configuration to enable sync."
     ),
+    "settings.firebase_warning_debug" to mapOf(
+        AppLanguage.ET to "Sünkroonimine on selles arendusversioonis välja lülitatud. Selle saab local.properties failis sisse lülitada.",
+        AppLanguage.EN to "Sync is off in this debug build. Turn it on with an opt-in in local.properties."
+    ),
     "settings.share_with_parent" to mapOf(AppLanguage.ET to "Jaga vanemaga",         AppLanguage.EN to "Share with parent"),
     "settings.generate_code"     to mapOf(AppLanguage.ET to "Genereeri jagamiskood", AppLanguage.EN to "Generate sharing code"),
     "settings.share_code_btn"    to mapOf(AppLanguage.ET to "Jaga koodi vanemaga",   AppLanguage.EN to "Share code with parent"),
