@@ -15,5 +15,5 @@
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
 
--keep @androidx.room.Entity class ee.nano.domain.model.** { *; }
--keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep @androidx.room3.Entity class ee.nano.domain.model.** { *; }
+-keep class * extends androidx.room3.RoomDatabase { <init>(); }

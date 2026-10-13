@@ -1,23 +1,15 @@
 package ee.nano.data.local
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
-import androidx.room.migration.Migration
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import ee.nano.BuildConfig
 import ee.nano.domain.model.*
-import ee.nano.util.AppLog
-
-internal object SqlQueryLog : RoomDatabase.QueryCallback {
-    const val TAG = "RoomSql"
-
-    override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
-        AppLog.d(TAG) { "$sqlQuery (${bindArgs.size} bound)" }
-    }
-}
 
 @Database(
     entities  = [
@@ -36,7 +28,7 @@ internal object SqlQueryLog : RoomDatabase.QueryCallback {
     version   = 17,
     exportSchema = true
 )
-@TypeConverters(DiaryConverters::class)
+@ColumnTypeConverters(DiaryConverters::class)
 abstract class DiaryDatabase : RoomDatabase() {
 
     abstract fun diaryDao(): DiaryDao
@@ -59,25 +51,35 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        private fun buildDatabase(context: Context): DiaryDatabase =
+        const val DATABASE_NAME = "pollen_diary.db"
+
+        private fun productionDriver(): SQLiteDriver =
+            if (BuildConfig.DEBUG) SqlLoggingDriver(AndroidSQLiteDriver()) else AndroidSQLiteDriver()
+
+        @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+        internal fun buildDatabase(
+            context: Context,
+            name: String = DATABASE_NAME,
+            driver: SQLiteDriver = productionDriver(),
+        ): DiaryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 DiaryDatabase::class.java,
-                "pollen_diary.db"
+                name
             )
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
             .addCallback(PrepopulateCallback())
-            .apply { if (BuildConfig.DEBUG) setQueryCallback(SqlQueryLog, Runnable::run) }
+            .setDriver(driver)
             .build()
 
-        val MIGRATION_16_17 = object : Migration(16, 17) {
+        val MIGRATION_16_17 = object : SupportMigration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_quick_marks_date_target_uid` ON `quick_marks` (`date`, `target_uid`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_medication_entries_target_uid` ON `medication_entries` (`target_uid`)")
             }
         }
 
-        val MIGRATION_15_16 = object : Migration(15, 16) {
+        val MIGRATION_15_16 = object : SupportMigration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 OUTBOX_TABLES.forEach { (table, recordedAt) ->
                     db.execSQL("ALTER TABLE `$table` ADD COLUMN `sync_state` TEXT NOT NULL DEFAULT 'SYNCED'")
@@ -96,7 +98,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             "medication_taken_log" to "taken_at"
         )
 
-        val MIGRATION_14_15 = object : Migration(14, 15) {
+        val MIGRATION_14_15 = object : SupportMigration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `pending_remote_cleanups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -177,7 +179,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             )
         }
 
-        val MIGRATION_13_14 = object : Migration(13, 14) {
+        val MIGRATION_13_14 = object : SupportMigration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `diary_symptoms_new` (`diary_entry_id` INTEGER NOT NULL, " +
@@ -197,7 +199,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_12_13 = object : Migration(12, 13) {
+        val MIGRATION_12_13 = object : SupportMigration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("DROP INDEX IF EXISTS index_symptom_marks_date_uid")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_symptom_marks_date_target_uid ON symptom_marks (date, target_uid)")
@@ -241,7 +243,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             )
         }
 
-        val MIGRATION_11_12 = object : Migration(11, 12) {
+        val MIGRATION_11_12 = object : SupportMigration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE diary_entries ADD COLUMN station_id INTEGER NOT NULL DEFAULT 23")
                 db.execSQL("ALTER TABLE quick_marks   ADD COLUMN station_id INTEGER NOT NULL DEFAULT 23")
@@ -249,19 +251,19 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_10_11 = object : Migration(10, 11) {
+        val MIGRATION_10_11 = object : SupportMigration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE medication_entries ADD COLUMN remote_id INTEGER")
             }
         }
 
-        val MIGRATION_9_10 = object : Migration(9, 10) {
+        val MIGRATION_9_10 = object : SupportMigration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE medication_records ADD COLUMN target_uid TEXT")
             }
         }
 
-        val MIGRATION_8_9 = object : Migration(8, 9) {
+        val MIGRATION_8_9 = object : SupportMigration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE diary_entries ADD COLUMN target_uid TEXT")
 
@@ -273,7 +275,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_7_8 = object : Migration(7, 8) {
+        val MIGRATION_7_8 = object : SupportMigration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 PREDEFINED_MEDICATION_RENAMES.forEach { (oldName, newName) ->
                     val survivorId = db.query(
@@ -297,7 +299,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_6_7 = object : Migration(6, 7) {
+        val MIGRATION_6_7 = object : SupportMigration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("UPDATE symptom_records SET icon = '🗣' WHERE name_et = 'Köha' AND is_custom = 0")
                 db.execSQL("UPDATE symptom_records SET icon = '😮' WHERE name_et = 'Kurgu sügelus' AND is_custom = 0")
@@ -317,14 +319,14 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_5_6 = object : Migration(5, 6) {
+        val MIGRATION_5_6 = object : SupportMigration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_type TEXT NOT NULL DEFAULT 'DAYS'")
                 db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_weekdays TEXT NOT NULL DEFAULT ''")
             }
         }
 
-        val MIGRATION_4_5 = object : Migration(4, 5) {
+        val MIGRATION_4_5 = object : SupportMigration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_enabled INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_interval_days INTEGER NOT NULL DEFAULT 1")
@@ -346,7 +348,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_3_4 = object : Migration(3, 4) {
+        val MIGRATION_3_4 = object : SupportMigration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS medication_records (
@@ -389,7 +391,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_2_3 = object : Migration(2, 3) {
+        val MIGRATION_2_3 = object : SupportMigration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS symptom_marks (
@@ -406,7 +408,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_1_2 = object : Migration(1, 2) {
+        val MIGRATION_1_2 = object : SupportMigration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS quick_marks (
@@ -467,7 +469,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             Triple("Kromoglitsiinhape",            "EYE_DROPS",     "👁")
         )
 
-        internal class PrepopulateCallback : Callback() {
+        internal class PrepopulateCallback : SupportCallback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 createSelfSymptomMarkGuards(db)

@@ -1,6 +1,13 @@
 package ee.nano.data.local
 
-import androidx.room.*
+import androidx.room3.Dao
+import androidx.room3.Delete
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Update
+import androidx.room3.Upsert
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom

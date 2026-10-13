@@ -1,10 +1,16 @@
 package ee.nano.data.local
 
 import android.database.sqlite.SQLiteConstraintException
-import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room3.support.getSupportWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import ee.nano.domain.model.DayRecordConstraints
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SyncState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_11_12
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_12_13
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_13_14
@@ -22,10 +28,7 @@ import org.junit.runner.RunWith
 class DiaryDatabaseMigrationTest {
 
     @get:Rule
-    val helper = MigrationTestHelper(
-        InstrumentationRegistry.getInstrumentation(),
-        DiaryDatabase::class.java
-    )
+    val helper = SupportMigrationTestHelper(TEST_DB)
 
     @Test
     fun migration11To12_preservesEveryRowAndStampsTallinn() {
@@ -381,6 +384,97 @@ class DiaryDatabaseMigrationTest {
         db.execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
     }
 
+    @Test
+    fun schema17File_opensThroughTheProductionRoom3BuilderUnchanged() {
+        helper.createDatabase(TEST_DB, 17).apply {
+            execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0)")
+            execSQL(
+                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id, sync_state, updated_at) " +
+                    "VALUES (1, '2026-05-01', 'FULL_DAY', NULL, 4, 'kevad', 1000, NULL, 6, 'PENDING', 1500)"
+            )
+            execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (1, 1, NULL)")
+            execSQL(
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) " +
+                    "VALUES (1, '2026-05-02', 'FULL_DAY', NULL, '🤧', 2000, 'child-uid', 23, 'SYNCED', 2000)"
+            )
+            close()
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = DiaryDatabase.buildDatabase(context, TEST_DB)
+        try {
+            runBlocking {
+                val dao = db.diaryDao()
+                assertEquals(
+                    DiaryEntry(id = 1, date = "2026-05-01", overallSeverity = 4, notes = "kevad", createdAt = 1000, stationId = 6, syncState = SyncState.PENDING, updatedAt = 1500),
+                    dao.getEntryById(1)
+                )
+                assertEquals(listOf(DiarySymptom(1, 1, null)), dao.getDiarySymptomsForEntry(1))
+                assertEquals(listOf("2026-05-02"), dao.getQuickMarksForDate("2026-05-02", "child-uid").map { it.date })
+                assertEquals("the outbox still sees the pending entry", 1, dao.observePendingOutboxCount().first())
+            }
+            val sqlite = db.getSupportWrapper()
+            assertEquals(17, sqlite.version)
+            assertEquals(
+                listOf(IDENTITY_17),
+                sqlite.query("SELECT identity_hash FROM room_master_table").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            )
+            try {
+                sqlite.execSQL(
+                    "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+                        "VALUES (2, '2026-05-01', 'FULL_DAY', NULL, 3, 'second', 3000, NULL, 23)"
+                )
+                fail("a second self entry on 2026-05-01 must abort")
+            } catch (expected: SQLiteConstraintException) {
+                assertTrue(expected.message.orEmpty(), expected.message.orEmpty().contains(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun room2WrittenFile_opensOnTheDeviceUnderRoom3WithEveryRow() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(TEST_DB)
+        val file = context.getDatabasePath(TEST_DB)
+        file.parentFile?.mkdirs()
+        InstrumentationRegistry.getInstrumentation().context.assets.open("pollen_diary.db").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
+        val db = DiaryDatabase.buildDatabase(context, TEST_DB)
+        try {
+            runBlocking {
+                val dao = db.diaryDao()
+                assertEquals("kevad '26", dao.getEntryById(1)?.notes)
+                assertEquals(listOf(DiarySymptom(2, 2, 5)), dao.getDiarySymptomsForEntry(2))
+                assertEquals(4, dao.observePendingOutboxCount().first())
+                assertEquals(16, dao.getAllSymptomsOnce().size)
+            }
+            val sqlite = db.getSupportWrapper()
+            assertEquals(17, sqlite.version)
+            assertEquals(4, sqlite.query("SELECT name FROM sqlite_master WHERE type = 'trigger'").use { it.count })
+            assertEquals("ok", sqlite.query("PRAGMA integrity_check").use { it.moveToFirst(); it.getString(0) })
+        } finally {
+            db.close()
+            context.deleteDatabase(TEST_DB)
+        }
+    }
+
+    @Test
+    fun droppedTablesCheck_failsOnATableTheSchemaDoesNotKnow() {
+        helper.createDatabase(TEST_DB, 17).apply {
+            execSQL("CREATE TABLE leftover (id INTEGER PRIMARY KEY)")
+            close()
+        }
+        try {
+            helper.runMigrationsAndValidate(TEST_DB, 17, true)
+        } catch (expected: AssertionError) {
+            assertTrue(expected.message.orEmpty(), expected.message.orEmpty().contains("leftover"))
+            return
+        }
+        fail("a table the schema does not know must fail the check")
+    }
+
     private fun entry(id: Long, targetUid: String?, notes: String, severity: Int, createdAt: Long) =
         "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
             "VALUES ($id, '2026-05-03', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
@@ -417,6 +511,7 @@ class DiaryDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test-pollen_diary.db"
+        const val IDENTITY_17 = "dfad2d6c481885a37620962afd7acfc1"
         const val TALLINN = 23
     }
 }

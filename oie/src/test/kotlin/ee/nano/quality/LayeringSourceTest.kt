@@ -104,7 +104,7 @@ class LayeringSourceTest {
         val daos = daosOf(
             listOf(
                 "package ee.nano.data.local\n\n@Dao\ninterface FooDao {\n}",
-                "package ee.nano.data.local\n\n@androidx.room.Dao\n@Suppress(\"x\")\nabstract class BarDao {\n}",
+                "package ee.nano.data.local\n\n@androidx.room3.Dao\n@Suppress(\"x\")\nabstract class BarDao {\n}",
                 "package ee.nano.data.local\n\nabstract class Db {\n    abstract fun fooDao(): FooDao\n    fun barDao(): ee.nano.data.local.BarDao = TODO()\n    fun other(): Foo = TODO()\n}",
                 "package ee.nano.data.local\n\ninterface NotADao {\n}",
                 "package ee.nano.data.local\n\n@Dao\nopen class BazDao {\n}\n\nfun Db.legacyDao(): BazDao = TODO()\nfun daoFor(id: String): FooDao = TODO()",
@@ -264,7 +264,7 @@ class LayeringSourceTest {
         assertRefs(DOMAIN, "import ee.nano.analysis.AnalysisOrchestrator", "L3" to "ee.nano.analysis.AnalysisOrchestrator")
         assertRefs(DOMAIN, "import androidx.lifecycle.ViewModel", "L3" to "androidx.lifecycle.ViewModel")
         assertRefs(DOMAIN, "import retrofit2.http.GET", "L3" to "retrofit2.http.GET")
-        assertRefs(DOMAIN, "import androidx.room.Entity\nimport ee.nano.util.AppLanguage\nimport ee.nano.domain.model.Symptom")
+        assertRefs(DOMAIN, "import androidx.room3.Entity\nimport ee.nano.util.AppLanguage\nimport ee.nano.domain.model.Symptom")
         assertRefs(DOMAIN, "import kotlinx.coroutines.flow.Flow\nimport java.time.LocalDate\nimport kotlin.math.abs\nimport ee.nano.domain.model.*")
     }
 
@@ -494,7 +494,7 @@ private fun repositoryWriteCalls(code: String, writes: RepositoryWrites): List<P
 }
 
 private val DAO_DECLARATION = Regex(
-    """@(?:androidx\.room\.)?Dao\b\s+(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|abstract|open|sealed)\s+)*(?:interface|class)\s+(\w+)""",
+    """@(?:androidx\.room3\.)?Dao\b\s+(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|abstract|open|sealed)\s+)*(?:interface|class)\s+(\w+)""",
 )
 
 internal fun daosOf(preparedSources: List<String>): DaoSet {
@@ -653,7 +653,7 @@ private fun isForbiddenInUi(ref: String): Boolean =
         ref == "android.app.Application" || ref == "android.app.*" ||
         (!ref.endsWith("()") && classSegment(ref).endsWith("Impl"))
 
-private val DOMAIN_MAY_REFERENCE = listOf("ee.nano.domain.", "ee.nano.util.", "androidx.room.", "kotlin.", "kotlinx.", "java.")
+private val DOMAIN_MAY_REFERENCE = listOf("ee.nano.domain.", "ee.nano.util.", "androidx.room3.", "kotlin.", "kotlinx.", "java.")
 
 private fun isForbiddenInDomain(ref: String): Boolean = DOMAIN_MAY_REFERENCE.none { ref.startsWith(it) }
 

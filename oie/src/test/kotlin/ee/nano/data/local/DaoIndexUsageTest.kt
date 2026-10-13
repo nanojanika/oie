@@ -1,11 +1,14 @@
 package ee.nano.data.local
 
 import android.app.Application
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.repoFile
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,11 +24,20 @@ class DaoIndexUsageTest {
 
     private lateinit var db: DiaryDatabase
 
+    private lateinit var sqlite: SupportSQLiteDatabase
+
     @Before
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Application>(), DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
+            .addCallback(object : SupportCallback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    sqlite = db
+                }
+            })
             .allowMainThreadQueries()
             .build()
+        runBlocking { db.diaryDao().getEntryCount(null) }
     }
 
     @After
@@ -107,7 +119,7 @@ class DaoIndexUsageTest {
         val params = PARAM.findAll(sql.replace(QUOTED, "''")).count()
         val planned = sql.replace(QUOTED) { it.value.replace(":", "\u0000") }.replace(PARAM, "?").replace("\u0000", ":")
         listOf<Any?>("x", null).forEach { value ->
-            val plan = db.openHelper.readableDatabase
+            val plan = sqlite
                 .query(SimpleSQLiteQuery("EXPLAIN QUERY PLAN $planned", Array(params) { value }))
                 .use { c -> buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) } }
             val names = namesOf(table, sql)

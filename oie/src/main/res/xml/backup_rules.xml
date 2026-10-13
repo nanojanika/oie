@@ -7,6 +7,7 @@
     <include domain="file" path="." requireFlags="clientSideEncryption" />
     <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
     <exclude domain="database" path="pollen_diary.db-shm" />
+    <exclude domain="database" path="pollen_diary.db.lck" />
     <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29" />
     <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-journal" />
     <exclude domain="database" path="firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29-wal" />

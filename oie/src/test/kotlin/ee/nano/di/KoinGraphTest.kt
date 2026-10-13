@@ -4,7 +4,8 @@ import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import ee.nano.data.local.DiaryDatabase
@@ -132,6 +133,7 @@ class KoinGraphTest {
         Dispatchers.setMain(StandardTestDispatcher())
         stopKoin()
         inMemoryDb = Room.inMemoryDatabaseBuilder(app, DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
             .allowMainThreadQueries()
             .build()
         val db = inMemoryDb
@@ -302,7 +304,7 @@ class KoinGraphTest {
         resolvedViewModels.forEach { it.viewModelScope.cancel() }
         resolvedViewModels.clear()
         stopKoin()
-        if (::inMemoryDb.isInitialized && inMemoryDb.isOpen) inMemoryDb.close()
+        if (::inMemoryDb.isInitialized) inMemoryDb.close()
         DiaryDatabase.resetInstanceForTests()
         Dispatchers.resetMain()
     }

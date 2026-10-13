@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.room.migration.Migration
+import androidx.room3.support.getSupportWrapper
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.testsupport.RobolectricSdk
 import org.junit.After
@@ -42,7 +42,7 @@ class DiaryDatabaseLegacyMigrationTest {
     fun `the migration list here is the contiguous production chain from 1 to 17`() {
         assertEquals((1..16).toList(), CHAIN.map { it.startVersion })
         assertEquals((2..17).toList(), CHAIN.map { it.endVersion })
-        assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).openHelper.readableDatabase.version)
+        assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).getSupportWrapper().version)
     }
 
     @Test
@@ -499,7 +499,7 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     private fun openProduction(): SupportSQLiteDatabase =
-        DiaryDatabase.getInstance(app).openHelper.writableDatabase.also { db ->
+        DiaryDatabase.getInstance(app).getSupportWrapper().also { db ->
             assertTrue("dangling foreign keys after the upgrade", db.rows("PRAGMA foreign_key_check").isEmpty())
         }
 
@@ -552,7 +552,7 @@ class DiaryDatabaseLegacyMigrationTest {
     private companion object {
         const val DB_NAME = "pollen_diary.db"
 
-        val CHAIN: List<Migration> = listOf(
+        val CHAIN: List<SupportMigration> = listOf(
             DiaryDatabase.MIGRATION_1_2, DiaryDatabase.MIGRATION_2_3, DiaryDatabase.MIGRATION_3_4,
             DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,

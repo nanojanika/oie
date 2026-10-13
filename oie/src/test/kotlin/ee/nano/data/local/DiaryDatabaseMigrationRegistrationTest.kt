@@ -24,7 +24,7 @@ class DiaryDatabaseMigrationRegistrationTest {
 
     @Test
     fun `every declared migration is registered on the database builder`() {
-        val declared = Regex("""val (MIGRATION_\d+_\d+)\s*=\s*object\s*:\s*Migration""")
+        val declared = Regex("""val (MIGRATION_\d+_\d+)\s*=\s*object\s*:\s*(?:Support)?Migration""")
             .findAll(source)
             .map { it.groupValues[1] }
             .toList()
@@ -44,7 +44,7 @@ class DiaryDatabaseMigrationRegistrationTest {
     @Test
     fun `the declared schema version matches the newest registered migration`() {
         val version = declaredVersion
-        val highestMigrationTarget = Regex("""val MIGRATION_\d+_(\d+)\s*=\s*object\s*:\s*Migration""")
+        val highestMigrationTarget = Regex("""val MIGRATION_\d+_(\d+)\s*=\s*object\s*:\s*(?:Support)?Migration""")
             .findAll(source)
             .map { it.groupValues[1].toInt() }
             .max()
@@ -75,7 +75,7 @@ class DiaryDatabaseMigrationRegistrationTest {
 
     @Test
     fun `the declared migrations form a contiguous chain from version 1 to the schema version`() {
-        val steps = Regex("""val MIGRATION_(\d+)_(\d+)\s*=\s*object\s*:\s*Migration\(\s*(\d+)\s*,\s*(\d+)\s*\)""")
+        val steps = Regex("""val MIGRATION_(\d+)_(\d+)\s*=\s*object\s*:\s*(?:Support)?Migration\(\s*(\d+)\s*,\s*(\d+)\s*\)""")
             .findAll(source)
             .map { match ->
                 val (nameFrom, nameTo, from, to) = match.destructured
