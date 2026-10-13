@@ -1,4 +1,8 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 
 plugins {
@@ -202,6 +206,94 @@ tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
     }
 }
 
+abstract class AppClasspathGuard : DefaultTask() {
+    @get:Input
+    abstract val bannedGroups: ListProperty<String>
+
+    @get:Input
+    abstract val bannedModules: ListProperty<String>
+
+    @get:Internal
+    abstract val root: Property<ResolvedComponentResult>
+
+    @TaskAction
+    fun check() {
+        val groups = bannedGroups.get()
+        val modules = bannedModules.get()
+        fun banned(group: String, module: String) = groups.any { group == it || group.startsWith("$it.") } ||
+            modules.any { pattern ->
+                val coordinates = "$group:$module"
+                if (pattern.endsWith("*")) coordinates.startsWith(pattern.dropLast(1)) else coordinates == pattern
+            }
+        fun isPlatform(component: ResolvedComponentResult) =
+            component.variants.isNotEmpty() && component.variants.all { variant ->
+                variant.attributes.keySet().any { key ->
+                    key.name == "org.gradle.category" &&
+                        variant.attributes.getAttribute(key).toString() in setOf("platform", "enforced-platform")
+                }
+            }
+        val start = root.get()
+        val pathTo = mutableMapOf<ComponentIdentifier, String>(start.id to start.id.displayName)
+        val queue = ArrayDeque(listOf(start))
+        val hits = linkedSetOf<String>()
+        val unresolved = linkedSetOf<String>()
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            for (dependency in component.dependencies) {
+                if (dependency is UnresolvedDependencyResult) {
+                    unresolved += pathTo.getValue(component.id) + " > " + dependency.requested.displayName
+                    continue
+                }
+                if (dependency !is ResolvedDependencyResult || dependency.isConstraint) continue
+                val selected = dependency.selected
+                val path = pathTo.getValue(component.id) + " > " + selected.id.displayName
+                val coordinates = selected.moduleVersion
+                if (coordinates != null && !isPlatform(selected) && banned(coordinates.group, coordinates.name)) hits += path
+                if (selected.id in pathTo) continue
+                pathTo[selected.id] = path
+                queue += selected
+            }
+        }
+        if (unresolved.isNotEmpty()) {
+            throw GradleException("$name: dependencies that did not resolve, so the check would be partial:\n" + unresolved.joinToString("\n"))
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "$name: test libraries or Jackson on an app runtime classpath would ship in the APK. " +
+                    "Exclude them from the dependency that brings them (every path is listed):\n" + hits.joinToString("\n")
+            )
+        }
+    }
+}
+val testLibraryGroups = listOf(
+    "junit", "org.junit", "org.opentest4j", "org.apiguardian", "org.hamcrest", "org.assertj", "org.mockito",
+    "net.bytebuddy", "org.objenesis", "org.ow2.asm", "com.google.truth", "io.mockk", "io.kotest", "app.cash.turbine",
+    "org.robolectric", "androidx.test", "com.fasterxml.jackson", "tools.jackson",
+)
+val testLibraryModules = listOf(
+    "org.jetbrains.kotlin:kotlin-test*", "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+    "androidx.work:work-testing", "androidx.room:room-testing", "androidx.compose.ui:ui-test",
+    "androidx.compose.ui:ui-test-junit4*", "com.google.guava:guava-testlib",
+)
+val guardedPreBuildTasks = mutableListOf<String>()
+androidComponents.onVariants { variant ->
+    val capitalized = variant.name.replaceFirstChar { it.uppercase() }
+    val guard = tasks.register<AppClasspathGuard>("check${capitalized}RuntimeClasspathHasNoTestLibraries") {
+        group = "verification"
+        description = "Fails when the ${variant.name} APK's runtime classpath carries a test library or Jackson."
+        bannedGroups.set(testLibraryGroups)
+        bannedModules.set(testLibraryModules)
+        root.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+    }
+    guardedPreBuildTasks += "pre${capitalized}Build"
+    tasks.matching { it.name == "pre${capitalized}Build" }.configureEach { dependsOn(guard) }
+    tasks.named("check") { dependsOn(guard) }
+}
+gradle.projectsEvaluated {
+    val missing = guardedPreBuildTasks.filterNot { it in tasks.names }
+    check(missing.isEmpty()) { "classpath guard: no task $missing to hook into; wire the guard to the variant's first task" }
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
@@ -234,7 +326,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.firestore) {
+        exclude(group = "com.google.truth", module = "truth")
+        exclude(group = "junit", module = "junit")
+        exclude(group = "org.mockito", module = "mockito-core")
+        exclude(group = "com.fasterxml.jackson.core", module = "jackson-databind")
+    }
     implementation(libs.firebase.auth)
 
     implementation(libs.koin.android)
