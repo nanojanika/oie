@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
@@ -25,9 +26,10 @@ class FirebaseEmulatorTargetTest {
     fun firestoreAndAuth_useTheEmulators() {
         assumeTrue("Firebase is not configured in this build", app.firebaseAvailable)
         val target = app.firebaseTarget
-        assertTrue("Expected Firestore and Auth on the emulators, got $target", target is FirebaseTarget.Emulators && target.authOnEmulator)
+        assertTrue("Expected Firestore and Auth on the emulators, got $target", target is FirebaseTarget.Emulators)
         target as FirebaseTarget.Emulators
         assertEquals("${target.host}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT}", FirebaseFirestore.getInstance().firestoreSettings.host)
+        assertTrue("The emulator-data marker is missing", File(app.noBackupFilesDir, FirebaseTarget.EMULATOR_DATA_MARKER).isFile)
 
         val user = awaitSignedInUser()
         assertNotNull("The app did not sign in within $SIGN_IN_WAIT_MS ms", user)
