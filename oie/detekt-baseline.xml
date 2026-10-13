@@ -647,7 +647,6 @@
     <ID>WildcardImport:CalendarGrid.kt$import ee.nano.ui.theme.*</ID>
     <ID>WildcardImport:DailySummaryBottomSheet.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:DailySummaryBottomSheet.kt$import androidx.compose.material3.*</ID>
-    <ID>WildcardImport:DiaryDao.kt$import androidx.room.*</ID>
     <ID>WildcardImport:DiaryDao.kt$import ee.nano.domain.model.*</ID>
     <ID>WildcardImport:DiaryDatabase.kt$import ee.nano.domain.model.*</ID>
     <ID>WildcardImport:DiarySyncManager.kt$import ee.nano.domain.model.*</ID>
@@ -664,7 +663,6 @@
     <ID>WildcardImport:MedicationComparisonOverview.kt$import androidx.compose.material3.*</ID>
     <ID>WildcardImport:MedicationComparisonOverview.kt$import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:MedicationComparisonOverview.kt$import ee.nano.domain.model.*</ID>
-    <ID>WildcardImport:MedicationDao.kt$import androidx.room.*</ID>
     <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.material3.*</ID>
     <ID>WildcardImport:MedicationDayBottomSheet.kt$import androidx.compose.runtime.*</ID>
@@ -685,7 +683,6 @@
     <ID>WildcardImport:RepositoryModule.kt$import ee.nano.domain.repository.*</ID>
     <ID>WildcardImport:RepositoryModule.kt$import ee.nano.domain.sync.*</ID>
     <ID>WildcardImport:SymptomCalendarGrid.kt$import androidx.compose.foundation.layout.*</ID>
-    <ID>WildcardImport:SymptomDao.kt$import androidx.room.*</ID>
     <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.material3.*</ID>
     <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.runtime.*</ID>

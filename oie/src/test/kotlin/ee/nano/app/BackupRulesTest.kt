@@ -124,6 +124,7 @@ class BackupRulesTest {
         val authKey = rules.single { it.kind == "exclude" && it.path.startsWith(AUTH_STORE) }.path.removePrefix(AUTH_STORE).removeSuffix(".xml")
         val expectedExcludes = setOf(
             Rule("exclude", "database", "pollen_diary.db-shm"),
+            Rule("exclude", "database", "pollen_diary.db.lck"),
             Rule("exclude", "database", cache),
             Rule("exclude", "database", "$cache-journal"),
             Rule("exclude", "database", "$cache-wal"),

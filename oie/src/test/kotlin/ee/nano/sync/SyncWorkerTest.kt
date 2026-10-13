@@ -2,7 +2,8 @@ package ee.nano.sync
 
 import android.app.Application
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
@@ -155,6 +156,7 @@ class SyncWorkerTest {
     @Test
     fun `a run over the real Room outbox retries a failed upload, then marks the backlog synced`() = runTest {
         val db = Room.inMemoryDatabaseBuilder(context, DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
             .allowMainThreadQueries()
             .setQueryCoroutineContext(StandardTestDispatcher(testScheduler))
             .build()

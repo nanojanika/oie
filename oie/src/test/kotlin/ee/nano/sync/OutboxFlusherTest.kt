@@ -1,7 +1,8 @@
 package ee.nano.sync
 
 import android.app.Application
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.repository.DayMarkRepositoryImpl
@@ -81,6 +82,7 @@ class OutboxFlusherTest {
 
     private fun outboxTest(body: suspend TestScope.() -> Unit) = runTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
             .allowMainThreadQueries()
             .setQueryCoroutineContext(StandardTestDispatcher(testScheduler))
             .build()

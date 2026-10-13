@@ -78,6 +78,7 @@ android {
     }
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/src/test/resources/room2-diary-v17")
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -272,7 +273,7 @@ val testLibraryGroups = listOf(
 )
 val testLibraryModules = listOf(
     "org.jetbrains.kotlin:kotlin-test*", "org.jetbrains.kotlinx:kotlinx-coroutines-test",
-    "androidx.work:work-testing", "androidx.room:room-testing", "androidx.compose.ui:ui-test",
+    "androidx.work:work-testing", "androidx.room:room-testing", "androidx.room3:room3-testing*", "androidx.compose.ui:ui-test",
     "androidx.compose.ui:ui-test-junit4*", "com.google.guava:guava-testlib",
 )
 val guardedPreBuildTasks = mutableListOf<String>()
@@ -310,8 +311,10 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.window.core)
 
-    implementation(libs.androidx.room.runtime)
-    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.room3.runtime)
+    implementation(libs.androidx.room3.sqlite.wrapper)
+    implementation(libs.androidx.sqlite.framework)
+    ksp(libs.androidx.room3.compiler)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
@@ -338,6 +341,11 @@ dependencies {
     implementation(libs.koin.androidx.compose)
 
     implementation(libs.androidx.work.runtime)
+    constraints {
+        implementation(libs.androidx.room2.runtime) {
+            because("WorkManager keeps the Room 2.8.5 it has run on")
+        }
+    }
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.kotlinx.coroutines.bom))
@@ -351,7 +359,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
-    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.room3.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

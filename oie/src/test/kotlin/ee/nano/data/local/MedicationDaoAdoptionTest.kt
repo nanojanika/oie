@@ -1,7 +1,8 @@
 package ee.nano.data.local
 
 import android.app.Application
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
@@ -29,6 +30,7 @@ class MedicationDaoAdoptionTest {
     @Before
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
             .allowMainThreadQueries()
             .build()
         dao = db.diaryDao()

@@ -120,6 +120,37 @@ class DatabaseUpdateNoticeTest {
     }
 
     @Test
+    fun `a lock file Room3 cannot create is only logged, since an app update would not help`() {
+        val db = app.getDatabasePath("pollen_diary.db")
+        val lock = java.io.File(db.path + ".lck")
+        lock.deleteRecursively()
+        assertTrue(java.io.File(lock, "blocker").let { it.parentFile!!.mkdirs() && it.createNewFile() })
+        try {
+            assertNull(DatabaseUpdateNotice.openOrNotify(app))
+
+            assertNull(notice())
+        } finally {
+            DiaryDatabase.resetInstanceForTests()
+            lock.deleteRecursively()
+            app.deleteDatabase("pollen_diary.db")
+        }
+    }
+
+    @Test
+    fun `an open on an interrupted thread still opens and keeps the interrupt flag`() {
+        try {
+            Thread.currentThread().interrupt()
+
+            assertNotNull(DatabaseUpdateNotice.openOrNotify(app))
+            assertTrue(Thread.interrupted())
+        } finally {
+            Thread.interrupted()
+            DiaryDatabase.resetInstanceForTests()
+            app.deleteDatabase("pollen_diary.db")
+        }
+    }
+
+    @Test
     fun `the notice follows an english app language`() {
         UserProfileStore(app).setLanguage(AppLanguage.EN)
 

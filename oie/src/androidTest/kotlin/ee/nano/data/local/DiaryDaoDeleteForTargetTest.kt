@@ -1,6 +1,7 @@
 package ee.nano.data.local
 
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.domain.model.DiaryEntry
@@ -25,6 +26,7 @@ class DiaryDaoDeleteForTargetTest {
     @Before
     fun setup() {
         db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, DiaryDatabase::class.java)
+            .setDriver(AndroidSQLiteDriver())
             .allowMainThreadQueries()
             .build()
         dao = db.diaryDao()

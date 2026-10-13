@@ -10,7 +10,9 @@ lifecycle = "2.11.0"
 composeBom = "2026.09.00"
 material3Adaptive = "1.3.0"
 windowCore = "1.5.1"
-room = "2.8.5"
+room3 = "3.0.3"
+sqlite = "2.7.1"
+room2ForWorkManager = "2.8.5"
 retrofit = "3.0.0"
 okhttp = "5.5.0"
 kotlinxSerializationJson = "1.11.0"
@@ -45,9 +47,12 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "material3Adaptive" }
 androidx-window-core = { module = "androidx.window:window-core", version.ref = "windowCore" }
-androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
-androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
+androidx-room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room3" }
+androidx-room3-sqlite-wrapper = { module = "androidx.room3:room3-sqlite-wrapper", version.ref = "room3" }
+androidx-room3-testing = { module = "androidx.room3:room3-testing", version.ref = "room3" }
+androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
+androidx-room2-runtime = { module = "androidx.room:room-runtime", version.ref = "room2ForWorkManager" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }

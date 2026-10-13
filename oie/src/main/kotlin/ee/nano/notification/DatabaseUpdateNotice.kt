@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.room3.support.getSupportWrapper
 import ee.nano.R
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.util.AppLanguage
@@ -35,7 +36,10 @@ object DatabaseUpdateNotice {
         return db
     }
 
-    internal fun needsUpdate(error: Exception): Boolean = error is IllegalStateException
+    internal fun needsUpdate(error: Exception): Boolean =
+        error is IllegalStateException && !error.message.orEmpty().startsWith(ROOM_LOCK_FAILURE)
+
+    internal const val ROOM_LOCK_FAILURE = "Unable to open database"
 
     fun show(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -91,7 +95,14 @@ object DatabaseUpdateNotice {
         context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
 
     private fun openDiaryDatabase(context: Context): DiaryDatabase =
-        DiaryDatabase.getInstance(context).also { it.openHelper.writableDatabase }
+        DiaryDatabase.getInstance(context).also { db ->
+            val interrupted = Thread.interrupted()
+            try {
+                db.getSupportWrapper().version
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt()
+            }
+        }
 
     private const val ACTION_OPEN_APP = "ee.nano.action.OPEN_FROM_DATABASE_NOTICE"
     private const val TAG = "DatabaseUpdateNotice"
