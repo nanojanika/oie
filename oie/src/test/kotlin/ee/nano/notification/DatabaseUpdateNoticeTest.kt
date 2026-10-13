@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -134,6 +135,33 @@ class DatabaseUpdateNoticeTest {
             lock.deleteRecursively()
             app.deleteDatabase("pollen_diary.db")
         }
+    }
+
+    @Test
+    fun `an interrupt during the open waits for it and is set again afterwards`() {
+        val caller = Thread.currentThread()
+        try {
+            val result = DatabaseUpdateNotice.uninterruptibly {
+                caller.interrupt()
+                Thread.sleep(200)
+                42
+            }
+
+            assertEquals(42, result)
+            assertTrue(Thread.interrupted())
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun `a failing open is rethrown with its own type and message, so needsUpdate still sees it`() {
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            DatabaseUpdateNotice.uninterruptibly<Unit> { error("A migration from 16 to 17 was required but not found.") }
+        }
+
+        assertTrue(DatabaseUpdateNotice.needsUpdate(thrown))
+        assertFalse(Thread.currentThread().isInterrupted)
     }
 
     @Test
