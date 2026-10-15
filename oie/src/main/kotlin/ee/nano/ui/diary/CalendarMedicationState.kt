@@ -212,14 +212,14 @@ internal class CalendarMedicationState(
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String?, date: String) {
         if (date == currentDay.value) updateCurrentDayIfNeeded()
-        remoteWrites.uploadOwnTakenFact(markTaken.stampedFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
+        remoteWrites.uploadTakenFactOnce(markTaken.stampedFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
         if (date == currentDay.value) {
             _takenEntryIdsToday.update { it + remoteEntryId }
         }
     }
 
     fun markPersonEntryTaken(canonicalEntryId: Long, date: String, takenByUid: String?, targetUid: String) {
-        remoteWrites.uploadMedicationTakenLog(markTaken.personLog(canonicalEntryId, date, takenByUid), targetUid)
+        remoteWrites.uploadTakenFactOnce(markTaken.stampedFact(canonicalEntryId, date, takenByUid), targetUid)
     }
 
     fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String) {

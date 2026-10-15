@@ -28,6 +28,7 @@ class RemoteWriteRouter(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val listenerSettlement: ListenerSettlement,
     private val remoteDeletes: RemoteDeleteQueue,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val currentStationId: () -> Int,
@@ -132,6 +133,25 @@ class RemoteWriteRouter(
     fun uploadOwnTakenFact(log: MedicationTakenLog, targetUid: String?): Unit =
         uploadMedicationTakenLog(log.copy(takenByUid = syncAuth.currentUid.value), targetUid)
 
+    fun uploadTakenFactOnce(log: MedicationTakenLog, targetUid: String?) {
+        val fact = log.copy(takenByUid = syncAuth.currentUid.value)
+        val factId = medicationTakenFactId(fact.medicationEntryId, fact.date)
+        val older = olderTakenFactIds(fact, person(targetUid))
+        upload(KIND_TAKEN, factId, targetUid, keptBeside = older) { medicationWrites.uploadMedicationTakenLog(it, fact) }
+    }
+
+    private fun olderTakenFactIds(log: MedicationTakenLog, person: String?): List<Long> {
+        val isDependent = person != null && dependentsData.dependents.value.any { it.id == person }
+        if (takenLogsListenerKey(person, isDependent) !in listenerSettlement.settledListenerKeys.value) return emptyList()
+        val shown = when {
+            person == null -> ownRemoteData.remoteOwnMedicationTakenLogs.value
+            isDependent -> dependentsData.dependentMedicationTakenLogs.value[person].orEmpty()
+            else -> linkedChildrenData.childrenMedicationTakenLogs.value[person].orEmpty()
+        }
+        val factId = medicationTakenFactId(log.medicationEntryId, log.date)
+        return shown.filter { it.medicationEntryId == log.medicationEntryId && it.date == log.date && it.id != factId }.map { it.id }
+    }
+
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String?) {
         deleteRemote(KIND_TAKEN, logId, targetUid)
     }
@@ -206,14 +226,25 @@ class RemoteWriteRouter(
         return sendTo != null
     }
 
-    private fun upload(kind: String, remoteId: Long, targetUid: String?, needsSignIn: Boolean = false, send: (String) -> Unit): Boolean {
+    private fun upload(
+        kind: String,
+        remoteId: Long,
+        targetUid: String?,
+        needsSignIn: Boolean = false,
+        keptBeside: List<Long> = emptyList(),
+        send: (String) -> Unit
+    ): Boolean {
         val ownUid = syncAuth.currentUid.value
         val uid = when {
             !canWriteFor(targetUid) -> null
             needsSignIn && ownUid == null -> null
             else -> targetUid ?: ownUid
         }
-        remoteDeletes.forgetRemoteDelete(kind, remoteId, person(targetUid)) { uid?.let(send) }
+        if (keptBeside.isEmpty()) {
+            remoteDeletes.forgetRemoteDelete(kind, remoteId, person(targetUid)) { uid?.let(send) }
+        } else {
+            remoteDeletes.forgetRemoteDeleteUnlessKept(kind, remoteId, person(targetUid), keptBeside) { uid?.let(send) }
+        }
         return uid != null
     }
 
@@ -269,4 +300,10 @@ class RemoteWriteRouter(
         const val KIND_RECORD = PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD
         const val KIND_TAKEN = PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG
     }
+}
+
+internal fun takenLogsListenerKey(person: String?, isDependent: Boolean): String = when {
+    person == null -> "self:medicationTakenLogs"
+    isDependent -> "dependent:$person:medicationTakenLogs"
+    else -> "child:$person:medicationTakenLogs"
 }

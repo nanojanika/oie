@@ -4,7 +4,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
-import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.util.IClock
@@ -38,14 +37,6 @@ class MarkMedicationTakenUseCase(
 
     fun stampedFact(canonicalEntryId: Long, date: String, takenByUid: String?): MedicationTakenLog =
         takenFact(canonicalEntryId, date, takenByUid).copy(takenAt = clock.nowMillis())
-
-    fun personLog(canonicalEntryId: Long, date: String, takenByUid: String?): MedicationTakenLog = MedicationTakenLog(
-        id                = newRecordId(),
-        medicationEntryId = canonicalEntryId,
-        date              = date,
-        takenAt           = clock.nowMillis(),
-        takenByUid        = takenByUid
-    )
 
     companion object {
         fun takenFact(canonicalEntryId: Long, date: String, takenByUid: String?) = MedicationTakenLog(

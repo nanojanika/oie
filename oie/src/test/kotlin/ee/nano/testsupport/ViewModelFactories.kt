@@ -136,9 +136,9 @@ internal fun <R> remoteWriteRouter(
     currentStationId: () -> Int = { profileStore.getSelectedStation().id },
     remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = virtualTimeAppScope()).remoteDeletes,
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
-        R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
+        R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
     syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
-    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, remoteDeletes = remoteDeletes,
+    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, listenerSettlement = sync, remoteDeletes = remoteDeletes,
     symptomCatalog = symptomCatalog, currentStationId = currentStationId,
 )
 

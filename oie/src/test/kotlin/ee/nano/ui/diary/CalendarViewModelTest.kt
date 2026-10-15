@@ -1,5 +1,7 @@
 package ee.nano.ui.diary
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.TestClock
@@ -1338,7 +1340,7 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `marking a person's remote-only course taken uploads a minted log for that person at the clock's time`() {
+    fun `marking a person's remote-only course taken uploads the shared fact for that person at the clock's time`() {
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
         coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
@@ -1350,9 +1352,55 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         val log = sync.takenLogsUploaded.single()
+        assertEquals("the deterministic fact id, not a minted one", medicationTakenFactId(900L, TEST_DATE), log.id)
         assertEquals(Triple(900L, TEST_DATE, "me"), Triple(log.medicationEntryId, log.date, log.takenByUid))
         assertEquals(writeClock.nowMillis(), log.takenAt)
         assertEquals(listOf("dep-1"), sync.calls.map { it.args[0] })
+    }
+
+    @Test
+    fun `a remote-only mark survives the calendar's scope being cancelled`() {
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        sync.linkedChildren.value = listOf(LinkedChild("kid", "Mia", "🐱", 0))
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.markPersonEntryTaken(900L, "kid", TEST_DATE)
+        viewModel.viewModelScope.cancel()
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(medicationTakenFactId(900L, TEST_DATE), sync.takenLogsUploaded.single().id)
+    }
+
+    @Test
+    fun `one dose marked from the person and from the parent is one taken fact`() {
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        fun takenUploads() = sync.calls.filter { it.name == "uploadMedicationTakenLog" }
+
+        sync.currentUid.value = "kid"
+        val personsView = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        personsView.markRemoteEntryTakenToday(900L, date = TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        val personsFact = takenUploads().single().let { it.args[0] to it.args[1] as MedicationTakenLog }
+
+        sync.calls.clear()
+        sync.currentUid.value = "me"
+        sync.linkedChildren.value = listOf(LinkedChild("kid", "Mia", "🐱", 0))
+        val parentsView = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        parentsView.markPersonEntryTaken(900L, "kid", TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        val parentsFact = takenUploads().single().let { it.args[0] to it.args[1] as MedicationTakenLog }
+
+        assertEquals("both in the person's namespace", "kid" to "kid", personsFact.first to parentsFact.first)
+        assertEquals(medicationTakenFactId(900L, TEST_DATE), personsFact.second.id)
+        assertEquals("one document", personsFact.second.id, parentsFact.second.id)
+        assertEquals("the later mark restamps who took it", "kid" to "me", personsFact.second.takenByUid to parentsFact.second.takenByUid)
     }
 
     @Test

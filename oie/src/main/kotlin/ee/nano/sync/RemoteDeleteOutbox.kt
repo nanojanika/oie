@@ -69,13 +69,34 @@ internal class RemoteDeleteOutbox(
     }
 
     override suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) {
-        order.withLock {
-            try {
-                pendingCleanups.deletePendingRemoteCleanups(kind, remoteId, targetUid)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log("tombstone $kind not dropped", e) { "id $remoteId" }
+        order.withLock { dropLocked(kind, remoteId, targetUid) }
+    }
+
+    private suspend fun dropLocked(kind: String, remoteId: Long, targetUid: String?) {
+        try {
+            pendingCleanups.deletePendingRemoteCleanups(kind, remoteId, targetUid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("tombstone $kind not dropped", e) { "id $remoteId" }
+        }
+    }
+
+    override fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            order.withLock {
+                val kept = keptBeside.isNotEmpty() && try {
+                    val queued = pendingCleanups.getPendingRemoteCleanups()
+                    keptBeside.any { id -> queued.none { it.kind == kind && it.loserId == id && it.targetUid == targetUid } }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    log("tombstones not read", e)
+                    false
+                }
+                if (kept) return@withLock
+                dropLocked(kind, remoteId, targetUid)
+                upload()
             }
         }
     }
