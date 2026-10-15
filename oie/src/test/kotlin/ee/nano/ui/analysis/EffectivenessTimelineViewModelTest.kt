@@ -9,6 +9,7 @@ import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -20,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.effectivenessTimelineViewModel
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessTimelineViewModelTest {
@@ -291,6 +294,71 @@ class EffectivenessTimelineViewModelTest {
 
         coVerify(exactly = 2) {
             useCase(any(), any(), PersonTarget.LinkedChild("child_1"), any())
+        }
+    }
+
+    @Test
+    fun `a reload for changed evidence keeps the open day, re-read from the new timeline, without a loading state`() = runTest {
+        val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        every { useCase.observeEvidenceChanges(PersonTarget.Self) } returns updates
+        val day = DailyEffectiveness(
+            date = "2026-06-01",
+            dominantOie = null,
+            oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
+            hasSymptoms = false,
+            symptoms = emptyList(),
+            takenMedication = false,
+            medications = emptyList()
+        )
+        coEvery { useCase(any(), any(), any(), any()) } returnsMany listOf(
+            Result.Success(EffectivenessAnalysis(listOf(day), emptyList())),
+            Result.Success(EffectivenessAnalysis(listOf(day.copy(hasSymptoms = true)), emptyList()))
+        )
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+        advanceUntilIdle()
+        viewModel.selectDay(day)
+        val states = mutableListOf<EffectivenessTimelineUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.timelineState.collect { states += it } }
+
+        updates.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals("the open day is the new timeline's", true, viewModel.selectedDay.value?.hasSymptoms)
+        assertTrue("no loading state while the new timeline is computed", states.none { it is EffectivenessTimelineUiState.Loading })
+    }
+
+    @Test
+    fun `a reload for changed evidence that fails or is incomplete keeps the shown timeline and the open day`() = runTest {
+        stubAndroidLog()
+        try {
+            val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            every { useCase.observeEvidenceChanges(PersonTarget.Self) } returns updates
+            val day = DailyEffectiveness(
+                date = "2026-06-01",
+                dominantOie = null,
+                oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
+                hasSymptoms = true,
+                symptoms = emptyList(),
+                takenMedication = false,
+                medications = emptyList()
+            )
+            val shown = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(listOf(day), emptyList()))
+            coEvery { useCase(any(), any(), any(), any()) } returnsMany listOf(shown.let { Result.Success(it.analysis) }, Result.Error("offline"), Result.Loading)
+            viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+            advanceUntilIdle()
+            viewModel.selectDay(day)
+
+            updates.emit(Unit)
+            advanceUntilIdle()
+            assertEquals("an error keeps the shown timeline", shown, viewModel.timelineState.value)
+            assertEquals(day, viewModel.selectedDay.value)
+
+            updates.emit(Unit)
+            advanceUntilIdle()
+            assertEquals("incomplete evidence keeps it too", shown, viewModel.timelineState.value)
+            assertEquals(day, viewModel.selectedDay.value)
+        } finally {
+            unstubAndroidLog()
         }
     }
 }

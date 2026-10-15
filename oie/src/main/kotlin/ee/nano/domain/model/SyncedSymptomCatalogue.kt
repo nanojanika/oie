@@ -1,12 +1,15 @@
 package ee.nano.domain.model
 
 
+internal data class PlacedSymptoms(val symptoms: List<DiarySymptom>, val records: List<SymptomRecord>)
+
 internal class SyncedSymptomCatalogue(
     localCatalogue: List<SymptomRecord>,
     firstSyntheticId: Long
 ) {
     private val records = localCatalogue.toMutableList()
     private val predefinedIds = localCatalogue.filterNot { it.isCustom }.mapTo(HashSet()) { it.id }
+    private val localById = localCatalogue.associateBy { it.id }
     private val localLoaded = localCatalogue.isNotEmpty()
     private val idByNameAndKind = mutableMapOf<Pair<String, Boolean>, Long>()
     private val idByName = mutableMapOf<String, Long>()
@@ -35,6 +38,7 @@ internal class SyncedSymptomCatalogue(
             if (!localLoaded || syncedId in predefinedIds) return syncedId
             return idOf(unknownRecord(syncedId), syncedId)
         }
+        localById[syncedId]?.takeIf { it.nameEt.trim() == name && it.isCustom == record.isCustom }?.let { return it.id }
         idByNameAndKind[name to record.isCustom]?.let { return it }
         idByName[name]?.let { return it }
         while (records.any { it.id == nextSyntheticId }) nextSyntheticId--
@@ -48,6 +52,11 @@ internal class SyncedSymptomCatalogue(
     fun symptomsOf(detail: DiaryEntryWithDetails): List<DiarySymptom> {
         val recordsById = detail.symptomRecords.associateBy { it.id }
         return detail.symptoms.map { it.copy(symptomId = idOf(recordsById[it.symptomId], it.symptomId)) }
+    }
+
+    fun place(details: List<DiaryEntryWithDetails>): PlacedSymptoms {
+        val symptoms = details.flatMap(::symptomsOf)
+        return PlacedSymptoms(symptoms, all)
     }
 
     fun symptomsByDate(details: List<DiaryEntryWithDetails>): Map<String, List<DiarySymptom>> =

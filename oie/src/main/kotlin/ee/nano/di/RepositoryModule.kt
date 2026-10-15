@@ -18,6 +18,7 @@ import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
 import ee.nano.domain.sync.*
 import ee.nano.domain.usecase.DayWriteLocks
+import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
@@ -30,6 +31,7 @@ import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.RestoredQueueCheck
 import ee.nano.sync.TOMBSTONES_CHECKED_MARKER
 import ee.nano.sync.SyncBacklogScheduler
+import ee.nano.sync.SyncReadinessSource
 import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.awaitSyncReady
 import ee.nano.sync.firstInstallTime
@@ -40,6 +42,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.binds
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.binds
+import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import java.io.File
@@ -84,6 +87,8 @@ val repositoryModule = module {
         RemoteStamps::class,
     )
 
+    factoryOf(::PersonRecordsReader)
+    factoryOf(::SyncReadinessSource)
     singleOf(::EffectivenessEvidenceRepositoryImpl) { bind<IEffectivenessEvidenceRepository>() }
 
     singleOf(::SelectedContextRepositoryImpl) { bind<ISelectedContextRepository>() }

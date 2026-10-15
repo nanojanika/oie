@@ -4,9 +4,24 @@ import ee.nano.domain.model.*
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.sync.MARK_COLLECTIONS
+import ee.nano.sync.SyncReadinessSource
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import ee.nano.testsupport.FakeDayMarkRepository
+import ee.nano.testsupport.FakeDiaryEntryRepository
+import ee.nano.testsupport.FakeMedicationRepository
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.FakeSymptomCatalogRepository
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
 import io.mockk.*
@@ -32,8 +47,10 @@ class EffectivenessEvidenceRepositoryImplTest {
     private val dayMarks = mockk<IDayMarkRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val medicationRepo = mockk<IMedicationRepository>()
+    private val pendingCleanups = mockk<IPendingCleanupRepository>()
     private val syncAuth = mockk<SyncAuthState>()
     private val linkedChildrenData = mockk<LinkedChildrenData>()
+    private val sync = FakeSyncRoles()
 
     private lateinit var diaryDetails: MutableStateFlow<Map<String, List<ee.nano.domain.model.DiaryEntryWithDetails>>>
     private lateinit var symptomMarks: MutableStateFlow<Map<String, List<SymptomMark>>>
@@ -53,7 +70,10 @@ class EffectivenessEvidenceRepositoryImplTest {
     fun setup() {
         stubAndroidLog()
 
-        repository = EffectivenessEvidenceRepositoryImpl(diaryEntries, dayMarks, symptomCatalog, medicationRepo, syncAuth, linkedChildrenData)
+        repository = EffectivenessEvidenceRepositoryImpl(
+            PersonRecordsReader(diaryEntries, dayMarks, medicationRepo, pendingCleanups, sync, sync),
+            symptomCatalog, medicationRepo, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync, sync)
+        )
         
         diaryDetails = MutableStateFlow(emptyMap())
         symptomMarks = MutableStateFlow(emptyMap())
@@ -75,34 +95,32 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getAllergensInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } returns emptyList()
+        coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
+        coEvery { medicationRepo.getAllMedicationEntriesOwn() } returns emptyList()
+        coEvery { medicationRepo.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medicationRepo.getAllMedicationsOnce(any()) } returns emptyList()
+        coEvery { pendingCleanups.getPendingRemoteCleanups() } returns emptyList()
     }
 
     @Test
     fun `Self target uses local repositories`() = runTest {
-        coEvery { diaryEntries.getEntriesInRange(any(), any(), null) } returns listOf(mockk())
-        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
-        coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), null) } returns emptyList()
-        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
-        coEvery { medicationRepo.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
-        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
-        coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), null) } returns listOf(DiaryEntry(id = 1, date = "2026-06-02"))
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.Self)
 
         assertTrue(result is Result.Success)
+        assertEquals(listOf(1L), (result as Result.Success).data.diaryEntries.map { it.id })
         coVerify { diaryEntries.getEntriesInRange("2026-06-01", "2026-06-10", null) }
     }
 
     @Test
     fun `ManagedDependent target uses local repositories with ID`() = runTest {
         val depId = "dep_456"
-        coEvery { diaryEntries.getEntriesInRange(any(), any(), depId) } returns emptyList()
-        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), depId) } returns emptyList()
-        coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), depId) } returns emptyList()
-        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), depId) } returns emptyList()
-        coEvery { medicationRepo.getMedicationEntriesInRange(any(), any(), depId) } returns emptyList()
-        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
-        coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.ManagedDependent(depId))
 
@@ -199,15 +217,14 @@ class EffectivenessEvidenceRepositoryImplTest {
     }
 
     @Test
-    fun `linked child evidence updates emit after initial snapshot`() = runTest {
-        val update = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
-            repository.observeEvidenceChanges(PersonTarget.LinkedChild("child_1")).first()
-        }
-        runCurrent()
+    fun `linked child evidence updates emit after the load`() = runTest {
+        val changes = changesOf(repository, PersonTarget.LinkedChild("child_1"))
+        repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
+        assertEquals("nothing changed since the load", 0, changes.size)
 
         medicationLogs.value = mapOf("child_1" to emptyList())
 
-        assertEquals(Unit, update.await())
+        assertEquals(1, changes.size)
     }
 
     @Test
@@ -251,5 +268,224 @@ class EffectivenessEvidenceRepositoryImplTest {
             fail("Expected cancellation to propagate")
         } catch (_: CancellationException) {
         }
+    }
+
+    private val itch = SymptomRecord(id = 42L, nameEt = "Silmade sügelus", icon = "👁", isCustom = true)
+    private val roomCatalog = FakeSymptomCatalogRepository(listOf(SymptomRecord(id = 1L, nameEt = "Aevastamine", icon = "🤧"), itch))
+    private val roomMarks = FakeDayMarkRepository()
+    private val roomDiary = FakeDiaryEntryRepository(dayMarks = roomMarks, catalog = roomCatalog)
+    private val roomCleanups = FakePendingCleanupRepository()
+
+    private fun merging(medications: FakeMedicationRepository = FakeMedicationRepository()) = EffectivenessEvidenceRepositoryImpl(
+        PersonRecordsReader(roomDiary, roomMarks, medications, roomCleanups, sync, sync),
+        roomCatalog, medications, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync, sync)
+    )
+
+    private fun TestScope.changesOf(repository: EffectivenessEvidenceRepositoryImpl, target: PersonTarget): List<Unit> {
+        val seen = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.observeEvidenceChanges(target).collect { seen += it } }
+        return seen
+    }
+
+    private suspend fun evidence(repository: EffectivenessEvidenceRepositoryImpl, target: PersonTarget) =
+        (repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) as Result.Success).data
+
+    private fun synced(id: Long, date: String, vararg symptoms: Pair<Long, SymptomRecord>, targetUid: String? = null) = DiaryEntryWithDetails(
+        DiaryEntry(id = id, date = date, targetUid = targetUid),
+        symptoms.map { (symptomId, _) -> DiarySymptom(id, symptomId, 3) },
+        emptyList(),
+        symptoms.map { it.second }
+    )
+
+    private fun EffectivenessEvidence.symptomNamesByEntry(): Map<Long, List<String>> {
+        val names = symptomRecords.associate { it.id to it.nameEt }
+        return diarySymptoms.groupBy({ it.diaryEntryId }, { names.getValue(it.symptomId) })
+    }
+
+    @Test
+    fun `the owner's evidence holds room and own-mirror records, each once`() = runTest {
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03"))
+        roomDiary.insertDiarySymptom(DiarySymptom(5L, 42L, 2))
+        roomMarks.insertSymptomMark(SymptomMark(id = 1L, date = "2026-06-02"))
+        val cough = SymptomRecord(id = 42L, nameEt = "Köha", icon = "😮‍💨", isCustom = true)
+        sync.remoteOwnDiaryDetails.value = listOf(
+            synced(5L, "2026-06-03", 42L to itch),
+            synced(6L, "2026-06-04", 42L to cough),
+            synced(7L, "2026-06-20", 42L to cough)
+        )
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-06-02"), SymptomMark(id = 2L, date = "2026-06-05"))
+
+        val evidence = evidence(merging(), PersonTarget.Self)
+
+        assertEquals(listOf(5L, 6L), evidence.diaryEntries.map { it.id })
+        assertEquals(listOf(1L, 2L), evidence.symptomMarks.map { it.id })
+        assertEquals(
+            "a Room custom symptom keeps its name; the parent's same-id custom symptom is placed by its own record",
+            mapOf(5L to listOf("Silmade sügelus"), 6L to listOf("Köha")),
+            evidence.symptomNamesByEntry()
+        )
+    }
+
+    @Test
+    fun `the owner's evidence holds parent-written courses and doses, merged with room by canonical course`() = runTest {
+        val drops = MedicationRecord(id = 3L, name = "Tilgad")
+        val adopted = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-20", remoteId = 900L)
+        val medications = FakeMedicationRepository(
+            records = listOf(drops),
+            entries = listOf(adopted, MedicationEntry(id = 10L, medicationId = 3L, startDate = "2026-07-01")),
+            takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-06-02"))
+        )
+        val spray = MedicationRecord(id = 77L, name = "Nina sprei")
+        sync.remoteOwnMedicationEntries.value = listOf(adopted.copy(id = 900L, remoteId = null), MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-04"))
+        sync.remoteOwnMedicationRecords.value = listOf(spray)
+        sync.remoteOwnMedicationTakenLogs.value = listOf(
+            MedicationTakenLog(id = 2L, medicationEntryId = 900L, date = "2026-06-02"),
+            MedicationTakenLog(id = 3L, medicationEntryId = 901L, date = "2026-06-05")
+        )
+
+        val evidence = evidence(merging(medications), PersonTarget.Self)
+
+        assertEquals("one dose per course and day; the parent's dose included", listOf("2026-06-02", "2026-06-05"), evidence.medicationLogs.map { it.date }.sorted())
+        assertEquals("the courses running in the range, the adopted one once", listOf("2026-05-20", "2026-06-04"), evidence.medicationEntries.map { it.startDate }.sorted())
+        val names = evidence.medicationRecords.associate { it.id to it.name }
+        assertEquals(listOf("Nina sprei", "Tilgad"), evidence.medicationEntries.map { names.getValue(it.medicationId) }.sorted())
+    }
+
+    @Test
+    fun `a dependent's evidence merges its own mirror, not the owner's, without entries a pending cleanup rewrites`() = runTest {
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep"))
+        roomCleanups.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L, targetUid = "dep")
+        )
+        sync.dependentDiaryDetails.value = mapOf(
+            "dep" to listOf(synced(77L, "2026-06-04", targetUid = "dep"), synced(8L, "2026-06-06", targetUid = "dep")),
+            "other" to listOf(synced(9L, "2026-06-07", targetUid = "other"))
+        )
+        sync.dependentSymptomMarks.value = mapOf("dep" to listOf(SymptomMark(id = 3L, date = "2026-06-08", targetUid = "dep")))
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 4L, date = "2026-06-09"))
+
+        val evidence = evidence(merging(), PersonTarget.ManagedDependent("dep"))
+
+        assertEquals(listOf(5L, 8L), evidence.diaryEntries.map { it.id })
+        assertEquals(listOf(3L), evidence.symptomMarks.map { it.id })
+    }
+
+    @Test
+    fun `an adopted course's dose synced under its canonical id names the course the evidence keeps`() = runTest {
+        val drops = MedicationRecord(id = 3L, name = "Tilgad")
+        val adopted = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-20", remoteId = 900L)
+        val orphan = MedicationEntry(id = 12L, medicationId = 404L, startDate = "2026-05-20")
+        val medications = FakeMedicationRepository(records = listOf(drops), entries = listOf(adopted))
+        sync.remoteOwnMedicationEntries.value = listOf(orphan)
+        sync.remoteOwnMedicationTakenLogs.value = listOf(
+            MedicationTakenLog(id = 2L, medicationEntryId = 900L, date = "2026-06-02", takenByUid = "parent"),
+            MedicationTakenLog(id = 3L, medicationEntryId = 555L, date = "2026-06-03", takenByUid = "parent"),
+            MedicationTakenLog(id = 4L, medicationEntryId = 12L, date = "2026-06-04", takenByUid = "parent")
+        )
+
+        val evidence = evidence(merging(medications), PersonTarget.Self)
+
+        assertEquals(listOf(9L, 12L), evidence.medicationEntries.map { it.id })
+        assertEquals(
+            "the dose is the adopted course's; the unknown course's and the record-less course's doses are left out, as in the export",
+            listOf(9L),
+            evidence.medicationLogs.map { it.medicationEntryId }
+        )
+    }
+
+    @Test
+    fun `a child's parent-written entry and dose make a symptom day and a medication day on the timeline`() = runTest {
+        sync.remoteOwnDiaryDetails.value = listOf(synced(6L, "2026-06-04"))
+        sync.remoteOwnMedicationEntries.value = listOf(MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-01"))
+        sync.remoteOwnMedicationRecords.value = listOf(MedicationRecord(id = 77L, name = "Nina sprei", isCustom = true))
+        sync.remoteOwnMedicationTakenLogs.value = listOf(MedicationTakenLog(id = 3L, medicationEntryId = 901L, date = "2026-06-04", takenByUid = "parent"))
+        val oie = mockk<IOieRepository>()
+        coEvery { oie.getOieData(any(), any()) } returns emptyList()
+
+        val result = GetEffectivenessTimelineUseCase(pollen, merging())("2026-06-01", "2026-06-10", PersonTarget.Self)
+
+        val day = (result as Result.Success).data.timeline.single { it.date == "2026-06-04" }
+        assertTrue("the parent's entry is a symptom day", day.hasSymptoms)
+        assertTrue("the parent's dose is a medication day", day.takenMedication)
+        assertEquals(listOf("Nina sprei"), day.medications.map { it.name })
+    }
+
+    @Test
+    fun `before the own or a dependent's mirror has arrived the evidence is incomplete, then a reload follows`() = runTest {
+        val repository = merging()
+        sync.currentUid.value = "me"
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Isa", avatar = "👴", colorIndex = 0))
+        val ownChanges = changesOf(repository, PersonTarget.Self)
+        val dependentChanges = changesOf(repository, PersonTarget.ManagedDependent("dep"))
+
+        assertEquals(false, evidence(repository, PersonTarget.Self).isComplete)
+        assertEquals(false, evidence(repository, PersonTarget.ManagedDependent("dep")).isComplete)
+
+        sync.linkedParentsSettled.value = true
+        assertEquals(1, ownChanges.size)
+        assertEquals(true, evidence(repository, PersonTarget.Self).isComplete)
+
+        sync.dependentsSettled.value = true
+        sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "dependent:dep:$it" }
+        assertEquals(1, dependentChanges.size)
+        assertEquals(true, evidence(repository, PersonTarget.ManagedDependent("dep")).isComplete)
+    }
+
+    @Test
+    fun `each mirror flow the comparison reads reloads its own person only, and an echo does not`() = runTest {
+        val repository = merging()
+        val own = changesOf(repository, PersonTarget.Self)
+        val dependent = changesOf(repository, PersonTarget.ManagedDependent("dep"))
+        evidence(repository, PersonTarget.Self)
+        evidence(repository, PersonTarget.ManagedDependent("dep"))
+
+        val course = MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-01")
+        sync.remoteOwnMedicationEntries.value = listOf(course)
+        assertEquals("a course", 1, own.size)
+        sync.remoteOwnMedicationRecords.value = listOf(MedicationRecord(id = 77L, name = "Nina sprei"))
+        assertEquals("a medication record", 2, own.size)
+        sync.remoteOwnMedicationTakenLogs.value = listOf(MedicationTakenLog(id = 3L, medicationEntryId = 901L, date = "2026-06-04"))
+        assertEquals("a dose", 3, own.size)
+        sync.remoteOwnMedicationEntries.value = listOf(course.copy(updatedAt = 1_700_000_000_000L))
+        assertEquals("the server's stamp on the same course is an echo", 3, own.size)
+        sync.remoteOwnMedicationEntries.value = listOf(course.copy(createdAt = 1_800_000_000_000L))
+        assertEquals("the same course mapped again with a fresh creation time is an echo", 3, own.size)
+        assertEquals("the owner's changes are not the dependent's", 0, dependent.size)
+
+        sync.dependentSymptomMarks.value = mapOf("other" to listOf(SymptomMark(id = 1L, date = "2026-06-02")))
+        assertEquals("another dependent's change", 0, dependent.size)
+        sync.dependentMedicationTakenLogs.value = mapOf("dep" to listOf(MedicationTakenLog(id = 4L, medicationEntryId = 1L, date = "2026-06-02")))
+        assertEquals("this dependent's dose", 1, dependent.size)
+        assertEquals("the dependent's changes are not the owner's", 3, own.size)
+    }
+
+    @Test
+    fun `a dependent removed or being deleted elsewhere is read from room at once, not waited for`() = runTest {
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep"))
+        val repository = merging()
+        sync.currentUid.value = "me"
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Isa", avatar = "👴", colorIndex = 0))
+        sync.dependentsSettled.value = true
+        val changes = changesOf(repository, PersonTarget.ManagedDependent("dep"))
+        assertEquals("listed, its collections not settled: still waiting", false, evidence(repository, PersonTarget.ManagedDependent("dep")).isComplete)
+
+        sync.dependents.value = emptyList()
+
+        assertEquals(1, changes.size)
+        val evidence = evidence(repository, PersonTarget.ManagedDependent("dep"))
+        assertEquals(true, evidence.isComplete)
+        assertEquals(listOf(5L), evidence.diaryEntries.map { it.id })
+    }
+
+    @Test
+    fun `a change between subscribing and loading still reloads`() = runTest {
+        val repository = merging()
+        val own = changesOf(repository, PersonTarget.Self)
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 2L, date = "2026-06-05"))
+        assertEquals(0, own.size)
+        evidence(repository, PersonTarget.Self)
+        assertEquals(0, own.size)
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 3L, date = "2026-06-06"))
+        assertEquals(1, own.size)
     }
 }

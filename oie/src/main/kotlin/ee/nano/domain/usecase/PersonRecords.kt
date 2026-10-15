@@ -3,6 +3,7 @@ package ee.nano.domain.usecase
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.EffectivenessEvidence
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
@@ -69,6 +70,25 @@ internal data class PersonRecords(
         )
     }
 
+    fun toEffectivenessEvidence(period: ClosedRange<String>, catalogue: SyncedSymptomCatalogue): EffectivenessEvidence {
+        val shown = inPeriod(period)
+        val placed = catalogue.place(shown.diaryDetails)
+        val courseOf = courseOfLog(shown.medication.entries)
+        val recordIds = shown.medication.records.mapTo(HashSet()) { it.id }
+        return EffectivenessEvidence(
+            diaryEntries = shown.diaryDetails.map { it.entry },
+            symptomMarks = shown.symptomMarks,
+            medicationLogs = shown.takenLogs.mapNotNull { log ->
+                courseOf(log.medicationEntryId)?.takeIf { it.medicationId in recordIds }?.let { log.copy(medicationEntryId = it.id) }
+            },
+            diarySymptoms = placed.symptoms,
+            medicationEntries = shown.medication.entries.filter { it.overlaps(period) },
+            symptomRecords = placed.records,
+            medicationRecords = shown.medication.records,
+            isComplete = true
+        )
+    }
+
     private fun inPeriod(period: ClosedRange<String>): PersonRecords = copy(
         symptomMarks = symptomMarks.filter { it.date in period },
         diaryDetails = diaryDetails.filter { it.entry.date in period },
@@ -76,6 +96,16 @@ internal data class PersonRecords(
         takenLogs = takenLogs.filter { it.date in period }
     )
 }
+
+private fun courseOfLog(courses: List<MedicationEntry>): (Long) -> MedicationEntry? {
+    val coursesById = HashMap<Long, MedicationEntry>()
+    courses.forEach { coursesById.putIfAbsent(it.remoteId ?: it.id, it) }
+    courses.forEach { coursesById.putIfAbsent(it.id, it) }
+    return coursesById::get
+}
+
+private fun MedicationEntry.overlaps(period: ClosedRange<String>): Boolean =
+    startDate <= period.endInclusive && (endDate == null || endDate >= period.start)
 
 private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> =
     details.groupBy { it.entry.date }
@@ -92,11 +122,9 @@ private fun medicationExport(
     today: String
 ): Pair<List<MedicationPeriodDisplay>, List<MedicationTakenFact>> {
     val records = layer.records.associateBy { it.id }
-    val coursesById = HashMap<Long, MedicationEntry>()
-    layer.entries.forEach { coursesById.putIfAbsent(it.remoteId ?: it.id, it) }
-    layer.entries.forEach { coursesById.putIfAbsent(it.id, it) }
+    val courseOf = courseOfLog(layer.entries)
     val periods = layer.entries
-        .filter { it.startDate <= period.endInclusive && (it.endDate == null || it.endDate >= period.start) }
+        .filter { it.overlaps(period) }
         .mapNotNull { entry ->
             val record = records[entry.medicationId] ?: return@mapNotNull null
             MedicationPeriodDisplay(
@@ -112,7 +140,7 @@ private fun medicationExport(
             )
         }
     val taken = logs.mapNotNull { log ->
-        val entry = coursesById[log.medicationEntryId] ?: return@mapNotNull null
+        val entry = courseOf(log.medicationEntryId) ?: return@mapNotNull null
         val record = records[entry.medicationId] ?: return@mapNotNull null
         MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid, isCustom = record.isCustom)
     }
