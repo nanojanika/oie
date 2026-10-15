@@ -68,17 +68,21 @@ internal class CalendarDayMarkState(
         refreshSelectedDayQuickMarks(date)
     }
 
-    private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?) {
-        toggleDayMark(change, dateStr, note, targetUid, currentStationId)
+    private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?): SymptomMark? {
+        val removed = toggleDayMark(change, dateStr, note, targetUid, currentStationId)
         refreshSymptomMarks()
+        return removed
     }
 
-    fun toggleSymptomMark(dateStr: String, note: String) {
+    fun toggleSymptomMark(dateStr: String, note: String, onRemoved: (mark: SymptomMark, targetUid: String?) -> Unit = { _, _ -> }) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, targetUid)
+            changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, targetUid)?.let { onRemoved(it, targetUid) }
         }
     }
+
+    suspend fun restoreSymptomMark(mark: SymptomMark, targetUid: String?): Boolean =
+        editDayMark.restoreMark(mark, targetUid).also { if (it) refreshSymptomMarks() }
 
     fun markDay(dateStr: String, note: String) {
         scope.launch {

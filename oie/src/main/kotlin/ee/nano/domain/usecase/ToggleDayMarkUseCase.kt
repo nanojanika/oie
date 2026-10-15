@@ -27,10 +27,13 @@ class ToggleDayMarkUseCase(
         note: String,
         targetUid: String?,
         currentStationId: () -> Int
-    ): Unit = dayLocks.withDayLock(dateStr, targetUid) {
+    ): SymptomMark? = dayLocks.withDayLock(dateStr, targetUid) {
         when (change) {
             Change.Toggle -> toggleLocalSymptomMark(dateStr, note, targetUid, currentStationId)
-            Change.Mark -> markWithLocalSymptomMark(dateStr, note, targetUid, currentStationId)
+            Change.Mark -> {
+                markWithLocalSymptomMark(dateStr, note, targetUid, currentStationId)
+                null
+            }
         }
     }
 
@@ -38,14 +41,15 @@ class ToggleDayMarkUseCase(
         remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), mark, deletedMarkId)
     }
 
-    private suspend fun toggleLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int) {
+    private suspend fun toggleLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int): SymptomMark? {
         val existingMark = dayMarks.getSymptomMarkForDate(dateStr, targetUid)
         if (existingMark != null) {
             dayMarks.deleteSymptomMark(existingMark)
             onSymptomMarkToggled(targetUid, null, existingMark.id)
-            return
+            return existingMark
         }
         insertLocalSymptomMark(dateStr, note, targetUid, currentStationId)
+        return null
     }
 
     private suspend fun markWithLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int) {

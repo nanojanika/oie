@@ -30,26 +30,33 @@ class RemoteWriteRouter(
     private val dependentsData: DependentsData,
     private val remoteDeletes: RemoteDeleteQueue,
     private val symptomCatalog: ISymptomCatalogRepository,
-    private val currentStationId: () -> Int
+    private val currentStationId: () -> Int,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
 
-    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
-        if (!canWriteFor(dependentId)) return
-        val parentUid = syncAuth.currentUid.value ?: return
-        toggleRemoteDateItem(
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): SymptomMark? {
+        val parentUid = syncAuth.currentUid.value.takeIf { canWriteFor(dependentId) } ?: return null
+        return toggleRemoteDateItem(
             items = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty(),
             dateStr = dateStr,
             itemDate = SymptomMark::date,
             itemId = SymptomMark::id,
             create = { newRemoteSymptomMark(dateStr) },
             delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, dependentId) },
-            insert = { mark -> upload(KIND_SYMPTOM, mark.id, dependentId) { diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) } }
-        )
+            insert = { mark ->
+                val sent = upload(KIND_SYMPTOM, mark.id, dependentId) { diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) }
+                if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, dependentId, mark)
+            }
+        )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, dependentId, removed.date) }
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Boolean {
         val parentUid = syncAuth.currentUid.value
-        return upload(KIND_SYMPTOM, mark.id, dependentId, needsSignIn = true) { parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) } }
+        val sent = upload(KIND_SYMPTOM, mark.id, dependentId, needsSignIn = true) {
+            parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) }
+        }
+        if (sent) recentWrites.noteWritten(parentUid, dependentId, mark)
+        return sent
     }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
@@ -129,26 +136,60 @@ class RemoteWriteRouter(
         deleteRemote(KIND_TAKEN, logId, targetUid)
     }
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) {
-        val mark = ownRemoteData.remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): SymptomMark? {
+        val mark = ownRemoteData.remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return null
         deleteRemote(KIND_SYMPTOM, mark.id, null)
+        return mark
     }
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Boolean =
         upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) }
+            .also { sent -> if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark) }
 
-    fun toggleChildSymptomMark(childUid: String, dateStr: String) {
-        if (!canWriteFor(childUid)) return
-        toggleRemoteDateItem(
+    fun toggleChildSymptomMark(childUid: String, dateStr: String): SymptomMark? {
+        if (!canWriteFor(childUid)) return null
+        return toggleRemoteDateItem(
             items = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty(),
             dateStr = dateStr,
             itemDate = SymptomMark::date,
             itemId = SymptomMark::id,
             create = { newRemoteSymptomMark(dateStr) },
             delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, childUid) },
-            insert = { mark -> upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) } }
-        )
+            insert = { mark ->
+                val sent = upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) }
+                if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark)
+            }
+        )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, childUid, removed.date) }
     }
+
+    enum class MarkHome { OWN, CHILD, DEPENDENT }
+
+    private val recentWrites = RecentDayMarkWrites(clock)
+
+    fun restoreRemoteSymptomMark(home: MarkHome, targetUid: String?, mark: SymptomMark, stampedAt: Long): Boolean {
+        val person = if (home == MarkHome.OWN) null else requireNotNull(targetUid)
+        val restored = mark.copy(updatedAt = stampedAt)
+        return canWriteQuietly(person) && syncAuth.currentUid.value != null &&
+            !dayMarkedMeanwhile(home, person, mark) &&
+            when (home) {
+                MarkHome.OWN -> onSymptomMarkToggled("", restored, null)
+                MarkHome.CHILD -> updateChildSymptomMark(requireNotNull(person), restored)
+                MarkHome.DEPENDENT -> uploadDependentSymptomMark(requireNotNull(person), restored)
+            }
+    }
+
+    private fun dayMarkedMeanwhile(home: MarkHome, person: String?, mark: SymptomMark): Boolean {
+        val shown = when (home) {
+            MarkHome.OWN -> ownRemoteData.remoteOwnSymptomMarks.value
+            MarkHome.CHILD -> linkedChildrenData.childrenSymptomMarks.value[person].orEmpty()
+            MarkHome.DEPENDENT -> dependentsData.dependentSymptomMarks.value[person].orEmpty()
+        }
+        val unseen = person?.let { recentWrites.unseen(syncAuth.currentUid.value, it, mark.date, shown) }
+        return shown.any { it.date == mark.date && it.id != mark.id } || (unseen != null && unseen != mark.id)
+    }
+
+    suspend fun dropSymptomMarkDelete(markId: Long, targetUid: String?): Unit =
+        remoteDeletes.dropRemoteDelete(KIND_SYMPTOM, markId, person(targetUid))
 
     private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
         id = newRecordId(),
@@ -190,26 +231,34 @@ class RemoteWriteRouter(
         create: () -> Item,
         delete: (Long) -> Unit,
         insert: (Item) -> Unit
-    ) {
+    ): Item? {
         val existingItem = items.find { itemDate(it) == dateStr }
         if (existingItem != null) {
             delete(itemId(existingItem))
         } else {
             insert(create())
         }
+        return existingItem
     }
 
     private fun canWriteFor(targetUid: String?): Boolean {
         if (profileStore.profileFlow.value.isInactive) return false
-        if (targetUid == null || dependentsData.dependents.value.any { it.id == targetUid }) return true
+        val blocked = isBlockedChild(targetUid)
+        if (blocked) diaryWrites.reportWriteRejected()
+        return !blocked
+    }
+
+    private fun canWriteQuietly(targetUid: String?): Boolean =
+        !profileStore.profileFlow.value.isInactive && !isBlockedChild(targetUid)
+
+    private fun isBlockedChild(targetUid: String?): Boolean {
+        if (targetUid == null || dependentsData.dependents.value.any { it.id == targetUid }) return false
         val child = linkedChildrenData.linkedChildren.value.find { it.uid == targetUid }
-        val blocked = when {
+        return when {
             child != null -> child.isInactive
             personCache.getPersonType(targetUid) != TYPE_CHILD -> false
             else -> true
         }
-        if (blocked) diaryWrites.reportWriteRejected()
-        return !blocked
     }
 
     private companion object {

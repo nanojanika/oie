@@ -84,9 +84,9 @@ data class CalendarSectionActions(
     val onDayTap: (String) -> Unit,
     val onSubTabChanged: (DiarySubTab) -> Unit,
     val onUpdateHeader: (Boolean) -> Unit,
-    val onSymptomDayTap: (String) -> Unit,
+    val onSymptomDayTap: (String, (RemovedDayMark) -> Unit) -> Unit,
     val onSymptomDayLongPress: (String, String, Int, SymptomMark?) -> Boolean,
-    val onToggleSymptomMark: (String, String?) -> Unit,
+    val onToggleSymptomMark: (String, String?, (RemovedDayMark) -> Unit) -> Unit,
     val onUpdateSymptomMarkNote: (String, String, Int, DayMarkRef?, (Boolean) -> Unit) -> Unit,
     val onUpdateRemoteOwnMark: (SymptomMark) -> Boolean,
     val onMarkMedicationTaken: (Long) -> Unit,
@@ -131,5 +131,6 @@ data class CalendarSectionActions(
     val onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>,
     val onDismissWriteRejected: () -> Unit = {},
     val onMarkDay: (String, String) -> Unit = { _, _ -> },
-    val onRemoveSymptomMark: (String, Long) -> Unit = { _, _ -> }
+    val onRemoveSymptomMark: (String, Long) -> Unit = { _, _ -> },
+    val onRestoreDayMark: (RemovedDayMark, (Boolean) -> Unit) -> Unit = { _, onApplied -> onApplied(false) }
 )

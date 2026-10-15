@@ -16,6 +16,9 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import ee.nano.ui.common.UndoController
+import ee.nano.util.AppLanguage
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,13 +90,17 @@ class CalendarSectionActionsGateTest {
         val actions = actionsFor(listOf(openChild), loaded = true)
         every { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any(), any()) } returns true
         every { viewModel.currentUid() } returns "me"
+        val removed = RemovedDayMark(SymptomMark(id = 2L, date = DATE), RemovedDayMark.Home.Child(CHILD))
+        every { viewModel.toggleChildSymptomMark(CHILD, DATE) } returns removed
+        val offered = mutableListOf<RemovedDayMark>()
 
-        actions.onSymptomDayTap(DATE)
+        actions.onSymptomDayTap(DATE) { offered += it }
         assertTrue(actions.onSymptomDayLongPress(DATE, "note", 1, null))
         actions.onUnmarkMedicationTakenOnDate(9L, 7L, DATE)
         actions.onPersonTargetChanged(null)
 
         verify { viewModel.toggleChildSymptomMark(CHILD, DATE) }
+        assertEquals("the removed mark is offered back", listOf(removed), offered)
         verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, SelectedAppContext().station.id, any()) }
         verify { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
         assertEquals(listOf<String?>(null), selected)
@@ -108,7 +115,7 @@ class CalendarSectionActionsGateTest {
         actions.onAddCustomIcon("🌼")
         actions.onUpdateSymptomRecord(record)
         actions.onDeleteSymptomRecord(record)
-        actions.onToggleSymptomMark(DATE, null)
+        actions.onToggleSymptomMark(DATE, null) {}
         actions.onAddMedicationEntry()
         actions.onManageTakenLogsTap()
 
@@ -116,7 +123,7 @@ class CalendarSectionActionsGateTest {
         verify { viewModel.addCustomIcon("🌼") }
         verify { viewModel.updateSymptomRecord(record) }
         verify { viewModel.deleteSymptomRecord(record) }
-        verify { viewModel.toggleSymptomMark(DATE, "") }
+        verify { viewModel.toggleSymptomMark(DATE, "", any()) }
         assertTrue("picker=true" in opened)
         assertTrue("manageTakenLogs=true" in opened)
     }
@@ -140,6 +147,42 @@ class CalendarSectionActionsGateTest {
         verify(exactly = 0) { viewModel.updateOwnRemoteMark(any()) }
     }
 
+    @Test
+    fun `a day mark restore reads the gate live and reports the view model's answer`() {
+        val removed = RemovedDayMark(SymptomMark(id = 2L, date = DATE, notes = "itchy"), RemovedDayMark.Home.Child(CHILD))
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        val answers = mutableListOf<Boolean>()
+        every { viewModel.restoreDayMark(removed, any()) } answers { secondArg<(Boolean) -> Unit>()(true) }
+
+        actions.onRestoreDayMark(removed) { answers += it }
+        every { viewModel.isInactiveNow() } returns true
+        actions.onRestoreDayMark(removed) { answers += it }
+
+        assertEquals(listOf(true, false), answers)
+        verify(exactly = 1) { viewModel.restoreDayMark(removed, any()) }
+    }
+
+    @Test
+    fun `a day mark undo after a person switch restores nothing, through the real actions`() = runTest {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        val removed = RemovedDayMark(SymptomMark(id = 2L, date = DATE), RemovedDayMark.Home.Local(null))
+        var shown: String? = null
+        every { viewModel.shownPersonKey() } answers { shown }
+        every { viewModel.toggleSymptomMark(DATE, "", any()) } answers { thirdArg<(RemovedDayMark) -> Unit>()(removed) }
+        val undo = UndoController(backgroundScope)
+        val offer: (RemovedDayMark) -> Unit = { offerDayMarkRestore(undo, it, AppLanguage.EN, actions.currentPersonKey, actions.onRestoreDayMark) }
+
+        actions.onToggleSymptomMark(DATE, null, offer)
+        shown = CHILD
+        undo.undo()
+        verify(exactly = 0) { viewModel.restoreDayMark(any(), any()) }
+
+        actions.onToggleSymptomMark(DATE, null, offer)
+        shown = null
+        undo.undo()
+        verify(exactly = 1) { viewModel.restoreDayMark(removed, any()) }
+    }
+
     private fun assertNoWrites() {
         verify(atLeast = 0) { viewModel.isInactiveNow() }
         confirmVerified(viewModel)
@@ -152,13 +195,14 @@ class CalendarSectionActionsGateTest {
         val quickMark = QuickMark(id = 6L, date = DATE, icon = "🤧")
 
         actions.onDayTap(DATE)
-        actions.onSymptomDayTap(DATE)
+        actions.onSymptomDayTap(DATE) {}
         actions.onSymptomDayLongPress(DATE, "note", 1, null)
-        actions.onToggleSymptomMark(DATE, "note")
+        actions.onToggleSymptomMark(DATE, "note") {}
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) {}
         actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
         actions.onMarkDay(DATE, "note")
         actions.onRemoveSymptomMark(DATE, 1L)
+        actions.onRestoreDayMark(RemovedDayMark(SymptomMark(id = 1L, date = DATE), RemovedDayMark.Home.Child(CHILD))) {}
         actions.onMarkMedicationTaken(4L)
         actions.onMarkMedicationTakenOnDate(4L, DATE)
         actions.onUnmarkMedicationTaken(4L)

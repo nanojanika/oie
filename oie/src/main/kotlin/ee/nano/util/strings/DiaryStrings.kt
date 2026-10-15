@@ -52,6 +52,11 @@ internal val DiaryStrings = mapOf(
         AppLanguage.ET to "Asukohta ei saanud tagasi võtta",
         AppLanguage.EN to "The location could not be restored"
     ),
+    "undo.mark_removed"            to mapOf(AppLanguage.ET to "Päevamärge eemaldatud",  AppLanguage.EN to "Marked day removed"),
+    "undo.mark_not_restored"       to mapOf(
+        AppLanguage.ET to "Päevamärget ei saanud tagasi võtta",
+        AppLanguage.EN to "The marked day could not be restored"
+    ),
     "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
     "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
     "calendar.delete_confirm_body" to mapOf(

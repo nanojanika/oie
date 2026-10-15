@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class CalendarViewModel(
@@ -516,11 +517,42 @@ class CalendarViewModel(
 
     fun currentUid(): String? = syncAuth.currentUid.value
 
-    fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = remoteWrites.toggleChildSymptomMark(childUid, dateStr)
+    fun toggleChildSymptomMark(childUid: String, dateStr: String): RemovedDayMark? =
+        offerOnce(remoteWrites.toggleChildSymptomMark(childUid, dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.Child(childUid)) })
 
-    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = remoteWrites.toggleDependentSymptomMark(dependentId, dateStr)
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): RemovedDayMark? =
+        offerOnce(remoteWrites.toggleDependentSymptomMark(dependentId, dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.Dependent(dependentId)) })
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr)
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): RemovedDayMark? =
+        offerOnce(remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.OwnRemote) })
+
+    private val recentlyRemoved = ArrayDeque<Pair<String?, Long>>()
+
+    private fun offerOnce(removed: RemovedDayMark?): RemovedDayMark? = removed?.takeIf { (it.personKey to it.mark.id) !in recentlyRemoved }?.also {
+        recentlyRemoved.addLast(it.personKey to it.mark.id)
+        if (recentlyRemoved.size > RECENTLY_REMOVED_LIMIT) recentlyRemoved.removeFirst()
+    }
+
+    fun restoreDayMark(removed: RemovedDayMark, onApplied: (Boolean) -> Unit) {
+        val mark = removed.mark
+        viewModelScope.launch {
+            val applied = try {
+                when (val home = removed.home) {
+                    is RemovedDayMark.Home.Local -> dayMarkState.restoreSymptomMark(mark, home.targetUid)
+                    RemovedDayMark.Home.OwnRemote -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.OWN, mark, null)
+                    is RemovedDayMark.Home.Child -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.CHILD, mark, home.uid)
+                    is RemovedDayMark.Home.Dependent -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.DEPENDENT, mark, home.id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("CalendarViewModel", "day mark restore failed", e)
+                false
+            }
+            if (applied) recentlyRemoved.remove(removed.personKey to mark.id)
+            onApplied(applied)
+        }
+    }
 
     fun saveRemoteSymptomMark(
         childUid: String?,
@@ -584,7 +616,8 @@ class CalendarViewModel(
 
     fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
 
-    fun toggleSymptomMark(dateStr: String, note: String = ""): Unit = dayMarkState.toggleSymptomMark(dateStr, note)
+    fun toggleSymptomMark(dateStr: String, note: String = "", onRemoved: (RemovedDayMark) -> Unit = {}): Unit =
+        dayMarkState.toggleSymptomMark(dateStr, note) { mark, person -> onRemoved(RemovedDayMark(mark, RemovedDayMark.Home.Local(person))) }
 
     fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
 
@@ -688,6 +721,8 @@ class CalendarViewModel(
 
     companion object {
         const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+
+        private const val RECENTLY_REMOVED_LIMIT = 16
 
         internal const val KEY_DAY = "calendar.selectedDay"
         internal const val KEY_DAY_PERSON = "calendar.selectedDayPerson"

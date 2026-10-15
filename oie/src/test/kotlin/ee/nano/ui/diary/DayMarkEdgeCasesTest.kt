@@ -103,6 +103,44 @@ class DayMarkEdgeCasesTest {
     }
 
     @Test
+    fun `a tap that removes a mark offers it back and the restore brings back the same mark`() {
+        val original = SymptomMark(id = 4L, date = DATE, notes = "aevastab", createdAt = 7L, stationId = OieStation.TARTU.id)
+        var stored: SymptomMark? = original
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers { stored }
+        coEvery { dayMarks.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }
+        coEvery { dayMarks.deleteSymptomMark(any()) } coAnswers { stored = null }
+        val viewModel = createViewModel()
+        val offered = mutableListOf<RemovedDayMark>()
+        var applied: Boolean? = null
+
+        viewModel.toggleSymptomMark(DATE) { offered += it }
+        dispatcher.scheduler.runCurrent()
+        val removed = offered.single()
+        assertEquals(original to null, removed.mark to removed.personKey)
+
+        viewModel.restoreDayMark(removed) { applied = it }
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(true, applied)
+        val restored = requireNotNull(stored)
+        assertEquals("the same mark, written anew", original, restored.copy(syncState = original.syncState, updatedAt = original.updatedAt))
+        assertEquals(listOf(null to 4L, restored to null), sync.symptomMarksToggled)
+    }
+
+    @Test
+    fun `a restore that fails reports nothing restored`() {
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns null
+        coEvery { dayMarks.insertSymptomMark(any()) } throws IllegalStateException("disk full")
+        val viewModel = createViewModel()
+        var applied: Boolean? = null
+
+        viewModel.restoreDayMark(RemovedDayMark(SymptomMark(id = 4L, date = DATE), RemovedDayMark.Home.Local(null))) { applied = it }
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(false, applied)
+    }
+
+    @Test
     fun `saving a mark's card corrects that mark and deletes nothing`() {
         val plain = SymptomMark(id = 3, date = DATE, notes = "vana", stationId = OieStation.TALLINN.id)
         coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns plain

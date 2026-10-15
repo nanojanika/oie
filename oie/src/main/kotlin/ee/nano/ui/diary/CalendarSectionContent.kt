@@ -125,15 +125,17 @@ internal fun buildCalendarSectionActions(
         },
         onSubTabChanged = onSubTabChanged,
         onUpdateHeader = onUpdateHeader,
-        onSymptomDayTap = { dateStr ->
+        onSymptomDayTap = { dateStr, onRemoved ->
             if (!state.isInactive) {
                 val childUid = state.selectedChildUid
                 val depId = state.selectedDependentId
-                when {
+                val removed = when {
                     childUid != null -> viewModel.toggleChildSymptomMark(childUid, dateStr)
                     depId != null -> viewModel.toggleDependentSymptomMark(depId, dateStr)
                     state.useRemoteOwnData -> viewModel.deleteOwnRemoteSymptomMarkByDate(dateStr)
+                    else -> null
                 }
+                removed?.let(onRemoved)
             }
         },
         onSymptomDayLongPress = { dateStr, note, stationId, openedMark ->
@@ -147,8 +149,8 @@ internal fun buildCalendarSectionActions(
                 preselectedStationId = state.selectedContext.station.id
             )
         },
-        onToggleSymptomMark = { date, note ->
-            if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "")
+        onToggleSymptomMark = { date, note, onRemoved ->
+            if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "", onRemoved)
         },
         onUpdateSymptomMarkNote = { date, note, stationId, ref, onApplied ->
             if (viewModel.isInactiveNow()) onApplied(false)
@@ -159,6 +161,9 @@ internal fun buildCalendarSectionActions(
         },
         onRemoveSymptomMark = { date, markId ->
             if (!state.isInactive) viewModel.removeSymptomMark(date, markId)
+        },
+        onRestoreDayMark = { removed, onApplied ->
+            if (viewModel.isInactiveNow()) onApplied(false) else viewModel.restoreDayMark(removed, onApplied)
         },
         onUpdateRemoteOwnMark = { mark ->
             !viewModel.isInactiveNow() && viewModel.updateOwnRemoteMark(mark)
