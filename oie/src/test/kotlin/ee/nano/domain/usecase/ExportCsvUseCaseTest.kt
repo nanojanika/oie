@@ -138,4 +138,38 @@ class ExportCsvUseCaseTest {
         assertEquals(2, Regex(Regex.escape("Loratadine (Claritin)")).findAll(predefined).count())
         assertFalse(predefined.contains(name))
     }
+
+    private fun fileName(vararg people: String) =
+        ExportCsvUseCase.suggestFileName(DateRange.of("2026-06-01", "2026-06-07"), people.toList())
+
+    @Test
+    fun `the file name keeps Estonian letters as their base letters`() {
+        assertEquals("oie-export-mommi-2026-06-01-2026-06-07.csv", fileName("Mõmmi"))
+        assertEquals("oie-export-zurii-2026-06-01-2026-06-07.csv", fileName("Žürii"))
+        assertEquals("oie-export-oaou-sz-2026-06-01-2026-06-07.csv", fileName("ÕÄÖÜ šž"))
+        assertEquals("oie-export-mommi-2026-06-01-2026-06-07.csv", fileName("Mo\u0303mmi"))
+        assertEquals("oie-export-mari-liis-2026-06-01-2026-06-07.csv", fileName("🦊 Mari-Liis!"))
+        assertEquals("oie-export-ilse-2026-06-01-2026-06-07.csv", fileName("İlse"))
+        assertEquals("oie-export-mx-i-2026-06-01-2026-06-07.csv", fileName("Mx\u0303i"))
+    }
+
+    @Test
+    fun `a very long name is cut to 64 characters, so the share copy never shortens it`() {
+        val name = fileName("Õ".repeat(150) + " " + "b".repeat(149))
+        val scope = name.removePrefix("oie-export-").removeSuffix("-2026-06-01-2026-06-07.csv")
+        assertEquals("o".repeat(64), scope)
+        assertTrue(name.toByteArray(Charsets.UTF_8).size <= 200)
+        assertEquals("o".repeat(63), fileName("Õ".repeat(63) + " " + "b".repeat(236))
+            .removePrefix("oie-export-").removeSuffix("-2026-06-01-2026-06-07.csv"))
+    }
+
+    @Test
+    fun `kind labels and numbered names go through the same file name rules`() {
+        assertEquals("oie-export-laps-2026-06-01-2026-06-07.csv", fileName("Laps"))
+        assertEquals("oie-export-laps-1-2026-06-01-2026-06-07.csv", fileName("Laps 1"))
+        assertEquals("oie-export-isik-2026-06-01-2026-06-07.csv", fileName("Isik"))
+        assertEquals("oie-export-minu-2026-06-01-2026-06-07.csv", fileName("🦊 Minu"))
+        assertEquals("oie-export-person-2026-06-01-2026-06-07.csv", fileName("🦊"))
+        assertEquals("oie-export-2-people-2026-06-01-2026-06-07.csv", fileName("Laps 1", "Laps 2"))
+    }
 }

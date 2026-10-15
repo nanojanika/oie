@@ -1,5 +1,7 @@
 package ee.nano.data.repository
 
+import ee.nano.domain.model.DateRange
+import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.testsupport.recordingAppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -163,6 +165,16 @@ class CsvFileWriterImplTest {
         assertTrue(written.toByteArray(Charsets.UTF_8).size <= CsvFileWriterImpl.MAX_NAME_BYTES)
         assertTrue(name.startsWith(written.removeSuffix(".csv")))
         assertFalse(Character.isHighSurrogate(written.removeSuffix(".csv").last()))
+    }
+
+    @Test
+    fun `the name suggested for a 300-character nickname is shared as previewed`() = runTest(io) {
+        val previewed = ExportCsvUseCase.suggestFileName(DateRange.of("2026-06-01", "2026-06-07"), listOf("Mõmmi".repeat(60)))
+
+        assertTrue(writer.writeShareFile(previewed, csv) != null)
+
+        assertTrue(previewed.toByteArray(Charsets.UTF_8).size <= CsvFileWriterImpl.MAX_NAME_BYTES)
+        assertEquals(previewed, platform.sharedFiles.single().name)
     }
 
     @Test

@@ -9,6 +9,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import java.text.Collator
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.Locale
@@ -163,10 +164,18 @@ class ExportCsvUseCase {
             return "oie-export-$scope-$start-$end.csv"
         }
 
-        private fun String.sanitizeForFileName(): String = lowercase(Locale.ROOT)
-            .replace(Regex("[^a-z0-9]+"), "-")
-            .trim('-')
-            .ifBlank { "person" }
+        private fun String.sanitizeForFileName(): String {
+            val lower = Normalizer.normalize(this, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+                .replace("i\u0307", "i")
+            val slug = buildString { lower.forEach { append(ESTONIAN_LETTERS[it] ?: it) } }
+                .replace(NON_SLUG, "-")
+                .trim('-')
+            return slug.take(MAX_SCOPE_LENGTH).trim('-').ifBlank { "person" }
+        }
+
+        private val ESTONIAN_LETTERS = mapOf('õ' to 'o', 'ä' to 'a', 'ö' to 'o', 'ü' to 'u', 'š' to 's', 'ž' to 'z')
+        private val NON_SLUG = Regex("[^a-z0-9]+")
+        private const val MAX_SCOPE_LENGTH = 64
 
         private fun csvEscape(raw: String): String {
             val value = if (raw.firstOrNull() in FORMULA_TRIGGERS) "'$raw" else raw
