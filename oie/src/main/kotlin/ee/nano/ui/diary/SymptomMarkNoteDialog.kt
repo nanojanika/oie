@@ -5,6 +5,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ee.nano.domain.enum.OieStation
@@ -29,6 +33,10 @@ fun SymptomMarkNoteDialog(
 ) {
     val lang = LocalAppLanguage.current
     val isEditing = existingLocalMark != null || existingRemoteMark != null
+    val existingMark = existingLocalMark ?: existingRemoteMark
+    var confirmingDelete by rememberSaveable(date, existingMark?.id, existingMark?.targetUid) {
+        mutableStateOf(false)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -89,7 +97,7 @@ fun SymptomMarkNoteDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
                 if (isEditing) {
                     TextButton(
-                        onClick = onDelete,
+                        onClick = { confirmingDelete = true },
                         modifier = Modifier.testTag("symptom-note-delete"),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text(AppStrings.get("symmark.delete", lang)) }
@@ -101,4 +109,21 @@ fun SymptomMarkNoteDialog(
             }
         }
     )
+
+    if (confirmingDelete && isEditing) {
+        DeleteConfirmDialog(
+            title        = AppStrings.get("symmark.delete_confirm_title", lang),
+            body         = AppStrings.get("symmark.delete_confirm_body", lang),
+            confirmLabel = AppStrings.get("action.remove", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = {
+                if (confirmingDelete) {
+                    confirmingDelete = false
+                    onDelete()
+                }
+            },
+            onDismiss    = { confirmingDelete = false },
+            testTagPrefix = "symptom-note-delete"
+        )
+    }
 }

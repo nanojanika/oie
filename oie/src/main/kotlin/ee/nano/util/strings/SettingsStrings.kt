@@ -259,8 +259,10 @@ internal val SettingsStrings = mapOf(
     ),
     "catalog.delete_sym_title"    to mapOf(AppLanguage.ET to "Kustuta sümptom?",            AppLanguage.EN to "Delete symptom?"),
     "catalog.delete_sym_body"     to mapOf(
-        AppLanguage.ET to "Kustutamine eemaldab selle sümptomi ka kõigist päevikusissekannetest.",
-        AppLanguage.EN to "Deleting will also remove this symptom from all diary entries."
+        AppLanguage.ET to "Kustutamine eemaldab selle sümptomi kõigist päevikusissekannetest, ka varasematest. " +
+            "Tühjaks jäänud sissekanne jääb alles ja loetakse endiselt sümptomipäevaks.",
+        AppLanguage.EN to "Deleting removes this symptom from every diary entry, past ones included. " +
+            "An entry left empty stays and still counts as a symptom day."
     ),
     "catalog.predefined"          to mapOf(AppLanguage.ET to "Vaikimisi",                   AppLanguage.EN to "Predefined"),
     "catalog.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.",       AppLanguage.EN to "No medications added."),

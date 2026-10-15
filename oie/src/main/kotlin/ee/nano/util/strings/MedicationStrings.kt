@@ -39,6 +39,7 @@ internal val MedicationStrings = mapOf(
     "med.manage_doses"           to mapOf(AppLanguage.ET to "Halda võtmisi",           AppLanguage.EN to "Manage doses"),
     "med.no_local_courses"       to mapOf(AppLanguage.ET to "Kohalikke ravimikuure pole.", AppLanguage.EN to "No local medication courses."),
     "med.delete_all_month_doses" to mapOf(AppLanguage.ET to "Kustuta kõik kuu võtmised", AppLanguage.EN to "Delete all doses for the month"),
+    "med.unmark_all_month_doses" to mapOf(AppLanguage.ET to "Eemalda kõik kuu võtmised", AppLanguage.EN to "Remove all doses for the month"),
     "med.delete_all"             to mapOf(AppLanguage.ET to "Kustuta kõik",        AppLanguage.EN to "Delete all"),
     "med.delete_course_btn"      to mapOf(AppLanguage.ET to "Kustuta ravimikuur",  AppLanguage.EN to "Delete medication course"),
     "med.add_new_course"         to mapOf(AppLanguage.ET to "+ Lisa ravimikuur",   AppLanguage.EN to "+ Add medication course"),

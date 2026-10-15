@@ -92,9 +92,12 @@ fun SymptomPicker(
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var symptomToEditId by rememberSaveable { mutableStateOf<Long?>(null) }
     val symptomToEdit = symptomToEditId?.let { id -> allSymptoms.firstOrNull { it.id == id } }
+    var symptomToDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val symptomToDelete = symptomToDeleteId?.let { id -> allSymptoms.firstOrNull { it.id == id } }
     ClearWhenTurnedReadOnly(readOnly = !enabled) {
         showAddDialog = false
         symptomToEditId = null
+        symptomToDeleteId = null
     }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     val suggestedSymptomIcon = remember(allSymptoms) {
@@ -291,12 +294,27 @@ fun SymptomPicker(
                     symptomToEditId = null
                 },
                 onDismiss      = { symptomToEditId = null },
-                onDelete       = {
-                    onDeleteCustom(symptom)
-                    symptomToEditId = null
-                }
+                onDelete       = { symptomToDeleteId = symptom.id }
             )
         }
+    }
+
+    symptomToDelete?.takeIf { enabled }?.let { symptom ->
+        DeleteConfirmDialog(
+            title        = AppStrings.get("catalog.delete_sym_title", lang),
+            body         = AppStrings.get("catalog.delete_sym_body", lang),
+            confirmLabel = AppStrings.get("action.delete", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = {
+                if (symptomToDeleteId == symptom.id) {
+                    symptomToDeleteId = null
+                    symptomToEditId = null
+                    onDeleteCustom(symptom)
+                }
+            },
+            onDismiss    = { symptomToDeleteId = null },
+            testTagPrefix = "symptom-delete"
+        )
     }
 }
 

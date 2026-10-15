@@ -260,6 +260,8 @@ class CalendarViewModel(
         return uiState
     }
 
+    fun isInactiveNow(): Boolean = stateNow().isInactive
+
     fun shownPersonKey(): String? = ShownPerson.of(contextRepo.selectedContext.value.activePerson).targetUid
 
     private var screenEffectsApplied = false
@@ -574,6 +576,9 @@ class CalendarViewModel(
         dayMarkState.insertQuickMark(date, timeSlot, hour, icon, stationId)
 
     fun updateQuickMark(mark: QuickMark): Unit = dayMarkState.updateQuickMark(mark)
+
+    fun updateQuickMark(mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit): Unit =
+        dayMarkState.updateQuickMark(mark, person, onApplied)
 
     fun quickMarkStartHour(date: String): Int = quickMarkStartHour(date, clock)
 

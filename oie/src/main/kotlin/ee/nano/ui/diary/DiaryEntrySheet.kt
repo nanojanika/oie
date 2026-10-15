@@ -42,7 +42,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -60,7 +59,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -95,7 +93,8 @@ fun DiaryEntrySheet(
     onDelete: (Long) -> Unit,
     onQuickMarkInserted: (QuickMark) -> Unit,
     onQuickMarkDeleted: (Long) -> Unit,
-    onQuickMarkUpdated: (QuickMark) -> Unit,
+    onQuickMarkUpdated: (mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit) -> Unit,
+    currentPersonKey: () -> String?,
     quickMarkStartHour: () -> Int,
     onAddCustomSymptom: (String, String) -> Unit,
     onAddCustomIcon: (String) -> Unit,
@@ -163,8 +162,9 @@ fun DiaryEntrySheet(
     QuickMarkLocationCard(
         mark      = editingQuickMark.takeIf { !readOnly },
         onDismiss = { editingQuickMarkId = null },
-        onUpdated = { updated ->
-            onQuickMarkUpdated(updated)
+        currentPersonKey = currentPersonKey,
+        onUpdated = { updated, person, onApplied ->
+            onQuickMarkUpdated(updated, person, onApplied)
             quickMarks = quickMarks.map { if (it.id == updated.id) updated else it }
         }
     )
@@ -432,31 +432,6 @@ fun DiaryEntrySheet(
             onDismiss    = { confirmingQuickMarkId = null }
         )
     }
-}
-
-@Composable
-private fun DeleteConfirmDialog(
-    title:        String,
-    body:         String,
-    confirmLabel: String,
-    cancelLabel:  String,
-    onConfirm:    () -> Unit,
-    onDismiss:    () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title            = { Text(title) },
-        text             = { Text(body) },
-        confirmButton    = {
-            Button(
-                onClick = onConfirm,
-                colors  = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-            ) { Text(confirmLabel) }
-        },
-        dismissButton    = {
-            TextButton(onClick = onDismiss) { Text(cancelLabel) }
-        }
-    )
 }
 
 @Composable

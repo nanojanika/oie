@@ -123,6 +123,57 @@ class UndoSurfaceSourceTest {
             Regex("""onDelete\s*=\s*\{\s*state.dependentToDeleteId = it\s*\}""").containsMatchIn(settings) &&
                 Regex("""onDelete\s*=\s*\{\s*onDelete\(dep.id\)\s*\}""").containsMatchIn(settings)
         )
+
+        val dayCard = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkNoteDialog.kt").readText()
+        assertTrue(dayCard.contains("\"symmark.delete_confirm_body\""))
+        assertTrue(
+            "The day card's delete must open the confirmation, not delete.",
+            dayCard.containsCode("onClick = { confirmingDelete = true }")
+        )
+        val beforeQuestion = dayCard.substringAfter("val lang").substringBefore("DeleteConfirmDialog(")
+        assertFalse(
+            "Only the confirmation may reach onDelete.",
+            Regex("""\bonDelete\b""").containsMatchIn(beforeQuestion)
+        )
+        val picker = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomPicker.kt").readText()
+        assertTrue(picker.contains("\"catalog.delete_sym_body\""))
+        assertTrue(
+            "Kustuta sümptom must open the confirmation, not delete.",
+            picker.containsCode("onDelete = { symptomToDeleteId = symptom.id }")
+        )
+        val deleteCall = Regex("""\bonDeleteCustom\(""")
+        assertEquals("onDeleteCustom is called once.", 1, deleteCall.findAll(picker).count())
+        assertEquals(
+            "…and that call is inside the confirmation.",
+            1,
+            deleteCall.findAll(picker.substringAfter("DeleteConfirmDialog(")).count()
+        )
+
+        val overlay = sourceFile("src/main/kotlin/ee/nano/ui/diary/MedicationTakenLogManagementOverlay.kt").readText()
+        assertTrue(overlay.contains("\"med.unmark_all_month_doses\""))
+        assertTrue(
+            "Eemalda kõik must open the confirmation, not remove.",
+            overlay.containsCode("pendingLogUnmark = PendingLogDeletion(entry.id, range, monthLabel)")
+        )
+        val deselectAllClick = overlay.substringAfter("\"medication-log-select-all\"")
+            .substringBefore("\"medication-log-deselect-all\"")
+        assertFalse(
+            "Eemalda kõik removes only from its confirmation.",
+            deselectAllClick.contains("onUnmarkTaken(")
+        )
+    }
+
+    @Test
+    fun `the quick mark location undo is guarded by the person it was raised for`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/QuickMarkLocationDialog.kt").readText()
+        val onConfirm = source.substringAfter("fun QuickMarkLocationCard(")
+
+        assertTrue(onConfirm.containsCode("val personAtRequest = currentPersonKey()"))
+        assertTrue(onConfirm.containsCode("guard = { currentPersonKey() == personAtRequest }"))
+        assertTrue(
+            "The person is captured before the write, as the day card does.",
+            onConfirm.indexOf("val personAtRequest") < onConfirm.indexOf("onUpdated(target.copy(")
+        )
     }
 
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")

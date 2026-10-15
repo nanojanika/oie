@@ -350,6 +350,7 @@ class DiaryOverlayInteractionTest {
 
         openDialog()
         composeRule.onNodeWithTag("symptom-note-delete").performClick()
+        composeRule.onNodeWithTag("symptom-note-delete-confirm").performClick()
         assertInvokerFocused()
 
         openDialog()
@@ -695,7 +696,7 @@ class DiaryOverlayInteractionTest {
         onDeleteDiaryEntry = {},
         onQuickMarkInserted = {},
         onQuickMarkDeleted = {},
-        onQuickMarkUpdated = {},
+        onQuickMarkUpdated = { _, _, _ -> },
         quickMarkStartHour = { 12 },
         currentPersonKey = { null },
         onDeleteAllTakenLogsInRange = { _, _, _ -> },

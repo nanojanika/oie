@@ -43,10 +43,14 @@ internal class CalendarDayMarkState(
         }
     }
 
-    fun updateQuickMark(mark: QuickMark) {
-        val targetUid = session.activeTargetUid
+    fun updateQuickMark(
+        mark: QuickMark,
+        targetUid: String? = session.activeTargetUid,
+        onApplied: (Boolean) -> Unit = {}
+    ) {
         scope.launch {
-            changeQuickMark.correct(mark, targetUid)
+            val applied = changeQuickMark.correct(mark, targetUid)
+            onApplied(applied)
             reloadAfterQuickMarkChange(mark.date)
         }
     }

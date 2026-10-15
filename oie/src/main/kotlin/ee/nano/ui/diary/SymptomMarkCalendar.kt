@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.util.enumOrNull
 import java.util.Locale
@@ -72,8 +73,13 @@ fun SymptomMarkCalendar(
         }
     }
 
+    ClearWhenTurnedReadOnly(state.isSymptomTabReadOnly) {
+        focusDateToRestore = null
+        resetNoteDialog()
+    }
+
     noteDialogDate
-        ?.takeIf { noteDialogTargetUid == state.activeTargetUid }
+        ?.takeIf { noteDialogTargetUid == state.activeTargetUid && !state.isSymptomTabReadOnly }
         ?.let { date ->
         val origin = enumOrNull<SymptomNoteOrigin>(noteDialogOrigin) ?: return@let
         val markIdAtOpen = noteDialogMarkId

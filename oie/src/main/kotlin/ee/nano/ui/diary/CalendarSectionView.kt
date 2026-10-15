@@ -373,6 +373,7 @@ fun CalendarSectionView(
             onQuickMarkInserted = actions.onQuickMarkInserted,
             onQuickMarkDeleted = actions.onQuickMarkDeleted,
             onQuickMarkUpdated = actions.onQuickMarkUpdated,
+            currentPersonKey = actions.currentPersonKey,
             quickMarkStartHour = { actions.quickMarkStartHour(data.dateStr) },
             onAddCustomSymptom = actions.onAddCustomSymptom,
             onAddCustomIcon = actions.onAddCustomIcon,
