@@ -49,7 +49,8 @@ fun MedicationListSection(
     onMarkTaken:     ((Long) -> Unit)?       = null,
     onUnmarkTaken:   ((Long) -> Unit)?       = null,
     onManageTakenLogs: (() -> Unit)?         = null,
-    readOnly:        Boolean                 = false
+    readOnly:        Boolean                 = false,
+    highlight:       CourseHighlight?        = null
 ) {
     val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
@@ -143,11 +144,12 @@ fun MedicationListSection(
                     ?: AppStrings.get("med.unknown", lang)
 
                 Card(
-                    modifier  = Modifier.fillMaxWidth(),
+                    modifier  = Modifier.fillMaxWidth().courseHighlight(highlight, entry.id),
                     shape     = MaterialTheme.shapes.small,
                     colors    = CardDefaults.cardColors(
-                        containerColor = color.copy(alpha = 0.08f)
+                        containerColor = color.copy(alpha = highlight.cardAlpha(entry.id))
                     ),
+                    border    = highlight.cardBorder(entry.id),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
                     Row(

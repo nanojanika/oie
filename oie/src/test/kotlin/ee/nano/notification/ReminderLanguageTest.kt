@@ -85,8 +85,33 @@ class ReminderLanguageTest {
         assertEquals("Taken", posted.actions.single().title)
         assertEquals("the app's own icons", ee.nano.R.drawable.ic_notification, posted.smallIcon.resId)
         assertEquals(ee.nano.R.drawable.ic_notification_taken, posted.actions.single().getIcon().resId)
-        assertEquals("the channel no longer sets lock-screen visibility, so the reminder does", Notification.VISIBILITY_PUBLIC, posted.visibility)
+        assertEquals("the channel no longer sets lock-screen visibility, so the reminder does", Notification.VISIBILITY_PRIVATE, posted.visibility)
+        assertEquals("Medication reminder", posted.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals("", shadowOf(posted.deleteIntent).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME))
+    }
+
+    @Test
+    fun `a locked screen shows only the reminder title in the app language`() {
+        UserProfileStore(app).setLanguage(AppLanguage.ET)
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        MedicationReminderReceiver().showNotification(app, payload("Desloratadine", isCustom = true).copy(targetName = "Mia", notes = "Söögi ajal"))
+
+        val posted = shadowOf(manager).allNotifications.single()
+        assertEquals("Mia: Desloratadine", shadowOf(posted).contentTitle)
+        assertEquals(Notification.VISIBILITY_PRIVATE, posted.visibility)
+        val public = posted.publicVersion
+        assertEquals("Ravimi meeldetuletus", public.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(null, public.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals(null, public.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+        assertEquals("no Taken button on a locked screen", 0, public.actions?.size ?: 0)
+        val tap = shadowOf(posted.contentIntent).savedIntent
+        assertEquals(7L, tap.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L))
+        assertEquals(false, tap.getBooleanExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID_IS_REMOTE, true))
+        manager.cancelAll()
+        MedicationReminderReceiver().showNotification(app, payload().copy(entryId = 900L, remoteId = 900L))
+        val synced = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
+        assertEquals(true, synced.getBooleanExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID_IS_REMOTE, false))
     }
 
     @Test

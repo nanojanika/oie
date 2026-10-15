@@ -382,11 +382,18 @@ class MedicationReminderAlarmTest {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         insertEntry(entry(id = 0L, medicationId = medId))
 
-        val receiver = BootReminderReceiver()
-        attachPendingResult(receiver)
-        receiver.onReceive(app, Intent(Intent.ACTION_POWER_CONNECTED))
+        listOf(
+            Intent(Intent.ACTION_POWER_CONNECTED),
+            Intent("android.intent.action.QUICKBOOT_POWERON").setClass(app, BootReminderReceiver::class.java),
+            Intent("com.htc.intent.action.QUICKBOOT_POWERON").setClass(app, BootReminderReceiver::class.java),
+            Intent().setClass(app, BootReminderReceiver::class.java)
+        ).forEach { intent ->
+            val receiver = BootReminderReceiver()
+            attachPendingResult(receiver)
+            receiver.onReceive(app, intent)
 
-        assertFalse(shadowOf(receiver).wentAsync())
+            assertFalse(intent.toString(), shadowOf(receiver).wentAsync())
+        }
         assertTrue(alarms().isEmpty())
     }
 

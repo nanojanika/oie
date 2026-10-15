@@ -166,6 +166,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_GOTO_DIARY_MED, true)
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
+                putExtra(EXTRA_ENTRY_ID_IS_REMOTE, payload.remoteId != null && payload.remoteId == payload.entryId)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 AppLog.d(TAG) { "Configuring launch intent: targetUid=${payload.targetUid}, entryId=${payload.entryId}" }
             }
@@ -190,7 +191,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
             .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
-            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(lockScreenVersion(context, lang))
             .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setDeleteIntent(dismissPending)
@@ -204,6 +206,13 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         )
         AppLog.d(TAG) { "Notification shown for entry ${payload.entryId} (isSnooze=${payload.isSnooze})" }
     }
+
+    private fun lockScreenVersion(context: Context, lang: AppLanguage) =
+        androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(AppStrings.get("notif.med_public_title", lang))
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
+            .build()
 
     private fun handleDismissed(intent: Intent) {
         val shown = ReminderPayload.from(intent) ?: return
@@ -279,6 +288,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_TARGET_NAME = "targetName"
         const val EXTRA_IS_SNOOZE   = "isSnooze"
         const val EXTRA_GOTO_DIARY_MED = "gotoDiaryMed"
+        const val EXTRA_ENTRY_ID_IS_REMOTE = "entryIdIsRemote"
         
         const val EXTRA_REMINDER_TYPE = "reminderType"
         const val EXTRA_REMINDER_TIME = "reminderTime"

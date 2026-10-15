@@ -1,6 +1,7 @@
 package ee.nano.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import ee.nano.domain.enum.DefaultTab
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
@@ -49,7 +52,9 @@ import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberAppUndoController
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.rememberWindowSizeClass
+import ee.nano.ui.diary.COURSE_FOCUS_WAIT_MS
 import ee.nano.ui.diary.CalendarRoute
+import ee.nano.ui.diary.CourseFocus
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.ForecastRoute
 import ee.nano.ui.forecast.OieForecastViewModel
@@ -87,6 +92,12 @@ fun AppShell(
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
     var showEditProfile   by rememberSaveable { mutableStateOf(false) }
+    var courseFocus by rememberSaveable(stateSaver = CourseFocus.Saver) { mutableStateOf<CourseFocus?>(null) }
+    LaunchedEffect(courseFocus?.token) {
+        val focus = courseFocus ?: return@LaunchedEffect
+        delay((focus.deadlineMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        if (courseFocus?.token == focus.token) courseFocus = null
+    }
 
     val sectionStates = rememberSaveableStateHolder()
     var sectionGenerations by rememberSaveable { mutableStateOf(IntArray(NavSection.entries.size)) }
@@ -100,6 +111,7 @@ fun AppShell(
         activeSectionName = target.section.name
         target.diarySubTab?.let { diarySubTabName = it.name }
         if (target.selectsPerson) syncVm.selectExclusivePerson(target.personUid)
+        courseFocus = (request as? LaunchNavigation.DiaryMedication)?.let { courseFocusOf(it, syncVm.currentUid.value) }
     }
 
     val selection = remember(syncVm) {
@@ -160,12 +172,28 @@ fun AppShell(
                         appViewModel.setDefaultTab(newTab)
                         diarySubTabName = homeDiarySubTab(newTab).name
                     },
-                    onOpenDiary = { activeSectionName = NavSection.DIARY.name }
+                    onOpenDiary = { activeSectionName = NavSection.DIARY.name },
+                    courseFocus = courseFocus?.takeIf { it.isLive() },
+                    onCourseFocused = { courseFocus = null }
                 )
             }
         }
     }
 }
+}
+
+internal fun courseFocusOf(
+    request: LaunchNavigation.DiaryMedication,
+    currentUid: String?,
+    nowMillis: Long = SystemClock.elapsedRealtime()
+): CourseFocus? = request.courseId()?.let { id ->
+    CourseFocus(
+        targetUid = request.targetUid.takeUnless { it.isNullOrBlank() || it == currentUid },
+        entryId = id,
+        byRemoteId = request.entryIdIsRemote,
+        token = Random.nextLong(),
+        deadlineMillis = nowMillis + COURSE_FOCUS_WAIT_MS
+    )
 }
 
 internal fun startSection(setupPending: Boolean, resolvedDefaultTab: DefaultTab): NavSection =
@@ -231,7 +259,9 @@ private fun SectionContent(
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
     onDefaultTabChanged: (DefaultTab) -> Unit,
-    onOpenDiary:         () -> Unit
+    onOpenDiary:         () -> Unit,
+    courseFocus:         CourseFocus?,
+    onCourseFocused:     () -> Unit
 ) {
     when (activeSection) {
         NavSection.OIE          -> OieRoute(
@@ -249,7 +279,9 @@ private fun SectionContent(
             selection     = selection,
             activeSubTab  = diarySubTab,
             onSubTabChanged = onDiarySubTabChanged,
-            onLanguageChanged = onLanguageChanged
+            onLanguageChanged = onLanguageChanged,
+            courseFocus   = courseFocus,
+            onCourseFocused = onCourseFocused
         )
         NavSection.ANALYSIS        -> AnalysisRoute(
             dataViewModel = koinViewModel<AnalysisDataViewModel>(),

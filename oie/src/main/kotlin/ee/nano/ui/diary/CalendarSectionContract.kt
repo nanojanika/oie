@@ -67,7 +67,8 @@ data class CalendarSectionState(
     val activeProfile: UserProfile = UserProfile(),
     val selectedContext: SelectedAppContext = SelectedAppContext(),
     val readOnlyReason: DiaryReadOnlyReason = DiaryReadOnlyReason.None,
-    val writeRejected: Boolean = false
+    val writeRejected: Boolean = false,
+    val courseFocus: CourseFocus? = null
 )
 
 sealed interface DiaryReadOnlyReason {
@@ -132,5 +133,6 @@ data class CalendarSectionActions(
     val onDismissWriteRejected: () -> Unit = {},
     val onMarkDay: (String, String) -> Unit = { _, _ -> },
     val onRemoveSymptomMark: (String, Long) -> Unit = { _, _ -> },
-    val onRestoreDayMark: (RemovedDayMark, (Boolean) -> Unit) -> Unit = { _, onApplied -> onApplied(false) }
+    val onRestoreDayMark: (RemovedDayMark, (Boolean) -> Unit) -> Unit = { _, onApplied -> onApplied(false) },
+    val onCourseFocused: () -> Unit = {}
 )

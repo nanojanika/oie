@@ -1,11 +1,12 @@
 package ee.nano.domain.enum
 
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 
-enum class MedicationStatus(val labelEt: String, val labelEn: String) {
-    COMPLETED("Lõpetatud",   "Completed"),
-    ACTIVE("Aktiivne",       "Active"),
-    PLANNED("Planeeritud",   "Planned");
+enum class MedicationStatus(val labelKey: String) {
+    COMPLETED("med.status.completed"),
+    ACTIVE("med.status.active"),
+    PLANNED("med.status.planned");
 
-    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
+    fun label(lang: AppLanguage): String = AppStrings.get(labelKey, lang)
 }

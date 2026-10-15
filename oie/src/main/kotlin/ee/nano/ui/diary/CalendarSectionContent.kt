@@ -18,7 +18,9 @@ fun CalendarRoute(
     selection:     SharedSelectionActions,
     activeSubTab:  DiarySubTab,
     onSubTabChanged: (DiarySubTab) -> Unit,
-    onLanguageChanged: (AppLanguage) -> Unit
+    onLanguageChanged: (AppLanguage) -> Unit,
+    courseFocus: CourseFocus? = null,
+    onCourseFocused: () -> Unit = {}
 ) {
     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -35,7 +37,8 @@ fun CalendarRoute(
         selectedDateForEntry = selectedDateForEntry,
         showDayMedicationsDialog = showDayMedicationsDialog,
         selectedDateStr = selectedDateStr,
-        showManageTakenLogs = showManageTakenLogs
+        showManageTakenLogs = showManageTakenLogs,
+        courseFocus = courseFocus
     )
 
     LaunchedEffect(showDayMedicationsDialog, showManageTakenLogs) {
@@ -54,7 +57,8 @@ fun CalendarRoute(
         setSelectedDateForEntry = { selectedDateForEntry = it },
         setShowDayMedicationsDialog = { showDayMedicationsDialog = it },
         setSelectedDateStr = { selectedDateStr = it },
-        setShowManageTakenLogs = { showManageTakenLogs = it }
+        setShowManageTakenLogs = { showManageTakenLogs = it },
+        onCourseFocused = onCourseFocused
     )
 
     val sheetsStale = closeStaleDiarySheets(state) {
@@ -85,7 +89,8 @@ fun rememberCalendarSectionActions(
     setSelectedDateForEntry: (String?) -> Unit,
     setShowDayMedicationsDialog: (Boolean) -> Unit,
     setSelectedDateStr: (String?) -> Unit,
-    setShowManageTakenLogs: (Boolean) -> Unit
+    setShowManageTakenLogs: (Boolean) -> Unit,
+    onCourseFocused: () -> Unit = {}
 ): CalendarSectionActions = buildCalendarSectionActions(
     viewModel = viewModel,
     selection = selection,
@@ -98,7 +103,8 @@ fun rememberCalendarSectionActions(
     setSelectedDateForEntry = setSelectedDateForEntry,
     setShowDayMedicationsDialog = setShowDayMedicationsDialog,
     setSelectedDateStr = setSelectedDateStr,
-    setShowManageTakenLogs = setShowManageTakenLogs
+    setShowManageTakenLogs = setShowManageTakenLogs,
+    onCourseFocused = onCourseFocused
 )
 
 internal fun buildCalendarSectionActions(
@@ -113,7 +119,8 @@ internal fun buildCalendarSectionActions(
     setSelectedDateForEntry: (String?) -> Unit,
     setShowDayMedicationsDialog: (Boolean) -> Unit,
     setSelectedDateStr: (String?) -> Unit,
-    setShowManageTakenLogs: (Boolean) -> Unit
+    setShowManageTakenLogs: (Boolean) -> Unit,
+    onCourseFocused: () -> Unit = {}
 ): CalendarSectionActions {
     return CalendarSectionActions(
         onNavigateMonth = { viewModel.navigateMonth(it) },
@@ -332,6 +339,7 @@ internal fun buildCalendarSectionActions(
         onLoadTakenLogsForEntryInRange = { entryId, start, end ->
             viewModel.loadTakenLogsForEntryInRange(entryId, start, end)
         },
-        onDismissWriteRejected = { viewModel.dismissWriteRejected() }
+        onDismissWriteRejected = { viewModel.dismissWriteRejected() },
+        onCourseFocused = onCourseFocused
     )
 }
