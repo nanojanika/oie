@@ -180,3 +180,12 @@ internal fun resolveTakenEntryIds(
             ?: log.medicationEntryId
     }
     .toSet()
+
+internal fun courseTakenFacts(
+    logs: List<MedicationTakenLog>,
+    entryId: Long,
+    remoteId: Long?,
+    date: String
+): List<MedicationTakenLog> = logs.filter { log ->
+    log.date == date && (log.medicationEntryId == entryId || (remoteId != null && log.medicationEntryId == remoteId))
+}

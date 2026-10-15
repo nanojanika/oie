@@ -14,6 +14,7 @@ import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.sync.SYNC_VIEW_MODEL_LOG_TAG
+import ee.nano.sync.SyncTarget
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakePersonCacheRepository
@@ -28,6 +29,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import ee.nano.domain.repository.IPendingCleanupRepository
 import org.junit.Rule
 import org.junit.Test
 
@@ -75,6 +78,7 @@ class RemoteWriteRouterTest {
         "deleteMedicationRecordRemote" to { router.deleteMedicationRecordRemote(5L, target) },
         "uploadMedicationTakenLog" to { router.uploadMedicationTakenLog(log, target) },
         "uploadOwnTakenFact" to { router.uploadOwnTakenFact(log, target) },
+        "uploadTakenFactOnce" to { router.uploadTakenFactOnce(log, target) },
         "deleteMedicationTakenLogRemote" to { router.deleteMedicationTakenLogRemote(6L, target) },
         "deleteOwnRemoteSymptomMarkByDate" to { router.deleteOwnRemoteSymptomMarkByDate(DAY) },
         "updateChildSymptomMark" to { router.updateChildSymptomMark(target ?: "child", mark) },
@@ -173,6 +177,96 @@ class RemoteWriteRouterTest {
         router.uploadOwnTakenFact(log.copy(takenByUid = "stale"), "child")
 
         assertEquals(FakeSyncRoles.Call("uploadMedicationTakenLog", listOf("child", log.copy(takenByUid = "me"))), sync.calls.single())
+    }
+
+    @Test
+    fun `the course's one fact is written again even when the person's synced facts hold it`() {
+        val fact = log.copy(id = medicationTakenFactId(3L, DAY))
+        sync.remoteOwnMedicationTakenLogs.value = listOf(fact)
+        sync.childrenMedicationTakenLogs.value = mapOf("child" to listOf(fact))
+        sync.dependentMedicationTakenLogs.value = mapOf("dep" to listOf(fact))
+        settle(null to false, "child" to false, "dep" to true)
+
+        router.uploadTakenFactOnce(log, null)
+        router.uploadTakenFactOnce(log, "child")
+        router.uploadTakenFactOnce(log, "dep")
+
+        assertEquals(listOf("me", "child", "dep"), sync.calls.map { it.args[0] })
+    }
+
+    @Test
+    fun `an older-id fact of the course and day stops the write once the person's listener has settled`() {
+        sync.childrenMedicationTakenLogs.value = mapOf("child" to listOf(log.copy(id = 41L)))
+
+        router.uploadTakenFactOnce(log, "child")
+        assertEquals("not settled: written", 1, sync.calls.size)
+
+        settle("child" to false)
+        sync.calls.clear()
+        router.uploadTakenFactOnce(log, "child")
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+
+        router.uploadTakenFactOnce(log.copy(date = "2026-05-05"), "child")
+        router.uploadTakenFactOnce(log.copy(medicationEntryId = 4L), "child")
+        router.uploadTakenFactOnce(log, "dep")
+        assertEquals("another day, course and person are written", 3, sync.calls.size)
+    }
+
+    @Test
+    fun `an older-id fact whose delete is queued does not stop the write`() {
+        sync.childrenMedicationTakenLogs.value = mapOf("child" to listOf(log.copy(id = 41L)))
+        settle("child" to false)
+        sync.currentUid.value = null
+        router.deleteMedicationTakenLogRemote(41L, "child")
+        sync.currentUid.value = "me"
+
+        router.uploadTakenFactOnce(log, "child")
+
+        assertEquals(listOf(FakeSyncRoles.Call("uploadMedicationTakenLog", listOf("child", log.copy(takenByUid = "me")))), sync.calls)
+    }
+
+    @Test
+    fun `an unmark made while the mark waits on the queue goes out after the mark`() {
+        val gate = CompletableDeferred<Unit>()
+        val gated = object : IPendingCleanupRepository by queue {
+            override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> = gate.await().let { queue.getPendingRemoteCleanups() }
+        }
+        val gatedRouter = remoteWriteRouter(
+            sync, profile, personCache, catalog, currentStationId = { 23 },
+            remoteDeletes = remoteCleanupFlusher(sync, profile, gated, scope = virtualTimeAppScope(scheduler), clock = { DELETED_AT }).remoteDeletes,
+        )
+        val factId = medicationTakenFactId(3L, DAY)
+        sync.childrenMedicationTakenLogs.value = mapOf("child" to listOf(log.copy(id = 41L)))
+        settle("child" to false)
+        sync.currentUid.value = null
+        gatedRouter.deleteMedicationTakenLogRemote(41L, "child")
+        sync.currentUid.value = "me"
+
+        gatedRouter.uploadTakenFactOnce(log, "child")
+        gatedRouter.deleteMedicationTakenLogRemote(factId, "child")
+        assertEquals("both wait on the held read", emptyList<FakeSyncRoles.Call>(), sync.calls)
+        gate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(
+            listOf(
+                FakeSyncRoles.Call("uploadMedicationTakenLog", listOf("child", log.copy(takenByUid = "me"))),
+                FakeSyncRoles.Call("deleteMedicationTakenLogRemoteAwait", listOf("child", factId)),
+            ),
+            sync.calls
+        )
+    }
+
+    @Test
+    fun `the taken-log listener key is the sync layer's`() {
+        val collection = "medicationTakenLogs"
+        assertEquals("${SyncTarget.Self.logLabel()}:$collection", takenLogsListenerKey(null, isDependent = false))
+        assertEquals("${SyncTarget.Child("u").logLabel()}:$collection", takenLogsListenerKey("u", isDependent = false))
+        assertEquals("${SyncTarget.Dependent("d").logLabel()}:$collection", takenLogsListenerKey("d", isDependent = true))
+    }
+
+    private fun settle(vararg persons: Pair<String?, Boolean>) {
+        sync.settledListenerKeys.value = persons.mapTo(HashSet()) { (person, isDependent) -> takenLogsListenerKey(person, isDependent) }
     }
 
     @Test

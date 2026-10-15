@@ -186,10 +186,7 @@ internal fun buildCalendarSectionActions(
                     viewModel.unmarkMedicationTaken(entryId)
                 }
                 val entry = state.mergedEntries.find { it.id == entryId }
-                val rId = entry?.remoteId
-                state.activeRemoteMedicationTakenLogs.filter { log ->
-                    log.date == state.currentDay && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
-                }.forEach { log ->
+                courseTakenFacts(state.activeRemoteMedicationTakenLogs, entryId, entry?.remoteId, state.currentDay).forEach { log ->
                     if (state.selectedChildUid != null) {
                         viewModel.deleteMedicationTakenLogRemote(log.id, state.selectedChildUid)
                     } else if (state.selectedDependentId != null) {
@@ -216,10 +213,17 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) {
                 if (entryId in state.localEntryIds) {
                     viewModel.unmarkMedicationTaken(entryId, date)
-                } else if (state.activeTargetUid != null) {
-                    viewModel.deleteMedicationTakenLogRemote(logId, state.activeTargetUid)
                 } else {
-                    viewModel.unmarkRemoteEntryTakenToday(entryId, logId, date)
+                    val entry = state.mergedEntries.find { it.id == entryId }
+                    val factIds = (courseTakenFacts(state.activeRemoteMedicationTakenLogs, entryId, entry?.remoteId, date).map { it.id } + logId)
+                        .filter { it != 0L }.distinct()
+                    factIds.forEach { factId ->
+                        if (state.activeTargetUid != null) {
+                            viewModel.deleteMedicationTakenLogRemote(factId, state.activeTargetUid)
+                        } else {
+                            viewModel.unmarkRemoteEntryTakenToday(entryId, factId, date)
+                        }
+                    }
                 }
             }
         },

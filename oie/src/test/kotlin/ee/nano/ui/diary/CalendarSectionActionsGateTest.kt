@@ -5,6 +5,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
@@ -104,6 +105,34 @@ class CalendarSectionActionsGateTest {
         verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, SelectedAppContext().station.id, any()) }
         verify { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
         assertEquals(listOf<String?>(null), selected)
+    }
+
+    @Test
+    fun `a day-sheet unmark deletes every synced fact of the course that day`() {
+        val facts = listOf(
+            MedicationTakenLog(id = 41L, medicationEntryId = 9L, date = DATE),
+            MedicationTakenLog(id = 42L, medicationEntryId = 9L, date = DATE),
+            MedicationTakenLog(id = 43L, medicationEntryId = 9L, date = "2026-09-21"),
+            MedicationTakenLog(id = 44L, medicationEntryId = 8L, date = DATE)
+        )
+        val actions = actionsFor(listOf(openChild), loaded = true, takenLogs = facts)
+
+        actions.onUnmarkMedicationTakenOnDate(9L, 41L, DATE)
+
+        verify(exactly = 1) { viewModel.deleteMedicationTakenLogRemote(41L, CHILD) }
+        verify(exactly = 1) { viewModel.deleteMedicationTakenLogRemote(42L, CHILD) }
+        verify(exactly = 2) { viewModel.deleteMedicationTakenLogRemote(any(), any()) }
+    }
+
+    @Test
+    fun `a day-sheet unmark with no synced fact deletes the sheet's own, and nothing for none`() {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+
+        actions.onUnmarkMedicationTakenOnDate(9L, 7L, DATE)
+        actions.onUnmarkMedicationTakenOnDate(9L, 0L, DATE)
+
+        verify(exactly = 1) { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
+        verify(exactly = 1) { viewModel.deleteMedicationTakenLogRemote(any(), any()) }
     }
 
     @Test
@@ -227,7 +256,7 @@ class CalendarSectionActionsGateTest {
         actions.onDeleteAllTakenLogsInRange(4L, DATE, DATE)
     }
 
-    private fun actionsFor(children: List<LinkedChild>, loaded: Boolean): CalendarSectionActions {
+    private fun actionsFor(children: List<LinkedChild>, loaded: Boolean, takenLogs: List<MedicationTakenLog> = emptyList()): CalendarSectionActions {
         val reason = resolveDiaryReadOnlyReason(
             ownInactive = false,
             selectedChildUid = CHILD,
@@ -240,7 +269,7 @@ class CalendarSectionActionsGateTest {
             selection = object : SharedSelectionActions by NoSharedSelection {
                 override fun selectPerson(uid: String?) { selected += uid }
             },
-            state = state(reason, children),
+            state = state(reason, children, takenLogs),
             onLanguageChanged = {},
             onSubTabChanged = {},
             onUpdateHeader = {},
@@ -253,7 +282,7 @@ class CalendarSectionActionsGateTest {
         )
     }
 
-    private fun state(reason: DiaryReadOnlyReason, children: List<LinkedChild>): CalendarSectionState {
+    private fun state(reason: DiaryReadOnlyReason, children: List<LinkedChild>, takenLogs: List<MedicationTakenLog>): CalendarSectionState {
         val readOnly = reason != DiaryReadOnlyReason.None
         return CalendarSectionState(
             calendarState = CalendarUiState.Loading,
@@ -274,7 +303,7 @@ class CalendarSectionActionsGateTest {
             activeRemoteQuickMarks = emptyList(),
             activeRemoteMedicationEntries = emptyList(),
             activeRemoteMedicationRecords = emptyList(),
-            activeRemoteMedicationTakenLogs = emptyList(),
+            activeRemoteMedicationTakenLogs = takenLogs,
             mergedEntries = emptyList(),
             mergedMedications = emptyList(),
             mergedRemoteRecordMap = emptyMap(),

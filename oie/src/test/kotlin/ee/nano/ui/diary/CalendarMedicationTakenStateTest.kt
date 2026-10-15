@@ -49,6 +49,20 @@ class CalendarMedicationTakenStateTest {
         )
     }
 
+    @Test
+    fun `a course's taken facts of a day are all its facts under either id`() {
+        val logs = listOf(
+            MedicationTakenLog(id = 1, medicationEntryId = 900, date = "2026-08-14"),
+            MedicationTakenLog(id = 2, medicationEntryId = 900, date = "2026-08-14"),
+            MedicationTakenLog(id = 3, medicationEntryId = 40, date = "2026-08-14"),
+            MedicationTakenLog(id = 4, medicationEntryId = 900, date = "2026-08-13"),
+            MedicationTakenLog(id = 5, medicationEntryId = 901, date = "2026-08-14")
+        )
+
+        assertEquals(listOf(1L, 2L, 3L), courseTakenFacts(logs, entryId = 40, remoteId = 900, date = "2026-08-14").map { it.id })
+        assertEquals(listOf(1L, 2L), courseTakenFacts(logs, entryId = 900, remoteId = null, date = "2026-08-14").map { it.id })
+    }
+
     private fun entry(id: Long, remoteId: Long? = null) = MedicationEntry(
         id = id,
         medicationId = 1,

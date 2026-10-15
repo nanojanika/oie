@@ -6,4 +6,6 @@ interface RemoteDeleteQueue {
     fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit = {})
 
     suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?)
+
+    fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit)
 }
