@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
+import ee.nano.testsupport.TestClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -342,18 +343,42 @@ class GetMergedOieDataUseCaseTest {
     }
 
     @Test
-    fun `a successful station still falls back to its own forecast`() = runBlocking {
+    fun `a successful station gets no forecast fill and the forecast is never asked for`() = runBlocking {
         val date = "2026-07-20"
         mockOieRepo.dataByStation[OieStation.TARTU] = emptyList()
         mockForecastRepo.snapshotsByLocation["tartu"] = createSnapshot(date, 48, 25.0)
 
         val result = useCase.forStations(setOf(48), date, date, listOf(OieStation.TARTU))
 
-        val rows = result.perStation[OieStation.TARTU]!!
-        assertEquals(1, rows.size)
-        assertTrue(rows[0].isForecast)
-        assertEquals(OieStation.TARTU.id, rows[0].station)
+        assertTrue(result.perStation[OieStation.TARTU]!!.isEmpty())
         assertTrue(result.failedStations.isEmpty())
+        assertEquals(0, mockForecastRepo.calls)
+    }
+
+    @Test
+    fun `forStations keeps the measured rows the single-station merge keeps`() = runBlocking {
+        val today = "2026-07-20"
+        val clock = TestClock(java.time.Instant.parse("${today}T09:00:00Z"))
+        mockOieRepo.dataByStation[OieStation.TARTU] = listOf(
+            OieMeasurement(measured = "2026-07-20 12:00:00", value = "0", station = 25, indicator = 48),
+            OieMeasurement(measured = "2026-07-19 12:00:00", value = "0", station = 25, indicator = 48),
+            OieMeasurement(measured = "2026-07-18 13:00:00", value = "6.0", station = 25, indicator = 48),
+            OieMeasurement(measured = "2026-07-18 12:00:00", value = "7.0", station = 25, indicator = 51),
+            OieMeasurement(measured = "2026-07-18 12:00:00", value = "5.0", station = 25, indicator = 48),
+            OieMeasurement(measured = "2026-07-18 12:00:00", value = "3.0", station = 25, indicator = 49),
+            OieMeasurement(measured = "2026-07-17 12:00:00", value = "1.0", station = 25, indicator = 48)
+        )
+        val dated = GetMergedOieDataUseCase(mockOieRepo, mockForecastRepo, clock)
+
+        val rows = dated.forStations(setOf(48, 51), "2026-07-18", today, listOf(OieStation.TARTU))
+            .perStation.getValue(OieStation.TARTU)
+        val merged = dated(setOf(48, 51), "2026-07-18", today, OieStation.TARTU)
+
+        assertEquals(
+            listOf("5.0" to 48, "7.0" to 51, "0" to 48),
+            rows.map { it.value to it.indicator }
+        )
+        assertEquals(merged.filterNot { it.isForecast }, rows)
     }
 
     @Test
@@ -454,7 +479,11 @@ class GetMergedOieDataUseCaseTest {
         var snapshot: OieForecastSnapshot? = null
         val snapshotsByLocation: MutableMap<String, OieForecastSnapshot> = mutableMapOf()
 
-        override suspend fun getLatestForecast(locationId: String) =
-            snapshotsByLocation[locationId] ?: snapshot
+        var calls = 0
+
+        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
+            calls++
+            return snapshotsByLocation[locationId] ?: snapshot
+        }
     }
 }
