@@ -29,8 +29,7 @@ sealed interface ComparisonEvidence {
 
     data class Comparable(
         override val medicationStats: MedicationCohortStats,
-        override val nonMedicationStats: MedicationCohortStats,
-        val difference: Float
+        override val nonMedicationStats: MedicationCohortStats
     ) : ComparisonEvidence
 }
 

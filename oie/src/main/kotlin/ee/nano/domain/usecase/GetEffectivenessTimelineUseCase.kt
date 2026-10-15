@@ -248,7 +248,7 @@ class GetEffectivenessTimelineUseCase(
                     symptomFrequencies = nonMedExtra.frequencies
                 )
                 
-                OieComparison(indicator, ComparisonEvidence.Comparable(medStats, nonMedStats, medRate - nonMedRate))
+                OieComparison(indicator, ComparisonEvidence.Comparable(medStats, nonMedStats))
             }.sortedWith(
                 compareByDescending<OieComparison> { it.evidence.hasExposure }
                     .thenByDescending {

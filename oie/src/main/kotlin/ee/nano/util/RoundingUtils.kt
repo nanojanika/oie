@@ -16,5 +16,8 @@ object RoundingUtils {
             .toInt()
     }
 
-    fun roundToWholePercentagePoints(value: Float): Int = roundToWholePercentage(value)
+    fun wholePercentageOf(count: Int, total: Int): Int {
+        if (total <= 0) return 0
+        return BigDecimal(count).multiply(BigDecimal("100")).divide(BigDecimal(total), 0, RoundingMode.HALF_UP).toInt()
+    }
 }

@@ -347,8 +347,8 @@ private fun DetailedComparisonSection(
         ) {
             val medDayLabel = AppStrings.getPlural("analysis.day_count", medStats.denominator, lang).replace("{count}", medStats.denominator.toString())
             val nonMedDayLabel = AppStrings.getPlural("analysis.day_count", nonMedStats.denominator, lang).replace("{count}", nonMedStats.denominator.toString())
-            val medRatePercent = if (medDenominator > 0) RoundingUtils.roundToWholePercentage(medStats.rate) else 0
-            val nonMedRatePercent = if (nonMedDenominator > 0) RoundingUtils.roundToWholePercentage(nonMedStats.rate) else 0
+            val medRatePercent = RoundingUtils.wholePercentageOf(medStats.numerator, medDenominator)
+            val nonMedRatePercent = RoundingUtils.wholePercentageOf(nonMedStats.numerator, nonMedDenominator)
 
             Spacer(modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(Spacing.sm))
@@ -450,6 +450,8 @@ private fun DetailedComparisonSection(
                 nonMedDenominator = nonMedDenominator
             )
         }
+
+        ComparisonSummary(indicator = indicator, texts = comparisonSummaryTexts(evidence, lang))
     }
 }
 
@@ -520,12 +522,8 @@ private fun ComparisonItemRow(
     nonMedCount: Int,
     nonMedDenominator: Int
 ) {
-    val medPercent = if (medDenominator > 0) {
-        RoundingUtils.roundToWholePercentage(medCount.toFloat() / medDenominator)
-    } else 0
-    val nonMedPercent = if (nonMedDenominator > 0) {
-        RoundingUtils.roundToWholePercentage(nonMedCount.toFloat() / nonMedDenominator)
-    } else 0
+    val medPercent = RoundingUtils.wholePercentageOf(medCount, medDenominator)
+    val nonMedPercent = RoundingUtils.wholePercentageOf(nonMedCount, nonMedDenominator)
 
     Row(
         modifier = Modifier

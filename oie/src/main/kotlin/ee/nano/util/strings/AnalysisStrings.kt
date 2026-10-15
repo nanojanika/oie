@@ -198,24 +198,40 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "No measured exposure days"
     ),
     "analysis.effectiveness.progress_format" to mapOf(
-        AppLanguage.ET to "{current}/{total} päev",
-        AppLanguage.EN to "{current}/{total} day"
+        AppLanguage.ET to "{cohort}: {total} kokkupuutepäevast {current} päeval märgiti sümptomid",
+        AppLanguage.EN to "{cohort}: {current} of {total} exposed day had recorded symptoms"
     ),
     "analysis.effectiveness.progress_format.plural" to mapOf(
-        AppLanguage.ET to "{current}/{total} päeva",
-        AppLanguage.EN to "{current}/{total} days"
+        AppLanguage.ET to "{cohort}: {total} kokkupuutepäevast {current} päeval märgiti sümptomid",
+        AppLanguage.EN to "{cohort}: {current} of {total} exposed days had recorded symptoms"
+    ),
+    "analysis.effectiveness.progress_none" to mapOf(
+        AppLanguage.ET to "{cohort}: {total} kokkupuutepäevast ühelgi päeval ei märgitud sümptomeid",
+        AppLanguage.EN to "{cohort}: the {total} exposed day had no recorded symptoms"
+    ),
+    "analysis.effectiveness.progress_none.plural" to mapOf(
+        AppLanguage.ET to "{cohort}: {total} kokkupuutepäevast ühelgi päeval ei märgitud sümptomeid",
+        AppLanguage.EN to "{cohort}: none of {total} exposed days had recorded symptoms"
     ),
     "analysis.effectiveness.diff_less" to mapOf(
-        AppLanguage.ET to "{value} protsendipunkti vähem sümptomeid",
-        AppLanguage.EN to "{value} percentage points fewer symptoms"
+        AppLanguage.ET to "Ravimipäevadel oli {association} {value} protsendipunkti võrra väiksem; seda {monitoring}.",
+        AppLanguage.EN to "With medication, {association} was {value} percentage point lower; this {monitoring}."
+    ),
+    "analysis.effectiveness.diff_less.plural" to mapOf(
+        AppLanguage.ET to "Ravimipäevadel oli {association} {value} protsendipunkti võrra väiksem; seda {monitoring}.",
+        AppLanguage.EN to "With medication, {association} was {value} percentage points lower; this {monitoring}."
     ),
     "analysis.effectiveness.diff_more" to mapOf(
-        AppLanguage.ET to "{value} protsendipunkti rohkem sümptomeid",
-        AppLanguage.EN to "{value} percentage points more symptoms"
+        AppLanguage.ET to "Ravimipäevadel oli {association} {value} protsendipunkti võrra suurem; seda {monitoring}.",
+        AppLanguage.EN to "With medication, {association} was {value} percentage point higher; this {monitoring}."
+    ),
+    "analysis.effectiveness.diff_more.plural" to mapOf(
+        AppLanguage.ET to "Ravimipäevadel oli {association} {value} protsendipunkti võrra suurem; seda {monitoring}.",
+        AppLanguage.EN to "With medication, {association} was {value} percentage points higher; this {monitoring}."
     ),
     "analysis.effectiveness.diff_same" to mapOf(
-        AppLanguage.ET to "Sümptomite esinemise määr on sama",
-        AppLanguage.EN to "Symptom overlap rate is the same"
+        AppLanguage.ET to "Ravimipäevadel ja ravimita päevadel oli {association} sama.",
+        AppLanguage.EN to "With and without medication, {association} was the same."
     ),
     "analysis.effectiveness.detailed_overview" to mapOf(
         AppLanguage.ET to "Detailne ülevaade",
@@ -226,11 +242,11 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "Symptoms"
     ),
     "analysis.effectiveness.interpretation.association" to mapOf(
-        AppLanguage.ET to "märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel",
+        AppLanguage.ET to "märgitud sümptomite kattuvus kokkupuutepäevadel",
         AppLanguage.EN to "recorded symptom overlap on pollen-exposure days"
     ),
     "analysis.effectiveness.interpretation.worth_monitoring" to mapOf(
-        AppLanguage.ET to "võib olla väärt jälgimist",
+        AppLanguage.ET to "võib olla väärt jälgida",
         AppLanguage.EN to "may be worth monitoring"
     ),
     "analysis.effectiveness.interpretation.disclaimer" to mapOf(
@@ -238,24 +254,28 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "Recorded overlap does not prove causation or provide medical advice."
     ),
     "analysis.effectiveness.diff_format" to mapOf(
-        AppLanguage.ET to "{sign}{value} pp",
-        AppLanguage.EN to "{sign}{value} pp"
+        AppLanguage.ET to "{direction}: {sign}{value} pp",
+        AppLanguage.EN to "{direction}: {sign}{value} pp"
     ),
     "analysis.effectiveness.diff_direction" to mapOf(
         AppLanguage.ET to "Ravimiga miinus ravimita",
         AppLanguage.EN to "With medication minus without medication"
     ),
     "analysis.effectiveness.diff_accessibility" to mapOf(
-        AppLanguage.ET to "{direction}: {sign} {value} protsendipunkti",
-        AppLanguage.EN to "{direction}: {sign} {value} percentage points"
+        AppLanguage.ET to "{direction}: {amount} protsendipunkt",
+        AppLanguage.EN to "{direction}: {amount} percentage point"
+    ),
+    "analysis.effectiveness.diff_accessibility.plural" to mapOf(
+        AppLanguage.ET to "{direction}: {amount} protsendipunkti",
+        AppLanguage.EN to "{direction}: {amount} percentage points"
     ),
     "analysis.effectiveness.sign.positive" to mapOf(
-        AppLanguage.ET to "positiivne",
-        AppLanguage.EN to "positive"
+        AppLanguage.ET to "positiivne {value}",
+        AppLanguage.EN to "positive {value}"
     ),
     "analysis.effectiveness.sign.negative" to mapOf(
-        AppLanguage.ET to "negatiivne",
-        AppLanguage.EN to "negative"
+        AppLanguage.ET to "negatiivne {value}",
+        AppLanguage.EN to "negative {value}"
     ),
     "analysis.effectiveness.sign.zero" to mapOf(
         AppLanguage.ET to "null",
@@ -270,8 +290,8 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "{numerator} / {denominator} (days with symptoms / exposure)"
     ),
     "analysis.effectiveness.no_exposure" to mapOf(
-        AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
-        AppLanguage.EN to "No measured exposure days"
+        AppLanguage.ET to "{cohort}: mõõdetud kokkupuutepäevi pole",
+        AppLanguage.EN to "{cohort}: no measured exposure days"
     ),
     "analysis.effectiveness.not_ready.title" to mapOf(
         AppLanguage.ET to "Võrdlus pole valmis",

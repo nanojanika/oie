@@ -610,11 +610,7 @@ class RecordedPatternsRenderBenchmarkTest {
                     )
                     OieComparison(
                         indicator,
-                        ComparisonEvidence.Comparable(
-                            medStats,
-                            nonMedStats,
-                            medStats.rate - nonMedStats.rate
-                        )
+                        ComparisonEvidence.Comparable(medStats, nonMedStats)
                     )
                 }
                 return Fixture(correlation, EffectivenessAnalysis(timeline, comparisons))
