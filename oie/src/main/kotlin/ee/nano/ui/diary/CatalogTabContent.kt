@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -143,26 +142,18 @@ internal fun MedicationCatalogSection(
     }
 
     deletingMedRecord?.takeIf { !readOnly }?.let { record ->
-        AlertDialog(
-            onDismissRequest = { deletingMedId = null },
-            title            = { Text(AppStrings.get("catalog.delete_med_title", lang)) },
-            text             = { Text(AppStrings.get("catalog.delete_med_body", lang)) },
-            confirmButton    = {
-                Button(
-                    onClick = {
-                        onDelete(record)
-                        deletingMedId = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text(AppStrings.get("action.delete", lang)) }
-            },
-            dismissButton    = {
-                TextButton(onClick = { deletingMedId = null }) {
-                    Text(AppStrings.get("action.cancel", lang))
+        DeleteConfirmDialog(
+            title        = AppStrings.get("catalog.delete_med_title", lang),
+            body         = AppStrings.get("catalog.delete_med_body", lang),
+            confirmLabel = AppStrings.get("action.delete", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = {
+                if (deletingMedId == record.id) {
+                    deletingMedId = null
+                    onDelete(record)
                 }
-            }
+            },
+            onDismiss    = { deletingMedId = null }
         )
     }
 }
@@ -267,26 +258,18 @@ internal fun SymptomCatalogSection(
     }
 
     deletingSymRecord?.takeIf { !readOnly }?.let { record ->
-        AlertDialog(
-            onDismissRequest = { deletingSymId = null },
-            title            = { Text(AppStrings.get("catalog.delete_sym_title", lang)) },
-            text             = { Text(AppStrings.get("catalog.delete_sym_body", lang)) },
-            confirmButton    = {
-                Button(
-                    onClick = {
-                        onDelete(record)
-                        deletingSymId = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text(AppStrings.get("action.delete", lang)) }
-            },
-            dismissButton    = {
-                TextButton(onClick = { deletingSymId = null }) {
-                    Text(AppStrings.get("action.cancel", lang))
+        DeleteConfirmDialog(
+            title        = AppStrings.get("catalog.delete_sym_title", lang),
+            body         = AppStrings.get("catalog.delete_sym_body", lang),
+            confirmLabel = AppStrings.get("action.delete", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = {
+                if (deletingSymId == record.id) {
+                    deletingSymId = null
+                    onDelete(record)
                 }
-            }
+            },
+            onDismiss    = { deletingSymId = null }
         )
     }
 }

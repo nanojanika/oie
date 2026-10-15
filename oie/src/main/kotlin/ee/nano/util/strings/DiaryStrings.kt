@@ -36,6 +36,11 @@ internal val DiaryStrings = mapOf(
     ),
     "symmark.save"                 to mapOf(AppLanguage.ET to "Salvesta",               AppLanguage.EN to "Save"),
     "symmark.delete"               to mapOf(AppLanguage.ET to "Eemalda päevamärge",      AppLanguage.EN to "Remove marked day"),
+    "symmark.delete_confirm_title" to mapOf(AppLanguage.ET to "Eemalda päevamärge?",    AppLanguage.EN to "Remove marked day?"),
+    "symmark.delete_confirm_body"  to mapOf(
+        AppLanguage.ET to "Päevamärge eemaldatakse koos märkmete ja asukohaga.",
+        AppLanguage.EN to "The mark for this day is removed with its note and location."
+    ),
     "symmark.edit"                 to mapOf(AppLanguage.ET to "Muuda päevamärget",      AppLanguage.EN to "Edit marked day"),
     "symmark.cancel"               to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
     "undo.location_changed"        to mapOf(

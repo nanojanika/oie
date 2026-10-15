@@ -87,9 +87,10 @@ fun QuickMarkLocationDialog(
 
 @Composable
 fun QuickMarkLocationCard(
-    mark:      QuickMark?,
-    onDismiss: () -> Unit,
-    onUpdated: (QuickMark) -> Unit
+    mark:             QuickMark?,
+    onDismiss:        () -> Unit,
+    currentPersonKey: () -> String?,
+    onUpdated:        (mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val undoController = LocalUndoController.current
@@ -99,18 +100,23 @@ fun QuickMarkLocationCard(
         mark = target,
         onConfirm = { stationId ->
             if (stationId != target.stationId) {
-                onUpdated(target.copy(stationId = stationId))
-
+                val personAtRequest = currentPersonKey()
                 val cityName = OieStation.fromIdOrDefault(stationId).name(lang)
-                undoController.request(
-                    message = String.format(
-                        Locale.ROOT,
-                        AppStrings.get("undo.location_changed", lang),
-                        cityName
-                    ),
-                    actionLabel = AppStrings.get("undo.action", lang)
-                ) {
-                    onUpdated(target)
+                onUpdated(target.copy(stationId = stationId), personAtRequest) { applied ->
+                    if (applied) {
+                        undoController.requestReported(
+                            message = String.format(
+                                Locale.ROOT,
+                                AppStrings.get("undo.location_changed", lang),
+                                cityName
+                            ),
+                            actionLabel = AppStrings.get("undo.action", lang),
+                            nothingRestoredMessage = AppStrings.get("undo.nothing_restored", lang),
+                            guard = { currentPersonKey() == personAtRequest }
+                        ) { report ->
+                            onUpdated(target, personAtRequest, report)
+                        }
+                    }
                 }
             }
             onDismiss()

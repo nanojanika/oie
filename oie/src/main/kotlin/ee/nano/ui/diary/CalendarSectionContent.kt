@@ -137,7 +137,7 @@ internal fun buildCalendarSectionActions(
             }
         },
         onSymptomDayLongPress = { dateStr, note, stationId, openedMark ->
-            !state.isInactive && viewModel.saveRemoteSymptomMark(
+            !viewModel.isInactiveNow() && viewModel.saveRemoteSymptomMark(
                 childUid = state.selectedChildUid,
                 dependentId = state.selectedDependentId,
                 dateStr = dateStr,
@@ -151,7 +151,7 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "")
         },
         onUpdateSymptomMarkNote = { date, note, stationId, ref, onApplied ->
-            if (state.isInactive) onApplied(false)
+            if (viewModel.isInactiveNow()) onApplied(false)
             else viewModel.updateSymptomMarkNote(date, note, stationId, ref, onApplied)
         },
         onMarkDay = { date, note ->
@@ -161,7 +161,7 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) viewModel.removeSymptomMark(date, markId)
         },
         onUpdateRemoteOwnMark = { mark ->
-            !state.isInactive && viewModel.updateOwnRemoteMark(mark)
+            !viewModel.isInactiveNow() && viewModel.updateOwnRemoteMark(mark)
         },
         onMarkMedicationTaken = { entryId ->
             if (!state.isInactive) {
@@ -312,7 +312,9 @@ internal fun buildCalendarSectionActions(
         onQuickMarkDeleted = { markId ->
             if (!state.isInactive) state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
         },
-        onQuickMarkUpdated = { mark -> if (!state.isInactive) viewModel.updateQuickMark(mark) },
+        onQuickMarkUpdated = { mark, person, onApplied ->
+            if (viewModel.isInactiveNow()) onApplied(false) else viewModel.updateQuickMark(mark, person, onApplied)
+        },
         quickMarkStartHour = viewModel::quickMarkStartHour,
         currentPersonKey = viewModel::shownPersonKey,
         onDeleteAllTakenLogsInRange = { entryId, start, end ->

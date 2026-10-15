@@ -191,9 +191,14 @@ fun MedicationTakenLogManagementOverlay(
         ?.logs
         .orEmpty()
     val takenDates = takenLogs.map { it.date }.toSet()
+    val logsLoaded = !mutationInProgress && loadedTakenLogs
+        ?.let { it.entryId == selectedEntryId && it.monthStart == monthStart } == true
 
     var pendingEntryDeletionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingLogDeletion by rememberSaveable(stateSaver = PendingLogDeletionSaver) {
+        mutableStateOf<PendingLogDeletion?>(null)
+    }
+    var pendingLogUnmark by rememberSaveable(stateSaver = PendingLogDeletionSaver) {
         mutableStateOf<PendingLogDeletion?>(null)
     }
 
@@ -227,7 +232,10 @@ fun MedicationTakenLogManagementOverlay(
         )
     }
 
-    pendingLogDeletion?.takeIf { it.entryId == selectedEntry?.id && it.range == mutableRange }?.let { pending ->
+    pendingLogDeletion?.takeIf {
+        it.entryId == selectedEntry?.id && it.range == mutableRange &&
+            (it.entryId in localEntryIds || logsLoaded)
+    }?.let { pending ->
         AlertDialog(
             onDismissRequest = { pendingLogDeletion = null },
             title            = { Text(AppStrings.get("med.delete_all_month_doses", lang)) },
@@ -263,6 +271,36 @@ fun MedicationTakenLogManagementOverlay(
                     onClick = { pendingLogDeletion = null }
                 ) { Text(AppStrings.get("action.cancel", lang)) }
             }
+        )
+    }
+
+    pendingLogUnmark?.takeIf { it.entryId == selectedEntry?.id && it.range == mutableRange && logsLoaded }?.let { pending ->
+        DeleteConfirmDialog(
+            title        = AppStrings.get("med.unmark_all_month_doses", lang),
+            body         = "${AppStrings.get("med.unmark_all_month_doses", lang)}: \"${pending.monthLabel}\"?",
+            confirmLabel = AppStrings.get("action.remove", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = confirm@{
+                if (pendingLogUnmark != pending) return@confirm
+                pendingLogUnmark = null
+                val entry = selectedEntry?.takeIf { it.id == pending.entryId } ?: return@confirm
+                val range = mutableRange?.takeIf { it == pending.range } ?: return@confirm
+                if (!logsLoaded) return@confirm
+                val datesToUnmark = overlayDays.filter {
+                    !it.isPadding && it.dateStr in range && it.dateStr in takenDates
+                }
+                datesToUnmark.forEach { day ->
+                    val logId = takenLogs.find { it.date == day.dateStr }?.id ?: 0L
+                    onUnmarkTaken(entry.id, logId, day.dateStr)
+                }
+                loadedTakenLogs = loadedTakenLogs?.copy(
+                    logs = takenLogs.filterNot { it.date in range }
+                )
+                mutationInProgress = true
+                reloadTrigger++
+            },
+            onDismiss    = { pendingLogUnmark = null },
+            testTagPrefix = "medication-log-deselect-all"
         )
     }
 
@@ -414,18 +452,7 @@ fun MedicationTakenLogManagementOverlay(
                             if (mutationInProgress) return@TextButton
                             val entry = selectedEntry ?: return@TextButton
                             val range = mutableRange ?: return@TextButton
-                            val datesToUnmark = overlayDays.filter {
-                                !it.isPadding && it.dateStr in range && it.dateStr in takenDates
-                            }
-                            datesToUnmark.forEach { day ->
-                                val logId = (takenLogs).find { it.date == day.dateStr }?.id ?: 0L
-                                onUnmarkTaken(entry.id, logId, day.dateStr)
-                            }
-                            loadedTakenLogs = loadedTakenLogs?.copy(
-                                logs = takenLogs.filterNot { it.date in range }
-                            )
-                            mutationInProgress = true
-                            reloadTrigger++
+                            pendingLogUnmark = PendingLogDeletion(entry.id, range, monthLabel)
                         },
                         enabled = selectedEntry != null && mutableRange != null && !mutationInProgress,
                         modifier = Modifier.testTag("medication-log-deselect-all")

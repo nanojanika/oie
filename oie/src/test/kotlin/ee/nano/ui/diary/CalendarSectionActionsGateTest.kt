@@ -12,6 +12,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.NoSharedSelection
 import ee.nano.ui.common.SharedSelectionActions
+import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -36,7 +37,7 @@ class CalendarSectionActionsGateTest {
 
         invokeEveryWrite(actions)
 
-        verify { viewModel wasNot io.mockk.Called }
+        assertNoWrites()
         assertTrue("nothing that edits opened: $opened", opened.all { it in setOf("picker=false", "editing=null", "date=null") })
     }
 
@@ -46,7 +47,7 @@ class CalendarSectionActionsGateTest {
 
         invokeEveryWrite(actions)
 
-        verify { viewModel wasNot io.mockk.Called }
+        assertNoWrites()
     }
 
     @Test
@@ -55,7 +56,7 @@ class CalendarSectionActionsGateTest {
 
         invokeEveryWrite(actions)
 
-        verify { viewModel wasNot io.mockk.Called }
+        assertNoWrites()
     }
 
     @Test
@@ -120,6 +121,30 @@ class CalendarSectionActionsGateTest {
         assertTrue("manageTakenLogs=true" in opened)
     }
 
+    @Test
+    fun `a replayed write reads the gate live, so an undo after the person turned read-only writes nothing`() {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        every { viewModel.isInactiveNow() } returns true
+        val quickMark = QuickMark(id = 6L, date = DATE, icon = "🤧")
+        val answers = mutableListOf<Boolean>()
+
+        actions.onQuickMarkUpdated(quickMark, CHILD) { answers += it }
+        actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) { answers += it }
+        assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1, null))
+        assertFalse(actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE)))
+
+        assertEquals(listOf(false, false), answers)
+        verify(exactly = 0) { viewModel.updateQuickMark(any(), any(), any()) }
+        verify(exactly = 0) { viewModel.updateSymptomMarkNote(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { viewModel.updateOwnRemoteMark(any()) }
+    }
+
+    private fun assertNoWrites() {
+        verify(atLeast = 0) { viewModel.isInactiveNow() }
+        confirmVerified(viewModel)
+    }
+
     private fun invokeEveryWrite(actions: CalendarSectionActions) {
         val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = DATE)
         val record = MedicationRecord(id = 5L, name = "Zyrtec")
@@ -154,7 +179,7 @@ class CalendarSectionActionsGateTest {
         actions.onDeleteDiaryEntry(1L)
         actions.onQuickMarkInserted(quickMark)
         actions.onQuickMarkDeleted(6L)
-        actions.onQuickMarkUpdated(quickMark)
+        actions.onQuickMarkUpdated(quickMark, null) {}
         actions.onDeleteAllTakenLogsInRange(4L, DATE, DATE)
     }
 
@@ -165,6 +190,7 @@ class CalendarSectionActionsGateTest {
             linkedChildren = children,
             linkedChildrenLoaded = loaded
         )
+        every { viewModel.isInactiveNow() } returns (reason != DiaryReadOnlyReason.None)
         return buildCalendarSectionActions(
             viewModel = viewModel,
             selection = object : SharedSelectionActions by NoSharedSelection {
