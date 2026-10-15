@@ -6,8 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieForecastDay
@@ -36,8 +38,8 @@ class ForecastDayCardTest {
         }
 
         composeRule.onNodeWithText("0.4").assertExists()
-        composeRule.onNodeWithText("Σ 1").assertExists()
-        composeRule.onNodeWithText("Σ 0").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Kokku 1, Madal").assertExists()
+        composeRule.onNode(dayTotal(0, AppLanguage.ET)).assertDoesNotExist()
     }
 
     @Test
@@ -46,7 +48,7 @@ class ForecastDayCardTest {
             ForecastDayValueCard(day = day("2026-05-11", species("BIRCH", 0.0), species("GRASS", 0.0)))
         }
 
-        composeRule.onNodeWithText("Σ 0").assertExists()
+        composeRule.onNodeWithContentDescription("Kokku 0, Ei tuvastatud").assertExists()
         composeRule.onNodeWithText(AppStrings.get("severity.none", AppLanguage.ET)).assertExists()
     }
 
@@ -67,7 +69,7 @@ class ForecastDayCardTest {
         }
 
         composeRule.onAllNodesWithText("Prognoos puudub").assertCountEquals(1)
-        composeRule.onNodeWithText("Σ", substring = true).assertDoesNotExist()
+        composeRule.onNode(anyDayTotal(AppLanguage.ET)).assertDoesNotExist()
     }
 
     private fun assertNoVisibleSpecies(lang: AppLanguage, text: String) {
@@ -81,10 +83,18 @@ class ForecastDayCardTest {
         composeRule.onNodeWithText("11.05.2026").assertExists()
         composeRule.onNodeWithText("12.05.2026").assertExists()
         composeRule.onAllNodesWithText(text).assertCountEquals(2)
-        composeRule.onNodeWithText("Σ", substring = true).assertDoesNotExist()
+        composeRule.onNode(anyDayTotal(lang)).assertDoesNotExist()
         composeRule.onNodeWithText(AppStrings.get("severity.none", lang)).assertDoesNotExist()
         composeRule.onNodeWithText("12.0").assertDoesNotExist()
     }
+
+    private fun dayTotal(total: Int, lang: AppLanguage) = hasContentDescription(
+        AppStrings.get("severity.day_total_cd", lang).substringBefore("{level}").replace("{total}", "$total"),
+        substring = true
+    )
+
+    private fun anyDayTotal(lang: AppLanguage) =
+        hasContentDescription(AppStrings.get("severity.day_total_cd", lang).substringBefore("{total}"), substring = true)
 
     private fun setContent(lang: AppLanguage, content: @Composable () -> Unit) {
         composeRule.setContent {

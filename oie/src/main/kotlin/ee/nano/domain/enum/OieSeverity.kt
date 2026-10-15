@@ -29,5 +29,7 @@ enum class OieSeverity(
 
         fun fromForecast(value: Float, indicator: OieIndicator? = null): OieSeverity =
             fromMeasured(value, indicator)
+
+        fun fromDayTotal(shownTotal: Int): OieSeverity = fromMeasured(shownTotal.toFloat(), null)
     }
 }

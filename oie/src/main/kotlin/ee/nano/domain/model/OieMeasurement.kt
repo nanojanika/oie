@@ -38,3 +38,7 @@ fun List<OieMeasurement>.dominantSeverity(): OieSeverity {
     val dominant = dominantReading()
     return OieSeverity.fromMeasured(dominant?.concentration ?: 0f, dominant?.let { OieIndicator.fromId(it.indicator) })
 }
+
+fun List<OieMeasurement>.dayTotal(): Int = dayTotalOf(map { it.concentration?.toDouble() })
+
+fun List<OieMeasurement>.totalSeverity(): OieSeverity = OieSeverity.fromDayTotal(dayTotal())

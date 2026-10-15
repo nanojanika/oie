@@ -8,24 +8,29 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class OieSeverityTest(private val case: Case) {
 
-    data class Case(val forecast: Boolean, val value: Float?, val indicator: OieIndicator?, val expected: OieSeverity) {
-        override fun toString() = "${if (forecast) "forecast" else "measured"} ${indicator?.name ?: "generic"} $value is $expected"
+    enum class Source { MEASURED, FORECAST, DAY_TOTAL }
+
+    data class Case(val source: Source, val value: Float?, val indicator: OieIndicator?, val expected: OieSeverity) {
+        override fun toString() = "${source.name.lowercase()} ${indicator?.name ?: "generic"} $value is $expected"
     }
 
     @Test
     fun `the value falls in its band`() {
         val value = case.value
-        val actual = if (case.forecast) OieSeverity.fromForecast(requireNotNull(value), case.indicator)
-        else OieSeverity.fromMeasured(value, case.indicator)
+        val actual = when (case.source) {
+            Source.MEASURED -> OieSeverity.fromMeasured(value, case.indicator)
+            Source.FORECAST -> OieSeverity.fromForecast(requireNotNull(value), case.indicator)
+            Source.DAY_TOTAL -> OieSeverity.fromDayTotal(requireNotNull(value).toInt())
+        }
         assertEquals(case.expected, actual)
     }
 
     companion object {
         private fun measured(indicator: OieIndicator?, vararg rows: Pair<Float?, OieSeverity>) =
-            rows.map { (value, expected) -> Case(forecast = false, value, indicator, expected) }
+            rows.map { (value, expected) -> Case(Source.MEASURED, value, indicator, expected) }
 
         private fun total(vararg rows: Pair<Float?, OieSeverity>) =
-            rows.map { (value, expected) -> Case(forecast = true, value, null, expected) }
+            rows.map { (value, expected) -> Case(Source.DAY_TOTAL, value, null, expected) }
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
@@ -43,14 +48,15 @@ class OieSeverityTest(private val case: Case) {
             measured(null, null to OieSeverity.NONE, 0f to OieSeverity.NONE, 9.9f to OieSeverity.LOW,
                 15f to OieSeverity.MODERATE, 100.0f to OieSeverity.MODERATE, 100.1f to OieSeverity.HIGH),
             listOf(
-                Case(forecast = true, 45f, OieIndicator.GRASS, OieSeverity.HIGH),
-                Case(forecast = true, 15f, OieIndicator.GOOSEFOOT, OieSeverity.HIGH),
-                Case(forecast = true, 15f, null, OieSeverity.MODERATE),
+                Case(Source.FORECAST, 45f, OieIndicator.GRASS, OieSeverity.HIGH),
+                Case(Source.FORECAST, 15f, OieIndicator.GOOSEFOOT, OieSeverity.HIGH),
+                Case(Source.FORECAST, 15f, null, OieSeverity.MODERATE),
             ),
-            total(0f to OieSeverity.NONE, 5f to OieSeverity.LOW, 9.9f to OieSeverity.LOW, 10f to OieSeverity.MODERATE,
-                30.1f to OieSeverity.MODERATE, 100f to OieSeverity.MODERATE, 100.1f to OieSeverity.HIGH,
-                150f to OieSeverity.HIGH, 10000f to OieSeverity.HIGH, -5f to OieSeverity.NONE,
-                Float.NaN to OieSeverity.NONE),
+            listOf(0f to OieSeverity.NONE, 9.9f to OieSeverity.LOW, 100f to OieSeverity.MODERATE,
+                100.1f to OieSeverity.HIGH).map { (value, expected) -> Case(Source.FORECAST, value, null, expected) },
+            total(0f to OieSeverity.NONE, 5f to OieSeverity.LOW, 9f to OieSeverity.LOW, 10f to OieSeverity.MODERATE,
+                31f to OieSeverity.MODERATE, 100f to OieSeverity.MODERATE, 101f to OieSeverity.HIGH,
+                150f to OieSeverity.HIGH, 10000f to OieSeverity.HIGH, -5f to OieSeverity.NONE),
         ).flatten()
     }
 }

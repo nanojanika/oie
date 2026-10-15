@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.style
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 @Composable
@@ -108,3 +110,8 @@ fun SeverityBar(severity: OieSeverity, modifier: Modifier = Modifier) {
         )
     }
 }
+
+fun dayTotalChipDescription(total: Int, severity: OieSeverity, lang: AppLanguage): String =
+    AppStrings.get("severity.day_total_cd", lang)
+        .replace("{total}", total.toString())
+        .replace("{level}", severity.label(lang))
