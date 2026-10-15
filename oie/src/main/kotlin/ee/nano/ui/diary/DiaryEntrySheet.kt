@@ -96,6 +96,7 @@ fun DiaryEntrySheet(
     onQuickMarkInserted: (QuickMark) -> Unit,
     onQuickMarkDeleted: (Long) -> Unit,
     onQuickMarkUpdated: (QuickMark) -> Unit,
+    quickMarkStartHour: () -> Int,
     onAddCustomSymptom: (String, String) -> Unit,
     onAddCustomIcon: (String) -> Unit,
     onUpdateSymptomRecord: (SymptomRecord) -> Unit,
@@ -154,7 +155,8 @@ fun DiaryEntrySheet(
                 ))
                 showMarkPicker = false
             },
-            onDismiss = { showMarkPicker = false }
+            onDismiss = { showMarkPicker = false },
+            startHour = quickMarkStartHour
         )
     }
 

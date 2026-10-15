@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.AllergenEntry
@@ -100,6 +101,7 @@ class CalendarViewModel(
     private val linkedParentsData: LinkedParentsData,
     private val listenerSettlement: ListenerSettlement,
     private val diaryWrites: DiaryRemoteWrites,
+    private val clock: IClock,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -572,6 +574,8 @@ class CalendarViewModel(
         dayMarkState.insertQuickMark(date, timeSlot, hour, icon, stationId)
 
     fun updateQuickMark(mark: QuickMark): Unit = dayMarkState.updateQuickMark(mark)
+
+    fun quickMarkStartHour(date: String): Int = quickMarkStartHour(date, clock)
 
     fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
 

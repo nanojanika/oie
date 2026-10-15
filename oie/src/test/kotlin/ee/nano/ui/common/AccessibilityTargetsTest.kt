@@ -190,7 +190,7 @@ class AccessibilityTargetsTest {
 
     @Test
     fun `quick-mark emojis are radio buttons with 48 dp targets that do not overlap`() {
-        show { QuickMarkPicker(customIcons = emptyList(), onAddCustomIcon = {}, onPick = { _, _, _ -> }, onDismiss = {}) }
+        show { QuickMarkPicker(customIcons = emptyList(), onAddCustomIcon = {}, onPick = { _, _, _ -> }, onDismiss = {}, startHour = { 12 }) }
         val first = composeRule.onNodeWithTag("quickmark-emoji-${PREDEFINED_QUICK_MARK_ICONS[0]}")
         val second = composeRule.onNodeWithTag("quickmark-emoji-${PREDEFINED_QUICK_MARK_ICONS[1]}")
         first.assert(hasRole(Role.RadioButton)).assertIsNotSelected().assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)

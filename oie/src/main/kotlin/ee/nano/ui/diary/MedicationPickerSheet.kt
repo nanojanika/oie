@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +33,6 @@ import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
-import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -623,29 +620,10 @@ internal fun ReminderSection(
     }
     ReminderPermissionRows(state, permission, onRequestPermission, onShowRationale, onOpenNotificationSettings, onOpenAlarmSettings)
     if (state.reminderEnabled.value) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(ButtonDefaults.outlinedShape)
-                .border(ButtonDefaults.outlinedButtonBorder(enabled = true), ButtonDefaults.outlinedShape)
-                .clickable(
-                    role         = Role.Button,
-                    onClickLabel = AppStrings.get("med.picker.pick_time", lang)
-                ) { state.showTimePicker.value = true }
-                .padding(ButtonDefaults.ContentPadding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val contentColor = MaterialTheme.colorScheme.primary
-            Icon(AppIcons.Schedule, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(Spacing.sm))
-            Text(
-                "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
-                style    = MaterialTheme.typography.labelLarge,
-                color    = contentColor,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        TimePickerButton(
+            text       = "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
+            clickLabel = AppStrings.get("med.picker.pick_time", lang)
+        ) { state.showTimePicker.value = true }
     }
 
     val summaryText = formatReminderSummary(state, lang)

@@ -15,7 +15,9 @@ class TalkBackLabelSourceTest {
     @Test
     fun `the reminder-time button says it opens a picker`() {
         val sheet = source("ui/diary/MedicationPickerSheet.kt")
-        assertTrue(sheet.containsCode("""onClickLabel = AppStrings.get("med.picker.pick_time", lang)"""))
+        assertTrue(sheet.containsCode("""clickLabel = AppStrings.get("med.picker.pick_time", lang)"""))
+        val button = source("ui/diary/ReminderTimePickerDialog.kt")
+        assertTrue(button.containsCode("""clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)"""))
     }
 
     @Test
