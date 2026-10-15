@@ -19,7 +19,6 @@ import ee.nano.ui.common.rememberIsLargeWindow
 import ee.nano.ui.common.rememberIsWiderThanTall
 import ee.nano.ui.common.rememberWindowHeight
 import ee.nano.ui.diary.medicationCategoryColor
-import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
@@ -60,7 +59,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -91,9 +89,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.text.style.TextOverflow
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.indicatorSeriesColors
@@ -107,11 +102,10 @@ private const val ANALYSIS_SCREEN_TAG = "AnalysisDataScreen"
 fun AnalysisDataContent(
     state: AnalysisScreenState,
     onEvent: (AnalysisEvent) -> Unit,
-    modifier: Modifier = Modifier,
-    forcedViewMode: AnalysisViewMode? = null
+    viewMode: AnalysisViewMode,
+    modifier: Modifier = Modifier
 ) {
     val uiState = state.data
-    val viewMode = forcedViewMode ?: uiState.viewMode
     val compactHeight = rememberIsCompactHeight()
     val largeWindow = rememberIsLargeWindow()
     LaunchedEffect(largeWindow) { onEvent(AnalysisEvent.WindowSized(largeWindow)) }
@@ -124,7 +118,7 @@ fun AnalysisDataContent(
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            AnalysisDataControls(state, forcedViewMode, onEvent)
+            AnalysisDataControls(state, onEvent)
         }
 
         Box(
@@ -164,7 +158,6 @@ fun AnalysisDataContent(
 @Composable
 private fun AnalysisDataControls(
     state: AnalysisScreenState,
-    forcedViewMode: AnalysisViewMode?,
     onEvent: (AnalysisEvent) -> Unit
 ) {
     val uiState = state.data
@@ -177,8 +170,6 @@ private fun AnalysisDataControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
-        if (forcedViewMode == null) ViewModeToggle(uiState.viewMode, onEvent)
-
         FilterChip(
             selected = uiState.showSymptoms,
             border = outlinedFilterChipBorder(selected = uiState.showSymptoms),
@@ -218,25 +209,6 @@ private fun AnalysisDataControls(
             showSum       = uiState.showSumSeries,
             onToggleSum   = { onEvent(AnalysisEvent.ShowSumToggled) }
         )
-    }
-}
-
-@Composable
-private fun ViewModeToggle(viewMode: AnalysisViewMode, onEvent: (AnalysisEvent) -> Unit) {
-    val lang = LocalAppLanguage.current
-    SingleChoiceSegmentedButtonRow {
-        SegmentedButton(
-            selected = viewMode == AnalysisViewMode.GRAPH,
-            onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.GRAPH)) },
-            shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            icon     = {}
-        ) { Icon(AppIcons.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-        SegmentedButton(
-            selected = viewMode == AnalysisViewMode.TABLE,
-            onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.TABLE)) },
-            shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            icon     = {}
-        ) { Icon(AppIcons.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
     }
 }
 

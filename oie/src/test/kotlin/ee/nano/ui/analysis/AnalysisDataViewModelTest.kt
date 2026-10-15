@@ -158,7 +158,6 @@ class AnalysisDataViewModelTest {
             val ids = records.entryIdsIn(firstArg(), secondArg(), thirdArg())
             records.allergens.filter { it.diaryEntryId in ids }
         }
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.medicationEntries.filter {

@@ -490,7 +490,7 @@ class DiaryOverlayInteractionTest {
     }
 
     @Test
-    fun longLegendRemainsBoundedAndOieLegendReachableAtLargeText() {
+    fun symptomLegendRemainsBoundedAndOieLegendReachableAtLargeText() {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalAppLanguage provides AppLanguage.EN,
@@ -498,9 +498,7 @@ class DiaryOverlayInteractionTest {
             ) {
                 MaterialTheme {
                     Box(Modifier.width(240.dp).testTag("legend-root")) {
-                        SymptomCalendarLegend(
-                            "A very long monitored symptom label that must not hide adjacent content"
-                        )
+                        SymptomCalendarLegend()
                     }
                 }
             }

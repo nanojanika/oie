@@ -119,30 +119,13 @@ class CalendarLegendRenderTest {
     @Test
     @Config(qualifiers = "w640dp-h360dp-land")
     fun `the Sumptomid legend lists the three pollen levels next to the mark and the medication strip`() {
-        setLegend(fontScale = 1f, width = 600) { SymptomCalendarLegend("Nohu") }
+        setLegend(fontScale = 1f, width = 600) { SymptomCalendarLegend() }
 
         assertLevelsShown()
         assertTextsApart(
             SYMPTOM_LEGEND_TAG,
-            listOf("Nohu") + levelLabels + AppStrings.get("calendar.legend.medication", AppLanguage.ET)
+            listOf(AppStrings.get("calendar.legend.symptom", AppLanguage.ET)) + levelLabels + AppStrings.get("calendar.legend.medication", AppLanguage.ET)
         )
-    }
-
-    @Test
-    fun `the Sumptomid legend wraps a long label and the levels at font scale 2`() {
-        setLegend(fontScale = 2f) {
-            SymptomCalendarLegend("Väga pikk jälgitava sümptomi nimi, mis ei tohi teisi legendi osi peita")
-        }
-
-        val root = rootBounds()
-        val label = composeRule.onNodeWithTag("symptom-legend-label", useUnmergedTree = true)
-            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue("the long label overflows", label.right <= root.right + 0.5f)
-        val items = assertLevelsShown()
-        items.forEach { assertTrue("a level shares the long label's line", it.top >= label.bottom - 0.5f) }
-        assertTextsApart(SYMPTOM_LEGEND_TAG, levelLabels + AppStrings.get("calendar.legend.medication", AppLanguage.ET))
-        val legend = composeRule.onNodeWithTag(SYMPTOM_LEGEND_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue("the legend must wrap onto more than one line", legend.height >= label.height * 2)
     }
 
     @Test

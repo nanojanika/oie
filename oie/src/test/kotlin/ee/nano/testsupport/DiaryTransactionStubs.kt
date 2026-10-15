@@ -23,19 +23,6 @@ internal fun IDiaryEntryRepository.answerTransactionsWithSteps(pendingCleanups: 
         thirdArg<List<AllergenEntry>>().forEach { repository.insertAllergen(it.copy(diaryEntryId = id)) }
         id
     }
-    coEvery { updateEntryWithSymptom(any(), any()) } coAnswers {
-        repository.updateEntry(firstArg())
-        repository.insertDiarySymptom(secondArg())
-    }
-    coEvery { removeDiarySymptomOrEmptyEntry(any(), any()) } coAnswers {
-        val entry = firstArg<DiaryEntry>()
-        val symptomId = secondArg<Long>()
-        repository.deleteDiarySymptom(entry.id, symptomId)
-        val empty = repository.getDiarySymptomsForEntry(entry.id).none { it.symptomId != symptomId } &&
-            repository.getAllergensForEntryOnce(entry.id).isEmpty() && entry.notes.isBlank()
-        if (empty) repository.deleteEntry(entry)
-        empty
-    }
     coEvery { replaceEntryRowsQueuingCleanup(any(), any(), any(), any()) } coAnswers {
         repository.replaceEntryRows(firstArg(), secondArg(), thirdArg())
         checkNotNull(pendingCleanups) { "pass pendingCleanups to queue a cleanup" }.insertPendingRemoteCleanup(arg<PendingRemoteCleanup>(3))

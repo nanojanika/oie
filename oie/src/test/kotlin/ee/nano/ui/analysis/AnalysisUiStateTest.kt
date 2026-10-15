@@ -22,6 +22,7 @@ import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.testsupport.AppLogRule
+import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeForecastRepository
 import ee.nano.testsupport.FakeOieRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
@@ -50,6 +51,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -221,6 +223,28 @@ class AnalysisUiStateTest {
     }
 
     @Test
+    fun `another last measured day refetches Tabel and Trendid, the same day does not`() {
+        val dayMarks = FakeDayMarkRepository()
+        val vm = analysisDataViewModel(
+            symptomCatalog = FakeSymptomCatalogRepository(listOf(sneeze)), dayMarks = dayMarks,
+            profileStore = profile, sync = sync, clock = clock, getMergedOieData = oie, contextRepo = context
+        )
+        collectors += vm.viewModelScope.launch { vm.uiState.collect {} }
+        assertTrue(vm.dataState.value.symptomMarkedDates.isEmpty())
+        kotlinx.coroutines.runBlocking { dayMarks.insertSymptomMark(SymptomMark(date = yesterday)) }
+
+        vm.refetchOnMeasuredDayChange(context.selectedContext.value.lastMeasuredDate)
+        assertTrue("the same day: no refetch", vm.dataState.value.symptomMarkedDates.isEmpty())
+
+        context.transformContext { it.copy(lastMeasuredDate = yesterday) }
+        assertEquals(setOf(yesterday), vm.dataState.value.symptomMarkedDates)
+
+        kotlinx.coroutines.runBlocking { dayMarks.insertSymptomMark(SymptomMark(date = today)) }
+        vm.refetchOnMeasuredDayChange(yesterday)
+        assertEquals("the same day again: no refetch", setOf(yesterday), vm.dataState.value.symptomMarkedDates)
+    }
+
+    @Test
     fun `a selected child's synced marks reach Tabel and Trendid through the feed, and a refresh applies a change made away`() {
         sync.childrenSymptomMarks.value = mapOf("kid" to listOf(SymptomMark(id = 1, date = today)))
         val vm = dataViewModel()
@@ -258,7 +282,7 @@ class AnalysisUiStateTest {
         context.transformContext { it.copy(activePerson = PersonTarget.LinkedChild("kid"), dateRange = DateRange.of(DateUtils.daysAgo(6), today)) }
 
         coVerify(exactly = 1) { catalog.getAllSymptomsOnce() }
-        assertEquals(setOf(today), vm.symptomMarkedDates.value)
+        assertEquals(1, (vm.uiState.value as CorrelationUiState.Ready).result.markedDayCount)
     }
 
     @Test
@@ -274,14 +298,15 @@ class AnalysisUiStateTest {
     @Test
     fun `Kattuvused reads the selected child's synced marks itself, only while collected`() {
         val vm = correlationViewModel(getMergedOieData = oie, contextRepo = context, sync = sync)
+        val before = vm.uiState.value
         sync.childrenSymptomMarks.value = mapOf("kid" to listOf(SymptomMark(id = 1, date = today)))
         context.transformContext { it.copy(activePerson = PersonTarget.LinkedChild("kid")) }
 
-        assertTrue("away, nothing reloads", vm.symptomMarkedDates.value.isEmpty())
+        assertSame("away, nothing reloads", before, vm.uiState.value)
 
         collectors += vm.viewModelScope.launch { vm.uiState.collect {} }
 
-        assertEquals(setOf(today), vm.symptomMarkedDates.value)
+        assertEquals(1, (vm.uiState.value as CorrelationUiState.Ready).result.markedDayCount)
     }
 
     @Test

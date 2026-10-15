@@ -80,7 +80,6 @@ class DiaryEntrySaveWiringTest {
         coEvery { medications.getAllMedicationsOnce(any()) } returns emptyList()
         coEvery { medications.getActiveMedicationEntriesOwn(any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
         coEvery { diaryEntries.updateEntry(any()) } returns Unit
     }

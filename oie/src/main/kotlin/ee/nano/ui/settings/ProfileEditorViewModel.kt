@@ -14,7 +14,6 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
-import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.sync.AccountDeletionController
 import ee.nano.sync.AccountDeletionReadiness
 import ee.nano.sync.OwnDataState
@@ -41,8 +40,7 @@ class ProfileEditorViewModel(
 ) : ViewModel() {
 
     private val accountDeletion = AccountDeletionController(
-        viewModelScope, accountCommands, profiles, linkedParentsData, ::hasOwnRemoteDataNow, ::ownDataStateNow, contextRepo,
-        forecastHorizonDays = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
+        viewModelScope, accountCommands, profiles, linkedParentsData, ::hasOwnRemoteDataNow, ::ownDataStateNow, contextRepo
     )
 
     private val deletion = MutableStateFlow(DeletionPhase.IDLE)

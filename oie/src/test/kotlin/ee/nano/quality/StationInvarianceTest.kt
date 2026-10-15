@@ -679,7 +679,6 @@ class StationInvarianceTest {
                 fixture.evidence.diarySymptoms.filter { it.diaryEntryId in entryIds }
             }
             coEvery { diaryEntries.getAllergensInRange(any(), any(), any()) } returns fixture.allergens
-            coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
             coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 

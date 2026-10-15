@@ -326,7 +326,6 @@ class ForecastViewsTest {
             days = days
         ),
         selectableDays = days,
-        selectedDay = days.first(),
         partialSpeciesKeys = partialSpeciesKeys,
         stats = stats,
         latestMeasurements = latestMeasurements,

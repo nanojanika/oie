@@ -43,7 +43,7 @@ class SymptomDayCellDescriptionTest {
         CompositionLocalProvider(LocalAppLanguage provides lang.value) {
             MaterialTheme {
                 Row {
-                    SymptomDayCell(day = day, isMarked = marked.value, markedLabel = "Nohu", isReadOnly = readOnly.value, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
+                    SymptomDayCell(day = day, isMarked = marked.value, isReadOnly = readOnly.value, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
                     SymptomDayCell(day = padding, isMarked = false, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
                 }
             }
@@ -59,13 +59,13 @@ class SymptomDayCellDescriptionTest {
     @Test
     fun `a day reads its calendar sentence and follows mark and language changes`() {
         show()
-        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = false, markedLabel = "Nohu")), descriptionOf(day.dateStr))
+        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = false)), descriptionOf(day.dateStr))
 
         composeRule.runOnIdle { marked.value = true }
-        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = true, markedLabel = "Nohu")), descriptionOf(day.dateStr))
+        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = true)), descriptionOf(day.dateStr))
 
         composeRule.runOnIdle { lang.value = AppLanguage.EN }
-        assertEquals(listOf(calendarDayDescription(day, AppLanguage.EN, isMarked = true, markedLabel = "Nohu")), descriptionOf(day.dateStr))
+        assertEquals(listOf(calendarDayDescription(day, AppLanguage.EN, isMarked = true)), descriptionOf(day.dateStr))
     }
 
     @Test
@@ -86,7 +86,7 @@ class SymptomDayCellDescriptionTest {
         show()
         val merged = composeRule.onNodeWithTag("symptom-day-${day.dateStr}").fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.ContentDescription)
-        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = false, markedLabel = "Nohu")), merged)
+        assertEquals(listOf(calendarDayDescription(day, AppLanguage.ET, isMarked = false)), merged)
     }
 
     @Test

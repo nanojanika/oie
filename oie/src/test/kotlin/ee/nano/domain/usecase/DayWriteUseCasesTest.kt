@@ -1,7 +1,6 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.TimeSlot
-import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.QuickMark
@@ -15,7 +14,6 @@ import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.diaryEntriesDeleted
-import ee.nano.testsupport.diaryEntriesUploaded
 import ee.nano.testsupport.quickMarksCorrected
 import ee.nano.testsupport.quickMarksDeleted
 import ee.nano.testsupport.quickMarksUploaded
@@ -106,14 +104,13 @@ class DayWriteUseCasesTest {
         assertTrue(sync.calls.isEmpty())
     }
 
-    private fun editDayMark(diaryEntries: IDiaryEntryRepository = entries, marks: IDayMarkRepository = dayMarks) =
-        EditDayMarkUseCase(diaryEntries, marks, router, locks)
+    private fun editDayMark(marks: IDayMarkRepository = dayMarks) = EditDayMarkUseCase(marks, router, locks)
 
     @Test
-    fun `a plain mark's note and station are corrected and uploaded`() {
+    fun `a mark's note and station are corrected and uploaded`() {
         val mark = runBlocking { SymptomMark(id = 5L, date = DAY, notes = "vana", stationId = 1).also { dayMarks.insertSymptomMark(it) } }
 
-        val applied = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = 5L, fromDiaryEntry = false, targetUid = null) { fail(); emptySet() } }
+        val applied = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = 5L, targetUid = null) }
 
         assertTrue(applied)
         assertEquals(listOf(mark.copy(notes = "uus", stationId = 3)), dayMarks.symptomMarks)
@@ -121,27 +118,12 @@ class DayWriteUseCasesTest {
     }
 
     @Test
-    fun `a diary entry day mark's note and station are corrected and uploaded with its rows`() {
-        val entryId = runBlocking { entries.insertEntryWithRows(DiaryEntry(id = 11L, date = DAY, notes = "vana"), listOf(DiarySymptom(11L, 2L, null)), emptyList()) }
-
-        val applied = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = null, fromDiaryEntry = null, targetUid = null) { setOf(2L) } }
-
-        assertTrue(applied)
-        val updated = entries.entries.single()
-        assertEquals(entryId, updated.id)
-        assertEquals("uus" to 3, updated.notes to updated.stationId)
-        assertEquals(listOf(Triple(updated, listOf(DiarySymptom(11L, 2L, null)), emptyList<AllergenEntry>())), sync.diaryEntriesUploaded)
-    }
-
-    @Test
     fun `a note edit of a record gone meanwhile writes and sends nothing`() {
         runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 6L, date = DAY)) }
 
-        val wrongId = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = 5L, fromDiaryEntry = false, targetUid = null) { emptySet() } }
-        val noEntry = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = 5L, fromDiaryEntry = true, targetUid = null) { emptySet() } }
+        val wrongId = runBlocking { editDayMark().updateNote(DAY, "uus", 3, recordId = 5L, targetUid = null) }
 
         assertFalse(wrongId)
-        assertFalse(noEntry)
         assertEquals("", dayMarks.symptomMarks.single().notes)
         assertTrue(sync.calls.isEmpty())
     }
@@ -153,7 +135,7 @@ class DayWriteUseCasesTest {
             override suspend fun updateSymptomMark(mark: SymptomMark) = throw IllegalStateException("abort")
         }
 
-        assertAborts { editDayMark(marks = failing).updateNote(DAY, "uus", 3, 5L, false, null) { emptySet() } }
+        assertAborts { editDayMark(marks = failing).updateNote(DAY, "uus", 3, 5L, null) }
 
         assertTrue(sync.calls.isEmpty())
         assertEquals(0, locks.heldDays)
@@ -180,7 +162,7 @@ class DayWriteUseCasesTest {
         launch { locks.withDayLock(DAY, null) { release.await() } }
         runCurrent()
 
-        val edit = launch { editDayMark().updateNote(DAY, "uus", 3, 5L, false, null) { emptySet() } }
+        val edit = launch { editDayMark().updateNote(DAY, "uus", 3, 5L, null) }
         runCurrent()
         assertEquals("", dayMarks.symptomMarks.single().notes)
 

@@ -83,7 +83,6 @@ class SyncViewModelMeasuredDateTest {
         viewModel(repository)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(DateUtils.daysAgo(1), context.selectedContext.value.lastMeasuredDate)
-        assertEquals(DateUtils.today(), context.selectedContext.value.forecastDateRange.startIso)
 
         context.transformContext { it.copy(dateRange = DateRange.of("2026-04-01", "2026-04-20")) }
         dispatcher.scheduler.advanceUntilIdle()

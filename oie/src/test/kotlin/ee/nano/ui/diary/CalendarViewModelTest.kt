@@ -617,129 +617,6 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `new monitored symptom creates an unrated entry and emits complete save`() {
-        val viewModel = createViewModel().apply {
-            setActiveTargetUid("active-target")
-            setMonitoredSymptomIds(setOf(8L))
-        }
-        testDispatcher.scheduler.runCurrent()
-        val events = mutableListOf<String>()
-        val insertedEntry = slot<DiaryEntry>()
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "active-target") } returns emptyList()
-        coEvery { diaryEntries.insertEntry(capture(insertedEntry)) } answers {
-            events += "insert-entry"
-            41L
-        }
-        coEvery { diaryEntries.insertDiarySymptom(any()) } answers { events += "insert-symptom" }
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } answers {
-            if (sync.calls.isNotEmpty() && "upload" !in events) events += "upload"
-            events += "refresh"
-            emptyList()
-        }
-
-        viewModel.toggleSymptomMark(TEST_DATE, "note")
-        testDispatcher.scheduler.runCurrent()
-        val saved = sync.diaryEntriesUploaded.single()
-        assertEquals(listOf("active-target"), sync.targetsOf("uploadDiaryEntryFull"))
-
-        assertEquals(TEST_DATE, insertedEntry.captured.date)
-        assertEquals("note", insertedEntry.captured.notes)
-        assertEquals("active-target", insertedEntry.captured.targetUid)
-        assertEquals(7, insertedEntry.captured.overallSeverity)
-        assertEquals("active-target", saved.first.targetUid)
-        assertEquals(7, saved.first.overallSeverity)
-        assertEquals(listOf(DiarySymptom(41L, 8L, null)), saved.second)
-        assertTrue(saved.third.isEmpty())
-        assertEquals(listOf("insert-entry", "insert-symptom", "upload"), events.take(3))
-        assertTrue(events.drop(3).all { it == "refresh" })
-        assertTrue(events.size > 3)
-    }
-
-    @Test
-    fun `existing monitored symptom deletes otherwise empty entry`() {
-        val entry = DiaryEntry(id = 22L, date = TEST_DATE)
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(DiarySymptom(22L, 8L, null))
-        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns emptyList()
-        val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-        testDispatcher.scheduler.runCurrent()
-        val events = mutableListOf<String>()
-        coEvery { diaryEntries.deleteDiarySymptom(22L, 8L) } answers { events += "delete-symptom" }
-        coEvery { diaryEntries.deleteEntry(entry) } answers { events += "delete-entry (uploads so far: ${sync.calls.size})" }
-
-        viewModel.toggleSymptomMark(TEST_DATE)
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(listOf(22L), sync.diaryEntriesDeleted)
-        assertTrue(sync.diaryEntriesUploaded.isEmpty())
-        assertEquals("the remote delete follows the local one", listOf("delete-symptom", "delete-entry (uploads so far: 0)"), events.take(2))
-        coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
-        coVerify { diaryEntries.deleteEntry(entry) }
-    }
-
-    @Test
-    fun `removing monitored symptom preserves notes allergens and remaining symptoms`() {
-        val entry = DiaryEntry(id = 22L, date = TEST_DATE, notes = "keep")
-        val removed = DiarySymptom(22L, 8L, null)
-        val retained = DiarySymptom(22L, 9L, 4)
-        val allergen = AllergenEntry(diaryEntryId = 22L, name = "Dust", category = AllergenCategory.OTHER)
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(removed, retained)
-        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns listOf(allergen)
-        val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-
-        viewModel.toggleSymptomMark(TEST_DATE)
-        testDispatcher.scheduler.runCurrent()
-
-        val (_, savedSymptoms, savedAllergens) = sync.diaryEntriesUploaded.single()
-        assertEquals(listOf(retained), savedSymptoms)
-        assertEquals(listOf(allergen), savedAllergens)
-        coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
-        coVerify(exactly = 0) { diaryEntries.deleteEntry(any()) }
-    }
-
-    @Test
-    fun `missing monitored symptom is appended and complete details are emitted`() {
-        val entry = DiaryEntry(id = 22L, date = TEST_DATE)
-        val existing = DiarySymptom(22L, 9L, 4)
-        val allergen = AllergenEntry(diaryEntryId = 22L, name = "Dust", category = AllergenCategory.OTHER)
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(existing)
-        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns listOf(allergen)
-        val inserted = slot<DiarySymptom>()
-        coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
-        val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-
-        viewModel.toggleSymptomMark(TEST_DATE)
-        testDispatcher.scheduler.runCurrent()
-        val (savedEntry, savedSymptoms, savedAllergens) = sync.diaryEntriesUploaded.single()
-
-        assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
-        assertEquals(entry, savedEntry)
-        assertEquals(listOf(existing, inserted.captured), savedSymptoms)
-        assertEquals(listOf(allergen), savedAllergens)
-    }
-
-    @Test
-    fun `when the one-entry guard aborts the insert, the day's existing entry takes the monitored symptom`() {
-        val existing = DiaryEntry(id = 22L, date = TEST_DATE)
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returnsMany listOf(emptyList(), listOf(existing))
-        val abort = mockk<SQLiteConstraintException> { every { message } returns DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE }
-        coEvery { diaryEntries.insertEntry(any()) } throws abort
-        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns emptyList()
-        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns emptyList()
-        val inserted = slot<DiarySymptom>()
-        coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
-        val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-
-        viewModel.toggleSymptomMark(TEST_DATE)
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
-        assertEquals(existing, sync.diaryEntriesUploaded.single().first)
-    }
-
-    @Test
     fun `a local toggle writes for the person shown and reports the callback payloads`() {
         val existing = SymptomMark(id = 31L, date = TEST_DATE, targetUid = "child")
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
@@ -901,25 +778,6 @@ class CalendarViewModelTest {
         assertEquals(setOf(5L, 6L), viewModel.localQuickMarkIds.value)
     }
 
-    @Test
-    fun `a day mark stored as a diary entry takes the preselected station`() {
-        every { profileStore.getSelectedStation() } returns OieStation.JOHVI
-        val inserted = slot<DiaryEntry>()
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { diaryEntries.insertEntry(capture(inserted)) } returns 5L
-        coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns null
-        val viewModel = createViewModel()
-        viewModel.setMonitoredSymptomIds(setOf(7L))
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.toggleSymptomMark(TEST_DATE, "note")
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(OieStation.JOHVI.id, inserted.captured.stationId)
-    }
-
     @Test(timeout = 30_000)
     fun `selectDay seeds the form station from the preselection for a new day`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
@@ -1071,32 +929,6 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
-    fun `correcting a monitored day mark persists the station on the diary entry`() {
-        val entry = DiaryEntry(
-            id = 42,
-            date = TEST_DATE,
-            notes = "vana",
-            stationId = OieStation.TALLINN.id
-        )
-        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
-        val updated = slot<DiaryEntry>()
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
-        coEvery { diaryEntries.getDiarySymptomsForEntry(42) } returns emptyList()
-        coEvery { diaryEntries.getAllergensForEntryOnce(42) } returns emptyList()
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        viewModel.setMonitoredSymptomIds(setOf(7L))
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id)
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(OieStation.TARTU.id, updated.captured.stationId)
-        assertEquals("uus", updated.captured.notes)
-    }
-
-    @Test(timeout = 30_000)
     fun `correcting a quick mark persists the new station under the same id`() {
         val mark = QuickMark(
             id = 4242,
@@ -1172,22 +1004,6 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertTrue("A vanished row must not be pushed back to Firestore.", sync.quickMarksCorrected.isEmpty())
-    }
-
-    @Test(timeout = 30_000)
-    fun `a day-mark correction reports failure when the monitored branch cannot write`() {
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        val viewModel = createViewModel().apply {
-            setMonitoredSymptomIds(setOf(7L))
-        }
-        testDispatcher.scheduler.runCurrent()
-
-        var applied: Boolean? = null
-        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id) { applied = it }
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(false, applied)
-        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
     }
 
     @Test(timeout = 30_000)
@@ -1345,7 +1161,6 @@ class CalendarViewModelTest {
         val inserted = slot<SymptomMark>()
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child-1") } returns null
         coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 1L
-        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
         testDispatcher.scheduler.runCurrent()
 

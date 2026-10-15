@@ -22,7 +22,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePickerState
@@ -66,56 +65,32 @@ fun DateInputDialog(
     title:      String,
     initialIso: String,
     lang:       AppLanguage = AppLanguage.ET,
-    minSelectableIso: String? = null,
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
     val compactHeight = rememberIsCompactHeight()
-    val minSelectableMillis = remember(minSelectableIso) { minSelectableIso?.let { DateUtils.isoToUtcMillis(it) } }
-    val minSelectableYear = remember(minSelectableIso) { minSelectableIso?.take(4)?.toIntOrNull() }
-    val selectableDates = remember(minSelectableMillis, minSelectableYear) {
-        object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                minSelectableMillis?.let { utcTimeMillis >= it } ?: true
-
-            override fun isSelectableYear(year: Int): Boolean =
-                minSelectableYear?.let { year >= it } ?: true
-        }
-    }
-
-    fun coerceToSelectableDate(millis: Long?): Long? =
-        if (millis != null && minSelectableMillis != null && millis < minSelectableMillis) {
-            minSelectableMillis
-        } else {
-            millis
-        }
-
     val formatter = remember(lang) { datePickerFormatter(lang) }
     val pickerLocale = datePickerLocale(lang)
 
     remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 
     val datePickerState = rememberSaveable(
-        lang, minSelectableIso, initialIso,
+        lang, initialIso,
         saver = Saver(
             save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->
-                val restoredMillis = millis.takeIf { it != Long.MIN_VALUE }
-                val selectedMillis = coerceToSelectableDate(restoredMillis)
                 DatePickerState(
                     locale                    = pickerLocale,
-                    initialSelectedDateMillis = selectedMillis,
-                    initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
-                    selectableDates           = selectableDates
+                    initialSelectedDateMillis = millis.takeIf { it != Long.MIN_VALUE },
+                    initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
                 )
             }
         )
     ) {
         DatePickerState(
             locale                    = pickerLocale,
-            initialSelectedDateMillis = coerceToSelectableDate(DateUtils.isoToUtcMillis(initialIso)),
-            initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
-            selectableDates           = selectableDates
+            initialSelectedDateMillis = DateUtils.isoToUtcMillis(initialIso),
+            initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
         )
     }
     LaunchedEffect(compactHeight) {
@@ -126,9 +101,7 @@ fun DateInputDialog(
             return false
         }
         val monthEnd = YearMonth.of(digits.substring(4).toInt(), digits.substring(2, 4).toInt()).atEndOfMonth()
-        val monthEndMillis = monthEnd.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        return monthEnd.year in datePickerState.yearRange &&
-            (minSelectableMillis == null || monthEndMillis >= minSelectableMillis)
+        return monthEnd.year in datePickerState.yearRange
     }
 
     val typedDigits = rememberTypedDateDigits(inputMode = datePickerState.displayMode == DisplayMode.Input) { digits ->
@@ -141,8 +114,7 @@ fun DateInputDialog(
     }
 
     val selectedMillis = datePickerState.selectedDateMillis
-    val canConfirmSelection = selectedMillis != null && !impossibleTypedDate &&
-        (minSelectableMillis == null || selectedMillis >= minSelectableMillis)
+    val canConfirmSelection = selectedMillis != null && !impossibleTypedDate
     DatePickerFrame(
         paneTitle        = title,
         locale           = pickerLocale,
@@ -152,11 +124,7 @@ fun DateInputDialog(
                 enabled = canConfirmSelection,
                 onClick = {
                     if (rejectsTypedDate(typedDigits.value)) return@TextButton
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        if (minSelectableMillis == null || millis >= minSelectableMillis) {
-                            onConfirm(DateUtils.utcMillisToIso(millis))
-                        }
-                    }
+                    datePickerState.selectedDateMillis?.let { millis -> onConfirm(DateUtils.utcMillisToIso(millis)) }
                     onDismiss()
                 }
             ) { Text(AppStrings.get("datepicker.ok", lang)) }

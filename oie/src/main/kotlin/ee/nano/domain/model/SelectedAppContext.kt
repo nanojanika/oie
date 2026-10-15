@@ -10,7 +10,6 @@ data class SelectedAppContext(
     val dateRangePreset: DateRangePreset = DateRangePreset.DAYS_30,
     val useCustomRange: Boolean = false,
     val monitoredSymptomIds: Set<Long> = emptySet(),
-    val forecastDateRange: DateRange = DateRange(),
     val lastMeasuredDate: String? = null
 )
 

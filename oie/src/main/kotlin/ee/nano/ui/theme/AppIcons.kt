@@ -10,7 +10,6 @@ object AppIcons {
     val AirOutlined: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_air_outlined)
     val AutoGraph: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_graph)
     val AutoGraphOutlined: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_auto_graph_outlined)
-    val BarChart: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_bar_chart)
     val CalendarMonth: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_calendar_month)
     val CalendarMonthOutlined: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_calendar_month_outlined)
     val ChevronLeft: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_chevron_left)
@@ -31,7 +30,6 @@ object AppIcons {
     val RadioButtonUnchecked: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_radio_button_unchecked)
     val Schedule: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_schedule)
     val ScheduleOutlined: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_schedule_outlined)
-    val ShowChart: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_show_chart)
     val ZoomIn: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_zoom_in)
     val ZoomOut: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_zoom_out)
 }

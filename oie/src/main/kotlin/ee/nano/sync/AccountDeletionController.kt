@@ -11,7 +11,6 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.util.AppLog
-import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -28,8 +27,7 @@ internal class AccountDeletionController(
     private val linkedParentsData: LinkedParentsData,
     private val hasOwnRemoteData: () -> Boolean,
     private val ownDataState: () -> OwnDataState,
-    private val contextRepo: ISelectedContextRepository,
-    private val forecastHorizonDays: Int
+    private val contextRepo: ISelectedContextRepository
 ) {
 
     private val _accountDeletionInProgress = MutableStateFlow(false)
@@ -53,8 +51,7 @@ internal class AccountDeletionController(
             dateRange = DateRange(),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomIds = emptySet(),
-            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(forecastHorizonDays - 1))
+            monitoredSymptomIds = emptySet()
         )
         contextRepo.updateContext(reset)
 
@@ -89,7 +86,6 @@ internal fun restored(now: SelectedAppContext, reset: SelectedAppContext, before
         dateRangePreset = pick { it.dateRangePreset },
         useCustomRange = pick { it.useCustomRange },
         monitoredSymptomIds = pick { it.monitoredSymptomIds },
-        forecastDateRange = pick { it.forecastDateRange },
         lastMeasuredDate = pick { it.lastMeasuredDate },
     )
 }

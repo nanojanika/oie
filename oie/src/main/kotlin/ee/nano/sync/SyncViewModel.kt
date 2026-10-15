@@ -151,8 +151,6 @@ class SyncViewModel(
         contextRepo.transformContext { it.copy(dateRangePreset = period.preset, useCustomRange = custom != null, dateRange = range) }
     }
 
-    fun setForecastDateRange(start: String, end: String): Unit = updateMeasuredDate.setForecastDateRange(start, end)
-
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

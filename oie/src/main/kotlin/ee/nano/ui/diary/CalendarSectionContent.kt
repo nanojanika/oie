@@ -160,9 +160,6 @@ internal fun buildCalendarSectionActions(
         onRemoveSymptomMark = { date, markId ->
             if (!state.isInactive) viewModel.removeSymptomMark(date, markId)
         },
-        onRemoveEntryDayMark = { date, entryId ->
-            if (!state.isInactive) viewModel.removeEntryDayMark(date, entryId)
-        },
         onUpdateRemoteOwnMark = { mark ->
             !state.isInactive && viewModel.updateOwnRemoteMark(mark)
         },

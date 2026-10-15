@@ -59,7 +59,6 @@ class CalendarMonthGridTest {
         oieRepo: IOieRepository = countingOie
     ) = CalendarMonthGrid(
         { today }, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), recordingDayMarks, medications, oieRepo,
-        monitoredSymptomIds = { emptySet() },
         externalMedicationEntries = { externalEntries },
         externalMedicationRecords = { listOf(syncedRecord) }
     )

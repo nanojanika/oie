@@ -345,7 +345,6 @@ class OieViewModelTest {
         assertEquals(listOf("2026-05-10"), state.measurements.map { it.measured.take(10) })
         assertEquals(yesterday, state.lastMeasuredDate)
         assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
-        assertEquals("Prognoos starts the day after", DateUtils.today(), context.selectedContext.value.forecastDateRange.startIso)
 
         context.updateContext(context.selectedContext.value.copy(dateRange = DateRange.of("2026-04-01", "2026-04-20")))
         advanceUntilIdle()

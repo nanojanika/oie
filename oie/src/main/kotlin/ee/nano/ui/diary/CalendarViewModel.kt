@@ -157,26 +157,14 @@ class CalendarViewModel(
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         medicationState.setExternalMedicationData(entries, records)
 
-
-    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
-    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
-
-    fun setMonitoredSymptomIds(ids: Set<Long>) {
-        if (_monitoredSymptomIds.value == ids) return
-        _monitoredSymptomIds.value = ids
-        loadCalendar()
-    }
-
     private val monthGrid = CalendarMonthGrid(
         today = { currentDay.value }, diaryEntries, symptomCatalog, dayMarks, medications, oieRepo,
-        monitoredSymptomIds = { _monitoredSymptomIds.value },
         externalMedicationEntries = { medicationState.externalMedicationEntries },
         externalMedicationRecords = { medicationState.externalMedicationRecords }
     )
 
     private val dayMarkState = CalendarDayMarkState(
         viewModelScope, session, monthGrid, dayMarks, toggleDayMark, editDayMark, changeQuickMark, _selectedDay,
-        monitoredSymptomIds = { _monitoredSymptomIds.value },
         currentStationId = ::currentStationId
     )
 
@@ -185,8 +173,6 @@ class CalendarViewModel(
     val symptomMarkedDates: StateFlow<Set<String>> = dayMarkState.symptomMarkedDates
 
     val localSymptomMarks: StateFlow<List<SymptomMark>> = dayMarkState.localSymptomMarks
-
-    val localEntryMarkDates: StateFlow<Set<String>> = dayMarkState.localEntryMarkDates
 
     val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_HEADER, false)
 
@@ -214,7 +200,7 @@ class CalendarViewModel(
         dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails, dependentsData.dependentQuickMarks,
         dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords, dependentsData.dependentMedicationTakenLogs,
         calendarState, selectedDay, allSymptoms, allCustomIcons, allMedications, allMedicationEntries, takenEntryIdsToday,
-        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, localEntryMarkDates, headerExpanded, takenLogs
+        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, headerExpanded, takenLogs
     )
 
     private fun syncedNow() = CalendarSyncedInputs(
@@ -257,7 +243,6 @@ class CalendarViewModel(
         localQuickMarkIds = localQuickMarkIds.value,
         localMarkedDates = symptomMarkedDates.value,
         localMarks = localSymptomMarks.value,
-        localEntryMarkDates = localEntryMarkDates.value,
         headerExpanded = headerExpanded.value,
         medicationTakenLogs = takenLogs.value
     )
@@ -595,8 +580,6 @@ class CalendarViewModel(
     fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
 
     fun removeSymptomMark(dateStr: String, markId: Long): Unit = dayMarkState.removeSymptomMark(dateStr, markId)
-
-    fun removeEntryDayMark(dateStr: String, entryId: Long): Unit = dayMarkState.removeEntryDayMark(dateStr, entryId)
 
     fun updateSymptomMarkNote(
         dateStr: String,

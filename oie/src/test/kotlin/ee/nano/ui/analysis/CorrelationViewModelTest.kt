@@ -139,7 +139,6 @@ class CorrelationViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state is CorrelationUiState.Ready)
         assertEquals(1, (state as CorrelationUiState.Ready).result.markedDayCount)
-        assertEquals(setOf(start), viewModel.symptomMarkedDates.value)
         coVerify(atLeast = 1) { dayMarks.getSymptomMarksInRange(start, end, null) }
     }
 
@@ -737,7 +736,6 @@ class CorrelationViewModelTest {
         advanceUntilIdle()
 
         assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
-        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
         assertTrue("no city is fetched for hidden records", stations.isEmpty())
     }
 
@@ -760,7 +758,6 @@ class CorrelationViewModelTest {
 
         viewModel.clearOwnRemoteData()
         advanceUntilIdle()
-        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
         assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
 
         clearMocks(diaryEntries, dayMarks, answers = false)
