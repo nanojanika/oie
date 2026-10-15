@@ -1199,6 +1199,12 @@ class AnalysisDataViewModelTest {
         roles.dependents.value = listOf(DependentPerson(id = DEP, nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
         assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.EN, "mia")
         assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.EN, "vanaisa")
+
+        roles.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mõmmi", avatar = "🐻", colorIndex = 0))
+        roles.dependents.value = listOf(DependentPerson(id = DEP, nickname = "Žürii", avatar = "👴", colorIndex = 0))
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.ET, "mommi")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.ET, "zurii")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:uncached"), AppLanguage.ET, "laps")
     }
 
     @Test
