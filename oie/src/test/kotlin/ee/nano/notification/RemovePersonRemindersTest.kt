@@ -7,12 +7,11 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
+import ee.nano.testsupport.virtualTimeAppScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,7 +30,7 @@ class RemovePersonRemindersTest {
     private val context: Application get() = ApplicationProvider.getApplicationContext()
     private val medications = mockk<IMedicationRepository>(relaxed = true)
     private val scheduler by lazy {
-        MedicationReminderScheduler(context, medications, mockk(relaxed = true), TestClock("2026-10-10T08:00:00Z"), CoroutineScope(Job()))
+        MedicationReminderScheduler(context, medications, mockk(relaxed = true), TestClock("2026-10-10T08:00:00Z"), virtualTimeAppScope())
     }
 
     @Before

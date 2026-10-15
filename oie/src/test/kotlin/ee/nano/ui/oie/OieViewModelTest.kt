@@ -20,7 +20,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -38,6 +40,9 @@ class OieViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
     }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun `fetchOieData includes placeholders for today or future`() = runTest {
