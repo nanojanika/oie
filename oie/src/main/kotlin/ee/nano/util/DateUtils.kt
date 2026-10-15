@@ -83,7 +83,7 @@ object DateUtils {
     fun parseIsoUtcInstantToBasis(iso: String): String? {
         return try {
             val instant = Instant.parse(iso)
-            instant.atZone(ZoneId.systemDefault()).format(basisFormatter)
+            instant.atZone(APP_ZONE).format(basisFormatter)
         } catch (_: DateTimeException) {
             null
         }

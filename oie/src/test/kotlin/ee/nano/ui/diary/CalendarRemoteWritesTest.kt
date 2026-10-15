@@ -1,6 +1,5 @@
 package ee.nano.ui.diary
 
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -11,6 +10,7 @@ import ee.nano.testsupport.FakeOieRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.calendarViewModel
+import ee.nano.testsupport.selectedContextRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -47,7 +47,7 @@ class CalendarRemoteWritesTest {
         profileStore = profiles,
         sync = sync,
         remoteWrites = router,
-        contextRepo = SelectedContextRepositoryImpl(profiles)
+        contextRepo = selectedContextRepository(profiles)
     )
 
     @Test

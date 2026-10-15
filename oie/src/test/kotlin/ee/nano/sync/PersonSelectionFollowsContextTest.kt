@@ -1,17 +1,17 @@
 package ee.nano.sync
 
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.model.PersonTarget
 import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.selectedContextRepository
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PersonSelectionFollowsContextTest {
 
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
     private val sync = FakeSyncRoles()
 
     private fun selection() = PersonSelectionState(context, FakePersonCacheRepository(profiles), sync, sync, sync)

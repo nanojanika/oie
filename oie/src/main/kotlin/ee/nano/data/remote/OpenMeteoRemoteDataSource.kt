@@ -7,14 +7,11 @@ import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.DateUtils
 import java.time.Instant
-import java.time.ZoneId
 
 class OpenMeteoRemoteDataSource(
     private val apiService: OieForecastApiService
 ) {
     private companion object {
-        val TALLINN: ZoneId = ZoneId.of("Europe/Tallinn")
-
         const val MIN_FULL_DAY_HOURS = 23
     }
 
@@ -64,7 +61,7 @@ class OpenMeteoRemoteDataSource(
 
     private fun tallinnDays(time: List<Long>): List<Pair<String, List<Int>>> {
         val days = time.indices
-            .groupBy { Instant.ofEpochSecond(time[it]).atZone(TALLINN).toLocalDate().toString() }
+            .groupBy { Instant.ofEpochSecond(time[it]).atZone(DateUtils.APP_ZONE).toLocalDate().toString() }
             .toSortedMap()
             .toList()
         return days.filterIndexed { position, (_, indices) ->

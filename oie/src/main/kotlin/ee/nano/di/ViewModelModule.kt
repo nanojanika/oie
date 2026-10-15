@@ -13,6 +13,8 @@ import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -40,7 +42,10 @@ val viewModelModule = module {
 
     viewModelOf(::OieViewModel)
 
-    single { LoadMeasuredOieUseCase(repository = get()) }
+    single {
+        val clock = get<IClock>()
+        LoadMeasuredOieUseCase(repository = get(), today = { DateUtils.today(clock) })
+    }
 
     viewModelOf(::OieForecastViewModel)
 

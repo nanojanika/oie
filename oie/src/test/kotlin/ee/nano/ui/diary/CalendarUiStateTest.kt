@@ -1,7 +1,6 @@
 package ee.nano.ui.diary
 
 import androidx.lifecycle.SavedStateHandle
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
@@ -18,6 +17,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.calendarViewModel
 import ee.nano.testsupport.repoFile
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +42,7 @@ class CalendarUiStateTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
 
     init {

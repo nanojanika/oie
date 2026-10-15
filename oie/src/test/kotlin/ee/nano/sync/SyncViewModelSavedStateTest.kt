@@ -1,7 +1,6 @@
 package ee.nano.sync
 
 import androidx.lifecycle.SavedStateHandle
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
@@ -13,6 +12,7 @@ import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.syncViewModel
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +39,7 @@ class SyncViewModelSavedStateTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(savedState: SavedStateHandle) = SelectedContextRepositoryImpl(profileStore).let { context ->
+    private fun viewModel(savedState: SavedStateHandle) = selectedContextRepository(profileStore).let { context ->
         context to syncViewModel(
             profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = context, sync = sync,
             savedState = savedState,
@@ -178,7 +178,7 @@ class SyncViewModelSavedStateTest {
 
     @Test
     fun `a restored custom range reaches the shared context in one write`() {
-        val context = SelectedContextRepositoryImpl(profileStore)
+        val context = selectedContextRepository(profileStore)
         val seen = mutableListOf<Pair<DateRangePreset, Boolean>>()
         val stored = context
         val recording = object : ISelectedContextRepository by stored {
@@ -231,7 +231,7 @@ class SyncViewModelSavedStateTest {
     @Test
     fun `a recreation with the process alive leaves the live period as it is`() {
         val handle = SavedStateHandle()
-        val context = SelectedContextRepositoryImpl(profileStore)
+        val context = selectedContextRepository(profileStore)
         val build = {
             syncViewModel(
                 profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = context, sync = sync,

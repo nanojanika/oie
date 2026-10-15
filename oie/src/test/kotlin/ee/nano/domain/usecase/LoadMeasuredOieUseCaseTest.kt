@@ -112,8 +112,8 @@ class LoadMeasuredOieUseCaseTest {
     @Test
     fun `the window and a custom range are both kept and a newer custom range pushes out the older one`() = runTest {
         val repository = CountingRepository()
-        val load = LoadMeasuredOieUseCase(repository)
-        val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+        val load = LoadMeasuredOieUseCase(repository) { DAY }
+        val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DAY)
 
         load(window, OieStation.TALLINN)
         load(RANGE, OieStation.TALLINN)
@@ -135,7 +135,7 @@ class LoadMeasuredOieUseCaseTest {
         val load = LoadMeasuredOieUseCase(repository) { "2026-05-05" }
 
         assertEquals("2026-05-03", load.latestMeasuredDay(DateRangePreset.DAYS_30, OieStation.TARTU))
-        assertEquals(listOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null) to OieStation.TARTU), repository.calls)
+        assertEquals(listOf("22.03.2026,05.05.2026" to OieStation.TARTU), repository.calls)
     }
 
     @Test
@@ -165,15 +165,24 @@ class LoadMeasuredOieUseCaseTest {
     }
 
     @Test
-    fun `the range is the custom one or the preset with the lagging-station buffer`() {
-        assertEquals("01.08.2026,20.08.2026", LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, "2026-08-01" to "2026-08-20"))
-        assertEquals(
-            DateRangePreset.DAYS_30.toRange(extraDays = LoadMeasuredOieUseCase.LAGGING_STATION_BUFFER_DAYS),
-            LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null)
-        )
+    fun `the range is the custom one or the preset ending on the given day with the lagging-station buffer`() {
+        assertEquals("01.08.2026,20.08.2026", LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, "2026-08-01" to "2026-08-20", DAY))
+        assertEquals("22.03.2026,05.05.2026", LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null, "2026-05-05"))
+    }
+
+    @Test
+    fun `a preset period asks for the window ending on the use case's day and a custom range as chosen`() = runTest {
+        val repository = CountingRepository()
+        val load = LoadMeasuredOieUseCase(repository) { "2026-05-10" }
+
+        load.period(DateRangePreset.DAYS_7, null, OieStation.TALLINN)
+        load.period(DateRangePreset.DAYS_7, "2026-05-01" to "2026-05-04", OieStation.TALLINN)
+
+        assertEquals(listOf("19.04.2026,10.05.2026", "01.05.2026,04.05.2026"), repository.calls.map { it.first })
     }
 
     private companion object {
         const val RANGE = "01.05.2026,04.05.2026"
+        const val DAY = "2026-05-04"
     }
 }

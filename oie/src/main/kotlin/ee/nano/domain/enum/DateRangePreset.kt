@@ -1,6 +1,7 @@
 package ee.nano.domain.enum
 
 import ee.nano.util.AppLanguage
+import ee.nano.util.DateUtils
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -11,9 +12,9 @@ enum class DateRangePreset(val labelEt: String, val labelEn: String, val days: I
 
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
-    fun toRange(extraDays: Int = 0): String {
+    fun toRange(today: String, extraDays: Int = 0): String {
         val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-        val end = LocalDate.now()
+        val end = LocalDate.parse(today)
         val start = end.minusDays((days + extraDays).toLong())
         return "${start.format(formatter)},${end.format(formatter)}"
     }

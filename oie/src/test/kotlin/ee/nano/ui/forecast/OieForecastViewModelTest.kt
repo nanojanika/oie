@@ -37,7 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.oieForecastViewModel
-import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.testsupport.selectedContextRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OieForecastViewModelTest {
@@ -374,7 +374,7 @@ class OieForecastViewModelTest {
     @Test
     fun `the last measured date is followed from the shared context, nulls included`() = runBlocking {
         val profile = FakeUserProfileRepository(OieStation.TALLINN)
-        val context = SelectedContextRepositoryImpl(profile)
+        val context = selectedContextRepository(profile)
         val snapshot = forecastSnapshot(days = listOf(forecastDay("2026-07-09"), forecastDay("2026-07-10"), forecastDay("2026-07-11")))
         val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = snapshot), profileRepository = profile, contextRepo = context,

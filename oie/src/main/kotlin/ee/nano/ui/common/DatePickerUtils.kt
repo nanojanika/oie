@@ -60,6 +60,9 @@ internal fun datePickerLocale(lang: AppLanguage): Locale = when (lang) {
     AppLanguage.ET -> ESTONIAN_PICKER_LOCALE
 }
 
+internal fun pickerOpeningMonthMillis(selected: Long?, today: String): Long? =
+    selected ?: DateUtils.isoToUtcMillis(today)
+
 @Composable
 fun DateInputDialog(
     title:      String,
@@ -79,18 +82,22 @@ fun DateInputDialog(
         saver = Saver(
             save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->
+                val selected = millis.takeIf { it != Long.MIN_VALUE }
                 DatePickerState(
-                    locale                    = pickerLocale,
-                    initialSelectedDateMillis = millis.takeIf { it != Long.MIN_VALUE },
-                    initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
+                    locale                      = pickerLocale,
+                    initialSelectedDateMillis   = selected,
+                    initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, DateUtils.today()),
+                    initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
                 )
             }
         )
     ) {
+        val selected = DateUtils.isoToUtcMillis(initialIso)
         DatePickerState(
-            locale                    = pickerLocale,
-            initialSelectedDateMillis = DateUtils.isoToUtcMillis(initialIso),
-            initialDisplayMode        = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
+            locale                      = pickerLocale,
+            initialSelectedDateMillis   = selected,
+            initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, DateUtils.today()),
+            initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
         )
     }
     LaunchedEffect(compactHeight) {

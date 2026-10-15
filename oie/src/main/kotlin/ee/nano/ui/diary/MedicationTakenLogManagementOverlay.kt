@@ -57,6 +57,10 @@ internal fun reconciledMedicationEntryId(
 ): Long? = selectedEntryId?.takeIf { selectedId -> entries.any { it.id == selectedId } }
     ?: entries.firstOrNull()?.id
 
+internal fun takenLogOverlayStartMonth(calendarState: CalendarUiState, today: String): YearMonth =
+    if (calendarState is CalendarUiState.Ready) YearMonth.of(calendarState.year, calendarState.month)
+    else YearMonth.from(LocalDate.parse(today))
+
 private data class LoadedTakenLogs(
     val entryId: Long,
     val monthStart: String,
@@ -111,12 +115,10 @@ fun MedicationTakenLogManagementOverlay(
         }
     }
 
-    val initYear  = if (calendarState is CalendarUiState.Ready) calendarState.year
-                    else LocalDate.now().year
-    val initMonth = if (calendarState is CalendarUiState.Ready) calendarState.month
-                    else LocalDate.now().monthValue
-    var overlayYear  by rememberSaveable { mutableStateOf(initYear) }
-    var overlayMonth by rememberSaveable { mutableStateOf(initMonth) }
+    val todayStr = DateUtils.today()
+    val startMonth = takenLogOverlayStartMonth(calendarState, todayStr)
+    var overlayYear  by rememberSaveable { mutableStateOf(startMonth.year) }
+    var overlayMonth by rememberSaveable { mutableStateOf(startMonth.monthValue) }
 
     val overlayMonthStr = overlayMonth.toString().padStart(2, '0')
     val lastDayOfMonth  = YearMonth.of(overlayYear, overlayMonth).lengthOfMonth()
@@ -129,7 +131,6 @@ fun MedicationTakenLogManagementOverlay(
 
     val monthLabel = DateUtils.formatMonthLabel(overlayYear, overlayMonth, lang)
 
-    val todayStr = LocalDate.now().toString()
     val overlayDays = remember(overlayYear, overlayMonth) {
         val firstOfMonth = LocalDate.of(overlayYear, overlayMonth, 1)
         val isoDayOfWeek = firstOfMonth.dayOfWeek.value

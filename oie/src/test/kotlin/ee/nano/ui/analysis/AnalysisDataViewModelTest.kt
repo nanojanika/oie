@@ -1,6 +1,5 @@
 package ee.nano.ui.analysis
 
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.testsupport.NoForecastRepository
 import ee.nano.testsupport.recordingAppLog
@@ -72,6 +71,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.analysisDataViewModel
+import ee.nano.testsupport.selectedContextRepository
 import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -186,13 +186,13 @@ class AnalysisDataViewModelTest {
 
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
-    private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase(), contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore)) =
+    private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase(), contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore)) =
         analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedOieData = useCase, contextRepo = contextRepo)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
         indicators: Set<Int> = INDICATORS,
-        contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore)
+        contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore)
     ): AnalysisDataViewModel {
         val vm = viewModel(useCase, contextRepo)
         vm.setIndicators(indicators)
@@ -623,7 +623,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `the monitored symptoms are followed from the shared context`() = runTest {
         seedOwnRecords()
-        val context = SelectedContextRepositoryImpl(profileStore)
+        val context = selectedContextRepository(profileStore)
         val vm = loaded(contextRepo = context)
         val gated = mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L)))
         assertTrue("before the change other records count too", vm.dataState.value.healthEventsByDate != gated)
