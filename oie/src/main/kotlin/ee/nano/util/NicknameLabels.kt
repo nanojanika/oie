@@ -11,3 +11,6 @@ fun displayNickname(nickname: String?, kind: NicknameKind, lang: AppLanguage): S
 
 fun isMissingNickname(nickname: String?, kind: NicknameKind): Boolean =
     nickname.isNullOrBlank() || nickname.trim() == kind.legacyFallback
+
+fun ownDisplayName(nickname: String?, lang: AppLanguage): String =
+    nickname?.ifBlank { null } ?: AppStrings.get("oie.mine", lang)

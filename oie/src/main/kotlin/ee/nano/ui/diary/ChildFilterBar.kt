@@ -5,6 +5,7 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
+import ee.nano.util.ownDisplayName
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -53,7 +54,7 @@ fun ChildFilterBar(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         if (showOwnChip) {
-            val ownName = profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }
+            val ownName = ownDisplayName(profile.nickname, lang)
             val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,

@@ -1192,13 +1192,26 @@ class AnalysisDataViewModelTest {
 
         assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.EN, "kid")
         assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.EN, "dep")
-        assertPreviewIsWritten(vm, cachedOnly, setOf("child:uncached"), AppLanguage.EN, "uncached")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:uncached"), AppLanguage.EN, "child")
         assertPreviewIsWritten(vm, cachedOnly, linkedSetOf("self", "dependent:$DEP"), AppLanguage.EN, "2-people")
 
         roles.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mia", avatar = "🐻", colorIndex = 0))
         roles.dependents.value = listOf(DependentPerson(id = DEP, nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
         assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.EN, "mia")
         assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.EN, "vanaisa")
+    }
+
+    @Test
+    fun `two people with the same name are numbered in the block titles, and the preview is the written name`() = runTest {
+        val vm = loaded()
+        val unnamed = syncState()
+        val keys = linkedSetOf("child:a", "child:b", "self")
+
+        val event = export(vm, keys, unnamed)
+
+        assertEquals(listOf("Child 1", "Child 2", ANN), ExportCsv.parse(event.payload.csv).people())
+        assertPreviewIsWritten(vm, unnamed, keys, AppLanguage.EN, "3-people")
+        assertPreviewIsWritten(vm, unnamed, setOf("child:a"), AppLanguage.EN, "child")
     }
 
     @Test

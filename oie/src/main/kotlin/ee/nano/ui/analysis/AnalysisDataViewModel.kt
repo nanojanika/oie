@@ -316,7 +316,7 @@ class AnalysisDataViewModel(
     fun exportFileName(startDate: String, endDate: String, selectedKeys: Set<String>, lang: AppLanguage): String =
         ExportCsvUseCase.suggestFileName(
             DateRange.of(startDate, endDate),
-            selectedKeys.map { buildPersonExportBlock.displayName(it, lang) }
+            buildPersonExportBlock.displayNames(selectedKeys, lang)
         )
 
     fun exportCsv(
@@ -397,8 +397,9 @@ class AnalysisDataViewModel(
         lang: AppLanguage,
         selectedKeys: Set<String>
     ): ExportInput {
-        val people = selectedKeys.map { key ->
-            buildPersonExportBlock(key, state.startDate, state.endDate, monitoredSymptomIds, lang)
+        val names = buildPersonExportBlock.displayNames(selectedKeys, lang)
+        val people = selectedKeys.mapIndexed { i, key ->
+            buildPersonExportBlock(key, state.startDate, state.endDate, monitoredSymptomIds, lang).copy(displayName = names[i])
         }
 
         return ExportInput(

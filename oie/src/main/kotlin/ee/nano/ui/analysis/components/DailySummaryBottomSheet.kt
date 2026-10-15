@@ -98,6 +98,9 @@ internal fun dailySummaryOieValue(dayData: DailyEffectiveness, lang: AppLanguage
     else -> dayData.dominantOie?.displayName(lang) ?: AppStrings.get("timeline.oie.none", lang)
 }
 
+internal fun dailySummaryMedicationLabel(record: MedicationRecord, lang: AppLanguage): String =
+    AppStrings.translateMedicationName(record.name, lang, record.isCustom)
+
 @Composable
 private fun DailySummaryContent(
     dayData: DailyEffectiveness,
@@ -201,7 +204,7 @@ private fun DailySummaryContent(
                     )
                 }
             },
-            labelProvider = { it.name }
+            labelProvider = { dailySummaryMedicationLabel(it, lang) }
         )
 
         Spacer(modifier = Modifier.height(Spacing.sm))

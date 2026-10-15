@@ -216,8 +216,8 @@ private fun syncedMedicationLayer(person: ShownPerson, synced: CalendarSyncedInp
 }
 
 private fun shownPersonName(person: ShownPerson, synced: CalendarSyncedInputs): String = when {
-    person.childUid != null -> synced.linkedChildren.find { it.uid == person.childUid }?.nickname ?: "..."
-    person.dependentId != null -> synced.dependents.find { it.id == person.dependentId }?.nickname ?: "..."
+    person.childUid != null -> synced.linkedChildren.find { it.uid == person.childUid }?.nickname.orEmpty()
+    person.dependentId != null -> synced.dependents.find { it.id == person.dependentId }?.nickname.orEmpty()
     else -> synced.profile.nickname
 }
 

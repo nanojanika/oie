@@ -144,7 +144,7 @@ internal fun compactPeriodLabel(selectedPeriod: String?, lang: AppLanguage): Str
     selectedPeriod
         ?: "${AppStrings.get("context.period", lang)}: ${AppStrings.get("context.no_period", lang)}"
 
-private fun personLabel(
+internal fun personLabel(
     target: PersonTarget,
     profile: UserProfile?,
     linkedChildren: List<LinkedChild>,
@@ -161,9 +161,9 @@ private fun personLabel(
     is PersonTarget.LinkedChild -> linkedChildren
         .firstOrNull { it.uid == target.uid }
         ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.CHILD, lang)}" }
-        ?: target.uid
+        ?: "👤 ${displayNickname(null, NicknameKind.CHILD, lang)}"
     is PersonTarget.ManagedDependent -> dependents
         .firstOrNull { it.id == target.id }
         ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.PERSON, lang)}" }
-        ?: target.id
+        ?: "👤 ${displayNickname(null, NicknameKind.PERSON, lang)}"
 }
