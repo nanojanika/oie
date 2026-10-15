@@ -50,6 +50,15 @@ class CalendarSectionActionsGateTest {
     }
 
     @Test
+    fun `a child missing from the loaded list saves nothing, so no alarm is planned without its name`() {
+        val actions = actionsFor(emptyList(), loaded = true)
+
+        invokeEveryWrite(actions)
+
+        verify { viewModel wasNot io.mockk.Called }
+    }
+
+    @Test
     fun `the read-only answers tell the caller nothing was written`() {
         val actions = actionsFor(listOf(closedChild), loaded = true)
         var applied: Boolean? = null

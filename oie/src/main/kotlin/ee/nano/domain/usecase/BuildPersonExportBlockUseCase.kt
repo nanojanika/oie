@@ -55,13 +55,12 @@ class BuildPersonExportBlockUseCase(
         else -> key
     }
 
+    fun displayNames(keys: Collection<String>, lang: AppLanguage): List<String> =
+        numberRepeatedNames(keys.map { displayName(it, lang) })
+
     private fun listedOrCachedName(id: String, listed: String?, kind: NicknameKind, lang: AppLanguage): String {
         val named = listed?.takeIf { it.isNotBlank() } ?: personCache.getPersonName(id)?.takeIf { it.isNotBlank() }
-        return when {
-            named != null -> displayNickname(named, kind, lang)
-            listed != null -> displayNickname(listed, kind, lang)
-            else -> id
-        }
+        return displayNickname(named, kind, lang)
     }
 
     private fun childMirror(uid: String) = PersonRecords(
@@ -80,3 +79,21 @@ fun selfExportName(profile: UserProfile, lang: AppLanguage): String =
     listOf(profile.avatar, profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) })
         .filter { it.isNotBlank() }
         .joinToString(" ")
+
+internal fun numberRepeatedNames(names: List<String>): List<String> {
+    val counts = names.groupingBy { it }.eachCount()
+    val taken = names.toMutableSet()
+    val next = mutableMapOf<String, Int>()
+    return names.map { name ->
+        if (counts.getValue(name) < 2) return@map name
+        var n = next.getOrDefault(name, 0)
+        var numbered: String
+        do {
+            n++
+            numbered = "$name $n"
+        } while (numbered in taken)
+        next[name] = n
+        taken += numbered
+        numbered
+    }
+}

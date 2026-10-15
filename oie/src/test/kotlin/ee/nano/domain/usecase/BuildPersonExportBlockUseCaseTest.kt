@@ -49,12 +49,15 @@ class BuildPersonExportBlockUseCaseTest {
         key: String,
         medications: FakeMedicationRepository = FakeMedicationRepository(),
         pending: IPendingCleanupRepository = cleanups,
-    ) = runBlocking {
-        BuildPersonExportBlockUseCase(
-            PersonRecordsReader(diaryEntries, dayMarks, medications, pending, sync, sync),
-            catalog, profile, personCache, sync, sync, TestClock("2026-05-15T09:00:00Z")
-        )(key, START, END, emptySet(), AppLanguage.ET)
-    }
+    ) = runBlocking { useCase(medications, pending)(key, START, END, emptySet(), AppLanguage.ET) }
+
+    private fun useCase(
+        medications: FakeMedicationRepository = FakeMedicationRepository(),
+        pending: IPendingCleanupRepository = cleanups,
+    ) = BuildPersonExportBlockUseCase(
+        PersonRecordsReader(diaryEntries, dayMarks, medications, pending, sync, sync),
+        catalog, profile, personCache, sync, sync, TestClock("2026-05-15T09:00:00Z")
+    )
 
     private fun detail(id: Long, date: String, notes: String = "") =
         DiaryEntryWithDetails(DiaryEntry(id = id, date = date, notes = notes), listOf(DiarySymptom(id, 1L, 3)), emptyList())
@@ -146,10 +149,22 @@ class BuildPersonExportBlockUseCaseTest {
     }
 
     @Test
-    fun `a person without a cached name falls back to the uid, and an unknown key gives an empty block`() {
-        assertEquals("child-uid", block("child:child-uid").displayName)
-        assertEquals("dep-id", block("dependent:dep-id").displayName)
+    fun `a person neither listed nor cached is named by its kind's label, and an unknown key gives an empty block`() {
+        assertEquals(AppStrings.get("setup.role.child", AppLanguage.ET), block("child:child-uid").displayName)
+        assertEquals(AppStrings.get("context.person", AppLanguage.ET), block("dependent:dep-id").displayName)
         assertEquals(PersonExportBlock(displayName = "mystery"), block("mystery"))
+    }
+
+    @Test
+    fun `names two or more people share are numbered in order, a unique one stays, a real numbered name is not doubled`() {
+        val child = AppStrings.get("setup.role.child", AppLanguage.ET)
+        val person = AppStrings.get("context.person", AppLanguage.ET)
+        assertEquals(
+            listOf("$child 1", "$person", "$child 2"),
+            useCase().displayNames(listOf("child:a", "dependent:d", "child:b"), AppLanguage.ET)
+        )
+        assertEquals(listOf("Laps 2", "Laps 1", "Laps 3"), numberRepeatedNames(listOf("Laps", "Laps 1", "Laps")))
+        assertEquals(listOf("Mia", "Isa"), numberRepeatedNames(listOf("Mia", "Isa")))
     }
 
     @Test
@@ -190,11 +205,11 @@ class BuildPersonExportBlockUseCaseTest {
     }
 
     @Test
-    fun `a blank cached name falls back to the uid and a blank nickname to the default label`() {
+    fun `a blank cached name falls back to the kind's label and a blank nickname to the default label`() {
         personCache.savePersonName("child", "  ")
         profile.save(profile.get().copy(nickname = ""))
 
-        assertEquals("child", block("child:child").displayName)
+        assertEquals(AppStrings.get("setup.role.child", AppLanguage.ET), block("child:child").displayName)
         assertEquals("🦊 ${AppStrings.get("oie.mine", AppLanguage.ET)}", block("self").displayName)
     }
 

@@ -18,6 +18,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.calendarViewModel
 import ee.nano.testsupport.repoFile
+import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +118,7 @@ class CalendarUiStateTest {
             linkedChildrenLoaded = false
         )
         assertEquals(DiaryReadOnlyReason.ChildLoading, buildCalendarSectionState(loading, CalendarLocalInputs()).readOnlyReason)
-        assertEquals("...", buildCalendarSectionState(loading, CalendarLocalInputs()).activeTargetName)
+        assertEquals("blank, never a placeholder saved into an alarm", "", buildCalendarSectionState(loading, CalendarLocalInputs()).activeTargetName)
 
         val closed = loading.copy(
             linkedChildrenLoaded = true,
@@ -346,5 +347,21 @@ class CalendarUiStateTest {
         val shellBody = shell.substringAfter("fun AppShell(").substringBefore("private fun SectionContent(")
         assertFalse("Päevik's view model must not be made at start-up", shellBody.contains("CalendarViewModel"))
         assertTrue(Regex("""CalendarRoute\(\s*viewModel\s*=\s*koinViewModel<CalendarViewModel>\(\)""").containsMatchIn(shell))
+    }
+
+    @Test
+    fun `the medication picker names the shown person in the app language, never a blank or placeholder`() {
+        val child = CalendarSectionState(selectedChildUid = "c1", activeTargetName = "")
+        val legacyChild = CalendarSectionState(selectedChildUid = "c1", activeTargetName = "Laps")
+        val dependent = CalendarSectionState(selectedDependentId = "d1", activeTargetName = "Isa")
+        val unnamedDependent = CalendarSectionState(selectedDependentId = "d1", activeTargetName = "")
+        val blankSelf = CalendarSectionState(activeTargetName = "")
+
+        assertEquals("Child", medicationPickerPersonLabel(child, AppLanguage.EN))
+        assertEquals("Child", medicationPickerPersonLabel(legacyChild, AppLanguage.EN))
+        assertEquals("Isa", medicationPickerPersonLabel(dependent, AppLanguage.EN))
+        assertEquals("Isik", medicationPickerPersonLabel(unnamedDependent, AppLanguage.ET))
+        assertEquals("Mari", medicationPickerPersonLabel(CalendarSectionState(activeTargetName = "Mari"), AppLanguage.EN))
+        assertEquals("Mine", medicationPickerPersonLabel(blankSelf, AppLanguage.EN))
     }
 }

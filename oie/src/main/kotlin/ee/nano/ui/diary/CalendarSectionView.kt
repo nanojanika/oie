@@ -51,6 +51,7 @@ import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
+import ee.nano.util.ownDisplayName
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -325,7 +326,7 @@ fun CalendarSectionView(
                                             medications    = state.mergedMedications,
                                             initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
                                             initialDate    = state.selectedDateForEntry,
-                                            targetPersonName = state.activeTargetName ?: "",
+                                            targetPersonName = medicationPickerPersonLabel(state, lang),
                                             onSave         = { actions.onSaveMedicationEntry(it) },
                                             onDelete       = { actions.onDeleteMedicationEntry(it) },
                                             onAddCustomMedication = { actions.onAddCustomMedication(it) },
@@ -380,6 +381,12 @@ fun CalendarSectionView(
             readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null
         )
     } }
+}
+
+internal fun medicationPickerPersonLabel(state: CalendarSectionState, lang: AppLanguage): String = when {
+    state.selectedChildUid != null -> displayNickname(state.activeTargetName, NicknameKind.CHILD, lang)
+    state.selectedDependentId != null -> displayNickname(state.activeTargetName, NicknameKind.PERSON, lang)
+    else -> ownDisplayName(state.activeTargetName, lang)
 }
 
 internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage): String = when (reason) {
