@@ -114,6 +114,7 @@ private val previewCalendarActions = CalendarSectionActions(
     onQuickMarkInserted = {},
     onQuickMarkDeleted = {},
     onQuickMarkUpdated = {},
+    quickMarkStartHour = { QUICK_MARK_NEUTRAL_HOUR },
     currentPersonKey = { null },
     onDeleteAllTakenLogsInRange = { _, _, _ -> },
     onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }

@@ -110,6 +110,7 @@ class DiaryEntrySheetRestorationTest {
                     onQuickMarkInserted = {},
                     onQuickMarkDeleted = {},
                     onQuickMarkUpdated = {},
+                    quickMarkStartHour = { 12 },
                     onAddCustomSymptom = { _, _ -> },
                     onAddCustomIcon = {},
                     onUpdateSymptomRecord = {},

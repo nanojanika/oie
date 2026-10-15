@@ -1,5 +1,6 @@
 package ee.nano.util
 
+import ee.nano.testsupport.TestClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -41,6 +42,19 @@ class DateUtilsTest {
         } finally {
             TimeZone.setDefault(previousTimeZone)
         }
+    }
+
+    @Test
+    fun `currentHour is the Tallinn hour by the clock`() {
+        fun at(iso: String) = TestClock(iso)
+
+        assertEquals("summer time is UTC+3", 14, DateUtils.currentHour(at("2026-07-04T11:17:30Z")))
+        assertEquals("winter time is UTC+2", 0, DateUtils.currentHour(at("2026-01-09T22:30:00Z")))
+        assertEquals("the last hour of the day", 23, DateUtils.currentHour(at("2026-07-04T20:59:59Z")))
+        assertEquals("just before the spring change", 2, DateUtils.currentHour(at("2026-03-29T00:59:59Z")))
+        assertEquals("just after the spring change", 4, DateUtils.currentHour(at("2026-03-29T01:00:00Z")))
+        assertEquals("the first 03:xx in autumn", 3, DateUtils.currentHour(at("2026-10-25T00:30:00Z")))
+        assertEquals("the second 03:xx in autumn", 3, DateUtils.currentHour(at("2026-10-25T01:30:00Z")))
     }
 
     @Test

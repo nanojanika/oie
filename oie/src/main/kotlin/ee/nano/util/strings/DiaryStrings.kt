@@ -114,6 +114,12 @@ internal val DiaryStrings = mapOf(
     "quickmark.add_custom"   to mapOf(AppLanguage.ET to "Lisa oma",          AppLanguage.EN to "Add custom"),
     "quickmark.custom_title" to mapOf(AppLanguage.ET to "Lisa oma märgis",   AppLanguage.EN to "Add custom mark"),
     "quickmark.custom_hint"  to mapOf(AppLanguage.ET to "Sisesta emoji (võid selle ka kopeerida ja kleepida):", AppLanguage.EN to "Enter an emoji (copy and paste works too):"),
+    "quickmark.hour"         to mapOf(AppLanguage.ET to "Kell",              AppLanguage.EN to "At"),
+    "quickmark.pick_hour"    to mapOf(AppLanguage.ET to "Vali tund",         AppLanguage.EN to "Pick the hour"),
+    "quickmark.hour_note"    to mapOf(
+        AppLanguage.ET to "Salvestub ainult täistund, minutid jäetakse välja.",
+        AppLanguage.EN to "Only the whole hour is saved; minutes are dropped."
+    ),
     "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
     "diary.person_chip.self"         to mapOf(AppLanguage.ET to "sinu andmed",   AppLanguage.EN to "your data"),
     "diary.person_chip.linked_child" to mapOf(AppLanguage.ET to "seotud laps",   AppLanguage.EN to "linked child"),

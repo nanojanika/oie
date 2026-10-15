@@ -313,6 +313,7 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
         },
         onQuickMarkUpdated = { mark -> if (!state.isInactive) viewModel.updateQuickMark(mark) },
+        quickMarkStartHour = viewModel::quickMarkStartHour,
         currentPersonKey = viewModel::shownPersonKey,
         onDeleteAllTakenLogsInRange = { entryId, start, end ->
             if (!state.isInactive) viewModel.deleteAllTakenLogsInRange(entryId, start, end)

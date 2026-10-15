@@ -696,6 +696,7 @@ class DiaryOverlayInteractionTest {
         onQuickMarkInserted = {},
         onQuickMarkDeleted = {},
         onQuickMarkUpdated = {},
+        quickMarkStartHour = { 12 },
         currentPersonKey = { null },
         onDeleteAllTakenLogsInRange = { _, _, _ -> },
         onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }

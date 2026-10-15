@@ -123,6 +123,7 @@ data class CalendarSectionActions(
     val onQuickMarkInserted: (QuickMark) -> Unit,
     val onQuickMarkDeleted: (Long) -> Unit,
     val onQuickMarkUpdated: (QuickMark) -> Unit,
+    val quickMarkStartHour: (String) -> Int,
 
     val currentPersonKey: () -> String?,
 

@@ -57,7 +57,7 @@ val viewModelModule = module {
             deleteMedicationRecord = get(), deleteTakenLogsInRange = get(), editDayMark = get(), changeQuickMark = get(),
             deleteDiaryEntry = get(), editSymptomCatalog = get(), remoteWrites = get(), profileStore = get(), contextRepo = get(), syncAuth = get(),
             ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), linkedParentsData = get(),
-            listenerSettlement = get(), diaryWrites = get(), savedState = get()
+            listenerSettlement = get(), diaryWrites = get(), clock = get(), savedState = get()
         )
     }
 
