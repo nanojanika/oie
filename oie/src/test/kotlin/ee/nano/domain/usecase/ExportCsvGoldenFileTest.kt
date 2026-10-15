@@ -51,10 +51,10 @@ class ExportCsvGoldenFileTest {
     fun `a person with every kind of record matches the full baseline in Estonian`() {
         val kai = PersonExportBlock(
             displayName = "Kai",
-            symptomMarkedDates = setOf("2026-06-21"),
+            symptomDates = setOf("2026-06-21", "2026-06-22"),
             symptomSeverityByDate = mapOf("2026-06-21" to 4, "2026-06-22" to 2),
-            markedDayDates = setOf("2026-06-22"),
-            symptomsByDate = mapOf("2026-06-21" to listOf("Aevastamine", "Nohu, tugev")),
+            markedDayDates = setOf("2026-06-23"),
+            symptomsByDate = mapOf("2026-06-21" to listOf("Aevastamine", "Nohu, tugev"), "2026-06-22" to listOf("Köha")),
             allergensByDate = mapOf("2026-06-21" to listOf(AllergenEvent("Kass", 3), AllergenEvent("Tolm \"kodu\"", 1))),
             quickMarksByDate = mapOf("2026-06-22" to listOf("🤧 Hommik", "😴 14:00")),
             medicationPeriods = listOf(
@@ -68,7 +68,7 @@ class ExportCsvGoldenFileTest {
                 )
             ),
             medicationTakenLogs = listOf(MedicationTakenFact("2026-06-21", "Tsetirisiin (Zyrtec)", isCustom = false)),
-            stationIdsByDate = mapOf("2026-06-21" to setOf(23), "2026-06-22" to setOf(23, 25))
+            stationIdsByDate = mapOf("2026-06-21" to setOf(23), "2026-06-22" to setOf(23, 25), "2026-06-23" to setOf(23))
         )
         assertMatchesGolden(
             "oie_baseline_full_et.csv",

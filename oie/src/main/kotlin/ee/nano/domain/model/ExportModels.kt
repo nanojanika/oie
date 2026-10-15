@@ -2,7 +2,7 @@ package ee.nano.domain.model
 
 data class PersonExportBlock(
     val displayName: String,
-    val symptomMarkedDates: Set<String> = emptySet(),
+    val symptomDates: Set<String> = emptySet(),
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
     val markedDayDates: Set<String> = emptySet(),
     val symptomsByDate: Map<String, List<String>> = emptyMap(),
@@ -12,7 +12,7 @@ data class PersonExportBlock(
     val medicationTakenLogs: List<MedicationTakenFact> = emptyList(),
     val stationIdsByDate: Map<String, Set<Int>> = emptyMap()
 ) {
-    val dates: Set<String> = symptomMarkedDates +
+    val dates: Set<String> = symptomDates +
         symptomSeverityByDate.keys +
         markedDayDates +
         symptomsByDate.keys +

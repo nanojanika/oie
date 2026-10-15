@@ -18,6 +18,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersonRecordsTest {
@@ -58,8 +59,8 @@ class PersonRecordsTest {
         val block = records.block()
 
         assertEquals("Ann", block.displayName)
-        assertEquals(setOf("2026-05-02"), block.symptomMarkedDates)
-        assertEquals(block.symptomMarkedDates, block.markedDayDates)
+        assertEquals(setOf("2026-05-03"), block.symptomDates)
+        assertEquals(setOf("2026-05-02"), block.markedDayDates)
         assertEquals(setOf("2026-05-03"), block.symptomsByDate.keys)
         assertEquals(mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 2))), block.allergensByDate)
         assertEquals(setOf("2026-05-04"), block.quickMarksByDate.keys)
@@ -83,7 +84,64 @@ class PersonRecordsTest {
 
         assertEquals(listOf("2026-06-02", "2026-05-03"), merged.symptomMarks.map { it.date })
         assertEquals(listOf(5L, 8L), merged.quickMarks.map { it.id })
-        assertEquals(setOf("2026-05-03"), merged.block().symptomMarkedDates)
+        assertEquals(setOf("2026-05-03"), merged.block().markedDayDates)
+    }
+
+    @Test
+    fun `symptom days come from diary symptoms and day marks only from day marks`() {
+        val cough = SymptomRecord(id = 2L, nameEt = "Köha", icon = "😮‍💨")
+        val withCough = SyncedSymptomCatalogue(listOf(sneeze, cough), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val records = PersonRecords(
+            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-04")),
+            diaryDetails = listOf(
+                DiaryEntryWithDetails(DiaryEntry(id = 2L, date = "2026-05-02"), listOf(DiarySymptom(2L, 1L, 4)), emptyList()),
+                DiaryEntryWithDetails(DiaryEntry(id = 3L, date = "2026-05-03"), listOf(DiarySymptom(3L, 1L, null)), emptyList()),
+                detail(4L, "2026-05-05", allergen = "Kass").copy(symptoms = emptyList()),
+                DiaryEntryWithDetails(DiaryEntry(id = 5L, date = "2026-05-06"), listOf(DiarySymptom(5L, 2L, 5)), emptyList())
+            )
+        )
+        fun block(monitored: Set<Long>) =
+            records.toExportBlock("Ann", period, today = "2026-05-15", catalogue = withCough, monitoredSymptomIds = monitored, lang = AppLanguage.ET)
+
+        val all = block(emptySet())
+        assertEquals(setOf("2026-05-02", "2026-05-03", "2026-05-06"), all.symptomDates)
+        assertEquals(mapOf("2026-05-02" to 4, "2026-05-06" to 5), all.symptomSeverityByDate)
+        assertEquals(setOf("2026-05-04"), all.markedDayDates)
+        assertTrue("a feeling day is a symptom day", all.symptomDates.containsAll(all.symptomSeverityByDate.keys))
+
+        val sneezeOnly = block(setOf(1L))
+        assertEquals(setOf("2026-05-02", "2026-05-03"), sneezeOnly.symptomDates)
+        assertEquals(sneezeOnly.symptomsByDate.keys, sneezeOnly.symptomDates)
+        assertEquals(mapOf("2026-05-02" to 4), sneezeOnly.symptomSeverityByDate)
+        assertEquals(setOf("2026-05-04"), sneezeOnly.markedDayDates)
+    }
+
+    @Test
+    fun `an unknown symptom counts as Tundmatu only without a monitored set, and an unnamed one never`() {
+        val unknown = PersonRecords(
+            diaryDetails = listOf(DiaryEntryWithDetails(DiaryEntry(id = 2L, date = "2026-05-02"), listOf(DiarySymptom(2L, 99L, 4)), emptyList()))
+        )
+        fun block(records: PersonRecords, catalogue: SyncedSymptomCatalogue, monitored: Set<Long>) =
+            records.toExportBlock("Ann", period, today = "2026-05-15", catalogue = catalogue, monitoredSymptomIds = monitored, lang = AppLanguage.ET)
+        fun loaded() = SyncedSymptomCatalogue(listOf(sneeze), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+
+        val all = block(unknown, loaded(), emptySet())
+        assertEquals(setOf("2026-05-02"), all.symptomDates)
+        assertEquals(mapOf("2026-05-02" to 4), all.symptomSeverityByDate)
+        assertEquals(mapOf("2026-05-02" to listOf("❔ Tundmatu sümptom")), all.symptomsByDate)
+
+        val monitored = block(unknown, loaded(), setOf(1L))
+        assertEquals(emptySet<String>(), monitored.symptomDates)
+        assertEquals(emptyMap<String, Int>(), monitored.symptomSeverityByDate)
+        assertEquals(emptyMap<String, List<String>>(), monitored.symptomsByDate)
+
+        val notLoaded = SyncedSymptomCatalogue(emptyList(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        for (set in listOf(emptySet(), setOf(99L))) {
+            val unnamed = block(unknown, notLoaded, set)
+            assertEquals(emptySet<String>(), unnamed.symptomDates)
+            assertEquals(emptyMap<String, Int>(), unnamed.symptomSeverityByDate)
+            assertEquals(emptyMap<String, List<String>>(), unnamed.symptomsByDate)
+        }
     }
 
     @Test

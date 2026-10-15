@@ -75,7 +75,8 @@ class BuildPersonExportBlockUseCaseTest {
         val self = block("self")
 
         assertEquals("🦊 Ann", self.displayName)
-        assertEquals(setOf("2026-05-02", "2026-05-04"), self.symptomMarkedDates)
+        assertEquals(setOf("2026-05-03"), self.symptomDates)
+        assertEquals(setOf("2026-05-02", "2026-05-04"), self.markedDayDates)
         assertEquals(mapOf("2026-05-03" to 4), self.symptomSeverityByDate)
         assertEquals(mapOf("2026-05-03" to listOf("🤧 Aevastamine")), self.symptomsByDate)
         assertEquals(setOf("2026-05-05"), self.quickMarksByDate.keys)
@@ -90,7 +91,8 @@ class BuildPersonExportBlockUseCaseTest {
         val child = block("child:child")
 
         assertEquals("Mia", child.displayName)
-        assertEquals(setOf("2026-05-02"), child.symptomMarkedDates)
+        assertEquals(setOf("2026-05-03"), child.symptomDates)
+        assertEquals(setOf("2026-05-02"), child.markedDayDates)
         assertEquals(mapOf("2026-05-03" to 3), child.symptomSeverityByDate)
     }
 
@@ -119,6 +121,7 @@ class BuildPersonExportBlockUseCaseTest {
         assertEquals(
             PersonExportBlock(
                 displayName = "Mia",
+                symptomDates = setOf("2026-05-03"),
                 symptomSeverityByDate = mapOf("2026-05-03" to 3),
                 symptomsByDate = mapOf("2026-05-03" to listOf("🤧 Aevastamine")),
                 allergensByDate = mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 4))),
@@ -145,7 +148,7 @@ class BuildPersonExportBlockUseCaseTest {
         val dependent = block("dependent:dep")
 
         assertEquals("Isa", dependent.displayName)
-        assertEquals(setOf("2026-05-02", "2026-05-06"), dependent.symptomMarkedDates)
+        assertEquals(setOf("2026-05-02", "2026-05-06"), dependent.markedDayDates)
     }
 
     @Test
