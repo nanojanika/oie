@@ -248,22 +248,9 @@ class GetEffectivenessTimelineUseCase(
                     symptomFrequencies = nonMedExtra.frequencies
                 )
                 
-                val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS || nonMedExposed >= MIN_EXPOSURE_DAYS) {
-                    val diff = medRate - nonMedRate
-                    ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
-                } else {
-                    ComparisonEvidence.Insufficient(medStats, nonMedStats)
-                }
-                
-                OieComparison(indicator, evidenceComp)
+                OieComparison(indicator, ComparisonEvidence.Comparable(medStats, nonMedStats, medRate - nonMedRate))
             }.sortedWith(
-                compareByDescending<OieComparison> { it.evidence is ComparisonEvidence.Comparable }
-                    .thenByDescending {
-                        val evidence = it.evidence
-                        val medExposed = evidence.medicationStats.denominator
-                        val nonMedExposed = evidence.nonMedicationStats.denominator
-                        medExposed > 0 || nonMedExposed > 0
-                    }
+                compareByDescending<OieComparison> { it.evidence.hasExposure }
                     .thenByDescending {
                         val stats = it.evidence.nonMedicationStats
                         stats.markedDayCount + stats.symptomCount
