@@ -157,7 +157,7 @@ class EffectivenessTimelineViewModelTest {
             oieComparisons = listOf(
                 OieComparison(
                     OieIndicator.BIRCH,
-                    ComparisonEvidence.Insufficient(birchMedication, birchNonMedication)
+                    ComparisonEvidence.Comparable(birchMedication, birchNonMedication, birchMedication.rate - birchNonMedication.rate)
                 )
             )
         )
@@ -188,7 +188,7 @@ class EffectivenessTimelineViewModelTest {
         )
         val analysis = EffectivenessAnalysis(
             emptyList(),
-            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION))))
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Comparable(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION), difference = 0f)))
         )
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)

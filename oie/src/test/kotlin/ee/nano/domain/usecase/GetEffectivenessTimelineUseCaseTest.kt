@@ -142,7 +142,7 @@ class GetEffectivenessTimelineUseCaseTest {
         assertNotNull(birchComparison)
         
         val evidence = birchComparison!!.evidence
-        assertTrue(evidence is ComparisonEvidence.Comparable)
+        assertTrue(evidence.hasExposure)
         val comparable = evidence as ComparisonEvidence.Comparable
         
         assertEquals(2, comparable.medicationStats.numerator)
@@ -308,7 +308,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `marks insufficient data when no exposure`() = runBlocking {
+    fun `a species with no exposure has no exposure to compare`() = runBlocking {
         val date = "2026-06-01"
         coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         mockEvidence()
@@ -317,11 +317,11 @@ class GetEffectivenessTimelineUseCaseTest {
         val analysis = (result as Result.Success).data
         
         val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }
-        assertTrue(birchComparison!!.evidence is ComparisonEvidence.Insufficient)
+        assertFalse(birchComparison!!.evidence.hasExposure)
     }
 
     @Test
-    fun `sorts comparisons by comparable first then by marked and symptom days then by indicator order`() = runBlocking {
+    fun `sorts comparisons by exposure first then by marked and symptom days then by indicator order`() = runBlocking {
         val start = "2026-06-01"
         val end = "2026-06-10"
 
@@ -345,18 +345,18 @@ class GetEffectivenessTimelineUseCaseTest {
         val sorted = result.oieComparisons
         
         assertEquals(OieIndicator.BIRCH, sorted[0].indicator)
-        assertTrue(sorted[0].evidence is ComparisonEvidence.Comparable)
+        assertTrue(sorted[0].evidence.hasExposure)
         
         assertEquals(OieIndicator.GRASS, sorted[1].indicator)
-        assertTrue(sorted[1].evidence is ComparisonEvidence.Comparable)
+        assertTrue(sorted[1].evidence.hasExposure)
         
         assertEquals(OieIndicator.ALDER, sorted[2].indicator)
-        assertTrue(sorted[2].evidence is ComparisonEvidence.Comparable)
+        assertTrue(sorted[2].evidence.hasExposure)
         val alderExposed = sorted[2].evidence.medicationStats.denominator + sorted[2].evidence.nonMedicationStats.denominator
         assertTrue(alderExposed > 0)
         
         val last = sorted.last()
-        assertTrue(last.evidence is ComparisonEvidence.Insufficient)
+        assertFalse(last.evidence.hasExposure)
         val lastExposed = last.evidence.medicationStats.denominator + last.evidence.nonMedicationStats.denominator
         assertEquals(0, lastExposed)
     }

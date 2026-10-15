@@ -24,15 +24,13 @@ sealed interface ComparisonEvidence {
     val medicationStats: MedicationCohortStats
     val nonMedicationStats: MedicationCohortStats
 
+    val hasExposure: Boolean
+        get() = medicationStats.denominator >= MIN_EXPOSURE_DAYS || nonMedicationStats.denominator >= MIN_EXPOSURE_DAYS
+
     data class Comparable(
         override val medicationStats: MedicationCohortStats,
         override val nonMedicationStats: MedicationCohortStats,
         val difference: Float
-    ) : ComparisonEvidence
-
-    data class Insufficient(
-        override val medicationStats: MedicationCohortStats,
-        override val nonMedicationStats: MedicationCohortStats
     ) : ComparisonEvidence
 }
 

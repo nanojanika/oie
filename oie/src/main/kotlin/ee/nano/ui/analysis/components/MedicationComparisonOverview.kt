@@ -150,10 +150,7 @@ fun MedicationComparisonOverview(
                         UnavailableSelectedCityNote(note)
                     }
 
-                    val allComparisons = uiState.analysis.oieComparisons.filter { comparison ->
-                        val evidence = comparison.evidence
-                        evidence.medicationStats.denominator > 0 || evidence.nonMedicationStats.denominator > 0
-                    }
+                    val allComparisons = uiState.analysis.oieComparisons.filter { it.evidence.hasExposure }
 
                     if (allComparisons.isNotEmpty()) {
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -295,7 +292,7 @@ fun OieComparisonCard(
                 }
             }
             
-            if (comparison.evidence is ComparisonEvidence.Comparable) {
+            if (comparison.evidence.hasExposure) {
                 Spacer(modifier = Modifier.height(Spacing.lg))
                 DetailedComparisonSection(
                     indicator = comparison.indicator,
@@ -313,7 +310,7 @@ fun OieComparisonCard(
 @Composable
 private fun DetailedComparisonSection(
     indicator: OieIndicator,
-    evidence: ComparisonEvidence.Comparable,
+    evidence: ComparisonEvidence,
     selectedCohort: MedicationCohort?,
     onSelectCohort: (MedicationCohort) -> Unit
 ) {
