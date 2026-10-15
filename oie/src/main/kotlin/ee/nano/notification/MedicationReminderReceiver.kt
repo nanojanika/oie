@@ -51,12 +51,13 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch(start = CoroutineStart.ATOMIC) {
             try {
-                val today = ee.nano.util.DateUtils.today()
+                val today = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
+                val doseDay = payload.doseDay ?: today
                 if (!payload.isSnooze) {
                     ReminderFireLog.record(context, payload.targetUid, payload.entryId, payload.triggerMillis)
                 }
                 val validation = validateLocally(context, payload, today)
-                val decision = decideReminderDelivery(validation, payload.isSnooze, today)
+                val decision = decideReminderDelivery(validation, payload.isSnooze, today, doseDay)
 
                 if (decision.advanceRecurrence) {
                     try {
@@ -81,7 +82,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
                 if (decision.displayNotification) {
                     if (hasNotificationPermission(context)) {
-                        showNotification(context, payload)
+                        showNotification(context, payload.copy(doseDay = doseDay))
                     } else {
                         AppLog.i(TAG) { "Notification suppressed: permission missing for entry ${payload.entryId}" }
                     }
@@ -145,6 +146,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
                 putExtra(EXTRA_MEDICATION_ID, payload.medicationId)
                 payload.startDate?.let { putExtra(EXTRA_START_DATE, it) }
+                payload.doseDay?.let { putExtra(EXTRA_DOSE_DAY, it) }
                 putExtra(EXTRA_MED_NAME, payload.medicationName)
                 putExtra(EXTRA_IS_CUSTOM, payload.isCustom)
             },
@@ -155,13 +157,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.DISMISS_ACTION),
             Intent(context, MedicationReminderReceiver::class.java).apply {
                 action = ACTION_DISMISSED
-                putExtra(EXTRA_ENTRY_ID, payload.entryId)
-                putExtra(EXTRA_MED_NAME, payload.medicationName)
-                putExtra(EXTRA_IS_CUSTOM, payload.isCustom)
-                putExtra(EXTRA_NOTES, payload.notes)
-                putExtra(EXTRA_TARGET_UID, payload.targetUid)
-                putExtra(EXTRA_TARGET_NAME, payload.targetName)
-                payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
+                putReminderPayload(payload)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -210,31 +206,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleDismissed(intent: Intent) {
-        val entryId    = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
-        val medName    = intent.getStringExtra(EXTRA_MED_NAME) ?: ""
-        val isCustom   = intent.getBooleanExtra(EXTRA_IS_CUSTOM, false)
-        val notes      = intent.getStringExtra(EXTRA_NOTES) ?: ""
-        val targetUid  = intent.getStringExtra(EXTRA_TARGET_UID)
-        val targetName = intent.getStringExtra(EXTRA_TARGET_NAME)
-        if (entryId < 0) return
-
-        val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
-            ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
-            ?.takeIf { it >= 0L }
-        ReminderEntryPoint.scheduler.snoozeReminder(
-            entryId,
-            medName,
-            notes,
-            targetUid,
-            targetName,
-            remoteId,
-            isCustom = isCustom
-        )
+        val shown = ReminderPayload.from(intent) ?: return
+        val legacyDoseDay = intent.takeIf { shown.doseDay == null && it.hasExtra(EXTRA_TRIGGER_MS) }
+            ?.let { MedicationReminderScheduler.tallinnDate(shown.triggerMillis) }
+        ReminderEntryPoint.scheduler.snoozeReminder(shown.copy(doseDay = shown.doseDay ?: legacyDoseDay))
     }
 
     private fun handleTaken(context: Context, intent: Intent) {
         val entryId   = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
         val targetUid = intent.getStringExtra(EXTRA_TARGET_UID)
+        val doseDay   = intent.getStringExtra(EXTRA_DOSE_DAY)
         val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
             ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
             ?.takeIf { it >= 0L }
@@ -264,6 +245,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         context     = context,
                         course      = course,
                         targetUid   = targetUid,
+                        doseDay     = doseDay ?: ee.nano.util.DateUtils.today(ReminderEntryPoint.clock),
                         sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)
                     )
                 },
@@ -306,6 +288,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_START_DATE    = "startDate"
         const val EXTRA_END_DATE      = "endDate"
         const val EXTRA_REMOTE_ID     = "remoteId"
+        const val EXTRA_DOSE_DAY      = "doseDay"
+        const val EXTRA_SNOOZE_COUNT  = "snoozeCount"
     }
 }
 
@@ -342,7 +326,8 @@ internal suspend fun recordReminderTaken(
     context: Context,
     course: ReminderCourseRef,
     targetUid: String?,
-    sync: TakenActionSync
+    sync: TakenActionSync,
+    doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
 ) {
     val (entryId, remoteId) = course
     val (syncAuth, linkedChildren, medicationWrites) = sync
@@ -354,7 +339,7 @@ internal suspend fun recordReminderTaken(
     }
     DatabaseUpdateNotice.openOrNotify(context) ?: return
     val medications = ReminderEntryPoint.medications
-    val today = ee.nano.util.DateUtils.today()
+    val today = doseDay
 
     val byId = if (remoteId != null) {
         medications.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)

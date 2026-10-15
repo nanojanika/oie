@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -51,6 +52,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.TimeZone
@@ -169,7 +171,7 @@ class MedicationReminderAlarmTest {
     @Test
     fun `cancelling a reminder removes its alarm and snooze but leaves other courses`() {
         scheduler.scheduleReminder(entry(id = 17L), "Zyrtec", isCustom = false)
-        scheduler.snoozeReminder(17L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(17L)
         scheduler.scheduleReminder(entry(id = 18L), "Aerius", isCustom = false)
         assertEquals(3, alarms().size)
 
@@ -192,7 +194,7 @@ class MedicationReminderAlarmTest {
     fun `editing a course so it has no reminder or no further day removes its alarm`() {
         val entry = entry(id = 21L)
         scheduler.scheduleReminder(entry, "Zyrtec", isCustom = false)
-        scheduler.snoozeReminder(21L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(21L)
         scheduler.scheduleReminder(entry.copy(reminderEnabled = false), "Zyrtec", isCustom = false)
         assertTrue(alarms().isEmpty())
 
@@ -222,7 +224,7 @@ class MedicationReminderAlarmTest {
     @Test
     fun `cancelling an adopted course removes its alarm under both ids`() {
         scheduler.scheduleReminder(entry(id = 23L), "Zyrtec", isCustom = false)
-        scheduler.snoozeReminder(901L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(901L)
         scheduler.scheduleReminder(entry(id = 901L), "Zyrtec", isCustom = false)
         assertEquals(3, alarms().size)
 
@@ -237,7 +239,7 @@ class MedicationReminderAlarmTest {
         val entry = entry(id = 50L, reminderTime = "09:30")
 
         scheduler.scheduleReminder(entry, "Zyrtec", isCustom = false)
-        scheduler.snoozeReminder(51L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(51L)
 
         val byCode = alarms().associate { shadowOf(it.pendingIntent).requestCode to it.triggerAtMs }
         val planned = byCode.getValue(requestCode(null, 50L, MedicationReminderIdentity.Purpose.ALARM))
@@ -443,6 +445,7 @@ class MedicationReminderAlarmTest {
         scheduler.scheduleReminder(entry(id = 31L), "Zyrtec", isCustom = false)
         assertFalse(shadowOf(alarms().single().pendingIntent).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true))
 
+        clockAtTallinnNoon()
         MedicationReminderReceiver().onReceive(
             app,
             Intent(app, MedicationReminderReceiver::class.java).apply {
@@ -459,6 +462,7 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `dismissing the notification snoozes it for twenty minutes`() {
+        clockAtTallinnNoon()
         MedicationReminderReceiver().onReceive(
             app,
             Intent(app, MedicationReminderReceiver::class.java).apply {
@@ -480,7 +484,7 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `a snooze is an exact wake-up alarm that fires in Doze`() {
-        scheduler.snoozeReminder(23L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(23L)
 
         val snooze = alarms().single()
         assertEquals(AlarmManager.RTC_WAKEUP, snooze.getType())
@@ -492,7 +496,7 @@ class MedicationReminderAlarmTest {
     fun `without the exact-alarm grant a snooze is inexact but still fires in Doze`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
-        scheduler.snoozeReminder(24L, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(24L)
 
         val snooze = alarms().single()
         assertEquals(AlarmManager.RTC_WAKEUP, snooze.getType())
@@ -509,7 +513,7 @@ class MedicationReminderAlarmTest {
         val notificationCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
         val posted = shadowOf(notificationManager).getNotification(notificationCode)
         assertNotNull(posted)
-        scheduler.snoozeReminder(entryId, "Zyrtec", "", targetUid = null, isCustom = false)
+        snooze(entryId)
         val snoozeCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.SNOOZE)
         assertTrue(alarms().any { shadowOf(it.pendingIntent).requestCode == snoozeCode })
 
@@ -698,6 +702,164 @@ class MedicationReminderAlarmTest {
         assertTrue(alarms().single().triggerAtMs > fired.triggerMs)
     }
 
+    @Test
+    fun `a dismissed reminder is snoozed at most three times`() {
+        clockAtTallinnNoon()
+        val today = DateUtils.today(clock)
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId)
+        val entryId = insertEntry(stored)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(stored.copy(id = entryId)).intent)
+        val notificationCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        val snoozeCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.SNOOZE)
+
+        repeat(MedicationReminderScheduler.MAX_SNOOZES) { done ->
+            val posted = shadowOf(notificationManager).getNotification(notificationCode)
+            assertNotNull("showing ${done + 1}", posted)
+            MedicationReminderReceiver().onReceive(app, shadowOf(posted.deleteIntent).savedIntent)
+            val snooze = alarms().single { shadowOf(it.pendingIntent).requestCode == snoozeCode }
+            val intent = shadowOf(snooze.pendingIntent).savedIntent
+            assertEquals(done + 1, intent.getIntExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, 0))
+            assertEquals(today, intent.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY))
+            alarmManager.cancel(snooze.pendingIntent)
+            notificationManager.cancelAll()
+            receive(MedicationReminderReceiver(), intent)
+        }
+
+        val last = shadowOf(notificationManager).getNotification(notificationCode)
+        assertNotNull(last)
+        MedicationReminderReceiver().onReceive(app, shadowOf(last.deleteIntent).savedIntent)
+        assertTrue(alarms().none { shadowOf(it.pendingIntent).requestCode == snoozeCode })
+    }
+
+    @Test
+    fun `a reminder dismissed too close to midnight is not snoozed into the next day`() {
+        clock.now = clock.now.atZone(DateUtils.APP_ZONE).toLocalDate().atTime(23, 45).atZone(DateUtils.APP_ZONE).toInstant()
+
+        assertFalse(scheduler.snoozeReminder(shown(25L)))
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `a dismiss intent of an older build still snoozes, by its trigger's day when it has one`() {
+        clockAtTallinnNoon()
+        fun legacyDismiss(entryId: Long) = Intent(app, MedicationReminderReceiver::class.java).apply {
+            action = MedicationReminderReceiver.ACTION_DISMISSED
+            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, entryId)
+            putExtra(MedicationReminderReceiver.EXTRA_MED_NAME, "Zyrtec")
+            putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false)
+            putExtra(MedicationReminderReceiver.EXTRA_NOTES, "")
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, null as String?)
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, "Mari")
+            putExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, 950L)
+        }
+
+        MedicationReminderReceiver().onReceive(app, legacyDismiss(26L))
+        val snooze = shadowOf(alarms().single().pendingIntent).savedIntent
+        assertEquals(1, snooze.getIntExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, 0))
+        assertEquals(DateUtils.today(clock), snooze.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY))
+        assertEquals(950L, snooze.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L))
+
+        MedicationReminderReceiver().onReceive(
+            app,
+            legacyDismiss(27L).putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, clock.millis() - TimeUnit.DAYS.toMillis(1))
+        )
+        assertEquals(1, alarms().size)
+    }
+
+    @Test
+    fun `a snooze of a course adopted by medication and start finds the course`() {
+        clockAtTallinnNoon()
+        val today = DateUtils.today(clock)
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
+        receive(MedicationReminderReceiver(), fireableAlarmFor(entry(id = 906L, medicationId = medId).copy(remoteId = 906L)).intent)
+        val notificationCode = requestCode(null, 906L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        val posted = shadowOf(notificationManager).getNotification(notificationCode)
+        assertNotNull(posted)
+        MedicationReminderReceiver().onReceive(app, shadowOf(posted.deleteIntent).savedIntent)
+        val snoozeCode = requestCode(null, 906L, MedicationReminderIdentity.Purpose.SNOOZE)
+        val snoozeIntent = shadowOf(alarms().single { shadowOf(it.pendingIntent).requestCode == snoozeCode }.pendingIntent).savedIntent
+        assertEquals(medId, snoozeIntent.getLongExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, -1L))
+        assertEquals(DateUtils.daysAgo(1), snoozeIntent.getStringExtra(MedicationReminderReceiver.EXTRA_START_DATE))
+
+        notificationManager.cancelAll()
+        receive(MedicationReminderReceiver(), snoozeIntent)
+        val snoozed = shadowOf(notificationManager).getNotification(notificationCode)
+        assertNotNull(snoozed)
+        receive(MedicationReminderReceiver(), shadowOf(snoozed.actions.single().actionIntent).savedIntent)
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+
+        notificationManager.cancelAll()
+        receive(MedicationReminderReceiver(), snoozeIntent)
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `a snooze delivered after its dose day stays silent`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId, startDate = DateUtils.daysAgo(3))
+        val entryId = insertEntry(stored)
+        val late = Intent(app, MedicationReminderReceiver::class.java)
+            .putReminderPayload(shown(entryId, doseDay = DateUtils.daysAgo(1), snoozeCount = 1).copy(medicationId = medId, startDate = stored.startDate))
+
+        receive(MedicationReminderReceiver(), late)
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `a taken tap after midnight marks the dose day and leaves the next day's dose open`() {
+        clockAtTallinnNoon()
+        val doseDay = DateUtils.today(clock)
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId, startDate = DateUtils.daysAgo(3))
+        val entryId = insertEntry(stored)
+        val fired = fireableAlarmFor(stored.copy(id = entryId))
+        receive(MedicationReminderReceiver(), fired.intent)
+        val notificationCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        val takenIntent = shadowOf(shadowOf(notificationManager).getNotification(notificationCode).actions.single().actionIntent).savedIntent
+        assertEquals(doseDay, takenIntent.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY))
+
+        clock.now = LocalDate.parse(doseDay).plusDays(1).atTime(0, 5).atZone(DateUtils.APP_ZONE).toInstant()
+        val nextDay = DateUtils.today(clock)
+        receive(MedicationReminderReceiver(), takenIntent)
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, doseDay, null) })
+        assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, nextDay, null) })
+        notificationManager.cancelAll()
+        receive(MedicationReminderReceiver(), fired.intent)
+        assertNotNull(shadowOf(notificationManager).getNotification(notificationCode))
+    }
+
+    @Test
+    fun `a taken intent of an older build without a dose day marks today`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val entryId = insertEntry(entry(id = 0L, medicationId = medId, startDate = DateUtils.daysAgo(3)))
+        val legacyTaken = Intent(app, MedicationReminderReceiver::class.java).apply {
+            action = MedicationReminderReceiver.ACTION_TAKEN
+            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, entryId)
+        }
+
+        receive(MedicationReminderReceiver(), legacyTaken)
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, DateUtils.today(clock), null) })
+    }
+
+    @Test
+    fun `re-arming a course to fire again today drops its pending snooze, a re-arm for tomorrow keeps it`() {
+        val entry = entry(id = 28L, reminderTime = "08:00")
+        assertTrue(snooze(28L))
+        val snoozeCode = requestCode(null, 28L, MedicationReminderIdentity.Purpose.SNOOZE)
+
+        scheduler.scheduleReminder(entry, "Zyrtec", isCustom = false)
+        assertTrue("next 08:00 is tomorrow", alarms().any { shadowOf(it.pendingIntent).requestCode == snoozeCode })
+
+        scheduler.scheduleReminder(entry.copy(reminderTime = "18:00"), "Zyrtec", isCustom = false)
+        assertTrue("18:00 today", alarms().none { shadowOf(it.pendingIntent).requestCode == snoozeCode })
+    }
+
     private class FiredAlarm(val intent: Intent, val triggerMs: Long)
 
     private fun fireableAlarmFor(entry: MedicationEntry, medicationName: String = "Zyrtec", isCustom: Boolean = false): FiredAlarm {
@@ -732,6 +894,35 @@ class MedicationReminderAlarmTest {
     }
 
     private fun TestClock.millis(): Long = now.toEpochMilli()
+
+    private fun clockAtTallinnNoon() {
+        clock.now = clock.now.atZone(DateUtils.APP_ZONE).toLocalDate().atTime(12, 0).atZone(DateUtils.APP_ZONE).toInstant()
+    }
+
+    private fun snooze(entryId: Long): Boolean {
+        clockAtTallinnNoon()
+        return scheduler.snoozeReminder(shown(entryId))
+    }
+
+    private fun shown(entryId: Long, doseDay: String? = null, snoozeCount: Int = 0) = ReminderPayload(
+        entryId = entryId,
+        medicationId = 7L,
+        medicationName = "Zyrtec",
+        notes = "",
+        triggerMillis = clock.millis(),
+        targetUid = null,
+        targetName = null,
+        isSnooze = snoozeCount > 0,
+        reminderType = ReminderType.DAYS,
+        reminderTime = "08:00",
+        intervalDays = 1,
+        weekdays = "",
+        startDate = DateUtils.daysAgo(1),
+        endDate = null,
+        remoteId = null,
+        doseDay = doseDay,
+        snoozeCount = snoozeCount
+    )
 
     private fun alarms(): List<ShadowAlarmManager.ScheduledAlarm> = shadowOf(alarmManager).scheduledAlarms
 

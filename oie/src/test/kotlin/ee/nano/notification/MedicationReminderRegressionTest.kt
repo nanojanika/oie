@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 
 class MedicationReminderRegressionTest {
 
@@ -477,6 +478,48 @@ class MedicationReminderRegressionTest {
         )
         assertFalse(taken.displayNotification)
         assertFalse(taken.advanceRecurrence)
+    }
+
+    @Test
+    fun `a snooze stays silent after its dose day or on a day the course has no dose`() {
+        val silent = ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
+        val due = ReminderValidation.Available(entry(startDate = "2026-08-01"), takenToday = false)
+        assertEquals(silent, decideReminderDelivery(due, isSnooze = true, today = "2026-08-12", doseDay = "2026-08-11"))
+        assertEquals(silent, decideReminderDelivery(ReminderValidation.Unavailable, isSnooze = true, today = "2026-08-12", doseDay = "2026-08-11"))
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = false),
+            decideReminderDelivery(ReminderValidation.Unavailable, isSnooze = true, today = "2026-08-11", doseDay = "2026-08-11")
+        )
+        listOf(
+            entry(startDate = "2026-08-10", interval = 2),
+            entry(startDate = "2026-08-15"),
+            entry(startDate = "2026-08-01", endDate = "2026-08-10"),
+            entry(startDate = "2026-08-01", status = MedicationStatus.COMPLETED)
+        ).forEach { course ->
+            assertEquals(
+                silent,
+                decideReminderDelivery(ReminderValidation.Available(course, takenToday = false), isSnooze = true, today = "2026-08-11")
+            )
+        }
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = false),
+            decideReminderDelivery(ReminderValidation.Available(null, takenToday = false), isSnooze = true, today = "2026-08-11")
+        )
+    }
+
+    @Test
+    fun `a dose is snoozed at most three times and never past the end of its dose day`() {
+        val noon = millis("2026-08-11", 12, 0)
+        val twenty = TimeUnit.MINUTES.toMillis(20)
+        assertEquals(noon + twenty, MedicationReminderScheduler.snoozeTrigger(noon, "2026-08-11", snoozesSoFar = 0))
+        assertEquals(noon + twenty, MedicationReminderScheduler.snoozeTrigger(noon, "2026-08-11", snoozesSoFar = 2))
+        assertNull(MedicationReminderScheduler.snoozeTrigger(noon, "2026-08-11", snoozesSoFar = 3))
+        assertEquals(
+            millis("2026-08-11", 23, 59),
+            MedicationReminderScheduler.snoozeTrigger(millis("2026-08-11", 23, 39), "2026-08-11", snoozesSoFar = 0)
+        )
+        assertNull(MedicationReminderScheduler.snoozeTrigger(millis("2026-08-11", 23, 40), "2026-08-11", snoozesSoFar = 0))
+        assertNull(MedicationReminderScheduler.snoozeTrigger(millis("2026-08-12", 8, 0), "2026-08-11", snoozesSoFar = 0))
     }
 
     @Test
