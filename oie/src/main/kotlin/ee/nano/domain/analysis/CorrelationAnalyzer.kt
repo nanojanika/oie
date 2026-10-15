@@ -15,8 +15,6 @@ import ee.nano.domain.model.SymptomRecord
 
 data class DatedStation(val date: String, val station: OieStation)
 
-private class AllergyDayEntry(val entry: DiaryEntry, val record: DatedStation, val strength: Int)
-
 private class TriggerStats(val overlapCount: Int, val strengthOrdinal: Int, val best: IndicatorCorrelation)
 
 private class IndicatorScore(
@@ -61,27 +59,14 @@ object CorrelationAnalyzer {
         }
 
         val diarySymptomsByEntry = allDiarySymptoms.groupBy { it.diaryEntryId }
-        val diarySymptomSeverities = diarySymptomsByEntry
-            .mapValues { (_, sList) -> sList.maxOfOrNull { it.feeling() } ?: 0 }
-        val allergenSeverities = allergens.groupBy { it.diaryEntryId }
-            .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 0 }
-
-        val allergyEntries: List<AllergyDayEntry> = entries.mapNotNull { entry ->
-            val sSev = diarySymptomSeverities[entry.id]
-            val aSev = allergenSeverities[entry.id]
-            if (sSev == null && aSev == null) return@mapNotNull null
-            AllergyDayEntry(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxOf(sSev ?: 0, aSev ?: 0))
+        val allergyEntriesByRecord: Map<DatedStation, List<DiaryEntry>> = symptomDayEntries(entries) { entry ->
+            DatedStation(DateUtils.dayKey(entry.date), OieStation.fromIdOrDefault(entry.stationId))
         }
 
-        val allergyDays: Map<DatedStation, Int> = allergyEntries
-            .groupBy({ it.record }, { it.strength })
-            .mapValues { (_, severities) -> severities.max() }
-
-        val allergyRecords = allergyDays.keys
+        val allergyRecords = allergyEntriesByRecord.keys
         val allergyDates = allergyRecords.map { it.date }.toSet()
 
-        val symptomsByRecord: Map<DatedStation, List<DiarySymptom>> = allergyEntries
-            .groupBy({ it.record }, { it.entry })
+        val symptomsByRecord: Map<DatedStation, List<DiarySymptom>> = allergyEntriesByRecord
             .mapValues { (_, sameRecordEntries) ->
                 sameRecordEntries
                     .flatMap { diarySymptomsByEntry[it.id].orEmpty() }
