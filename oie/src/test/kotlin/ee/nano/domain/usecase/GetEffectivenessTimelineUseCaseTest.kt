@@ -434,6 +434,71 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals("Enesetunne alone should NOT increment numerator", 0, stats.numerator)
     }
 
+    @Test
+    fun `a timestamped record date keeps its city, symptoms, mark, dose and course`() = runBlocking {
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "300", OieStation.TALLINN))
+        stubCity(OieStation.TARTU, birch("2026-05-10", "5", OieStation.TARTU))
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = listOf(DiaryEntry(id = 1, date = "2026-05-10T08:30:00Z", overallSeverity = 3, stationId = OieStation.TALLINN.id)),
+                symptomMarks = listOf(SymptomMark(date = "2026-05-10T08:30:00Z", stationId = OieStation.TALLINN.id)),
+                medicationLogs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-05-10T09:00:00Z")),
+                diarySymptoms = listOf(DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 3)),
+                medicationEntries = listOf(MedicationEntry(id = 1, medicationId = 1, startDate = "2026-05-10T07:00:00Z", endDate = "2026-05-10T23:00:00Z")),
+                symptomRecords = listOf(SymptomRecord(id = 1, nameEt = "Nohu", icon = "👃")),
+                medicationRecords = listOf(MedicationRecord(id = 1, name = "Zyrtec"))
+            )
+        )
+
+        val day = (useCase("2026-05-10", "2026-05-10", PersonTarget.Self, OieStation.TARTU) as Result.Success).data.timeline.single()
+
+        assertEquals("the day follows the record's city", 300f, day.oieMeasurements[OieIndicator.BIRCH])
+        assertTrue(day.hasSymptoms)
+        assertEquals(listOf(1L), day.symptoms.map { it.id })
+        assertTrue(day.hasMarkedDay)
+        assertTrue(day.takenMedication)
+        assertTrue(day.isMedicationCourseActive)
+        assertEquals(listOf(1L), day.medications.map { it.id })
+    }
+
+    @Test
+    fun `a record at 00_30 Tallinn time (21_30Z the day before) lands on the Tallinn day`() = runBlocking {
+        stubCity(OieStation.TALLINN, birch("2026-05-09", "5", OieStation.TALLINN), birch("2026-05-10", "300", OieStation.TALLINN))
+        stubCity(OieStation.TARTU, birch("2026-05-09", "5", OieStation.TARTU), birch("2026-05-10", "5", OieStation.TARTU))
+        mockEvidence(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-05-09T21:30:00Z", overallSeverity = 3, stationId = OieStation.TALLINN.id)),
+            marks = listOf(SymptomMark(date = "2026-05-09T21:30:00Z", stationId = OieStation.TALLINN.id)),
+            logs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-05-09T21:30:00Z"))
+        )
+
+        val (may9, may10) = (useCase("2026-05-09", "2026-05-10", PersonTarget.Self, OieStation.TARTU) as Result.Success).data.timeline
+
+        assertFalse(may9.hasSymptoms || may9.hasMarkedDay || may9.takenMedication)
+        assertEquals("the day before follows the selected city", 5f, may9.oieMeasurements[OieIndicator.BIRCH])
+        assertTrue(may10.hasSymptoms && may10.hasMarkedDay && may10.takenMedication)
+        assertEquals("the Tallinn day follows the record's city", 300f, may10.oieMeasurements[OieIndicator.BIRCH])
+    }
+
+    @Test
+    fun `a course end is compared by day, not by raw text`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = emptyList(),
+                symptomMarks = emptyList(),
+                medicationLogs = emptyList(),
+                diarySymptoms = emptyList(),
+                medicationEntries = listOf(MedicationEntry(id = 1, medicationId = 1, startDate = "2026-05-09", endDate = "2026-05-09T22:30:00Z")),
+                symptomRecords = emptyList(),
+                medicationRecords = listOf(MedicationRecord(id = 1, name = "Zyrtec"))
+            )
+        )
+
+        val timeline = (useCase("2026-05-09", "2026-05-11", PersonTarget.Self) as Result.Success).data.timeline
+
+        assertEquals(listOf(true, true, false), timeline.map { it.isMedicationCourseActive })
+    }
+
     private fun birch(date: String, value: String, station: OieStation) =
         OieMeasurement(measured = "$date 00:00:00", value = value, station = station.id, indicator = OieIndicator.BIRCH.id)
 

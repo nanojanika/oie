@@ -25,6 +25,25 @@ class DateUtilsTest {
     }
 
     @Test
+    fun `dayKey puts a record date on its Tallinn day whatever the device zone`() {
+        val previousTimeZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+
+            assertEquals("plain day as is", "2026-05-10", DateUtils.dayKey("2026-05-10"))
+            assertEquals("00:30 in Tallinn is 21:30Z the day before", "2026-05-10", DateUtils.dayKey("2026-05-09T21:30:00Z"))
+            assertEquals("an offset is honoured", "2026-05-10", DateUtils.dayKey("2026-05-09T23:30:00+01:00"))
+            assertEquals("winter time is UTC+2", "2026-01-10", DateUtils.dayKey("2026-01-09T22:30:00Z"))
+            assertEquals("20:59:59Z in summer is still that Tallinn day", "2026-05-09", DateUtils.dayKey("2026-05-09T20:59:59Z"))
+            assertEquals("a local date-time keeps its own day", "2026-05-09", DateUtils.dayKey("2026-05-09T23:30:00"))
+            assertEquals("the Ohuseire row form keeps its own day", "2026-05-09", DateUtils.dayKey("2026-05-09 23:30:00"))
+            assertEquals("short text as is", "bad", DateUtils.dayKey("bad"))
+        } finally {
+            TimeZone.setDefault(previousTimeZone)
+        }
+    }
+
+    @Test
     fun `nextDay accepts full timestamps`() {
         assertEquals("2026-07-03", DateUtils.nextDay("2026-07-02 01:00:00"))
     }

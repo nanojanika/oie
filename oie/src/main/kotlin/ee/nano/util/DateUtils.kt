@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month
+import java.time.OffsetDateTime
 import java.time.Year
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -29,6 +30,15 @@ object DateUtils {
     fun daysAgo(days: Int): String = LocalDate.now(APP_ZONE).minusDays(days.toLong()).format(isoFormatter)
 
     fun daysAhead(days: Int): String = LocalDate.now(APP_ZONE).plusDays(days.toLong()).format(isoFormatter)
+
+    fun dayKey(date: String): String {
+        if (date.length <= ISO_DATE_LENGTH) return date
+        return try {
+            OffsetDateTime.parse(date).atZoneSameInstant(APP_ZONE).toLocalDate().format(isoFormatter)
+        } catch (_: DateTimeException) {
+            date.take(ISO_DATE_LENGTH)
+        }
+    }
 
     fun nextDay(iso: String): String = addDays(iso, 1)
 
