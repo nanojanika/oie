@@ -35,6 +35,7 @@ import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.OiePreviewTheme
 import ee.nano.ui.theme.Spacing
@@ -207,7 +208,7 @@ internal fun timelineAccessibilityLabel(
     val markedDayDescription = if (dayData.hasMarkedDay) AppStrings.get("timeline.marked_day", lang) else ""
 
     var dayDescription = AppStrings.get("timeline.accessibility", lang)
-        .replace("{date}", dayData.date)
+        .replace("{date}", DateUtils.formatFullDate(dayData.date, lang))
         .replace("{oie}", oieDescription)
         .replace("{severity}", timelineSeverityLabel(dayData, lang))
         .replace("{symptoms}", symptomDescription)

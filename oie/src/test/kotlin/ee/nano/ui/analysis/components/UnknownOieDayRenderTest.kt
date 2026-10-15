@@ -70,7 +70,7 @@ class UnknownOieDayRenderTest {
         setTimeline(EffectivenessAnalysis(listOf(day("2026-09-01", unknown = true), day("2026-09-02", unknown = false)), emptyList()))
 
         composeRule.onNodeWithText("Unknown").assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("2026-09-01: Pollen: could not be loaded (Unknown)", substring = true))
+        composeRule.onNode(hasContentDescription("1 September 2026: Pollen: could not be loaded (Unknown)", substring = true))
             .assertIsDisplayed()
         composeRule.onNodeWithTag(TIMELINE_UNKNOWN_LEGEND_TAG)
             .assertIsDisplayed()

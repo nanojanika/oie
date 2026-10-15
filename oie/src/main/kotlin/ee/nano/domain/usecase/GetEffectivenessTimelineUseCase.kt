@@ -55,10 +55,10 @@ class GetEffectivenessTimelineUseCase(
 
             val recordStationsByDate = HashMap<String, MutableSet<OieStation>>()
             evidence.diaryEntries.forEach {
-                recordStationsByDate.getOrPut(it.date.take(10)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
+                recordStationsByDate.getOrPut(DateUtils.dayKey(it.date)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
             }
             evidence.symptomMarks.forEach {
-                recordStationsByDate.getOrPut(it.date.take(10)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
+                recordStationsByDate.getOrPut(DateUtils.dayKey(it.date)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
             }
             val stationsToFetch = recordStationsByDate.values.flatten().toSet() + station
             val fetched = coroutineScope {
@@ -92,9 +92,12 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
             }
-            val diaryByDate = evidence.diaryEntries.groupBy { it.date }
-            val marksByDate = evidence.symptomMarks.associateBy { it.date }
-            val logsByDate = evidence.medicationLogs.groupBy { it.date }
+            val diaryByDate = evidence.diaryEntries.groupBy { DateUtils.dayKey(it.date) }
+            val markedDates = evidence.symptomMarks.mapTo(HashSet()) { DateUtils.dayKey(it.date) }
+            val logsByDate = evidence.medicationLogs.groupBy { DateUtils.dayKey(it.date) }
+            val courseDays = evidence.medicationEntries.map { entry ->
+                Triple(entry, DateUtils.dayKey(entry.startDate), entry.endDate?.let(DateUtils::dayKey))
+            }
             
             val allSymptoms = evidence.symptomRecords.associateBy { it.id }
             val allMedications = evidence.medicationRecords.associateBy { it.id }
@@ -123,7 +126,7 @@ class GetEffectivenessTimelineUseCase(
 
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()
                 val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
-                val hasMark = marksByDate.containsKey(date)
+                val hasMark = date in markedDates
                 val hasAssociations = dayDiaryEntries.any { entry -> 
                     diarySymptomsByEntry[entry.id]?.isNotEmpty() == true 
                 }
@@ -133,9 +136,9 @@ class GetEffectivenessTimelineUseCase(
                 }.distinctBy { it.id }.sortedBy { it.nameEt }
                 
                 val dayLogs = logsByDate[date] ?: emptyList()
-                val activeEntries = evidence.medicationEntries.filter { entry ->
-                    date >= entry.startDate && (entry.endDate == null || date <= entry.endDate)
-                }
+                val activeEntries = courseDays.filter { (_, courseStart, courseEnd) ->
+                    date >= courseStart && (courseEnd == null || date <= courseEnd)
+                }.map { it.first }
                 
                 val dayMedications = activeEntries.mapNotNull { entry ->
                     allMedications[entry.medicationId]

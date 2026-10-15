@@ -69,7 +69,7 @@ class TimelineSheetInteractionTest {
             }
         }
 
-        val expectedDesc = "2026-08-10: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude, kokkupuude ilma sümptomiteta"
+        val expectedDesc = "10. august 2026: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude, kokkupuude ilma sümptomiteta"
         composeTestRule.onNodeWithContentDescription(expectedDesc).assertIsSelected().performClick()
 
         composeTestRule.onNodeWithText("Valitud õietolmu tõend").assertIsDisplayed()
