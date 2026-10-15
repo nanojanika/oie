@@ -60,7 +60,6 @@ internal data class CalendarLocalInputs(
     val localQuickMarkIds: Set<Long> = emptySet(),
     val localMarkedDates: Set<String> = emptySet(),
     val localMarks: List<SymptomMark> = emptyList(),
-    val localEntryMarkDates: Set<String> = emptySet(),
     val headerExpanded: Boolean = false,
     val medicationTakenLogs: List<MedicationTakenLog> = emptyList()
 )
@@ -130,8 +129,7 @@ internal fun buildCalendarSectionState(
         activeProfile = synced.profile,
         selectedContext = synced.context,
         readOnlyReason = readOnlyReason,
-        writeRejected = synced.writeRejected,
-        localEntryMarkDates = local.localEntryMarkDates
+        writeRejected = synced.writeRejected
     )
         .withActiveRemote(person, useRemoteOwnData, synced, local)
         .withMedication(person, useRemoteOwnData, synced, local, caches)

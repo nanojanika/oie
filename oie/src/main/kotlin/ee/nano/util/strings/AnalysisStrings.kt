@@ -12,8 +12,6 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Kattuvused, ravimivõrdlus ja märgitud mustrite ajajoon võrdlevad iga kirjet selle enda asukoha õietolmuga. Päevad, mil kirjeid pole, kasutavad valitud asukohta.",
         AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's pollen. Days without records use the selected location."
     ),
-    "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
-    "analysis.table"         to mapOf(AppLanguage.ET to "Tabel",              AppLanguage.EN to "Table"),
     "analysis.date_range"    to mapOf(AppLanguage.ET to "Ajavahemik",         AppLanguage.EN to "Time period"),
     "analysis.start_date"    to mapOf(AppLanguage.ET to "Alguskuupäev",       AppLanguage.EN to "Start date"),
     "analysis.end_date"      to mapOf(AppLanguage.ET to "Lõppkuupäev",        AppLanguage.EN to "End date"),

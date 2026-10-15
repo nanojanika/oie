@@ -58,7 +58,6 @@ sealed interface OieForecastUiState {
         val locations: List<OieForecastLocation>,
         val snapshot: OieForecastSnapshot,
         val selectableDays: List<OieForecastDay>,
-        val selectedDay: OieForecastDay,
         val partialSpeciesKeys: List<String>,
         val stats: Map<String, OieStats> = emptyMap(),
         val latestMeasurements: Map<String, OieMeasurement> = emptyMap(),
@@ -99,7 +98,6 @@ class OieForecastViewModel(
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
-    private var selectedDayDate: String? = null
 
     private val lastMeasuredDateByStation = mutableMapOf<Int, String>()
     private val lastMeasuredDate: String?
@@ -128,7 +126,6 @@ class OieForecastViewModel(
         if (lastMeasuredDateByStation[station.id] == date) return
         if (date == null) lastMeasuredDateByStation.remove(station.id) else lastMeasuredDateByStation[station.id] = date
         if (station.id != selectedLocation.mappedStationId) return
-        selectedDayDate = null
         val before = _forecastState.getAndUpdate { current ->
             if (current is OieForecastUiState.Content) current.snapshot.toUiState(current.selectedLocation) else current
         }
@@ -164,27 +161,6 @@ class OieForecastViewModel(
         launchLoad(location.locationId)
     }
 
-    fun selectDay(date: String) {
-        val content = _forecastState.value as? OieForecastUiState.Content ?: return
-        val day = content.selectableDays.firstOrNull { it.date == date } ?: return
-        selectedDayDate = day.date
-        _forecastState.update { state ->
-            val shown = state as? OieForecastUiState.Content ?: return@update state
-            val shownDay = shown.selectableDays.firstOrNull { it.date == date } ?: return@update state
-            val trendMeasurements = computeTrendMeasurements(
-                shown.stats,
-                shown.selectedLocation.mappedStationId,
-                shown.snapshot.modelRunAt
-            )
-            shown.copy(
-                selectedDay = shownDay,
-                partialSpeciesKeys = partialSpeciesKeys(shownDay, shown.snapshot),
-                latestMeasurements = trendMeasurements,
-                sortedSpeciesKeys = sortSpeciesKeys(shown.stats, trendMeasurements)
-            )
-        }
-    }
-
     private fun launchLoad(locationId: String) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch { loadLatestForecast(locationId) }
@@ -207,7 +183,6 @@ class OieForecastViewModel(
     private fun updateSelectedLocation(location: OieForecastLocation) {
         if (location == selectedLocation) return
         selectedLocation = location
-        selectedDayDate = null
     }
 
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
@@ -234,16 +209,7 @@ class OieForecastViewModel(
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")
         }
         
-        val selectedDay = selectableDays.firstOrNull { it.date == selectedDayDate }
-            ?: if (lastMeasuredDate != null) {
-                selectableDays.firstOrNull()
-            } else {
-                selectableDays.firstOrNull { it.date == today }
-            }
-            ?: selectableDays.firstOrNull()
-            ?: return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
-
-        selectedDayDate = selectedDay.date
+        val firstShownDay = firstShownDay(selectableDays, today)
 
         val statsMap = computeForecastStats(selectableDays)
         val latestMap = computeTrendMeasurements(statsMap, location.mappedStationId, snapshot.modelRunAt)
@@ -254,13 +220,15 @@ class OieForecastViewModel(
             locations = locations,
             snapshot = snapshot,
             selectableDays = selectableDays,
-            selectedDay = selectedDay,
-            partialSpeciesKeys = partialSpeciesKeys(selectedDay, snapshot),
+            partialSpeciesKeys = partialSpeciesKeys(firstShownDay, snapshot),
             stats = statsMap,
             latestMeasurements = latestMap,
             sortedSpeciesKeys = sortedKeys
         )
     }
+
+    private fun firstShownDay(selectableDays: List<OieForecastDay>, today: String): OieForecastDay =
+        (if (lastMeasuredDate != null) null else selectableDays.firstOrNull { it.date == today }) ?: selectableDays.first()
 
     private fun firstForecastDateAfterMeasuredData(): String =
         lastMeasuredDate?.let(DateUtils::nextDay) ?: DateUtils.daysAgo(PAST_FORECAST_DAYS)

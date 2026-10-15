@@ -52,19 +52,10 @@ class DiaryEntryRepositoryImpl(
         allergens: List<AllergenEntry>,
         cleanup: PendingRemoteCleanup,
     ) = dao.replaceEntryRowsQueuingCleanup(entry.pending(), symptoms, allergens, cleanup)
-    override suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom) = dao.updateEntryWithSymptom(entry.pending(), symptom)
-    override suspend fun removeDiarySymptomOrEmptyEntry(entry: DiaryEntry, symptomId: Long): Boolean =
-        dao.removeDiarySymptomOrEmptyEntry(entry.id, symptomId, stamp.next())
     override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom> =
         dao.getDiarySymptomsInRange(start, end, targetUid)
     override suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry> =
         dao.getAllergensInRange(start, end, targetUid)
-    override suspend fun getEntriesWithSymptomsInRange(
-        symptomIds: List<Long>,
-        startDate: String,
-        endDate: String,
-        targetUid: String?,
-    ): List<DiaryEntry> = dao.getEntriesWithSymptomsInRange(symptomIds, startDate, endDate, targetUid)
     override suspend fun getDatesWithSymptomsInRange(
         symptomIds: List<Long>,
         startDate: String,

@@ -133,7 +133,7 @@ class UndoSurfaceSourceTest {
         val applySave = source.substringAfter("fun applySave(").substringBefore("SymptomMarkNoteDialog(")
 
         assertTrue(source.containsCode("val markIdAtOpen = noteDialogMarkId"))
-        assertTrue(applySave.containsCode("DayMarkRef(markIdAtOpen,"))
+        assertTrue(applySave.containsCode("DayMarkRef(markIdAtOpen)"))
         assertFalse(applySave.contains("noteDialogMarkId"))
     }
 

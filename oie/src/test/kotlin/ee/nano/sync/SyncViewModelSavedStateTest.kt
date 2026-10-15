@@ -184,7 +184,7 @@ class SyncViewModelSavedStateTest {
         val recording = object : ISelectedContextRepository by stored {
             override fun updateContext(context: SelectedAppContext) {
                 val before = stored.selectedContext.value
-                if (context.copy(lastMeasuredDate = before.lastMeasuredDate, forecastDateRange = before.forecastDateRange) != before) {
+                if (context.copy(lastMeasuredDate = before.lastMeasuredDate) != before) {
                     seen += context.dateRangePreset to context.useCustomRange
                 }
                 stored.updateContext(context)

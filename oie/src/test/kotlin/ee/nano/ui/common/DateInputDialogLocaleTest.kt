@@ -226,11 +226,11 @@ class DateInputDialogLocaleTest {
         Locale.setDefault(Locale.US)
         composeRule.setContent {
             DateInputDialog(
-                title = "Pick", initialIso = "2026-05-02", lang = AppLanguage.ET, minSelectableIso = "2026-05-01",
+                title = "Pick", initialIso = "2026-05-02", lang = AppLanguage.ET,
                 onConfirm = {}, onDismiss = {}
             )
         }
-        composeRule.onNode(hasSetTextAction()).performTextReplacement("31042026")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("31042101")
         composeRule.waitForIdle()
         assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
         okButton().assertIsNotEnabled()

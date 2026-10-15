@@ -55,7 +55,6 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(emptyList<DiaryEntry>(), repository.getEntriesInRange(MONTH_START, MONTH_END, null))
         assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsInRange(MONTH_START, MONTH_END, null))
         assertEquals(emptyList<AllergenEntry>(), repository.getAllergensInRange(MONTH_START, MONTH_END, null))
-        assertEquals(emptyList<DiaryEntry>(), repository.getEntriesWithSymptomsInRange(listOf(1), MONTH_START, MONTH_END, null))
         assertEquals(emptyList<String>(), repository.getDatesWithSymptomsInRange(listOf(1), MONTH_START, MONTH_END, null))
         assertFalse(repository.hasAnyDiaryData(null))
     }
@@ -123,7 +122,7 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     @Test
-    fun `entries and dates with any of the asked symptoms come once each, for the asked person only`() = runBlocking {
+    fun `dates with any of the asked symptoms come once each, for the asked person only`() = runBlocking {
         val late = repository.insertEntry(entry(MONTH_END))
         val early = repository.insertEntry(entry(MONTH_START))
         val other = repository.insertEntry(entry(DAY))
@@ -134,12 +133,11 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         seedDiarySymptom(DiarySymptom(other, 3))
         seedDiarySymptom(DiarySymptom(child, 1))
 
-        assertEquals(listOf(early, late), repository.getEntriesWithSymptomsInRange(listOf(1, 2), MONTH_START, MONTH_END, null).map { it.id })
         assertEquals(
             listOf(MONTH_START, MONTH_END),
             repository.getDatesWithSymptomsInRange(listOf(1, 2), MONTH_START, MONTH_END, null).sorted(),
         )
-        assertEquals(listOf(child), repository.getEntriesWithSymptomsInRange(listOf(1), MONTH_START, MONTH_END, "child").map { it.id })
+        assertEquals(listOf(DAY), repository.getDatesWithSymptomsInRange(listOf(1), MONTH_START, MONTH_END, "child"))
         assertEquals(emptyList<String>(), repository.getDatesWithSymptomsInRange(listOf(9), MONTH_START, MONTH_END, null))
     }
 
@@ -413,42 +411,6 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
             repository.insertEntryWithRows(entry(DAY), listOf(DiarySymptom(0, 1)), emptyList())
         }
         assertEquals(listOf(id), repository.getEntriesForDate(DAY, null).map { it.id })
-    }
-
-    @Test
-    fun `an entry update with a new symptom is one write`() = runBlocking<Unit> {
-        seedSymptomRecord(1)
-        val id = repository.insertEntry(entry(DAY, notes = "vana"))
-
-        repository.updateEntryWithSymptom(entry(DAY, notes = "uus", id = id), DiarySymptom(id, 1))
-        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
-        assertEquals(listOf(DiarySymptom(id, 1)), repository.getDiarySymptomsForEntry(id))
-
-        assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { repository.updateEntryWithSymptom(entry(DAY, notes = "x", id = id), DiarySymptom(id, NO_SUCH_SYMPTOM)) }
-        }
-        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
-    }
-
-    @Test
-    fun `removing a symptom drops the entry only when nothing is left in it`() = runBlocking<Unit> {
-        seedSymptomRecord(1)
-        seedSymptomRecord(2)
-        val bare = repository.insertEntryWithRows(entry(DAY), listOf(DiarySymptom(0, 1), DiarySymptom(0, 2)), emptyList())
-        val noted = repository.insertEntryWithRows(entry("2026-06-16", notes = "märkus"), listOf(DiarySymptom(0, 1)), emptyList())
-        val withAllergen = repository.insertEntryWithRows(entry("2026-06-17"), listOf(DiarySymptom(0, 1)), listOf(allergen(0, "kass")))
-
-        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 1))
-        assertEquals(listOf(DiarySymptom(bare, 2)), repository.getDiarySymptomsForEntry(bare))
-        assertTrue(repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 2))
-        assertNull(repository.getEntryById(bare))
-
-        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry("2026-06-16", id = noted), 1))
-        assertEquals("märkus", repository.getEntryById(noted)?.notes)
-        assertFalse(repository.removeDiarySymptomOrEmptyEntry(entry("2026-06-17", id = withAllergen), 1))
-        assertEquals(withAllergen, repository.getEntryById(withAllergen)?.id)
-
-        assertFalse("an entry no longer stored", repository.removeDiarySymptomOrEmptyEntry(entry(DAY, id = bare), 1))
     }
 
     @Test

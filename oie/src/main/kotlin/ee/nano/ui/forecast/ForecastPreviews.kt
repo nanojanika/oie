@@ -86,7 +86,6 @@ private fun ForecastScreenPreview() {
                         locations          = OieForecastLocation.entries,
                         snapshot           = sampleSnapshot,
                         selectableDays     = listOf(sampleForecastDay),
-                        selectedDay        = sampleForecastDay,
                         partialSpeciesKeys = listOf("ALDER")
                     ),
                     activeTab = ActiveTab.HISTORY,

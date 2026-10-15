@@ -2,36 +2,36 @@ package ee.nano.analysis
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisOrchestratorCancellationTest {
 
     @Test
-    fun `cancel emits LoadCancelled`() = runTest {
+    fun `cancel ends a running fetcher through its finally and a later load runs`() = runTest {
         val orchestrator = AnalysisOrchestrator(this)
-        val events = mutableListOf<AnalysisOrchestratorEvent>()
-        val collector = launch { orchestrator.events.collect { events.add(it) } }
+        val order = mutableListOf<String>()
 
         orchestrator.loadAnalysis {
-            delay(5_000)
+            order += "A start"
+            try {
+                delay(5_000)
+                order += "A done"
+            } finally {
+                order += "A end"
+            }
         }
-
-        kotlinx.coroutines.withTimeout(1_000) {
-            while (events.none { it is AnalysisOrchestratorEvent.LoadStarted }) delay(10)
-        }
+        runCurrent()
 
         orchestrator.cancel()
+        advanceUntilIdle()
+        orchestrator.loadAnalysis { order += "B" }
+        advanceUntilIdle()
 
-        kotlinx.coroutines.withTimeout(1_000) {
-            while (events.none { it is AnalysisOrchestratorEvent.LoadCancelled }) delay(10)
-        }
-
-        collector.cancel()
-        assertTrue("LoadCancelled emitted", events.any { it is AnalysisOrchestratorEvent.LoadCancelled })
+        assertEquals(listOf("A start", "A end", "B"), order)
     }
 }

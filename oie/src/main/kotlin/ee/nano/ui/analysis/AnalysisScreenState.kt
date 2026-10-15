@@ -1,6 +1,5 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
@@ -52,7 +51,6 @@ sealed interface AnalysisEvent {
     data class PresetSelected(val preset: DateRangePreset) : AnalysisEvent
     data class SharedRangeChanged(val start: String, val end: String, val useCustom: Boolean) : AnalysisEvent
     data class StationSelected(val station: OieStation) : AnalysisEvent
-    data class ViewModeSelected(val mode: AnalysisViewMode) : AnalysisEvent
     data object ShowSymptomsToggled : AnalysisEvent
     data class MonitoredSymptomToggled(val symptomId: Long) : AnalysisEvent
     data object MonitoredSymptomsCleared : AnalysisEvent

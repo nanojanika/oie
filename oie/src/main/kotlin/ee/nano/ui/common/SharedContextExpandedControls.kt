@@ -62,29 +62,23 @@ fun SharedContextExpandedControls(
     modifier: Modifier = Modifier,
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
-    showPerson: Boolean = true,
-    showPresets: Boolean = true
+    showPerson: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val usesForecastDates = !showPresets
-    val effectiveDateRange = when {
-        usesForecastDates -> selectedContext.forecastDateRange
-        useCustomRange -> selectedContext.dateRange
-        else -> DateRange.of(DateUtils.daysAgo(selectedPreset.days), DateUtils.today())
+    val effectiveDateRange = if (useCustomRange) {
+        selectedContext.dateRange
+    } else {
+        DateRange.of(DateUtils.daysAgo(selectedPreset.days), DateUtils.today())
     }
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
     val selectedStation = selectedContext.station
     
-    val minSelectableIso = if (usesForecastDates) {
-        selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
-    } else null
-
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
 
@@ -114,38 +108,35 @@ fun SharedContextExpandedControls(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showDateRange) {
-                    if (showPresets) {
-                        DateRangePreset.entries.forEach { preset ->
-                            val presetSelected = !useCustomRange && preset == selectedPreset
-                            FilterChip(
-                                selected = presetSelected,
-                                border = outlinedFilterChipBorder(selected = presetSelected),
-                                onClick = { onDateRangePresetChanged(preset) },
-                                label = {
-                                    Text(
-                                        text = preset.label(lang),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (presetSelected) FontWeight.Bold
-                                        else FontWeight.Normal
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    DateRangePreset.entries.forEach { preset ->
+                        val presetSelected = !useCustomRange && preset == selectedPreset
+                        FilterChip(
+                            selected = presetSelected,
+                            border = outlinedFilterChipBorder(selected = presetSelected),
+                            onClick = { onDateRangePresetChanged(preset) },
+                            label = {
+                                Text(
+                                    text = preset.label(lang),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (presetSelected) FontWeight.Bold
+                                    else FontWeight.Normal
                                 )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .height(24.dp)
-                                .width(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
                         )
                     }
-                    val datesSelected = useCustomRange || usesForecastDates
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
                     InputChip(
-                        selected = datesSelected,
-                        border = outlinedInputChipBorder(selected = datesSelected),
+                        selected = useCustomRange,
+                        border = outlinedInputChipBorder(selected = useCustomRange),
                         onClick = { showStartDatePicker = true },
                         label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
                         leadingIcon = {
@@ -153,8 +144,8 @@ fun SharedContextExpandedControls(
                         }
                     )
                     InputChip(
-                        selected = datesSelected,
-                        border = outlinedInputChipBorder(selected = datesSelected),
+                        selected = useCustomRange,
+                        border = outlinedInputChipBorder(selected = useCustomRange),
                         onClick = { showEndDatePicker = true },
                         label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
                         leadingIcon = {
@@ -202,11 +193,7 @@ fun SharedContextExpandedControls(
                 title = AppStrings.get("oie.start_date", lang),
                 initialIso = effectiveStartIso,
                 lang = lang,
-                minSelectableIso = minSelectableIso,
-                onConfirm = { newStart ->
-                    val newEnd = if (usesForecastDates && effectiveEndIso < newStart) newStart else effectiveEndIso
-                    onSharedDateRangeChanged(newStart, newEnd, true)
-                },
+                onConfirm = { newStart -> onSharedDateRangeChanged(newStart, effectiveEndIso, true) },
                 onDismiss = { showStartDatePicker = false }
             )
         }
@@ -215,11 +202,7 @@ fun SharedContextExpandedControls(
                 title = AppStrings.get("oie.end_date", lang),
                 initialIso = effectiveEndIso,
                 lang = lang,
-                minSelectableIso = minSelectableIso,
-                onConfirm = { newEnd ->
-                    val newStart = if (usesForecastDates && effectiveStartIso > newEnd) newEnd else effectiveStartIso
-                    onSharedDateRangeChanged(newStart, newEnd, true)
-                },
+                onConfirm = { newEnd -> onSharedDateRangeChanged(effectiveStartIso, newEnd, true) },
                 onDismiss = { showEndDatePicker = false }
             )
         }

@@ -17,7 +17,6 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.ExportInput
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
-import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 
@@ -89,7 +88,6 @@ data class AnalysisDataUiState(
     val selectedIndicatorIds: Set<Int> = OieIndicator.values().map { it.id }.toSet(),
     val startDate: String = DateUtils.daysAgo(29),
     val endDate: String = DateUtils.today(),
-    val viewMode: AnalysisViewMode = AnalysisViewMode.GRAPH,
     val showSymptoms: Boolean = true,
     val symptomMarkedDates: Set<String> = emptySet(),
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
@@ -147,11 +145,11 @@ class AnalysisDataViewModel(
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
-    private var lastMeasuredDate: String? = contextRepo.selectedContext.value.lastMeasuredDate
+    private var refetchedForMeasuredDay: String? = contextRepo.selectedContext.value.lastMeasuredDate
 
-    fun setLastMeasuredDate(date: String?) {
-        if (lastMeasuredDate == date) return
-        lastMeasuredDate = date
+    fun refetchOnMeasuredDayChange(date: String?) {
+        if (refetchedForMeasuredDay == date) return
+        refetchedForMeasuredDay = date
         fetchData()
     }
 
@@ -266,10 +264,6 @@ class AnalysisDataViewModel(
         val before = _dataState.getAndUpdate { it.copy(startDate = newStart, endDate = newEnd) }
         if (newStart == before.startDate && newEnd == before.endDate) return
         fetchData()
-    }
-
-    fun setViewMode(mode: AnalysisViewMode) {
-        _dataState.update { it.copy(viewMode = mode) }
     }
 
     fun toggleShowSymptoms() {
@@ -471,7 +465,7 @@ class AnalysisDataViewModel(
             if (range.isComplete) setDateRange(range.startIso.orEmpty(), range.endIso.orEmpty())
             setShowOwnData(snapshot.showOwnData)
             setActiveTargetUid(context.activePerson.targetUid())
-            setLastMeasuredDate(context.lastMeasuredDate)
+            refetchOnMeasuredDayChange(context.lastMeasuredDate)
             setSyncedSymptomRecords(data.syncedSymptomRecords)
             setExternalSymptomData(
                 data.externalMarks, data.externalEntries, data.childAllergensByDate, data.childSymptomIdsByDate, data.childDiarySymptomsByDate

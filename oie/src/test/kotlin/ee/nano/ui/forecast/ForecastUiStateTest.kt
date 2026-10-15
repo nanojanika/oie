@@ -121,7 +121,7 @@ class ForecastUiStateTest {
     }
 
     @Test
-    fun `a day tap keeps the range and reloads nothing, entry and Refresh reload`() {
+    fun `entry and Refresh reload the overlays`() {
         var loads = 0
         val dayMarks = mockk<IDayMarkRepository>()
         coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers { loads++; emptyList() }
@@ -129,9 +129,6 @@ class ForecastUiStateTest {
         val vm = viewModel(dayMarks = dayMarks)
         vm.collect()
         vm.onScreenShown()
-        assertEquals(1, loads)
-
-        vm.selectDay(tomorrow)
         assertEquals(1, loads)
 
         vm.retryForecastRead()

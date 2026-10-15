@@ -24,8 +24,7 @@ import ee.nano.util.LocalAppLanguage
 fun SymptomMarkCalendar(
     state: CalendarSectionState,
     actions: CalendarSectionActions,
-    modifier:               Modifier = Modifier,
-    monitoredSymptomLabel:  String? = null
+    modifier:               Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
 
@@ -90,7 +89,7 @@ fun SymptomMarkCalendar(
         } else {
             null
         }
-        val existingLocalMark = existingMark.takeIf { origin == SymptomNoteOrigin.LOCAL || origin == SymptomNoteOrigin.LOCAL_ENTRY }
+        val existingLocalMark = existingMark.takeIf { origin == SymptomNoteOrigin.LOCAL }
         val existingRemoteMark = existingMark.takeIf {
             origin == SymptomNoteOrigin.REMOTE_OWN || origin == SymptomNoteOrigin.CHILD
         }
@@ -101,13 +100,8 @@ fun SymptomMarkCalendar(
                 SymptomNoteOrigin.NEW_CHILD,
                 SymptomNoteOrigin.CHILD ->
                     onApplied(actions.onSymptomDayLongPress(date, note, stationId, existingRemoteMark))
-                SymptomNoteOrigin.LOCAL,
-                SymptomNoteOrigin.LOCAL_ENTRY ->
-                    actions.onUpdateSymptomMarkNote(
-                        date, note, stationId,
-                        DayMarkRef(markIdAtOpen, fromDiaryEntry = origin == SymptomNoteOrigin.LOCAL_ENTRY),
-                        onApplied
-                    )
+                SymptomNoteOrigin.LOCAL ->
+                    actions.onUpdateSymptomMarkNote(date, note, stationId, DayMarkRef(markIdAtOpen), onApplied)
                 SymptomNoteOrigin.REMOTE_OWN ->
                     onApplied(
                         actions.onUpdateRemoteOwnMark(
@@ -159,7 +153,6 @@ fun SymptomMarkCalendar(
                     SymptomNoteOrigin.CHILD,
                     SymptomNoteOrigin.REMOTE_OWN -> actions.onSymptomDayTap(date)
                     SymptomNoteOrigin.LOCAL -> actions.onRemoveSymptomMark(date, noteDialogMarkId)
-                    SymptomNoteOrigin.LOCAL_ENTRY -> actions.onRemoveEntryDayMark(date, noteDialogMarkId)
                     SymptomNoteOrigin.NEW_CHILD,
                     SymptomNoteOrigin.NEW_LOCAL -> Unit
                 }
@@ -238,8 +231,7 @@ fun SymptomMarkCalendar(
                             date = date,
                             localMarks = state.localMarks,
                             remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
-                            childMarks = state.activeChildSymptomMarks,
-                            localEntryMarkDates = state.localEntryMarkDates
+                            childMarks = state.activeChildSymptomMarks
                         )?.let { draft ->
                             noteDialogDate           = draft.date
                             noteDialogText           = draft.text
@@ -252,13 +244,12 @@ fun SymptomMarkCalendar(
                         }
                     },
                     dayFocusRequester = dayFocusRequesters::get,
-                    markedLabel = monitoredSymptomLabel,
                     isReadOnly  = state.isSymptomTabReadOnly,
                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                 )
 
                 Spacer(modifier = Modifier.height(SymptomCalendarDefaults.SPACING_NORMAL))
-                SymptomCalendarLegend(monitoredSymptomLabel)
+                SymptomCalendarLegend()
 
                 Spacer(Modifier.height(SymptomCalendarDefaults.SPACING_COMPACT))
                 if (state.isSymptomTabReadOnly) {
@@ -300,7 +291,6 @@ internal enum class SymptomDayTapAction { NONE, DELEGATE, TOGGLE_LOCAL }
 internal enum class SymptomNoteOrigin(val isExisting: Boolean) {
     NEW_LOCAL(false),
     LOCAL(true),
-    LOCAL_ENTRY(true),
     REMOTE_OWN(true),
     NEW_CHILD(false),
     CHILD(true)
@@ -335,8 +325,7 @@ internal fun createSymptomNoteDraft(
     date: String,
     localMarks: List<SymptomMark>,
     remoteOwnMarks: List<SymptomMark>,
-    childMarks: List<SymptomMark>,
-    localEntryMarkDates: Set<String> = emptySet()
+    childMarks: List<SymptomMark>
 ): SymptomNoteDraft? {
     if (isReadOnly) return null
 
@@ -351,7 +340,6 @@ internal fun createSymptomNoteDraft(
         isChildContext && existingMark != null -> SymptomNoteOrigin.CHILD
         isChildContext -> SymptomNoteOrigin.NEW_CHILD
         existingMark == null -> SymptomNoteOrigin.NEW_LOCAL
-        localMark != null && date in localEntryMarkDates -> SymptomNoteOrigin.LOCAL_ENTRY
         localMark != null -> SymptomNoteOrigin.LOCAL
         else -> SymptomNoteOrigin.REMOTE_OWN
     }

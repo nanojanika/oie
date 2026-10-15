@@ -16,14 +16,13 @@ fun calendarDayDescription(
     day: CalendarDay,
     lang: AppLanguage,
     isMarked: Boolean = false,
-    markedLabel: String? = null,
     hasDiaryEntry: Boolean = false,
     symptomIcons: List<String> = emptyList(),
     quickMarkIcons: List<String> = emptyList()
 ): String {
     val parts = mutableListOf(DateUtils.formatFullDate(day.dateStr, lang))
     if (day.isToday) parts += AppStrings.get("forecast.day.today", lang)
-    if (isMarked) parts += markedLabel ?: AppStrings.get("calendar.legend.symptom", lang)
+    if (isMarked) parts += AppStrings.get("calendar.legend.symptom", lang)
     oieLevelLabel(day.oieMaxSeverity, lang)?.let { parts += it }
     if (hasDiaryEntry) parts += AppStrings.get("calendar.legend.diary_entry", lang)
     symptomIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }

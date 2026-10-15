@@ -75,16 +75,6 @@ interface SymptomDao {
     """)
     suspend fun getDatesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<String>
 
-    @Query("""
-        SELECT DISTINCT de.* FROM diary_entries de
-        INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
-        WHERE ds.symptom_id IN (:symptomIds)
-        AND de.date BETWEEN :startDate AND :endDate
-        AND de.target_uid IS :targetUid
-        ORDER BY de.date ASC
-    """)
-    suspend fun getEntriesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
-
     @Query("DELETE FROM symptom_records WHERE is_custom = 1")
     suspend fun deleteCustomSymptomRecords()
 

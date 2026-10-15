@@ -57,7 +57,6 @@ fun SymptomCalendarGrid(
     modifier:        Modifier = Modifier,
     dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
-    markedLabel:     String? = null,
     isReadOnly:      Boolean = false
 ) {
     val lang = LocalAppLanguage.current
@@ -89,7 +88,6 @@ fun SymptomCalendarGrid(
                     SymptomDayCell(
                         day      = day,
                         isMarked = day.dateStr in markedDates,
-                        markedLabel = markedLabel,
                         isReadOnly = isReadOnly,
                         modifier = Modifier.weight(1f),
                         focusRequester = dayFocusRequester(day.dateStr),
@@ -108,7 +106,6 @@ fun SymptomDayCell(
     day:         CalendarDay,
     isMarked:    Boolean,
     modifier:    Modifier = Modifier,
-    markedLabel: String? = null,
     isReadOnly:  Boolean = false,
     focusRequester: FocusRequester? = null,
     onClick:     () -> Unit,
@@ -118,8 +115,8 @@ fun SymptomDayCell(
     val compactHeight  = cellLayout.compactHeight
     val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
-    val description = if (day.isPadding) null else remember(day, lang, isMarked, markedLabel) {
-        lazy(LazyThreadSafetyMode.NONE) { calendarDayDescription(day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel) }
+    val description = if (day.isPadding) null else remember(day, lang, isMarked) {
+        lazy(LazyThreadSafetyMode.NONE) { calendarDayDescription(day = day, lang = lang, isMarked = isMarked) }
     }
     val interactions = remember { MutableInteractionSource() }
     val backgroundColor = if (isMarked) {
@@ -228,7 +225,7 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
 }
 
 @Composable
-fun SymptomCalendarLegend(monitoredSymptomLabel: String?, modifier: Modifier = Modifier) {
+fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     FlowRow(
         modifier              = modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
@@ -246,7 +243,7 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?, modifier: Modifier = M
                 fontWeight = FontWeight.Black
             )
             Text(
-                text     = monitoredSymptomLabel ?: AppStrings.get("calendar.legend.symptom", lang),
+                text     = AppStrings.get("calendar.legend.symptom", lang),
                 style    = MaterialTheme.typography.labelExtraSmall,
                 color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
                 maxLines = 1,

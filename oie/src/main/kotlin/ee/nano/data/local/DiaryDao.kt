@@ -97,22 +97,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     }
 
     @Transaction
-    suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom) {
-        DayRecordConstraints.requireOwnRows(entry, listOf(symptom), emptyList())
-        updateEntry(entry)
-        insertDiarySymptom(symptom)
-    }
-
-    @Transaction
-    suspend fun removeDiarySymptomOrEmptyEntry(entryId: Long, symptomId: Long, updatedAt: Long): Boolean {
-        deleteDiarySymptom(entryId, symptomId)
-        val stored = getEntryWithRows(entryId) ?: return false
-        val empty = stored.symptoms.isEmpty() && stored.allergens.isEmpty() && stored.entry.notes.isBlank()
-        if (empty) deleteEntry(stored.entry) else markDiaryEntryPending(entryId, updatedAt)
-        return empty
-    }
-
-    @Transaction
     @Query("""
         SELECT ae.* FROM allergen_entries ae
         INNER JOIN diary_entries de ON ae.diary_entry_id = de.id

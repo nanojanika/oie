@@ -194,24 +194,6 @@ class SharedContextSourceTest {
         assertTrue(analysisVm.contains("DateRange.of(start, end)"))
     }
 
-    @Test
-    fun `forecast date controls start after measured data and cap the model horizon`() {
-        val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
-        val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
-        val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
-        val useCase = sourceFile("src/main/kotlin/ee/nano/domain/usecase/UpdateMeasuredDateUseCase.kt").readText()
-
-        assertTrue(datePicker.contains("minSelectableIso"))
-        assertTrue(datePicker.contains("SelectableDates"))
-        assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
-        assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
-        assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
-        assertTrue(useCase.contains("val minDate = current.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: today"))
-        assertTrue(useCase.contains("val safeStart = if (start < minDate) minDate else start"))
-        assertTrue(useCase.contains("FORECAST_HORIZON_DAYS"))
-        assertTrue(useCase.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))
-    }
-
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 
     private companion object {

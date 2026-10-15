@@ -133,23 +133,6 @@ internal class FakeDiaryEntryRepository(
         queue.insertPendingRemoteCleanup(cleanup)
     }
 
-    override suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom) {
-        DayRecordConstraints.requireOwnRows(entry, listOf(symptom), emptyList())
-        transaction {
-            updateEntry(entry)
-            insertDiarySymptom(symptom)
-        }
-    }
-
-    override suspend fun removeDiarySymptomOrEmptyEntry(entry: DiaryEntry, symptomId: Long): Boolean = transaction {
-        val entryId = entry.id
-        deleteDiarySymptom(entryId, symptomId)
-        val stored = entryRows[entryId]
-        val empty = stored != null && getDiarySymptomsForEntry(entryId).isEmpty() && getAllergensForEntryOnce(entryId).isEmpty() && stored.notes.isBlank()
-        if (empty) deleteEntry(stored)
-        empty
-    }
-
     private suspend fun <T> transaction(block: suspend () -> T): T {
         val entriesBefore = TreeMap(entryRows)
         val symptomsBefore = LinkedHashMap(symptomRows)
@@ -199,19 +182,12 @@ internal class FakeDiaryEntryRepository(
         return allergenRows.values.filter { it.diaryEntryId in ids }
     }
 
-    override suspend fun getEntriesWithSymptomsInRange(
-        symptomIds: List<Long>,
-        startDate: String,
-        endDate: String,
-        targetUid: String?,
-    ): List<DiaryEntry> = entriesIn(startDate, endDate, targetUid).filter { it.recordsAnyOf(symptomIds) }
-
     override suspend fun getDatesWithSymptomsInRange(
         symptomIds: List<Long>,
         startDate: String,
         endDate: String,
         targetUid: String?,
-    ): List<String> = getEntriesWithSymptomsInRange(symptomIds, startDate, endDate, targetUid).map { it.date }.distinct()
+    ): List<String> = entriesIn(startDate, endDate, targetUid).filter { it.recordsAnyOf(symptomIds) }.map { it.date }.distinct()
 
     private fun requireEntry(entryId: Long) {
         if (entryId !in entryRows) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)

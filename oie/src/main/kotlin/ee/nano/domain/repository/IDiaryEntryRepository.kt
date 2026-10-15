@@ -53,15 +53,9 @@ interface IDiaryEntryRepository {
         cleanup: PendingRemoteCleanup,
     )
 
-    suspend fun updateEntryWithSymptom(entry: DiaryEntry, symptom: DiarySymptom)
-
-    suspend fun removeDiarySymptomOrEmptyEntry(entry: DiaryEntry, symptomId: Long): Boolean
-
     suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 
     suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry>
-
-    suspend fun getEntriesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
     suspend fun getDatesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<String>
 }

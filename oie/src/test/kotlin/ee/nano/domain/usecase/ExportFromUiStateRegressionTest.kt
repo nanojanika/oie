@@ -34,7 +34,6 @@ class ExportFromUiStateRegressionTest {
             selectedIndicatorIds = setOf(OieIndicator.ALTERNARIA.id, OieIndicator.GOOSEFOOT.id),
             startDate = "2026-06-21",
             endDate = "2026-06-21",
-            viewMode = ee.nano.domain.enum.AnalysisViewMode.GRAPH,
             showSymptoms = true,
             showMedications = true,
             showSumSeries = true,

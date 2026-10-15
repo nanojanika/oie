@@ -39,7 +39,6 @@ fun CompactSharedContextSummary(
     showPlace: Boolean,
     showPerson: Boolean = true,
     showPeriod: Boolean = true,
-    useForecastDates: Boolean = false,
     onExpandControls: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -49,8 +48,7 @@ fun CompactSharedContextSummary(
         linkedChildren = linkedChildren,
         dependents = dependents,
         showPlace = showPlace,
-        lang = lang,
-        useForecastDates = useForecastDates
+        lang = lang
     )
 
     Row(
@@ -115,15 +113,13 @@ private fun contextSummaryLabels(
     linkedChildren: List<LinkedChild>,
     dependents: List<DependentPerson>,
     showPlace: Boolean,
-    lang: AppLanguage,
-    useForecastDates: Boolean = false
+    lang: AppLanguage
 ): ContextSummaryLabels {
     val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang)
-    val dateRange = if (useForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
-    val selectedPeriod = if (!selectedContext.useCustomRange && !useForecastDates) {
+    val selectedPeriod = if (!selectedContext.useCustomRange) {
         selectedContext.dateRangePreset.label(lang)
     } else {
-        dateRange.takeIf { it.isComplete }
+        selectedContext.dateRange.takeIf { it.isComplete }
             ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
     }
     val period = selectedPeriod ?: AppStrings.get("context.no_period", lang)

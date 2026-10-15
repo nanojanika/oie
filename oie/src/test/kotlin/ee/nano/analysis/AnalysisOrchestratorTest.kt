@@ -1,12 +1,10 @@
 package ee.nano.analysis
 
+import ee.nano.testsupport.AppLogRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -14,13 +12,17 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisOrchestratorTest {
 
+    @get:Rule
+    val appLog = AppLogRule()
+
     @Test
-    fun `loadAnalysis runs fetcher and emits events`() = runTest {
+    fun `loadAnalysis runs the fetcher`() = runTest {
         var ran = false
         val orchestrator = AnalysisOrchestrator(this)
 
@@ -28,36 +30,28 @@ class AnalysisOrchestratorTest {
             delay(10)
             ran = true
         }
+        advanceUntilIdle()
 
-        val ev = orchestrator.events.first { it is AnalysisOrchestratorEvent.LoadFinished || it is AnalysisOrchestratorEvent.LoadFailed }
         assertTrue("fetcher ran", ran)
-        assertTrue("finished event", ev is AnalysisOrchestratorEvent.LoadFinished)
     }
 
     @Test
-    fun `an older request does not emit a stale completion`() = runTest {
+    fun `an older request does not complete after a newer one starts`() = runTest {
         val orchestrator = AnalysisOrchestrator(this)
-        val events = mutableListOf<AnalysisOrchestratorEvent>()
-        val collector = launch {
-            orchestrator.events.collect { events.add(it) }
-        }
+        val finished = mutableListOf<String>()
 
         orchestrator.loadAnalysis {
             delay(200)
+            finished += "A"
         }
         delay(50)
         orchestrator.loadAnalysis {
             delay(20)
+            finished += "B"
         }
+        advanceUntilIdle()
 
-        kotlinx.coroutines.withTimeout(1_000) {
-            while (events.count { it is AnalysisOrchestratorEvent.LoadFinished } < 1) {
-                delay(10)
-            }
-        }
-
-        collector.cancel()
-        assertTrue("only the latest request should finish", events.count { it is AnalysisOrchestratorEvent.LoadFinished } == 1)
+        assertEquals("only the latest request finishes", listOf("B"), finished)
     }
 
     @Test
@@ -89,9 +83,6 @@ class AnalysisOrchestratorTest {
     @Test
     fun `a third load waits for a running fetcher even when the load between is cancelled while waiting`() = runTest {
         val orchestrator = AnalysisOrchestrator(this)
-        val events = mutableListOf<AnalysisOrchestratorEvent>()
-        val collector = launch { orchestrator.events.collect { events.add(it) } }
-        runCurrent()
         val gate = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
 
@@ -106,10 +97,6 @@ class AnalysisOrchestratorTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf("A start", "A end", "C"), order)
-        assertEquals(2, events.count { it is AnalysisOrchestratorEvent.LoadStarted })
-        assertEquals(1, events.count { it is AnalysisOrchestratorEvent.LoadCancelled })
-        assertEquals(1, events.count { it is AnalysisOrchestratorEvent.LoadFinished })
-        collector.cancel()
     }
 
     @Test
@@ -127,5 +114,19 @@ class AnalysisOrchestratorTest {
         advanceUntilIdle()
         assertEquals(listOf("B"), ran)
         assertFalse("C never ran", "C" in ran)
+    }
+
+    @Test
+    fun `a failing fetcher is logged and the next load still runs`() = runTest {
+        val orchestrator = AnalysisOrchestrator(this)
+        var ran = false
+
+        orchestrator.loadAnalysis { error("network down") }
+        advanceUntilIdle()
+        orchestrator.loadAnalysis { ran = true }
+        advanceUntilIdle()
+
+        assertEquals(1, appLog.count("AnalysisOrchestrator") { it.startsWith("Analysis load failed") })
+        assertTrue(ran)
     }
 }

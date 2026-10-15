@@ -103,7 +103,6 @@ private fun sendToViewModels(
         is AnalysisEvent.PresetSelected -> selection.selectPreset(event.preset)
         is AnalysisEvent.SharedRangeChanged -> selection.setRange(event.start, event.end, event.useCustom)
         is AnalysisEvent.StationSelected -> selection.selectStation(event.station)
-        is AnalysisEvent.ViewModeSelected -> data.setViewMode(event.mode)
         AnalysisEvent.ShowSymptomsToggled -> data.toggleShowSymptoms()
         is AnalysisEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
         AnalysisEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
@@ -164,10 +163,10 @@ fun AnalysisScreen(
             when (state.selectedTab) {
                 0 -> CorrelationContent(correlation = state.correlation, timeline = state.timeline, onEvent = onEvent)
                 1 -> {
-                    AnalysisDataContent(state = state, forcedViewMode = AnalysisViewMode.TABLE, onEvent = onEvent)
+                    AnalysisDataContent(state = state, viewMode = AnalysisViewMode.TABLE, onEvent = onEvent)
                 }
                 2 -> {
-                    AnalysisDataContent(state = state, forcedViewMode = AnalysisViewMode.GRAPH, onEvent = onEvent)
+                    AnalysisDataContent(state = state, viewMode = AnalysisViewMode.GRAPH, onEvent = onEvent)
                 }
             }
         }

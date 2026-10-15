@@ -3,7 +3,6 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
@@ -23,7 +22,6 @@ internal class CalendarMonthGrid(
     private val dayMarks: IDayMarkRepository,
     private val medications: IMedicationRepository,
     private val oieRepo: IOieRepository,
-    private val monitoredSymptomIds: () -> Set<Long>,
     private val externalMedicationEntries: () -> List<MedicationEntry>,
     private val externalMedicationRecords: () -> List<MedicationRecord>
 ) {
@@ -32,8 +30,7 @@ internal class CalendarMonthGrid(
 
     data class SymptomMarksResult(
         val dates: Set<String>,
-        val marks: List<SymptomMark>,
-        val entryDates: Set<String> = emptySet()
+        val marks: List<SymptomMark>
     )
 
     data class MedicationDataResult(val entries: List<MedicationEntry>, val records: Map<Long, MedicationRecord>)
@@ -51,33 +48,8 @@ internal class CalendarMonthGrid(
     }
 
     suspend fun loadSymptomMarksForMonth(shown: ShownMonth): SymptomMarksResult {
-        val monthStart = shown.start
-        val monthEnd   = shown.end
-        val targetUid  = shown.targetUid
-        val symptomIds = monitoredSymptomIds()
-        return if (symptomIds.isNotEmpty()) {
-            val specificIds = symptomIds.filter { it > 0 }
-            val plainMarks = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
-                fallbackOnError(emptyList(), "Month day marks") { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, targetUid) }
-            } else emptyList()
-
-            val deEntries = if (specificIds.isNotEmpty()) {
-                fallbackOnError(emptyList(), "Month diary entries with the monitored symptoms") { diaryEntries.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, targetUid) }
-            } else emptyList()
-
-            val entryMarks = deEntries.map { entry ->
-                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
-            }
-            val entryDates = entryMarks.map { it.date }.toSet()
-            SymptomMarksResult(
-                dates = plainMarks.map { it.date }.toSet() + entryDates,
-                marks = entryMarks + plainMarks.filter { it.date !in entryDates },
-                entryDates = entryDates
-            )
-        } else {
-            val rawSymptomMarks = fallbackOnError(emptyList(), "Month day marks") { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, targetUid) }
-            SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
-        }
+        val rawSymptomMarks = fallbackOnError(emptyList(), "Month day marks") { dayMarks.getSymptomMarksInRange(shown.start, shown.end, shown.targetUid) }
+        return SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
     }
 
     suspend fun loadSymptomIconsByDate(shown: ShownMonth): Map<String, List<String>> =

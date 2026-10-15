@@ -82,15 +82,11 @@ class A11yDescriptionsTest {
     }
 
     @Test
-    fun `marked day in english uses the monitored symptom label when the legend does`() {
+    fun `marked day in english reads the legend's marked-day label`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.MODERATE, isToday = true)
         assertEquals(
             "28 May 2026, Today, Marked day, Moderate pollen",
             calendarDayDescription(day, AppLanguage.EN, isMarked = true)
-        )
-        assertEquals(
-            "28 May 2026, Today, 🤧 Sneezing, Moderate pollen",
-            calendarDayDescription(day, AppLanguage.EN, isMarked = true, markedLabel = "🤧 Sneezing")
         )
     }
 

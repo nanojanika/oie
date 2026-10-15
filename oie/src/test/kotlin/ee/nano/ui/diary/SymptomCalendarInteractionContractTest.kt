@@ -307,24 +307,20 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
-    fun `a local mark standing for a diary entry opens as LOCAL_ENTRY, a plain one as LOCAL`() {
-        val entryMark = SymptomMark(id = 9, date = date, notes = "entry")
+    fun `a local mark opens as LOCAL with its own id and station`() {
         val plain = SymptomMark(id = 3, date = "2026-09-04", notes = "plain", stationId = OieStation.PARNU.id)
-        fun draftFor(d: String) = createSymptomNoteDraft(
+        val draft = createSymptomNoteDraft(
             isReadOnly = false,
             activeTargetUid = null,
-            date = d,
-            localMarks = listOf(entryMark, plain),
+            date = "2026-09-04",
+            localMarks = listOf(plain),
             remoteOwnMarks = emptyList(),
-            childMarks = emptyList(),
-            localEntryMarkDates = setOf(date)
+            childMarks = emptyList()
         )
 
-        assertEquals(SymptomNoteOrigin.LOCAL_ENTRY, draftFor(date)?.origin)
-        assertEquals(9L, draftFor(date)?.markId)
-        val plainDraft = draftFor("2026-09-04")
-        assertEquals(SymptomNoteOrigin.LOCAL, plainDraft?.origin)
-        assertEquals(OieStation.PARNU.id, plainDraft?.markStationId)
+        assertEquals(SymptomNoteOrigin.LOCAL, draft?.origin)
+        assertEquals(3L, draft?.markId)
+        assertEquals(OieStation.PARNU.id, draft?.markStationId)
     }
 
     @Test

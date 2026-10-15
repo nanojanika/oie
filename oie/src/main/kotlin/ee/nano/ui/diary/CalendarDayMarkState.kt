@@ -23,7 +23,6 @@ internal class CalendarDayMarkState(
     private val editDayMark: EditDayMarkUseCase,
     private val changeQuickMark: ChangeQuickMarkUseCase,
     private val selectedDay: MutableStateFlow<DiaryInitialData?>,
-    private val monitoredSymptomIds: () -> Set<Long>,
     private val currentStationId: () -> Int
 ) {
 
@@ -35,9 +34,6 @@ internal class CalendarDayMarkState(
 
     private val _localSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks.asStateFlow()
-
-    private val _localEntryMarkDates = MutableStateFlow<Set<String>>(emptySet())
-    val localEntryMarkDates: StateFlow<Set<String>> = _localEntryMarkDates.asStateFlow()
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) {
         val targetUid = session.activeTargetUid
@@ -69,10 +65,8 @@ internal class CalendarDayMarkState(
     }
 
     private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?) {
-        when (toggleDayMark(change, dateStr, note, targetUid, monitoredSymptomIds, currentStationId)) {
-            ToggleDayMarkUseCase.Stored.DIARY_ENTRY -> refreshAfterDiarySymptomToggle()
-            ToggleDayMarkUseCase.Stored.SYMPTOM_MARK -> refreshSymptomMarks()
-        }
+        toggleDayMark(change, dateStr, note, targetUid, currentStationId)
+        refreshSymptomMarks()
     }
 
     fun toggleSymptomMark(dateStr: String, note: String) {
@@ -97,18 +91,6 @@ internal class CalendarDayMarkState(
         }
     }
 
-    fun removeEntryDayMark(dateStr: String, entryId: Long) {
-        scope.launch {
-            val targetUid = session.activeTargetUid
-            changeDayMark(ToggleDayMarkUseCase.Change.RemoveFromEntry(entryId), dateStr, "", targetUid)
-        }
-    }
-
-    private suspend fun refreshAfterDiarySymptomToggle() {
-        refreshSymptomMarks()
-        session.reload()
-    }
-
     fun updateSymptomMarkNote(
         dateStr: String,
         note: String,
@@ -118,7 +100,7 @@ internal class CalendarDayMarkState(
     ) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            val applied = editDayMark.updateNote(dateStr, note, stationId, ref?.id, ref?.fromDiaryEntry, targetUid, monitoredSymptomIds)
+            val applied = editDayMark.updateNote(dateStr, note, stationId, ref?.id, targetUid)
             if (applied) refreshSymptomMarks()
             onApplied(applied)
         }
@@ -141,8 +123,7 @@ internal class CalendarDayMarkState(
     }
 
     fun publishSymptomMarks(result: CalendarMonthGrid.SymptomMarksResult) {
-        _symptomMarkedDates.value  = result.dates
-        _localSymptomMarks.value   = result.marks
-        _localEntryMarkDates.value = result.entryDates
+        _symptomMarkedDates.value = result.dates
+        _localSymptomMarks.value  = result.marks
     }
 }

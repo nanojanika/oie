@@ -262,8 +262,7 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
             onSelectedStationChanged = { onEvent(ForecastEvent.StationSelected(it)) },
             showPlace = true,
             showPerson = true,
-            showDateRange = false,
-            showPresets = false
+            showDateRange = false
         )
 
         Row(

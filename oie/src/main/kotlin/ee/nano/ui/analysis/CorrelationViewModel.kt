@@ -84,9 +84,6 @@ class CorrelationViewModel(
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
     val uiState: StateFlow<CorrelationUiState> = _uiState.asStateFlow()
 
-    private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
-    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
-
     private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
     private var extraChildDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap()
 
@@ -251,7 +248,6 @@ class CorrelationViewModel(
                 } else emptyList()
                 val allSymptomMarks = ownSymptomMarks + childSymptomMarks + ownRemoteMarks
                 ensureActive()
-                _symptomMarkedDates.value = allSymptomMarks.map { it.date }.toSet()
 
                 if (entries.isEmpty() && allSymptomMarks.isEmpty()) {
                     val hasAny = diaryEntries.hasAnyDiaryData(targetUid)
