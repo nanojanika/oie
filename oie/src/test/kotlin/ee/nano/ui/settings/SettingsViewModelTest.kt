@@ -1,6 +1,5 @@
 package ee.nano.ui.settings
 
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
@@ -13,6 +12,7 @@ import ee.nano.sync.PairingStatus
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.settingsViewModel
+import ee.nano.testsupport.selectedContextRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,7 +33,7 @@ class SettingsViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
     private val sync = FakeSyncRoles().apply {
         isAvailable.value = true
         currentUid.value = "parent"

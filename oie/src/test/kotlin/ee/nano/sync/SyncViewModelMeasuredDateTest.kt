@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DateRange
@@ -12,6 +11,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.syncViewModel
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,7 +29,7 @@ class SyncViewModelMeasuredDateTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
 
     init {
         Dispatchers.setMain(dispatcher)
@@ -86,7 +86,7 @@ class SyncViewModelMeasuredDateTest {
 
         context.transformContext { it.copy(dateRange = DateRange.of("2026-04-01", "2026-04-20")) }
         dispatcher.scheduler.advanceUntilIdle()
-        assertEquals(listOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)), repository.ranges)
+        assertEquals(listOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today())), repository.ranges)
         assertEquals(DateUtils.daysAgo(1), context.selectedContext.value.lastMeasuredDate)
     }
 

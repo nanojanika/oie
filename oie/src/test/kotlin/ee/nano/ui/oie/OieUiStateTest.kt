@@ -1,7 +1,6 @@
 package ee.nano.ui.oie
 
 import androidx.lifecycle.SavedStateHandle
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.LinkedChild
@@ -16,6 +15,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.oieViewModel
 import ee.nano.testsupport.repoFile
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +37,7 @@ class OieUiStateTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
     private val sync = FakeSyncRoles()
     private val yesterday = DateUtils.daysAgo(1)
     private val repository = FakeOieRepository(
@@ -151,7 +151,7 @@ class OieUiStateTest {
             }
         }
         val shared = LoadMeasuredOieUseCase(counting)
-        shared(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null), OieStation.TALLINN)
+        shared(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null, DateUtils.today()), OieStation.TALLINN)
 
         val viewModel = oieViewModel(repository = counting, profileStore = profiles, contextRepo = context, sync = sync, loadMeasured = shared)
         settle()

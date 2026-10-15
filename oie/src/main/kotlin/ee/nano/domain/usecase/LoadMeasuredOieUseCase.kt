@@ -28,13 +28,25 @@ class LoadMeasuredOieUseCase(
     suspend operator fun invoke(range: String, station: OieStation, refresh: Boolean = false): List<OieMeasurement> =
         load(Key(range, station, today()), refresh)
 
+    suspend fun period(
+        preset: DateRangePreset,
+        custom: Pair<String, String>?,
+        station: OieStation,
+        refresh: Boolean = false
+    ): List<OieMeasurement> = load(keyOf(preset, custom, station), refresh)
+
+    private fun keyOf(preset: DateRangePreset, custom: Pair<String, String>?, station: OieStation): Key {
+        val day = today()
+        return Key(rangeOf(preset, custom, day), station, day)
+    }
+
     suspend fun latestMeasuredDay(preset: DateRangePreset, station: OieStation, refresh: Boolean = false): String? {
-        val key = Key(rangeOf(preset, null), station, today())
+        val key = keyOf(preset, null, station)
         return load(key, refresh).lastMeasuredDay(key.day)
     }
 
     fun keptLatestMeasuredDay(preset: DateRangePreset, station: OieStation): String? {
-        val key = Key(rangeOf(preset, null), station, today())
+        val key = keyOf(preset, null, station)
         return synchronized(guard) { kept.firstOrNull { it.key == key } }?.rows?.lastMeasuredDay(key.day)
     }
 
@@ -72,8 +84,8 @@ class LoadMeasuredOieUseCase(
 
         const val LAGGING_STATION_BUFFER_DAYS = 14
 
-        fun rangeOf(preset: DateRangePreset, custom: Pair<String, String>?): String =
+        fun rangeOf(preset: DateRangePreset, custom: Pair<String, String>?, today: String): String =
             if (custom != null) "${DateUtils.isoToApiFormat(custom.first)},${DateUtils.isoToApiFormat(custom.second)}"
-            else preset.toRange(extraDays = LAGGING_STATION_BUFFER_DAYS)
+            else preset.toRange(today, extraDays = LAGGING_STATION_BUFFER_DAYS)
     }
 }

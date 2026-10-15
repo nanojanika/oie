@@ -57,7 +57,6 @@ import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
@@ -89,7 +88,7 @@ internal fun correlationViewModel(
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     medications: IMedicationRepository = FakeMedicationRepository(),
     getMergedOieData: GetMergedOieDataUseCase,
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(FakeUserProfileRepository()),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(FakeUserProfileRepository()),
     sync: FakeSyncRoles = FakeSyncRoles(),
     analysisRunner: IAnalysisRunner = InPlaceAnalysisRunner,
 ) = CorrelationViewModel(
@@ -109,7 +108,7 @@ internal fun correlationViewModel(
 internal fun oieForecastViewModel(
     repository: IOieForecastRepository,
     profileRepository: IUserProfileRepository,
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileRepository),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profileRepository),
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
@@ -174,7 +173,7 @@ internal fun appViewModel(
 
 internal fun profileEditorViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profiles),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profiles),
     sync: FakeSyncRoles = FakeSyncRoles(),
 ) = ProfileEditorViewModel(
     profiles = profiles,
@@ -190,7 +189,7 @@ internal fun profileEditorViewModel(
 
 internal fun <R> settingsViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profiles),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profiles),
     sync: R,
 ) where R : SyncAuthState, R : LinkedChildrenData, R : LinkedParentsData, R : DependentsData, R : RelationsState,
         R : RelationCommands, R : AccountCommands = SettingsViewModel(
@@ -231,7 +230,7 @@ internal fun calendarViewModel(
     sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
     remoteWrites: RemoteWriteRouter = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = symptomCatalog),
     cleanupFlush: RemoteCleanupFlush = RemoteCleanupFlush { Job().apply { complete() } },
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore),
     savedState: SavedStateHandle = SavedStateHandle(),
     dayLocks: DayWriteLocks = DayWriteLocks(),
     writeClock: IClock = DefaultClock(),
@@ -277,7 +276,7 @@ internal fun oieViewModel(
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     medications: IMedicationRepository = FakeMedicationRepository(),
     profileStore: IUserProfileRepository,
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore),
     sync: FakeSyncRoles = FakeSyncRoles(),
     loadMeasured: LoadMeasuredOieUseCase = LoadMeasuredOieUseCase(repository),
     savedState: SavedStateHandle = SavedStateHandle(),
@@ -309,7 +308,7 @@ internal fun analysisDataViewModel(
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
     exportCsvUseCase: ExportCsvUseCase = ExportCsvUseCase(),
-    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore),
     pendingExports: IPendingExportFileStore = FakePendingExportFileStore(),
     csvFiles: ICsvFileWriter = FakeCsvFileWriter(),
     savedState: SavedStateHandle = SavedStateHandle(),

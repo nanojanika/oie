@@ -2,7 +2,6 @@ package ee.nano.ui.forecast
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
@@ -40,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import ee.nano.testsupport.AppLogRule
+import ee.nano.testsupport.selectedContextRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForecastUiStateTest {
@@ -59,7 +59,7 @@ class ForecastUiStateTest {
     private val today = DateUtils.today()
     private val tomorrow = DateUtils.addDays(today, 1)
     private val profile = FakeUserProfileRepository(OieStation.TALLINN)
-    private val context = SelectedContextRepositoryImpl(profile)
+    private val context = selectedContextRepository(profile)
     private val sync = FakeSyncRoles()
 
     private fun viewModel(

@@ -269,7 +269,7 @@ class OieViewModel(
                 } else null
                 val station = _selectedStation.value
                 val cityLatest = if (custom != null) async { cityLatestMeasuredDay(station, refresh) } else null
-                val rawData = loadMeasured(LoadMeasuredOieUseCase.rangeOf(_selectedPreset.value, custom), station, refresh)
+                val rawData = loadMeasured.period(_selectedPreset.value, custom, station, refresh)
 
                 val today = DateUtils.today()
 

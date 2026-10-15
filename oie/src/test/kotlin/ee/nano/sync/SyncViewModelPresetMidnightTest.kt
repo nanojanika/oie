@@ -1,7 +1,6 @@
 package ee.nano.sync
 
 import androidx.lifecycle.SavedStateHandle
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.SelectedAppContext
@@ -11,6 +10,7 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.syncViewModel
+import ee.nano.testsupport.selectedContextRepository
 import java.time.Instant
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +35,7 @@ class SyncViewModelPresetMidnightTest {
     private val dispatcher = StandardTestDispatcher()
     private val profileStore = FakeUserProfileRepository()
     private val sync = FakeSyncRoles().apply { currentUid.value = "parent" }
-    private val contextRepo = SelectedContextRepositoryImpl(profileStore)
+    private val contextRepo = selectedContextRepository(profileStore)
 
     private val clock = TestClock("2026-10-15T20:30:00Z")
     private val originalZone: TimeZone = TimeZone.getDefault()

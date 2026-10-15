@@ -2,7 +2,6 @@ package ee.nano.ui.analysis
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.AllergenEntry
@@ -33,6 +32,7 @@ import ee.nano.testsupport.analysisDataViewModel
 import ee.nano.testsupport.correlationViewModel
 import ee.nano.testsupport.effectivenessTimelineViewModel
 import ee.nano.testsupport.repoFile
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.util.DateUtils
 import io.mockk.clearMocks
 import io.mockk.coVerify
@@ -74,7 +74,7 @@ class AnalysisUiStateTest {
     private val today = DateUtils.today()
     private val yesterday = DateUtils.daysAgo(1)
     private val profile = FakeUserProfileRepository(OieStation.TALLINN)
-    private val context = SelectedContextRepositoryImpl(profile)
+    private val context = selectedContextRepository(profile)
     private val sync = FakeSyncRoles()
     private val clock = TestClock("2026-08-14T00:00:00Z")
     private val oie = GetMergedOieDataUseCase(FakeOieRepository(emptyList()), FakeForecastRepository(), clock)

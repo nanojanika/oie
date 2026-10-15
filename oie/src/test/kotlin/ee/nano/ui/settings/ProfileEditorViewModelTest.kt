@@ -2,7 +2,6 @@ package ee.nano.ui.settings
 
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.sync.RelationCommandErrors
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.QuickMark
@@ -15,6 +14,7 @@ import ee.nano.sync.OwnDataState
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.profileEditorViewModel
+import ee.nano.testsupport.selectedContextRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +37,7 @@ class ProfileEditorViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val profiles = FakeUserProfileRepository()
-    private val context = SelectedContextRepositoryImpl(profiles)
+    private val context = selectedContextRepository(profiles)
     private val sync = FakeSyncRoles()
 
     init {

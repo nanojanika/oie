@@ -1,7 +1,6 @@
 package ee.nano.ui.oie
 
 import ee.nano.ui.analysis.localeFor
-import java.text.ParseException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -52,8 +51,11 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.measurementValue
 import ee.nano.ui.theme.Spacing
@@ -79,15 +81,27 @@ internal fun StatLabel(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
-private val inputFmt    = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-private val outputFmtEt = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.forLanguageTag("et-EE"))
-private val outputFmtEn = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.ENGLISH)
+private val measuredTimestamp = Regex("""^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2}):(\d{1,2})""")
+private val measuredOutputFmt = DateTimeFormatter.ofPattern("dd.MM.uuuu, HH:mm")
+private const val END_OF_DAY_HOUR = 24
+private const val DATE_FIELDS = 3
 
-fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
-    val date = inputFmt.parse(measured)
-    val fmt  = if (lang == AppLanguage.EN) outputFmtEn else outputFmtEt
-    if (date != null) "${AppStrings.get("season.measured", lang)}${fmt.format(date)}" else measured
-} catch (_: ParseException) { measured }
+fun formatMeasuredTime(measured: String, lang: AppLanguage): String {
+    val time = parseMeasuredTime(measured) ?: return measured
+    return "${AppStrings.get("season.measured", lang)}${time.format(measuredOutputFmt)}"
+}
+
+private fun parseMeasuredTime(measured: String): LocalDateTime? {
+    val fields = measuredTimestamp.find(measured)?.groupValues?.drop(1)?.map(String::toInt) ?: return null
+    val (hour, minute, second) = fields.drop(DATE_FIELDS)
+    return try {
+        val date = LocalDate.of(fields[0], fields[1], fields[2])
+        if (hour == END_OF_DAY_HOUR && minute == 0 && second == 0) date.plusDays(1).atStartOfDay()
+        else date.atTime(LocalTime.of(hour, minute, second))
+    } catch (_: DateTimeException) {
+        null
+    }
+}
 
 @Composable
 fun OieCard(

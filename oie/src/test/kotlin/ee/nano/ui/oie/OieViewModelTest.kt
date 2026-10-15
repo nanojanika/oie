@@ -28,8 +28,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.oieViewModel
+import ee.nano.testsupport.selectedContextRepository
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
-import ee.nano.data.repository.SelectedContextRepositoryImpl
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OieViewModelTest {
@@ -240,7 +240,7 @@ class OieViewModelTest {
             listOf(OieMeasurement(measured = "$yesterday 01:00:00", value = "20", station = 23, indicator = 44, isForecast = false))
         )
         val profile = FakeUserProfileRepository()
-        val context = SelectedContextRepositoryImpl(profile)
+        val context = selectedContextRepository(profile)
         val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
         advanceUntilIdle()
         assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
@@ -269,7 +269,7 @@ class OieViewModelTest {
     }
 
     private fun customContext(profile: FakeUserProfileRepository, start: String, end: String) =
-        SelectedContextRepositoryImpl(profile).apply {
+        selectedContextRepository(profile).apply {
             updateContext(selectedContext.value.copy(dateRangePreset = DateRangePreset.DAYS_7, useCustomRange = true, dateRange = DateRange.of(start, end)))
         }
 
@@ -277,7 +277,7 @@ class OieViewModelTest {
     fun `the period follows the shared context`() = runTest {
         val repository = RangeRecordingRepository({ emptyList() })
         val profile = FakeUserProfileRepository()
-        val context = SelectedContextRepositoryImpl(profile)
+        val context = selectedContextRepository(profile)
         val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
         advanceUntilIdle()
         assertEquals(1, repository.ranges.size)
@@ -303,7 +303,7 @@ class OieViewModelTest {
         val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = customContext(profile, "2026-08-01", "2026-08-20"))
         advanceUntilIdle()
 
-        assertEquals(setOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null), "01.08.2026,20.08.2026"), repository.ranges.toSet())
+        assertEquals(setOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today()), "01.08.2026,20.08.2026"), repository.ranges.toSet())
         assertEquals(2, repository.ranges.size)
         assertEquals(true, viewModel.useCustomRange.value)
         assertEquals(DateRangePreset.DAYS_7, viewModel.selectedPreset.value)
@@ -320,7 +320,7 @@ class OieViewModelTest {
             gates = mapOf(0 to olderGate)
         )
         val profile = FakeUserProfileRepository()
-        val context = SelectedContextRepositoryImpl(profile)
+        val context = selectedContextRepository(profile)
         val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
         advanceUntilIdle()
 
@@ -353,14 +353,14 @@ class OieViewModelTest {
 
         context.updateContext(context.selectedContext.value.copy(dateRange = DateRange.of("2026-04-01", "2026-04-20")))
         advanceUntilIdle()
-        assertEquals(1, repository.ranges.count { it == LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null) })
+        assertEquals(1, repository.ranges.count { it == LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today()) })
         assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
     }
 
     @Test
     fun `a failed window load still shows the custom range and keeps the city's date`() = runTest {
         recordingAppLog { lines ->
-            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today())
             val repository = RangeRecordingRepository({ range ->
                 if (range == window) error("offline")
                 listOf(OieMeasurement(measured = "2026-05-10 01:00:00", value = "20", station = 23, indicator = 44))
@@ -385,7 +385,7 @@ class OieViewModelTest {
     fun `refresh with a custom range asks the window afresh and a failed refresh uses its kept day`() = runTest {
         recordingAppLog {
             val yesterday = DateUtils.daysAgo(1)
-            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today())
             var windowFails = false
             val repository = RangeRecordingRepository({ range ->
                 if (range == window && windowFails) error("offline")
@@ -414,7 +414,7 @@ class OieViewModelTest {
     @Test
     fun `a date published while the custom range loads is not overwritten after a failed window load`() = runTest {
         recordingAppLog {
-            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today())
             val customGate = CompletableDeferred<Unit>()
             val repository = object : IOieRepository by RangeRecordingRepository({ emptyList() }) {
                 override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
