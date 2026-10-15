@@ -54,6 +54,7 @@ import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
+import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationRecordUseCase
@@ -339,6 +340,7 @@ class KoinGraphTest {
             LoadForecastMarkOverlaysUseCase::class,
             LoadMeasuredOieUseCase::class,
             MarkMedicationTakenUseCase::class,
+            PersonRecordsReader::class,
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,
             SaveMedicationRecordUseCase::class,

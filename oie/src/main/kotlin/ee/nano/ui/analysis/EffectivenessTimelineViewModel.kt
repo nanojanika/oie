@@ -18,7 +18,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ee.nano.util.AppLog
+
+private const val TAG = "EffectivenessTimeline"
 
 data class TimelineScreenState(
     val timeline: EffectivenessTimelineUiState = EffectivenessTimelineUiState.Loading,
@@ -73,12 +77,17 @@ class EffectivenessTimelineViewModel(
                     _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
                     return@collectLatest
                 }
+                var initialLoad = true
                 getEffectivenessTimelineUseCase.observeEvidenceChanges(context.activePerson)
                     .onStart { emit(Unit) }
                     .collectLatest {
-                        _selectedDay.value = null
-                        _selectedEvidence.value = null
-                        _timelineState.value = EffectivenessTimelineUiState.Loading
+                        val keepShown = !initialLoad && _timelineState.value is EffectivenessTimelineUiState.Success
+                        initialLoad = false
+                        if (!keepShown) {
+                            _selectedDay.value = null
+                            _selectedEvidence.value = null
+                            _timelineState.value = EffectivenessTimelineUiState.Loading
+                        }
 
                         val result = analysisRunner.compute {
                             getEffectivenessTimelineUseCase(
@@ -89,16 +98,35 @@ class EffectivenessTimelineViewModel(
                             )
                         }
 
-                        _timelineState.value = when (result) {
-                            is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-                            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
-                            is Result.Loading -> EffectivenessTimelineUiState.Loading
-                        }
+                        show(result, keepShown)
                     }
                 }
         }
     }
     
+    private fun show(result: Result<EffectivenessAnalysis>, keptShown: Boolean) {
+        if (keptShown && result !is Result.Success) {
+            AppLog.w(TAG, "evidence reload kept the shown timeline") { if (result is Result.Error) result.message else "evidence incomplete" }
+            return
+        }
+        _timelineState.value = when (result) {
+            is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
+            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
+            is Result.Loading -> EffectivenessTimelineUiState.Loading
+        }
+        if (result is Result.Success) {
+            keepSelectionOn(result.data)
+        } else {
+            _selectedDay.value = null
+            _selectedEvidence.value = null
+        }
+    }
+
+    private fun keepSelectionOn(analysis: EffectivenessAnalysis) {
+        _selectedDay.update { day -> day?.let { analysis.timeline.firstOrNull { it.date == day.date } } }
+        _selectedEvidence.update { selected -> selected?.let { selectedEvidenceIn(analysis, it.indicator, it.cohort) } }
+    }
+
     fun retry() {
         observeDateRange()
     }
@@ -115,12 +143,16 @@ class EffectivenessTimelineViewModel(
         }
 
         val analysis = (_timelineState.value as? EffectivenessTimelineUiState.Success)?.analysis ?: return
-        val comparison = analysis.oieComparisons.firstOrNull { it.indicator == indicator } ?: return
+        _selectedEvidence.value = selectedEvidenceIn(analysis, indicator, cohort) ?: return
+    }
+
+    private fun selectedEvidenceIn(analysis: EffectivenessAnalysis, indicator: OieIndicator, cohort: MedicationCohort): SelectedComparisonEvidence? {
+        val comparison = analysis.oieComparisons.firstOrNull { it.indicator == indicator } ?: return null
         val stats = when (cohort) {
             MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
             MedicationCohort.NON_MEDICATION -> comparison.evidence.nonMedicationStats
         }
-        _selectedEvidence.value = SelectedComparisonEvidence(
+        return SelectedComparisonEvidence(
             indicator = indicator,
             cohort = cohort,
             exposedDates = stats.exposedDates.toSet(),

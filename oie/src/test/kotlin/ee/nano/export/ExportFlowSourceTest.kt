@@ -47,6 +47,7 @@ class ExportFlowSourceTest {
         val viewModel = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
         val personBlocks = sourceFile("src/main/kotlin/ee/nano/domain/usecase/BuildPersonExportBlockUseCase.kt").readText()
         val personRecords = sourceFile("src/main/kotlin/ee/nano/domain/usecase/PersonRecords.kt").readText()
+        val recordsReader = sourceFile("src/main/kotlin/ee/nano/domain/usecase/PersonRecordsReader.kt").readText()
 
         assertTrue(viewModel.contains("private val exportCsvUseCase: ExportCsvUseCase"))
         assertFalse(viewModel.contains("ExportCsvUseCase()"))
@@ -56,7 +57,7 @@ class ExportFlowSourceTest {
         assertTrue(personRecords.contains("MedicationTakenFact"))
         assertTrue(viewModel.contains("CsvExportAction.SAVE"))
         assertTrue(viewModel.contains("CsvExportAction.SHARE"))
-        assertTrue(personBlocks.contains("getMedicationTakenLogsInRange"))
+        assertTrue(recordsReader.contains("getMedicationTakenLogsInRange"))
     }
 
     private fun sourceFile(relative: String): File = repoFile("oie/$relative")

@@ -45,6 +45,7 @@ import ee.nano.domain.usecase.EditDayMarkUseCase
 import ee.nano.domain.usecase.EditSymptomCatalogUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
@@ -316,7 +317,8 @@ internal fun analysisDataViewModel(
     getMergedOieData = getMergedOieData,
     exportCsvUseCase = exportCsvUseCase,
     buildPersonExportBlock = BuildPersonExportBlockUseCase(
-        diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync, exportDayClock,
+        PersonRecordsReader(diaryEntries, dayMarks, medications, pendingCleanups, sync, sync),
+        symptomCatalog, profileStore, personCache, sync, sync, exportDayClock,
     ),
     contextRepo = contextRepo,
     pendingExports = pendingExports,

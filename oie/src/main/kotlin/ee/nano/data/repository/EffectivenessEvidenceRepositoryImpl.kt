@@ -1,44 +1,44 @@
 package ee.nano.data.repository
 
 import ee.nano.domain.model.*
-import ee.nano.domain.repository.IDayMarkRepository
-import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.model.Result
+import ee.nano.domain.usecase.PersonRecords
+import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.sync.SyncReadinessSource
+import ee.nano.sync.SyncTarget
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import ee.nano.util.AppLog
 
 class EffectivenessEvidenceRepositoryImpl(
-    private val diaryEntries:         IDiaryEntryRepository,
-    private val dayMarks:             IDayMarkRepository,
+    private val records:              PersonRecordsReader,
     private val symptomCatalog:       ISymptomCatalogRepository,
     private val medicationRepository: IMedicationRepository,
     private val syncAuth:             SyncAuthState,
-    private val linkedChildrenData:   LinkedChildrenData
+    private val linkedChildrenData:   LinkedChildrenData,
+    private val readiness:            SyncReadinessSource
 ) : IEffectivenessEvidenceRepository {
 
-    override fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> = when (target) {
-        is PersonTarget.LinkedChild -> merge(
-            syncAuth.isAvailable.drop(1).map { Unit },
-            syncAuth.currentUid.drop(1).map { Unit },
-            linkedChildrenData.childrenDiaryDetails.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            linkedChildrenData.childrenSymptomMarks.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            linkedChildrenData.childrenMedicationTakenLogs.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            linkedChildrenData.childrenMedicationEntries.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            linkedChildrenData.childrenMedicationRecords.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            linkedChildrenData.childrenEvidenceErrors.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit }
-        )
-        else -> emptyFlow()
+    private val loadedContent = ConcurrentHashMap<String, List<Any?>>()
+
+    override fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> {
+        val label = labelOf(target)
+        return contentOf(target)
+            .filter { now -> loadedContent[label].let { it != null && it != now } }
+            .map { }
+            .conflate()
     }
 
     override suspend fun getEvidenceInRange(
@@ -47,13 +47,11 @@ class EffectivenessEvidenceRepositoryImpl(
         target:    PersonTarget
     ): Result<EffectivenessEvidence> {
         return try {
+            loadedContent[labelOf(target)] = contentNow(target)
             when (target) {
-                is PersonTarget.Self -> {
-                    fetchLocalEvidence(startDate, endDate, null)
-                }
-                is PersonTarget.ManagedDependent -> {
-                    fetchLocalEvidence(startDate, endDate, target.id)
-                }
+                is PersonTarget.Self -> localEvidence(target, startDate, endDate) { catalog -> records.self(startDate, endDate, catalog) }
+                is PersonTarget.ManagedDependent ->
+                    localEvidence(target, startDate, endDate) { catalog -> records.dependent(target.id, startDate, endDate, catalog) }
                 is PersonTarget.LinkedChild -> {
                     fetchRemoteEvidence(startDate, endDate, target.uid)
                 }
@@ -65,33 +63,60 @@ class EffectivenessEvidenceRepositoryImpl(
         }
     }
 
-    private suspend fun fetchLocalEvidence(
+    private suspend fun localEvidence(
+        target: PersonTarget,
         start: String,
-        end:   String,
-        uid:   String?
+        end: String,
+        read: suspend (catalog: List<SymptomRecord>) -> PersonRecords
     ): Result<EffectivenessEvidence> {
-        val entries = diaryEntries.getEntriesInRange(start, end, uid)
-        val marks = dayMarks.getSymptomMarksInRange(start, end, uid)
-        val logs = medicationRepository.getMedicationTakenLogsInRange(start, end, uid)
-        
-        val diarySymptoms = diaryEntries.getDiarySymptomsInRange(start, end, uid)
-        val medicationEntries = medicationRepository.getMedicationEntriesInRange(start, end, uid)
-        
-        val allSymptoms = symptomCatalog.getAllSymptomsOnce()
-        val allMedications = medicationRepository.getAllMedicationsUnfilteredOnce()
-        
-        return Result.Success(
-            EffectivenessEvidence(
-                diaryEntries = entries,
-                symptomMarks = marks,
-                medicationLogs = logs,
-                diarySymptoms = diarySymptoms,
-                medicationEntries = medicationEntries,
-                symptomRecords = allSymptoms,
-                medicationRecords = allMedications,
-                isComplete = true
-            )
+        if (!isSynced(target)) return Result.Success(incompleteEvidence())
+        val catalog = symptomCatalog.getAllSymptomsOnce()
+        val catalogue = SyncedSymptomCatalogue(catalog, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        return Result.Success(read(catalog).toEffectivenessEvidence(start..end, catalogue))
+    }
+
+    private fun labelOf(target: PersonTarget): String = when (target) {
+        is PersonTarget.Self -> SyncTarget.Self.logLabel()
+        is PersonTarget.ManagedDependent -> SyncTarget.Dependent(target.id).logLabel()
+        is PersonTarget.LinkedChild -> SyncTarget.Child(target.uid).logLabel()
+    }
+
+    private suspend fun contentNow(target: PersonTarget): List<Any?> = when (target) {
+        is PersonTarget.Self -> listOf(isSynced(target), records.mirrorContentNow(null))
+        is PersonTarget.ManagedDependent -> listOf(isSynced(target), records.mirrorContentNow(target.id))
+        is PersonTarget.LinkedChild -> listOf(
+            syncAuth.isAvailable.value,
+            syncAuth.currentUid.value,
+            linkedChildrenData.childrenDiaryDetails.value[target.uid],
+            linkedChildrenData.childrenSymptomMarks.value[target.uid],
+            linkedChildrenData.childrenMedicationTakenLogs.value[target.uid],
+            linkedChildrenData.childrenMedicationEntries.value[target.uid],
+            linkedChildrenData.childrenMedicationRecords.value[target.uid],
+            linkedChildrenData.childrenEvidenceErrors.value[target.uid]
         )
+    }
+
+    private fun contentOf(target: PersonTarget): Flow<List<Any?>> = when (target) {
+        is PersonTarget.Self -> combine(readinessOf(target), records.mirrorContentChanges(null)) { ready, mirror -> listOf(ready, mirror) }
+        is PersonTarget.ManagedDependent ->
+            combine(readinessOf(target), records.mirrorContentChanges(target.id)) { ready, mirror -> listOf(ready, mirror) }
+        is PersonTarget.LinkedChild -> combine(
+            listOf(
+                syncAuth.isAvailable, syncAuth.currentUid, linkedChildrenData.childrenDiaryDetails, linkedChildrenData.childrenSymptomMarks,
+                linkedChildrenData.childrenMedicationTakenLogs, linkedChildrenData.childrenMedicationEntries,
+                linkedChildrenData.childrenMedicationRecords, linkedChildrenData.childrenEvidenceErrors
+            )
+        ) { contentNow(target) }
+    }.distinctUntilChanged()
+
+    private suspend fun isSynced(target: PersonTarget): Boolean = readinessOf(target).first()
+
+    private fun readinessOf(target: PersonTarget): Flow<Boolean> {
+        val synced = combine(readiness.sources) { readiness.now().isSynced(labelOf(target)) }
+        return when (target) {
+            is PersonTarget.ManagedDependent -> combine(synced, records.dependentGone(target.id)) { ready, gone -> ready || gone }
+            else -> synced
+        }.distinctUntilChanged()
     }
 
     private suspend fun fetchRemoteEvidence(

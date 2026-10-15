@@ -51,8 +51,8 @@ class BuildPersonExportBlockUseCaseTest {
         pending: IPendingCleanupRepository = cleanups,
     ) = runBlocking {
         BuildPersonExportBlockUseCase(
-            diaryEntries, catalog, dayMarks, medications, pending,
-            profile, personCache, sync, sync, sync, TestClock("2026-05-15T09:00:00Z")
+            PersonRecordsReader(diaryEntries, dayMarks, medications, pending, sync, sync),
+            catalog, profile, personCache, sync, sync, TestClock("2026-05-15T09:00:00Z")
         )(key, START, END, emptySet(), AppLanguage.ET)
     }
 
@@ -220,6 +220,17 @@ class BuildPersonExportBlockUseCaseTest {
             listOf(MedicationTakenFact("2026-05-01", "Tilgad", null, false), MedicationTakenFact("2026-05-02", "Tilgad", "parent", false)),
             self.medicationTakenLogs.sortedBy { it.date }
         )
+    }
+
+    @Test
+    fun `a room entry's custom symptom keeps its own name, not the unknown-symptom label`() {
+        runBlocking {
+            catalog.insertSymptom(SymptomRecord(id = 42L, nameEt = "Silmade sügelus", icon = "👁", isCustom = true))
+            diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-03"))
+            diaryEntries.insertDiarySymptom(DiarySymptom(5L, 42L, 2))
+        }
+
+        assertEquals(mapOf("2026-05-03" to listOf("👁 Silmade sügelus")), block("self").symptomsByDate)
     }
 
     private companion object {

@@ -11,6 +11,21 @@ class SyncedSymptomCatalogueTest {
     )
 
     @Test
+    fun `a symptom whose record is this phone's own row keeps its id, even when another local symptom shares its trimmed name`() {
+        val twins = local + listOf(
+            SymptomRecord(id = 42, nameEt = "Köha", icon = "😮‍💨", isCustom = true),
+            SymptomRecord(id = 43, nameEt = "Köha ", icon = "🫁", isCustom = true)
+        )
+        val catalogue = SyncedSymptomCatalogue(twins, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val detail = detail("2026-06-01", symptoms = listOf(DiarySymptom(1, 43, 2)), records = listOf(twins.last()))
+
+        val placed = catalogue.place(listOf(detail))
+
+        assertEquals("43 is not merged into 42 by its trimmed name", listOf(43L), placed.symptoms.map { it.symptomId })
+        assertEquals(twins, placed.records)
+    }
+
+    @Test
     fun `a synced symptom is matched by its record, not by its id`() {
         val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
         val detail = detail(
