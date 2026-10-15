@@ -69,11 +69,7 @@ fun SharedContextExpandedControls(
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val effectiveDateRange = if (useCustomRange) {
-        selectedContext.dateRange
-    } else {
-        DateRange.of(DateUtils.daysAgo(selectedPreset.days), DateUtils.today())
-    }
+    val effectiveDateRange = pickerSeedRange(selectedContext)
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
@@ -211,3 +207,7 @@ fun SharedContextExpandedControls(
 
 internal fun shouldShowOwnPersonChip(profile: UserProfile): Boolean =
     profile.nickname.isNotBlank()
+
+internal fun pickerSeedRange(context: SelectedAppContext, today: String = DateUtils.today()): DateRange =
+    context.dateRange.takeIf { it.isComplete }
+        ?: DateRange.of(DateUtils.addDays(today, -(context.dateRangePreset.days - 1)), today)
