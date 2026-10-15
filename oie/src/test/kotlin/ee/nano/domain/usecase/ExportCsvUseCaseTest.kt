@@ -70,10 +70,10 @@ class ExportCsvUseCaseTest {
     }
 
     @Test
-    fun `the symptom cell prints the 1-5 feeling, and Yes alone for a marked day with no rated feeling`() {
+    fun `the symptom cell prints the 1-5 feeling, and Yes alone for a symptom day with no rated feeling`() {
         val person = PersonExportBlock(
             displayName = "Mari",
-            symptomMarkedDates = setOf("2026-07-20", "2026-07-21"),
+            symptomDates = setOf("2026-07-20", "2026-07-21"),
             symptomSeverityByDate = mapOf("2026-07-20" to 4)
         )
         val csv = useCase(
@@ -89,6 +89,24 @@ class ExportCsvUseCaseTest {
 
         val symptomCells = csv.lines().drop(1).filter { it.isNotBlank() }.map { it.split(",")[3] }
         assertEquals(listOf("Yes (4/5)", "Yes", "No"), symptomCells)
+    }
+
+    @Test
+    fun `a feeling without its symptom date still prints Yes with the feeling`() {
+        val person = PersonExportBlock(displayName = "Mari", symptomSeverityByDate = mapOf("2026-07-20" to 2))
+        val csv = useCase(
+            ExportInput(
+                measurements = emptyList(),
+                selectedIndicatorIds = emptySet(),
+                people = listOf(person),
+                dateRange = DateRange(startIso = "2026-07-20", endIso = "2026-07-21"),
+                stationName = "Tallinn"
+            ),
+            AppLanguage.EN
+        )
+
+        val symptomCells = csv.lines().drop(1).filter { it.isNotBlank() }.map { it.split(",")[3] }
+        assertEquals(listOf("Yes (2/5)", "No"), symptomCells)
     }
 
     @Test

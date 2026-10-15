@@ -49,15 +49,14 @@ internal data class PersonRecords(
         lang: AppLanguage
     ): PersonExportBlock {
         val shown = inPeriod(period)
-        val markedDates = shown.symptomMarks.map { it.date }.toSet()
-        val diarySymptomSources = listOf(catalogue.symptomsByDate(shown.diaryDetails))
+        val counted = countedSymptomsByDate(shown.diaryDetails, catalogue, monitoredSymptomIds)
         val (medicationPeriods, medicationTaken) = medicationExport(shown.medication, shown.takenLogs, period, today)
         return PersonExportBlock(
             displayName = displayName,
-            symptomMarkedDates = markedDates,
-            symptomSeverityByDate = symptomFeelingByDate(diarySymptomSources, monitoredSymptomIds),
-            markedDayDates = markedDates,
-            symptomsByDate = symptomLabelsByDate(diarySymptomSources, monitoredSymptomIds, catalogue, lang),
+            symptomDates = counted.keys.toSet(),
+            symptomSeverityByDate = symptomFeelingByDate(listOf(counted), monitoredIds = emptySet()),
+            markedDayDates = shown.symptomMarks.map { it.date }.toSet(),
+            symptomsByDate = symptomLabelsByDate(counted, catalogue, lang),
             allergensByDate = allergensByDate(shown.diaryDetails),
             quickMarksByDate = quickMarkLabelsByDate(shown.quickMarks, lang),
             medicationPeriods = medicationPeriods,
@@ -147,21 +146,27 @@ private fun medicationExport(
     return periods to taken
 }
 
+private fun countedSymptomsByDate(
+    details: List<DiaryEntryWithDetails>,
+    catalogue: SyncedSymptomCatalogue,
+    monitoredIds: Set<Long>
+): Map<String, List<DiarySymptom>> {
+    val placed = catalogue.symptomsByDate(details)
+    val namedIds = catalogue.all.mapTo(HashSet()) { it.id }
+    return placed
+        .mapValues { (_, symptoms) -> symptoms.filter { it.symptomId in namedIds && (monitoredIds.isEmpty() || it.symptomId in monitoredIds) } }
+        .filterValues { it.isNotEmpty() }
+}
+
 private fun symptomLabelsByDate(
-    sources: List<Map<String, List<DiarySymptom>>>,
-    monitoredIds: Set<Long>,
+    counted: Map<String, List<DiarySymptom>>,
     catalogue: SyncedSymptomCatalogue,
     lang: AppLanguage
 ): Map<String, List<String>> {
     val recordsById = catalogue.all.associateBy { it.id }
-    return sources
-        .flatMap { it.entries }
-        .groupBy({ it.key }, { it.value })
-        .mapValues { (_, lists) ->
-            lists.flatten()
-                .filter { monitoredIds.isEmpty() || it.symptomId in monitoredIds }
-                .mapNotNull { s -> recordsById[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" } }
-                .distinct()
-        }
-        .filterValues { it.isNotEmpty() }
+    return counted.mapValues { (_, symptoms) ->
+        symptoms
+            .mapNotNull { s -> recordsById[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" } }
+            .distinct()
+    }
 }

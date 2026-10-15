@@ -50,12 +50,12 @@ class ExportCsvLocationTest {
         val date = "2026-07-20"
         val anna = PersonExportBlock(
             displayName = "Anna",
-            symptomMarkedDates = setOf(date),
+            symptomDates = setOf(date),
             stationIdsByDate = mapOf(date to setOf(OieStation.TALLINN.id))
         )
         val mari = PersonExportBlock(
             displayName = "Mari",
-            symptomMarkedDates = setOf(date),
+            symptomDates = setOf(date),
             stationIdsByDate = mapOf(date to setOf(OieStation.TARTU.id))
         )
 
@@ -75,7 +75,7 @@ class ExportCsvLocationTest {
         val date = "2026-07-20"
         val person = PersonExportBlock(
             displayName = "Anna",
-            symptomMarkedDates = setOf(date),
+            symptomDates = setOf(date),
             stationIdsByDate = mapOf(date to setOf(OieStation.TARTU.id, OieStation.TALLINN.id))
         )
 
@@ -96,7 +96,7 @@ class ExportCsvLocationTest {
         val second = "2026-07-21"
         val person = PersonExportBlock(
             displayName = "Anna",
-            symptomMarkedDates = setOf(first, second),
+            symptomDates = setOf(first, second),
             stationIdsByDate = mapOf(
                 first to setOf(OieStation.TALLINN.id),
                 second to setOf(OieStation.PARNU.id)
@@ -117,7 +117,7 @@ class ExportCsvLocationTest {
         val without = "2026-07-21"
         val person = PersonExportBlock(
             displayName = "Anna",
-            symptomMarkedDates = setOf(withRecord),
+            symptomDates = setOf(withRecord),
             stationIdsByDate = mapOf(withRecord to setOf(OieStation.TALLINN.id))
         )
 
@@ -139,7 +139,7 @@ class ExportCsvLocationTest {
             val people = (1..count).map { n ->
                 PersonExportBlock(
                     displayName = "Person$n",
-                    symptomMarkedDates = setOf(date),
+                    symptomDates = setOf(date),
                     stationIdsByDate = mapOf(date to setOf(OieStation.TALLINN.id))
                 )
             }

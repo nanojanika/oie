@@ -1231,7 +1231,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `the csv for self, a linked child and a dependent is unchanged byte for byte`() = runTest {
+    fun `the csv for self, a linked child and a dependent matches the golden file byte for byte`() = runTest {
         seedOwnRecords()
         val sync = syncState(
             names = mapOf("kid" to "Kid", DEP to "Dep"),
