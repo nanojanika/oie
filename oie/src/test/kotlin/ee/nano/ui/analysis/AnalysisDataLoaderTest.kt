@@ -2,6 +2,7 @@ package ee.nano.ui.analysis
 
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -179,6 +180,76 @@ class AnalysisDataLoaderTest {
             listOf("Aerius" to "2026-05-15", "Zyrtec" to "2026-05-02", "Allergodil" to "2026-04-25"),
             uiState.value.medicationPeriods.map { it.medicationName to it.startDate },
         )
+    }
+
+    private fun AnalysisDataLoader.seedParentWritten() = setOwnRemoteData(
+        marks = listOf(SymptomMark(date = "2026-05-10")),
+        medicationEntries = listOf(MedicationEntry(id = 50, medicationId = 50, startDate = "2026-05-15")),
+        medicationRecords = listOf(MedicationRecord(id = 50, name = "Aerius")),
+        allergensByDate = mapOf("2026-05-11" to listOf(AllergenEvent("Kask", 2))),
+        symptomIdsByDate = mapOf("2026-05-12" to listOf(7L)),
+        diarySymptomsByDate = mapOf("2026-05-12" to listOf(DiarySymptom(99, 7, 3))),
+    )
+
+    @Test
+    fun `a child account's parent-written data counts when Minu is on and no one else is the target`() = runTest {
+        val loader = loader()
+
+        loader.seedParentWritten()
+        advanceUntilIdle()
+
+        val state = uiState.value
+        assertEquals(setOf("2026-05-03", "2026-05-10"), state.symptomMarkedDates)
+        assertEquals(mapOf("2026-05-12" to listOf(7L)), state.symptomIdsByDate)
+        assertEquals(mapOf("2026-05-12" to 3), state.symptomSeverityByDate)
+        assertTrue("2026-05-11" in state.healthEventsByDate)
+        assertEquals(listOf("Aerius", "Zyrtec"), state.medicationPeriods.map { it.medicationName })
+    }
+
+    @Test
+    fun `a child account's parent-written data is hidden for another target and with Minu off`() = runTest {
+        seedDiaryRows()
+        targetUid = KID
+        val loader = loader()
+
+        loader.seedParentWritten()
+        loader.fetchData()
+        advanceUntilIdle()
+
+        val state = uiState.value
+        assertEquals(setOf("2026-05-04"), state.symptomMarkedDates)
+        assertEquals(mapOf("2026-05-06" to listOf(8L)), state.symptomIdsByDate)
+        assertEquals(mapOf("2026-05-06" to 2), state.symptomSeverityByDate)
+        assertEquals(setOf("2026-05-04", "2026-05-06"), state.healthEventsByDate.keys)
+        assertEquals(listOf("Nasonex"), state.medicationPeriods.map { it.medicationName })
+
+        showOwnData = false
+        targetUid = null
+        loader.fetchData()
+        advanceUntilIdle()
+
+        assertTrue(uiState.value.symptomMarkedDates.isEmpty())
+        assertTrue(uiState.value.symptomIdsByDate.isEmpty())
+        assertTrue(uiState.value.symptomSeverityByDate.isEmpty())
+        assertTrue(uiState.value.healthEventsByDate.isEmpty())
+        assertTrue(uiState.value.medicationPeriods.isEmpty())
+    }
+
+    @Test
+    fun `parent-written data that arrives while it is hidden is kept without a reload and shows once the gate opens`() = runTest {
+        uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
+        coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
+        showOwnData = false
+        val loader = loader()
+
+        loader.seedParentWritten()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { getMergedOieData(any(), any(), any(), any()) }
+
+        showOwnData = true
+        loader.fetchData()
+        advanceUntilIdle()
+        assertEquals(setOf("2026-05-03", "2026-05-10"), uiState.value.symptomMarkedDates)
     }
 
     @Test

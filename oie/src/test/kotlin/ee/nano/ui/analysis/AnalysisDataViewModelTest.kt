@@ -533,6 +533,33 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
+    fun `turning Minu off on a loaded view model hides the parent-written data`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(
+            marks = listOf(SymptomMark(id = 10, date = D5)),
+            medicationEntries = listOf(MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0)),
+            medicationRecords = listOf(MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)),
+            allergensByDate = mapOf(D4 to listOf(AllergenEvent("Lepp", 2))),
+            symptomIdsByDate = mapOf(D4 to listOf(3L)),
+            diarySymptomsByDate = mapOf(D4 to listOf(DiarySymptom(99, 3, 5)))
+        )
+        advanceUntilIdle()
+        assertTrue(D5 in vm.dataState.value.symptomMarkedDates)
+        assertTrue("Teineravim" in vm.dataState.value.medicationPeriods.map { it.medicationName })
+
+        vm.setShowOwnData(false)
+        advanceUntilIdle()
+
+        val state = vm.dataState.value
+        assertTrue(state.symptomMarkedDates.isEmpty())
+        assertTrue(state.symptomSeverityByDate.isEmpty())
+        assertTrue(state.symptomIdsByDate.isEmpty())
+        assertTrue(state.healthEventsByDate.isEmpty())
+        assertTrue(state.medicationPeriods.isEmpty())
+    }
+
+    @Test
     fun `clearing the own remote data drops it and leaves the local records`() = runTest {
         seedOwnRecords()
         val vm = loaded()

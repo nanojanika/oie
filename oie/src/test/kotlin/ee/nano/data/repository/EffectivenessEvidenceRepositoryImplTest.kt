@@ -402,7 +402,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         val oie = mockk<IOieRepository>()
         coEvery { oie.getOieData(any(), any()) } returns emptyList()
 
-        val result = GetEffectivenessTimelineUseCase(pollen, merging())("2026-06-01", "2026-06-10", PersonTarget.Self)
+        val result = GetEffectivenessTimelineUseCase(oie, merging())("2026-06-01", "2026-06-10", PersonTarget.Self)
 
         val day = (result as Result.Success).data.timeline.single { it.date == "2026-06-04" }
         assertTrue("the parent's entry is a symptom day", day.hasSymptoms)
