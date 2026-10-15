@@ -79,6 +79,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.coroutines.ContinuationInterceptor
 
 internal fun correlationViewModel(
@@ -131,13 +133,16 @@ internal fun <R> remoteWriteRouter(
     personCache: IPersonCacheRepository = FakePersonCacheRepository(profileStore),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     currentStationId: () -> Int = { profileStore.getSelectedStation().id },
-    remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)).remoteDeletes,
+    remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = virtualTimeAppScope()).remoteDeletes,
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
         R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
     syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
     ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, remoteDeletes = remoteDeletes,
     symptomCatalog = symptomCatalog, currentStationId = currentStationId,
 )
+
+internal fun virtualTimeAppScope(scheduler: TestCoroutineScheduler = TestCoroutineScheduler()): CoroutineScope =
+    CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
 
 internal fun <R> remoteCleanupFlusher(
     sync: R,

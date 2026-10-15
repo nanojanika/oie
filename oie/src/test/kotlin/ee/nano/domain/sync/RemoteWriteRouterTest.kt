@@ -13,6 +13,8 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.sync.SYNC_VIEW_MODEL_LOG_TAG
+import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
@@ -20,15 +22,19 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.remoteCleanupFlusher
 import ee.nano.testsupport.remoteWriteRouter
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import ee.nano.testsupport.virtualTimeAppScope
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 import org.junit.Test
 
 class RemoteWriteRouterTest {
+
+    @get:Rule
+    val appLog = AppLogRule()
 
     private val profile = FakeUserProfileRepository()
     private val personCache = FakePersonCacheRepository(profile)
@@ -40,9 +46,10 @@ class RemoteWriteRouterTest {
     }
     private val catalog = FakeSymptomCatalogRepository()
     private val queue = FakePendingCleanupRepository()
+    private val scheduler = TestCoroutineScheduler()
     private val router = remoteWriteRouter(
         sync, profile, personCache, catalog, currentStationId = { 23 },
-        remoteDeletes = remoteCleanupFlusher(sync, profile, queue, scope = CoroutineScope(Dispatchers.Unconfined), clock = { DELETED_AT }).remoteDeletes,
+        remoteDeletes = remoteCleanupFlusher(sync, profile, queue, scope = virtualTimeAppScope(scheduler), clock = { DELETED_AT }).remoteDeletes,
     )
 
     private val mark = SymptomMark(id = 1L, date = DAY)
@@ -232,6 +239,32 @@ class RemoteWriteRouterTest {
         router.onSymptomMarkToggled("me", null, 9L)
 
         assertEquals(listOf<String?>(null), queue.cleanups.map { it.targetUid })
+    }
+
+    @Test
+    fun `a failed delete is retried after 30 s and then 60 s of the test's clock, never on a real timer`() {
+        sync.awaitFailure = IllegalStateException("offline")
+        router.onSymptomMarkToggled("me", null, 9L)
+        val send = FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))
+        assertEquals(listOf(send), sync.calls)
+
+        advance(29_999)
+        assertEquals(listOf(send), sync.calls)
+        advance(1)
+        assertEquals(listOf(send, send), sync.calls)
+        assertEquals(1, appLog.count(SYNC_VIEW_MODEL_LOG_TAG) { it.startsWith("remote cleanup DELETE_SYMPTOM_MARK failed") })
+        assertEquals("the tombstone stays queued", listOf(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK to null), queue.cleanups.map { it.kind to it.targetUid })
+
+        advance(59_999)
+        assertEquals(listOf(send, send), sync.calls)
+        advance(1)
+        assertEquals(listOf(send, send, send), sync.calls)
+        assertEquals(1, queue.cleanups.size)
+    }
+
+    private fun advance(millis: Long) {
+        scheduler.advanceTimeBy(millis)
+        scheduler.runCurrent()
     }
 
     @Test

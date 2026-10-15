@@ -6,9 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
+import ee.nano.testsupport.virtualTimeAppScope
 import io.mockk.mockk
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -24,7 +23,7 @@ class ReminderFireLogTest {
     private val context: Application get() = ApplicationProvider.getApplicationContext()
 
     private val scheduler by lazy {
-        MedicationReminderScheduler(context, mockk(relaxed = true), mockk(relaxed = true), TestClock("2026-10-10T08:00:00Z"), CoroutineScope(Job()))
+        MedicationReminderScheduler(context, mockk(relaxed = true), mockk(relaxed = true), TestClock("2026-10-10T08:00:00Z"), virtualTimeAppScope())
     }
 
     @Before
