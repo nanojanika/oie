@@ -7,11 +7,10 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const rules = readFileSync(resolve(repoRoot, "firestore.rules"), "utf8");
 
-test("forecast cache rules deny all client reads and writes", () => {
-  const forecastBlock = blockFor("match /oieForecasts/{locationId}");
-
-  assert.match(forecastBlock, /allow read,\s*write:\s*if false;/);
-  assert.equal(forecastBlock.match(/\ballow\b/g)?.length, 1, "the forecast block has exactly one allow");
+test("the retired forecast cache has no rule block, so the deny-all fallback covers it", () => {
+  assert.doesNotMatch(rules, /match \/oieForecasts\//);
+  const wildcardMatches = rules.match(/^\s*match\s+\/\{[^}]*\}[^{]*\{/gm) ?? [];
+  assert.deepEqual(wildcardMatches.map((line) => line.trim()), ["match /{document=**} {"]);
 });
 
 test("no rule allows access unconditionally", () => {
@@ -20,7 +19,7 @@ test("no rule allows access unconditionally", () => {
   assert.doesNotMatch(rules, /\ballow\s+[a-z,\s]+;/);
 });
 
-test("forecast rules keep existing private owner and linked-parent semantics", () => {
+test("owner and linked-parent rules keep their private semantics", () => {
   const usersBlock = blockFor("match /users/{uid}/{document=**}");
   const marksBlock = blockFor("match /marks/{uid}/{document=**}");
   const linkedParentProfileBlock = blockFor("match /users/{childUid}/profile/{doc}");
