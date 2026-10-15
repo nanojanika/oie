@@ -27,6 +27,10 @@ internal val ForecastStrings = mapOf(
         AppLanguage.ET to "CAMS-i mudelprognoos, ei põhine ohuseire.ee mõõtmistel.",
         AppLanguage.EN to "CAMS model forecast, not based on ohuseire.ee measurements."
     ),
+    "forecast.source.modelForecastFetched" to mapOf(
+        AppLanguage.ET to "CAMS-i mudelprognoos, laaditud {date}; ei põhine ohuseire.ee mõõtmistel.",
+        AppLanguage.EN to "CAMS model forecast, fetched {date}; not based on ohuseire.ee measurements."
+    ),
     "forecast.value.missing" to mapOf(AppLanguage.ET to "Prognoos puudub", AppLanguage.EN to "No forecast"),
     "forecast.source.latestMeasuredForModel" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
@@ -110,6 +114,10 @@ internal val ForecastStrings = mapOf(
     "forecast.disclaimer" to mapOf(
         AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
         AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."
+    ),
+    "forecast.disclaimer.medical" to mapOf(
+        AppLanguage.ET to "See ei asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+        AppLanguage.EN to "It does not replace measured pollen data or medical advice."
     ),
     "forecast.concentration" to mapOf(AppLanguage.ET to "Kontsentratsioon", AppLanguage.EN to "Concentration"),
     "forecast.trend" to mapOf(AppLanguage.ET to "Trend", AppLanguage.EN to "Trend"),

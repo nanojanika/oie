@@ -75,6 +75,18 @@ class AppStringsTest {
     }
 
     @Test
+    fun `forecast medical disclaimer text is exact in Estonian and English`() {
+        assertEquals(
+            "See ei asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppStrings.get("forecast.disclaimer.medical", AppLanguage.ET)
+        )
+        assertEquals(
+            "It does not replace measured pollen data or medical advice.",
+            AppStrings.get("forecast.disclaimer.medical", AppLanguage.EN)
+        )
+    }
+
+    @Test
     fun `forecast species info is concise in Estonian and English`() {
         assertEquals(
             "Prognoosist",
@@ -120,6 +132,7 @@ class AppStringsTest {
             "nav.forecast",
             "forecast.title",
             "forecast.source.modelForecast",
+            "forecast.source.modelForecastFetched",
             "forecast.source.latestMeasuredForModel",
             "forecast.card.updated",
             "forecast.card.day",

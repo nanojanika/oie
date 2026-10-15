@@ -100,6 +100,8 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.util.Locale
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
@@ -449,7 +451,7 @@ internal fun TrendsView(
     ) {
         item {
             ForecastBanner(
-                modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
+                dateLine = forecastBannerDateLine(lastMeasuredDate, snapshot.modelRunAt, lang),
                 days = state.selectableDays,
                 location = state.selectedLocation,
                 showLegend = true
@@ -498,7 +500,7 @@ internal fun ValuesView(
     ) {
         item {
             ForecastBanner(
-                modelRun = lastMeasuredDate ?: state.snapshot.modelRunAt,
+                dateLine = forecastBannerDateLine(lastMeasuredDate, state.snapshot.modelRunAt, lang),
                 days = state.selectableDays,
                 location = state.selectedLocation,
                 showLegend = false
@@ -677,13 +679,12 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
 
 @Composable
 private fun ForecastBanner(
-    modelRun: String?,
+    dateLine: String,
     days: List<OieForecastDay>,
     location: OieForecastLocation,
     showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
-    val formatted = modelRun?.let(::formatForecastDate)
     val periodText = forecastPeriodText(days, lang)
     val compactHeight = rememberIsCompactHeight()
 
@@ -718,10 +719,7 @@ private fun ForecastBanner(
                         text = "${AppStrings.get("forecast.source.brand", lang)}  •  ${location.label(lang)}",
                         isHeadline = !showLegend
                     )
-                    BannerLastMeasuredLine(
-                        formatted?.let { "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $it" }
-                            ?: AppStrings.get("forecast.source.modelForecast", lang)
-                    )
+                    BannerLastMeasuredLine(dateLine)
                 }
             }
 
@@ -736,53 +734,21 @@ private fun ForecastBanner(
 
             if (showLegend) {
                 Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
-                        ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
-                        ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
-                        ForecastLegendSeverityItem(OieSeverity.HIGH, severityRangeLabel(OieSeverity.HIGH, null, lang))
-                    }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                        ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                        ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-                                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                                drawLine(
-                                    color = dashColor,
-                                    start = Offset(0f, size.height / 2f),
-                                    end = Offset(size.width, size.height / 2f),
-                                    strokeWidth = 2.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    pathEffect = dashEffect
-                                )
-                            }
-                            Text(
-                                text = AppStrings.get("forecast.label.forecasted", lang),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
-                            )
-                        }
-                    }
-                }
+                ForecastBannerLegend(compactHeight, lang)
             }
 
-            Spacer(Modifier.height(Spacing.md))
-            val disclaimer = AppStrings.get("forecast.disclaimer", lang)
+            Spacer(Modifier.height(if (compactHeight) Spacing.sm else Spacing.md))
+            ForecastBannerDisclaimers(lang)
+        }
+    }
+}
+
+@Composable
+private fun ForecastBannerDisclaimers(lang: AppLanguage) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        listOf("forecast.disclaimer", "forecast.disclaimer.medical").forEach { key ->
             Text(
-                text = disclaimer,
+                text = AppStrings.get(key, lang),
                 style = MaterialTheme.typography.bodyFinePrint,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
@@ -790,10 +756,67 @@ private fun ForecastBanner(
     }
 }
 
-private fun formatForecastDate(isoOrInstant: String): String {
-    val date = isoOrInstant.take(10)
-    return if (date.length == 10) DateUtils.isoToDisplay(date) else isoOrInstant
+@Composable
+private fun ForecastBannerLegend(compactHeight: Boolean, lang: AppLanguage) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
+            ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
+            ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
+            ForecastLegendSeverityItem(OieSeverity.HIGH, severityRangeLabel(OieSeverity.HIGH, null, lang))
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+            ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+            ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    drawLine(
+                        color = dashColor,
+                        start = Offset(0f, size.height / 2f),
+                        end = Offset(size.width, size.height / 2f),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = dashEffect
+                    )
+                }
+                Text(
+                    text = AppStrings.get("forecast.label.forecasted", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
+                )
+            }
+        }
+    }
 }
+
+internal fun forecastBannerDateLine(lastMeasuredDate: String?, modelRunAt: String?, lang: AppLanguage): String {
+    val measured = lastMeasuredDate?.let(::bannerDisplayDate)
+    val fetched = modelRunAt?.let(::bannerDisplayDate)
+    return when {
+        measured != null -> "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $measured"
+        fetched != null -> AppStrings.get("forecast.source.modelForecastFetched", lang).replace("{date}", fetched)
+        else -> AppStrings.get("forecast.source.modelForecast", lang)
+    }
+}
+
+private fun bannerDisplayDate(isoOrInstant: String): String? = try {
+    DateUtils.isoToDisplay(LocalDate.parse(isoOrInstant.trim().take(ISO_DATE_LENGTH)).toString())
+} catch (_: DateTimeParseException) {
+    null
+}
+
+private const val ISO_DATE_LENGTH = 10
 
 private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): String? {
     val sortedDays = days.map { it.date }.sorted()
