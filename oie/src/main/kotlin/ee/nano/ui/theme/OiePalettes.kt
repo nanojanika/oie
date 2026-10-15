@@ -3,6 +3,7 @@ package ee.nano.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import ee.nano.domain.enum.OieIndicator
 
 private val LightIndicatorSeriesColors: List<Color> = listOf(
     Color(0xFF419C45),
@@ -26,8 +27,14 @@ private val DarkIndicatorSeriesColors: List<Color> = listOf(
     Color(0xFF29B6F6),
 )
 
-val ColorScheme.indicatorSeriesColors: List<Color>
+internal val ColorScheme.indicatorSeriesColors: List<Color>
     get() = if (isDark) DarkIndicatorSeriesColors else LightIndicatorSeriesColors
+
+private val IndicatorSeriesSlots: Map<OieIndicator, Int> =
+    OieIndicator.entries.sortedBy { it.id }.withIndex().associate { (slot, indicator) -> indicator to slot }
+
+fun ColorScheme.indicatorSeriesColor(indicator: OieIndicator): Color =
+    indicatorSeriesColors.let { it[IndicatorSeriesSlots.getValue(indicator) % it.size] }
 
 val ColorScheme.sumSeriesColor: Color
     get() = if (isDark) Color(0xFFBDBDBD) else Color(0xFF424242)

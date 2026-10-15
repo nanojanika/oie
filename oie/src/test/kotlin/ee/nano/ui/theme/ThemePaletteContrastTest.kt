@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.CHILD_COLOR_COUNT
 import ee.nano.domain.model.DEPENDENT_COLOR_COUNT
 import org.junit.Assert.assertEquals
@@ -33,6 +34,22 @@ class ThemePaletteContrastTest {
             (scheme.indicatorSeriesColors + scheme.sumSeriesColor).forEachIndexed { i, line ->
                 scheme.lineBackdrops().forEach { (bgName, bg) -> assertAtLeast(3f, line, bg, "$name series ${i + 1} on $bgName") }
             }
+        }
+    }
+
+    @Test
+    fun `every species keeps its own series colour, whatever else is selected, in both schemes`() {
+        val slots = mapOf(
+            OieIndicator.ALTERNARIA to 0, OieIndicator.JUNIPER to 1, OieIndicator.BIRCH to 2,
+            OieIndicator.GRASS to 3, OieIndicator.ALDER to 4, OieIndicator.MUGWORT to 5,
+            OieIndicator.HAZEL to 6, OieIndicator.GOOSEFOOT to 7,
+        )
+        assertEquals(OieIndicator.entries.toSet(), slots.keys)
+        schemes.forEach { (name, scheme) ->
+            slots.forEach { (indicator, slot) ->
+                assertEquals("$name $indicator", scheme.indicatorSeriesColors[slot], scheme.indicatorSeriesColor(indicator))
+            }
+            assertEquals("$name distinct", slots.size, OieIndicator.entries.map { scheme.indicatorSeriesColor(it) }.toSet().size)
         }
     }
 

@@ -91,7 +91,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.InputChip
 import androidx.compose.ui.text.style.TextOverflow
 import ee.nano.ui.theme.EmojiSize
-import ee.nano.ui.theme.indicatorSeriesColors
+import ee.nano.ui.theme.indicatorSeriesColor
 import ee.nano.ui.theme.sumSeriesColor
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.common.outlinedFilterChipBorder
@@ -468,10 +468,11 @@ private fun DataContentArea(
                 }
 
                 viewMode == AnalysisViewMode.GRAPH -> {
+                    val colorScheme = MaterialTheme.colorScheme
                     val series = buildChartSeries(
                         uiState, lang,
-                        seriesColors = MaterialTheme.colorScheme.indicatorSeriesColors,
-                        sumColor     = MaterialTheme.colorScheme.sumSeriesColor
+                        seriesColor = colorScheme::indicatorSeriesColor,
+                        sumColor    = colorScheme.sumSeriesColor
                     )
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
@@ -503,17 +504,17 @@ private fun DataContentArea(
     }
 }
 
-private fun buildChartSeries(
+internal fun buildChartSeries(
     uiState: AnalysisDataUiState,
     lang: ee.nano.util.AppLanguage,
-    seriesColors: List<Color>,
+    seriesColor: (OieIndicator) -> Color,
     sumColor: Color
 ): List<ChartSeries> {
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
 
-    val indicatorSeries = selectedIndicators.mapIndexed { idx, indicator ->
+    val indicatorSeries = selectedIndicators.map { indicator ->
         val relevantMeasurements = uiState.measurements.filter { it.indicator == indicator.id }
         val points = relevantMeasurements
             .groupBy { it.date }
@@ -530,7 +531,7 @@ private fun buildChartSeries(
             indicator = indicator,
             label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
-            color     = seriesColors[idx % seriesColors.size],
+            color     = seriesColor(indicator),
             forecastDates = forecastDates
         )
     }
