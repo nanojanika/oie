@@ -49,8 +49,7 @@ class MedicationComparisonOverviewTest {
                     indicator = OieIndicator.BIRCH,
                     evidence = ComparisonEvidence.Comparable(
                         medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 4, 0.25f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 4, 0.5f),
-                        difference = -0.25f
+                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 4, 0.5f)
                     )
                 )
             )
@@ -82,8 +81,7 @@ class MedicationComparisonOverviewTest {
                     indicator = OieIndicator.BIRCH,
                     evidence = ComparisonEvidence.Comparable(
                         medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 3, 0.3333f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 3, 0.6666f),
-                        difference = -0.3333f
+                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 3, 0.6666f)
                     )
                 )
             )
@@ -111,8 +109,7 @@ class MedicationComparisonOverviewTest {
                     indicator = OieIndicator.BIRCH,
                     evidence = ComparisonEvidence.Comparable(
                         medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 4, 0.25f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 4, 0.5f),
-                        difference = -0.25f
+                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 4, 0.5f)
                     )
                 )
             )

@@ -11,8 +11,7 @@ class ComparisonEvidenceTest {
 
     private fun evidence(medicationDays: Int, nonMedicationDays: Int) = ComparisonEvidence.Comparable(
         stats(MedicationCohort.MEDICATION, medicationDays),
-        stats(MedicationCohort.NON_MEDICATION, nonMedicationDays),
-        difference = 0f
+        stats(MedicationCohort.NON_MEDICATION, nonMedicationDays)
     )
 
     @Test
