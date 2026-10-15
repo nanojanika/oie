@@ -8,6 +8,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.analyzeAtTallinn
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,7 +27,7 @@ class CorrelationAnalyzerTest {
                 measured("2026-06-01T12:00:00Z", "12", OieIndicator.BIRCH.id),
                 measured("2026-06-02T10:00:00Z", "4", OieIndicator.BIRCH.id),
                 measured("2026-06-01T10:00:00Z", "9", OieIndicator.GRASS.id)
-            )
+            ) + forecastRows()
         )
 
         assertEquals(1, result.totalSymptomDays)
@@ -35,6 +36,47 @@ class CorrelationAnalyzerTest {
         assertEquals(40f, birch.markedDayAvg, 0.001f)
         assertEquals(4f, birch.nonMarkedDayAvg, 0.001f)
         assertTrue(result.allergyImpacts.none { it.indicatorId == 0 })
+        assertTrue(result.allergyImpacts.none { it.indicatorId == OieIndicator.ALDER.id })
+    }
+
+    @Test
+    fun `marked days and exposure use measured pollen measurements only`() {
+        val result = analyzeAtTallinn(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            symptomMarks = listOf("2026-06-01"),
+            allDiarySymptoms = felt(1L),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "40", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "4", OieIndicator.BIRCH.id)
+            ) + forecastRows(),
+            startIso = "2026-06-01",
+            endIso = "2026-06-03"
+        )
+
+        val marked = result.markedDayCorrelations.single { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(40f, marked.markedDayAvg, 0.001f)
+        assertEquals(4f, marked.nonMarkedDayAvg, 0.001f)
+        assertEquals(listOf("2026-06-01", "2026-06-02"), marked.dataPoints.map { it.date })
+        assertTrue(result.markedDayCorrelations.none { it.indicatorId == OieIndicator.ALDER.id })
+        val birchValues = result.markedDayOieValues.single { it.indicator == OieIndicator.BIRCH }
+        assertEquals(40f, birchValues.averageValue, 0.001f)
+        assertEquals(2, birchValues.exposedCount)
+        assertTrue(result.markedDayOieValues.none { it.indicator == OieIndicator.ALDER })
+    }
+
+    @Test
+    fun `forecast rows alone are no pollen data`() {
+        val result = analyzeAtTallinn(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            symptomMarks = listOf("2026-06-01"),
+            allDiarySymptoms = felt(1L),
+            oieMeasurements = forecastRows()
+        )
+
+        assertFalse(result.isOieDataAvailable)
+        assertTrue(result.allergyImpacts.isEmpty())
+        assertTrue(result.markedDayCorrelations.isEmpty())
+        assertTrue(result.markedDayOieValues.isEmpty())
     }
 
     @Test
@@ -363,7 +405,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `unknown malformed and non-finite pollen values are excluded from symptom summaries`() {
+    fun `unknown malformed non-finite and forecast pollen values are excluded from symptom summaries`() {
         val symptom = symptom(1, "Nohu")
         val result = analyze(
             entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
@@ -380,10 +422,7 @@ class CorrelationAnalyzerTest {
         )
 
         assertEquals(
-            listOf(
-                OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1),
-                OieValueSummary(OieIndicator.GRASS, 99f, 1, 0, 1)
-            ),
+            listOf(OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1)),
             result.allergySymptomOieValues.single().oieValues
         )
     }
@@ -453,6 +492,12 @@ class CorrelationAnalyzerTest {
 
     private fun symptom(id: Long, name: String) =
         SymptomRecord(id = id, nameEt = name, icon = "")
+
+    private fun forecastRows() = listOf(
+        measured("2026-06-01T00:00:00Z", "90", OieIndicator.BIRCH.id, isForecast = true),
+        measured("2026-06-03T00:00:00Z", "80", OieIndicator.BIRCH.id, isForecast = true),
+        measured("2026-06-01T00:00:00Z", "70", OieIndicator.ALDER.id, isForecast = true)
+    )
 
     private fun measured(
         dateTime: String,

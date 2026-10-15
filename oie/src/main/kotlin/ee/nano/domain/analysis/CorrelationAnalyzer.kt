@@ -86,7 +86,7 @@ object CorrelationAnalyzer {
 
         val locatedReadings: List<Pair<DatedStation, OieMeasurement>> =
             oieByStation.flatMap { (station, readings) ->
-                readings.map { DatedStation(it.date, station) to it }
+                readings.filterNot { it.isForecast }.map { DatedStation(it.date, station) to it }
             }
 
         val oieByStationDate: Map<DatedStation, Map<Int, Float>> = locatedReadings
@@ -188,7 +188,7 @@ object CorrelationAnalyzer {
                 )
             }
 
-        val allIndicatorIds = oieByStation.values.flatten().map { it.indicator }.toSet()
+        val allIndicatorIds = locatedReadings.map { it.second.indicator }.toSet()
 
         val markedDayCorrelations = allIndicatorIds.map { id ->
             val dataPoints = dayValuesOf(oieByDate, id)
@@ -337,7 +337,7 @@ object CorrelationAnalyzer {
             markedDayCount        = markedDayCount,
             markedDayMedicatedCount = markedDayMedicatedCount,
             markedDayNonMedicatedCount = markedDayNonMedicatedCount,
-            isOieDataAvailable = oieByStation.values.any { it.isNotEmpty() },
+            isOieDataAvailable = locatedReadings.isNotEmpty(),
             markedDayOieValues = markedDayOieValues,
             allergySymptomOieValues = allergySymptomOieValues
         )

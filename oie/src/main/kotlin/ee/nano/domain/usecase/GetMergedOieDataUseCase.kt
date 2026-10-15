@@ -20,6 +20,11 @@ import kotlinx.coroutines.coroutineScope
 
 private const val TAG = "GetMergedOieData"
 
+private val BY_TIME: Comparator<OieMeasurement> = compareBy({ it.measured }, { it.indicator })
+
+private fun List<OieMeasurement>.firstPerDayAndSpecies(): List<OieMeasurement> =
+    sortedWith(BY_TIME).distinctBy { it.date to it.indicator }
+
 data class StationOie(
     val station: OieStation,
     val measurements: List<OieMeasurement>
@@ -79,9 +84,7 @@ class GetMergedOieDataUseCase(
                         AppLog.w(TAG, "Measured pollen load failed for one station", e)
                         null
                     }
-                    measured?.let {
-                        StationOie(station, mergeWithForecast(indicatorIds, startIso, endIso, station, it, today))
-                    }
+                    measured?.let { StationOie(station, measuredOnly(indicatorIds, startIso, endIso, it, today)) }
                 }
             }.awaitAll()
         }
@@ -104,6 +107,17 @@ class GetMergedOieDataUseCase(
         val range = "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(lookupEnd)}"
         return oieRepo.getOieDataCustom(indicatorStr, range, station)
     }
+
+    private fun measuredOnly(
+        indicatorIds: Set<Int>,
+        startIso: String,
+        endIso: String,
+        rawMeasured: List<OieMeasurement>,
+        today: String
+    ): List<OieMeasurement> = rawMeasured
+        .filterNot { it.isPlaceholderValue() && it.date >= today }
+        .filter { it.date in startIso..endIso && it.indicator in indicatorIds }
+        .firstPerDayAndSpecies()
 
     private suspend fun mergeWithForecast(
         indicatorIds: Set<Int>,
@@ -128,7 +142,7 @@ class GetMergedOieDataUseCase(
 
         val lastMeasured = validMeasured.lastMeasuredDay(today)
 
-        val measuredByDayAndIndicator = validMeasured.distinctBy { it.date to it.indicator }
+        val measuredByDayAndIndicator = validMeasured.firstPerDayAndSpecies()
             .associateBy { it.date to it.indicator }
         val forecastSpeciesByDay = forecastSnapshot?.days.orEmpty().distinctBy { it.date }.associate { day ->
             day.date to day.species.mapNotNull { species -> OieIndicator.fromSpeciesKey(species.speciesKey)?.id?.let { it to species } }
@@ -164,6 +178,6 @@ class GetMergedOieDataUseCase(
             }
         }
 
-        return merged.sortedBy { it.measured }
+        return merged.sortedWith(BY_TIME)
     }
 }
