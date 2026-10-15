@@ -4,13 +4,18 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.AccountDeletionRequest
+import ee.nano.domain.model.CHILD_COLOR_COUNT
+import ee.nano.domain.model.DEPENDENT_COLOR_COUNT
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.RoleChangeRequest
+import ee.nano.sync.toDependentPerson
+import ee.nano.sync.toLinkedChild
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.math.absoluteValue
 
 class RelationPayloadsTest {
 
@@ -20,17 +25,26 @@ class RelationPayloadsTest {
         every { snap.id } returns docId
         every { snap.getString(any()) } answers { fields[firstArg<String>()] as? String }
         every { snap.get(any<String>()) } answers { fields[firstArg<String>()] }
+        every { snap.getBoolean(any()) } answers { fields[firstArg<String>()] as? Boolean }
         return snap
     }
 
     @Test
-    fun `a linked child round-trips through its link doc`() {
-        assertEquals(LinkedChild("kid", "Mari", "🐻", 2), snapshot("kid", linkedChildToFirestore("Mari", "🐻")).toLinkedChild(2))
+    fun `a linked child round-trips through its link doc, a missing nickname read as blank`() {
+        val color = "kid".hashCode().absoluteValue % CHILD_COLOR_COUNT
+        assertEquals(LinkedChild("kid", "Mari", "🐻", color), snapshot("kid", linkedChildToFirestore("Mari", "🐻")).toLinkedChild())
+        assertEquals(LinkedChild("kid", "", "🐻", color), snapshot("kid", linkedChildToFirestore("", "🐻")).toLinkedChild())
+        assertEquals(
+            LinkedChild("kid", "Mari", "🦊", color, isInactive = true),
+            snapshot("kid", mapOf("nickname" to "Mari", "isInactive" to true)).toLinkedChild()
+        )
     }
 
     @Test
     fun `a dependent round-trips through its profile card`() {
-        assertEquals(DependentPerson("dep", "Vanaema", "👵", 1), snapshot("dep", profileCardToFirestore("Vanaema", "👵")).toDependentPerson(1))
+        val color = "dep".hashCode().absoluteValue % DEPENDENT_COLOR_COUNT
+        assertEquals(DependentPerson("dep", "Vanaema", "👵", color), snapshot("dep", profileCardToFirestore("Vanaema", "👵")).toDependentPerson())
+        assertEquals(DependentPerson("dep", "", "👤", color), snapshot("dep", emptyMap()).toDependentPerson())
     }
 
     @Test

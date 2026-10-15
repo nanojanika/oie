@@ -11,11 +11,9 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
@@ -280,10 +278,6 @@ fun diaryEntryWithDetailsFromFirestore(
 fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails? =
     diaryEntryWithDetailsFromFirestore(id, data ?: emptyMap())
 
-fun DocumentSnapshot.toDiaryEntry(): DiaryEntry? {
-    return toDiaryEntryWithDetails()?.entry
-}
-
 internal fun firestoreTimestampOf(millis: Long): Timestamp =
     Timestamp(Math.floorDiv(millis, 1000L), (Math.floorMod(millis, 1000L) * 1_000_000L).toInt())
 
@@ -300,20 +294,6 @@ fun DocumentSnapshot.getSafeTimestamp(field: String): Long {
         is Number -> value.toLong()
         else -> System.currentTimeMillis()
     }
-}
-
-fun DocumentSnapshot.toLinkedChild(colorIndex: Int): LinkedChild {
-    val uid      = id
-    val nickname = getString(F.NICKNAME) ?: ""
-    val avatar   = getString(F.AVATAR) ?: "🦊"
-    return LinkedChild(uid = uid, nickname = nickname, avatar = avatar, colorIndex = colorIndex)
-}
-
-fun DocumentSnapshot.toDependentPerson(colorIndex: Int): DependentPerson {
-    val depId    = id
-    val nickname = getString(F.NICKNAME) ?: ""
-    val avatar   = getString(F.AVATAR) ?: "🦊"
-    return DependentPerson(id = depId, nickname = nickname, avatar = avatar, colorIndex = colorIndex)
 }
 
 private fun Any?.asLongOrNull(): Long? = when (this) {
