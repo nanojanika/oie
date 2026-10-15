@@ -21,6 +21,7 @@ import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -55,6 +56,7 @@ class SyncViewModel(
     private val writes: RemoteWriteRouter,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
     private val loadMeasured: LoadMeasuredOieUseCase,
+    private val clock: IClock,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -136,7 +138,7 @@ class SyncViewModel(
     }
 
     fun setDateRangePreset(preset: DateRangePreset) {
-        val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
+        val newRange = presetRange(preset, DateUtils.today(clock))
         _sharedStartDate.value = newRange.startIso
         _sharedEndDate.value   = newRange.endIso
         contextRepo.transformContext { it.copy(dateRangePreset = preset, useCustomRange = false, dateRange = newRange) }
@@ -145,10 +147,33 @@ class SyncViewModel(
     private fun restorePeriod(period: SavedPeriod) {
         val custom = period.custom
         val range = if (custom != null) DateRange(custom.startIso, custom.endIso)
-            else DateRange.of(DateUtils.daysAgo(period.preset.days - 1), DateUtils.today())
+            else presetRange(period.preset, DateUtils.today(clock))
         _sharedStartDate.value = range.startIso
         _sharedEndDate.value = range.endIso
         contextRepo.transformContext { it.copy(dateRangePreset = period.preset, useCustomRange = custom != null, dateRange = range) }
+    }
+
+    fun followTodayInPresetPeriod(): Boolean {
+        val today = DateUtils.today(clock)
+        var moved = false
+        contextRepo.transformContext { current ->
+            val range = presetRange(current.dateRangePreset, today)
+            moved = !current.useCustomRange && current.dateRange.isComplete && current.dateRange != range
+            if (moved) current.copy(dateRange = range) else current
+        }
+        return moved
+    }
+
+    suspend fun followToday(intervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS) {
+        while (true) {
+            followTodayInPresetPeriod()
+            delay(intervalMillis)
+        }
+    }
+
+    private fun presetRange(preset: DateRangePreset, today: String): DateRange {
+        require(preset.days >= 1) { "A preset covers at least one day: $preset" }
+        return DateRange.of(DateUtils.addDays(today, -(preset.days - 1)), today)
     }
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
@@ -327,6 +352,8 @@ class SyncViewModel(
 
     internal companion object {
         val MEASURED_DATE_RETRY_DELAYS_MS = listOf(30_000L, 120_000L, 600_000L)
+
+        const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
 
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
     }

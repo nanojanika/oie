@@ -342,6 +342,7 @@ internal fun <R> syncViewModel(
     contextRepo: ISelectedContextRepository,
     sync: R,
     oieRepository: IOieRepository = FakeOieRepository(emptyList()),
+    clock: IClock = DefaultClock(),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
         R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = remoteCleanupFlusher(
@@ -361,6 +362,7 @@ internal fun <R> syncViewModel(
     writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
     loadMeasured = LoadMeasuredOieUseCase(oieRepository),
+    clock = clock,
     savedState = savedState,
 ) }
 

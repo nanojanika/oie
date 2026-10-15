@@ -27,7 +27,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import ee.nano.domain.enum.DefaultTab
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DateRangePreset
@@ -109,6 +112,11 @@ fun AppShell(
             override fun toggleMonitoredSymptom(symptomId: Long) = syncVm.toggleMonitoredSymptom(symptomId)
             override fun clearMonitoredSymptoms() = syncVm.clearMonitoredSymptoms()
         }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(syncVm, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { syncVm.followToday() }
     }
 
     val activeSection = NavSection.valueOf(activeSectionName)
