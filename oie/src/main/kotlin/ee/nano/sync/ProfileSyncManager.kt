@@ -1,11 +1,13 @@
 package ee.nano.sync
 
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.data.remote.ownProfileToFirestore
 import ee.nano.data.remote.profileCardToFirestore
 import ee.nano.domain.enum.UserRole
@@ -182,15 +184,7 @@ class ProfileSyncManager(
                     return@addSnapshotListener
                 }
                 if (snap == null) return@addSnapshotListener
-                val children = snap.documents.map { doc ->
-                    LinkedChild(
-                        uid = doc.id,
-                        nickname = doc.getString("nickname") ?: "",
-                        avatar = doc.getString("avatar") ?: "🦊",
-                        colorIndex = doc.id.hashCode().absoluteValue % CHILD_COLOR_COUNT,
-                        isInactive = doc.getBoolean("isInactive") ?: false
-                    )
-                }
+                val children = snap.documents.map { it.toLinkedChild() }
                 val childIds = children.map { it.uid }.toSet()
                 synchronized(listenerLock) {
                     linkedChildProfileListeners.keys.toList()
@@ -220,9 +214,9 @@ class ProfileSyncManager(
             .addSnapshotListener { doc, err ->
                 if (err != null) { AppLog.w(TAG, "linkedChildProfile listener failed", err) { childUid }; return@addSnapshotListener }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
-                val nickname = doc.getString("nickname") ?: return@addSnapshotListener
-                val avatar = doc.getString("avatar") ?: "🦊"
-                val isInactive = doc.getBoolean("isInactive") ?: false
+                val nickname = doc.getString(F.NICKNAME) ?: return@addSnapshotListener
+                val avatar = doc.getString(F.AVATAR) ?: "🦊"
+                val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
                 _linkedChildren.update { children ->
                     children.map { if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it }
                 }
@@ -248,8 +242,8 @@ class ProfileSyncManager(
                 _linkedParentsList.value = snap.documents.map { doc ->
                     LinkedParent(
                         uid = doc.id,
-                        nickname = doc.getString("nickname") ?: "",
-                        avatar = doc.getString("avatar") ?: "👤"
+                        nickname = doc.getString(F.NICKNAME) ?: "",
+                        avatar = doc.getString(F.AVATAR) ?: "👤"
                     )
                 }
                 if (hasParents) {
@@ -275,7 +269,7 @@ class ProfileSyncManager(
                     return@addSnapshotListener
                 }
                 val remoteRole = UserRole.fromKeyOrNull(doc.getString("role")) ?: local.role
-                val isInactive = doc.getBoolean("isInactive") ?: false
+                val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
                 val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
                 if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
                     profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
@@ -435,14 +429,7 @@ class ProfileSyncManager(
                 val confirmsCache = previousFromCache == true && !fromCache
                 if (previousFromCache != null && !confirmsCache && snap.documentChanges.isEmpty()) return@addSnapshotListener
                 val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
-                val deps = snap.documents.filter { it.id !in flagged }.map { doc ->
-                    DependentPerson(
-                        id = doc.id,
-                        nickname = doc.getString("nickname") ?: "",
-                        avatar = doc.getString("avatar") ?: "👤",
-                        colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_COLOR_COUNT
-                    )
-                }
+                val deps = snap.documents.filter { it.id !in flagged }.map { it.toDependentPerson() }
                 synchronized(listenerLock) { flaggedDependentIds = flagged }
                 publishDeletingIds()
                 _dependents.value = deps
@@ -500,3 +487,20 @@ class ProfileSyncManager(
         internal const val DELETING = "deleting"
     }
 }
+
+internal fun DocumentSnapshot.toLinkedChild(): LinkedChild =
+    LinkedChild(
+        uid = id,
+        nickname = getString(F.NICKNAME) ?: "",
+        avatar = getString(F.AVATAR) ?: "🦊",
+        colorIndex = id.hashCode().absoluteValue % CHILD_COLOR_COUNT,
+        isInactive = getBoolean(F.IS_INACTIVE) ?: false
+    )
+
+internal fun DocumentSnapshot.toDependentPerson(): DependentPerson =
+    DependentPerson(
+        id = id,
+        nickname = getString(F.NICKNAME) ?: "",
+        avatar = getString(F.AVATAR) ?: "👤",
+        colorIndex = id.hashCode().absoluteValue % DEPENDENT_COLOR_COUNT
+    )
