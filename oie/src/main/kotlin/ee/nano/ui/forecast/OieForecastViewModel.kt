@@ -26,6 +26,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.usecase.ForecastMarkOverlays
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -94,7 +95,8 @@ class OieForecastViewModel(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     private val loadOverlays: LoadForecastMarkOverlaysUseCase,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val clock: IClock
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
@@ -187,8 +189,8 @@ class OieForecastViewModel(
 
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
         val snapshot = this ?: return OieForecastUiState.Unavailable(location, locations)
-        val today = DateUtils.today()
-        val minSelectableDate = firstForecastDateAfterMeasuredData()
+        val today = DateUtils.today(clock)
+        val minSelectableDate = firstForecastDateAfterMeasuredData(today)
 
         val selectableDays = snapshot.days
             .asSequence()
@@ -198,8 +200,8 @@ class OieForecastViewModel(
             .filter { day ->
                 day.species.any { it.visibility != "hidden" && it.isAvailable }
             }
-            .take(MAX_FORECAST_DAYS)
             .toList()
+            .forecastWindow(today)
 
         if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
             val hasFutureDays = snapshot.days.any { it.date >= minSelectableDate }
@@ -212,7 +214,7 @@ class OieForecastViewModel(
         val firstShownDay = firstShownDay(selectableDays, today)
 
         val statsMap = computeForecastStats(selectableDays)
-        val latestMap = computeTrendMeasurements(statsMap, location.mappedStationId, snapshot.modelRunAt)
+        val latestMap = computeTrendMeasurements(statsMap, location.mappedStationId, snapshot.modelRunAt, today)
         val sortedKeys = sortSpeciesKeys(statsMap, latestMap)
 
         return OieForecastUiState.Content(
@@ -227,11 +229,17 @@ class OieForecastViewModel(
         )
     }
 
+    private fun List<OieForecastDay>.forecastWindow(today: String): List<OieForecastDay> {
+        val (past, fromToday) = partition { it.date < today }
+        val kept = fromToday.take(MAX_FORECAST_DAYS)
+        return past.takeLast(MAX_FORECAST_DAYS - kept.size) + kept
+    }
+
     private fun firstShownDay(selectableDays: List<OieForecastDay>, today: String): OieForecastDay =
         (if (lastMeasuredDate != null) null else selectableDays.firstOrNull { it.date == today }) ?: selectableDays.first()
 
-    private fun firstForecastDateAfterMeasuredData(): String =
-        lastMeasuredDate?.let(DateUtils::nextDay) ?: DateUtils.daysAgo(PAST_FORECAST_DAYS)
+    private fun firstForecastDateAfterMeasuredData(today: String): String =
+        lastMeasuredDate?.let(DateUtils::nextDay) ?: DateUtils.addDays(today, -PAST_FORECAST_DAYS)
 
     private fun computeForecastStats(days: List<OieForecastDay>): Map<String, OieStats> {
         return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
@@ -273,10 +281,11 @@ class OieForecastViewModel(
     private fun computeTrendMeasurements(
         stats: Map<String, OieStats>,
         stationId: Int,
-        modelRunAt: String?
+        modelRunAt: String?,
+        today: String
     ): Map<String, OieMeasurement> {
         val basisTimestamp = lastMeasuredDate ?: modelRunAt?.let(DateUtils::parseIsoUtcInstantToBasis)
-            ?: "${DateUtils.today()} 00:00:00"
+            ?: "$today 00:00:00"
 
         return EXPECTED_VISIBLE_SPECIES_ORDER
             .filter { key -> (stats[key]?.totalReadings ?: 0) > 0 }

@@ -1,5 +1,6 @@
 package ee.nano.data.remote
 
+import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
 import kotlinx.coroutines.runBlocking
@@ -60,6 +61,8 @@ class OpenMeteoRemoteDataSourceTest {
         assertNull(secondDayMugwort.value)
         assertFalse(secondDayMugwort.isAvailable)
         assertEquals("UNKNOWN", secondDayMugwort.quality)
+        assertEquals(ForecastDisposition.UNKNOWN, secondDayMugwort.disposition)
+        assertEquals(ForecastDisposition.AVAILABLE, snapshot.days[0].species.first { it.speciesKey == "BIRCH" }.disposition)
     }
 
     @Test

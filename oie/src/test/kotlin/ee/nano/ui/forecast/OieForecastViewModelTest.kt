@@ -35,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.oieForecastViewModel
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 
@@ -296,6 +297,51 @@ class OieForecastViewModelTest {
         val state = viewModel.forecastState.value as OieForecastUiState.Content
         assertEquals(15, state.selectableDays.size)
         assertEquals(forecastDates.take(15), state.selectableDays.map { it.date })
+    }
+
+    @Test
+    fun `a 13-day measurement lag keeps today to today+3 and drops the oldest past day`() =
+        assertWindow(lagDays = 13, snapshotOffsets = -14..3, expectedOffsets = -11..3)
+
+    @Test
+    fun `a 14-day measurement lag keeps today to today+3`() =
+        assertWindow(lagDays = 14, snapshotOffsets = -14..3, expectedOffsets = -11..3)
+
+    @Test
+    fun `a 15-day measurement lag keeps today to today+3`() =
+        assertWindow(lagDays = 15, snapshotOffsets = -14..3, expectedOffsets = -11..3)
+
+    @Test
+    fun `a 20-day measurement lag keeps today to today+3`() =
+        assertWindow(lagDays = 20, snapshotOffsets = -14..3, expectedOffsets = -11..3)
+
+    @Test
+    fun `seventeen days from today on keep today to today+14`() =
+        assertWindow(lagDays = null, snapshotOffsets = 0..16, expectedOffsets = 0..14)
+
+    @Test
+    fun `an all-past snapshot without a measured day keeps the 8-day look-back`() =
+        assertWindow(lagDays = null, snapshotOffsets = -20..-1, expectedOffsets = -8..-1)
+
+    @Test
+    fun `an all-past snapshot on a 21-day lag keeps its newest fifteen days`() =
+        assertWindow(lagDays = 21, snapshotOffsets = -20..-1, expectedOffsets = -15..-1)
+
+    private fun assertWindow(lagDays: Int?, snapshotOffsets: IntRange, expectedOffsets: IntRange) = runBlocking {
+        val today = "2026-05-14"
+        val viewModel = oieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(date = today, days = snapshotOffsets.map { forecastDay(DateUtils.addDays(today, it)) })
+            ),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN),
+            clock = TestClock("${today}T09:00:00Z")
+        )
+
+        lagDays?.let { viewModel.setLastMeasuredDate(DateUtils.addDays(today, -it)) }
+        viewModel.onScreenShown()
+
+        val dates = (viewModel.forecastState.value as OieForecastUiState.Content).selectableDays.map { it.date }
+        assertEquals(expectedOffsets.map { DateUtils.addDays(today, it) }, dates)
     }
 
     @Test
@@ -668,8 +714,6 @@ class OieForecastViewModelTest {
         validTo = "2026-07-12T00:00:00Z",
         aggregationMethod = "daily_max",
         thresholdVersion = "oie-pollen-severity-2026-06",
-        disclaimerEt = null,
-        disclaimerEn = null,
         coverageStatus = "partial",
         partial = true,
         speciesDispositions = mapOf("BIRCH" to ForecastDisposition.AVAILABLE, "HAZEL" to ForecastDisposition.UNAVAILABLE),

@@ -417,8 +417,6 @@ class GetMergedOieDataUseCaseTest {
             validTo = date,
             aggregationMethod = "max",
             thresholdVersion = "1",
-            disclaimerEt = "",
-            disclaimerEn = "",
             coverageStatus = "",
             partial = false,
             speciesDispositions = emptyMap(),

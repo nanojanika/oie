@@ -116,6 +116,7 @@ internal fun oieForecastViewModel(
     medications: IMedicationRepository = FakeMedicationRepository(),
     sync: FakeSyncRoles = FakeSyncRoles(),
     savedState: SavedStateHandle = SavedStateHandle(),
+    clock: IClock = DefaultClock(),
 ) = OieForecastViewModel(
     repository = repository,
     profileRepository = profileRepository,
@@ -125,6 +126,7 @@ internal fun oieForecastViewModel(
     dependentsData = sync,
     loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
     savedState = savedState,
+    clock = clock,
 )
 
 internal fun <R> remoteWriteRouter(

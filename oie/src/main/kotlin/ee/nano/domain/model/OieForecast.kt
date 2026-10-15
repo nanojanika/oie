@@ -15,8 +15,6 @@ data class OieForecastSnapshot(
     val validTo: String?,
     val aggregationMethod: String?,
     val thresholdVersion: String?,
-    val disclaimerEt: String?,
-    val disclaimerEn: String?,
     val coverageStatus: String?,
     val partial: Boolean,
     val speciesDispositions: Map<String, ForecastDisposition>,

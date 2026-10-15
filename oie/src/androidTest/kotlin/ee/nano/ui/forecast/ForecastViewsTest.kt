@@ -65,6 +65,21 @@ class ForecastViewsTest {
     fun englishTrendsShowAMissingRowForASpeciesWithoutAnyValue() = assertTrends(AppLanguage.EN)
 
     @Test
+    fun trendsBannerWithoutAMeasuredDateShowsTheModelLineAndTheMedicalNote() {
+        val lang = AppLanguage.ET
+        val state = content(days = listOf(day("2026-05-11", species("BIRCH", 12.0))))
+        setContent(lang) {
+            Box(Modifier.requiredHeight(3000.dp)) { TrendsView(state = state, lastMeasuredDate = null) }
+        }
+
+        val modelLine = AppStrings.get("forecast.source.modelForecastFetched", lang).replace("{date}", "10.05.2026")
+        composeRule.onNodeWithText(modelLine).assertIsDisplayed()
+        composeRule.onNodeWithText(AppStrings.get("forecast.disclaimer.medical", lang)).assertIsDisplayed()
+        composeRule.onNodeWithText(AppStrings.get("forecast.source.latestMeasuredForModel", lang), substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
     fun valuesViewRendersACardPerSelectableDay() {
         val lang = AppLanguage.ET
         val state = content(
@@ -76,6 +91,7 @@ class ForecastViewsTest {
         )
         setContent(lang) { ValuesView(state = state, lastMeasuredDate = "2026-05-10") }
 
+        composeRule.onNodeWithText(AppStrings.get("forecast.disclaimer.medical", lang)).assertExists()
         val list = composeRule.onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasText("11.05.2026"))
         composeRule.onNodeWithText("11.05.2026").assertIsDisplayed()
@@ -324,8 +340,6 @@ class ForecastViewsTest {
             validTo = days.last().date,
             aggregationMethod = "daily_max",
             thresholdVersion = null,
-            disclaimerEt = null,
-            disclaimerEn = null,
             coverageStatus = "complete",
             partial = false,
             speciesDispositions = emptyMap(),

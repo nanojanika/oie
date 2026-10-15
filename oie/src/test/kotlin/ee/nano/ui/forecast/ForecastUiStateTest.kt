@@ -280,7 +280,7 @@ class ForecastUiStateTest {
     private fun snapshot(locationId: String) = OieForecastSnapshot(
         locationId = locationId, locationName = locationId, source = "Open-Meteo/CAMS", runId = null,
         modelRunAt = "${today}T08:00:00Z", validFrom = null, validTo = null, aggregationMethod = null, thresholdVersion = null,
-        disclaimerEt = null, disclaimerEn = null, coverageStatus = null, partial = false, speciesDispositions = emptyMap(),
+        coverageStatus = null, partial = false, speciesDispositions = emptyMap(),
         missingSpecies = emptyList(), failedSpecies = emptyList(), failedLocations = emptyList(),
         days = listOf(day(today), day(tomorrow))
     )

@@ -1001,7 +1001,7 @@ class CorrelationViewModelTest {
                 locationId = "tartu", locationName = "Tartu", source = "Open-Meteo", runId = "1",
                 modelRunAt = day,
                 validFrom = day, validTo = day, aggregationMethod = "max",
-                thresholdVersion = "1", disclaimerEt = "", disclaimerEn = "", coverageStatus = "",
+                thresholdVersion = "1", coverageStatus = "",
                 partial = false, speciesDispositions = emptyMap(), missingSpecies = emptyList(),
                 failedSpecies = emptyList(), failedLocations = emptyList(),
                 days = listOf(

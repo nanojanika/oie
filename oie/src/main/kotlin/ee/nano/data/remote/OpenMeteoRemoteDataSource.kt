@@ -52,8 +52,6 @@ class OpenMeteoRemoteDataSource(
             validTo = days.lastOrNull()?.date,
             aggregationMethod = "daily_max",
             thresholdVersion = "oie-pollen-severity-2026-06",
-            disclaimerEt = "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            disclaimerEn = "Forecasts are model-based and do not replace measured pollen data or medical advice.",
             coverageStatus = "complete",
             partial = false,
             speciesDispositions = emptyMap(),
@@ -86,8 +84,7 @@ class OpenMeteoRemoteDataSource(
         key: String,
         labelEt: String,
         labelEn: String,
-        value: Double?,
-        disposition: ForecastDisposition = ForecastDisposition.AVAILABLE
+        value: Double?
     ): OieForecastSpecies {
         return OieForecastSpecies(
             speciesKey = key,
@@ -98,7 +95,7 @@ class OpenMeteoRemoteDataSource(
             trend = null,
             quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
             isAvailable = value != null,
-            disposition = disposition,
+            disposition = if (value != null) ForecastDisposition.AVAILABLE else ForecastDisposition.UNKNOWN,
             visibility = "visible",
             forecastLabel = "prognoositud",
             unavailableReason = if (value == null) "source_variable_not_available" else null
