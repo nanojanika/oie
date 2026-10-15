@@ -334,10 +334,6 @@ service cloud.firestore {
       allow delete: if canParentWrite(childUid);
     }
 
-    match /oieForecasts/{locationId} {
-      allow read, write: if false;
-    }
-
     match /{document=**} {
       allow read, write: if false;
     }

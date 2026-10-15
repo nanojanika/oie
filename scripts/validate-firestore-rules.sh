@@ -28,15 +28,14 @@ require_text() {
   fi
 }
 
-require_text 'match /oieForecasts/{locationId}' 'forecast snapshot rule block'
 if grep -Eq '(if|\|\|)[[:space:]]+true([^[:alnum:]_]|$)|allow[[:space:]]+[a-z, ]+;' "$rules_file"; then
   echo "Forbidden: a rule that allows access unconditionally" >&2
   exit 1
 fi
-forecast_block="$(sed -n '/match \/oieForecasts\/{locationId}/,/^    }/p' "$rules_file")"
-if [ "$(printf '%s\n' "$forecast_block" | grep -c 'allow')" -ne 1 ] \
-  || ! printf '%s\n' "$forecast_block" | grep -Eq 'allow[[:space:]]+read,[[:space:]]*write:[[:space:]]*if[[:space:]]+false;'; then
-  echo "Missing: the forecast cache must deny all client access and allow nothing else" >&2
+forbid_text 'match /oieForecasts/' 'a rule block for the retired forecast cache'
+if [ "$(grep -Ec '^[[:space:]]*match[[:space:]]+/\{' "$rules_file")" -ne 1 ] \
+  || [ "$(grep -Fc 'match /{document=**} {' "$rules_file")" -ne 1 ]; then
+  echo "Forbidden: a top-level wildcard match other than the final deny-all" >&2
   exit 1
 fi
 
