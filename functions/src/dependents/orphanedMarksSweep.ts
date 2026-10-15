@@ -6,7 +6,7 @@ export interface SweepFirestore {
 
 export interface SweepLogger {
   info(message: string): void;
-  warn(message: string, error: unknown): void;
+  warn(message: string, error?: unknown): void;
 }
 
 export interface SweepResult {
@@ -19,12 +19,12 @@ export async function sweepOrphanedDependentMarks(
   logger: SweepLogger = console
 ): Promise<SweepResult> {
   const result: SweepResult = { deleted: 0, failed: 0 };
-  let owners: Array<{ id: string; path: string }>;
+  let owners: Array<{ id: string; path: string }> = [];
   try {
     owners = await firestore.collection("marks").listDocuments();
   } catch (error) {
+    result.failed++;
     logger.warn("Listing the marks owners failed", error);
-    return { deleted: 0, failed: 1 };
   }
   for (const owner of owners) {
     let dependents: Array<{ id: string; path: string }>;
@@ -47,6 +47,8 @@ export async function sweepOrphanedDependentMarks(
       }
     }
   }
-  logger.info(`Orphaned dependent marks swept: ${result.deleted} deleted, ${result.failed} failed`);
+  const summary = `Orphaned dependent marks swept: ${result.deleted} deleted, ${result.failed} failed`;
+  if (result.failed > 0) logger.warn(summary);
+  else logger.info(summary);
   return result;
 }
