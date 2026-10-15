@@ -1,6 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.analysis.CorrelationAnalyzer
+import ee.nano.domain.analysis.symptomDayEntries
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
@@ -92,7 +93,7 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
             }
-            val diaryByDate = evidence.diaryEntries.groupBy { DateUtils.dayKey(it.date) }
+            val diaryByDate = symptomDayEntries(evidence.diaryEntries) { DateUtils.dayKey(it.date) }
             val markedDates = evidence.symptomMarks.mapTo(HashSet()) { DateUtils.dayKey(it.date) }
             val logsByDate = evidence.medicationLogs.groupBy { DateUtils.dayKey(it.date) }
             val courseDays = evidence.medicationEntries.map { entry ->
@@ -125,11 +126,7 @@ class GetEffectivenessTimelineUseCase(
                 val indicator = dominant?.key
 
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()
-                val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
                 val hasMark = date in markedDates
-                val hasAssociations = dayDiaryEntries.any { entry -> 
-                    diarySymptomsByEntry[entry.id]?.isNotEmpty() == true 
-                }
                 
                 val daySymptoms = dayDiaryEntries.flatMap { entry ->
                     diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId] } ?: emptyList()
@@ -150,7 +147,7 @@ class GetEffectivenessTimelineUseCase(
                     date = date,
                     dominantOie = indicator,
                     oieSeverity = severity,
-                    hasSymptoms = hasDiarySymptoms || hasAssociations,
+                    hasSymptoms = date in diaryByDate,
                     hasMarkedDay = hasMark,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),

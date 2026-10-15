@@ -17,10 +17,7 @@ class CorrelationAnalyzerTest {
     @Test
     fun `correlation analysis uses measured pollen measurements only`() {
         val result = analyzeAtTallinn(
-            entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01"),
-                DiaryEntry(id = 2, date = "2026-06-02")
-            ),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
             allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
@@ -32,6 +29,7 @@ class CorrelationAnalyzerTest {
             )
         )
 
+        assertEquals(1, result.totalSymptomDays)
         val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(OieIndicator.BIRCH, birch.indicator)
         assertEquals(40f, birch.markedDayAvg, 0.001f)
@@ -86,16 +84,24 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `an entry with no symptoms and no allergens is not a symptom day, whatever its overallSeverity`() {
+    fun `an entry with no symptoms and no allergens is a symptom day, whatever its overallSeverity`() {
         val result = analyzeAtTallinn(
-            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10)),
+            entries = listOf(
+                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 0),
+                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 5)
+            ),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
             allergens = emptyList(),
-            oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "55", OieIndicator.BIRCH.id)
+            )
         )
-        assertEquals(0, result.totalSymptomDays)
-        assertEquals(0, result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }.overlapCount)
+        assertEquals(2, result.totalSymptomDays)
+        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(2, birch.overlapCount)
+        assertTrue("no symptom, so no frequency", birch.symptomFrequencies.isEmpty())
     }
 
     @Test
@@ -167,8 +173,7 @@ class CorrelationAnalyzerTest {
         val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01"),
-                DiaryEntry(id = 2, date = "2026-06-02"),
-                DiaryEntry(id = 3, date = "2026-06-03")
+                DiaryEntry(id = 2, date = "2026-06-02")
             ),
             allDiarySymptoms = felt(1L, 2L),
             symptoms = emptyList(),
@@ -182,6 +187,13 @@ class CorrelationAnalyzerTest {
                 measured("2026-06-03T10:00:00Z", "10",   OieIndicator.GRASS.id)
             )
         )
+        val birch = result.allergyImpacts.single { it.indicatorId == OieIndicator.BIRCH.id }
+        val grass = result.allergyImpacts.single { it.indicatorId == OieIndicator.GRASS.id }
+        assertEquals(2, result.totalSymptomDays)
+        assertEquals(2, birch.overlapCount)
+        assertEquals(1, grass.overlapCount)
+        assertEquals("birch: 100 on symptom days over 10 on the other day", 10f, birch.ratio, 0.001f)
+        assertEquals("grass: 500 on symptom days over 10 on the other day", 50f, grass.ratio, 0.001f)
         assertEquals(1, result.dominantTriggers.size)
         assertEquals(OieIndicator.BIRCH, result.dominantTriggers.first())
         assertEquals(2, result.dominantCount)
@@ -210,10 +222,7 @@ class CorrelationAnalyzerTest {
     @Test
     fun `tie-breaking uses highest ratio`() {
         val result = analyzeAtTallinn(
-            entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01"),
-                DiaryEntry(id = 2, date = "2026-06-02")
-            ),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
             allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
@@ -224,6 +233,14 @@ class CorrelationAnalyzerTest {
                 measured("2026-06-02T10:00:00Z", "40", OieIndicator.GRASS.id)
             )
         )
+        val birch = result.allergyImpacts.single { it.indicatorId == OieIndicator.BIRCH.id }
+        val grass = result.allergyImpacts.single { it.indicatorId == OieIndicator.GRASS.id }
+        assertEquals(1, result.totalSymptomDays)
+        assertEquals(1, birch.overlapCount)
+        assertEquals(1, grass.overlapCount)
+        assertEquals(birch.strength, grass.strength)
+        assertEquals(2.0f, birch.ratio, 0.001f)
+        assertEquals(2.5f, grass.ratio, 0.001f)
         assertTrue(result.dominantTriggers.contains(OieIndicator.GRASS))
     }
 

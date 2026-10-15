@@ -56,8 +56,8 @@ class EffectivenessPerformanceTest {
         verificationAnalysis.oieComparisons.forEach { comparison ->
             assertEquals(45, comparison.evidence.medicationStats.denominator)
             assertEquals(45, comparison.evidence.nonMedicationStats.denominator)
-            assertTrue(comparison.evidence.medicationStats.numerator in 1 until 45)
-            assertTrue(comparison.evidence.nonMedicationStats.numerator in 1 until 45)
+            assertEquals(45, comparison.evidence.medicationStats.numerator)
+            assertEquals(45, comparison.evidence.nonMedicationStats.numerator)
         }
         val benchmarkDispatcher = Executors.newFixedThreadPool(2).asCoroutineDispatcher()
 
@@ -170,6 +170,6 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "30506c407a84ea37612dc863c5b0132e01bbf21c9bdc3aa3ae79602d817fc685"
+        const val BASELINE_SOURCE_SHA256 = "73901386efb411d66dd639c7509dc892a9a1215575a033d3928788ba4cee3d0b"
     }
 }
