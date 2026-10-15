@@ -24,34 +24,30 @@ internal data class ReminderDeliveryDecision(
 internal fun decideReminderDelivery(
     validation: ReminderValidation,
     isSnooze: Boolean,
-    today: String
+    today: String,
+    doseDay: String = today
 ): ReminderDeliveryDecision {
-    if (validation is ReminderValidation.Unavailable) {
-        return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = !isSnooze)
+    val entry = (validation as? ReminderValidation.Available)?.entry
+    return when {
+        isSnooze && doseDay != today -> SILENT_STOP
+        validation is ReminderValidation.Unavailable -> show(isSnooze)
+        validation is ReminderValidation.PersonRemoved -> SILENT_STOP
+        entry?.reminderEnabled == false -> SILENT_STOP
+        (validation as ReminderValidation.Available).takenToday ->
+            ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !isSnooze)
+        entry == null -> show(isSnooze)
+        entry.statusOn(today) == MedicationStatus.COMPLETED -> SILENT_STOP
+        !MedicationReminderScheduler.isValidOccurrenceDate(entry, today) -> {
+            val courseEnded = entry.endDate?.let { today > it } == true
+            ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !isSnooze && !courseEnded)
+        }
+        else -> show(isSnooze)
     }
-    if (validation is ReminderValidation.PersonRemoved) {
-        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
-    }
-    validation as ReminderValidation.Available
-    if (validation.entry?.reminderEnabled == false) {
-        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
-    }
-    if (validation.takenToday) {
-        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !isSnooze)
-    }
-    if (isSnooze) return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = false)
-
-    val entry = validation.entry
-        ?: return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true)
-    if (entry.statusOn(today) == MedicationStatus.COMPLETED) {
-        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
-    }
-    if (!MedicationReminderScheduler.isValidOccurrenceDate(entry, today)) {
-        val courseEnded = entry.endDate?.let { today > it } == true
-        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !courseEnded)
-    }
-    return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true)
 }
+
+private fun show(isSnooze: Boolean) = ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = !isSnooze)
+
+private val SILENT_STOP = ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
 
 internal data class ReminderPayload(
     val entryId: Long,
@@ -69,7 +65,9 @@ internal data class ReminderPayload(
     val startDate: String?,
     val endDate: String?,
     val remoteId: Long?,
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val doseDay: String? = null,
+    val snoozeCount: Int = 0
 ) {
     fun toMedicationEntry(fallbackStartDate: String) = MedicationEntry(
         id = entryId,
@@ -111,10 +109,33 @@ internal data class ReminderPayload(
                 remoteId = intent.takeIf { it.hasExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID) }
                     ?.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L)
                     ?.takeIf { it >= 0L },
-                isCustom = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false)
+                isCustom = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false),
+                doseDay = intent.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY),
+                snoozeCount = intent.getIntExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, 0)
             )
         }
     }
+}
+
+internal fun Intent.putReminderPayload(payload: ReminderPayload): Intent = apply {
+    putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, payload.entryId)
+    putExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, payload.medicationId)
+    putExtra(MedicationReminderReceiver.EXTRA_MED_NAME, payload.medicationName)
+    putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, payload.isCustom)
+    putExtra(MedicationReminderReceiver.EXTRA_NOTES, payload.notes)
+    putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, payload.triggerMillis)
+    putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, payload.targetUid)
+    putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, payload.targetName)
+    putExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE, payload.isSnooze)
+    putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE, payload.reminderType.name)
+    putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME, payload.reminderTime)
+    putExtra(MedicationReminderReceiver.EXTRA_INTERVAL_DAYS, payload.intervalDays)
+    putExtra(MedicationReminderReceiver.EXTRA_WEEKDAYS, payload.weekdays)
+    putExtra(MedicationReminderReceiver.EXTRA_START_DATE, payload.startDate)
+    putExtra(MedicationReminderReceiver.EXTRA_END_DATE, payload.endDate)
+    payload.remoteId?.let { putExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, it) }
+    payload.doseDay?.let { putExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY, it) }
+    putExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, payload.snoozeCount)
 }
 
 internal data class ReminderCourseRef(

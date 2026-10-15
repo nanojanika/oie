@@ -30,7 +30,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,10 +70,9 @@ class MedicationReminderTakenGateTest {
     fun `taken for a closed child's course stores nothing, uploads nothing and reports the rejection`() {
         val entryId = childCourse()
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns true
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
-        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
         coVerify(exactly = 0) { medicationWrites.uploadMedicationTakenLogAwait(any(), any()) }
@@ -86,10 +84,9 @@ class MedicationReminderTakenGateTest {
         val entryId = childCourse()
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
         coEvery { medicationWrites.uploadMedicationTakenLogAwait(CHILD, any()) } throws FakeFirestore.permissionDenied()
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
-        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertEquals(clock.nowMillis(), runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) }?.takenAt)
         coVerify(exactly = 1) { medicationWrites.uploadMedicationTakenLogAwait(CHILD, match { it.takenAt == clock.nowMillis() }) }
@@ -101,10 +98,9 @@ class MedicationReminderTakenGateTest {
         val entryId = childCourse()
         UserProfileStore(app).savePersonInactive(CHILD, true)
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns null
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
-        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
         coVerify(exactly = 0) { medicationWrites.uploadMedicationTakenLogAwait(any(), any()) }
@@ -118,10 +114,9 @@ class MedicationReminderTakenGateTest {
             dao().insertMedicationEntry(MedicationEntry(medicationId = medId, startDate = DateUtils.daysAgo(3)))
         }
         UserProfileStore(app).save(UserProfile(isInactive = true))
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
-        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
         coVerify(exactly = 0) { medicationWrites.uploadMedicationTakenLogAwait(any(), any()) }
@@ -144,10 +139,9 @@ class MedicationReminderTakenGateTest {
         val entryId = childCourse()
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
         val remoteDeletes = mockk<RemoteDeleteQueue>(relaxed = true)
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)) }
-        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         coVerifyOrder {
             remoteDeletes.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(entryId, today), CHILD)

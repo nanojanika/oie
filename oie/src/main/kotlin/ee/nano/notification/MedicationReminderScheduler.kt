@@ -61,6 +61,7 @@ class MedicationReminderScheduler(
             cancelAlarm(entry)
             return
         }
+        if (tallinnDate(trigger) == tallinnDate(nowMillis())) cancelSnooze(entry)
         setAlarm(entry, medicationName, trigger, personName, isCustom)
     }
 
@@ -258,37 +259,26 @@ class MedicationReminderScheduler(
         if (pending != null) alarmManager.cancel(pending)
     }
 
-    fun snoozeReminder(
-        entryId: Long,
-        medicationName: String,
-        notes: String,
-        targetUid: String?,
-        personName: String? = null,
-        remoteId: Long? = null,
-        minutes: Int = 20,
-        isCustom: Boolean
-    ) {
-        val trigger = nowMillis() + TimeUnit.MINUTES.toMillis(minutes.toLong())
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
-            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   entryId)
-            putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
-            putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM,  isCustom)
-            putExtra(MedicationReminderReceiver.EXTRA_NOTES,      notes)
-            putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, trigger)
-            putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, targetUid)
-            putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, personName)
-            putExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE,   true)
-            remoteId?.let { putExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, it) }
+    internal fun snoozeReminder(shown: ReminderPayload): Boolean {
+        val now = nowMillis()
+        val doseDay = shown.doseDay ?: tallinnDate(now)
+        val trigger = snoozeTrigger(now, doseDay, shown.snoozeCount)
+        if (trigger == null) {
+            AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of $MAX_SNOOZES on $doseDay" }
+            return false
         }
+        val snooze = shown.copy(isSnooze = true, triggerMillis = trigger, doseDay = doseDay, snoozeCount = shown.snoozeCount + 1)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, MedicationReminderReceiver::class.java).putReminderPayload(snooze)
         val pending = PendingIntent.getBroadcast(
             context,
-            MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.SNOOZE),
+            MedicationReminderIdentity.id(shown.targetUid, shown.entryId, MedicationReminderIdentity.Purpose.SNOOZE),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setWakeAlarm(alarmManager, trigger, pending, entryId)
-        AppLog.d(TAG) { "Snoozed reminder for entry $entryId for $minutes mins" }
+        setWakeAlarm(alarmManager, trigger, pending, shown.entryId)
+        AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for $SNOOZE_MINUTES mins (${snooze.snoozeCount} of $MAX_SNOOZES)" }
+        return true
     }
 
     override fun cancelAndScheduleNext(
@@ -407,6 +397,18 @@ class MedicationReminderScheduler(
                 false
             }
         }
+
+        const val MAX_SNOOZES = 3
+        const val SNOOZE_MINUTES = 20L
+
+        internal fun snoozeTrigger(nowMillis: Long, doseDay: String, snoozesSoFar: Int): Long? {
+            if (snoozesSoFar >= MAX_SNOOZES) return null
+            val trigger = nowMillis + TimeUnit.MINUTES.toMillis(SNOOZE_MINUTES)
+            return trigger.takeIf { tallinnDate(it) == doseDay }
+        }
+
+        internal fun tallinnDate(millis: Long): String =
+            Instant.ofEpochMilli(millis).atZone(DateUtils.APP_ZONE).toLocalDate().toString()
 
         private const val SCHEDULE_BUFFER_MS = 60_000L
         private val MISSED_REMINDER_GRACE_MS = TimeUnit.HOURS.toMillis(1)
