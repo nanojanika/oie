@@ -54,7 +54,7 @@ class SymptomDayRuleTest {
 
     @Test
     fun `the overlap card counts every entry as an allergy day and a day mark alone as none`() {
-        val result = analyze(entries, pollen, marks = listOf(DatedStation(markOnly, OieStation.TALLINN)))
+        val result = analyze(entries, oie, marks = listOf(DatedStation(markOnly, OieStation.TALLINN)))
 
         assertEquals("four entry days and one marked day", 5, result.totalSymptomDays)
         assertEquals(4, result.allergyImpacts.single { it.indicatorId == birch }.overlapCount)
@@ -64,7 +64,7 @@ class SymptomDayRuleTest {
     @Test
     fun `the medication comparison counts the same days as symptom days`() = runBlocking {
         val analysis = comparison(
-            entries, pollen, marks = listOf(SymptomMark(date = markOnly, stationId = OieStation.TALLINN.id))
+            entries, oie, marks = listOf(SymptomMark(date = markOnly, stationId = OieStation.TALLINN.id))
         )
 
         val symptomDays = analysis.timeline.filter { it.hasSymptoms }.map { it.date }

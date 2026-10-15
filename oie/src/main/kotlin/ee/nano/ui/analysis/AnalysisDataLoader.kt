@@ -21,6 +21,7 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.model.symptomFeelingByDate
+import ee.nano.ui.common.showsOwnRecords
 import ee.nano.util.AppLog
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
@@ -116,7 +117,7 @@ internal class AnalysisDataLoader(
         ownRemoteAllergensByDate = allergensByDate
         ownRemoteSymptomIdsByDate = symptomIdsByDate
         ownRemoteDiarySymptomsByDate = diarySymptomsByDate
-        fetchData()
+        if (showsOwnRecords(showOwnData(), activeTargetUid())) fetchData()
     }
 
     fun clearOwnRemoteData() = setOwnRemoteData(
@@ -161,7 +162,14 @@ internal class AnalysisDataLoader(
                     )
                 }
 
-                val load = LoadInputs(state, shouldLoadLocalData = showOwnData() || activeTargetUid() != null, symptomIds = monitoredSymptomIds())
+                val showOwn = showOwnData()
+                val targetUid = activeTargetUid()
+                val load = LoadInputs(
+                    state,
+                    shouldLoadLocalData = showOwn || targetUid != null,
+                    includeOwnRemote = showsOwnRecords(showOwn, targetUid),
+                    symptomIds = monitoredSymptomIds()
+                )
                 val markedDates = loadMarkedDates(load)
                 val localDiary = loadLocalDiary(load)
                 val symptomDays = mergeSymptomDays(load, markedDates, localDiary)
@@ -193,9 +201,16 @@ internal class AnalysisDataLoader(
         }
     }
 
-    private class LoadInputs(val state: AnalysisDataUiState, val shouldLoadLocalData: Boolean, val symptomIds: Set<Long>) {
+    private class LoadInputs(
+        val state: AnalysisDataUiState,
+        val shouldLoadLocalData: Boolean,
+        val includeOwnRemote: Boolean,
+        val symptomIds: Set<Long>
+    ) {
         val showQuickMarks = symptomIds.isEmpty() || MARKED_DAY_SYMPTOM_ID in symptomIds
         val range = state.startDate..state.endDate
+
+        fun <T> ownRemote(data: T, empty: T): T = if (includeOwnRemote) data else empty
     }
 
     private class LocalDiary(
@@ -222,7 +237,7 @@ internal class AnalysisDataLoader(
                 .toSet()
         } else emptySet()
 
-        val ownRemoteMarkDates = if (load.showQuickMarks) {
+        val ownRemoteMarkDates = if (load.showQuickMarks && load.includeOwnRemote) {
             ownRemoteSymptomMarks
                 .filter { it.date in load.range }
                 .map    { it.date }
@@ -266,7 +281,7 @@ internal class AnalysisDataLoader(
             listOf(
                 local.diarySymptomsByDate,
                 externalDiarySymptomsByDate.filterKeys { it in load.range },
-                ownRemoteDiarySymptomsByDate.filterKeys { it in load.range }
+                load.ownRemote(ownRemoteDiarySymptomsByDate, emptyMap()).filterKeys { it in load.range }
             ),
             symptomIds
         )
@@ -274,13 +289,13 @@ internal class AnalysisDataLoader(
         val allergensByDate = if (load.showQuickMarks) mergeAllergensByDate(
             local.allergensByDate,
             externalAllergensByDate.filterKeys { it in load.range },
-            ownRemoteAllergensByDate.filterKeys { it in load.range }
+            load.ownRemote(ownRemoteAllergensByDate, emptyMap()).filterKeys { it in load.range }
         ) else emptyMap()
 
         val combinedSymptomIdsByDate = mergeSymptomIdsByDate(
             localSymptomIdsByDate,
             externalSymptomIdsByDate.filterKeys { it in load.range },
-            ownRemoteSymptomIdsByDate.filterKeys { it in load.range }
+            load.ownRemote(ownRemoteSymptomIdsByDate, emptyMap()).filterKeys { it in load.range }
         )
             .mapValues { (_, ids) -> ids.filter { symptomIds.isEmpty() || it in symptomIds } }
             .filterValues { it.isNotEmpty() }
@@ -307,7 +322,10 @@ internal class AnalysisDataLoader(
         }
         val mergedMedication = mergeMedicationLayers(
             MedicationLayer(localMedicationEntries, localMedicationRecords.values.toList()),
-            MedicationLayer(inRange(ownRemoteMedicationEntries), ownRemoteMedicationRecords),
+            MedicationLayer(
+                inRange(load.ownRemote(ownRemoteMedicationEntries, emptyList())),
+                load.ownRemote(ownRemoteMedicationRecords, emptyList())
+            ),
             MedicationLayer(inRange(externalMedicationEntries), externalMedicationRecords)
         )
         val medicationRecords = mergedMedication.records.associateBy { it.id }

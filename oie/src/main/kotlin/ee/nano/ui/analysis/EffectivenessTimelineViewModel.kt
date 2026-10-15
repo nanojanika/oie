@@ -8,6 +8,7 @@ import ee.nano.domain.model.isAnalysisRangeTooLong
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.ui.common.showsOwnRecords
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,12 @@ import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
 
 private const val TAG = "EffectivenessTimeline"
+
+private fun evidenceTarget(person: PersonTarget): PersonTarget? = when {
+    person.showsOwnRecords() -> PersonTarget.Self
+    person == PersonTarget.Self -> null
+    else -> person
+}
 
 data class TimelineScreenState(
     val timeline: EffectivenessTimelineUiState = EffectivenessTimelineUiState.Loading,
@@ -77,8 +84,15 @@ class EffectivenessTimelineViewModel(
                     _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
                     return@collectLatest
                 }
+                val target = evidenceTarget(context.activePerson)
+                if (target == null) {
+                    _selectedDay.value = null
+                    _selectedEvidence.value = null
+                    _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                    return@collectLatest
+                }
                 var initialLoad = true
-                getEffectivenessTimelineUseCase.observeEvidenceChanges(context.activePerson)
+                getEffectivenessTimelineUseCase.observeEvidenceChanges(target)
                     .onStart { emit(Unit) }
                     .collectLatest {
                         val keepShown = !initialLoad && _timelineState.value is EffectivenessTimelineUiState.Success
@@ -93,7 +107,7 @@ class EffectivenessTimelineViewModel(
                             getEffectivenessTimelineUseCase(
                                 startDate = startDate,
                                 endDate = endDate,
-                                target = context.activePerson,
+                                target = target,
                                 station = context.station
                             )
                         }

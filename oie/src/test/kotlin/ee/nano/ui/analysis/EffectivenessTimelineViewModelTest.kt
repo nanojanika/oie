@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.effectivenessTimelineViewModel
+import ee.nano.ui.common.showsOwnRecords
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
 
@@ -102,6 +103,39 @@ class EffectivenessTimelineViewModelTest {
         coVerify { 
             useCase(startDate = any(), endDate = any(), target = newPerson, station = any()) 
         }
+    }
+
+    @Test
+    fun `reads the owner's evidence through the shared own-records rule`() = runTest {
+        mockkStatic(PERSON_TARGET_IDS)
+        try {
+            every { PersonTarget.Self.showsOwnRecords() } returns false
+            every { PersonTarget.LinkedChild("child_1").showsOwnRecords() } returns true
+            viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { useCase(any(), any(), any(), any()) }
+            assertEquals(EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList())), viewModel.timelineState.value)
+
+            selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
+            advanceUntilIdle()
+            coVerify(exactly = 1) { useCase(any(), any(), PersonTarget.Self, any()) }
+            verify { useCase.observeEvidenceChanges(PersonTarget.Self) }
+        } finally {
+            unmockkStatic(PERSON_TARGET_IDS)
+        }
+    }
+
+    @Test
+    fun `with the real rule the owner's evidence is read for Self and another person's for them`() = runTest {
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+        advanceUntilIdle()
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
+        advanceUntilIdle()
+
+        val targets = mutableListOf<PersonTarget>()
+        coVerify { useCase(any(), any(), capture(targets), any()) }
+        assertEquals(listOf(PersonTarget.Self, PersonTarget.ManagedDependent("dep_1")), targets)
     }
 
     @Test
@@ -360,5 +394,9 @@ class EffectivenessTimelineViewModelTest {
         } finally {
             unstubAndroidLog()
         }
+    }
+
+    private companion object {
+        const val PERSON_TARGET_IDS = "ee.nano.ui.common.PersonTargetIdsKt"
     }
 }

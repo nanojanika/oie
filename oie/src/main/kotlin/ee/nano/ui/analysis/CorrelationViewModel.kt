@@ -35,6 +35,7 @@ import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.ui.common.showsOwnRecords
 import ee.nano.ui.common.targetUid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingCommand
@@ -218,7 +219,7 @@ class CorrelationViewModel(
                 val targetUid = activeTargetUid
 
                 val loadLocal = showOwnData || targetUid != null
-                val includeOwnRemote = showOwnData && targetUid == null
+                val includeOwnRemote = showsOwnRecords(showOwnData, targetUid)
 
                 val localEntries = if (loadLocal) diaryEntries.getEntriesInRange(startIso, endIso, targetUid) else emptyList()
                 val localDiarySymptoms = if (loadLocal) {
