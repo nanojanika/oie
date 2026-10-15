@@ -5,6 +5,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeOieRepository
 import ee.nano.testsupport.FakeSyncRoles
@@ -17,6 +18,7 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -33,6 +35,7 @@ class CalendarRemoteWritesTest {
     private val profiles = FakeUserProfileRepository()
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val router = mockk<RemoteWriteRouter>(relaxed = true)
+    private val dayMarks = FakeDayMarkRepository()
 
     init {
         Dispatchers.setMain(dispatcher)
@@ -47,6 +50,7 @@ class CalendarRemoteWritesTest {
         profileStore = profiles,
         sync = sync,
         remoteWrites = router,
+        dayMarks = dayMarks,
         contextRepo = selectedContextRepository(profiles)
     )
 
@@ -120,6 +124,77 @@ class CalendarRemoteWritesTest {
         verify { router.deleteMedicationTakenLogRemote(3L, DEPENDENT) }
         verify { router.uploadMedicationEntry(entry, CHILD, record) }
         verify { router.deleteMedicationEntryRemote(4L, DEPENDENT) }
+    }
+
+    private val removedMark = SymptomMark(id = 5L, date = DATE, notes = "aevastab", createdAt = 7L, stationId = 2)
+    private val answers = mutableListOf<Boolean>()
+
+    private fun restore(removed: RemovedDayMark) {
+        viewModel.restoreDayMark(removed) { answers += it }
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test
+    fun `each remote removal is restored through the router for its home and person, stamped`() {
+        every { router.toggleChildSymptomMark(CHILD, DATE) } returns removedMark
+        every { router.toggleDependentSymptomMark(DEPENDENT, DATE) } returns removedMark.copy(id = 6L)
+        every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns removedMark.copy(id = 7L)
+        every { router.restoreRemoteSymptomMark(any(), any(), any(), any()) } returns true
+
+        val removals = listOf(
+            requireNotNull(viewModel.toggleChildSymptomMark(CHILD, DATE)),
+            requireNotNull(viewModel.toggleDependentSymptomMark(DEPENDENT, DATE)),
+            requireNotNull(viewModel.deleteOwnRemoteSymptomMarkByDate(DATE))
+        )
+        removals.forEach(::restore)
+
+        assertEquals(listOf(CHILD, DEPENDENT, null), removals.map { it.personKey })
+        assertEquals(listOf(true, true, true), answers)
+        verify { router.restoreRemoteSymptomMark(RemoteWriteRouter.MarkHome.CHILD, CHILD, removedMark, any()) }
+        verify { router.restoreRemoteSymptomMark(RemoteWriteRouter.MarkHome.DEPENDENT, DEPENDENT, removedMark.copy(id = 6L), any()) }
+        verify { router.restoreRemoteSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, removedMark.copy(id = 7L), any()) }
+    }
+
+    @Test
+    fun `a tap that adds a mark offers nothing to restore`() {
+        every { router.toggleChildSymptomMark(CHILD, DATE) } returns null
+        every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns null
+
+        assertEquals(null, viewModel.toggleChildSymptomMark(CHILD, DATE))
+        assertEquals(null, viewModel.deleteOwnRemoteSymptomMarkByDate(DATE))
+    }
+
+    @Test
+    fun `a quick second tap on a mark the listener still shows offers it only once, until it is restored`() {
+        every { router.toggleChildSymptomMark(CHILD, DATE) } returns removedMark
+        every { router.restoreRemoteSymptomMark(any(), any(), any(), any()) } returns true
+
+        val first = viewModel.toggleChildSymptomMark(CHILD, DATE)
+        val second = viewModel.toggleChildSymptomMark(CHILD, DATE)
+        restore(requireNotNull(first))
+        val afterRestore = viewModel.toggleChildSymptomMark(CHILD, DATE)
+
+        assertEquals(null, second)
+        assertEquals(first, afterRestore)
+    }
+
+    @Test
+    fun `a parent-written own mark is not restored over a mark made here meanwhile`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 9L, date = DATE)) }
+
+        restore(RemovedDayMark(removedMark, RemovedDayMark.Home.OwnRemote))
+
+        assertEquals(listOf(false), answers)
+        verify(exactly = 0) { router.restoreRemoteSymptomMark(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a restore that fails is logged and reports nothing written`() {
+        every { router.restoreRemoteSymptomMark(any(), any(), any(), any()) } throws IllegalStateException("disk")
+
+        restore(RemovedDayMark(removedMark, RemovedDayMark.Home.Child(CHILD)))
+
+        assertEquals(listOf(false), answers)
     }
 
     @Test

@@ -221,7 +221,7 @@ class SyncViewModel(
 
     fun selectExclusivePerson(uid: String?): Unit = selection.selectExclusivePerson(uid)
 
-    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = writes.toggleDependentSymptomMark(dependentId, dateStr)
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) { writes.toggleDependentSymptomMark(dependentId, dateStr) }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) { writes.uploadDependentSymptomMark(dependentId, mark) }
 
@@ -261,11 +261,11 @@ class SyncViewModel(
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null): Unit = writes.deleteMedicationTakenLogRemote(logId, targetUid)
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) { writes.deleteOwnRemoteSymptomMarkByDate(dateStr) }
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark) { writes.updateChildSymptomMark(childUid, mark) }
 
-    fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = writes.toggleChildSymptomMark(childUid, dateStr)
+    fun toggleChildSymptomMark(childUid: String, dateStr: String) { writes.toggleChildSymptomMark(childUid, dateStr) }
 
     init {
         viewModelScope.launch {

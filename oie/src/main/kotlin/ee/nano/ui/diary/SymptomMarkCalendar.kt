@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.ui.common.LocalUndoController
+import ee.nano.ui.common.UndoController
 import ee.nano.util.enumOrNull
 import java.util.Locale
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -18,6 +19,7 @@ import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -157,7 +159,7 @@ fun SymptomMarkCalendar(
             onDelete           = {
                 when (origin) {
                     SymptomNoteOrigin.CHILD,
-                    SymptomNoteOrigin.REMOTE_OWN -> actions.onSymptomDayTap(date)
+                    SymptomNoteOrigin.REMOTE_OWN -> actions.onSymptomDayTap(date) {}
                     SymptomNoteOrigin.LOCAL -> actions.onRemoveSymptomMark(date, noteDialogMarkId)
                     SymptomNoteOrigin.NEW_CHILD,
                     SymptomNoteOrigin.NEW_LOCAL -> Unit
@@ -218,6 +220,9 @@ fun SymptomMarkCalendar(
                     onPrev      = { actions.onNavigateMonth(-1) },
                     onNext      = { actions.onNavigateMonth(1) },
                     onDayTap    = { date ->
+                        val offerRestore: (RemovedDayMark) -> Unit = { removed ->
+                            offerDayMarkRestore(undoController, removed, lang, actions.currentPersonKey, actions.onRestoreDayMark)
+                        }
                         when (resolveSymptomDayTapAction(
                             isReadOnly = state.isSymptomTabReadOnly,
                             activeTargetUid = state.activeTargetUid,
@@ -226,8 +231,8 @@ fun SymptomMarkCalendar(
                             remoteOwnSymptomDates = state.remoteOwnSymptomDates
                         )) {
                             SymptomDayTapAction.NONE -> Unit
-                            SymptomDayTapAction.DELEGATE -> actions.onSymptomDayTap(date)
-                            SymptomDayTapAction.TOGGLE_LOCAL -> actions.onToggleSymptomMark(date, null)
+                            SymptomDayTapAction.DELEGATE -> actions.onSymptomDayTap(date, offerRestore)
+                            SymptomDayTapAction.TOGGLE_LOCAL -> actions.onToggleSymptomMark(date, null, offerRestore)
                         }
                     },
                     onDayLongPress = { date ->
@@ -279,6 +284,21 @@ fun SymptomMarkCalendar(
 }
 
 private const val FOCUS_RESTORE_FRAME_LIMIT = 12
+
+internal fun offerDayMarkRestore(
+    undoController: UndoController,
+    removed: RemovedDayMark,
+    lang: AppLanguage,
+    currentPersonKey: () -> String?,
+    restore: (RemovedDayMark, (Boolean) -> Unit) -> Unit
+) {
+    undoController.requestReported(
+        message = AppStrings.get("undo.mark_removed", lang),
+        actionLabel = AppStrings.get("undo.action", lang),
+        nothingRestoredMessage = AppStrings.get("undo.mark_not_restored", lang),
+        guard = { currentPersonKey() == removed.personKey }
+    ) { report -> restore(removed, report) }
+}
 
 internal fun resolveSymptomMarkedDates(
     activeTargetUid: String?,

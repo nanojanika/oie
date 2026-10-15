@@ -495,7 +495,6 @@
     <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }</ID>
     <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.i(tag) { if (revoked) "Exact alarms were revoked; replanning the Room reminders" else "First start on this install; planning the Room reminders" }</ID>
     <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$adopted == null -&gt; AppLog.w(tag, "Auto-adoption skipped: unknown medication") { "entry ${remoteEntry.id}, medication ${remoteEntry.medicationId}" }</ID>
-    <ID>MaxLineLength:RemoteWriteRouter.kt$RemoteWriteRouter$return upload(KIND_SYMPTOM, mark.id, dependentId, needsSignIn = true) { parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) } }</ID>
     <ID>MaxLineLength:SettingsPairingSection.kt$ChildLinkDialogState$if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }</ID>
     <ID>MaxLineLength:SettingsPairingSection.kt$LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid })</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.pairing_failed" to mapOf(AppLanguage.ET to "Ühendamine ebaõnnestus. Kas soovid uut koodi?", AppLanguage.EN to "Connecting failed. Do you want a new code?")</ID>
@@ -582,7 +581,6 @@
     <ID>ReturnCount:ReminderPlatform.kt$internal fun medicationNotificationsAvailable(context: Context): Boolean</ID>
     <ID>ReturnCount:ReminderSyncManager.kt$ReminderSyncManager$private suspend fun resolveReminder( key: ScopedMedicationEntryId ): Triple&lt;MedicationEntry, MedicationRecord?, String?&gt;?</ID>
     <ID>ReturnCount:RemoteDeleteOutbox.kt$RemoteDeleteOutbox$suspend fun sendQueued(tombstone: PendingRemoteCleanup, uid: String): Boolean</ID>
-    <ID>ReturnCount:RemoteWriteRouter.kt$RemoteWriteRouter$private fun canWriteFor(targetUid: String?): Boolean</ID>
     <ID>ReturnCount:SeasonBanner.kt$private fun oiePeriodText(dateRange: DateRange?, measurements: List&lt;OieMeasurement&gt;, lang: AppLanguage): String?</ID>
     <ID>ReturnCount:SyncService.kt$SyncService$override suspend fun deleteAccount(): Boolean</ID>
     <ID>ReturnCount:SyncService.kt$SyncService$override suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean): LinkedChild?</ID>

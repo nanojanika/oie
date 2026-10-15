@@ -176,6 +176,18 @@ class UndoSurfaceSourceTest {
         )
     }
 
+    @Test
+    fun `a tap that removes a day mark offers it back and the confirmed card delete does not`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt").readText()
+        val onDayTap = source.substringAfter("onDayTap    = { date ->").substringBefore("onDayLongPress")
+        val cardDelete = source.substringAfter("onDelete           = {").substringBefore("onDismiss")
+
+        assertTrue(onDayTap.containsCode("actions.onSymptomDayTap(date, offerRestore)"))
+        assertTrue(onDayTap.containsCode("actions.onToggleSymptomMark(date, null, offerRestore)"))
+        assertTrue(cardDelete.containsCode("actions.onSymptomDayTap(date) {}"))
+        assertFalse(cardDelete.contains("offerRestore"))
+    }
+
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 
     @Test

@@ -413,9 +413,9 @@ class DiaryOverlayInteractionTest {
                     SymptomMarkCalendar(
                         state = symptomCalendarState(date, mark).copy(activeTargetUid = targetUid.value),
                         actions = noOpCalendarActions().copy(
-                            onSymptomDayTap = { mutations++ },
+                            onSymptomDayTap = { _, _ -> mutations++ },
                             onSymptomDayLongPress = { _, _, _, _ -> mutations++; true },
-                            onToggleSymptomMark = { _, _ -> mutations++ },
+                            onToggleSymptomMark = { _, _, _ -> mutations++ },
                             onUpdateSymptomMarkNote = { _, _, _, _, _ -> mutations++ },
                             onMarkDay = { _, _ -> mutations++ },
                             onRemoveSymptomMark = { _, _ -> mutations++ },
@@ -661,9 +661,9 @@ class DiaryOverlayInteractionTest {
         onDayTap = {},
         onSubTabChanged = {},
         onUpdateHeader = {},
-        onSymptomDayTap = {},
+        onSymptomDayTap = { _, _ -> },
         onSymptomDayLongPress = { _, _, _, _ -> false },
-        onToggleSymptomMark = { _, _ -> },
+        onToggleSymptomMark = { _, _, _ -> },
         onUpdateSymptomMarkNote = { _, _, _, _, _ -> },
         onUpdateRemoteOwnMark = { false },
         onMarkMedicationTaken = {},
