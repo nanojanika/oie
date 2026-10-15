@@ -6,7 +6,8 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
-import ee.nano.domain.model.dominantSeverity
+import ee.nano.domain.model.dayTotal
+import ee.nano.domain.model.totalSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
@@ -44,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.EmojiSize
@@ -145,8 +148,8 @@ private fun DayCard(
 ) {
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
-    val totalIndex    = readings.sumOf { it.concentration?.toDouble() ?: 0.0 }
-    val totalSeverity = readings.dominantSeverity()
+    val totalIndex    = readings.dayTotal()
+    val totalSeverity = readings.totalSeverity()
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -192,7 +195,7 @@ private fun DayCard(
                         MedicationDayBadge(activeMeds)
                     }
                 }
-                TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
+                TotalIndexChip(total = totalIndex, severity = totalSeverity)
             }
 
             Spacer(modifier = Modifier.height(Spacing.sm))
@@ -221,8 +224,10 @@ private fun DayCard(
 
 @Composable
 private fun TotalIndexChip(total: Int, severity: OieSeverity) {
+    val description = dayTotalChipDescription(total, severity, LocalAppLanguage.current)
     Row(
         modifier = Modifier
+            .clearAndSetSemantics { contentDescription = description }
             .clip(RoundedCornerShape(50))
             .background(severity.color.copy(alpha = 0.12f))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),

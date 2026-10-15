@@ -86,4 +86,27 @@ class OieMeasurementTest {
         assertEquals(OieSeverity.NONE, listOf(reading("Ei tuvastatud", OieIndicator.BIRCH.id)).dominantSeverity())
         assertEquals(OieSeverity.NONE, emptyList<OieMeasurement>().dominantSeverity())
     }
+
+    @Test
+    fun `the day total takes the Kokku scale, not the dominant species'`() {
+        val grass = reading("35", OieIndicator.GRASS.id)
+        assertEquals(OieSeverity.HIGH, listOf(grass).dominantSeverity())
+        assertEquals(35, listOf(grass).dayTotal())
+        assertEquals(OieSeverity.MODERATE, listOf(grass).totalSeverity())
+
+        assertEquals(OieSeverity.HIGH, listOf(reading("60", OieIndicator.BIRCH.id), reading("50", OieIndicator.ALDER.id)).totalSeverity())
+        assertEquals(OieSeverity.LOW, listOf(reading("4", OieIndicator.BIRCH.id), reading("3", OieIndicator.GRASS.id)).totalSeverity())
+        val birch1004 = listOf(reading("100.4", OieIndicator.BIRCH.id))
+        assertEquals(100, birch1004.dayTotal())
+        assertEquals(OieSeverity.MODERATE, birch1004.totalSeverity())
+        assertEquals(OieSeverity.HIGH, listOf(reading("100.6", OieIndicator.BIRCH.id)).totalSeverity())
+        assertEquals(OieSeverity.MODERATE, listOf(reading("9.5", OieIndicator.BIRCH.id)).totalSeverity())
+        assertEquals(OieSeverity.LOW, listOf(reading("9,4", OieIndicator.BIRCH.id)).totalSeverity())
+        assertEquals(1, listOf(reading("0.4", OieIndicator.BIRCH.id)).dayTotal())
+
+        assertEquals(5, listOf(reading("-3", OieIndicator.BIRCH.id), reading("5", OieIndicator.GRASS.id)).dayTotal())
+        assertEquals(OieSeverity.LOW, listOf(reading("Ei tuvastatud", OieIndicator.BIRCH.id), reading("5", OieIndicator.GRASS.id)).totalSeverity())
+        assertEquals(OieSeverity.NONE, listOf(reading("Ei tuvastatud", OieIndicator.BIRCH.id), reading("0", OieIndicator.GRASS.id)).totalSeverity())
+        assertEquals(OieSeverity.NONE, emptyList<OieMeasurement>().totalSeverity())
+    }
 }

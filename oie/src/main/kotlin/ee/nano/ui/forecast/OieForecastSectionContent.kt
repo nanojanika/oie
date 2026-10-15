@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +74,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
+import ee.nano.domain.model.dayTotalOf
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
@@ -89,6 +91,7 @@ import ee.nano.ui.oie.BannerSourceLocationLine
 import ee.nano.ui.oie.SeverityLegendRow
 import ee.nano.ui.oie.MarkedDayBadge
 import ee.nano.ui.oie.TrendArrow
+import ee.nano.ui.oie.dayTotalChipDescription
 import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
@@ -98,7 +101,6 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
-import kotlin.math.roundToInt
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
@@ -532,8 +534,8 @@ internal fun ForecastDayValueCard(
     val visible = day.species.filter { it.visibility != "hidden" }
     val readings = visible.filter { it.isAvailable && it.value != null }
     val missing = visible.filterNot { it.isAvailable && it.value != null }
-    val totalIndex = readings.sumOf { it.value ?: 0.0 }
-    val totalSeverity = OieSeverity.fromForecast(totalIndex.toFloat())
+    val totalIndex = dayTotalOf(readings.map { it.value })
+    val totalSeverity = OieSeverity.fromDayTotal(totalIndex)
     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
 
     Card(
@@ -569,7 +571,7 @@ internal fun ForecastDayValueCard(
                     }
                 }
                 if (readings.isNotEmpty()) {
-                    TotalIndexChip(total = forecastDayTotal(totalIndex), severity = totalSeverity)
+                    TotalIndexChip(total = totalIndex, severity = totalSeverity)
                 }
             }
 
@@ -611,13 +613,12 @@ internal fun ForecastDayValueCard(
     }
 }
 
-internal fun forecastDayTotal(sum: Double): Int =
-    if (sum > 0.0) maxOf(1, sum.roundToInt()) else 0
-
 @Composable
 private fun TotalIndexChip(total: Int, severity: OieSeverity) {
+    val description = dayTotalChipDescription(total, severity, LocalAppLanguage.current)
     Row(
         modifier = Modifier
+            .clearAndSetSemantics { contentDescription = description }
             .clip(RoundedCornerShape(50))
             .background(severity.color.copy(alpha = 0.12f))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),

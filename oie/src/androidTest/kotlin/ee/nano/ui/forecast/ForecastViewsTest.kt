@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -78,7 +79,7 @@ class ForecastViewsTest {
         val list = composeRule.onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasText("11.05.2026"))
         composeRule.onNodeWithText("11.05.2026").assertIsDisplayed()
-        composeRule.onNodeWithText("Σ 12").assertIsDisplayed()
+        composeRule.onNode(dayTotal(12, lang)).assertIsDisplayed()
         list.performScrollToNode(hasText("12.05.2026"))
         composeRule.onNodeWithText("12.05.2026").assertIsDisplayed()
         composeRule.onNodeWithText(missing(lang)).assertIsDisplayed()
@@ -96,7 +97,7 @@ class ForecastViewsTest {
             )
         }
 
-        composeRule.onNodeWithText("Σ 5").assertIsDisplayed()
+        composeRule.onNode(dayTotal(5, lang)).assertIsDisplayed()
         composeRule.onNodeWithText("${missing(lang)}: ${speciesName("BIRCH", lang)}").assertIsDisplayed()
         composeRule.onNodeWithText("30.0").assertDoesNotExist()
         composeRule.onNodeWithText(label("BIRCH", lang)).assertDoesNotExist()
@@ -109,7 +110,7 @@ class ForecastViewsTest {
             ForecastDayValueCard(day = day("2026-05-11", species("BIRCH", 0.0), species("GRASS", null)))
         }
 
-        composeRule.onNodeWithText("Σ 0").assertIsDisplayed()
+        composeRule.onNode(dayTotal(0, lang)).assertIsDisplayed()
         composeRule.onNodeWithText("${missing(lang)}: ${speciesName("GRASS", lang)}").assertIsDisplayed()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
     }
@@ -123,7 +124,7 @@ class ForecastViewsTest {
             )
         }
 
-        composeRule.onNodeWithText("Σ 25").assertIsDisplayed()
+        composeRule.onNode(dayTotal(25, lang)).assertIsDisplayed()
         composeRule.onNodeWithText(label("ALDER", lang)).assertDoesNotExist()
         composeRule.onNodeWithText("0.0").assertDoesNotExist()
         val grassLeft = composeRule.onNodeWithText("20.0").fetchSemanticsNode().boundsInRoot.left
@@ -143,7 +144,7 @@ class ForecastViewsTest {
         composeRule.onNodeWithText(
             "${missing(lang)}: ${speciesName("GRASS", lang)}, ${speciesName("ALDER", lang)}"
         ).assertIsDisplayed()
-        composeRule.onNodeWithText("Σ 3").assertIsDisplayed()
+        composeRule.onNode(dayTotal(3, lang)).assertIsDisplayed()
     }
 
     @Test
@@ -159,7 +160,7 @@ class ForecastViewsTest {
         composeRule.onNodeWithText("11.05.2026").assertIsDisplayed()
         composeRule.onNodeWithText("12.05.2026").assertIsDisplayed()
         composeRule.onAllNodesWithText(missing(lang)).assertCountEquals(2)
-        composeRule.onNodeWithText("Σ", substring = true).assertDoesNotExist()
+        composeRule.onNode(anyDayTotal(lang)).assertDoesNotExist()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
         composeRule.onNodeWithText("12.0").assertDoesNotExist()
     }
@@ -173,8 +174,8 @@ class ForecastViewsTest {
 
         composeRule.onNodeWithText("0.4").assertIsDisplayed()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
-        composeRule.onNodeWithText("Σ 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Σ 0").assertDoesNotExist()
+        composeRule.onNode(dayTotal(1, lang)).assertIsDisplayed()
+        composeRule.onNode(dayTotal(0, lang)).assertDoesNotExist()
     }
 
     private fun assertAllMissing(lang: AppLanguage) {
@@ -190,7 +191,7 @@ class ForecastViewsTest {
         }
 
         composeRule.onNodeWithText(missing(lang)).assertIsDisplayed()
-        composeRule.onNodeWithText("Σ", substring = true).assertDoesNotExist()
+        composeRule.onNode(anyDayTotal(lang)).assertDoesNotExist()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
     }
 
@@ -206,7 +207,7 @@ class ForecastViewsTest {
             )
         }
 
-        composeRule.onNodeWithText("Σ 12").assertIsDisplayed()
+        composeRule.onNode(dayTotal(12, lang)).assertIsDisplayed()
         composeRule.onNodeWithText("${missing(lang)}: ${speciesName("GRASS", lang)}").assertIsDisplayed()
         composeRule.onNodeWithText(label("BIRCH", lang)).assertIsDisplayed()
         composeRule.onNodeWithText("12.4").assertIsDisplayed()
@@ -228,7 +229,7 @@ class ForecastViewsTest {
         }
 
         composeRule.onNodeWithText(notDetected(lang)).assertIsDisplayed()
-        composeRule.onNodeWithText("Σ 0").assertIsDisplayed()
+        composeRule.onNode(dayTotal(0, lang)).assertIsDisplayed()
         composeRule.onNodeWithText(missing(lang), substring = true).assertDoesNotExist()
     }
 
@@ -287,6 +288,14 @@ class ForecastViewsTest {
         composeRule.onNodeWithText(infoTitle(lang)).assertExists()
         composeRule.onAllNodesWithText(missing(lang)).assertCountEquals(1)
     }
+
+    private fun dayTotal(total: Int, lang: AppLanguage) = hasContentDescription(
+        AppStrings.get("severity.day_total_cd", lang).substringBefore("{level}").replace("{total}", "$total"),
+        substring = true
+    )
+
+    private fun anyDayTotal(lang: AppLanguage) =
+        hasContentDescription(AppStrings.get("severity.day_total_cd", lang).substringBefore("{total}"), substring = true)
 
     private fun setContent(lang: AppLanguage, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent {
