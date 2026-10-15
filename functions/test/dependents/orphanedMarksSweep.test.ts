@@ -41,6 +41,7 @@ test("deletes the marks of dependents whose doc is gone and keeps the others", a
 
   assert.deepEqual(fake.deleted, ["marks/p1/dependents/gone"]);
   assert.deepEqual(result, { deleted: 1, failed: 0 });
+  assert.deepEqual(fake.logs, ["Orphaned dependent marks swept: 1 deleted, 0 failed"]);
 });
 
 test("a failure for one user or dependent is logged and the sweep goes on", async () => {
@@ -58,14 +59,18 @@ test("a failure for one user or dependent is logged and the sweep goes on", asyn
 
   assert.deepEqual(fake.deleted, ["marks/p2/dependents/gone", "marks/p3/dependents/gone"]);
   assert.deepEqual(result, { deleted: 2, failed: 3 });
-  assert.equal(fake.logs.filter((m) => m.startsWith("warn:")).length, 3);
+  assert.equal(fake.logs.filter((m) => m.startsWith("warn:")).length, 4);
+  assert.equal(fake.logs.at(-1), "warn: Orphaned dependent marks swept: 2 deleted, 3 failed");
 });
 
-test("a failed listing of the owners is logged and ends the run", async () => {
+test("a failed listing of the owners is logged, no owners are swept and the run still ends with the summary", async () => {
   const fake = fakeFirestore({}, [], ["marks"]);
 
   assert.deepEqual(await sweepOrphanedDependentMarks(fake.firestore, fake.logger), { deleted: 0, failed: 1 });
-  assert.deepEqual(fake.logs, ["warn: Listing the marks owners failed"]);
+  assert.deepEqual(fake.logs, [
+    "warn: Listing the marks owners failed",
+    "warn: Orphaned dependent marks swept: 0 deleted, 1 failed"
+  ]);
 });
 
 test("nothing to sweep deletes nothing", async () => {
@@ -73,4 +78,5 @@ test("nothing to sweep deletes nothing", async () => {
 
   assert.deepEqual(await sweepOrphanedDependentMarks(fake.firestore, fake.logger), { deleted: 0, failed: 0 });
   assert.deepEqual(fake.deleted, []);
+  assert.deepEqual(fake.logs, ["Orphaned dependent marks swept: 0 deleted, 0 failed"]);
 });
