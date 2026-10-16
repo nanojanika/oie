@@ -9,7 +9,13 @@ import ee.nano.domain.enum.NavSection
 
 sealed interface LaunchNavigation {
 
-    data class DiaryMedication(val targetUid: String?, val entryId: Long) : LaunchNavigation
+    data class DiaryMedication(
+        val targetUid: String?,
+        val entryId: Long,
+        val entryIdIsRemote: Boolean = false
+    ) : LaunchNavigation {
+        fun courseId(): Long? = entryId.takeIf { it >= 0 }
+    }
 
     data object Settings : LaunchNavigation
 }

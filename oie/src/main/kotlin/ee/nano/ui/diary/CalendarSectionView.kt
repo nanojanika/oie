@@ -284,7 +284,15 @@ fun CalendarSectionView(
                                                     onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
                                                     onManageTakenLogs = if (state.isInactive) null
                                                                         else actions.onManageTakenLogsTap,
-                                                    readOnly       = state.isInactive
+                                                    readOnly       = state.isInactive,
+                                                    highlight      = rememberCourseHighlight(
+                                                        focus          = state.courseFocus,
+                                                        focused        = focusedCourse(
+                                                            state.mergedEntries, state.localEntryIds, state.courseFocus, state.activeTargetUid
+                                                        ),
+                                                        shownTargetUid = state.activeTargetUid,
+                                                        onFocusShown   = actions.onCourseFocused
+                                                    )
                                                 )
                                                 MedicationCatalogSection(
                                                     medications = state.mergedMedications,

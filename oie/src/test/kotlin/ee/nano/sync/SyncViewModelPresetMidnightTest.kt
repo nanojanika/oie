@@ -35,9 +35,9 @@ class SyncViewModelPresetMidnightTest {
     private val dispatcher = StandardTestDispatcher()
     private val profileStore = FakeUserProfileRepository()
     private val sync = FakeSyncRoles().apply { currentUid.value = "parent" }
-    private val contextRepo = selectedContextRepository(profileStore)
 
     private val clock = TestClock("2026-10-15T20:30:00Z")
+    private val contextRepo = selectedContextRepository(profileStore, clock)
     private val originalZone: TimeZone = TimeZone.getDefault()
 
     init {

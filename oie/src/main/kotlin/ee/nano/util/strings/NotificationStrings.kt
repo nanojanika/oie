@@ -10,6 +10,7 @@ internal val NotificationStrings = mapOf(
     "notif.med_default_name" to mapOf(AppLanguage.ET to "Ravim",              AppLanguage.EN to "Medication"),
     "notif.med_body_default" to mapOf(AppLanguage.ET to "Aeg ravimit võtta",  AppLanguage.EN to "Time to take medication"),
     "notif.med_taken_btn"    to mapOf(AppLanguage.ET to "Võetud",             AppLanguage.EN to "Taken"),
+    "notif.med_public_title" to mapOf(AppLanguage.ET to "Ravimi meeldetuletus", AppLanguage.EN to "Medication reminder"),
     "notif.db_update_title"  to mapOf(AppLanguage.ET to "Päeviku andmebaas vajab uuendust", AppLanguage.EN to "The diary database needs an update"),
     "notif.db_update_body"   to mapOf(AppLanguage.ET to "Meeldetuletused ei saa päevikut avada. Uuenda rakendus, et meeldetuletused jälle töötaksid.", AppLanguage.EN to "Reminders cannot open the diary. Update the app so that reminders work again."),
     "notif.role_request_title" to mapOf(AppLanguage.ET to "Uus rolli taotlus",          AppLanguage.EN to "New role request"),

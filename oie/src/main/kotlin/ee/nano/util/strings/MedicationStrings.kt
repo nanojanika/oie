@@ -23,7 +23,6 @@ internal val MedicationStrings = mapOf(
     "med.reminder_time"       to mapOf(AppLanguage.ET to "Meeldetuletuse aeg",  AppLanguage.EN to "Reminder time"),
     "med.save"                to mapOf(AppLanguage.ET to "Salvesta",            AppLanguage.EN to "Save"),
     "med.cancel_btn"          to mapOf(AppLanguage.ET to "Tühista",             AppLanguage.EN to "Cancel"),
-    "med.notification_title"  to mapOf(AppLanguage.ET to "Ravimi meeldetuletus", AppLanguage.EN to "Medication reminder"),
     "med.notification_text"   to mapOf(AppLanguage.ET to "Aeg võtta",           AppLanguage.EN to "Time to take"),
     "med.add_course"             to mapOf(AppLanguage.ET to "+ Lisa ravimikuur",   AppLanguage.EN to "+ Add medication course"),
     "med.unknown"                to mapOf(AppLanguage.ET to "Tundmatu ravim",      AppLanguage.EN to "Unknown medication"),
