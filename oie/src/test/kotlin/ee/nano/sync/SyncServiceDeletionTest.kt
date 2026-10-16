@@ -326,6 +326,19 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `a link the child's side refuses as expired takes back the parent's new link doc`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("pairingCodes/ABCD1234", mapOf("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻"))
+        fake.fail("users/kid/linkedParents/$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        assertNull(syncService.linkChildByCode("ABCD1234", allowExistingUpdate = false))
+
+        assertNull(fake.data("users/$UID/linkedChildren/kid"))
+        assertEquals(mapOf<String, Any?>("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻"), fake.data("pairingCodes/ABCD1234"))
+        assertEquals("sync.error.code_expired", syncService.lastError.value)
+    }
+
+    @Test
     fun `account deletion withdraws the account's requests from every parent's inbox before the links`() = runTest {
         val fake = useFakeFirestore()
         fake.seed("users/$UID/profile/data")

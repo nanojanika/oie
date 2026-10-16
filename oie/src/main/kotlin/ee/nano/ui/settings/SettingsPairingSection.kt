@@ -180,7 +180,7 @@ internal fun SettingsPairingSection(
         if (profile.nickname.isBlank()) {
             AnonymousShareInfo(lang)
         } else {
-            ShareCode(profile, pairingCode, pairingStatus, isFirebase, lang, onGenerateCode, onCopyCode)
+            ShareCode(pairingCode, pairingStatus, isFirebase, lang, onGenerateCode, onCopyCode)
         }
     }
 
@@ -369,7 +369,6 @@ private fun AnonymousShareInfo(lang: AppLanguage) {
 
 @Composable
 private fun ShareCode(
-    profile: UserProfile,
     pairingCode: String?,
     pairingStatus: PairingStatus,
     isFirebase: Boolean,
@@ -380,7 +379,7 @@ private fun ShareCode(
     var showCode by rememberSaveable { mutableStateOf(false) }
 
     if (showCode) {
-        val existingCode = pairingCode ?: profile.pairingCode
+        val existingCode = pairingCode
         if (existingCode != null) {
             PairingCodeCard(
                 code      = existingCode,
@@ -411,7 +410,7 @@ private fun ShareCode(
                 modifier              = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = isFirebase) {
-                        if ((pairingCode ?: profile.pairingCode) == null) {
+                        if (pairingCode == null) {
                             onGenerateCode()
                         }
                         showCode = true

@@ -33,9 +33,10 @@ internal class PairingController(
 
     fun generatePairingCode() {
         scope.launch {
-            val code = relationCommands.generatePairingCode()
+            val generated = relationCommands.generatePairingCode()
+            val code = generated?.code
             _pairingCode.value = code
-            if (code != null) {
+            if (generated != null && code != null) {
                 parentsAtCode = knownParentUids
                 _pairingStatus.value = PairingStatus.GENERATED
                 relationCommands.listenToPairingCodeDeletion(code) {
@@ -43,7 +44,7 @@ internal class PairingController(
                         _pairingStatus.value = PairingStatus.FAILED
                     }
                 }
-                startPairingTimeout()
+                startPairingTimeout(code, (PAIRING_CODE_LIFETIME_MS - generated.sinceCreatedMs).coerceAtLeast(0L))
             }
         }
     }
@@ -55,12 +56,13 @@ internal class PairingController(
         parentsAtCode = emptySet()
     }
 
-    private fun startPairingTimeout() {
+    private fun startPairingTimeout(code: String, remainingMs: Long) {
         pairingTimeoutJob?.cancel()
         pairingTimeoutJob = scope.launch {
-            delay(PAIRING_CODE_LIFETIME_MS)
-            if (_pairingStatus.value == PairingStatus.GENERATED) {
+            delay(remainingMs)
+            if (_pairingCode.value == code && _pairingStatus.value == PairingStatus.GENERATED) {
                 _pairingStatus.value = PairingStatus.EXPIRED
+                relationCommands.withdrawPairingCode(code)
             }
         }
     }

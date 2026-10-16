@@ -19,7 +19,13 @@ service cloud.firestore {
       let code = request.resource.data.pairingCode;
       return code is string
         && exists(/databases/$(database)/documents/pairingCodes/$(code))
-        && get(/databases/$(database)/documents/pairingCodes/$(code)).data.uid == childUid;
+        && get(/databases/$(database)/documents/pairingCodes/$(code)).data.uid == childUid
+        && isFreshPairingCode(get(/databases/$(database)/documents/pairingCodes/$(code)).data);
+    }
+
+    function isFreshPairingCode(code) {
+      return code.get('createdAt', null) is timestamp
+        && request.time < code.createdAt + duration.value(10, 'm');
     }
 
     function hasRoleChangeRequest(childUid) {
@@ -36,8 +42,14 @@ service cloud.firestore {
     }
 
     match /pairingCodes/{code} {
-      allow get: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow get: if isSignedIn() && (
+        resource == null
+        || resource.data.uid == request.auth.uid
+        || isFreshPairingCode(resource.data)
+      );
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'createdAt'])
+        && request.resource.data.createdAt == request.time;
       allow delete: if isSignedIn() && (
         resource.data.uid == request.auth.uid
         || exists(/databases/$(database)/documents/users/$(resource.data.uid)/linkedParents/$(request.auth.uid))

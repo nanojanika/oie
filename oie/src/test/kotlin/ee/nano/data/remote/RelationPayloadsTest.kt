@@ -61,7 +61,10 @@ class RelationPayloadsTest {
         assertEquals(mapOf("nickname" to "Isa", "avatar" to "👨", "pairingCode" to "ABC123"), profileCardToFirestore("Isa", "👨", pairingCode = "ABC123"))
         assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻"), ownProfileToFirestore("Mari", "🐻", role = null))
         assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserRole.PARENT.key), ownProfileToFirestore("Mari", "🐻", UserRole.PARENT))
-        assertEquals(mapOf("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻"), pairingCodeToFirestore("kid", "Mari", "🐻"))
+        assertEquals(
+            mapOf("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻", "createdAt" to FieldValue.serverTimestamp()),
+            pairingCodeToFirestore("kid", "Mari", "🐻")
+        )
     }
 
     @Test

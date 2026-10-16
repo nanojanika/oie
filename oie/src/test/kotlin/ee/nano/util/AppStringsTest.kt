@@ -473,7 +473,7 @@ class AppStringsTest {
         val keys = listOf(
             "sync.error.auth_failed", "sync.error.link_failed", "sync.error.already_linked",
             "sync.error.code_generate_failed", "sync.error.code_not_found", "sync.error.code_invalid",
-            "sync.error.code_self", "sync.error.code_check_failed", "sync.error.account_delete_failed",
+            "sync.error.code_self", "sync.error.code_check_failed", "sync.error.code_expired", "sync.error.account_delete_failed",
             "sync.error.dependent_create_failed", "sync.error.dependent_update_failed",
             "sync.error.dependent_delete_failed", "sync.error.dependent_local_delete_failed",
             "sync.error.unlink_failed", "sync.error.account_deleted_local_data_left"

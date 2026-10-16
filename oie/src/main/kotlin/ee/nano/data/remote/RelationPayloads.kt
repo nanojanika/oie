@@ -20,7 +20,7 @@ fun ownProfileToFirestore(nickname: String, avatar: String, role: UserRole?): Ma
     profileCardToFirestore(nickname, avatar) + (role?.let { mapOf(F.ROLE to it.key) } ?: emptyMap())
 
 fun pairingCodeToFirestore(uid: String, nickname: String, avatar: String): Map<String, Any> =
-    mapOf(F.UID to uid, F.NICKNAME to nickname, F.AVATAR to avatar)
+    mapOf(F.UID to uid, F.NICKNAME to nickname, F.AVATAR to avatar, F.CREATED_AT to FieldValue.serverTimestamp())
 
 fun linkedChildToFirestore(nickname: String, avatar: String): Map<String, String> =
     if (nickname.isBlank()) mapOf(F.AVATAR to avatar) else mapOf(F.NICKNAME to nickname, F.AVATAR to avatar)

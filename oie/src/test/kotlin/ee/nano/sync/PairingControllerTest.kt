@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,6 +43,24 @@ class PairingControllerTest {
         advanceTimeBy(1)
         runCurrent()
         assertEquals(PairingStatus.EXPIRED, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `the expiry counts only the time the rules still give the code, and the expired code is withdrawn`() = runTest {
+        roles.pairingCodeAgeMs = 2 * 60 * 1000L
+        val pairing = controller()
+
+        pairing.generatePairingCode()
+        runCurrent()
+        advanceTimeBy(8 * 60 * 1000L - 1)
+        runCurrent()
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        assertTrue(roles.calls.none { it.name == "withdrawPairingCode" })
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(PairingStatus.EXPIRED, pairing.pairingStatus.value)
+        assertEquals(listOf(listOf<Any?>("ABC123")), roles.calls.filter { it.name == "withdrawPairingCode" }.map { it.args })
     }
 
     @Test

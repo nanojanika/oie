@@ -3,8 +3,11 @@ package ee.nano.domain.sync
 import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 
+data class GeneratedPairingCode(val code: String, val sinceCreatedMs: Long)
+
 interface RelationCommands {
-    suspend fun generatePairingCode(): String?
+    suspend fun generatePairingCode(): GeneratedPairingCode?
+    fun withdrawPairingCode(code: String)
     fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit)
     suspend fun previewChildByCode(code: String): ChildLinkPreview?
     suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false): LinkedChild?
