@@ -13,6 +13,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
@@ -36,7 +37,7 @@ internal class PendingRemoteCleanupFlusher(
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val diaryWrites: DiaryRemoteWrites,
-    medicationWrites: MedicationRemoteWrites,
+    private val medicationWrites: MedicationRemoteWrites,
     private val syncAuth: SyncAuthState,
     private val profileStore: IUserProfileRepository,
     ownRemoteData: OwnRemoteData,
@@ -56,10 +57,12 @@ internal class PendingRemoteCleanupFlusher(
     private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
     private val retryScheduled = AtomicBoolean(false)
 
-    val remoteDeletes = RemoteDeleteOutbox(
+    private val deleteOutbox = RemoteDeleteOutbox(
         scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites), SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
         onSent = { failure -> if (failure == null) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
     )
+
+    val remoteDeletes: RemoteDeleteQueue = StatusQueueingDeletes(deleteOutbox, pendingCleanups) { flushPendingRemoteCleanups() }
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
@@ -173,7 +176,8 @@ internal class PendingRemoteCleanupFlusher(
 
     private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
         when (cleanup.kind) {
-            in PendingRemoteCleanup.DELETE_KINDS -> return remoteDeletes.sendQueued(cleanup, uid)
+            in PendingRemoteCleanup.DELETE_KINDS -> return deleteOutbox.sendQueued(cleanup, uid)
+            in PendingRemoteCleanup.STATUS_KINDS -> sendStatusChange(cleanup, uid)
             PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
                 val survivor = diaryEntries.getEntryWithRows(cleanup.survivorId)?.entry
                 val restored = survivor != null && restoreCheck.needsCheck(survivor.updatedAt)
@@ -210,13 +214,28 @@ internal class PendingRemoteCleanupFlusher(
         return true
     }
 
+    private suspend fun sendStatusChange(change: PendingRemoteCleanup, uid: String) {
+        val status = PendingRemoteCleanup.STATUS_KINDS.getValue(change.kind)
+        try {
+            medicationWrites.uploadMedicationStatusAwait(uid, change.loserId, status, change.survivorId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!e.isPermissionDenied() && !e.isNotFound()) throw e
+            AppLog.d(SYNC_VIEW_MODEL_LOG_TAG) { "status change of course ${change.loserId} dropped: ${if (e.isNotFound()) "gone" else "refused as stale"}" }
+        }
+    }
+
     private suspend fun serverStamp(uid: String, entryId: Long): Long? = stamps.serverUpdatedAt(uid, SyncedCollection.DIARY_ENTRIES, entryId)
 
     private suspend fun restoredCopyStamp(tombstone: PendingRemoteCleanup, uid: String): Long? =
         if (restoreCheck.needsCheck(tombstone.survivorId)) stamps.serverUpdatedAt(uid, collectionOf(tombstone.kind), tombstone.loserId) else null
 
-    private fun restoreStamp(cleanup: PendingRemoteCleanup): Long =
-        if (cleanup.kind in PendingRemoteCleanup.DELETE_KINDS) cleanup.survivorId else 0L
+    private fun restoreStamp(cleanup: PendingRemoteCleanup): Long = when (cleanup.kind) {
+        in PendingRemoteCleanup.DELETE_KINDS -> cleanup.survivorId
+        in PendingRemoteCleanup.STATUS_KINDS -> Long.MAX_VALUE
+        else -> 0L
+    }
 
     private companion object {
         const val FIRST_RETRY_DELAY_MILLIS = 30_000L

@@ -114,6 +114,40 @@ class MedicationSyncManagerTest {
     }
 
     @Test
+    fun `an automatic status change updates the status and its statusBase marker alone, the owner's and a dependent's`() = runManagerTest {
+        fake.seed("marks/$ME/medicationEntries/51", mapOf("startDate" to "2026-05-01", "status" to "ACTIVE", "updatedAt" to 5L))
+        fake.seed("marks/$ME/dependents/$DEP/medicationEntries/52", mapOf("status" to "PLANNED", "updatedAt" to 6L))
+
+        manager.updateCourseStatusAwait(db.marksRoot(ME, ME, isDependent = false), 51L, MedicationStatus.COMPLETED, derivedFrom = 5L)
+        manager.updateCourseStatusAwait(db.marksRoot(ME, DEP, isDependent = true), 52L, MedicationStatus.ACTIVE, derivedFrom = 6L)
+
+        assertEquals(
+            listOf(
+                Write(Op.UPDATE, "marks/$ME/medicationEntries/51", mapOf("status" to "COMPLETED", "statusBase" to 5L)),
+                Write(Op.UPDATE, "marks/$ME/dependents/$DEP/medicationEntries/52", mapOf("status" to "ACTIVE", "statusBase" to 6L))
+            ),
+            fake.writes
+        )
+        assertEquals(
+            "every other field, the stamp too, is left as it was; the marker is added",
+            mapOf("startDate" to "2026-05-01", "status" to "COMPLETED", "updatedAt" to 5L, "statusBase" to 5L),
+            fake.data("marks/$ME/medicationEntries/51")
+        )
+    }
+
+    @Test
+    fun `an automatic status change of a course gone from the server fails and recreates nothing`() = runManagerTest {
+        val failure = runCatching {
+            manager.updateCourseStatusAwait(db.marksRoot(ME, ME, isDependent = false), 51L, MedicationStatus.COMPLETED, derivedFrom = 5L)
+        }.exceptionOrNull()
+
+        assertTrue(failure?.isNotFound() == true)
+        assertEquals(emptyList<Write>(), fake.writes)
+        assertEquals(null, fake.data("marks/$ME/medicationEntries/51"))
+        assertEquals("no rejection card", 0, rejections)
+    }
+
+    @Test
     fun `dependent medication entry also uploads its missing record next to it`() = runManagerTest {
         manager.uploadMedicationEntry(db, ME, DEP, entry, record, isDependent = true)
         advanceUntilIdle()

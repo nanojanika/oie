@@ -27,6 +27,7 @@ object FirestoreFields {
     const val START_DATE = "startDate"
     const val END_DATE = "endDate"
     const val STATUS = "status"
+    const val STATUS_BASE = "statusBase"
     const val REMINDER_ENABLED = "reminderEnabled"
     const val REMINDER_INTERVAL_DAYS = "reminderIntervalDays"
     const val REMINDER_TIME = "reminderTime"

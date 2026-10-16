@@ -1,6 +1,7 @@
 package ee.nano.domain.model
 
 import androidx.room3.ColumnInfo
+import ee.nano.domain.enum.MedicationStatus
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
@@ -22,6 +23,14 @@ data class PendingRemoteCleanup(
         const val KIND_DELETE_MEDICATION_RECORD = "DELETE_MEDICATION_RECORD"
         const val KIND_DELETE_MEDICATION_TAKEN_LOG = "DELETE_MEDICATION_TAKEN_LOG"
 
+        const val KIND_MEDICATION_STATUS_ACTIVE = "MEDICATION_STATUS_ACTIVE"
+        const val KIND_MEDICATION_STATUS_COMPLETED = "MEDICATION_STATUS_COMPLETED"
+
+        val STATUS_KINDS: Map<String, MedicationStatus> = mapOf(
+            KIND_MEDICATION_STATUS_ACTIVE to MedicationStatus.ACTIVE,
+            KIND_MEDICATION_STATUS_COMPLETED to MedicationStatus.COMPLETED
+        )
+
         val DELETE_KINDS: Set<String> = setOf(
             KIND_DELETE_QUICK_MARK, KIND_DELETE_SYMPTOM_MARK, KIND_DELETE_DIARY_ENTRY,
             KIND_DELETE_MEDICATION_ENTRY, KIND_DELETE_MEDICATION_RECORD, KIND_DELETE_MEDICATION_TAKEN_LOG
@@ -29,5 +38,10 @@ data class PendingRemoteCleanup(
 
         fun tombstone(kind: String, remoteId: Long, targetUid: String?, deletedAt: Long) =
             PendingRemoteCleanup(kind = kind, loserId = remoteId, survivorId = deletedAt, targetUid = targetUid)
+
+        fun statusChange(courseId: Long, status: MedicationStatus, derivedFrom: Long, targetUid: String?): PendingRemoteCleanup? =
+            STATUS_KINDS.entries.firstOrNull { it.value == status }?.let {
+                PendingRemoteCleanup(kind = it.key, loserId = courseId, survivorId = derivedFrom, targetUid = targetUid)
+            }
     }
 }

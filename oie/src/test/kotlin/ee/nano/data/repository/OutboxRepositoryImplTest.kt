@@ -128,6 +128,19 @@ class OutboxRepositoryImplTest {
     }
 
     @Test
+    fun `an accepted course upload leaves its row with the stamp it was sent with, the server copy's`() = runBlocking {
+        medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
+        val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY))
+        val sent = dao.getMedicationEntry(course.id)!!.copy(updatedAt = 99_999)
+
+        assertTrue(outbox.confirmSent(SentRecord.Course(sent)))
+
+        val stored = dao.getMedicationEntry(course.id)!!
+        assertEquals(SyncState.SYNCED to 99_999L, stored.syncState to stored.updatedAt)
+        assertFalse("confirmed once", outbox.confirmSent(SentRecord.Course(sent)))
+    }
+
+    @Test
     fun `a diary entry is confirmed with its own symptoms and allergens, and a taken fact by its course and date`() = runBlocking {
         dao.insertSymptom(SymptomRecord(id = 3, nameEt = "Nohu", icon = "🤧"))
         val id = diaryEntries.insertEntry(DiaryEntry(id = 70, date = DAY))

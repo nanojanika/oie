@@ -1,9 +1,12 @@
 package ee.nano.sync
 
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.data.remote.FirestoreFields
 import ee.nano.data.remote.medicationEntryToFirestore
 import ee.nano.data.remote.medicationRecordToFirestore
 import ee.nano.data.remote.medicationTakenLogToFirestore
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -180,6 +183,12 @@ class MedicationSyncManager(
                 logWriteFailure("Auto-upload medication record failed", e)
             }
         }
+    }
+
+    suspend fun updateCourseStatusAwait(marksRoot: DocumentReference, courseId: Long, status: MedicationStatus, derivedFrom: Long) {
+        marksRoot.collection("medicationEntries").document(courseId.toString())
+            .update(mapOf(FirestoreFields.STATUS to status.name, FirestoreFields.STATUS_BASE to derivedFrom))
+            .await()
     }
 
     suspend fun deleteMedicationEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {

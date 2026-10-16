@@ -25,13 +25,13 @@ internal class RemoteDeleteOutbox(
     private val mirror: SyncedMirror,
     private val clock: () -> Long,
     private val onSent: (Exception?) -> Unit
-) : RemoteDeleteQueue {
+) {
 
     private val order = Mutex()
 
     private val liveSends = HashMap<Long, Deferred<Exception?>>()
 
-    override fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) {
+    fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val tombstone = PendingRemoteCleanup.tombstone(kind, remoteId, targetUid, clock())
             var rowId: Long? = null
@@ -58,7 +58,7 @@ internal class RemoteDeleteOutbox(
         }
     }
 
-    override fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) {
+    fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 dropRemoteDelete(kind, remoteId, targetUid)
@@ -68,7 +68,7 @@ internal class RemoteDeleteOutbox(
         }
     }
 
-    override suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) {
+    suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) {
         order.withLock { dropLocked(kind, remoteId, targetUid) }
     }
 
@@ -82,7 +82,7 @@ internal class RemoteDeleteOutbox(
         }
     }
 
-    override fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit) {
+    fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             order.withLock {
                 val kept = keptBeside.isNotEmpty() && try {

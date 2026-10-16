@@ -7,6 +7,8 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.uploadsStatusChange
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
@@ -374,13 +376,23 @@ internal suspend fun recordReminderTaken(
         AppLog.d(REMINDER_TAKEN_TAG) { "Marked entry ${trustedEntry.id} as taken for $today (local)" }
     }
 
-    val singleDayCourse = trustedEntry?.takeIf { it.startDate == it.endDate }
-    if (singleDayCourse != null) {
-        medications.updateMedicationStatus(singleDayCourse.id, MedicationStatus.COMPLETED)
-        AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${singleDayCourse.id} marked as COMPLETED" }
-    }
+    trustedEntry?.takeIf { it.startDate == it.endDate }?.let { completeSingleDayCourse(medications, it, targetUid, sync) }
 
     uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, takenAt, targetUid, sync)
+}
+
+private suspend fun completeSingleDayCourse(medications: IMedicationRepository, course: MedicationEntry, targetUid: String?, sync: TakenActionSync) {
+    if (uploadsStatusChange(course, MedicationStatus.COMPLETED)) {
+        val queue = sync.remoteDeletes
+        if (queue == null) {
+            AppLog.d(REMINDER_TAKEN_TAG) { "No sync roles: the completion of ${course.id} reaches Firestore with its next upload" }
+        } else {
+            val person = targetUid?.takeUnless { it.isBlank() || it == sync.auth?.currentUid?.value }
+            queue.queueStatusChange(course.remoteId ?: course.id, MedicationStatus.COMPLETED, course.updatedAt, person)
+        }
+    }
+    medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
+    AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${course.id} marked as COMPLETED" }
 }
 
 private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, takenAt: Long, targetUid: String?, sync: TakenActionSync) {

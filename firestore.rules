@@ -164,13 +164,26 @@ service cloud.firestore {
     }
 
     match /marks/{uid}/{document=**} {
-      allow read, write: if isSignedIn() && isOwner(uid);
+      allow read, create, delete: if isSignedIn() && isOwner(uid);
+      allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy();
 
       allow read: if isSignedIn() && isLinkedParent(uid);
     }
 
     function canParentWrite(childUid) {
       return isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+    }
+
+    function keepsNewerCourseCopy() {
+      return !isStatusBaseWrite()
+        || (request.resource.data.statusBase == resource.data.get('updatedAt', 0)
+          && resource.data.get('status', '') != 'COMPLETED');
+    }
+
+    function isStatusBaseWrite() {
+      return request.resource.data.keys().hasAny(['statusBase'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusBase']);
     }
 
     function writtenKeys() {
@@ -265,7 +278,7 @@ service cloud.firestore {
     function isValidMedicationEntry(d, ks) {
       return ks.hasOnly(['medicationId', 'startDate', 'endDate', 'status', 'notes', 'createdAt',
           'reminderEnabled', 'reminderIntervalDays', 'reminderTime', 'targetUid', 'reminderType',
-          'reminderWeekdays', 'updatedAt'])
+          'reminderWeekdays', 'updatedAt', 'statusBase'])
         && d.keys().hasAll(['medicationId', 'startDate'])
         && requiredInt(d, ks, 'medicationId')
         && requiredDate(d, ks, 'startDate')
@@ -274,6 +287,7 @@ service cloud.firestore {
         && optionalText(d, ks, 'notes', 50000)
         && optionalBool(d, ks, 'reminderEnabled')
         && optionalInt(d, ks, 'reminderIntervalDays', 0, 3660)
+        && optionalInt(d, ks, 'statusBase', 0, 9223372036854775807)
         && (unsetOrNull(d, ks, 'reminderTime')
           || (d.reminderTime is string && d.reminderTime.matches('^([01]?[0-9]|2[0-3]):[0-5][0-9]$')))
         && optionalText(d, ks, 'targetUid', 128)
@@ -320,7 +334,9 @@ service cloud.firestore {
     }
 
     match /marks/{childUid}/medicationEntries/{entryId} {
-      allow create, update: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys());
+      allow create: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys());
+      allow update: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys())
+        && keepsNewerCourseCopy();
       allow delete: if canParentWrite(childUid);
     }
 

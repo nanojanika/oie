@@ -1,5 +1,6 @@
 package ee.nano.domain.sync
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
@@ -12,6 +13,7 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.uploadsStatusChange
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -112,6 +114,11 @@ class RemoteWriteRouter(
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?) {
         if (record != null) remoteDeletes.forgetRemoteDelete(KIND_RECORD, record.id, person(targetUid))
         upload(KIND_COURSE, entry.remoteId ?: entry.id, targetUid) { medicationWrites.uploadMedicationEntry(it, entry, record) }
+    }
+
+    suspend fun queueMedicationStatus(course: MedicationEntry, status: MedicationStatus) {
+        if (!uploadsStatusChange(course, status)) return
+        remoteDeletes.queueStatusChange(course.remoteId ?: course.id, status, course.updatedAt, person(course.targetUid))
     }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String?) {

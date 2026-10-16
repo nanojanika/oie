@@ -1,5 +1,6 @@
 package ee.nano.domain.sync
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -19,6 +20,8 @@ interface MedicationRemoteWrites {
 
     suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?)
     suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long)
+
+    suspend fun uploadMedicationStatusAwait(uid: String, courseId: Long, status: MedicationStatus, derivedFrom: Long)
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog)
     suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog)
     suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long)

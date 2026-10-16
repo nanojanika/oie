@@ -30,6 +30,7 @@ class MarkMedicationTakenUseCase(
         remoteWrites.uploadOwnTakenFact(fact, targetUid)
 
         if (entry != null && entry.startDate == entry.endDate) {
+            remoteWrites.queueMedicationStatus(entry, MedicationStatus.COMPLETED)
             medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
             onCourseCompleted(entry)
         }

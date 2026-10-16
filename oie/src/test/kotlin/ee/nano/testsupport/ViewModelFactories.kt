@@ -249,7 +249,9 @@ internal fun calendarViewModel(
     deleteMedicationCourse = DeleteMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
     saveMedicationRecord = SaveMedicationRecordUseCase(medications, remoteWrites, writeClock),
     deleteMedicationRecord = DeleteMedicationRecordUseCase(medications, reminderScheduler, remoteWrites),
-    deleteTakenLogsInRange = DeleteTakenLogsInRangeUseCase(medications, remoteWrites),
+    deleteTakenLogsInRange = DeleteTakenLogsInRangeUseCase(
+        medications, remoteWrites, writeClock, UpdateMedicationEntryUseCase(medications, reminderScheduler, remoteWrites)
+    ),
     editDayMark = EditDayMarkUseCase(dayMarks, remoteWrites, dayLocks, writeClock),
     changeQuickMark = ChangeQuickMarkUseCase(dayMarks, remoteWrites, writeClock),
     deleteDiaryEntry = DeleteDiaryEntryUseCase(diaryEntries, remoteWrites),

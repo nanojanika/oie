@@ -9,6 +9,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.UserProfile
@@ -77,6 +78,41 @@ class MedicationReminderTakenGateTest {
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
         coVerify(exactly = 0) { medicationWrites.uploadMedicationTakenLogAwait(any(), any()) }
         verify(exactly = 1) { medicationWrites.reportWriteRejected() }
+    }
+
+    @Test
+    fun `taken for an open child's one-day course queues its completion, status only, under its remote id, before the room write`() {
+        val entryId = runBlocking {
+            val medId = dao().insertMedication(MedicationRecord(name = "Zyrtec"))
+            val today = DateUtils.today(clock)
+            dao().insertMedicationEntry(MedicationEntry(medicationId = medId, startDate = today, endDate = today, targetUid = CHILD, remoteId = 900L, updatedAt = 33L))
+        }
+        coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
+        val remoteDeletes = mockk<RemoteDeleteQueue>(relaxed = true)
+        var statusWhenQueued: MedicationStatus? = null
+        coEvery { remoteDeletes.queueStatusChange(900L, MedicationStatus.COMPLETED, 33L, CHILD) } coAnswers {
+            statusWhenQueued = dao().getMedicationEntry(entryId)?.status
+        }
+
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId, remoteId = 900L), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)) }
+
+        assertEquals(MedicationStatus.COMPLETED, runBlocking { dao().getMedicationEntry(entryId) }?.status)
+        assertEquals("queued while Room still held the old status", MedicationStatus.ACTIVE, statusWhenQueued)
+        coVerify(exactly = 1) { remoteDeletes.queueStatusChange(any(), any(), any(), any()) }
+        verify(exactly = 0) { medicationWrites.uploadMedicationEntry(any(), any(), any()) }
+    }
+
+    @Test
+    fun `without the sync roles a one-day course is still completed in room`() {
+        val entryId = runBlocking {
+            val medId = dao().insertMedication(MedicationRecord(name = "Zyrtec"))
+            val today = DateUtils.today(clock)
+            dao().insertMedicationEntry(MedicationEntry(medicationId = medId, startDate = today, endDate = today))
+        }
+
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), null, sync = TakenActionSync()) }
+
+        assertEquals(MedicationStatus.COMPLETED, runBlocking { dao().getMedicationEntry(entryId) }?.status)
     }
 
     @Test

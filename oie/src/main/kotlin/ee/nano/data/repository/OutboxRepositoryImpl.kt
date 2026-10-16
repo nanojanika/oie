@@ -64,7 +64,8 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
 
     override suspend fun confirmSent(sent: SentRecord): Boolean = when (sent) {
         is SentRecord.Record -> dao.getMedicationRecord(sent.record.id)?.takeIf { it.content() == sent.record.content() }?.let { markSynced(OutboxRow.Record(it)) }
-        is SentRecord.Course -> dao.getMedicationEntry(sent.entry.id)?.takeIf { it.content() == sent.entry.content() }?.let { markSynced(OutboxRow.Course(it)) }
+        is SentRecord.Course -> dao.getMedicationEntry(sent.entry.id)?.takeIf { it.content() == sent.entry.content() }
+            ?.let { dao.confirmMedicationEntrySent(it.id, it.updatedAt, sent.entry.updatedAt) > 0 }
         is SentRecord.Quick -> dao.getQuickMarkById(sent.mark.id)?.takeIf { it.content() == sent.mark.content() }?.let { markSynced(OutboxRow.Quick(it)) }
         is SentRecord.Symptom -> dao.getSymptomMarkById(sent.mark.id)?.takeIf { it.content() == sent.mark.content() }?.let { markSynced(OutboxRow.Symptom(it)) }
         is SentRecord.Diary -> confirmDiaryEntry(sent)

@@ -250,6 +250,18 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `adopting the same copy under another stamp gives a synced course the server's stamp`() = runBlocking {
+        val record = record("Vanema rohi", isCustom = true, id = 7_000_002)
+        val synced = course(7_000_002, DAY, id = 901).copy(syncState = SyncState.SYNCED)
+        val first = repository.adoptMedicationEntry(synced.copy(updatedAt = 10L), record, null)!!
+
+        val restamped = repository.adoptMedicationEntry(synced.copy(updatedAt = 20L), record, null)!!
+
+        assertEquals(20L, restamped.entry.updatedAt)
+        assertEquals(20L, repository.getMedicationEntry(first.entry.id)!!.updatedAt)
+    }
+
+    @Test
     fun `adopting a course keeps a local course of the same medication and start, and skips an unknown medication`() = runBlocking {
         val med = insertRecord(record("Nasonex"))
         val local = insertCourse(course(med, DAY))

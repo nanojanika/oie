@@ -45,6 +45,8 @@ class FakeFirestore {
 
     val db: FirebaseFirestore = mockk()
 
+    private val notFound: FirebaseFirestoreException = firestoreError("NOT_FOUND", "No document to update")
+
     private val store = mutableMapOf<String, Map<String, Any?>>()
     private val faults = mutableMapOf<String, Fault>()
     private val applied = mutableListOf<Write>()
@@ -168,7 +170,7 @@ class FakeFirestore {
         for (w in ws) {
             faultAt(w.path)?.takeIf { it.on.matches(accessOf(w.op)) && it.appliesTo(w.data) }?.let { return it.task() }
             if (!apply(staged, w)) {
-                return Tasks.forException(firestoreError("NOT_FOUND", "No document to update: ${w.path}"))
+                return Tasks.forException(notFound)
             }
         }
         store.clear()

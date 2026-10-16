@@ -1,5 +1,8 @@
 package ee.nano.sync
 
+import ee.nano.domain.model.statusOn
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.enum.MedicationStatus
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -91,7 +94,7 @@ class OutboxFlusherTest {
 
     private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
         backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders
+        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true)
     )
 
     private suspend fun pending() = outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
@@ -184,6 +187,30 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `a one-day course completed while its upload was on the way queues that status, derived from the copy just written`() = outboxTest {
+        sync.currentUid.value = ME
+        val today = ee.nano.util.DateUtils.today()
+        medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
+        val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = today, endDate = today, remoteId = 77))
+        sync.duringAwait = { call ->
+            if (call.name == "uploadMedicationEntryAwait") medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
+        }
+        val statusQueue = io.mockk.mockk<RemoteDeleteQueue>(relaxed = true)
+        val flusher = OutboxFlusher(
+            backgroundScope, outbox, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
+            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue
+        )
+
+        flusher.flushOutbox().join()
+        runCurrent()
+
+        assertEquals(MedicationStatus.ACTIVE, (sent("uploadMedicationEntryAwait").single().args[1] as MedicationEntry).statusOn(today))
+        val stored = dao.getMedicationEntry(course.id)!!
+        assertEquals(SyncState.SYNCED to MedicationStatus.COMPLETED, stored.syncState to stored.status)
+        io.mockk.coVerify(exactly = 1) { statusQueue.queueStatusChange(77L, MedicationStatus.COMPLETED, stored.updatedAt, null) }
+    }
+
+    @Test
     fun `a row in flight is not sent beside itself by a second flush`() = outboxTest {
         sync.currentUid.value = ME
         dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
@@ -248,6 +275,29 @@ class OutboxFlusherTest {
         sync.currentUid.value = ME
         runCurrent()
         assertTrue(sync.calls.isEmpty())
+    }
+
+    @Test
+    fun `a live course upload accepted while the outbox sends the same row leaves the row under the outbox's stamp`() = outboxTest {
+        medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
+        val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY))
+        val rowStamp = dao.getMedicationEntry(course.id)!!.updatedAt
+        sync.duringAwait = { call ->
+            if (call.name == "uploadMedicationEntryAwait") {
+                sync.uploaded.emit(SentRecord.Course(dao.getMedicationEntry(course.id)!!.copy(updatedAt = rowStamp + 9_999)))
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+        val flusher = flusher()
+        flusher.start()
+        sync.currentUid.value = ME
+        runCurrent()
+        advanceTimeBy(2_000)
+        runCurrent()
+
+        val stored = dao.getMedicationEntry(course.id)!!
+        assertEquals("the outbox's write is the one the server keeps", rowStamp, (sent("uploadMedicationEntryAwait").single().args[1] as MedicationEntry).updatedAt)
+        assertEquals(SyncState.SYNCED to rowStamp, stored.syncState to stored.updatedAt)
     }
 
     @Test

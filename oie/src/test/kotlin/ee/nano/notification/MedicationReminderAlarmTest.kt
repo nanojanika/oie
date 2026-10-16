@@ -239,11 +239,12 @@ class MedicationReminderAlarmTest {
         val entry = entry(id = 50L, reminderTime = "09:30")
 
         scheduler.scheduleReminder(entry, "Zyrtec", isCustom = false)
+        val plannedAt = clock.millis()
         snooze(51L)
 
         val byCode = alarms().associate { shadowOf(it.pendingIntent).requestCode to it.triggerAtMs }
         val planned = byCode.getValue(requestCode(null, 50L, MedicationReminderIdentity.Purpose.ALARM))
-        assertEquals(MedicationReminderScheduler.initialValidOccurrence(entry, clock.millis()), planned)
+        assertEquals(MedicationReminderScheduler.initialValidOccurrence(entry, plannedAt), planned)
         assertTrue("planned from the moved clock", planned > System.currentTimeMillis() + TimeUnit.DAYS.toMillis(399))
         assertEquals(
             clock.millis() + TimeUnit.MINUTES.toMillis(20),
