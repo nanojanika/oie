@@ -386,7 +386,7 @@ class SyncServiceRoleTest {
         val authManager = getPrivateField(syncService, "authManager")
         val profileManager = getPrivateField(syncService, "profileManager")
         stateField<String?>(authManager, "_currentUid").value = parentUid
-        stateField<Boolean>(profileManager, "_dependentsLoaded").value = true
+        stateField<String?>(profileManager, "_dependentsConfirmedFor").value = parentUid
 
         val marks = mockk<CollectionReference>()
         val childDocument = mockk<DocumentReference>()
@@ -424,7 +424,7 @@ class SyncServiceRoleTest {
         val authManager = getPrivateField(syncService, "authManager")
         val profileManager = getPrivateField(syncService, "profileManager")
         stateField<String?>(authManager, "_currentUid").value = parentUid
-        stateField<Boolean>(profileManager, "_dependentsLoaded").value = true
+        stateField<String?>(profileManager, "_dependentsConfirmedFor").value = parentUid
         stateField<List<DependentPerson>>(profileManager, "_dependents").value = 
             listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
 

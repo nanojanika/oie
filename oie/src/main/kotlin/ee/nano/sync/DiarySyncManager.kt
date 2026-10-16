@@ -10,6 +10,7 @@ import ee.nano.data.remote.toSymptomMark
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -145,7 +146,7 @@ class DiarySyncManager(
         isCorrection: Boolean = false
     ) {
         val root = db.marksRoot(currentUid, uid, isDependent)
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val doc = root.collection("quickMarks").document(mark.id.toString())
                 val payload = quickMarkToFirestore(mark, isCorrection)
@@ -169,7 +170,7 @@ class DiarySyncManager(
     }
 
     fun uploadSymptomMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) {
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 db.marksRoot(currentUid, uid, isDependent)
                     .collection("symptomMarks").document(mark.id.toString())
@@ -231,7 +232,7 @@ class DiarySyncManager(
         isDependent: Boolean
     ) {
         val root = db.marksRoot(currentUid, uid, isDependent)
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 root.collection("diaryEntries").document(entry.id.toString())
                     .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))

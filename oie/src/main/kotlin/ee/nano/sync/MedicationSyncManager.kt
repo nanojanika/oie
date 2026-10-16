@@ -10,6 +10,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -110,7 +111,7 @@ class MedicationSyncManager(
     }
 
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
                     .set(medicationRecordToFirestore(record))
@@ -142,7 +143,7 @@ class MedicationSyncManager(
         record: MedicationRecord?,
         isDependent: Boolean
     ) {
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record)
                 onSent(SentRecord.Course(entry))
@@ -195,14 +196,7 @@ class MedicationSyncManager(
         db.marksRoot(currentUid, uid, isDependent).collection("medicationEntries").document(entryId.toString()).delete().await()
     }
 
-    suspend fun uploadMedicationTakenLogAwait(
-        db: FirebaseFirestore,
-        currentUid: String,
-        uid: String,
-        log: MedicationTakenLog,
-        resolveDependent: suspend (String, String) -> Boolean
-    ) {
-        val isDependent = resolveDependent(uid, currentUid)
+    suspend fun uploadMedicationTakenLogAwait(db: FirebaseFirestore, currentUid: String, uid: String, log: MedicationTakenLog, isDependent: Boolean) {
         val targetPath = db.marksRoot(currentUid, uid, isDependent)
         val factId = medicationTakenFactId(log.medicationEntryId, log.date)
         targetPath.collection("medicationTakenLogs").document(factId.toString())

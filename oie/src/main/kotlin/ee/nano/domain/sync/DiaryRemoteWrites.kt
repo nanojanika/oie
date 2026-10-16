@@ -19,7 +19,7 @@ interface DiaryRemoteWrites {
 
     suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)
     suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long)
-    fun uploadSymptomMark(uid: String, mark: SymptomMark)
+    fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean = false)
     suspend fun fetchSymptomMarks(uid: String): List<SymptomMark>
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry)
     fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>)

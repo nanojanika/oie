@@ -122,7 +122,7 @@ class CalendarRemoteWritesTest {
         verify { router.deleteOwnRemoteSymptomMarkByDate(DATE) }
         verify { router.uploadMedicationTakenLog(log, CHILD) }
         verify { router.deleteMedicationTakenLogRemote(3L, DEPENDENT) }
-        verify { router.uploadMedicationEntry(entry, CHILD, record) }
+        verify { router.uploadMedicationEntry(entry, CHILD, record, remoteOnly = true) }
         verify { router.deleteMedicationEntryRemote(4L, DEPENDENT) }
     }
 

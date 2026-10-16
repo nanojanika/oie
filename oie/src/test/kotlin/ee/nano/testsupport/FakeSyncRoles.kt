@@ -161,7 +161,7 @@ internal class FakeSyncRoles :
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) { calls += Call("uploadQuickMark", listOf(uid, mark, isCorrection)) }
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaited("uploadQuickMarkAwait", listOf(uid, mark))
     override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) = awaited("deleteQuickMarkRemoteAwait", listOf(uid, markId))
-    override fun uploadSymptomMark(uid: String, mark: SymptomMark) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
+    override fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
     var serverStamps: Map<Triple<String, SyncedCollection, Long>, Long> = emptyMap()
     var serverStampFailure: Exception? = null
 
@@ -199,13 +199,13 @@ internal class FakeSyncRoles :
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) { calls += Call("uploadMedicationRecord", listOf(uid, record)) }
     override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaited("uploadMedicationRecordAwait", listOf(uid, record))
     override suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long) = awaited("deleteMedicationRecordRemoteAwait", listOf(uid, recordId))
-    override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) { calls += Call("uploadMedicationEntry", listOf(uid, entry, record)) }
+    override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?, remoteOnly: Boolean) { calls += Call("uploadMedicationEntry", listOf(uid, entry, record)) }
     override suspend fun uploadMedicationStatusAwait(uid: String, courseId: Long, status: MedicationStatus, derivedFrom: Long) =
         awaited("uploadMedicationStatusAwait", listOf(uid, courseId, status, derivedFrom))
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaited("uploadMedicationEntryAwait", listOf(uid, entry, record))
     override suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long) = awaited("deleteMedicationEntryRemoteAwait", listOf(uid, entryId))
-    override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) { calls += Call("uploadMedicationTakenLog", listOf(uid, log)) }
+    override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog, remoteOnly: Boolean) { calls += Call("uploadMedicationTakenLog", listOf(uid, log)) }
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaited("uploadMedicationTakenLogAwait", listOf(uid, log))
     override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) = awaited("deleteMedicationTakenLogRemoteAwait", listOf(uid, logId))
 

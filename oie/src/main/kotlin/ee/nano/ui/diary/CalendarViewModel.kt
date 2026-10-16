@@ -586,7 +586,7 @@ class CalendarViewModel(
 
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?) {
         val problems = entry.courseProblems()
-        if (problems.isEmpty()) remoteWrites.uploadMedicationEntry(entry, targetUid, record)
+        if (problems.isEmpty()) remoteWrites.uploadMedicationEntry(entry, targetUid, record, remoteOnly = true)
         else AppLog.w("CalendarViewModel", "uploadMedicationEntry refused: $problems")
     }
 

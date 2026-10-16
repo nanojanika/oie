@@ -474,7 +474,7 @@ class ProfileSyncManagerTest {
         assertTrue(manager.linkedParentsSettled.value)
         assertTrue(manager.dependentsSettled.value)
         assertFalse(manager.linkedParentsLoaded.value)
-        assertFalse(manager.dependentsLoaded.value)
+        assertNull(manager.dependentsConfirmedFor.value)
 
         manager.clear()
         assertFalse(manager.linkedParentsSettled.value)
@@ -626,7 +626,7 @@ class ProfileSyncManagerTest {
             ),
             manager.dependents.value
         )
-        assertTrue(manager.dependentsLoaded.value)
+        assertEquals(PARENT, manager.dependentsConfirmedFor.value)
         assertEquals(listOf(PARENT to DEP, PARENT to "dep2"), added)
     }
 
@@ -637,7 +637,7 @@ class ProfileSyncManagerTest {
         fake.emitError("users/$PARENT/dependents")
 
         assertTrue(manager.dependents.value.isEmpty())
-        assertFalse(manager.dependentsLoaded.value)
+        assertNull(manager.dependentsConfirmedFor.value)
         assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("dependents listener failed:") })
     }
 
@@ -784,9 +784,11 @@ class ProfileSyncManagerTest {
         fake.remove("users/$PARENT/dependents/$DEP")
         fake.emit("users/$PARENT/dependents", fromCache = true)
         assertTrue(removed.isEmpty())
+        assertNull(manager.dependentsConfirmedFor.value)
 
         fake.emit("users/$PARENT/dependents")
         assertEquals(listOf(DEP), removed)
+        assertEquals(PARENT, manager.dependentsConfirmedFor.value)
         assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
         reconnect("users/$PARENT/dependents")
         assertEquals(listOf(DEP, DEP), removed)
@@ -1059,7 +1061,7 @@ class ProfileSyncManagerTest {
         fake.emit("users/$PARENT/dependents")
 
         assertEquals(emptySet<String>(), knownDependentIds[PARENT])
-        assertTrue(manager.dependentsLoaded.value)
+        assertEquals(PARENT, manager.dependentsConfirmedFor.value)
     }
 
     @Test
@@ -1128,7 +1130,7 @@ class ProfileSyncManagerTest {
         assertTrue(manager.linkedParentsList.value.isEmpty())
         assertFalse(manager.hasLinkedParents.value)
         assertTrue(manager.dependents.value.isEmpty())
-        assertFalse(manager.dependentsLoaded.value)
+        assertNull(manager.dependentsConfirmedFor.value)
         assertTrue(fake.removedListenerPaths.isEmpty())
     }
 

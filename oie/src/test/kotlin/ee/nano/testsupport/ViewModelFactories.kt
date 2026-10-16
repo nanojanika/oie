@@ -59,6 +59,7 @@ import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
+import ee.nano.sync.RemoteWriteOrder
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.navigation.AppViewModel
@@ -154,11 +155,12 @@ internal fun <R> remoteCleanupFlusher(
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     clock: () -> Long = System::currentTimeMillis,
+    writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
 ): PendingRemoteCleanupFlusher where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
         R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
         scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync,
-        NoServerReads, closedRestoreCheck(), clock,
+        NoServerReads, closedRestoreCheck(), clock, writeOrder,
     )
 
 private object NoServerReads : RemoteStamps {
@@ -385,8 +387,9 @@ internal fun syncService(
     firebase: IFirebaseProvider = FakeFirebaseProvider(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     ioDispatcher: CoroutineDispatcher = scope.coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher ?: Dispatchers.Unconfined,
+    writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
-    ioDispatcher = ioDispatcher,
+    ioDispatcher = ioDispatcher, writeOrder = writeOrder,
 )

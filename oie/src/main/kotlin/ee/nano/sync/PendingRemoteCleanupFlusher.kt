@@ -45,7 +45,8 @@ internal class PendingRemoteCleanupFlusher(
     private val dependentsData: DependentsData,
     private val stamps: RemoteStamps,
     private val restoreCheck: RestoredQueueCheck,
-    clock: () -> Long = System::currentTimeMillis
+    clock: () -> Long = System::currentTimeMillis,
+    writeOrder: RemoteWriteOrder = RemoteWriteOrder()
 ) : RemoteCleanupFlush, BacklogDrain {
 
     private val remoteCleanupLock = Mutex()
@@ -58,7 +59,8 @@ internal class PendingRemoteCleanupFlusher(
     private val retryScheduled = AtomicBoolean(false)
 
     private val deleteOutbox = RemoteDeleteOutbox(
-        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites), SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
+        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
+        SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
         onSent = { failure -> if (failure == null) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
     )
 
