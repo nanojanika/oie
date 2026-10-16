@@ -11,6 +11,7 @@ import kotlinx.coroutines.CompletableDeferred
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.ui.common.ShownPeriod
 import ee.nano.ui.common.errorStateMessageKey
 import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.repository.IOieRepository
@@ -307,6 +308,26 @@ class OieViewModelTest {
         assertEquals(2, repository.ranges.size)
         assertEquals(true, viewModel.useCustomRange.value)
         assertEquals(DateRangePreset.DAYS_7, viewModel.selectedPreset.value)
+    }
+
+    @Test
+    fun `a custom end after today is loaded as today and stays stored`() = runTest {
+        val today = "2026-10-16"
+        val repository = RangeRecordingRepository({ emptyList() })
+        val profile = FakeUserProfileRepository()
+        val start = DateUtils.addDays(today, -5)
+        val future = DateUtils.addDays(today, 4)
+        val context = customContext(profile, start, future)
+        val viewModel = oieViewModel(
+            repository = repository, profileStore = profile, contextRepo = context,
+            loadMeasured = LoadMeasuredOieUseCase(repository, today = { today })
+        )
+        advanceUntilIdle()
+
+        val loaded = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, start to today, today)
+        assertTrue("loads up to today, got ${repository.ranges}", loaded in repository.ranges)
+        assertEquals(future, context.selectedContext.value.dateRange.endIso)
+        assertEquals(ShownPeriod(DateRange(start, today), today), viewModel.refreshUiState().value.shownPeriod)
     }
 
     @Test

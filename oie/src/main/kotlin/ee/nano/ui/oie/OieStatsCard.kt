@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieStats
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +36,7 @@ fun PeriodStatsCard(
 ) {
     val lang = LocalAppLanguage.current
 
-    val periodLabel = if (useCustomRange && customStart != null && customEnd != null) {
-        "${DateUtils.isoToDisplay(customStart)} - ${DateUtils.isoToDisplay(customEnd)}"
-    } else {
-        preset.label(lang)
-    }
+    val periodLabel = periodStatsLabel(preset, useCustomRange, customStart, customEnd, lang)
 
     val highestPeak     = stats.maxByOrNull { it.value.maxValue }
     val highestPeakInfo = highestPeak?.key?.let { OieIndicator.fromId(it) }
@@ -144,3 +141,16 @@ private fun LabelledValue(label: String, value: String) {
         )
     }
 }
+
+internal fun periodStatsLabel(
+    preset: DateRangePreset,
+    useCustomRange: Boolean,
+    customStart: String?,
+    customEnd: String?,
+    lang: AppLanguage
+): String =
+    if (useCustomRange && customStart != null && customEnd != null) {
+        "${DateUtils.isoToDisplay(customStart)} - ${DateUtils.isoToDisplay(customEnd)}"
+    } else {
+        preset.label(lang)
+    }

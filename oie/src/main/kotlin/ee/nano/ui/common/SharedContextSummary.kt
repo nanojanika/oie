@@ -39,11 +39,13 @@ fun CompactSharedContextSummary(
     showPlace: Boolean,
     showPerson: Boolean = true,
     showPeriod: Boolean = true,
+    shownPeriod: ShownPeriod? = null,
     onExpandControls: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val labels = contextSummaryLabels(
-        selectedContext = selectedContext,
+        selectedContext = shownPeriod?.range?.takeIf { it.isComplete }
+            ?.let { selectedContext.copy(dateRange = it) } ?: selectedContext,
         profile = profile,
         linkedChildren = linkedChildren,
         dependents = dependents,

@@ -161,6 +161,7 @@ private fun OieTopBar(
                 linkedChildren = state.linkedChildren,
                 dependents = state.dependents,
                 showPlace = true,
+                shownPeriod = state.shownPeriod,
                 onExpandControls = { onEvent(OieEvent.HeaderExpanded(true)) }
             )
         },
@@ -194,7 +195,8 @@ private fun OieHeaderControls(state: OieScreenState, onEvent: (OieEvent) -> Unit
             onDateRangePresetChanged = { onEvent(OieEvent.PresetSelected(it)) },
             onSharedDateRangeChanged = { s, e, u -> onEvent(OieEvent.SharedRangeChanged(s, e, u)) },
             onSelectedStationChanged = { onEvent(OieEvent.StationSelected(it)) },
-            showPlace = true
+            showPlace = true,
+            shownPeriod = state.shownPeriod
         )
 
         Row(
@@ -278,10 +280,10 @@ private fun OieContent(state: OieScreenState, onEvent: (OieEvent) -> Unit) {
                 symptomsByDate    = symptomsByDate,
                 station           = state.selectedStation,
                 useCustomRange    = state.useCustomRange,
-                customStart       = state.customStartDate,
-                customEnd         = state.customEndDate,
+                customStart       = state.shownPeriod?.range?.startIso ?: state.customStartDate,
+                customEnd         = state.shownPeriod?.range?.endIso ?: state.customEndDate,
                 lastMeasuredDate  = state.selectedContext.lastMeasuredDate,
-                dateRange         = state.selectedContext.dateRange
+                dateRange         = state.shownPeriod?.range ?: state.selectedContext.dateRange
             )
             ActiveTab.HISTORY -> OieHistoryView(
                 measurements      = oie.measurements,
@@ -289,7 +291,7 @@ private fun OieContent(state: OieScreenState, onEvent: (OieEvent) -> Unit) {
                 medicationPeriods = medicationPeriods,
                 symptomsByDate    = symptomsByDate,
                 lastMeasuredDate  = state.selectedContext.lastMeasuredDate,
-                dateRange         = state.selectedContext.dateRange,
+                dateRange         = state.shownPeriod?.range ?: state.selectedContext.dateRange,
                 station           = state.selectedStation
             )
         }

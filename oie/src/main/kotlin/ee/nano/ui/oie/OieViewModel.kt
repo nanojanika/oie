@@ -33,6 +33,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.ui.common.ShownPeriod
 import ee.nano.util.AppLog
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -108,6 +109,7 @@ class OieViewModel(
 
     private val _activeRangeStart = MutableStateFlow(DateUtils.today())
     private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
+    private val _loadedPresetEnd = MutableStateFlow<String?>(null)
 
     private val initialPeriod = contextRepo.selectedContext.value.customRangeOrNull()
 
@@ -262,14 +264,13 @@ class OieViewModel(
         fetchJob = viewModelScope.launch {
             _oieState.value = OieUiState.Loading
             try {
+                val today = loadMeasured.currentDay()
                 val custom = if (_useCustomRange.value) {
-                    _customStartDate.value?.let { start -> _customEndDate.value?.let { end -> start to end } }
+                    _customStartDate.value?.let { start -> _customEndDate.value?.let { end -> notAfter(start to end, today) } }
                 } else null
                 val station = _selectedStation.value
                 val cityLatest = if (custom != null) async { cityLatestMeasuredDay(station, refresh) } else null
                 val rawData = loadMeasured.period(_selectedPreset.value, custom, station, refresh)
-
-                val today = DateUtils.today()
 
                 val latest = cityLatest?.await() ?: CityLatest(rawData.lastMeasuredDay(today), known = true)
                 val lastMeasuredIso = latest.day
@@ -288,6 +289,7 @@ class OieViewModel(
 
                 _activeRangeStart.value = effectiveStart
                 _activeRangeEnd.value = effectiveEnd
+                if (custom == null) _loadedPresetEnd.value = effectiveEnd
 
                 val data = rawData.filter { it.date in effectiveStart..effectiveEnd }
 
@@ -482,7 +484,7 @@ class OieViewModel(
         _oieState, _activeTab, headerExpanded, _selectedPreset, _selectedStation, _useCustomRange, _customStartDate,
         _customEndDate, showSymptoms, _symptomMarkedDates, _symptomsByDate, _showMedications, _medicationPeriods,
         contextRepo.selectedContext, profileStore.profileFlow, linkedChildrenData.linkedChildren, dependentsData.dependents,
-        allSymptoms
+        allSymptoms, _loadedPresetEnd
     )
 
     private fun stateNow() = OieScreenState(
@@ -503,8 +505,14 @@ class OieViewModel(
         profile = profileStore.profileFlow.value,
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,
-        allSymptoms = allSymptoms.value
+        allSymptoms = allSymptoms.value,
+        shownPeriod = shownPeriodNow()
     )
+
+    private fun shownPeriodNow(): ShownPeriod {
+        val today = loadMeasured.currentDay()
+        return ShownPeriod(oieShownRange(contextRepo.selectedContext.value, today, _loadedPresetEnd.value), today)
+    }
 
     private val _uiState = MutableStateFlow(stateNow())
 
