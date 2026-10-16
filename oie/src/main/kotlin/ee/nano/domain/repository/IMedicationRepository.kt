@@ -50,6 +50,8 @@ interface IMedicationCourses {
     suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry>
     suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
 
+    fun observeMedicationEntries(targetUid: String?): Flow<List<MedicationEntry>>
+
     suspend fun getActiveMedicationEntriesOwn(today: String): List<MedicationEntry>
 
     suspend fun getActiveMedicationEntriesTarget(targetUid: String, today: String): List<MedicationEntry>

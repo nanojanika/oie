@@ -7,23 +7,30 @@ import ee.nano.domain.enum.ReminderType
 data class MedicationPeriodDisplay(
     val medicationName: String,
     val category:       MedicationCategory,
-    val startDate:      String,
-    val endDate:        String?,
+    override val startDate:      String,
+    override val endDate:        String?,
     val status:         MedicationStatus,
-    val reminderType:   ReminderType = ReminderType.DAYS,
-    val reminderIntervalDays: Int = 1,
-    val reminderWeekdays: String = "",
+    override val reminderType:   ReminderType = ReminderType.DAYS,
+    override val reminderIntervalDays: Int = 1,
+    override val reminderWeekdays: String = "",
     val isCustom:       Boolean
-) {
+) : MedicationSchedule {
     fun coversDate(date: String): Boolean =
         date >= startDate && (endDate == null || date <= endDate)
-
-    fun isActiveOnDate(dateIso: String): Boolean = isMedicationScheduledOn(
-        startDate = startDate,
-        endDate = endDate,
-        reminderType = reminderType,
-        intervalDays = reminderIntervalDays,
-        weekdays = reminderWeekdays,
-        dateIso = dateIso
-    )
 }
+
+fun medicationPeriodsOf(courses: List<MedicationEntry>, records: Map<Long, MedicationRecord>, today: String): List<MedicationPeriodDisplay> =
+    courses.mapNotNull { entry ->
+        val record = records[entry.medicationId] ?: return@mapNotNull null
+        MedicationPeriodDisplay(
+            medicationName = record.name,
+            isCustom = record.isCustom,
+            category = record.category,
+            startDate = entry.startDate,
+            endDate = entry.endDate,
+            status = entry.statusOn(today),
+            reminderType = entry.reminderType,
+            reminderIntervalDays = entry.reminderIntervalDays,
+            reminderWeekdays = entry.reminderWeekdays
+        )
+    }

@@ -158,8 +158,8 @@ class AppStringsTest {
             "timeline.oie.unknown",
             "timeline.symptoms.recorded",
             "timeline.symptoms.none",
-            "timeline.medication.taken",
-            "timeline.medication.not_taken",
+            "timeline.medication.day",
+            "timeline.medication.none",
             "timeline.accessibility"
         )
 

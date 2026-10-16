@@ -8,6 +8,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.repository.IMedicationRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -163,6 +164,22 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         assertEquals(own, repository.getMedicationEntryByMatch(med, DAY, null)?.id)
         assertEquals(childs, repository.getMedicationEntryByMatch(med, DAY, "child")?.id)
         assertNull(repository.getMedicationEntryByMatch(med, OTHER_DAY, null))
+    }
+
+    @Test
+    fun `the person's courses flow by start date and follow a course write`() = runBlocking {
+        val med = insertRecord(record("Zyrtec"))
+        val later = insertCourse(course(med, OTHER_DAY))
+        insertCourse(course(med, DAY, targetUid = "child"))
+
+        repository.observeMedicationEntries(null).map { list -> list.map { it.id } }.collectLive {
+            awaitValue(listOf(later))
+            val earlier = insertCourse(course(med, DAY))
+            awaitValue(listOf(earlier, later))
+            repository.deleteMedicationEntryById(later)
+            awaitValue(listOf(earlier))
+        }
+        assertEquals(1, repository.observeMedicationEntries("child").first().size)
     }
 
     @Test

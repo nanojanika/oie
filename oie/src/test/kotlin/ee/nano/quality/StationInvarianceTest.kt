@@ -345,7 +345,7 @@ class StationInvarianceTest {
             assertEquals(x.oieSeverity, y.oieSeverity)
             assertEquals(x.hasSymptoms, y.hasSymptoms)
             assertEquals(x.hasMarkedDay, y.hasMarkedDay)
-            assertEquals(x.takenMedication, y.takenMedication)
+            assertEquals(x.isMedicationDay, y.isMedicationDay)
             assertEquals(x.isMedicationCourseActive, y.isMedicationCourseActive)
             assertEquals(x.symptoms, y.symptoms)
             assertEquals(x.oieMeasurements, y.oieMeasurements)

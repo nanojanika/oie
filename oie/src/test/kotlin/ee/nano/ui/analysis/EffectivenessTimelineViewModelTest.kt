@@ -301,7 +301,7 @@ class EffectivenessTimelineViewModelTest {
             hasSymptoms = true,
             hasMarkedDay = true,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
         val analysis = EffectivenessAnalysis(listOf(day), emptyList())
@@ -341,7 +341,7 @@ class EffectivenessTimelineViewModelTest {
             oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
             hasSymptoms = false,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
         coEvery { useCase(any(), any(), any(), any()) } returnsMany listOf(
@@ -373,7 +373,7 @@ class EffectivenessTimelineViewModelTest {
                 oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
                 hasSymptoms = true,
                 symptoms = emptyList(),
-                takenMedication = false,
+                isMedicationDay = false,
                 medications = emptyList()
             )
             val shown = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(listOf(day), emptyList()))

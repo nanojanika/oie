@@ -48,6 +48,7 @@ class MedicationRepositoryImpl(
     override suspend fun getUncompletedMedicationEntries() = dao.getUncompletedMedicationEntries()
     override suspend fun getAllMedicationEntriesOwn() = dao.getAllMedicationEntriesOwn()
     override suspend fun getAllMedicationEntriesTarget(targetUid: String) = dao.getAllMedicationEntriesTarget(targetUid)
+    override fun observeMedicationEntries(targetUid: String?): Flow<List<MedicationEntry>> = dao.observeMedicationEntries(targetUid)
     override suspend fun getActiveMedicationEntriesOwn(today: String) = dao.getActiveMedicationEntriesOwn(today)
     override suspend fun getActiveMedicationEntriesTarget(targetUid: String, today: String) = dao.getActiveMedicationEntriesTarget(targetUid, today)
     override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesForMonthOwn(startDate, endDate)

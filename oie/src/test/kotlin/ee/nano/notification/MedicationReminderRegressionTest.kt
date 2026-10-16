@@ -182,6 +182,17 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
+    fun `a timestamped start schedules from its Tallinn day, and an unreadable course gets no alarm`() {
+        val timestamped = entry(startDate = "2026-08-09T22:30:00Z", interval = 2, reminderTime = "08:00")
+        assertEquals(millis("2026-08-12", 8, 0), MedicationReminderScheduler.nextValidOccurrence(timestamped, millis("2026-08-11", 9, 0)))
+        assertEquals(millis("2026-08-10", 8, 0), MedicationReminderScheduler.nextValidOccurrence(timestamped, millis("2026-08-09", 9, 0)))
+
+        for (unreadable in listOf(entry(startDate = ""), entry(startDate = "8.6.2026"), entry(startDate = "2026-08-01", endDate = "bad"))) {
+            assertNull(MedicationReminderScheduler.nextValidOccurrence(unreadable, millis("2026-08-11", 9, 0)))
+        }
+    }
+
+    @Test
     fun `initial scheduling accepts a next-minute occurrence for an ongoing course`() {
         val ongoing = entry(
             startDate = "2026-08-01",

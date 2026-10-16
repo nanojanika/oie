@@ -1,6 +1,6 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.isAnalysisRangeTooLong
@@ -15,7 +15,6 @@ import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.mergeMedicationLayers
-import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.AllergenEntry
@@ -315,20 +314,7 @@ class CorrelationViewModel(
                 val medicationEntries = mergedMedication.entries
                 val medicationRecords = mergedMedication.records.associateBy { it.id }
                 val today = DateUtils.today()
-                val medicationPeriods = medicationEntries.mapNotNull { entry ->
-                    val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        isCustom       = record.isCustom,
-                        category       = record.category,
-                        startDate      = entry.startDate,
-                        endDate        = entry.endDate,
-                        status         = entry.statusOn(today),
-                        reminderType   = entry.reminderType,
-                        reminderIntervalDays = entry.reminderIntervalDays,
-                        reminderWeekdays = entry.reminderWeekdays
-                    )
-                }
+                val medicationPeriods = medicationPeriodsOf(medicationEntries, medicationRecords, today)
 
                 val result = analysisRunner.compute {
                     CorrelationAnalyzer.analyze(

@@ -331,7 +331,7 @@ internal fun CorrelationEmptyContent(
     val successfulTimeline = (timelineState as? EffectivenessTimelineUiState.Success)
         ?.analysis?.timeline
     val hasRecordedEvidence = successfulTimeline?.any { day ->
-        day.hasMarkedDay || day.hasSymptoms || day.takenMedication || day.isMedicationCourseActive
+        day.hasMarkedDay || day.hasSymptoms || day.isMedicationDay || day.isMedicationCourseActive
     }
     if (hasRecordedEvidence == false) {
         CorrelationAnonymousContent(

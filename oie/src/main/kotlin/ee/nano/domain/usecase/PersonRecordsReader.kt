@@ -4,7 +4,6 @@ import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -43,14 +42,14 @@ class PersonRecordsReader(
 
     fun mirrorContentChanges(dependentId: String?): Flow<List<Any>> = if (dependentId == null) {
         combine(
-            ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnMedicationTakenLogs,
+            ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnSymptomMarks,
             ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords
-        ) { _, _, _, _, _ -> mirrorContentNow(null) }
+        ) { _, _, _, _ -> mirrorContentNow(null) }
     } else {
         combine(
-            dependentsData.dependentDiaryDetails, dependentsData.dependentSymptomMarks, dependentsData.dependentMedicationTakenLogs,
+            dependentsData.dependentDiaryDetails, dependentsData.dependentSymptomMarks,
             dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords
-        ) { _, _, _, _, _ -> mirrorContentNow(dependentId) }
+        ) { _, _, _, _ -> mirrorContentNow(dependentId) }
     }.distinctUntilChanged()
 
     fun dependentGone(id: String): Flow<Boolean> =
@@ -131,12 +130,10 @@ class PersonRecordsReader(
 private fun mirrorContent(mirror: PersonRecords): List<Any> = listOf(
     mirror.diaryDetails.map { it.copy(entry = it.entry.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)) },
     mirror.symptomMarks.map(SymptomMark::unstamped),
-    mirror.takenLogs.map(MedicationTakenLog::unstamped),
     mirror.medication.entries.map(MedicationEntry::unstamped),
     mirror.medication.records.map(MedicationRecord::unstamped)
 )
 
 private fun SymptomMark.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
-private fun MedicationTakenLog.unstamped() = copy(takenAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
 private fun MedicationEntry.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
 private fun MedicationRecord.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)

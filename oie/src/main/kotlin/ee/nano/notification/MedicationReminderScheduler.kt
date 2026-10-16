@@ -2,6 +2,7 @@ package ee.nano.notification
 
 import java.time.DateTimeException
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.dayKeyedBounds
 import ee.nano.domain.model.MedicationReminderTime
 
 import android.app.AlarmManager
@@ -368,7 +369,10 @@ class MedicationReminderScheduler(
             maxOf(prevTriggerMillis + SCHEDULE_BUFFER_MS, nowMillis + SCHEDULE_BUFFER_MS)
         )
 
-        internal fun nextValidOccurrence(entry: MedicationEntry, notBeforeMillis: Long): Long? {
+        internal fun nextValidOccurrence(entry: MedicationEntry, notBeforeMillis: Long): Long? =
+            entry.dayKeyedBounds()?.let { (_, end) -> nextOccurrenceUntil(entry, end, notBeforeMillis) }
+
+        private fun nextOccurrenceUntil(entry: MedicationEntry, end: String?, notBeforeMillis: Long): Long? {
             val reminderTime = (MedicationReminderTime.parseOrNull(
                 MedicationReminderTime.normalize(entry.reminderTime)
             ) ?: DEFAULT_REMINDER_TIME).withSecond(0).withNano(0)
@@ -376,7 +380,7 @@ class MedicationReminderScheduler(
             var date = Instant.ofEpochMilli(notBeforeMillis).atZone(DateUtils.APP_ZONE).toLocalDate()
             while (true) {
                 val iso = date.toString()
-                if (entry.endDate != null && iso > entry.endDate) return null
+                if (end != null && iso > end) return null
                 val at = date.atTime(reminderTime).atZone(DateUtils.APP_ZONE).toInstant().toEpochMilli()
                 if (at >= notBeforeMillis && isValidOccurrenceDate(entry, iso)) return at
                 date = date.plusDays(1)

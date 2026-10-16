@@ -180,7 +180,7 @@ class DominantTriggerHeaderTest {
             hasSymptoms = true,
             hasMarkedDay = true,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
         composeRule.setContent {

@@ -125,7 +125,6 @@ class SymptomDayRuleTest {
             EffectivenessEvidence(
                 diaryEntries = entries,
                 symptomMarks = marks,
-                medicationLogs = emptyList(),
                 diarySymptoms = diarySymptoms,
                 medicationEntries = emptyList(),
                 symptomRecords = emptyList(),

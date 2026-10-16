@@ -582,7 +582,7 @@ class RecordedPatternsRenderBenchmarkTest {
                         oieSeverity = OieSeverity.MODERATE,
                         hasSymptoms = index % 3 == 0,
                         symptoms = if (index % 3 == 0) listOf(SymptomRecord(nameEt = symptom.nameEt, icon = "🤧")) else emptyList(),
-                        takenMedication = index % 2 == 0,
+                        isMedicationDay = index % 2 == 0,
                         medications = if (index % 2 == 0) listOf(MedicationRecord(name = "Test medication")) else emptyList(),
                         oieMeasurements = OieIndicator.entries.associateWith { ((index + it.id) % 80 + 1).toFloat() }
                     )
