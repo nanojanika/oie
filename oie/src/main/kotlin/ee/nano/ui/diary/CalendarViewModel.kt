@@ -1,5 +1,7 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
@@ -29,7 +31,6 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
@@ -99,14 +100,13 @@ class CalendarViewModel(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
-    private val linkedParentsData: LinkedParentsData,
     private val listenerSettlement: ListenerSettlement,
     private val diaryWrites: DiaryRemoteWrites,
     private val clock: IClock,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
-    private val readiness = SyncReadinessSource(syncAuth, linkedParentsData, linkedChildrenData, dependentsData, listenerSettlement)
+    private val readiness = SyncReadinessSource(syncAuth, linkedChildrenData, dependentsData, listenerSettlement)
 
     private fun currentStationId(): Int = profileStore.getSelectedStation().id
 
@@ -194,7 +194,7 @@ class CalendarViewModel(
     private val stateSources: List<StateFlow<*>> = listOf(
         contextRepo.selectedContext, profileStore.profileFlow, diaryWrites.writeRejected,
         linkedChildrenData.linkedChildren, linkedChildrenData.linkedChildrenLoaded, dependentsData.dependents,
-        linkedParentsData.hasLinkedParents, linkedParentsData.linkedParentsSettled, dependentsData.dependentsSettled,
+        dependentsData.dependentsSettled,
         syncAuth.currentUid, listenerSettlement.settledListenerKeys,
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnQuickMarks,
         ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
@@ -212,7 +212,6 @@ class CalendarViewModel(
         linkedChildren = linkedChildrenData.linkedChildren.value,
         linkedChildrenLoaded = linkedChildrenData.linkedChildrenLoaded.value,
         dependents = dependentsData.dependents.value,
-        hasLinkedParents = linkedParentsData.hasLinkedParents.value,
         own = with(ownRemoteData) {
             OwnSyncedRows(
                 remoteOwnSymptomMarks.value, remoteOwnDiaryDetails.value, remoteOwnQuickMarks.value,
@@ -377,12 +376,15 @@ class CalendarViewModel(
         val remoteMedicationEntries = rows?.medicationEntries.orEmpty()
         val remoteMedicationRecords = rows?.medicationRecords.orEmpty()
         dayJob = viewModelScope.launch {
-            val remoteDetail = remoteDiaryDetails.firstOrNull { it.entry.date == dateStr }
             val localDay = diaryEntries.getEntryWithRowsForDate(dateStr, targetUid)
             val localEntry = localDay?.entry
+            val dayDetails = remoteDiaryDetails.filter { it.entry.date == dateStr }
+            val remoteDetail = localEntry?.let { local -> dayDetails.firstOrNull { isSameRecord(local, it.entry) } } ?: dayDetails.firstOrNull()
             val existingEntry = localEntry ?: remoteDetail?.entry
 
-            val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
+            val showsRemote = remoteDetail != null && (localEntry == null || (
+                isSameRecord(localEntry, remoteDetail.entry) &&
+                    localEntry.syncState != SyncState.PENDING && remoteDetail.entry.updatedAt > localEntry.updatedAt))
             val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
             val selectedSymptoms: Map<Long, Int?> = when {
                 showsRemote && catalogue != null ->
@@ -395,7 +397,7 @@ class CalendarViewModel(
             }
 
             val allergens = when {
-                remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id) ->
+                showsRemote ->
                     remoteDetail.allergens
                 localDay != null ->
                     localDay.allergens
@@ -523,8 +525,11 @@ class CalendarViewModel(
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): RemovedDayMark? =
         offerOnce(remoteWrites.toggleDependentSymptomMark(dependentId, dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.Dependent(dependentId)) })
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): RemovedDayMark? =
-        offerOnce(remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.OwnRemote) })
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): RemovedDayMark? {
+        val mark = remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr) ?: return null
+        val others = remoteWrites.deleteOtherOwnRemoteSymptomMarks(dateStr, mark.id).map { RemovedDayMark(it, RemovedDayMark.Home.OwnRemote) }
+        return offerOnce(RemovedDayMark(mark, RemovedDayMark.Home.OwnRemote, others))
+    }
 
     private val recentlyRemoved = ArrayDeque<Pair<String?, Long>>()
 
@@ -535,14 +540,10 @@ class CalendarViewModel(
 
     fun restoreDayMark(removed: RemovedDayMark, onApplied: (Boolean) -> Unit) {
         val mark = removed.mark
+        val batch = (listOf(removed) + removed.alongWith).mapTo(HashSet()) { it.mark.id }
         viewModelScope.launch {
             val applied = try {
-                when (val home = removed.home) {
-                    is RemovedDayMark.Home.Local -> dayMarkState.restoreSymptomMark(mark, home.targetUid)
-                    RemovedDayMark.Home.OwnRemote -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.OWN, mark, null)
-                    is RemovedDayMark.Home.Child -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.CHILD, mark, home.uid)
-                    is RemovedDayMark.Home.Dependent -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.DEPENDENT, mark, home.id)
-                }
+                (listOf(removed) + removed.alongWith).map { one -> restoreOne(one, batch) }.all { it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -552,6 +553,13 @@ class CalendarViewModel(
             if (applied) recentlyRemoved.remove(removed.personKey to mark.id)
             onApplied(applied)
         }
+    }
+
+    private suspend fun restoreOne(removed: RemovedDayMark, batch: Set<Long>): Boolean = when (val home = removed.home) {
+        is RemovedDayMark.Home.Local -> dayMarkState.restoreSymptomMark(removed.mark, home.targetUid)
+        RemovedDayMark.Home.OwnRemote -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.OWN, removed.mark, null, batch - removed.mark.id)
+        is RemovedDayMark.Home.Child -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.CHILD, removed.mark, home.uid)
+        is RemovedDayMark.Home.Dependent -> editDayMark.restoreRemoteMark(RemoteWriteRouter.MarkHome.DEPENDENT, removed.mark, home.id)
     }
 
     fun saveRemoteSymptomMark(
@@ -617,7 +625,12 @@ class CalendarViewModel(
     fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
 
     fun toggleSymptomMark(dateStr: String, note: String = "", onRemoved: (RemovedDayMark) -> Unit = {}): Unit =
-        dayMarkState.toggleSymptomMark(dateStr, note) { mark, person -> onRemoved(RemovedDayMark(mark, RemovedDayMark.Home.Local(person))) }
+        dayMarkState.toggleSymptomMark(dateStr, note) { mark, person ->
+            val others = if (person == null) {
+                remoteWrites.deleteOtherOwnRemoteSymptomMarks(dateStr, mark.id).map { RemovedDayMark(it, RemovedDayMark.Home.OwnRemote) }
+            } else emptyList()
+            onRemoved(RemovedDayMark(mark, RemovedDayMark.Home.Local(person), others))
+        }
 
     fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
 
@@ -687,7 +700,7 @@ class CalendarViewModel(
                 .groupBy { it.date }
                 .mapValues { (_, marks) -> marks.map { it.icon } }
             val symptomMarks = monthGrid.loadSymptomMarksForMonth(shown)
-            val symptomIconsByDate = monthGrid.loadSymptomIconsByDate(shown)
+            val monthDiary = monthGrid.loadMonthDiary(shown)
             val medicationData = monthGrid.loadMedicationDataForMonth(shown)
             medicationState.refreshMedicationLists()
 
@@ -698,7 +711,7 @@ class CalendarViewModel(
                 oieForMonth,
                 datesWithEntries,
                 quickMarksByDate,
-                symptomIconsByDate,
+                monthDiary.iconsByDate,
                 medicationData.entries,
                 medicationData.records
             )
@@ -706,7 +719,8 @@ class CalendarViewModel(
                 year       = shown.month.year,
                 month      = shown.month.monthValue,
                 monthLabel = DateUtils.formatMonthLabel(shown.month.year, shown.month.monthValue),
-                days       = days
+                days       = days,
+                entries    = monthDiary.entries
             )
         }
     }

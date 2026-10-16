@@ -186,10 +186,34 @@ class AnalysisDataLoaderTest {
         marks = listOf(SymptomMark(date = "2026-05-10")),
         medicationEntries = listOf(MedicationEntry(id = 50, medicationId = 50, startDate = "2026-05-15")),
         medicationRecords = listOf(MedicationRecord(id = 50, name = "Aerius")),
-        allergensByDate = mapOf("2026-05-11" to listOf(AllergenEvent("Kask", 2))),
-        symptomIdsByDate = mapOf("2026-05-12" to listOf(7L)),
-        diarySymptomsByDate = mapOf("2026-05-12" to listOf(DiarySymptom(99, 7, 3))),
+        diary = listOf(
+            PlacedDiaryEntry(DiaryEntry(id = 98, date = "2026-05-11", createdAt = 50), allergens = listOf(AllergenEvent("Kask", 2))),
+            PlacedDiaryEntry(DiaryEntry(id = 99, date = "2026-05-12", createdAt = 50), symptoms = listOf(DiarySymptom(99, 7, 3))),
+        ),
     )
+
+    @Test
+    fun `the uploaded copy of a Room entry counts once, another phone's entry under the same id counts too`() = runTest {
+        seedDiaryRows()
+        val local = diaryEntries.getEntriesInRange(START, END, null).single { it.id == 1L }
+        val loader = loader()
+
+        loader.setOwnRemoteData(
+            marks = emptyList(),
+            medicationEntries = emptyList(),
+            medicationRecords = emptyList(),
+            diary = listOf(
+                PlacedDiaryEntry(local, listOf(DiarySymptom(1, 7, 4)), listOf(AllergenEvent("Kass", 3, AllergenCategory.ANIMAL))),
+                PlacedDiaryEntry(local.copy(createdAt = local.createdAt + 1, date = "2026-05-07"), listOf(DiarySymptom(1, 9, 2)), listOf(AllergenEvent("Lepp", 1))),
+            ),
+        )
+        advanceUntilIdle()
+
+        val state = uiState.value
+        assertEquals(listOf(AllergenEvent("Kass", 3)), state.healthEventsByDate.getValue("2026-05-05").allergens)
+        assertEquals(mapOf("2026-05-05" to listOf(7L), "2026-05-07" to listOf(9L)), state.symptomIdsByDate)
+        assertEquals(listOf(AllergenEvent("Lepp", 1)), state.healthEventsByDate.getValue("2026-05-07").allergens)
+    }
 
     @Test
     fun `a child account's parent-written data counts when Minu is on and no one else is the target`() = runTest {
@@ -288,6 +312,21 @@ class AnalysisDataLoaderTest {
         loader.fetchData()
         advanceUntilIdle()
         assertFalse(uiState.value.loadFailed)
+    }
+
+    @Test
+    fun `an own synced entry without symptoms or allergens still reloads, as the external entries did`() = runTest {
+        uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
+        coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
+        val loader = loader()
+        loader.fetchData()
+        advanceUntilIdle()
+        coVerify(exactly = 1) { getMergedOieData(any(), any(), any(), any()) }
+
+        loader.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(PlacedDiaryEntry(DiaryEntry(id = 90, date = "2026-05-08", createdAt = 50))))
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { getMergedOieData(any(), any(), any(), any()) }
     }
 
     @Test

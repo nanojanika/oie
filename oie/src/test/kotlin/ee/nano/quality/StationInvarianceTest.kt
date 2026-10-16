@@ -458,7 +458,6 @@ class StationInvarianceTest {
         every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
 
         val sync = ee.nano.testsupport.FakeSyncRoles().apply {
-            hasLinkedParents.value = true
             remoteOwnSymptomMarks.value = externalMarks
         }
         val viewModel = oieViewModel(repository = FixedOieRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore, sync = sync)
@@ -603,6 +602,7 @@ class StationInvarianceTest {
             }
             coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns
                 fixture.evidence.medicationEntries
+            coEvery { medications.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)
@@ -618,7 +618,6 @@ class StationInvarianceTest {
             val sync = FakeSyncRoles().apply {
                 isAvailable.value = true
                 currentUid.value = "owner"
-                hasLinkedParents.value = false
                 childrenQuickMarks.value =
                     mapOf(SECOND_PERSON_UID to fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID })
                 childrenSymptomMarks.value =

@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -41,7 +42,6 @@ internal data class CalendarSyncedInputs(
     val linkedChildren: List<LinkedChild> = emptyList(),
     val linkedChildrenLoaded: Boolean = true,
     val dependents: List<DependentPerson> = emptyList(),
-    val hasLinkedParents: Boolean = false,
     val own: OwnSyncedRows = OwnSyncedRows(),
     val children: SyncedPersonMaps = SyncedPersonMaps(),
     val dependentRows: SyncedPersonMaps = SyncedPersonMaps(),
@@ -100,7 +100,7 @@ internal fun buildCalendarSectionState(
     caches: CalendarStateCaches = CalendarStateCaches()
 ): CalendarSectionState {
     val person = ShownPerson.of(synced.context.activePerson)
-    val useRemoteOwnData = synced.hasLinkedParents && person.targetUid == null
+    val useRemoteOwnData = person.targetUid == null
     val readOnlyReason = resolveDiaryReadOnlyReason(
         synced.profile.isInactive, person.childUid, synced.linkedChildren, synced.linkedChildrenLoaded
     )
@@ -141,17 +141,20 @@ private fun CalendarSectionState.withActiveRemote(
     synced: CalendarSyncedInputs,
     local: CalendarLocalInputs
 ): CalendarSectionState {
+    val roomEntries = (local.calendarState as? CalendarUiState.Ready)?.entries.orEmpty().associateBy { it.id }
+    fun List<DiaryEntryWithDetails>.withoutRoomCopies() =
+        filterNot { detail -> roomEntries[detail.entry.id]?.let { isSameRecord(it, detail.entry) } == true }
     val active = resolveActiveRemoteRecords(
         selectedChildUid = person.childUid,
         selectedDependentId = person.dependentId,
         useRemoteOwnData = useRemoteOwnData,
         childrenSymptomMarks = synced.children.symptomMarks,
         dependentSymptomMarks = synced.dependentRows.symptomMarks,
-        childrenDiaryDetails = synced.children.diaryDetails,
-        dependentDiaryDetails = synced.dependentRows.diaryDetails,
+        childrenDiaryDetails = synced.children.diaryDetails.mapValues { (_, details) -> details.withoutRoomCopies() },
+        dependentDiaryDetails = synced.dependentRows.diaryDetails.mapValues { (_, details) -> details.withoutRoomCopies() },
         childrenQuickMarks = synced.children.quickMarks,
         dependentQuickMarks = synced.dependentRows.quickMarks,
-        ownDiaryDetails = synced.own.diaryDetails,
+        ownDiaryDetails = synced.own.diaryDetails.withoutRoomCopies(),
         ownQuickMarks = synced.own.quickMarks,
         allSymptoms = local.allSymptoms,
         localQuickMarkIds = local.localQuickMarkIds

@@ -22,7 +22,6 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.sync.ExportSyncReadiness
 import ee.nano.util.AppLanguage
@@ -79,11 +78,10 @@ internal class AnalysisSyncedFeed(
     private val contextRepo: ISelectedContextRepository,
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData,
-    private val linkedParentsData: LinkedParentsData
+    private val dependentsData: DependentsData
 ) {
     val sources: List<StateFlow<*>> = listOf(
-        contextRepo.selectedContext, linkedParentsData.hasLinkedParents,
+        contextRepo.selectedContext,
         linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenDiaryEntries, linkedChildrenData.childrenDiaryDetails,
         linkedChildrenData.childrenMedicationEntries, linkedChildrenData.childrenMedicationRecords,
         dependentsData.dependentSymptomMarks, dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords,
@@ -100,7 +98,6 @@ internal class AnalysisSyncedFeed(
                 lastMeasuredDate = context.lastMeasuredDate
             )
         },
-        hasLinkedParents = linkedParentsData.hasLinkedParents.value,
         childrenSymptomMarks = linkedChildrenData.childrenSymptomMarks.value,
         childrenDiaryEntries = linkedChildrenData.childrenDiaryEntries.value,
         childrenDiaryDetails = linkedChildrenData.childrenDiaryDetails.value,
@@ -119,7 +116,6 @@ internal class AnalysisSyncedFeed(
 
 internal data class AnalysisSyncedSnapshot(
     val context: SelectedAppContext = SelectedAppContext(),
-    val hasLinkedParents: Boolean = false,
     val childrenSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
     val childrenDiaryEntries: Map<String, List<DiaryEntry>> = emptyMap(),
     val childrenDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
@@ -144,8 +140,6 @@ internal data class AnalysisSyncedSnapshot(
 
     val childDiaryDetails: List<DiaryEntryWithDetails> get() = selectedChildUids.flatMap { uid -> childrenDiaryDetails[uid].orEmpty() }
 
-    val ownRemoteDiaryDetails: List<DiaryEntryWithDetails> get() = if (hasLinkedParents) remoteOwnDiaryDetails else emptyList()
-
     val externalMedicationEntries: List<MedicationEntry> get() =
         selectedChildUids.flatMap { uid -> childrenMedicationEntries[uid].orEmpty() } +
             selectedDependentIds.flatMap { id -> dependentMedicationEntries[id].orEmpty() }
@@ -159,9 +153,13 @@ internal data class OwnRemoteAnalysisData(
     val marks: List<SymptomMark>,
     val medicationEntries: List<MedicationEntry>,
     val medicationRecords: List<MedicationRecord>,
-    val allergensByDate: Map<String, List<AllergenEvent>>,
-    val symptomIdsByDate: Map<String, List<Long>>,
-    val diarySymptomsByDate: Map<String, List<DiarySymptom>>
+    val diary: List<PlacedDiaryEntry>
+)
+
+internal data class PlacedDiaryEntry(
+    val entry: DiaryEntry,
+    val symptoms: List<DiarySymptom> = emptyList(),
+    val allergens: List<AllergenEvent> = emptyList()
 )
 
 internal data class AnalysisDataFeed(
@@ -171,34 +169,33 @@ internal data class AnalysisDataFeed(
     val childAllergensByDate: Map<String, List<AllergenEvent>>,
     val childSymptomIdsByDate: Map<String, List<Long>>,
     val childDiarySymptomsByDate: Map<String, List<DiarySymptom>>,
-    val ownRemote: OwnRemoteAnalysisData?,
+    val ownRemote: OwnRemoteAnalysisData,
     val externalMedicationEntries: List<MedicationEntry>,
     val externalMedicationRecords: List<MedicationRecord>
 )
 
 internal fun analysisDataFeed(snapshot: AnalysisSyncedSnapshot, localSymptoms: List<SymptomRecord>): AnalysisDataFeed {
     val childDetails = snapshot.childDiaryDetails
-    val ownRemoteDetails = snapshot.ownRemoteDiaryDetails
     val catalogue = localSymptoms.takeIf { it.isNotEmpty() }
         ?.let { SyncedSymptomCatalogue(it, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) }
     val childDiarySymptomsByDate = catalogue?.symptomsByDate(childDetails) ?: syncedSymptomsByDate(childDetails)
-    val ownRemoteDiarySymptomsByDate = catalogue?.symptomsByDate(ownRemoteDetails) ?: syncedSymptomsByDate(ownRemoteDetails)
+    val ownRemoteDiary = snapshot.remoteOwnDiaryDetails.map { detail ->
+        PlacedDiaryEntry(detail.entry, catalogue?.symptomsOf(detail) ?: detail.symptoms, allergenEvents(detail))
+    }
     val childrenDiaryEntries = snapshot.selectedChildUids.flatMap { uid -> snapshot.childrenDiaryEntries[uid].orEmpty() }
     return AnalysisDataFeed(
         syncedSymptomRecords = catalogue?.addedRecords.orEmpty(),
         externalMarks = snapshot.externalMarks,
-        externalEntries = if (snapshot.hasLinkedParents) childrenDiaryEntries + snapshot.remoteOwnDiaryEntries else childrenDiaryEntries,
+        externalEntries = childrenDiaryEntries,
         childAllergensByDate = allergenEventsByDate(childDetails),
         childSymptomIdsByDate = childDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } },
         childDiarySymptomsByDate = childDiarySymptomsByDate,
-        ownRemote = if (snapshot.hasLinkedParents) OwnRemoteAnalysisData(
+        ownRemote = OwnRemoteAnalysisData(
             marks = snapshot.remoteOwnSymptomMarks,
             medicationEntries = snapshot.remoteOwnMedicationEntries,
             medicationRecords = snapshot.remoteOwnMedicationRecords,
-            allergensByDate = allergenEventsByDate(ownRemoteDetails),
-            symptomIdsByDate = ownRemoteDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } },
-            diarySymptomsByDate = ownRemoteDiarySymptomsByDate
-        ) else null,
+            diary = ownRemoteDiary
+        ),
         externalMedicationEntries = snapshot.externalMedicationEntries,
         externalMedicationRecords = snapshot.externalMedicationRecords
     )
@@ -209,9 +206,8 @@ private fun syncedSymptomsByDate(details: List<DiaryEntryWithDetails>): Map<Stri
     .groupBy({ it.first }, { it.second })
 
 private fun allergenEventsByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> = details
-    .flatMap { detail ->
-        detail.allergens.map { allergen ->
-            detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
-        }
-    }
+    .flatMap { detail -> allergenEvents(detail).map { detail.entry.date to it } }
     .groupBy({ it.first }, { it.second })
+
+private fun allergenEvents(detail: DiaryEntryWithDetails): List<AllergenEvent> =
+    detail.allergens.map { allergen -> AllergenEvent(allergen.name, allergen.severity, allergen.category) }

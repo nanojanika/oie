@@ -13,6 +13,18 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.LocalRow
 import ee.nano.testsupport.LocalTable
 import ee.nano.testsupport.LocalTable.*
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.medicationTakenFactId
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import ee.nano.domain.model.OwnCourseIdentity
+import ee.nano.domain.model.OwnEntryIdentity
+import ee.nano.domain.model.OwnMarkIdentity
+import ee.nano.domain.model.OwnQuickMarkIdentity
+import ee.nano.domain.model.OwnTakenIdentity
+import ee.nano.domain.model.SweptOwnRecord
+import ee.nano.domain.enum.TimeSlot
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 
@@ -47,6 +59,47 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     override suspend fun rows(): List<LocalRow> {
         assertEquals("tables with orphaned rows", emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
         return QUERIES.flatMap { (table, sql) -> database.firstColumn(sql).map { LocalRow(table, it) } }
+    }
+
+    @Test
+    fun `the sweep deletes only the owner's SYNCED rows that are the documents' records, never another phone's record under the same id`() = runBlocking {
+        val dao = database.dao
+        dao.insertQuickMark(QuickMark(id = 3, date = DATE, icon = "🤧", createdAt = 100, syncState = SyncState.SYNCED))
+        dao.insertSymptomMark(SymptomMark(id = 3, date = DATE, createdAt = 100, syncState = SyncState.SYNCED))
+        dao.insertSymptomMark(SymptomMark(id = 12, date = "2026-09-02", createdAt = 100, syncState = SyncState.PENDING))
+        dao.insertEntry(DiaryEntry(id = 3, date = DATE, createdAt = 100, syncState = SyncState.SYNCED))
+        dao.insertSymptom(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
+        dao.insertDiarySymptom(DiarySymptom(3, 1, 3))
+        val recordId = dao.insertMedication(MedicationRecord(name = "Rohi", isCustom = true))
+        dao.insertMedicationEntry(MedicationEntry(id = 7, medicationId = recordId, startDate = DATE, createdAt = 100, syncState = SyncState.SYNCED))
+        dao.insertMedicationTakenLog(MedicationTakenLog(id = 51, medicationEntryId = 7, date = DATE, syncState = SyncState.SYNCED))
+        fun course(createdAt: Long) = OwnCourseIdentity(7, createdAt, "2026-08-01", "Muu")
+
+        val others = listOf(
+            OwnQuickMarkIdentity(3, DATE, "🌧", TimeSlot.FULL_DAY, null), OwnMarkIdentity(3, DATE, 200), OwnEntryIdentity(3, DATE, 200),
+            course(200), OwnTakenIdentity(medicationTakenFactId(7, DATE), course(200), DATE),
+        )
+        assertEquals(emptyList<SweptOwnRecord>(), repository.deleteSyncedOwnRecords(others))
+        assertEquals(listOf("3", "12"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
+        assertEquals(listOf("51"), database.firstColumn("SELECT id FROM medication_taken_log"))
+
+        val mine = listOf(
+            OwnQuickMarkIdentity(3, DATE, "🤧", TimeSlot.FULL_DAY, null), OwnMarkIdentity(3, DATE, 100), OwnMarkIdentity(12, "2026-09-02", 100),
+            OwnEntryIdentity(3, DATE, 100), OwnTakenIdentity(medicationTakenFactId(7, DATE), course(100), DATE),
+        )
+        val swept = repository.deleteSyncedOwnRecords(mine)
+        assertEquals(4, swept.size)
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM quick_marks"))
+        assertEquals(listOf("12"), database.firstColumn("SELECT id FROM symptom_marks"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM medication_taken_log"))
+        assertEquals(listOf(7L), repository.deleteSyncedOwnRecords(listOf(course(100))).mapNotNull { it.course?.id })
+
+        swept.forEach { repository.restoreSweptOwnRecord(it) }
+        assertEquals(listOf("3", "12"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
+        assertEquals(listOf("3"), database.firstColumn("SELECT id FROM quick_marks"))
+        assertEquals(listOf("3"), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
+        assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
 
     private companion object {

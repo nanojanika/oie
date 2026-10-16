@@ -88,6 +88,21 @@ class PersonRecordsTest {
     }
 
     @Test
+    fun `a diary entry is one record by id and creation time, so another phone's entry under the same id stays`() {
+        fun entry(createdAt: Long, date: String, updatedAt: Long) =
+            DiaryEntryWithDetails(DiaryEntry(id = 3L, date = date, createdAt = createdAt, updatedAt = updatedAt), emptyList(), emptyList())
+        val local = PersonRecords(diaryDetails = listOf(entry(createdAt = 5L, date = "2026-05-03", updatedAt = 10L)))
+        val mirror = PersonRecords(diaryDetails = listOf(
+            entry(createdAt = 5L, date = "2026-05-03", updatedAt = 10L),
+            entry(createdAt = 6L, date = "2026-05-07", updatedAt = 30L)
+        ))
+
+        val merged = local.mergedWith(mirror)
+
+        assertEquals(listOf(5L to "2026-05-03", 6L to "2026-05-07"), merged.diaryDetails.map { it.entry.createdAt to it.entry.date })
+    }
+
+    @Test
     fun `symptom days come from diary symptoms and day marks only from day marks`() {
         val cough = SymptomRecord(id = 2L, nameEt = "Köha", icon = "😮‍💨")
         val withCough = SyncedSymptomCatalogue(listOf(sneeze, cough), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)

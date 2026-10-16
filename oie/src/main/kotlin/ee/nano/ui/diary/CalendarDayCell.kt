@@ -42,7 +42,7 @@ fun DayCell(
     val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
     val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
-    val symptomIcons = day.symptomIcons + extraSymptomIcons
+    val symptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
     val description =if (day.isPadding) null else calendarDayDescription(
         day            = day,
         lang           = lang,
@@ -86,7 +86,7 @@ fun DayCell(
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
                         DotIndicator(color = day.oieMaxSeverity.color)
                     }
-                    val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
+                    val mergedSymptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
                     if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
                         if (mergedSymptomIcons.size == 1) {
                             Text(text = mergedSymptomIcons[0], fontSize = EmojiSize.Cell)
@@ -95,7 +95,7 @@ fun DayCell(
                         }
                     }
                 }
-                val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
+                val mergedSymptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
                 if (mergedSymptomIcons.size > 1) {
                     CalendarIconRow(icons = mergedSymptomIcons)
                 }

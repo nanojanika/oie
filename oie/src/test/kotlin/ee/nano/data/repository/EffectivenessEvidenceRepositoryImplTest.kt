@@ -72,7 +72,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         repository = EffectivenessEvidenceRepositoryImpl(
             PersonRecordsReader(diaryEntries, dayMarks, medicationRepo, pendingCleanups, sync, sync),
-            symptomCatalog, medicationRepo, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync, sync)
+            symptomCatalog, medicationRepo, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync)
         )
         
         diaryDetails = MutableStateFlow(emptyMap())
@@ -278,7 +278,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     private fun merging(medications: FakeMedicationRepository = FakeMedicationRepository()) = EffectivenessEvidenceRepositoryImpl(
         PersonRecordsReader(roomDiary, roomMarks, medications, roomCleanups, sync, sync),
-        roomCatalog, medications, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync, sync)
+        roomCatalog, medications, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync)
     )
 
     private fun TestScope.changesOf(repository: EffectivenessEvidenceRepositoryImpl, target: PersonTarget): List<Unit> {
@@ -422,11 +422,13 @@ class EffectivenessEvidenceRepositoryImplTest {
         assertEquals(false, evidence(repository, PersonTarget.ManagedDependent("dep")).isComplete)
 
         sync.linkedParentsSettled.value = true
+        assertEquals(false, evidence(repository, PersonTarget.Self).isComplete)
+        sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "self:$it" }
         assertEquals(1, ownChanges.size)
         assertEquals(true, evidence(repository, PersonTarget.Self).isComplete)
 
         sync.dependentsSettled.value = true
-        sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "dependent:dep:$it" }
+        sync.settledListenerKeys.value = sync.settledListenerKeys.value + MARK_COLLECTIONS.map { "dependent:dep:$it" }
         assertEquals(1, dependentChanges.size)
         assertEquals(true, evidence(repository, PersonTarget.ManagedDependent("dep")).isComplete)
     }

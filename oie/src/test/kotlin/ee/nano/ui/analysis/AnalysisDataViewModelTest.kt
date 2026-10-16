@@ -219,6 +219,9 @@ class AnalysisDataViewModelTest {
         medicationEntries += MedicationEntry(id = 2, medicationId = 1, startDate = OUT_AFTER, createdAt = 0)
     }
 
+    private fun ownEntry(id: Long, date: String, symptoms: List<Pair<Long, Int?>> = emptyList(), allergens: List<AllergenEvent> = emptyList()) =
+        PlacedDiaryEntry(DiaryEntry(id = id, date = date, createdAt = 50), symptoms.map { (symptomId, feeling) -> DiarySymptom(id, symptomId, feeling) }, allergens)
+
     private fun AnalysisDataUiState.recordFields() = listOf(
         symptomMarkedDates, symptomSeverityByDate, healthEventsByDate, medicationPeriods, symptomIdsByDate
     )
@@ -515,9 +518,11 @@ class AnalysisDataViewModelTest {
                 MedicationRecord(id = 1, name = "Testravim", createdAt = 0),
                 MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)
             ),
-            allergensByDate = mapOf(D5 to listOf(AllergenEvent("Kask", 2))),
-            symptomIdsByDate = mapOf(D3 to listOf(1L, 3L)),
-            diarySymptomsByDate = mapOf(D5 to listOf(DiarySymptom(99, 1, 2)), OUT_AFTER to listOf(DiarySymptom(98, 1, 5)))
+            diary = listOf(
+                ownEntry(97, D3, symptoms = listOf(1L to null, 3L to null)),
+                ownEntry(99, D5, symptoms = listOf(1L to 2), allergens = listOf(AllergenEvent("Kask", 2))),
+                ownEntry(98, OUT_AFTER, symptoms = listOf(1L to 5))
+            )
         )
         advanceUntilIdle()
 
@@ -540,9 +545,7 @@ class AnalysisDataViewModelTest {
             marks = listOf(SymptomMark(id = 10, date = D5)),
             medicationEntries = listOf(MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0)),
             medicationRecords = listOf(MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)),
-            allergensByDate = mapOf(D4 to listOf(AllergenEvent("Lepp", 2))),
-            symptomIdsByDate = mapOf(D4 to listOf(3L)),
-            diarySymptomsByDate = mapOf(D4 to listOf(DiarySymptom(99, 3, 5)))
+            diary = listOf(ownEntry(99, D4, symptoms = listOf(3L to 5), allergens = listOf(AllergenEvent("Lepp", 2))))
         )
         advanceUntilIdle()
         assertTrue(D5 in vm.dataState.value.symptomMarkedDates)
@@ -568,9 +571,7 @@ class AnalysisDataViewModelTest {
             marks = listOf(SymptomMark(id = 10, date = D5)),
             medicationEntries = listOf(MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0)),
             medicationRecords = listOf(MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)),
-            allergensByDate = mapOf(D4 to listOf(AllergenEvent("Lepp", 2))),
-            symptomIdsByDate = mapOf(D4 to listOf(3L)),
-            diarySymptomsByDate = mapOf(D4 to listOf(DiarySymptom(99, 3, 5)))
+            diary = listOf(ownEntry(99, D4, symptoms = listOf(3L to 5), allergens = listOf(AllergenEvent("Lepp", 2))))
         )
         advanceUntilIdle()
         assertNotEquals(localOnly, vm.dataState.value.recordFields())
@@ -670,7 +671,7 @@ class AnalysisDataViewModelTest {
     fun `the quick-mark gate drops local, own-remote and external allergens alike`() = runTest {
         seedOwnRecords()
         val vm = loaded()
-        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), allergensByDate = mapOf(D5 to listOf(AllergenEvent("Lepp", 2))))
+        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(ownEntry(99, D5, allergens = listOf(AllergenEvent("Lepp", 2)))))
         vm.setExternalSymptomData(emptyList(), emptyList(), allergensByDate = mapOf(D6 to listOf(AllergenEvent("Kask", 4))))
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
@@ -691,7 +692,7 @@ class AnalysisDataViewModelTest {
     fun `own-remote and external symptom ids are filtered by the monitored set like local ones`() = runTest {
         seedOwnRecords()
         val vm = loaded()
-        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), symptomIdsByDate = mapOf(D3 to listOf(1L, 3L)))
+        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(ownEntry(99, D3, symptoms = listOf(1L to null, 3L to null))))
         vm.setExternalSymptomData(emptyList(), emptyList(), symptomIdsByDate = mapOf(D5 to listOf(3L), D6 to listOf(1L, 4L)))
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()

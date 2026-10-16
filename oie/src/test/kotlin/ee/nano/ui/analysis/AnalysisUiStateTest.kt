@@ -105,7 +105,9 @@ class AnalysisUiStateTest {
         ee.nano.sync.MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "$childKey:$it" }
 
         assertTrue(vm.uiState.value.exportReadiness.isSynced(childKey))
-        assertFalse("own data waits for the parents list", vm.uiState.value.exportReadiness.isSynced("self"))
+        assertFalse("own data waits for its own six collections", vm.uiState.value.exportReadiness.isSynced("self"))
+        ee.nano.sync.MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "self:$it" }
+        assertTrue("without any linked parent", vm.uiState.value.exportReadiness.isSynced("self"))
         sync.currentUid.value = null
         assertTrue("signed out nothing is waited for", vm.uiState.value.exportReadiness.allSynced(listOf("self", childKey)))
     }
@@ -131,7 +133,7 @@ class AnalysisUiStateTest {
         assertEquals("Kass", feed.childAllergensByDate.getValue(today).single().name)
         assertEquals(listOf(med), feed.externalMedicationEntries)
         assertEquals("Zyrtec", feed.externalMedicationRecords.single().name)
-        assertNull("no parent is linked, so there is no own remote data", feed.ownRemote)
+        assertTrue("no own records synced", feed.ownRemote.marks.isEmpty() && feed.ownRemote.diary.isEmpty())
     }
 
     @Test
@@ -149,23 +151,21 @@ class AnalysisUiStateTest {
     }
 
     @Test
-    fun `own remote data counts only while a parent is linked`() {
+    fun `own remote data counts without a linked parent and stays per entry`() {
         val own = SymptomMark(id = 9, date = today)
-        val linked = AnalysisSyncedSnapshot(
-            hasLinkedParents = true,
+        val snapshot = AnalysisSyncedSnapshot(
             remoteOwnSymptomMarks = listOf(own),
             remoteOwnDiaryEntries = listOf(DiaryEntry(id = 4, date = today)),
-            remoteOwnDiaryDetails = listOf(detail(4, today))
+            remoteOwnDiaryDetails = listOf(detail(4, today), DiaryEntryWithDetails(DiaryEntry(id = 5, date = today), emptyList(), emptyList()))
         )
 
-        val feed = analysisDataFeed(linked, listOf(sneeze))
-        assertEquals(listOf(own), feed.ownRemote?.marks)
-        assertEquals("Kass", feed.ownRemote?.allergensByDate?.getValue(today)?.single()?.name)
-        assertEquals(listOf(4L), feed.externalEntries.map { it.id })
-
-        val unlinked = analysisDataFeed(linked.copy(hasLinkedParents = false), listOf(sneeze))
-        assertNull(unlinked.ownRemote)
-        assertTrue(unlinked.externalEntries.isEmpty())
+        val feed = analysisDataFeed(snapshot, listOf(sneeze))
+        assertEquals(listOf(own), feed.ownRemote.marks)
+        assertEquals("a bare entry is fed too, so its change reloads", listOf(4L, 5L), feed.ownRemote.diary.map { it.entry.id })
+        val entry = feed.ownRemote.diary.first()
+        assertEquals(4L, entry.entry.id)
+        assertEquals("Kass", entry.allergens.single().name)
+        assertTrue(feed.externalEntries.isEmpty())
     }
 
     @Test

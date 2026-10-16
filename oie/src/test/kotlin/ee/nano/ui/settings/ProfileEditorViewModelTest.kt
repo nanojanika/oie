@@ -239,6 +239,21 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
+    fun `a child without a linked parent deletes at once although the own mirror holds the other phone's records`() = runTest(dispatcher) {
+        profiles.save(UserProfile(role = UserRole.CHILD))
+        sync.currentUid.value = "kid"
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
+        sync.settledListenerKeys.value = MARK_COLLECTIONS.map { "self:$it" }.toSet()
+        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-10-01", icon = "🤧"))
+        val vm = viewModel()
+
+        assertFalse("no parent to ask", vm.uiState.value.hasOwnRemoteData)
+        assertTrue(vm.deleteAccount())
+        assertEquals(1, calls("deleteAccount").size)
+    }
+
+    @Test
     fun `the delete event keeps the deletion in progress until its outcome, then marks the account deleted until seen`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()

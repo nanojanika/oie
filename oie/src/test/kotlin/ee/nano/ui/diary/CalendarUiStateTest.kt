@@ -2,6 +2,10 @@ package ee.nano.ui.diary
 
 import androidx.lifecycle.SavedStateHandle
 import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -131,7 +135,7 @@ class CalendarUiStateTest {
     }
 
     @Test
-    fun `the owner's synced layer merges over Room's, and its dates count only when parents write it`() {
+    fun `the owner's synced layer merges over Room's and its dates count without linked parents`() {
         val record = MedicationRecord(id = 7, name = "Zyrtec", createdAt = 1L)
         val today = DateUtils.today()
         val remoteEntry = MedicationEntry(id = 900, medicationId = 7, startDate = today, endDate = today, createdAt = 1L)
@@ -144,19 +148,44 @@ class CalendarUiStateTest {
             )
         )
 
-        val withoutParents = buildCalendarSectionState(synced, CalendarLocalInputs(currentDay = today))
-        assertTrue(withoutParents.showOwnData)
-        assertEquals("Mari", withoutParents.activeTargetName)
-        assertFalse(withoutParents.useRemoteOwnData)
-        assertEquals(emptySet<String>(), withoutParents.remoteOwnSymptomDates)
-        assertEquals(emptyList<MedicationEntry>(), withoutParents.activeRemoteMedicationEntries)
-        assertEquals(listOf(remoteEntry), withoutParents.mergedEntries)
-        assertEquals(listOf(today), withoutParents.allMedicationDates)
+        val own = buildCalendarSectionState(synced, CalendarLocalInputs(currentDay = today))
+        assertTrue(own.showOwnData)
+        assertEquals("Mari", own.activeTargetName)
+        assertTrue(own.useRemoteOwnData)
+        assertEquals(setOf(today), own.remoteOwnSymptomDates)
+        assertEquals(listOf(remoteEntry), own.activeRemoteMedicationEntries)
+        assertEquals(listOf(remoteEntry), own.mergedEntries)
+        assertEquals(listOf(today), own.allMedicationDates)
 
-        val withParents = buildCalendarSectionState(synced.copy(hasLinkedParents = true), CalendarLocalInputs(currentDay = today))
-        assertTrue(withParents.useRemoteOwnData)
-        assertEquals(setOf(today), withParents.remoteOwnSymptomDates)
-        assertEquals(listOf(remoteEntry), withParents.activeRemoteMedicationEntries)
+        val local = MedicationEntry(id = 3, remoteId = 900, medicationId = 7, startDate = today, endDate = today, createdAt = 1L)
+        val withRoom = buildCalendarSectionState(synced, CalendarLocalInputs(currentDay = today, allMedicationEntries = listOf(local), allMedications = listOf(record)))
+        assertEquals(listOf(local), withRoom.mergedEntries)
+
+        val child = buildCalendarSectionState(synced.copy(context = SelectedAppContext(activePerson = PersonTarget.LinkedChild("c1"))), CalendarLocalInputs(currentDay = today))
+        assertFalse(child.useRemoteOwnData)
+        assertEquals(emptySet<String>(), child.remoteOwnSymptomDates)
+    }
+
+    @Test
+    fun `the owner's synced copy of a Room entry is drawn once, another phone's entry under its id too`() {
+        val today = DateUtils.today()
+        val sneeze = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
+        val cough = SymptomRecord(id = 2, nameEt = "Köha", icon = "😮‍💨")
+        val room = DiaryEntry(id = 77, date = today, createdAt = 5)
+        fun synced(createdAt: Long, symptom: Long) = DiaryEntryWithDetails(
+            DiaryEntry(id = 77, date = today, createdAt = createdAt), listOf(DiarySymptom(77, symptom)), emptyList()
+        )
+        val synced = CalendarSyncedInputs(own = OwnSyncedRows(diaryDetails = listOf(synced(5, 1), synced(6, 2))))
+        val local = CalendarLocalInputs(
+            calendarState = CalendarUiState.Ready(2026, 10, "", emptyList(), entries = listOf(room)),
+            allSymptoms = listOf(sneeze, cough),
+            currentDay = today
+        )
+
+        val state = buildCalendarSectionState(synced, local)
+
+        assertEquals("the upload of the Room entry is left to Room", listOf(6L), state.activeRemoteDiaryDetails.map { it.entry.createdAt })
+        assertEquals(mapOf(today to listOf("😮‍💨")), state.activeRemoteSymptomIconsByDate)
     }
 
     @Test

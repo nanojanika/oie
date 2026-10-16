@@ -250,6 +250,23 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `this phone's own course echoed back takes no remote id, another phone's course under its id is a course of its own`() = runBlocking {
+        val record = record("Oma rohi", isCustom = true, id = 7_000_003)
+        repository.adoptMedicationRecord(record, null)
+        val own = repository.insertMedicationEntryWithFreshId(course(7_000_003, DAY, id = 905).copy(createdAt = 5L))
+
+        val echo = repository.adoptMedicationEntry(own.copy(remoteId = null), record, null)!!
+        assertEquals(own.id, echo.entry.id)
+        assertNull(repository.getMedicationEntry(own.id)!!.remoteId)
+
+        val other = repository.adoptMedicationEntry(course(7_000_003, OTHER_DAY, id = 905).copy(createdAt = 6L), record, null)!!
+        assertEquals(true, other.inserted)
+        assertEquals(905L, other.entry.remoteId)
+        assertEquals(2, repository.getAllMedicationEntriesOwn().size)
+        assertEquals(DAY, repository.getMedicationEntry(own.id)!!.startDate)
+    }
+
+    @Test
     fun `adopting the same copy under another stamp gives a synced course the server's stamp`() = runBlocking {
         val record = record("Vanema rohi", isCustom = true, id = 7_000_002)
         val synced = course(7_000_002, DAY, id = 901).copy(syncState = SyncState.SYNCED)

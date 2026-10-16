@@ -33,7 +33,9 @@ internal data class PersonRecords(
         val (medication, takenLogs) = mergeLocalAndMirrorMedication(medication, takenLogs, mirror.medication, mirror.takenLogs)
         return PersonRecords(
             symptomMarks = mergeLocalAndMirror(symptomMarks, mirror.symptomMarks, id = { it.id }, updatedAt = { it.updatedAt.knownStamp() }),
-            diaryDetails = mergeLocalAndMirror(diaryDetails, mirror.diaryDetails, id = { it.entry.id }, updatedAt = { it.entry.updatedAt.knownStamp() }),
+            diaryDetails = mergeLocalAndMirror(
+                diaryDetails, mirror.diaryDetails, id = { it.entry.id to it.entry.createdAt }, updatedAt = { it.entry.updatedAt.knownStamp() }
+            ),
             quickMarks = mergeLocalAndMirror(quickMarks, mirror.quickMarks, id = { it.id }, updatedAt = { it.updatedAt.knownStamp() }),
             medication = medication,
             takenLogs = takenLogs

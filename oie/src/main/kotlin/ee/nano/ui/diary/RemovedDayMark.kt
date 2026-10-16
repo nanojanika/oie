@@ -2,7 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.model.SymptomMark
 
-data class RemovedDayMark(val mark: SymptomMark, val home: Home) {
+data class RemovedDayMark(val mark: SymptomMark, val home: Home, val alongWith: List<RemovedDayMark> = emptyList()) {
 
     sealed interface Home {
         data class Local(val targetUid: String?) : Home

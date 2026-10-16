@@ -5,6 +5,7 @@ import ee.nano.domain.model.statusOn
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.HealthEventAggregator
@@ -54,9 +55,7 @@ internal class AnalysisDataLoader(
     private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
-    private var ownRemoteAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
-    private var ownRemoteSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
-    private var ownRemoteDiarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
+    private var ownRemoteDiary: List<PlacedDiaryEntry> = emptyList()
 
     private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
@@ -101,33 +100,20 @@ internal class AnalysisDataLoader(
         marks:            List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
-        allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
-        symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
-        diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
+        diary: List<PlacedDiaryEntry> = emptyList()
     ) {
         if (marks == ownRemoteSymptomMarks &&
             medicationEntries == ownRemoteMedicationEntries &&
             medicationRecords == ownRemoteMedicationRecords &&
-            allergensByDate == ownRemoteAllergensByDate &&
-            symptomIdsByDate == ownRemoteSymptomIdsByDate &&
-            diarySymptomsByDate == ownRemoteDiarySymptomsByDate) return
+            diary == ownRemoteDiary) return
         ownRemoteSymptomMarks      = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
-        ownRemoteAllergensByDate = allergensByDate
-        ownRemoteSymptomIdsByDate = symptomIdsByDate
-        ownRemoteDiarySymptomsByDate = diarySymptomsByDate
+        ownRemoteDiary = diary
         if (showsOwnRecords(showOwnData(), activeTargetUid())) fetchData()
     }
 
-    fun clearOwnRemoteData() = setOwnRemoteData(
-        marks               = emptyList(),
-        medicationEntries   = emptyList(),
-        medicationRecords   = emptyList(),
-        allergensByDate     = emptyMap(),
-        symptomIdsByDate    = emptyMap(),
-        diarySymptomsByDate = emptyMap()
-    )
+    fun clearOwnRemoteData() = setOwnRemoteData(emptyList(), emptyList(), emptyList())
 
     private var batching = false
     private var fetchPending = false
@@ -214,6 +200,7 @@ internal class AnalysisDataLoader(
     }
 
     private class LocalDiary(
+        val entries: List<DiaryEntry>,
         val allergensByDate: Map<String, List<AllergenEvent>>,
         val diarySymptomsByDate: Map<String, List<DiarySymptom>>
     )
@@ -269,19 +256,28 @@ internal class AnalysisDataLoader(
                 .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
                 .groupBy({ it.first }, { it.second })
         } else emptyMap()
-        return LocalDiary(localAllergensByDate, localDiarySymptomsByDate)
+        return LocalDiary(ownDiaryEntries, localAllergensByDate, localDiarySymptomsByDate)
+    }
+
+    private fun ownRemoteDiaryInRange(load: LoadInputs, local: LocalDiary): List<PlacedDiaryEntry> {
+        val localById = local.entries.associateBy { it.id }
+        return load.ownRemote(ownRemoteDiary, emptyList()).filter { placed ->
+            placed.entry.date in load.range && localById[placed.entry.id]?.let { isSameRecord(it, placed.entry) } != true
+        }
     }
 
     private fun mergeSymptomDays(load: LoadInputs, markedDates: Set<String>, local: LocalDiary): SymptomDays {
         val symptomIds = load.symptomIds
         val localSymptomIdsByDate: Map<String, List<Long>> = local.diarySymptomsByDate
             .mapValues { (_, ds) -> ds.map { it.symptomId } }
+        val ownRemote = ownRemoteDiaryInRange(load, local)
+        val ownRemoteSymptomsByDate = ownRemote.groupBy({ it.entry.date }, { it.symptoms }).mapValues { (_, lists) -> lists.flatten() }
 
         val severityByDate: Map<String, Int> = symptomFeelingByDate(
             listOf(
                 local.diarySymptomsByDate,
                 externalDiarySymptomsByDate.filterKeys { it in load.range },
-                load.ownRemote(ownRemoteDiarySymptomsByDate, emptyMap()).filterKeys { it in load.range }
+                ownRemoteSymptomsByDate
             ),
             symptomIds
         )
@@ -289,13 +285,13 @@ internal class AnalysisDataLoader(
         val allergensByDate = if (load.showQuickMarks) mergeAllergensByDate(
             local.allergensByDate,
             externalAllergensByDate.filterKeys { it in load.range },
-            load.ownRemote(ownRemoteAllergensByDate, emptyMap()).filterKeys { it in load.range }
+            ownRemote.groupBy({ it.entry.date }, { it.allergens }).mapValues { (_, lists) -> lists.flatten() }
         ) else emptyMap()
 
         val combinedSymptomIdsByDate = mergeSymptomIdsByDate(
             localSymptomIdsByDate,
             externalSymptomIdsByDate.filterKeys { it in load.range },
-            load.ownRemote(ownRemoteSymptomIdsByDate, emptyMap()).filterKeys { it in load.range }
+            ownRemoteSymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } }
         )
             .mapValues { (_, ids) -> ids.filter { symptomIds.isEmpty() || it in symptomIds } }
             .filterValues { it.isNotEmpty() }

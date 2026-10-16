@@ -118,6 +118,7 @@ internal class FakeSyncRoles :
     override val linkedParentsSettled = MutableStateFlow(false)
     override val settledListenerKeys = MutableStateFlow<Set<String>>(emptySet())
     override val failedListenerKeys = MutableStateFlow<Set<String>>(emptySet())
+    override val ownRecordsListened = MutableStateFlow<Boolean?>(true)
 
     fun settleFailedListener(key: String) {
         settledListenerKeys.value = settledListenerKeys.value + key

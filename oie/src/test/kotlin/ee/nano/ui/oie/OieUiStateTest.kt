@@ -87,14 +87,10 @@ class OieUiStateTest {
     }
 
     @Test
-    fun `own remote marks count only while a parent is linked`() {
+    fun `own remote marks count without a linked parent`() {
         val viewModel = viewModel()
         viewModel.collect()
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = yesterday))
-        settle()
-        assertTrue(viewModel.uiState.value.symptomMarkedDates.isEmpty())
-
-        sync.hasLinkedParents.value = true
         settle()
         assertEquals(setOf(yesterday), viewModel.uiState.value.symptomMarkedDates)
     }
@@ -102,7 +98,6 @@ class OieUiStateTest {
     @Test
     fun `refreshUiState shows the person, period and symptoms of now even with the pipeline stopped`() {
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = yesterday))
-        sync.hasLinkedParents.value = true
         val viewModel = viewModel()
         settle()
         assertEquals("the own overlays before the switch", setOf(yesterday), viewModel.refreshUiState().value.symptomMarkedDates)

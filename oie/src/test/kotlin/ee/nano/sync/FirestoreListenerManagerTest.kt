@@ -51,7 +51,7 @@ class FirestoreListenerManagerTest {
             mapper = mapper,
             onError = { delivery.errors += it },
             onUpdate = { delivery.updates += it },
-            onClearError = { delivery.cleared++ }
+            onSnapshot = { _, _ -> delivery.cleared++ }
         )
         return delivery
     }
@@ -221,7 +221,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
         verify { userDoc.collection("quickMarks") }
@@ -248,7 +248,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
         verify { marks.document(childUid) }
@@ -280,7 +280,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
         verify { userDoc.collection("dependents") }
@@ -307,7 +307,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
         manager.listenToCollection(
             db = db,
@@ -317,7 +317,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
         verify(exactly = 1) { collection.addSnapshotListener(any()) }
@@ -356,7 +356,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
         manager.listenToCollection(
             db = db,
@@ -366,7 +366,7 @@ class FirestoreListenerManagerTest {
             mapper = { null },
             onError = {},
             onUpdate = {},
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
         manager.removeChildListeners(childUid)
@@ -445,7 +445,7 @@ class FirestoreListenerManagerTest {
             mapper = { it.id },
             onError = {},
             onUpdate = onUpdate,
-            onClearError = {}
+            onSnapshot = { _, _ -> }
         )
 
     @Test
@@ -523,11 +523,27 @@ class FirestoreListenerManagerTest {
     }
 
     @Test
+    fun `only a server snapshot is reported as one, after its data reached onUpdate`() {
+        val fake = FakeFirestore()
+        val events = mutableListOf<String>()
+        manager.listenToCollection(
+            db = fake.db, currentUid = "u1", target = SyncTarget.Self, collection = "quickMarks", mapper = { it.id },
+            onError = {}, onUpdate = { events += "update" }, onSnapshot = { fromServer, _ -> if (fromServer) events += "server" }
+        )
+
+        fake.emit("marks/u1/quickMarks", fromCache = true)
+        assertEquals(listOf("update"), events)
+        fake.seed("marks/u1/quickMarks/1")
+        fake.emit("marks/u1/quickMarks")
+        assertEquals(listOf("update", "update", "server"), events)
+    }
+
+    @Test
     fun `a collection listen error drops the registration, stays settled, and the next listen registers again unsettled`() {
         val fake = FakeFirestore()
         val errors = mutableListOf<Throwable>()
         repeat(2) {
-            manager.listenToCollection(fake.db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, {})
+            manager.listenToCollection(fake.db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, { _, _ -> })
         }
 
         fake.emitError("marks/kid/quickMarks", FakeFirestore.permissionDenied())
@@ -610,7 +626,7 @@ class FirestoreListenerManagerTest {
         every { quickMarks.addSnapshotListener(capture(listeners)) } answers { regs[listeners.size - 1] }
         val errors = mutableListOf<Throwable>()
         val listen = {
-            manager.listenToCollection(db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, {})
+            manager.listenToCollection(db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, { _, _ -> })
         }
 
         listen()
@@ -633,7 +649,7 @@ class FirestoreListenerManagerTest {
         register = {
             manager.listenToCollection(fake.db, "u1", SyncTarget.Self, "quickMarks", { it.id }, {
                 if (!relistened) { relistened = true; register() }
-            }, {}, {})
+            }, {}, { _, _ -> })
         }
         register()
 

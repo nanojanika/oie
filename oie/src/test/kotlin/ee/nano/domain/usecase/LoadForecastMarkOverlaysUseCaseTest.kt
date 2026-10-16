@@ -42,7 +42,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
         symptomsOf: (DiaryEntryWithDetails) -> List<DiarySymptom> = { it.symptoms },
         symptomRecords: () -> List<SymptomRecord> = { listOf(sneeze, cough) },
     ) = runBlocking {
-        LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync, sync)(
+        LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync)(
             start, end, symptomIds, person, symptomsOf, symptomRecords
         )
     }
@@ -56,7 +56,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
     )
 
     @Test
-    fun `self without linked parents reads room`() {
+    fun `self with an empty own mirror reads room`() {
         runBlocking {
             dayMarks.insertSymptomMark(SymptomMark(id = 1L, date = "2026-05-02"))
             dayMarks.insertQuickMark(QuickMark(id = 1L, date = "2026-05-03", icon = "🌧"))
@@ -85,8 +85,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
     }
 
     @Test
-    fun `self with linked parents reads the synced own data`() {
-        sync.hasLinkedParents.value = true
+    fun `self shows Room and the own synced records together, each once`() {
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-05-02"))
         sync.remoteOwnDiaryEntries.value = listOf(DiaryEntry(id = 5L, date = "2026-05-04"))
         sync.remoteOwnDiaryDetails.value = listOf(detail(5L, "2026-05-04", 2L))
@@ -94,15 +93,22 @@ class LoadForecastMarkOverlaysUseCaseTest {
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01")
         sync.remoteOwnMedicationEntries.value = listOf(course)
         sync.remoteOwnMedicationRecords.value = listOf(drops)
-        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 7L, date = "2026-05-05")) }
+        runBlocking {
+            dayMarks.insertSymptomMark(SymptomMark(id = 7L, date = "2026-05-05"))
+            dayMarks.insertQuickMark(QuickMark(id = 1L, date = "2026-05-02", icon = "🌧"))
+            diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04"))
+            diaryEntries.insertDiarySymptom(DiarySymptom(5L, 2L))
+        }
+        val localCourse = MedicationEntry(id = 4L, remoteId = 9L, medicationId = 3L, startDate = "2026-05-01")
+        val medications = FakeMedicationRepository(records = listOf(drops), entries = listOf(localCourse))
 
-        val overlays = load(PersonTarget.Self)
+        val overlays = load(PersonTarget.Self, medications = medications)
 
-        assertEquals("room is not read", setOf("2026-05-02", "2026-05-04"), overlays.trendMarkedDates)
+        assertEquals(setOf("2026-05-02", "2026-05-04", "2026-05-05"), overlays.trendMarkedDates)
         assertEquals(mapOf("2026-05-04" to listOf("😮‍💨"), "2026-05-02" to listOf("🌧")), overlays.markIconsByDate)
         assertEquals(mapOf("2026-05-04" to listOf("😮‍💨 Köha")), overlays.symptomsByDate)
-        assertEquals(listOf(period(course, drops)), overlays.medicationPeriods)
-        assertEquals(setOf("2026-05-04"), load(PersonTarget.Self, symptomIds = setOf(2L)).trendMarkedDates)
+        assertEquals("the course once, Room's copy", listOf(period(localCourse, drops)), overlays.medicationPeriods)
+        assertEquals(setOf("2026-05-04"), load(PersonTarget.Self, symptomIds = setOf(2L), medications = medications).trendMarkedDates)
     }
 
     @Test
@@ -199,7 +205,6 @@ class LoadForecastMarkOverlaysUseCaseTest {
         assertEquals(mapOf("2026-05-06" to listOf("🌧")), child.markIconsByDate)
         assertEquals(emptyMap<String, List<String>>(), child.symptomsByDate)
 
-        sync.hasLinkedParents.value = true
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-05-03"))
         sync.remoteOwnDiaryDetails.value = listOf(detail(5L, "2026-05-04", 2L))
         sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-05-07", icon = "☀"))
@@ -235,10 +240,8 @@ class LoadForecastMarkOverlaysUseCaseTest {
 
         load(PersonTarget.LinkedChild("child"), symptomsOf = recordingResolver)
         load(PersonTarget.ManagedDependent("dep"), symptomsOf = recordingResolver)
-        load(PersonTarget.Self, symptomsOf = recordingResolver)
         assertEquals("only the shown child's and dependent's entries were placed", listOf(6L, 7L), placed)
 
-        sync.hasLinkedParents.value = true
         load(PersonTarget.Self, symptomsOf = recordingResolver)
         assertEquals(listOf(6L, 7L, 5L), placed)
     }
