@@ -118,7 +118,7 @@ interface MedicationDao {
         return when {
             existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
             existing.syncState == SyncState.PENDING && existing.updatedAt > remote.updatedAt -> AdoptedMedicationEntry(existing, inserted = false)
-            existing.copy(syncState = toSave.syncState, updatedAt = toSave.updatedAt) != toSave -> {
+            adoptionChanges(existing, toSave) -> {
                 updateMedicationEntry(toSave)
                 AdoptedMedicationEntry(toSave, inserted = false)
             }
@@ -268,6 +268,9 @@ interface MedicationDao {
     @Query("UPDATE medication_entries SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markMedicationEntrySynced(id: Long, updatedAt: Long): Int
 
+    @Query("UPDATE medication_entries SET sync_state = 'SYNCED', updated_at = :sentStamp WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun confirmMedicationEntrySent(id: Long, updatedAt: Long, sentStamp: Long): Int
+
     @Query("UPDATE medication_taken_log SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markMedicationTakenLogSynced(id: Long, updatedAt: Long): Int
 
@@ -304,3 +307,7 @@ interface MedicationDao {
 }
 
 private const val FRESH_ID_ATTEMPTS = 5
+
+private fun adoptionChanges(existing: MedicationEntry, synced: MedicationEntry): Boolean =
+    existing.copy(syncState = synced.syncState, updatedAt = synced.updatedAt) != synced ||
+        existing.syncState == SyncState.SYNCED && existing.updatedAt != synced.updatedAt

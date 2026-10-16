@@ -257,6 +257,9 @@ class SyncService(
     }
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationEntryAwait(dbOrThrow(), current, uid, entry, record, isDep) }
+    override suspend fun uploadMedicationStatusAwait(uid: String, courseId: Long, status: MedicationStatus, derivedFrom: Long) =
+        awaitedWrite(uid) { me, isDep -> medicationManager.updateCourseStatusAwait(dbOrThrow().marksRoot(me, uid, isDep), courseId, status, derivedFrom) }
+
     override suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long) =
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationEntryRemoteAwait(dbOrThrow(), current, uid, entryId, isDep) }
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
@@ -283,8 +286,7 @@ class SyncService(
         awaitedWrite(uid) { current, isDep -> readServerUpdatedAt(dbOrThrow().marksRoot(current, uid, isDep), collection, id) }
     override suspend fun serverCopy(uid: String, collection: SyncedCollection, id: Long): ServerCopy? =
         awaitedWrite(uid) { current, isDep -> readServerCopy(dbOrThrow().marksRoot(current, uid, isDep), collection, id) }
-    override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
-        uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
+    override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) = uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
     override fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
         if (dependentCleanup.skipDeletingDependent(uid)) return

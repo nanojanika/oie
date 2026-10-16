@@ -1,5 +1,6 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.ChildLinkPreview
@@ -199,6 +200,8 @@ internal class FakeSyncRoles :
     override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaited("uploadMedicationRecordAwait", listOf(uid, record))
     override suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long) = awaited("deleteMedicationRecordRemoteAwait", listOf(uid, recordId))
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) { calls += Call("uploadMedicationEntry", listOf(uid, entry, record)) }
+    override suspend fun uploadMedicationStatusAwait(uid: String, courseId: Long, status: MedicationStatus, derivedFrom: Long) =
+        awaited("uploadMedicationStatusAwait", listOf(uid, courseId, status, derivedFrom))
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaited("uploadMedicationEntryAwait", listOf(uid, entry, record))
     override suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long) = awaited("deleteMedicationEntryRemoteAwait", listOf(uid, entryId))

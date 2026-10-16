@@ -448,6 +448,43 @@ class SyncServiceRoleTest {
         verify(exactly = 0) { marks.document(dependentId) }
     }
 
+    private fun statusDocument(root: DocumentReference, courseId: Long): DocumentReference {
+        val entries = mockk<CollectionReference>()
+        val entry = mockk<DocumentReference>()
+        every { root.collection("medicationEntries") } returns entries
+        every { entries.document(courseId.toString()) } returns entry
+        every { entry.update(any<Map<String, Any>>()) } returns Tasks.forResult(null)
+        return entry
+    }
+
+    @Test
+    fun `an automatic status change writes the status and its statusBase marker alone, in the own namespace or a dependent's`() = runTest {
+        val parentUid = "parent-123"
+        val dependentId = "dependent-456"
+        val authManager = getPrivateField(syncService, "authManager")
+        val profileManager = getPrivateField(syncService, "profileManager")
+        stateField<String?>(authManager, "_currentUid").value = parentUid
+        stateField<List<DependentPerson>>(profileManager, "_dependents").value =
+            listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
+        val marks = mockk<CollectionReference>()
+        val parentDocument = mockk<DocumentReference>()
+        val dependents = mockk<CollectionReference>()
+        val dependentDocument = mockk<DocumentReference>()
+        every { db.collection("marks") } returns marks
+        every { marks.document(parentUid) } returns parentDocument
+        every { parentDocument.collection("dependents") } returns dependents
+        every { dependents.document(dependentId) } returns dependentDocument
+        val own = statusDocument(parentDocument, 51L)
+        val dependent = statusDocument(dependentDocument, 900L)
+
+        syncService.uploadMedicationStatusAwait(parentUid, 51L, ee.nano.domain.enum.MedicationStatus.COMPLETED, 70L)
+        syncService.uploadMedicationStatusAwait(dependentId, 900L, ee.nano.domain.enum.MedicationStatus.ACTIVE, 80L)
+
+        verify(exactly = 1) { own.update(mapOf<String, Any>("status" to "COMPLETED", "statusBase" to 70L)) }
+        verify(exactly = 1) { dependent.update(mapOf<String, Any>("status" to "ACTIVE", "statusBase" to 80L)) }
+        verify(exactly = 0) { marks.document(dependentId) }
+    }
+
     private fun setPrivateField(target: Any, fieldName: String, value: Any) {
         val field = target.javaClass.getDeclaredField(fieldName)
         field.isAccessible = true

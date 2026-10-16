@@ -1,5 +1,7 @@
 package ee.nano.domain.sync
 
+import ee.nano.domain.enum.MedicationStatus
+
 interface RemoteDeleteQueue {
     fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?)
 
@@ -8,4 +10,6 @@ interface RemoteDeleteQueue {
     suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?)
 
     fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit)
+
+    suspend fun queueStatusChange(courseId: Long, status: MedicationStatus, derivedFrom: Long, targetUid: String?)
 }

@@ -1,11 +1,13 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 
@@ -38,6 +40,18 @@ internal val FakeSyncRoles.quickMarksDeleted: List<Long> get() = named("deleteQu
 
 internal val FakeSyncRoles.medicationEntriesUploaded: List<MedicationEntry>
     get() = named("uploadMedicationEntry").map { it.args[1] as MedicationEntry }
+
+internal data class StatusChange(val person: String?, val courseId: Long, val status: MedicationStatus, val derivedFrom: Long)
+
+internal val FakeSyncRoles.medicationStatusesSent: List<StatusChange>
+    get() = named("uploadMedicationStatusAwait").map {
+        StatusChange(it.args[0] as String, it.args[1] as Long, it.args[2] as MedicationStatus, it.args[3] as Long)
+    }
+
+internal val FakePendingCleanupRepository.statusChangesQueued: List<StatusChange>
+    get() = calls.filter { it.name == "insertPendingRemoteCleanup" }.map { it.args[0] as PendingRemoteCleanup }
+        .filter { it.kind in PendingRemoteCleanup.STATUS_KINDS }
+        .map { StatusChange(it.targetUid, it.loserId, PendingRemoteCleanup.STATUS_KINDS.getValue(it.kind), it.survivorId) }
 
 internal val FakeSyncRoles.medicationEntriesDeleted: List<Long> get() = named("deleteMedicationEntryRemoteAwait").map { it.args[1] as Long }
 

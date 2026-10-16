@@ -290,6 +290,33 @@ expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=ico
 expect_status 200 PATCH 'marks/child/quickMarks/legacy' "$(valid_mark quickMarks)" parent
 expect_status 200 PATCH 'marks/child/symptomMarks/own-free' "{\"fields\":{\"date\":$(str banana)}}" child
 
+marker_mask='?updateMask.fieldPaths=status&updateMask.fieldPaths=statusBase'
+course() {
+  printf '{"fields":{"medicationId":%s,"startDate":%s,"endDate":%s,"status":%s,"notes":%s,"updatedAt":%s}}' \
+    "$(int 42)" "$(str 2026-10-01)" "$(str 2026-10-10)" "$(str "$1")" "$(str "")" "$(int "$2")"
+}
+status_marker() {
+  printf '{"fields":{"status":%s,"statusBase":%s}}' "$(str "$1")" "$(int "$2")"
+}
+
+for path in 'marks/owner26/medicationEntries/c1:owner26' 'marks/owner26/dependents/dep1/medicationEntries/c2:owner26' 'marks/child/medicationEntries/c3:parent'; do
+  course_doc="${path%%:*}"
+  writer="${path##*:}"
+  seed "$course_doc" "$(course ACTIVE 100)"
+  expect_status 200 PATCH "$course_doc$marker_mask" "$(status_marker COMPLETED 100)" "$writer"
+  seed "$course_doc" "$(course ACTIVE 200)"
+  expect_status 403 PATCH "$course_doc$marker_mask" "$(status_marker COMPLETED 100)" "$writer"
+  seed "$course_doc" "$(course COMPLETED 300)"
+  expect_status 403 PATCH "$course_doc$marker_mask" "$(status_marker ACTIVE 300)" "$writer"
+  seed "$course_doc" "$(course ACTIVE 500)"
+  expect_status 200 PATCH "$course_doc" "$(course COMPLETED 400)" "$writer"
+  expect_status 200 PATCH "$course_doc?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt" \
+    "{\"fields\":{\"status\":$(str ACTIVE),\"updatedAt\":$(int 300)}}" "$writer"
+  expect_status 200 PATCH "$course_doc$marker_mask" "$(status_marker COMPLETED 300)" "$writer"
+  expect_status 200 PATCH "$course_doc" "$(course ACTIVE 600)" "$writer"
+done
+expect_status 403 PATCH "marks/owner26/medicationEntries/c1$marker_mask" "$(status_marker COMPLETED 600)" attacker
+
 request_body="{\"fields\":{\"nickname\":$(str Teen)}}"
 expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" attacker
 expect_status 200 PATCH 'roleChangeRequests/teen' "$request_body" teen

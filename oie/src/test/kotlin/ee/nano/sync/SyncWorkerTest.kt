@@ -200,5 +200,5 @@ class SyncWorkerTest {
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles,
         scope: CoroutineScope
-    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler())
+    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true))
 }

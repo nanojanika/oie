@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
@@ -100,6 +101,104 @@ class PendingRemoteCleanupFlusherTest {
 
         assertTrue(sync.calls.isEmpty())
         assertEquals(1, queue.cleanups.size)
+    }
+
+    private fun statusChange(courseId: Long, status: MedicationStatus, stamp: Long, person: String? = null) =
+        PendingRemoteCleanup.statusChange(courseId, status, stamp, person)!!
+
+    @Test
+    fun `a queued status change goes to the owner, a listed dependent and an open linked child, with its stamp`() = runTest {
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mia", avatar = "🦊", colorIndex = 0))
+        val queued = flusher().remoteDeletes
+        queued.queueStatusChange(1L, MedicationStatus.ACTIVE, 10L, null)
+        queued.queueStatusChange(2L, MedicationStatus.COMPLETED, 20L, "dep")
+        queued.queueStatusChange(3L, MedicationStatus.COMPLETED, 30L, "kid")
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                listOf("me", 1L, MedicationStatus.ACTIVE, 10L),
+                listOf("dep", 2L, MedicationStatus.COMPLETED, 20L),
+                listOf("kid", 3L, MedicationStatus.COMPLETED, 30L)
+            ),
+            sync.calls.filter { it.name == "uploadMedicationStatusAwait" }.map { it.args }
+        )
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a status change waits for sign-in, an unconfirmed or closed child, and is sent once they allow`() = runTest {
+        sync.currentUid.value = null
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mia", avatar = "🦊", colorIndex = 0, isInactive = true))
+        val flusher = flusher()
+        flusher.remoteDeletes.queueStatusChange(1L, MedicationStatus.COMPLETED, 10L, null)
+        flusher.remoteDeletes.queueStatusChange(3L, MedicationStatus.COMPLETED, 30L, "kid")
+        flusher.remoteDeletes.queueStatusChange(4L, MedicationStatus.COMPLETED, 40L, "unlisted")
+        runCurrent()
+        assertTrue(sync.calls.none { it.name == "uploadMedicationStatusAwait" })
+
+        sync.currentUid.value = "me"
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        assertEquals(listOf(listOf("me", 1L, MedicationStatus.COMPLETED, 10L)), sync.calls.filter { it.name == "uploadMedicationStatusAwait" }.map { it.args })
+        assertEquals(listOf(3L, 4L), queue.cleanups.map { it.loserId })
+    }
+
+    @Test
+    fun `a newer status change of a course replaces the queued one`() = runTest {
+        sync.currentUid.value = null
+        val flusher = flusher()
+        flusher.remoteDeletes.queueStatusChange(1L, MedicationStatus.ACTIVE, 10L, null)
+        flusher.remoteDeletes.queueStatusChange(1L, MedicationStatus.COMPLETED, 10L, null)
+        flusher.remoteDeletes.queueStatusChange(1L, MedicationStatus.COMPLETED, 10L, "dep")
+
+        assertEquals(
+            listOf(PendingRemoteCleanup.KIND_MEDICATION_STATUS_COMPLETED to null, PendingRemoteCleanup.KIND_MEDICATION_STATUS_COMPLETED to "dep"),
+            queue.cleanups.map { it.kind to it.targetUid }
+        )
+    }
+
+    @Test
+    fun `a status change the rules refuse as stale, or whose course is gone, is dropped without the card`() = runTest {
+        for (error in listOf(FakeFirestore.permissionDenied(), FakeFirestore.firestoreError("NOT_FOUND"))) {
+            sync.awaitFailure = error
+            queue.insertPendingRemoteCleanup(statusChange(1L, MedicationStatus.COMPLETED, 10L))
+
+            assertEquals(DrainResult.CLEAR, flusher().drain())
+
+            assertTrue(queue.cleanups.isEmpty())
+            assertTrue(sync.calls.none { it.name == "reportWriteRejected" })
+            assertFalse(sync.writeRejected.value)
+        }
+    }
+
+    @Test
+    fun `a status change that fails offline stays queued and is sent by the retry`() = runTest {
+        sync.awaitFailure = RuntimeException("offline")
+        queue.insertPendingRemoteCleanup(statusChange(1L, MedicationStatus.COMPLETED, 10L))
+        val flusher = flusher()
+
+        flusher.flushPendingRemoteCleanups().join()
+        assertEquals(1, queue.cleanups.size)
+
+        sync.awaitFailure = null
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertEquals(2, sync.calls.count { it.name == "uploadMedicationStatusAwait" })
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a status change for a dependent being deleted is left, not sent`() = runTest {
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
+        sync.awaitFailure = SyncService.DependentBeingDeletedException()
+        queue.insertPendingRemoteCleanup(statusChange(2L, MedicationStatus.COMPLETED, 20L, "dep"))
+
+        assertEquals(DrainResult.LEFT, flusher().drain())
+
+        assertEquals(1, queue.cleanups.size)
+        assertTrue(sync.calls.none { it.name == "reportWriteRejected" })
     }
 
     private val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK

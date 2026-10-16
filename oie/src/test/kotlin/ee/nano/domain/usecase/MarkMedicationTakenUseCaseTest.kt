@@ -9,6 +9,11 @@ import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.TestClock
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.StatusChange
+import ee.nano.testsupport.remoteCleanupFlusher
+import ee.nano.testsupport.statusChangesQueued
+import ee.nano.testsupport.virtualTimeAppScope
 import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,7 +24,11 @@ class MarkMedicationTakenUseCaseTest {
 
     private val record = MedicationRecord(id = 3L, name = "Tsetirisiin")
     private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
-    private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+    private val profile = FakeUserProfileRepository()
+    private val cleanups = FakePendingCleanupRepository()
+    private val router = remoteWriteRouter(
+        sync, profile, remoteDeletes = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
+    )
     private val clock = TestClock("2026-06-15T08:00:00Z")
 
     private val uploaded: List<MedicationTakenLog>
@@ -55,6 +64,7 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = clock.nowMillis(), takenByUid = "me"), fact)
         assertEquals(0, completions)
         assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
+        assertTrue("a longer course's dose changes no status", cleanups.statusChangesQueued.isEmpty())
     }
 
     @Test
@@ -89,6 +99,17 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(1, completions)
         assertEquals("the completed course is handed over, so its reminder can be cancelled", oneDay, completed.single())
         assertEquals("the fact is uploaded before the course completes", listOf("completed after 1 upload(s)"), order)
+        assertEquals("the completion is queued for the remote copy, status only", listOf(StatusChange(null, 9L, MedicationStatus.COMPLETED, 0L)), cleanups.statusChangesQueued)
+    }
+
+    @Test
+    fun `an adopted one-day course of a child queues its completion under its remote id for the child`() {
+        val oneDay = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY, remoteId = 900L, targetUid = "child", updatedAt = 7L)
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(oneDay))
+
+        mark(medications, 9L, targetUid = "child")
+
+        assertEquals(listOf(StatusChange("child", 900L, MedicationStatus.COMPLETED, 7L)), cleanups.statusChangesQueued)
     }
 
     @Test

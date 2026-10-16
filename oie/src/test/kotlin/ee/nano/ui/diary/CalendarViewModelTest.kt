@@ -361,6 +361,30 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
+    fun `unmarking the only dose of a completed one-day course un-completes it, re-plans its reminder and reloads`() {
+        val oneDay = MedicationEntry(id = 42L, medicationId = 3L, startDate = "2026-08-15", endDate = "2026-08-15", reminderEnabled = true,
+            reminderTime = "20:00", status = MedicationStatus.COMPLETED, remoteId = 900L)
+        coEvery { medications.getAllMedicationEntriesOwn() } returns listOf(oneDay)
+        coEvery { medications.getMedicationEntry(42L) } returns oneDay
+        coEvery { medications.deleteMedicationTakenLogsForEntryInRange(42L, "2026-08-15", "2026-08-15", null) } returns
+            listOf(MedicationTakenLog(id = 7L, medicationEntryId = 42L, date = "2026-08-15"))
+        coEvery { medications.updateMedicationEntry(any()) } returns Unit
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-08-15" },
+            writeClock = TestClock("2026-08-15T08:00:00Z"))
+        testDispatcher.scheduler.runCurrent()
+        reminderScheduler.calls.clear()
+
+        viewModel.unmarkMedicationTaken(42L, "2026-08-15")
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify { medications.updateMedicationEntry(match { it.id == 42L && it.status == MedicationStatus.ACTIVE }) }
+        assertTrue("its reminder is planned again", reminderScheduler.calls.any { it is Call.Schedule && it.entry.status == MedicationStatus.ACTIVE })
+        assertEquals("a full upload of the edit", listOf(MedicationStatus.ACTIVE), sync.medicationEntriesUploaded.map { it.status })
+        coVerify(atLeast = 2) { medications.getAllMedicationEntriesOwn() }
+    }
+
+    @Test(timeout = 30_000)
     fun `a day change first seen by a taken toggle still redraws the grid with the new today`() {
         var day = "2026-08-14"
         coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null

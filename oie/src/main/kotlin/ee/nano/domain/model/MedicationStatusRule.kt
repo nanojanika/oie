@@ -16,3 +16,12 @@ fun medicationStatusOn(
     startDate > today -> MedicationStatus.PLANNED
     else -> MedicationStatus.ACTIVE
 }
+
+fun uploadsStatusChange(course: MedicationEntry, status: MedicationStatus): Boolean =
+    course.syncState != SyncState.PENDING && status.lifecycleStep() > course.status.lifecycleStep()
+
+private fun MedicationStatus.lifecycleStep(): Int = when (this) {
+    MedicationStatus.PLANNED -> 0
+    MedicationStatus.ACTIVE -> 1
+    MedicationStatus.COMPLETED -> 2
+}

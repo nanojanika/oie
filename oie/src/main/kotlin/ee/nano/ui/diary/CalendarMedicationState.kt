@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -178,15 +179,24 @@ internal class CalendarMedicationState(
         val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            writes.deleteTakenLogsInRange(entryId, date, date, targetUid)
+            val uncompletes = uncompletesOneDayCourse(entryId)
+            writes.deleteTakenLogsInRange(entryId, date, date, targetUid, ::personName)
+            if (uncompletes) reloadAfterCourseChange()
             if (date == currentDay.value) refreshTakenToday()
         }
     }
 
+    private fun uncompletesOneDayCourse(entryId: Long): Boolean =
+        _allMedicationEntries.value.any { it.id == entryId && it.startDate == it.endDate && it.status == MedicationStatus.COMPLETED }
+
+    private fun personName(): String = session.activeTargetName ?: profileStore.get().nickname
+
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
         val targetUid = session.activeTargetUid
         scope.launch {
-            writes.deleteTakenLogsInRange(entryId, startDate, endDate, targetUid)
+            val uncompletes = uncompletesOneDayCourse(entryId)
+            writes.deleteTakenLogsInRange(entryId, startDate, endDate, targetUid, ::personName)
+            if (uncompletes) reloadAfterCourseChange()
             refreshTakenToday()
         }
     }
@@ -273,7 +283,7 @@ internal class CalendarMedicationState(
         currentCoroutineContext().ensureActive()
     }
 
-    private val syncStatuses = SyncMedicationStatusesUseCase(medications, reminderScheduler)
+    private val syncStatuses = SyncMedicationStatusesUseCase(medications, reminderScheduler, remoteWrites)
 
     private suspend fun syncMedicationStatusesNow() = syncStatuses(currentDay.value)
 

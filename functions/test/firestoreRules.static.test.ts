@@ -27,7 +27,8 @@ test("owner and linked-parent rules keep their private semantics", () => {
 
   assert.match(usersBlock, /allow read:\s*if isSignedIn\(\) && isOwner\(uid\);/);
   assert.match(usersBlock, /allow write:\s*if isSignedIn\(\) && isOwner\(uid\) && !isOwnProfileDoc\(uid\);/);
-  assert.match(marksBlock, /allow read,\s*write:\s*if isSignedIn\(\) && isOwner\(uid\);/);
+  assert.match(marksBlock, /allow read,\s*create,\s*delete:\s*if isSignedIn\(\) && isOwner\(uid\);/);
+  assert.match(marksBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && keepsNewerCourseCopy\(\);/);
   assert.match(marksBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(uid\);/);
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
   assert.match(
@@ -39,6 +40,20 @@ test("owner and linked-parent rules keep their private semantics", () => {
     blockFor("function canParentWrite(childUid)"),
     /return isSignedIn\(\) && isLinkedParent\(childUid\) && isChildActive\(childUid\);/,
   );
+});
+
+test("only a marked automatic status change is checked against the stored copy, for the owner or a linked parent", () => {
+  const guard = blockFor("function keepsNewerCourseCopy()");
+  const marked = blockFor("function isStatusBaseWrite()");
+  const parentCourseBlock = blockFor("match /marks/{childUid}/medicationEntries/{entryId}");
+
+  assert.match(guard, /!isStatusBaseWrite\(\)/);
+  assert.match(guard, /request\.resource\.data\.statusBase == resource\.data\.get\('updatedAt', 0\)/);
+  assert.match(guard, /resource\.data\.get\('status', ''\) != 'COMPLETED'/);
+  assert.match(marked, /request\.resource\.data\.keys\(\)\.hasAny\(\['statusBase'\]\)/);
+  assert.match(marked, /hasOnly\(\['status', 'statusBase'\]\)/);
+  assert.match(parentCourseBlock, /allow update:[^;]*keepsNewerCourseCopy\(\);/);
+  assert.match(blockFor("function isValidMedicationEntry(d, ks)"), /optionalInt\(d, ks, 'statusBase'/);
 });
 
 test("pairing codes can be fetched by exact code but never listed, and only owner or linked parent deletes", () => {
@@ -112,7 +127,10 @@ test("every parent write into a child's six mark collections is shape-checked, d
   };
   for (const [collection, check] of Object.entries(checks)) {
     const body = blockFor(`match /marks/{childUid}/${collection}`);
-    assert.match(body, new RegExp(`allow create, update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);`), collection);
+    const writes = collection.startsWith("medicationEntries")
+      ? `allow create:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);\\s*allow update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\)\\s*&& keepsNewerCourseCopy\\(\\);`
+      : `allow create, update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);`;
+    assert.match(body, new RegExp(writes), collection);
     assert.doesNotMatch(body, /allow write/, `${collection}: no unchecked write`);
     assert.match(rules, new RegExp(`function ${check}\\(d, ks\\) \\{\\s*return ks\\.hasOnly\\(`), `${check} starts with an allowlist`);
   }

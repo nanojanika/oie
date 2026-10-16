@@ -6,6 +6,7 @@ import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.uploadsStatusChange
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
@@ -17,6 +18,7 @@ import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OutboxFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
@@ -57,7 +59,8 @@ internal class OutboxFlusher(
     private val dependentsData: DependentsData,
     private val stamps: RemoteStamps,
     private val restoreCheck: RestoredQueueCheck,
-    private val reminders: IMedicationReminderScheduler
+    private val reminders: IMedicationReminderScheduler,
+    private val statusQueue: RemoteDeleteQueue
 ) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
@@ -96,7 +99,10 @@ internal class OutboxFlusher(
 
     private suspend fun confirm(sent: SentRecord) {
         try {
-            outbox.confirmSent(sent)
+            lock.withLock {
+                if (sent is SentRecord.Course && inFlight[OutboxRow.Course::class.java to sent.entry.id]?.isCompleted == false) return@withLock
+                outbox.confirmSent(sent)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -178,6 +184,7 @@ internal class OutboxFlusher(
             }
             write()
             outcome = if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED
+            if (outcome == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
             retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS)
         } catch (e: CancellationException) {
             throw e
@@ -195,6 +202,14 @@ internal class OutboxFlusher(
             if (outcome == SendOutcome.CHANGED || outcome == SendOutcome.SUPERSEDED) flushOutbox()
         }
         return outcome
+    }
+
+    private suspend fun queueStatusAheadOfSent(row: OutboxRow.Course) {
+        val today = DateUtils.today()
+        val now = medications.getMedicationEntry(row.id) ?: return
+        val status = now.statusOn(today)
+        if (!uploadsStatusChange(now.copy(status = row.entry.statusOn(today)), status)) return
+        statusQueue.queueStatusChange(row.entry.canonicalId, status, row.updatedAt, row.entry.targetUid)
     }
 
     private fun scheduleRetry() {
