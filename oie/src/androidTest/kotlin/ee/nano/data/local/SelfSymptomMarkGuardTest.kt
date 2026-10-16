@@ -2,6 +2,7 @@ package ee.nano.data.local
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room3.Room
+import androidx.room3.useReaderConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -9,6 +10,7 @@ import ee.nano.domain.model.SymptomMark
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -32,6 +34,25 @@ class SelfSymptomMarkGuardTest {
 
     @After
     fun tearDown() = db.close()
+
+    @Test
+    fun productionBuilder_freshFileHasBothDayMarkGuardTriggers() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(FRESH_DB)
+        val fresh = DiaryDatabase.buildDatabase(context, FRESH_DB, AndroidSQLiteDriver())
+        try {
+            fresh.diaryDao().getSymptomMarkCount(null)
+            val triggers = fresh.useReaderConnection { connection ->
+                connection.usePrepared("SELECT name FROM sqlite_master WHERE type = 'trigger'") { s ->
+                    buildList { while (s.step()) add(s.getText(0)) }
+                }
+            }
+            assertTrue(triggers.toString(), triggers.containsAll(MARK_TRIGGERS))
+        } finally {
+            fresh.close()
+            context.deleteDatabase(FRESH_DB)
+        }
+    }
 
     @Test
     fun freshDatabase_rejectsASecondSelfMarkButAllowsLinkedPeople() = runBlocking {
@@ -60,5 +81,7 @@ class SelfSymptomMarkGuardTest {
 
     private companion object {
         const val DATE = "2026-05-03"
+        const val FRESH_DB = "mark-guard-test-pollen_diary.db"
+        val MARK_TRIGGERS = listOf("symptom_marks_one_self_mark_per_date_insert", "symptom_marks_one_self_mark_per_date_update")
     }
 }
