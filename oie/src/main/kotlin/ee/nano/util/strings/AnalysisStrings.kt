@@ -12,15 +12,11 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Kattuvused, ravimivõrdlus ja märgitud mustrite ajajoon võrdlevad iga kirjet selle enda asukoha õietolmuga. Päevad, mil kirjeid pole, kasutavad valitud asukohta.",
         AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's pollen. Days without records use the selected location."
     ),
-    "analysis.date_range"    to mapOf(AppLanguage.ET to "Ajavahemik",         AppLanguage.EN to "Time period"),
     "analysis.start_date"    to mapOf(AppLanguage.ET to "Alguskuupäev",       AppLanguage.EN to "Start date"),
     "analysis.end_date"      to mapOf(AppLanguage.ET to "Lõppkuupäev",        AppLanguage.EN to "End date"),
-    "analysis.export"        to mapOf(AppLanguage.ET to "Ekspordi",           AppLanguage.EN to "Export"),
     "analysis.no_data"       to mapOf(AppLanguage.ET to "Andmeid pole",       AppLanguage.EN to "No data"),
     "analysis.collapse_header" to mapOf(AppLanguage.ET to "Ahenda päis",      AppLanguage.EN to "Collapse header"),
     "analysis.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",     AppLanguage.EN to "Expand header"),
-    "analysis.hide_filters"    to mapOf(AppLanguage.ET to "Peida filtrid",    AppLanguage.EN to "Hide filters"),
-    "analysis.show_filters"    to mapOf(AppLanguage.ET to "Näita filtreid",   AppLanguage.EN to "Show filters"),
     "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Forecast"),
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
@@ -36,7 +32,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.zoom_in"        to mapOf(AppLanguage.ET to "Suurenda",            AppLanguage.EN to "Zoom in"),
     "analysis.csv_subject"    to mapOf(AppLanguage.ET to "Õietolmu andmed",     AppLanguage.EN to "Pollen data"),
     "analysis.csv_export"     to mapOf(AppLanguage.ET to "Ekspordi CSV",        AppLanguage.EN to "Export CSV"),
-    "analysis.csv_failed"     to mapOf(AppLanguage.ET to "CSV eksport ebaõnnestus", AppLanguage.EN to "CSV export failed"),
     "analysis.csv_chooser"    to mapOf(AppLanguage.ET to "Ekspordi CSV",        AppLanguage.EN to "Export CSV"),
     "analysis.export_setup_title" to mapOf(AppLanguage.ET to "Ekspordi arsti jaoks", AppLanguage.EN to "Export for doctor"),
     "analysis.export_privacy"  to mapOf(AppLanguage.ET to "Fail sisaldab valitud inimeste tervise- ja ravimiandmeid. Salvesta või jaga seda ainult usaldusväärsesse kohta.", AppLanguage.EN to "This file contains selected people's health and medication data. Save or share it only to a trusted place."),
@@ -63,8 +58,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_group_health" to mapOf(AppLanguage.ET to "sümptomid ja allergeenid", AppLanguage.EN to "symptoms and allergens"),
     "analysis.export_group_med_periods" to mapOf(AppLanguage.ET to "ravimiperioodid", AppLanguage.EN to "medication periods"),
     "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),
-    "analysis.data_tab" to mapOf(AppLanguage.ET to "Andmed", AppLanguage.EN to "Data"),
-    "analysis.correlation_tab" to mapOf(AppLanguage.ET to "Korrelatsioon", AppLanguage.EN to "Correlation"),
     "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
     "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
     "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
@@ -85,7 +78,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Sagedasem kattuvus", AppLanguage.EN to "Frequent overlap"),
     "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
     "analysis.day_count" to mapOf(AppLanguage.ET to "{count}", AppLanguage.EN to "{count}"),
-    "analysis.strength" to mapOf(AppLanguage.ET to "Kattuvuse määr", AppLanguage.EN to "Overlap level"),
     "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
     "analysis.dominant_trigger_format" to mapOf(
         AppLanguage.ET to "{label}: {value}",
@@ -141,10 +133,6 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
         AppLanguage.EN to "Measured pollen data is missing for the selected period, so associations between symptoms and pollen cannot be identified."
     ),
-    "analysis.horizontal_scroll_hint" to mapOf(
-        AppLanguage.ET to "Libista horisontaalselt",
-        AppLanguage.EN to "Slide horizontally"
-    ),
     "analysis.overlaps.title" to mapOf(
         AppLanguage.ET to "Millega sinu päevamärked kattuvad?",
         AppLanguage.EN to "What affects your marked days?"
@@ -185,18 +173,6 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Keskmine õietolm: {value} {unit}",
         AppLanguage.EN to "Average pollen: {value} {unit}"
     ),
-    "analysis.effectiveness.action.view_details" to mapOf(
-        AppLanguage.ET to "Vaata detaile",
-        AppLanguage.EN to "View details"
-    ),
-    "analysis.effectiveness.all_symptoms" to mapOf(
-        AppLanguage.ET to "Allergia sümptomid",
-        AppLanguage.EN to "Allergy symptoms"
-    ),
-    "analysis.effectiveness.no_exposure_days" to mapOf(
-        AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
-        AppLanguage.EN to "No measured exposure days"
-    ),
     "analysis.effectiveness.progress_format" to mapOf(
         AppLanguage.ET to "{cohort}: {total} kokkupuutepäevast {current} päeval märgiti sümptomid",
         AppLanguage.EN to "{cohort}: {current} of {total} exposed day had recorded symptoms"
@@ -236,10 +212,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.effectiveness.detailed_overview" to mapOf(
         AppLanguage.ET to "Detailne ülevaade",
         AppLanguage.EN to "Detailed overview"
-    ),
-    "analysis.symptoms" to mapOf(
-        AppLanguage.ET to "Sümptomid",
-        AppLanguage.EN to "Symptoms"
     ),
     "analysis.effectiveness.interpretation.association" to mapOf(
         AppLanguage.ET to "märgitud sümptomite kattuvus kokkupuutepäevadel",
@@ -284,10 +256,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.effectiveness.unknown_recorded_symptom" to mapOf(
         AppLanguage.ET to "Märgitud sümptom",
         AppLanguage.EN to "Recorded symptom"
-    ),
-    "analysis.effectiveness.count_format" to mapOf(
-        AppLanguage.ET to "{numerator} / {denominator} (päeval sümptomid / kokkupuude)",
-        AppLanguage.EN to "{numerator} / {denominator} (days with symptoms / exposure)"
     ),
     "analysis.effectiveness.no_exposure" to mapOf(
         AppLanguage.ET to "{cohort}: mõõdetud kokkupuutepäevi pole",

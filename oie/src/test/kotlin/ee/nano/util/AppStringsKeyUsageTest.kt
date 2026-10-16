@@ -3,6 +3,7 @@ package ee.nano.util
 import ee.nano.util.strings.*
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import java.io.File
 
@@ -80,6 +81,36 @@ class AppStringsKeyUsageTest {
 
         assertTrue("Scan found no namespaced literals; the pattern is probably broken", checked > 100)
         assertTrue("Namespaced literals defined in no string map:\n" + missing.joinToString("\n"), missing.isEmpty())
+    }
+
+    private val builtKeySuffixes = mapOf(
+        "forecast.species." to setOf("alder", "birch", "grass", "mugwort")
+    )
+
+    private val templatedLiteral = Regex(""""([a-z][a-z0-9_]*(?:\.[a-z0-9_]*)*)\$""")
+
+    @Test
+    fun `every defined key is read by the app`() {
+        val code = sources()
+            .filterNot { (file, _) -> "/util/strings/" in file.invariantSeparatorsPath }
+            .joinToString("\n") { (_, text) -> kotlinWithoutComments(text) }
+        val namespaces = definedKeys.map { it.substringBefore('.') }.toSet()
+        val prefixes = templatedLiteral.findAll(code).map { it.groupValues[1] }
+            .filter { it.substringBefore('.') in namespaces }
+            .toSet()
+        val unpinned = prefixes.filterNot { it.endsWith('.') && it.count { c -> c == '.' } >= 2 && it in builtKeySuffixes }
+        assertTrue(
+            "Keys built from these prefixes; pin each with the suffixes its builder can produce in builtKeySuffixes:\n" +
+                unpinned.joinToString("\n"),
+            unpinned.isEmpty()
+        )
+        val builtKeys = prefixes.flatMap { prefix -> builtKeySuffixes.getValue(prefix).map { prefix + it } }.toSet()
+        val unread = definedKeys.filterNot { key ->
+            "\"$key\"" in code ||
+                (key.endsWith(".plural") && "\"${key.removeSuffix(".plural")}\"" in code) ||
+                key in builtKeys
+        }.sorted()
+        assertTrue("Keys no code reads; delete them:\n" + unread.joinToString("\n"), unread.isEmpty())
     }
 
     private fun String.plural() = "$this.plural"

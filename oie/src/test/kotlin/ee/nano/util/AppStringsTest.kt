@@ -134,31 +134,15 @@ class AppStringsTest {
             "forecast.source.modelForecast",
             "forecast.source.modelForecastFetched",
             "forecast.source.latestMeasuredForModel",
-            "forecast.card.updated",
-            "forecast.card.day",
-            "forecast.date.future_only",
-            "forecast.visible_days_info",
-            "forecast.visible_day_info",
             "forecast.trends.period_info",
             "forecast.trends.single_period_info",
-            "forecast.state.unavailable",
             "forecast.partial.title",
-            "forecast.location.selector",
             "forecast.location.tallinn",
             "forecast.location.tartu",
             "forecast.location.parnu",
             "forecast.location.johvi",
             "forecast.location.kuressaare",
-            "forecast.day.selector",
-            "forecast.trends.selected_day",
-            "forecast.trends.day_hint",
-            "forecast.trends.single_day_hint",
-            "forecast.day.today",
-            "forecast.day.tomorrow",
-            "forecast.species.unknownRisk",
-            "forecast.species.concentrationUnavailable",
-            "forecast.accessibility.partial",
-            "forecast.accessibility.unavailable"
+            "forecast.day.today"
         )
 
         keys.forEach { key ->
@@ -311,13 +295,7 @@ class AppStringsTest {
     }
 
     @Test
-    fun `source attribution labels are exact in Estonian and English`() {
-        assertEquals("Mõõdetud andmed", AppStrings.get("oie.source.measured", AppLanguage.ET))
-        assertEquals("Measured data", AppStrings.get("oie.source.measured", AppLanguage.EN))
-
-        assertEquals("Mõõteandmete allikas: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.ET))
-        assertEquals("Measured data source: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.EN))
-
+    fun `the measured-data disclaimer is exact in Estonian and English`() {
         assertEquals(
             "Mõõdetud õietolmuandmed pärinevad Keskkonnauuringute Keskuse ohuseire.ee teenusest.",
             AppStrings.get("oie.disclaimer", AppLanguage.ET)
@@ -326,26 +304,12 @@ class AppStringsTest {
             "Measured pollen data is provided through the Environmental Research Centre's ohuseire.ee service.",
             AppStrings.get("oie.disclaimer", AppLanguage.EN)
         )
-
-        assertEquals("Prognoosi allikas: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.ET))
-        assertEquals("Forecast source: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.EN))
-
-        assertEquals(
-            "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
-            AppStrings.get("forecast.source.cams", AppLanguage.ET)
-        )
-        assertEquals(
-            "The forecast is provided through Open-Meteo and is based on CAMS model data.",
-            AppStrings.get("forecast.source.cams", AppLanguage.EN)
-        )
     }
 
     @Test
-    fun `dominant trigger and overlap level terms are exact and neutral`() {
+    fun `the dominant trigger term is exact and neutral`() {
         assertEquals("Sagedasem kattuvus", AppStrings.get("analysis.dominant_trigger", AppLanguage.ET))
         assertEquals("Frequent overlap", AppStrings.get("analysis.dominant_trigger", AppLanguage.EN))
-        assertEquals("Kattuvuse määr", AppStrings.get("analysis.strength", AppLanguage.ET))
-        assertEquals("Overlap level", AppStrings.get("analysis.strength", AppLanguage.EN))
     }
 
     @Test
@@ -511,17 +475,5 @@ class AppStringsTest {
     fun `the english unit covers pollen grains and spores`() {
         assertEquals("particles/m³", AppStrings.get("season.unit", AppLanguage.EN))
         assertEquals("tk/m³", AppStrings.get("season.unit", AppLanguage.ET))
-    }
-
-    @Test
-    fun `the forecast date note agrees with the horizon rule`() {
-        assertEquals(
-            "The forecast starts the day after the last measured day for the selected location. Earlier dates cannot be selected.",
-            AppStrings.get("forecast.date.future_only", AppLanguage.EN)
-        )
-        assertEquals(
-            "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. Varasemaid kuupäevi ei saa valida.",
-            AppStrings.get("forecast.date.future_only", AppLanguage.ET)
-        )
     }
 }
