@@ -66,6 +66,8 @@ class ProfileSyncManager(
     private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
     private val listenerLock = Any()
 
+    private val retry = ListenerRetry(scope)
+
     private var flaggedDependentIds: Set<String> = emptySet()
     private val deletionsInProgress = mutableSetOf<String>()
     private val sessionDependentIds = mutableSetOf<String>()
@@ -91,19 +93,24 @@ class ProfileSyncManager(
     }
 
     fun dispose() {
-        linkedChildrenListener?.remove()
-        linkedChildrenListener = null
-        dependentsListener?.remove()
-        dependentsListener = null
-        linkedParentsListener?.remove()
-        linkedParentsListener = null
-        ownProfileListener?.remove()
-        ownProfileListener = null
         synchronized(listenerLock) {
+            retry.cancelAll()
+            linkedChildrenListener?.remove()
+            linkedChildrenListener = null
+            dependentsListener?.remove()
+            dependentsListener = null
+            linkedParentsListener?.remove()
+            linkedParentsListener = null
+            ownProfileListener?.remove()
+            ownProfileListener = null
             linkedChildProfileListeners.values.forEach { it.remove() }
             linkedChildProfileListeners.clear()
         }
     }
+
+    fun retryStoppedListeners() = retry.retryNow()
+
+    fun retryGivenUpListeners() = retry.restartGivenUp()
 
     suspend fun uploadProfile(db: FirebaseFirestore, uid: String) {
         val profile = profileStore.get()
@@ -174,46 +181,66 @@ class ProfileSyncManager(
         db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit,
         onChildRequestsListenerRemove: (String) -> Unit, onSnapshot: () -> Unit = {}
     ) {
-        linkedChildrenListener?.remove()
-        linkedChildrenListener = db.collection("users").document(parentUid)
-            .collection("linkedChildren")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    AppLog.w(TAG, "linkedChildren listener failed", err)
-                    _linkedChildrenLoaded.value = true
-                    return@addSnapshotListener
-                }
-                if (snap == null) return@addSnapshotListener
-                val children = snap.documents.map { it.toLinkedChild() }
-                val childIds = children.map { it.uid }.toSet()
-                synchronized(listenerLock) {
-                    linkedChildProfileListeners.keys.toList()
-                        .filter { it !in childIds }
-                        .forEach { removedUid ->
-                            linkedChildProfileListeners.remove(removedUid)?.remove()
-                            onChildRequestsListenerRemove(removedUid)
+        synchronized(listenerLock) {
+            linkedChildrenListener?.remove()
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
+            val reg = db.collection("users").document(parentUid)
+                .collection("linkedChildren")
+                .addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        AppLog.w(TAG, "linkedChildren listener failed", err)
+                        _linkedChildrenLoaded.value = true
+                        retryIfCurrent(LINKED_CHILDREN, { linkedChildrenListener }, thisReg) {
+                            listenToLinkedChildren(db, parentUid, onChildAdded, onChildRequestsListen, onChildRequestsListenerRemove, onSnapshot)
                         }
+                        return@addSnapshotListener
+                    }
+                    if (snap == null) return@addSnapshotListener
+                    if (!snap.metadata.isFromCache) retry.delivered(LINKED_CHILDREN)
+                    val children = snap.documents.map { it.toLinkedChild() }
+                    val childIds = children.map { it.uid }.toSet()
+                    synchronized(listenerLock) {
+                        linkedChildProfileListeners.keys.toList()
+                            .filter { it !in childIds }
+                            .forEach { removedUid ->
+                                retry.cancel(childProfileKey(removedUid))
+                                linkedChildProfileListeners.remove(removedUid)?.remove()
+                                onChildRequestsListenerRemove(removedUid)
+                            }
+                    }
+                    _linkedChildren.value = children
+                    _linkedChildrenLoaded.value = true
+                    children.forEach {
+                        onChildAdded(it.uid)
+                        if (!snap.metadata.isFromCache) retry.restartGivenUp(childProfileKey(it.uid))
+                        listenToLinkedChildProfile(db, it.uid)
+                        onChildRequestsListen(it.uid)
+                    }
+                    onSnapshot()
                 }
-                _linkedChildren.value = children
-                _linkedChildrenLoaded.value = true
-                children.forEach {
-                    onChildAdded(it.uid)
-                    listenToLinkedChildProfile(db, it.uid)
-                    onChildRequestsListen(it.uid)
-                }
-                onSnapshot()
-            }
+            thisReg[0] = reg
+            linkedChildrenListener = reg
+        }
     }
 
-    private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String) {
-        synchronized(listenerLock) {
-            if (linkedChildProfileListeners.containsKey(childUid)) return
-        }
+    private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String): Unit = synchronized(listenerLock) {
+        if (linkedChildProfileListeners.containsKey(childUid)) return
+        val thisReg = arrayOfNulls<ListenerRegistration>(1)
         val reg = db.collection("users").document(childUid)
             .collection("profile").document("data")
             .addSnapshotListener { doc, err ->
-                if (err != null) { AppLog.w(TAG, "linkedChildProfile listener failed", err) { childUid }; return@addSnapshotListener }
-                if (doc == null || !doc.exists()) return@addSnapshotListener
+                if (err != null) {
+                    AppLog.w(TAG, "linkedChildProfile listener failed", err) { childUid }
+                    retryIfCurrent(childProfileKey(childUid), { linkedChildProfileListeners[childUid] }, thisReg) {
+                        if (_linkedChildren.value.none { it.uid == childUid }) return@retryIfCurrent
+                        linkedChildProfileListeners.remove(childUid)?.remove()
+                        listenToLinkedChildProfile(db, childUid)
+                    }
+                    return@addSnapshotListener
+                }
+                if (doc == null) return@addSnapshotListener
+                if (!doc.metadata.isFromCache) retry.delivered(childProfileKey(childUid))
+                if (!doc.exists()) return@addSnapshotListener
                 val nickname = doc.getString(F.NICKNAME) ?: return@addSnapshotListener
                 val avatar = doc.getString(F.AVATAR) ?: "🦊"
                 val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
@@ -221,64 +248,94 @@ class ProfileSyncManager(
                     children.map { if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it }
                 }
             }
-        synchronized(listenerLock) { linkedChildProfileListeners[childUid] = reg }
+        thisReg[0] = reg
+        linkedChildProfileListeners[childUid] = reg
+    }
+
+    private fun retryIfCurrent(key: String, current: () -> ListenerRegistration?, thisReg: Array<ListenerRegistration?>, register: () -> Unit) {
+        synchronized(listenerLock) {
+            val failed = thisReg[0]
+            if (failed == null || current() !== failed) return
+            retry.failed(key) {
+                synchronized(listenerLock) { if (current() === failed) register() }
+            }
+        }
     }
 
     fun listenToLinkedParents(db: FirebaseFirestore, ownUid: String, onHasParents: (String) -> Unit, onNoParents: () -> Unit) {
-        linkedParentsListener?.remove()
-        linkedParentsListener = db.collection("users").document(ownUid)
-            .collection("linkedParents")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    AppLog.w(TAG, "linkedParents listener failed", err)
+        synchronized(listenerLock) {
+            linkedParentsListener?.remove()
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
+            val reg = db.collection("users").document(ownUid)
+                .collection("linkedParents")
+                .addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        AppLog.w(TAG, "linkedParents listener failed", err)
+                        _linkedParentsSettled.value = true
+                        retryIfCurrent(LINKED_PARENTS, { linkedParentsListener }, thisReg) {
+                            listenToLinkedParents(db, ownUid, onHasParents, onNoParents)
+                        }
+                        return@addSnapshotListener
+                    }
+                    if (snap == null) return@addSnapshotListener
+                    if (!snap.metadata.isFromCache) retry.delivered(LINKED_PARENTS)
+                    val hasParents = snap.documents.isNotEmpty()
+                    _hasLinkedParents.value = hasParents
+                    _linkedParentsLoaded.value = true
                     _linkedParentsSettled.value = true
-                    return@addSnapshotListener
+                    _linkedParentsList.value = snap.documents.map { doc ->
+                        LinkedParent(
+                            uid = doc.id,
+                            nickname = doc.getString(F.NICKNAME) ?: "",
+                            avatar = doc.getString(F.AVATAR) ?: "👤"
+                        )
+                    }
+                    if (hasParents) {
+                        onHasParents(ownUid)
+                    } else {
+                        onNoParents()
+                    }
                 }
-                if (snap == null) return@addSnapshotListener
-                val hasParents = snap.documents.isNotEmpty()
-                _hasLinkedParents.value = hasParents
-                _linkedParentsLoaded.value = true
-                _linkedParentsSettled.value = true
-                _linkedParentsList.value = snap.documents.map { doc ->
-                    LinkedParent(
-                        uid = doc.id,
-                        nickname = doc.getString(F.NICKNAME) ?: "",
-                        avatar = doc.getString(F.AVATAR) ?: "👤"
-                    )
-                }
-                if (hasParents) {
-                    onHasParents(ownUid)
-                } else {
-                    onNoParents()
-                }
-            }
+            thisReg[0] = reg
+            linkedParentsListener = reg
+        }
     }
 
     fun listenToOwnProfile(db: FirebaseFirestore, uid: String, onRoleChange: (Boolean) -> Unit) {
-        ownProfileListener?.remove()
-        ownProfileListener = db.collection("users").document(uid)
-            .collection("profile").document("data")
-            .addSnapshotListener { doc, err ->
-                if (err != null) { AppLog.w(TAG, "ownProfile listener failed", err); return@addSnapshotListener }
-                if (doc == null) return@addSnapshotListener
-                val local = profileStore.get()
-                if (!doc.exists()) {
-                    if (!doc.metadata.isFromCache && (local.isInactive || local.pendingDeletion)) {
-                        profileStore.save(local.copy(isInactive = false, pendingDeletion = false))
+        synchronized(listenerLock) {
+            ownProfileListener?.remove()
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
+            val reg = db.collection("users").document(uid)
+                .collection("profile").document("data")
+                .addSnapshotListener { doc, err ->
+                    if (err != null) {
+                        AppLog.w(TAG, "ownProfile listener failed", err)
+                        retryIfCurrent(OWN_PROFILE, { ownProfileListener }, thisReg) { listenToOwnProfile(db, uid, onRoleChange) }
+                        return@addSnapshotListener
                     }
-                    return@addSnapshotListener
+                    if (doc == null) return@addSnapshotListener
+                    if (!doc.metadata.isFromCache) retry.delivered(OWN_PROFILE)
+                    val local = profileStore.get()
+                    if (!doc.exists()) {
+                        if (!doc.metadata.isFromCache && (local.isInactive || local.pendingDeletion)) {
+                            profileStore.save(local.copy(isInactive = false, pendingDeletion = false))
+                        }
+                        return@addSnapshotListener
+                    }
+                    val remoteRole = UserRole.fromKeyOrNull(doc.getString("role")) ?: local.role
+                    val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
+                    val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
+                    if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
+                        profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
+                        if (remoteRole == UserRole.PARENT) onRoleChange(false)
+                    }
+                    if (pendingDeletion && !isInactive && !doc.metadata.isFromCache && !doc.metadata.hasPendingWrites()) {
+                        clearPendingDeletionWithoutRequest(db, uid, doc.reference)
+                    }
                 }
-                val remoteRole = UserRole.fromKeyOrNull(doc.getString("role")) ?: local.role
-                val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
-                val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
-                if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
-                    profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
-                    if (remoteRole == UserRole.PARENT) onRoleChange(false)
-                }
-                if (pendingDeletion && !isInactive && !doc.metadata.isFromCache && !doc.metadata.hasPendingWrites()) {
-                    clearPendingDeletionWithoutRequest(db, uid, doc.reference)
-                }
-            }
+            thisReg[0] = reg
+            ownProfileListener = reg
+        }
     }
 
     private val pendingDeletionCheckRunning = AtomicBoolean(false)
@@ -412,34 +469,44 @@ class ProfileSyncManager(
         onDependentDeleting: (String) -> Unit = {},
         onDependentAdded: (String, String) -> Unit
     ) {
-        dependentsListener?.remove()
-        var lastFromCache: Boolean? = null
-        dependentsListener = db.collection("users").document(parentUid)
-            .collection("dependents")
-            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
-                if (err != null) {
-                    AppLog.w(TAG, "dependents listener failed", err)
+        synchronized(listenerLock) {
+            dependentsListener?.remove()
+            var lastFromCache: Boolean? = null
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
+            val reg = db.collection("users").document(parentUid)
+                .collection("dependents")
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+                    if (err != null) {
+                        AppLog.w(TAG, "dependents listener failed", err)
+                        synchronized(listenerLock) { if (dependentsListener === thisReg[0]) _dependentsConfirmedFor.value = null }
+                        _dependentsSettled.value = true
+                        retryIfCurrent(DEPENDENTS, { dependentsListener }, thisReg) {
+                            listenToDependents(db, parentUid, onDependentRemoved, onDependentDeleting, onDependentAdded)
+                        }
+                        return@addSnapshotListener
+                    }
+                    if (snap == null) return@addSnapshotListener
+                    if (!snap.metadata.isFromCache) retry.delivered(DEPENDENTS)
+                    val fromCache = snap.metadata.isFromCache
+                    val previousFromCache = lastFromCache
+                    lastFromCache = fromCache
+                    val confirmsCache = previousFromCache == true && !fromCache
+                    if (previousFromCache != null && !confirmsCache && snap.documentChanges.isEmpty()) return@addSnapshotListener
+                    val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
+                    val deps = snap.documents.filter { it.id !in flagged }.map { it.toDependentPerson() }
+                    synchronized(listenerLock) { flaggedDependentIds = flagged }
+                    publishDeletingIds()
+                    _dependents.value = deps
+                    if (!fromCache) _dependentsConfirmedFor.value = parentUid
                     _dependentsSettled.value = true
-                    return@addSnapshotListener
+                    val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), fromCache)
+                    deps.forEach { onDependentAdded(parentUid, it.id) }
+                    removed.forEach(onDependentRemoved)
+                    flagged.forEach(onDependentDeleting)
                 }
-                if (snap == null) return@addSnapshotListener
-                val fromCache = snap.metadata.isFromCache
-                val previousFromCache = lastFromCache
-                lastFromCache = fromCache
-                val confirmsCache = previousFromCache == true && !fromCache
-                if (previousFromCache != null && !confirmsCache && snap.documentChanges.isEmpty()) return@addSnapshotListener
-                val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
-                val deps = snap.documents.filter { it.id !in flagged }.map { it.toDependentPerson() }
-                synchronized(listenerLock) { flaggedDependentIds = flagged }
-                publishDeletingIds()
-                _dependents.value = deps
-                if (!fromCache) _dependentsConfirmedFor.value = parentUid
-                _dependentsSettled.value = true
-                val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), fromCache)
-                deps.forEach { onDependentAdded(parentUid, it.id) }
-                removed.forEach(onDependentRemoved)
-                flagged.forEach(onDependentDeleting)
-            }
+            thisReg[0] = reg
+            dependentsListener = reg
+        }
     }
 
     private fun trackDependentIds(parentUid: String, ids: Set<String>, fromCache: Boolean): Set<String> =
@@ -478,6 +545,7 @@ class ProfileSyncManager(
     fun removeLinkedChild(uid: String) {
         _linkedChildren.update { list -> list.filter { it.uid != uid } }
         synchronized(listenerLock) {
+            retry.cancel(childProfileKey(uid))
             linkedChildProfileListeners.remove(uid)?.remove()
         }
     }
@@ -485,6 +553,11 @@ class ProfileSyncManager(
     companion object {
         private const val TAG = "ProfileSyncManager"
         internal const val DELETING = "deleting"
+        private const val LINKED_CHILDREN = "linkedChildren"
+        private const val LINKED_PARENTS = "linkedParents"
+        private const val OWN_PROFILE = "ownProfile"
+        private const val DEPENDENTS = "dependents"
+        private fun childProfileKey(childUid: String) = "childProfile:$childUid"
     }
 }
 

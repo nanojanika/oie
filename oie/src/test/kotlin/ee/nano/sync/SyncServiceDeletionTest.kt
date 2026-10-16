@@ -31,6 +31,7 @@ import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -647,6 +648,36 @@ class SyncServiceDeletionTest {
         fake.emit("users/$UID/linkedParents")
         assertEquals(1, fake.activeListenerPaths.count { it == "users/$UID/messages" })
         assertEquals(1, fake.activeListenerPaths.count { it == "roleChangeRequests/$UID" })
+    }
+
+    @Test
+    fun `Proovi uuesti registers the stopped linked-children and dependents listeners again at once`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emitError("users/$UID/linkedChildren")
+        fake.emitError("users/$UID/dependents")
+
+        syncService.reloadOwnData()
+
+        assertEquals(listOf("users/$UID/linkedChildren", "users/$UID/dependents"), fake.removedListenerPaths)
+        assertEquals(listOf("users/$UID/linkedParents", "users/$UID/linkedChildren", "users/$UID/dependents"), fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `signing out leaves no profile listener to come back from a waiting retry`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emitError("users/$UID/linkedChildren")
+        fake.emitError("users/$UID/dependents")
+
+        syncService.signOutAndRestore()
+        testScope.advanceTimeBy(10 * ListenerRetry.MAX_DELAY_MS)
+        testScope.runCurrent()
+
+        assertTrue(fake.activeListenerPaths.toString(), fake.activeListenerPaths.none { it.startsWith("users/$UID/") })
+        assertEquals(listOf("users/$UID/linkedChildren", "users/$UID/dependents"), fake.removedListenerPaths)
     }
 
     @Test

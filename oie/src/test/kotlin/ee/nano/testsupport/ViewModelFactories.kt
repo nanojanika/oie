@@ -171,7 +171,7 @@ private object NoServerReads : RemoteStamps {
 internal fun appViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
     sync: FakeSyncRoles = FakeSyncRoles(),
-) = AppViewModel(profiles = profiles, relationsState = sync, relationCommands = sync)
+) = AppViewModel(profiles = profiles, relationsState = sync, relationCommands = sync, accountCommands = sync)
 
 internal fun profileEditorViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),

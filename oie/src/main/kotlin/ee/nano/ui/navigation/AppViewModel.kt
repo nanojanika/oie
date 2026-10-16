@@ -6,6 +6,7 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.util.AppLanguage
@@ -18,6 +19,7 @@ class AppViewModel(
     private val profiles: IUserProfileRepository,
     relationsState: RelationsState,
     private val relationCommands: RelationCommands,
+    private val accountCommands: AccountCommands,
 ) : ViewModel() {
 
     val profile: StateFlow<UserProfile> = profiles.profileFlow
@@ -31,6 +33,8 @@ class AppViewModel(
     fun setThemeMode(mode: ThemeMode) = profiles.setThemeMode(mode)
 
     fun setDefaultTab(tab: DefaultTab) = profiles.setDefaultTab(tab)
+
+    fun onForeground() = accountCommands.retryGivenUpListeners()
 
     val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
 

@@ -29,6 +29,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.currentTime
@@ -84,6 +85,7 @@ class ProfileSyncManagerTest {
         every { snapshot.getString("role") } returns UserRole.CHILD.key
         every { snapshot.getBoolean("isInactive") } returns true
         every { snapshot.getBoolean("pendingDeletion") } returns true
+        every { snapshot.metadata } returns mockk(relaxed = true)
 
         ProfileSyncManager(TestScope(), profileStore).listenToOwnProfile(db, "kid") {}
         listener.captured.onEvent(snapshot, null)
@@ -1079,6 +1081,273 @@ class ProfileSyncManagerTest {
         verify(exactly = 1) { coll.addSnapshotListener(MetadataChanges.INCLUDE, any<EventListener<QuerySnapshot>>()) }
     }
 
+    private fun TestScope.passRetryDelay(millis: Long = ListenerRetry.BASE_DELAY_MS) {
+        advanceTimeBy(millis)
+        runCurrent()
+    }
+
+    @Test
+    fun `a linked children listener error registers it again after the backoff, and its snapshot is handled`() = runManagerTest {
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, {})
+        fake.emitError("users/$PARENT/linkedChildren")
+
+        passRetryDelay(ListenerRetry.BASE_DELAY_MS - 1)
+        assertTrue("not before the backoff", fake.removedListenerPaths.isEmpty())
+        passRetryDelay(1)
+        assertEquals(listOf("users/$PARENT/linkedChildren"), fake.removedListenerPaths)
+        assertEquals(listOf("users/$PARENT/linkedChildren"), fake.activeListenerPaths)
+
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD), manager.linkedChildren.value.map { it.uid })
+    }
+
+    @Test
+    fun `the own-profile, linked-parents and dependents listeners come back after an error`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        manager.listenToLinkedParents(fake.db, PARENT, {}, {})
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        val paths = listOf("users/$PARENT/profile/data", "users/$PARENT/linkedParents", "users/$PARENT/dependents")
+        paths.forEach { fake.emitError(it) }
+
+        passRetryDelay()
+
+        assertEquals(paths, fake.removedListenerPaths)
+        assertEquals(paths, fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `the backoff doubles up to the cap, then the listener stays stopped until retried by hand`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        val path = "users/$PARENT/profile/data"
+        var wait = ListenerRetry.BASE_DELAY_MS
+        repeat(ListenerRetry.MAX_ATTEMPTS) { attempt ->
+            fake.emitError(path)
+            passRetryDelay(wait - 1)
+            assertEquals("attempt ${attempt + 1} waits $wait ms", attempt, fake.removedListenerPaths.size)
+            passRetryDelay(1)
+            assertEquals(attempt + 1, fake.removedListenerPaths.size)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+        }
+
+        fake.emitError(path)
+        advanceTimeBy(10 * ListenerRetry.MAX_DELAY_MS)
+        runCurrent()
+        assertEquals("stopped after the last automatic retry", ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
+        assertEquals(1, appLog.count("ListenerRetry") { it.startsWith("Listener stays stopped") })
+
+        manager.retryStoppedListeners()
+        assertEquals(ListenerRetry.MAX_ATTEMPTS + 1, fake.removedListenerPaths.size)
+        assertEquals(listOf(path), fake.activeListenerPaths)
+
+        fake.emitError(path)
+        passRetryDelay()
+        assertEquals(ListenerRetry.MAX_ATTEMPTS + 2, fake.removedListenerPaths.size)
+    }
+
+    @Test
+    fun `a snapshot starts the backoff afresh`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        val path = "users/$PARENT/profile/data"
+        fake.emitError(path)
+        passRetryDelay()
+        fake.emitError(path)
+        passRetryDelay(2 * ListenerRetry.BASE_DELAY_MS)
+        assertEquals(2, fake.removedListenerPaths.size)
+
+        fake.emit(path)
+        fake.emitError(path)
+        passRetryDelay()
+        assertEquals(3, fake.removedListenerPaths.size)
+    }
+
+    @Test
+    fun `retrying by hand leaves a live listener alone`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        fake.emitError("users/$PARENT/dependents")
+
+        manager.retryStoppedListeners()
+
+        assertEquals(listOf("users/$PARENT/dependents"), fake.removedListenerPaths)
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        assertEquals("the waiting retry was replaced, not run as well", 1, fake.removedListenerPaths.size)
+    }
+
+    @Test
+    fun `a new registration or dispose cancels a waiting retry`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        fake.emitError("users/$PARENT/profile/data")
+        fake.emitError("users/$PARENT/dependents")
+        manager.listenToDependents(fake.db, OTHER) { _, _ -> }
+
+        passRetryDelay()
+        assertEquals(listOf("users/$OTHER/dependents", "users/$PARENT/profile/data"), fake.activeListenerPaths)
+
+        fake.emitError("users/$PARENT/profile/data")
+        manager.dispose()
+        manager.retryStoppedListeners()
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        assertTrue(fake.activeListenerPaths.isEmpty())
+    }
+
+    @Test
+    fun `a still-linked child's profile listener comes back, an unlinked child's does not`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri"))
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, { removed += it })
+        fake.emit("users/$PARENT/linkedChildren")
+
+        fake.emitError("users/$CHILD/profile/data")
+        fake.emitError("users/$CHILD2/profile/data", FakeFirestore.permissionDenied())
+        fake.remove("users/$PARENT/linkedChildren/$CHILD2")
+        fake.emit("users/$PARENT/linkedChildren")
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+
+        assertEquals(listOf(CHILD2), removed)
+        assertEquals(listOf("users/$PARENT/linkedChildren", "users/$CHILD/profile/data"), fake.activeListenerPaths)
+        assertEquals(listOf("users/$CHILD/profile/data", "users/$CHILD2/profile/data"), fake.removedListenerPaths)
+    }
+
+    @Test
+    fun `a child removed or dropped from the list before its retry runs is not listened to again`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri"))
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, { removed += it })
+        fake.emit("users/$PARENT/linkedChildren")
+
+        fake.emitError("users/$CHILD2/profile/data", FakeFirestore.permissionDenied())
+        manager.removeLinkedChild(CHILD2)
+        fake.emitError("users/$CHILD/profile/data", FakeFirestore.permissionDenied())
+        manager.updateLinkedChildren { list -> list.filter { it.uid != CHILD } }
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        assertEquals(listOf("users/$CHILD2/profile/data"), fake.removedListenerPaths)
+
+        fake.remove("users/$PARENT/linkedChildren/$CHILD")
+        fake.remove("users/$PARENT/linkedChildren/$CHILD2")
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD), removed)
+        assertEquals(listOf("users/$PARENT/linkedChildren"), fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `a cached snapshot between errors does not reset the count, so the cap still holds`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        val path = "users/$PARENT/profile/data"
+        var wait = ListenerRetry.BASE_DELAY_MS
+        repeat(ListenerRetry.MAX_ATTEMPTS) {
+            fake.emit(path, fromCache = true)
+            fake.emitError(path)
+            passRetryDelay(wait)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+        }
+        assertEquals(ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
+
+        fake.emit(path, fromCache = true)
+        fake.emitError(path)
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        assertEquals(ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
+    }
+
+    @Test
+    fun `coming to the foreground gives a listener that gave up a fresh round, not one still waiting`() = runManagerTest {
+        manager.listenToOwnProfile(fake.db, PARENT) {}
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        giveUp("users/$PARENT/profile/data")
+        fake.emitError("users/$PARENT/dependents")
+        val removedBefore = fake.removedListenerPaths.size
+
+        manager.retryGivenUpListeners()
+
+        assertEquals(removedBefore + 1, fake.removedListenerPaths.size)
+        assertEquals("users/$PARENT/profile/data", fake.removedListenerPaths.last())
+        fake.emitError("users/$PARENT/profile/data")
+        passRetryDelay()
+        assertEquals(listOf("users/$PARENT/profile/data", "users/$PARENT/dependents"), fake.activeListenerPaths.sorted().reversed())
+        assertEquals(removedBefore + 3, fake.removedListenerPaths.size)
+    }
+
+    @Test
+    fun `a server linked-children snapshot that still lists a child restarts its given-up profile listener`() = runManagerTest {
+        listenToTwoChildren()
+        giveUp("users/$CHILD/profile/data")
+        val removedBefore = fake.removedListenerPaths.size
+
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri-Mats"))
+        fake.emit("users/$PARENT/linkedChildren", fromCache = true)
+        assertEquals("a cached list proves nothing", removedBefore, fake.removedListenerPaths.size)
+
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri"))
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(removedBefore + 1, fake.removedListenerPaths.size)
+        assertEquals(1, fake.activeListenerPaths.count { it == "users/$CHILD/profile/data" })
+    }
+
+    @Test
+    fun `a retry racing a direct registration leaves exactly one live listener`() {
+        val users = mockk<CollectionReference>()
+        val userDoc = mockk<DocumentReference>()
+        val profileColl = mockk<CollectionReference>()
+        val profileDoc = mockk<DocumentReference>()
+        var live = java.util.concurrent.ConcurrentHashMap.newKeySet<ListenerRegistration>()
+        val listeners = java.util.concurrent.ConcurrentLinkedDeque<EventListener<DocumentSnapshot>>()
+        every { db.collection("users") } returns users
+        every { users.document(PARENT) } returns userDoc
+        every { userDoc.collection("profile") } returns profileColl
+        every { profileColl.document("data") } returns profileDoc
+        every { profileDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } answers {
+            listeners += firstArg<EventListener<DocumentSnapshot>>()
+            val set = live
+            object : ListenerRegistration { override fun remove() { set.remove(this) } }.also { set += it }
+        }
+        val error = FakeFirestore.firestoreError("UNAVAILABLE")
+        repeat(RACE_ROUNDS) { round ->
+            live = java.util.concurrent.ConcurrentHashMap.newKeySet()
+            val raced = ProfileSyncManager(TestScope(), profileStore)
+            raced.listenToOwnProfile(db, PARENT) {}
+            listeners.last.onEvent(null, error)
+            val barrier = java.util.concurrent.CyclicBarrier(2)
+            val other = kotlin.concurrent.thread { barrier.await(); raced.listenToOwnProfile(db, PARENT) {} }
+            barrier.await()
+            raced.retryStoppedListeners()
+            other.join()
+            assertEquals("round $round", 1, live.size)
+        }
+    }
+
+    private fun TestScope.giveUp(path: String) {
+        var wait = ListenerRetry.BASE_DELAY_MS
+        repeat(ListenerRetry.MAX_ATTEMPTS) {
+            fake.emitError(path)
+            passRetryDelay(wait)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+        }
+        fake.emitError(path)
+        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+    }
+
+    @Test
+    fun `a dependents error takes the confirmation back until the new registration's server snapshot`() = runManagerTest {
+        fake.seed("users/$PARENT/dependents/$DEP")
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(PARENT, manager.dependentsConfirmedFor.value)
+
+        fake.emitError("users/$PARENT/dependents")
+        assertNull(manager.dependentsConfirmedFor.value)
+        assertEquals("the list stays as it was", listOf(DEP), manager.dependents.value.map { it.id })
+        assertTrue(manager.dependentsSettled.value)
+
+        passRetryDelay()
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertNull("a cached snapshot does not confirm", manager.dependentsConfirmedFor.value)
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(PARENT, manager.dependentsConfirmedFor.value)
+    }
+
     @Test
     fun `dispose removes every listener registration`() = runManagerTest {
         listenToTwoChildren()
@@ -1156,5 +1425,7 @@ class ProfileSyncManagerTest {
         const val CHILD = "kid"
         const val CHILD2 = "kid2"
         const val DEP = "dep1"
+        const val OTHER = "other"
+        const val RACE_ROUNDS = 200
     }
 }
