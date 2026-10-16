@@ -225,4 +225,5 @@ internal class FakeSyncRoles :
     override fun getOwnerNickname(): String? = ownerNicknameValue
     override fun rescheduleSyncedReminders() { calls += Call("rescheduleSyncedReminders") }
     override fun reloadOwnData() { calls += Call("reloadOwnData") }
+    override fun retryGivenUpListeners() { calls += Call("retryGivenUpListeners") }
 }

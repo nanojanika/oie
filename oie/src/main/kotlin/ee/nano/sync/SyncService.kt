@@ -503,7 +503,13 @@ class SyncService(
 
     override fun reloadOwnData() {
         if (!isAvailable.value) return
-        currentUid.value?.let { listenToLinkedParents(it) }
+        val uid = currentUid.value ?: return
+        listenToLinkedParents(uid)
+        profileManager.retryStoppedListeners()
+    }
+
+    override fun retryGivenUpListeners() {
+        if (isAvailable.value) profileManager.retryGivenUpListeners()
     }
 
     private suspend fun cancelDependentReminders(depId: String) =

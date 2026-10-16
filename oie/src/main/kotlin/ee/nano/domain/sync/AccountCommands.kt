@@ -9,4 +9,5 @@ interface AccountCommands {
     fun getOwnerNickname(): String?
     fun rescheduleSyncedReminders()
     fun reloadOwnData()
+    fun retryGivenUpListeners()
 }

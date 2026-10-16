@@ -9,6 +9,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.appViewModel
 import ee.nano.util.AppLanguage
@@ -89,6 +90,13 @@ class AppViewModelTest {
         store.clearProfile()
         assertFalse(vm.profile.value.isSetUp)
         assertEquals(store.isSetupComplete(), vm.profile.value.isSetUp)
+    }
+
+    @Test
+    fun `coming to the foreground gives the sync listeners that gave up a fresh round`() {
+        val sync = FakeSyncRoles()
+        appViewModel(store, sync).onForeground()
+        assertEquals(listOf("retryGivenUpListeners"), sync.calls.map { it.name })
     }
 
     @Test
