@@ -169,10 +169,7 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Kas soovid isiku {name} kustutada? Kõik tema märked, päevikukanded ja ravimid kustutatakse jäädavalt.",
         AppLanguage.EN to "Do you want to delete {name}? All of their marks, diary entries and medications will be deleted permanently."
     ),
-    "settings.ok"                to mapOf(AppLanguage.ET to "OK",                    AppLanguage.EN to "OK"),
-    "settings.cancel"            to mapOf(AppLanguage.ET to "Tühista",               AppLanguage.EN to "Cancel"),
     "settings.role.change_btn"     to mapOf(AppLanguage.ET to "Muuda rolli vanemaks", AppLanguage.EN to "Change role to Parent"),
-    "settings.role.request_sent"   to mapOf(AppLanguage.ET to "Taotlus saadetud",      AppLanguage.EN to "Request sent"),
     "settings.role.pending"        to mapOf(AppLanguage.ET to "Ootab kinnitust",       AppLanguage.EN to "Pending approval"),
     "settings.role.needs_parent"   to mapOf(AppLanguage.ET to "Rolli muutmiseks seo end esmalt vanemaga.", AppLanguage.EN to "Link with a parent first to request a role change."),
     "settings.role.denied_title"   to mapOf(AppLanguage.ET to "Rolli taotlus tagasi lükatud", AppLanguage.EN to "Role request denied"),
@@ -184,7 +181,6 @@ internal val SettingsStrings = mapOf(
     ),
     "settings.role.approve"        to mapOf(AppLanguage.ET to "Kinnita",               AppLanguage.EN to "Approve"),
     "settings.role.deny"           to mapOf(AppLanguage.ET to "Lükka tagasi",           AppLanguage.EN to "Deny"),
-    "settings.role.success"        to mapOf(AppLanguage.ET to "Roll muudetud!",         AppLanguage.EN to "Role changed!"),
     "settings.role.change_title" to mapOf(AppLanguage.ET to "Hakka lapsevanemaks?", AppLanguage.EN to "Become a Parent?"),
     "settings.role.change_body" to mapOf(AppLanguage.ET to "Sinu vanemale saadetakse kinnitamiseks päring. Kui see kinnitatakse, saad hallata oma peregruppi.", AppLanguage.EN to "A request will be sent to your parent for approval. If approved, you will be able to manage your own family group."),
     "settings.role.send_request_btn" to mapOf(AppLanguage.ET to "Saada päring", AppLanguage.EN to "Send Request"),
@@ -195,14 +191,6 @@ internal val SettingsStrings = mapOf(
         AppLanguage.EN to "This will permanently delete all your data and sign you out. This action cannot be undone."
     ),
     "settings.account.delete_confirm" to mapOf(AppLanguage.ET to "Kustuta lõplikult",    AppLanguage.EN to "Delete permanently"),
-    "settings.account.blocked_by_children" to mapOf(
-        AppLanguage.ET to "Kontot ei saa kustutada, kuna sul on seotud lapsi. Eemalda seosed kõigepealt.",
-        AppLanguage.EN to "Account cannot be deleted because you have linked children. Remove links first."
-    ),
-    "settings.account.delete_request_sent" to mapOf(
-        AppLanguage.ET to "Kustutamise päring saadetud vanemale.",
-        AppLanguage.EN to "Deletion request sent to parent."
-    ),
     "settings.account.delete_loading" to mapOf(
         AppLanguage.ET to "Konto andmed laaditakse…",
         AppLanguage.EN to "Loading the account's data…"
@@ -244,7 +232,6 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "See konto on ootel ja andmete muutmine pole lubatud.",
         AppLanguage.EN to "This account is inactive and data modification is not allowed."
     ),
-    "settings.account.disconnect_confirm_title" to mapOf(AppLanguage.ET to "Katkesta seos?", AppLanguage.EN to "Disconnect?"),
     "settings.account.disconnect_confirm_body" to mapOf(
         AppLanguage.ET to "Konto kustutamiseks pead esmalt seose vanemaga katkestama. Kas saata päring?",
         AppLanguage.EN to "To delete your account, you must first disconnect from your parent. Send request?"
