@@ -145,6 +145,9 @@ internal fun buildCalendarSectionActions(
                 removed?.let(onRemoved)
             }
         },
+        onDeleteRemoteSymptomMark = { home, dateStr, markId, dayMarkIds ->
+            if (!viewModel.isInactiveNow()) viewModel.deleteConfirmedRemoteSymptomMark(home, dateStr, markId, dayMarkIds)
+        },
         onSymptomDayLongPress = { dateStr, note, stationId, openedMark ->
             !viewModel.isInactiveNow() && viewModel.saveRemoteSymptomMark(
                 childUid = state.selectedChildUid,

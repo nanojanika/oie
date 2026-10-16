@@ -86,6 +86,7 @@ data class CalendarSectionActions(
     val onSubTabChanged: (DiarySubTab) -> Unit,
     val onUpdateHeader: (Boolean) -> Unit,
     val onSymptomDayTap: (String, (RemovedDayMark) -> Unit) -> Unit,
+    val onDeleteRemoteSymptomMark: (RemovedDayMark.Home, String, Long, Set<Long>) -> Unit,
     val onSymptomDayLongPress: (String, String, Int, SymptomMark?) -> Boolean,
     val onToggleSymptomMark: (String, String?, (RemovedDayMark) -> Unit) -> Unit,
     val onUpdateSymptomMarkNote: (String, String, Int, DayMarkRef?, (Boolean) -> Unit) -> Unit,

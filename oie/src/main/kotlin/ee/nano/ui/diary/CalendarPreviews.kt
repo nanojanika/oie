@@ -79,6 +79,7 @@ private val previewCalendarActions = CalendarSectionActions(
     onSubTabChanged = {},
     onUpdateHeader = {},
     onSymptomDayTap = { _, _ -> },
+    onDeleteRemoteSymptomMark = { _, _, _, _ -> },
     onSymptomDayLongPress = { _, _, _, _ -> false },
     onToggleSymptomMark = { _, _, _ -> },
     onUpdateSymptomMarkNote = { _, _, _, _, _ -> },

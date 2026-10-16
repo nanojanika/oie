@@ -525,6 +525,16 @@ class CalendarViewModel(
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): RemovedDayMark? =
         offerOnce(remoteWrites.toggleDependentSymptomMark(dependentId, dateStr)?.let { RemovedDayMark(it, RemovedDayMark.Home.Dependent(dependentId)) })
 
+    fun deleteConfirmedRemoteSymptomMark(home: RemovedDayMark.Home, dateStr: String, markId: Long, dayMarkIds: Set<Long>) {
+        val (routerHome, targetUid) = when (home) {
+            is RemovedDayMark.Home.Dependent -> RemoteWriteRouter.MarkHome.DEPENDENT to home.id
+            is RemovedDayMark.Home.Child -> RemoteWriteRouter.MarkHome.CHILD to home.uid
+            RemovedDayMark.Home.OwnRemote, is RemovedDayMark.Home.Local -> RemoteWriteRouter.MarkHome.OWN to null
+        }
+        remoteWrites.deleteConfirmedSymptomMark(routerHome, targetUid, dateStr, markId, dayMarkIds)
+            .forEach { noteRemoved(RemovedDayMark(it, home)) }
+    }
+
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): RemovedDayMark? {
         val mark = remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr) ?: return null
         val others = remoteWrites.deleteOtherOwnRemoteSymptomMarks(dateStr, mark.id).map { RemovedDayMark(it, RemovedDayMark.Home.OwnRemote) }
@@ -533,9 +543,14 @@ class CalendarViewModel(
 
     private val recentlyRemoved = ArrayDeque<Pair<String?, Long>>()
 
-    private fun offerOnce(removed: RemovedDayMark?): RemovedDayMark? = removed?.takeIf { (it.personKey to it.mark.id) !in recentlyRemoved }?.also {
-        recentlyRemoved.addLast(it.personKey to it.mark.id)
+    private fun offerOnce(removed: RemovedDayMark?): RemovedDayMark? = removed?.takeIf(::noteRemoved)
+
+    private fun noteRemoved(removed: RemovedDayMark): Boolean {
+        val key = removed.personKey to removed.mark.id
+        if (key in recentlyRemoved) return false
+        recentlyRemoved.addLast(key)
         if (recentlyRemoved.size > RECENTLY_REMOVED_LIMIT) recentlyRemoved.removeFirst()
+        return true
     }
 
     fun restoreDayMark(removed: RemovedDayMark, onApplied: (Boolean) -> Unit) {

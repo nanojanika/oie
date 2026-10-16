@@ -291,7 +291,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         (repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) as Result.Success).data
 
     private fun synced(id: Long, date: String, vararg symptoms: Pair<Long, SymptomRecord>, targetUid: String? = null) = DiaryEntryWithDetails(
-        DiaryEntry(id = id, date = date, targetUid = targetUid),
+        DiaryEntry(id = id, date = date, targetUid = targetUid, createdAt = CREATED_AT),
         symptoms.map { (symptomId, _) -> DiarySymptom(id, symptomId, 3) },
         emptyList(),
         symptoms.map { it.second }
@@ -304,7 +304,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `the owner's evidence holds room and own-mirror records, each once`() = runTest {
-        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03"))
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", createdAt = CREATED_AT))
         roomDiary.insertDiarySymptom(DiarySymptom(5L, 42L, 2))
         roomMarks.insertSymptomMark(SymptomMark(id = 1L, date = "2026-06-02"))
         val cough = SymptomRecord(id = 42L, nameEt = "Köha", icon = "😮‍💨", isCustom = true)
@@ -353,7 +353,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `a dependent's evidence merges its own mirror, not the owner's, without entries a pending cleanup rewrites`() = runTest {
-        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep"))
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep", createdAt = CREATED_AT))
         roomCleanups.insertPendingRemoteCleanup(
             PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L, targetUid = "dep")
         )
@@ -463,7 +463,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `a dependent removed or being deleted elsewhere is read from room at once, not waited for`() = runTest {
-        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep"))
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep", createdAt = CREATED_AT))
         val repository = merging()
         sync.currentUid.value = "me"
         sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Isa", avatar = "👴", colorIndex = 0))
@@ -489,5 +489,9 @@ class EffectivenessEvidenceRepositoryImplTest {
         assertEquals(0, own.size)
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 3L, date = "2026-06-06"))
         assertEquals(1, own.size)
+    }
+
+    private companion object {
+        const val CREATED_AT = 1_780_000_000_000L
     }
 }

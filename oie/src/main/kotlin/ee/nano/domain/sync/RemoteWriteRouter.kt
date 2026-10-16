@@ -197,6 +197,26 @@ class RemoteWriteRouter(
 
     enum class MarkHome { OWN, CHILD, DEPENDENT }
 
+    fun deleteConfirmedSymptomMark(home: MarkHome, targetUid: String?, dateStr: String, markId: Long, seenIds: Set<Long>): List<SymptomMark> {
+        val person = if (home == MarkHome.OWN) null else requireNotNull(targetUid)
+        val dayMarks = if (canWriteFor(person)) {
+            shownSymptomMarks(home, person).filter { it.date == dateStr && (it.id == markId || it.id in seenIds) }.distinctBy { it.id }
+        } else {
+            emptyList()
+        }
+        if (dayMarks.none { it.id == markId }) return emptyList()
+        val removed = dayMarks.sortedBy { it.id != markId }
+        removed.forEach { deleteRemote(KIND_SYMPTOM, it.id, person) }
+        person?.let { recentWrites.forgetDay(syncAuth.currentUid.value, it, dateStr) }
+        return removed
+    }
+
+    private fun shownSymptomMarks(home: MarkHome, person: String?): List<SymptomMark> = when (home) {
+        MarkHome.OWN -> ownRemoteData.remoteOwnSymptomMarks.value
+        MarkHome.CHILD -> linkedChildrenData.childrenSymptomMarks.value[person].orEmpty()
+        MarkHome.DEPENDENT -> dependentsData.dependentSymptomMarks.value[person].orEmpty()
+    }
+
     private val recentWrites = RecentDayMarkWrites(clock)
 
     fun restoreRemoteSymptomMark(home: MarkHome, targetUid: String?, mark: SymptomMark, stampedAt: Long, alongWith: Set<Long> = emptySet()): Boolean {
@@ -212,11 +232,7 @@ class RemoteWriteRouter(
     }
 
     private fun dayMarkedMeanwhile(home: MarkHome, person: String?, mark: SymptomMark, alongWith: Set<Long>): Boolean {
-        val shown = when (home) {
-            MarkHome.OWN -> ownRemoteData.remoteOwnSymptomMarks.value
-            MarkHome.CHILD -> linkedChildrenData.childrenSymptomMarks.value[person].orEmpty()
-            MarkHome.DEPENDENT -> dependentsData.dependentSymptomMarks.value[person].orEmpty()
-        }
+        val shown = shownSymptomMarks(home, person)
         val unseen = person?.let { recentWrites.unseen(syncAuth.currentUid.value, it, mark.date, shown) }
         return shown.any { it.date == mark.date && it.id != mark.id && it.id !in alongWith } ||
             (unseen != null && unseen != mark.id && unseen !in alongWith)
