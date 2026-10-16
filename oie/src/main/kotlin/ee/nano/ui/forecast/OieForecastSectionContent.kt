@@ -860,7 +860,7 @@ private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = AppStrings.get("forecast.species_info.body", lang),
+                    text = forecastSpeciesInfoBody(lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                 )

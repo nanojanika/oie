@@ -5,6 +5,9 @@ import ee.nano.domain.enum.OieIndicator
 
 const val FORECAST_PAST_DAYS = 14
 
+val FORECAST_INDICATORS: Set<OieIndicator> =
+    setOf(OieIndicator.ALDER, OieIndicator.BIRCH, OieIndicator.GRASS, OieIndicator.MUGWORT)
+
 data class OieForecastSnapshot(
     val locationId: String,
     val locationName: String,

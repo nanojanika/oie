@@ -1,6 +1,8 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.model.FORECAST_INDICATORS
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
 import kotlinx.coroutines.runBlocking
@@ -53,6 +55,10 @@ class OpenMeteoRemoteDataSourceTest {
         assertEquals(
             listOf("ALDER", "BIRCH", "GRASS", "MUGWORT"),
             snapshot.days[0].species.map { it.speciesKey }
+        )
+        assertEquals(
+            FORECAST_INDICATORS,
+            snapshot.days[0].species.map { requireNotNull(OieIndicator.fromSpeciesKey(it.speciesKey)) }.toSet()
         )
         assertEquals(12.0, snapshot.days[0].species.first { it.speciesKey == "BIRCH" }.value ?: -1.0, 0.0)
         assertEquals(5.0, snapshot.days[0].species.first { it.speciesKey == "MUGWORT" }.value ?: -1.0, 0.0)

@@ -8,6 +8,7 @@ import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.FORECAST_INDICATORS
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -478,7 +479,7 @@ class OieForecastViewModel(
         private const val MAX_FORECAST_DAYS = 15
 
         private const val FORECAST_TREND_TOLERANCE = 0.1f
-        private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "BIRCH", "GRASS", "MUGWORT")
+        private val EXPECTED_VISIBLE_SPECIES_ORDER = FORECAST_INDICATORS.map { it.name }
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }
 }
