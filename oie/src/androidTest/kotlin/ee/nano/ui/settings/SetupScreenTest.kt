@@ -1,6 +1,7 @@
 package ee.nano.ui.settings
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -213,7 +215,8 @@ class SetupScreenTest {
         setScreen(lang, existing = null, onComplete = { completed += it })
 
         composeRule.onNode(hasSetTextAction()).performTextInput("a".repeat(40))
-        composeRule.onNodeWithText(s("setup.start_btn", lang)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s("setup.start_btn", lang)).performScrollTo().assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
 
         composeRule.runOnIdle { assertEquals("a".repeat(30), completed.single().nickname) }
     }
