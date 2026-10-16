@@ -8,6 +8,7 @@ import com.google.firebase.firestore.WriteBatch
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.repository.ISyncProfileStore
+import ee.nano.domain.sync.GeneratedPairingCode
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
 import ee.nano.data.remote.childMessageToFirestore
@@ -37,6 +38,7 @@ import ee.nano.util.AppLog
 class RelationSyncManager(
     private val scope: CoroutineScope,
     private val profileStore: ISyncProfileStore,
+    private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
     private val newPairingCode: () -> String = ::securePairingCode
 ) {
     private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
@@ -63,7 +65,7 @@ class RelationSyncManager(
         _roleChangePending.value = false
     }
 
-    suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -> Unit): String? {
+    suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -> Unit): GeneratedPairingCode? {
         val profile = profileStore.get()
         return try {
             val code = newPairingCode()
@@ -71,6 +73,7 @@ class RelationSyncManager(
             db.collection("pairingCodes").document(code)
                 .set(pairingCodeToFirestore(currentUid, profile.nickname, profile.avatar))
                 .await()
+            val createdAtMs = nowMs()
 
             try {
                 publishPairingCodeInProfile(db, currentUid, profile, code)
@@ -94,13 +97,26 @@ class RelationSyncManager(
             }
 
             profileStore.setPairingCode(code)
-            code
+            GeneratedPairingCode(code, nowMs() - createdAtMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "generatePairingCode failed", e)
             onLastError("sync.error.code_generate_failed")
             null
+        }
+    }
+
+    fun withdrawPairingCode(db: FirebaseFirestore, code: String) {
+        scope.launch {
+            try {
+                db.collection("pairingCodes").document(code).delete().await()
+                if (profileStore.get().pairingCode == code) profileStore.setPairingCode(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Withdrawing the expired pairing code failed", e)
+            }
         }
     }
 
@@ -122,9 +138,16 @@ class RelationSyncManager(
     suspend fun previewChildByCode(db: FirebaseFirestore, parentUid: String, code: String, linkedChildren: List<LinkedChild>, onLastError: (String?) -> Unit): ChildLinkPreview? {
         val upperCode = code.uppercase(Locale.ROOT)
         return try {
-            val codeDoc = db.collection("pairingCodes").document(upperCode)
-                .get()
-                .await()
+            val codeDoc = try {
+                db.collection("pairingCodes").document(upperCode)
+                    .get()
+                    .await()
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED || parentUid.isBlank()) throw e
+                AppLog.w(TAG, "The pairing code has expired", e)
+                onLastError("sync.error.code_expired")
+                return null
+            }
 
             if (!codeDoc.exists()) {
                 onLastError("sync.error.code_not_found")
@@ -163,6 +186,29 @@ class RelationSyncManager(
             onLastError("sync.error.code_check_failed")
             null
         }
+    }
+
+    suspend fun undoHalfLink(
+        db: FirebaseFirestore,
+        parentUid: String,
+        preview: ChildLinkPreview,
+        error: FirebaseFirestoreException,
+        onLastError: (String?) -> Unit
+    ) {
+        AppLog.w(TAG, "The child's linkedParents refused the link", error)
+        if (!preview.isAlreadyLinked) {
+            withContext(NonCancellable) {
+                try {
+                    db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid).delete().await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Taking back the half-written link failed", e)
+                }
+            }
+        }
+        val expired = error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+        onLastError(if (expired) "sync.error.code_expired" else "sync.error.link_failed")
     }
 
     suspend fun requestRoleChange(db: FirebaseFirestore, uid: String): CommandOutcome {
@@ -474,6 +520,7 @@ class RelationSyncManager(
 
     companion object {
         private const val TAG = "RelationSyncManager"
+        private const val NANOS_PER_MILLI = 1_000_000L
         internal const val WRITE_TIMEOUT_MS = 15_000L
 
         fun roleRequestMessageId(childUid: String) = childMessageId("role_request", childUid)

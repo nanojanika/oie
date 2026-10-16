@@ -5,6 +5,7 @@ import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
 import ee.nano.data.remote.*
@@ -310,7 +311,8 @@ class SyncService(
         liveWrite(uid, Tombstone(KIND_DELETE_DIARY_ENTRY, uid, entry.id), false, entry.copy(updatedAt = sendTime()))
             { c, d, e -> diaryManager.uploadDiaryEntryFull(dbOrThrow(), c, uid, e, s, a, sr, d) }
 
-    override suspend fun generatePairingCode(): String? = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
+    override suspend fun generatePairingCode() = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
+    override fun withdrawPairingCode(code: String) = relationManager.withdrawPairingCode(dbOrThrow(), code)
     override fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
         val thisReg = arrayOfNulls<ListenerRegistration>(1)
         val reg = dbOrThrow().collection("pairingCodes").document(code)
@@ -334,8 +336,13 @@ class SyncService(
         return try {
             db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid)
                 .set(linkedChildToFirestore(preview.nickname, preview.avatar)).await()
-            db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
-                .set(profileCardToFirestore(profileStore.get().nickname, profileStore.get().avatar, pairingCode = preview.code)).await()
+            try {
+                db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
+                    .set(profileCardToFirestore(profileStore.get().nickname, profileStore.get().avatar, pairingCode = preview.code)).await()
+            } catch (e: FirebaseFirestoreException) {
+                relationManager.undoHalfLink(db, parentUid, preview, e) { authManager.setLastError(it) }
+                return null
+            }
             val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_COLOR_COUNT)
             profileManager.updateLinkedChildren { list -> list.filterNot { it.uid == child.uid } + child }
             listenToChildMarks(preview.childUid)

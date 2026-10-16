@@ -117,8 +117,17 @@ expect_status 403 PATCH 'users/public-user/profile/default' "$private_body"
 expect_status 403 GET 'marks/public-user/symptomMarks/example'
 expect_status 403 PATCH 'marks/public-user/symptomMarks/example' "$private_body"
 
-seed 'pairingCodes/CHILDCODE' "{\"fields\":{\"uid\":$(str child),\"nickname\":$(str Kid),\"avatar\":$(str fox)}}"
-seed 'pairingCodes/OTHERCODE' "{\"fields\":{\"uid\":$(str other),\"nickname\":$(str Other),\"avatar\":$(str owl)}}"
+utc_ago() {
+  t=$(($(date +%s) - $1))
+  date -u -d "@$t" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$t" +%Y-%m-%dT%H:%M:%SZ
+}
+code_body() {
+  printf '{"fields":{"uid":%s,"nickname":%s,"avatar":%s,"createdAt":{"timestampValue":"%s"}}}' "$(str "$1")" "$(str "$2")" "$(str fox)" "$3"
+}
+fresh="$(utc_ago -1800)"
+
+seed 'pairingCodes/CHILDCODE' "$(code_body child Kid "$fresh")"
+seed 'pairingCodes/OTHERCODE' "$(code_body other Other "$fresh")"
 seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'marks/child/quickMarks/m1' "{\"fields\":{\"icon\":$(str sneeze)}}"
 
@@ -150,6 +159,31 @@ expect_status 200 PATCH 'users/child/linkedParents/parent' "$(link_body)" parent
 expect_status 403 PATCH 'users/child/linkedParents/attacker' "$(link_body CHILDCODE)" attacker
 
 expect_status 200 DELETE 'pairingCodes/OTHERCODE' '' other
+
+seed 'users/child2/profile/data' "{\"fields\":{\"nickname\":$(str Kid2)}}"
+seed 'pairingCodes/STALECODE' "$(code_body child2 Kid2 "$(utc_ago 660)")"
+seed 'pairingCodes/OLDFORMAT' "{\"fields\":{\"uid\":$(str child2),\"nickname\":$(str Kid2),\"avatar\":$(str fox)}}"
+for stale in STALECODE OLDFORMAT; do
+  expect_status 403 GET "pairingCodes/$stale" '' parent
+  expect_status 403 PATCH 'users/child2/linkedParents/parent' "$(link_body "$stale")" parent
+  expect_status 200 GET "pairingCodes/$stale" '' child2
+done
+expect_status 200 DELETE 'pairingCodes/OLDFORMAT' '' child2
+expect_status 404 GET 'pairingCodes/NOSUCHCODE' '' parent
+
+seed 'pairingCodes/LATECODE' "$(code_body child2 Kid2 "$(utc_ago 540)")"
+expect_status 200 GET 'pairingCodes/LATECODE' '' parent
+expect_status 200 PATCH 'users/child2/linkedParents/parent' "$(link_body LATECODE)" parent
+
+new_code_write() {
+  printf '{"writes":[{"update":{"name":%s,"fields":{"uid":%s,"nickname":%s,"avatar":%s%s}},"currentDocument":{"exists":false}%s}]}' \
+    "$(doc_name "pairingCodes/$1")" "$(str child2)" "$(str Kid2)" "$(str fox)" "$2" "$3"
+}
+expect_commit 200 child2 "$(new_code_write NEWCODE01 '' ',"updateTransforms":[{"fieldPath":"createdAt","setToServerValue":"REQUEST_TIME"}]')"
+expect_commit 403 child2 "$(new_code_write NEWCODE02 ",\"createdAt\":{\"timestampValue\":\"$(utc_ago -3600)\"}" '')"
+expect_commit 403 child2 "$(new_code_write NEWCODE03 '' '')"
+expect_commit 403 child2 "$(new_code_write NEWCODE04 ",\"extra\":$(str x)" ',"updateTransforms":[{"fieldPath":"createdAt","setToServerValue":"REQUEST_TIME"}]')"
+expect_status 200 GET 'pairingCodes/NEWCODE01' '' parent
 
 seed 'users/parent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'users/coparent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}"

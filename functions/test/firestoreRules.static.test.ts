@@ -59,7 +59,7 @@ test("only a marked automatic status change is checked against the stored copy, 
 test("pairing codes can be fetched by exact code but never listed, and only owner or linked parent deletes", () => {
   const pairingBlock = blockFor("match /pairingCodes/{code}");
 
-  assert.match(pairingBlock, /allow get:\s*if isSignedIn\(\);/);
+  assert.match(pairingBlock, /allow get:\s*if isSignedIn\(\) && \(\s*resource == null\s*\|\| resource\.data\.uid == request\.auth\.uid\s*\|\| isFreshPairingCode\(resource\.data\)\s*\);/);
   assert.doesNotMatch(pairingBlock, /allow read\b/);
   assert.doesNotMatch(pairingBlock, /allow [^:]*\blist\b/);
   assert.doesNotMatch(pairingBlock, /allow delete:\s*if isSignedIn\(\);/);
@@ -74,6 +74,25 @@ test("creating a parent link requires the child's pairing code", () => {
   assert.doesNotMatch(linkedParentsBlock, /allow write\b/);
   assert.match(linkedParentsBlock, /allow create:[^;]*request\.auth\.uid == parentUid[^;]*presentsChildPairingCode\(childUid\)/);
   assert.match(helper, /pairingCodes\/\$\(code\)\)\.data\.uid == childUid/);
+  assert.match(helper, /isFreshPairingCode\(get\(\/databases\/\$\(database\)\/documents\/pairingCodes\/\$\(code\)\)\.data\)/);
+});
+
+test("pairing codes are server-stamped and expire after the pairing screen's ten minutes", () => {
+  const pairingBlock = blockFor("match /pairingCodes/{code}");
+  const fresh = blockFor("function isFreshPairingCode(code)");
+
+  assert.match(pairingBlock, /allow create:[^;]*request\.resource\.data\.createdAt == request\.time;/);
+  assert.match(pairingBlock, /allow create:[^;]*keys\(\)\.hasOnly\(\['uid', 'nickname', 'avatar', 'createdAt'\]\)/);
+  assert.match(fresh, /code\.get\('createdAt', null\) is timestamp/);
+  assert.match(fresh, /request\.time < code\.createdAt \+ duration\.value\(10, 'm'\)/);
+});
+
+test("the rules' pairing-code minutes are the pairing screen's PAIRING_CODE_LIFETIME_MS", () => {
+  const controller = readFileSync(resolve(repoRoot, "oie/src/main/kotlin/ee/nano/sync/PairingController.kt"), "utf8");
+  const rulesMinutes = /duration\.value\((\d+), 'm'\)/.exec(blockFor("function isFreshPairingCode(code)"));
+  const appMinutes = /PAIRING_CODE_LIFETIME_MS = (\d+) \* 60 \* 1000L/.exec(controller);
+  assert.ok(rulesMinutes && appMinutes, "both lifetimes must be written as minutes");
+  assert.equal(rulesMinutes[1], appMinutes[1]);
 });
 
 test("linkedChildren entries cannot be deleted by arbitrary signed-in users", () => {

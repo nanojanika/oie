@@ -31,6 +31,7 @@ import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.SystemMessage
+import ee.nano.domain.sync.GeneratedPairingCode
 
 class RelationSyncManagerTest {
 
@@ -41,6 +42,7 @@ class RelationSyncManagerTest {
     private val db = fake.db
     private val serverTimestamp = mockk<FieldValue>()
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private val codePayload = mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻", "createdAt" to serverTimestamp)
     private lateinit var manager: RelationSyncManager
     private val errors = mutableListOf<String?>()
 
@@ -72,10 +74,10 @@ class RelationSyncManagerTest {
 
         val code = manager.generatePairingCode(db, KID) { errors += it }
 
-        assertEquals(CODE, code)
+        assertEquals(CODE, code?.code)
         assertEquals(
             listOf(
-                Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
+                Write(Op.SET, "pairingCodes/$CODE", codePayload),
                 Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pairingCode" to CODE)),
                 Write(Op.DELETE, "pairingCodes/OLDCODE1")
             ),
@@ -93,7 +95,7 @@ class RelationSyncManagerTest {
 
         assertEquals(
             listOf(
-                Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
+                Write(Op.SET, "pairingCodes/$CODE", codePayload),
                 Write(
                     Op.SET, "users/$KID/profile/data",
                     mapOf("nickname" to "Mari", "avatar" to "🐻", "pairingCode" to CODE),
@@ -148,7 +150,7 @@ class RelationSyncManagerTest {
 
     @Test
     fun `a random pairing code is eight characters from the unambiguous alphabet`() = runManagerTest {
-        val code = manager.generatePairingCode(db, KID) { errors += it }!!
+        val code = manager.generatePairingCode(db, KID) { errors += it }!!.code
 
         assertTrue(code, code.matches(Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}")))
         assertEquals("pairingCodes/$code", fake.writes.first().path)
@@ -200,6 +202,65 @@ class RelationSyncManagerTest {
             ),
             errors
         )
+    }
+
+    @Test
+    fun `a code the rules refuse to read has expired and says so`() = runManagerTest {
+        fake.seed("pairingCodes/OLDCODE1", mapOf("uid" to KID))
+        fake.fail("pairingCodes/OLDCODE1", FakeFirestore.permissionDenied())
+
+        assertNull(manager.previewChildByCode(db, PARENT, "OLDCODE1", emptyList()) { errors += it })
+
+        assertEquals(listOf<String?>("sync.error.code_expired"), errors)
+    }
+
+    @Test
+    fun `a refused read without a user, or a refused link-doc read, is a failed check`() = runManagerTest {
+        fake.seed("pairingCodes/OLDCODE1", mapOf("uid" to KID))
+        fake.fail("pairingCodes/OLDCODE1", FakeFirestore.permissionDenied())
+        fake.seed("pairingCodes/ABCD1234", mapOf("uid" to KID))
+        fake.fail("users/$PARENT/linkedChildren/$KID", FakeFirestore.permissionDenied())
+
+        assertNull(manager.previewChildByCode(db, "", "OLDCODE1", emptyList()) { errors += it })
+        assertNull(manager.previewChildByCode(db, PARENT, "ABCD1234", emptyList()) { errors += it })
+
+        assertEquals(listOf<String?>("sync.error.code_check_failed", "sync.error.code_check_failed"), errors)
+    }
+
+    @Test
+    fun `the code's age counts from the create commit, not from the profile write after it`() = runTest {
+        val clock = ArrayDeque(listOf(1_000L, 4_000L))
+        manager = RelationSyncManager(this, profileStore, nowMs = { clock.removeFirst() }) { CODE }
+
+        val generated = manager.generatePairingCode(db, KID) { errors += it }
+
+        assertEquals(GeneratedPairingCode(CODE, 3_000L), generated)
+    }
+
+    @Test
+    fun `an expired code is withdrawn and forgotten`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", pairingCode = "OLDCODE1")
+        fake.seed("pairingCodes/OLDCODE1", mapOf("uid" to KID))
+
+        manager.withdrawPairingCode(db, "OLDCODE1")
+        advanceUntilIdle()
+
+        assertNull(fake.data("pairingCodes/OLDCODE1"))
+        verify { profileStore.setPairingCode(null) }
+    }
+
+    @Test
+    fun `a refused link takes back only a new link doc and says why`() = runManagerTest {
+        val fresh = ChildLinkPreview("ABCD1234", KID, "Mari", "🐻", isAlreadyLinked = false)
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        manager.undoHalfLink(db, PARENT, fresh, FakeFirestore.permissionDenied()) { errors += it }
+        assertNull(fake.data("users/$PARENT/linkedChildren/$KID"))
+
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        manager.undoHalfLink(db, PARENT, fresh.copy(isAlreadyLinked = true), FakeFirestore.firestoreError("UNAVAILABLE")) { errors += it }
+        assertTrue(fake.data("users/$PARENT/linkedChildren/$KID") != null)
+
+        assertEquals(listOf<String?>("sync.error.code_expired", "sync.error.link_failed"), errors)
     }
 
     @Test

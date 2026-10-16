@@ -505,7 +505,6 @@
     <ID>MaxLineLength:SyncService.kt$SyncService$medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log.copy(updatedAt = sendTime())) { u, c -&gt; resolveDependentTarget(u, c) }</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun createDependent(parentUid: String, nickname: String, avatar: String)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)</ID>
-    <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun generatePairingCode(): String?</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun previewChildByCode(code: String)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)</ID>
@@ -588,7 +587,7 @@
     <ID>ThrowsCount:CorrelationViewModel.kt$CorrelationViewModel$fun loadCorrelation()</ID>
     <ID>ThrowsCount:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
     <ID>ThrowsCount:ProfileSyncManager.kt$ProfileSyncManager$suspend fun uploadProfile(db: FirebaseFirestore, uid: String)</ID>
-    <ID>ThrowsCount:RelationSyncManager.kt$RelationSyncManager$suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -&gt; Unit): String?</ID>
+    <ID>ThrowsCount:RelationSyncManager.kt$RelationSyncManager$suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -&gt; Unit): GeneratedPairingCode?</ID>
     <ID>TooManyFunctions:AnalysisDataViewModel.kt$AnalysisDataViewModel : ViewModel</ID>
     <ID>TooManyFunctions:CalendarViewModel.kt$CalendarViewModel : ViewModel</ID>
     <ID>TooManyFunctions:CorrelationContent.kt$ee.nano.ui.analysis.CorrelationContent.kt</ID>

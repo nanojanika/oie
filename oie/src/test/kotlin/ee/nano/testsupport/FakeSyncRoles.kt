@@ -23,6 +23,7 @@ import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.GeneratedPairingCode
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
@@ -51,6 +52,7 @@ internal class FakeSyncRoles :
 
     var awaitFailure: Exception? = null
     var pairingCode: String? = null
+    var pairingCodeAgeMs: Long = 0L
     var childLinkPreview: ChildLinkPreview? = null
     var linkedChildResult: LinkedChild? = null
     var fetchedSymptomMarks: Map<String, List<SymptomMark>> = emptyMap()
@@ -130,7 +132,9 @@ internal class FakeSyncRoles :
     override val systemMessages = MutableStateFlow<List<SystemMessage>>(emptyList())
     override val roleChangePending = MutableStateFlow(false)
 
-    override suspend fun generatePairingCode(): String? = pairingCode.also { calls += Call("generatePairingCode") }
+    override suspend fun generatePairingCode(): GeneratedPairingCode? =
+        pairingCode?.let { GeneratedPairingCode(it, pairingCodeAgeMs) }.also { calls += Call("generatePairingCode") }
+    override fun withdrawPairingCode(code: String) { calls += Call("withdrawPairingCode", listOf(code)) }
     override fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) { calls += Call("listenToPairingCodeDeletion", listOf(code)) }
     override suspend fun previewChildByCode(code: String): ChildLinkPreview? = childLinkPreview.also { calls += Call("previewChildByCode", listOf(code)) }
     override suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean): LinkedChild? =

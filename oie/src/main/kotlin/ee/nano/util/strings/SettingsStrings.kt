@@ -103,6 +103,10 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Koodi ei leitud. Kontrolli ja proovi uuesti.",
         AppLanguage.EN to "Code not found. Check it and try again."
     ),
+    "sync.error.code_expired" to mapOf(
+        AppLanguage.ET to "Kood on aegunud. Palu uus kood.",
+        AppLanguage.EN to "This code has expired. Ask for a new one."
+    ),
     "sync.error.code_invalid" to mapOf(AppLanguage.ET to "Vigane kood. Proovi uuesti.", AppLanguage.EN to "Invalid code. Please try again."),
     "sync.error.code_self" to mapOf(AppLanguage.ET to "Sa ei saa iseennast lisada.", AppLanguage.EN to "You cannot add yourself."),
     "sync.error.code_check_failed" to mapOf(
