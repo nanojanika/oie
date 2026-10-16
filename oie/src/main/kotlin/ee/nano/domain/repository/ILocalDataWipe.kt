@@ -10,6 +10,8 @@ interface ILocalDataWipe {
 
     suspend fun deleteUnlinkedChildData(targetUid: String)
 
+    suspend fun rowTargets(): Set<String>
+
     suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord>
 
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean

@@ -66,16 +66,24 @@ class ProfileSyncManager(
     private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
     private val listenerLock = Any()
 
+    private val unlinkingHere = mutableSetOf<String>()
+    private var lastListedChildren: List<LinkedChild> = emptyList()
+    private var linkedChildrenDb: FirebaseFirestore? = null
+
     private val retry = ListenerRetry(scope)
 
     private var flaggedDependentIds: Set<String> = emptySet()
     private val deletionsInProgress = mutableSetOf<String>()
     private val sessionDependentIds = mutableSetOf<String>()
 
+    private val _linkedChildrenConfirmedFor = MutableStateFlow<String?>(null)
+    val linkedChildrenConfirmedFor: StateFlow<String?> = _linkedChildrenConfirmedFor.asStateFlow()
+
     private val _deletingDependentIds = MutableStateFlow<Set<String>>(emptySet())
     val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds.asStateFlow()
 
     fun clear() {
+        _linkedChildrenConfirmedFor.value = null
         _linkedChildren.value = emptyList()
         _linkedChildrenLoaded.value = false
         _linkedParentsList.value = emptyList()
@@ -88,6 +96,8 @@ class ProfileSyncManager(
         synchronized(listenerLock) {
             flaggedDependentIds = emptySet()
             sessionDependentIds.clear()
+            unlinkingHere.clear()
+            lastListedChildren = emptyList()
         }
         publishDeletingIds()
     }
@@ -105,6 +115,7 @@ class ProfileSyncManager(
             ownProfileListener = null
             linkedChildProfileListeners.values.forEach { it.remove() }
             linkedChildProfileListeners.clear()
+            linkedChildrenDb = null
         }
     }
 
@@ -182,11 +193,13 @@ class ProfileSyncManager(
         onChildRequestsListenerRemove: (String) -> Unit, onSnapshot: () -> Unit = {}
     ) {
         synchronized(listenerLock) {
+            linkedChildrenDb = db
             linkedChildrenListener?.remove()
+            var lastConfirmed: Boolean? = null
             val thisReg = arrayOfNulls<ListenerRegistration>(1)
             val reg = db.collection("users").document(parentUid)
                 .collection("linkedChildren")
-                .addSnapshotListener { snap, err ->
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                     if (err != null) {
                         AppLog.w(TAG, "linkedChildren listener failed", err)
                         _linkedChildrenLoaded.value = true
@@ -196,26 +209,36 @@ class ProfileSyncManager(
                         return@addSnapshotListener
                     }
                     if (snap == null) return@addSnapshotListener
-                    if (!snap.metadata.isFromCache) retry.delivered(LINKED_CHILDREN)
-                    val children = snap.documents.map { it.toLinkedChild() }
-                    val childIds = children.map { it.uid }.toSet()
-                    synchronized(listenerLock) {
-                        linkedChildProfileListeners.keys.toList()
+                    val fromServer = !snap.metadata.isFromCache
+                    if (fromServer) retry.delivered(LINKED_CHILDREN)
+                    val confirmed = fromServer && !snap.metadata.hasPendingWrites()
+                    val previousConfirmed = lastConfirmed
+                    lastConfirmed = confirmed
+                    val metadataOnly = previousConfirmed != null && !(confirmed && !previousConfirmed) && snap.documentChanges.isEmpty()
+                    if (metadataOnly) return@addSnapshotListener
+                    val listed = snap.documents.map { it.toLinkedChild() }
+                    val children = synchronized(listenerLock) {
+                        lastListedChildren = listed
+                        val kept = listed.filter { it.uid !in unlinkingHere }
+                        val childIds = kept.map { it.uid }.toSet()
+                        if (confirmed) linkedChildProfileListeners.keys.toList()
                             .filter { it !in childIds }
                             .forEach { removedUid ->
                                 retry.cancel(childProfileKey(removedUid))
                                 linkedChildProfileListeners.remove(removedUid)?.remove()
                                 onChildRequestsListenerRemove(removedUid)
                             }
+                        kept
                     }
                     _linkedChildren.value = children
                     _linkedChildrenLoaded.value = true
                     children.forEach {
                         onChildAdded(it.uid)
-                        if (!snap.metadata.isFromCache) retry.restartGivenUp(childProfileKey(it.uid))
+                        if (fromServer) retry.restartGivenUp(childProfileKey(it.uid))
                         listenToLinkedChildProfile(db, it.uid)
                         onChildRequestsListen(it.uid)
                     }
+                    if (confirmed) _linkedChildrenConfirmedFor.value = parentUid
                     onSnapshot()
                 }
             thisReg[0] = reg
@@ -545,9 +568,20 @@ class ProfileSyncManager(
     fun removeLinkedChild(uid: String) {
         _linkedChildren.update { list -> list.filter { it.uid != uid } }
         synchronized(listenerLock) {
+            unlinkingHere.add(uid)
             retry.cancel(childProfileKey(uid))
             linkedChildProfileListeners.remove(uid)?.remove()
         }
+    }
+
+    fun endUnlink(uid: String, failed: Boolean): Boolean = synchronized(listenerLock) {
+        unlinkingHere.remove(uid)
+        if (!failed) return false
+        val child = lastListedChildren.find { it.uid == uid } ?: return false
+        if (_linkedChildren.value.any { it.uid == uid }) return false
+        _linkedChildren.update { list -> list + child }
+        linkedChildrenDb?.let { listenToLinkedChildProfile(it, uid) }
+        true
     }
 
     companion object {

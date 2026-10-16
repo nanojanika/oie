@@ -149,6 +149,8 @@ internal class PendingRemoteCleanupFlusher(
             }
             try {
                 if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id) else left = true
+            } catch (e: SyncService.ChildUnlinkedException) {
+                left = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

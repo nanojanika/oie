@@ -429,6 +429,74 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `a cached snapshot without a child after a re-registration reports no removal, the server's does`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, { removed += it })
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(PARENT, manager.linkedChildrenConfirmedFor.value)
+        manager.clear()
+        assertNull(manager.linkedChildrenConfirmedFor.value)
+
+        fake.emitError("users/$PARENT/linkedChildren")
+        passRetryDelay()
+        fake.remove("users/$PARENT/linkedChildren/$CHILD")
+        fake.emit("users/$PARENT/linkedChildren", fromCache = true)
+        assertTrue("a cache answer deletes nothing", removed.isEmpty())
+        assertNull("a cache answer confirms nothing", manager.linkedChildrenConfirmedFor.value)
+
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD), removed)
+        assertEquals(PARENT, manager.linkedChildrenConfirmedFor.value)
+    }
+
+    @Test
+    fun `a pending local delete never reports a child gone, its rollback keeps it and its acknowledgement reports it once`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, { removed += it })
+        fake.emit("users/$PARENT/linkedChildren")
+
+        fake.remove("users/$PARENT/linkedChildren/$CHILD")
+        fake.emit("users/$PARENT/linkedChildren", pendingWrites = true)
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        fake.emit("users/$PARENT/linkedChildren")
+        assertTrue("a refused batch wipes nothing", removed.isEmpty())
+        assertEquals(listOf(CHILD), manager.linkedChildren.value.map { it.uid })
+
+        fake.remove("users/$PARENT/linkedChildren/$CHILD")
+        fake.emit("users/$PARENT/linkedChildren", pendingWrites = true)
+        assertTrue(removed.isEmpty())
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD), removed)
+    }
+
+    @Test
+    fun `a child unlinked here stays out of snapshots until the unlink ends, and a failed unlink puts it back`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri"))
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, { removed += it })
+        fake.emit("users/$PARENT/linkedChildren")
+
+        manager.removeLinkedChild(CHILD)
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD2), manager.linkedChildren.value.map { it.uid })
+        assertEquals(listOf("users/$PARENT/linkedChildren", "users/$CHILD2/profile/data"), fake.activeListenerPaths)
+
+        assertTrue(manager.endUnlink(CHILD, failed = true))
+        assertEquals(setOf(CHILD, CHILD2), manager.linkedChildren.value.map { it.uid }.toSet())
+        assertTrue("users/$CHILD/profile/data" in fake.activeListenerPaths)
+
+        manager.removeLinkedChild(CHILD)
+        assertFalse("a successful unlink puts nothing back", manager.endUnlink(CHILD, failed = false))
+        fake.remove("users/$PARENT/linkedChildren/$CHILD")
+        fake.emit("users/$PARENT/linkedChildren")
+        assertEquals(listOf(CHILD2), manager.linkedChildren.value.map { it.uid })
+        assertTrue("forgotten by the unlink itself, not reported again", removed.isEmpty())
+    }
+
+    @Test
     fun `linked parents snapshot publishes the parents and reports whether there are any`() = runManagerTest {
         var hasParentsFor: String? = null
         var noParents = 0

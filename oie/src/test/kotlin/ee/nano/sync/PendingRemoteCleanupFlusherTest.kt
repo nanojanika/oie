@@ -201,6 +201,18 @@ class PendingRemoteCleanupFlusherTest {
         assertTrue(sync.calls.none { it.name == "reportWriteRejected" })
     }
 
+    @Test
+    fun `a cleanup of a child unlinked meanwhile is left quietly, with no card`() = runTest {
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mia", avatar = "🦊", colorIndex = 0))
+        sync.awaitFailure = SyncService.ChildUnlinkedException()
+        queue.insertPendingRemoteCleanup(statusChange(2L, MedicationStatus.COMPLETED, 20L, "kid"))
+
+        assertEquals(DrainResult.LEFT, flusher().drain())
+
+        assertEquals(1, queue.cleanups.size)
+        assertTrue(sync.calls.none { it.name == "reportWriteRejected" })
+    }
+
     private val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
 
     @Test

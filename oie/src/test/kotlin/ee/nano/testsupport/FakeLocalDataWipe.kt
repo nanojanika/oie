@@ -33,10 +33,11 @@ internal class FakeLocalDataWipe(
         pendingCleanups?.wipeWhere { it.targetUid == targetUid }
     }
 
-    override suspend fun deleteUnlinkedChildData(targetUid: String) {
-        stored.removeAll { it.targetUid == targetUid && it.table in UNLINKED_CHILD_TABLES }
-        pendingCleanups?.wipeWhere { it.targetUid == targetUid }
-    }
+    override suspend fun deleteUnlinkedChildData(targetUid: String) = deleteAllForTarget(targetUid)
+
+    override suspend fun rowTargets(): Set<String> =
+        stored.filter { it.table in PERSON_TABLES }.mapNotNull { it.targetUid }.toSet() +
+            pendingCleanups?.cleanups.orEmpty().mapNotNull { it.targetUid }
 
     val ownDeletions = mutableListOf<List<OwnDocIdentity>>()
 
@@ -57,7 +58,6 @@ internal class FakeLocalDataWipe(
     private companion object {
         val PREDEFINED_CATALOG = setOf(LocalTable.PREDEFINED_MEDICATIONS, LocalTable.PREDEFINED_SYMPTOMS)
         val COURSE_TABLES = setOf(LocalTable.MEDICATION_COURSES, LocalTable.TAKEN_LOGS)
-        val UNLINKED_CHILD_TABLES = COURSE_TABLES + LocalTable.PENDING_CLEANUPS
         val PERSON_TABLES = COURSE_TABLES + setOf(
             LocalTable.CUSTOM_MEDICATIONS, LocalTable.DIARY_ENTRIES, LocalTable.QUICK_MARKS,
             LocalTable.SYMPTOM_MARKS, LocalTable.PENDING_CLEANUPS,

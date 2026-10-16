@@ -259,6 +259,34 @@ class RelationSyncManager(
         }.await()
     }
 
+    suspend fun unlinkChild(db: FirebaseFirestore, parentUid: String, childUid: String): Boolean = try {
+        commitUnlink(db, parentUid, childUid)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "unlinkChild failed", e)
+        false
+    }
+
+    private suspend fun commitUnlink(db: FirebaseFirestore, parentUid: String, childUid: String) {
+        val ownLink = db.collection("users").document(parentUid).collection("linkedChildren").document(childUid)
+        val childLink = db.collection("users").document(childUid).collection("linkedParents").document(parentUid)
+        try {
+            db.batch().apply {
+                delete(ownLink)
+                delete(childLink)
+                set(db.collection("users").document(childUid).collection("messages").document(), childMessageToFirestore("removal"))
+            }.commit().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!e.isPermissionDenied()) throw e
+            AppLog.i(TAG) { "The child already removed the link; unlinking without the message" }
+            db.batch().apply { delete(ownLink); delete(childLink) }.commit().await()
+        }
+    }
+
     suspend fun denyRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
         if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Deny role change skipped: no user"); return CommandOutcome.SKIPPED }
         return scope.async {

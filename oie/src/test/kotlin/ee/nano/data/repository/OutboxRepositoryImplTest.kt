@@ -171,7 +171,7 @@ class OutboxRepositoryImplTest {
     }
 
     @Test
-    fun `an unlinked child's remaining rows leave the queue`() = runBlocking {
+    fun `an unlinked child's rows are deleted, not sent`() = runBlocking {
         dayMarks.insertSymptomMark(SymptomMark(id = 7, date = DAY, targetUid = "kid"))
         dayMarks.insertQuickMark(QuickMark(id = 8, date = DAY, icon = "🤧", targetUid = "kid"))
         diaryEntries.insertEntry(DiaryEntry(id = 9, date = DAY, targetUid = "kid"))
@@ -181,6 +181,7 @@ class OutboxRepositoryImplTest {
         dao.deleteUnlinkedChildData("kid")
 
         assertEquals(listOf(11L), outbox.getPendingRows().map { it.id })
+        assertEquals(emptyList<String>(), dao.getRowTargets())
     }
 
     @Test

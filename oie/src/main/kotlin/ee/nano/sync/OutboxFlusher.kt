@@ -186,6 +186,8 @@ internal class OutboxFlusher(
             outcome = if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED
             if (outcome == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
             retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS)
+        } catch (e: SyncService.ChildUnlinkedException) {
+            AppLog.d(TAG) { "outbox row skipped: its child was unlinked" }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

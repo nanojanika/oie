@@ -467,6 +467,46 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `a refused unlink puts the child back, and writes for it go again`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        fake.emit("users/$UID/linkedChildren")
+        fake.fail("users/kid/linkedParents/$UID", on = FakeFirestore.On.DELETE)
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(listOf("kid"), syncService.linkedChildren.value.map { it.uid })
+        assertFalse("kid" in (getPrivateField(syncService, "unlinked") as UnlinkedChildren))
+        syncService.uploadQuickMark("kid", QuickMark(id = 4L, date = "2026-10-16", icon = "🤧"))
+        assertTrue(fake.writes.any { it.path.startsWith("marks/kid/") && it.op == FakeFirestore.Op.SET })
+    }
+
+    @Test
+    fun `only a server snapshot sweeps, once the dependents are confirmed, a child unlinked while the device was off`() = runTest {
+        val fake = useFakeFirestore()
+        coEvery { localDataWipe.rowTargets() } returns setOf("gone", DEP)
+        every { profileStore.getPersonType("gone") } returns "child"
+        every { profileStore.getPersonType(DEP) } returns "dependent"
+        (getPrivateField(syncService, "unlinked") as UnlinkedChildren).reset()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "sweepUnlinkedChildren", UID)
+
+        fake.emit("users/$UID/linkedChildren", fromCache = true)
+        fake.emit("users/$UID/linkedChildren")
+        coVerify(exactly = 0) { localDataWipe.rowTargets() }
+
+        val profileManager = getPrivateField(syncService, "profileManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(profileManager, "_dependentsConfirmedFor") as MutableStateFlow<String?>).value = UID
+
+        coVerify(exactly = 1) { localDataWipe.deleteUnlinkedChildData("gone") }
+        coVerify(exactly = 0) { localDataWipe.deleteUnlinkedChildData(DEP) }
+        verify { profileStore.clearPerson("gone") }
+    }
+
+    @Test
     fun `account deletion cancels every reminder before the local wipe`() = runTest {
         seedAccount()
         val own = MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L)
