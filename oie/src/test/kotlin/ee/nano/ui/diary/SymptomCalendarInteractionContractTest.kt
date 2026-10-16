@@ -171,6 +171,23 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
+    fun `the card snapshots the person's home and the day's synced mark ids`() {
+        val marks = listOf(
+            SymptomMark(id = 2, date = date),
+            SymptomMark(id = 3, date = date),
+            SymptomMark(id = 3, date = date),
+            SymptomMark(id = 4, date = "2026-01-01")
+        )
+
+        assertEquals(listOf(2L, 3L), dayMarkIdsAtOpen(SymptomNoteOrigin.CHILD, date, remoteOwnMarks = emptyList(), childMarks = marks))
+        assertEquals(listOf(2L, 3L), dayMarkIdsAtOpen(SymptomNoteOrigin.REMOTE_OWN, date, remoteOwnMarks = marks, childMarks = emptyList()))
+        assertEquals(emptyList<Long>(), dayMarkIdsAtOpen(SymptomNoteOrigin.LOCAL, date, remoteOwnMarks = marks, childMarks = marks))
+        assertEquals(RemovedDayMark.Home.Dependent("dep"), remoteMarkHome("dep", isDependent = true))
+        assertEquals(RemovedDayMark.Home.Child("kid"), remoteMarkHome("kid", isDependent = false))
+        assertEquals(RemovedDayMark.Home.OwnRemote, remoteMarkHome(null, isDependent = true))
+    }
+
+    @Test
     fun `draft pins new and remote mark routing across restoration`() {
         val remote = SymptomMark(id = 2, date = date, notes = "remote", createdAt = 42)
 

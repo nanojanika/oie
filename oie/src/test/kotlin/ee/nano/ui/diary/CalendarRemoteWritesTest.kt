@@ -186,6 +186,32 @@ class CalendarRemoteWritesTest {
     }
 
     @Test
+    fun `the day card's confirmed delete goes to the router for the card's home and marks, and a quick tap on it after offers nothing`() {
+        every { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, CHILD, DATE, 5L, setOf(5L)) } returns listOf(removedMark)
+        every { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, DATE, 7L, setOf(7L)) } returns listOf(removedMark.copy(id = 7L))
+        every { router.toggleChildSymptomMark(CHILD, DATE) } returns removedMark
+        every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns removedMark.copy(id = 7L)
+
+        viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 5L, setOf(5L))
+        viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.OwnRemote, DATE, 7L, setOf(7L))
+
+        verify { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, CHILD, DATE, 5L, setOf(5L)) }
+        verify { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, DATE, 7L, setOf(7L)) }
+        assertEquals(null, viewModel.toggleChildSymptomMark(CHILD, DATE))
+        assertEquals(null, viewModel.deleteOwnRemoteSymptomMarkByDate(DATE))
+    }
+
+    @Test
+    fun `a dependent's confirmed delete stays a dependent's while the dependents list is empty`() {
+        sync.dependents.value = emptyList()
+
+        viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.Dependent(DEPENDENT), DATE, 6L, setOf(6L, 8L))
+
+        verify { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.DEPENDENT, DEPENDENT, DATE, 6L, setOf(6L, 8L)) }
+        verify(exactly = 0) { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a tap that adds a mark offers nothing to restore`() {
         every { router.toggleChildSymptomMark(CHILD, DATE) } returns null
         every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns null

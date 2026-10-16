@@ -184,7 +184,8 @@ class UndoSurfaceSourceTest {
 
         assertTrue(onDayTap.containsCode("actions.onSymptomDayTap(date, offerRestore)"))
         assertTrue(onDayTap.containsCode("actions.onToggleSymptomMark(date, null, offerRestore)"))
-        assertTrue(cardDelete.containsCode("actions.onSymptomDayTap(date) {}"))
+        assertTrue(cardDelete.containsCode("actions.onDeleteRemoteSymptomMark(homeAtOpen, date, markIdAtOpen, seenMarkIdsAtOpen)"))
+        assertFalse(cardDelete.contains("onSymptomDayTap"))
         assertFalse(cardDelete.contains("offerRestore"))
     }
 

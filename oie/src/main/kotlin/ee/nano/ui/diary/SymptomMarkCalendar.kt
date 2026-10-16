@@ -44,6 +44,8 @@ fun SymptomMarkCalendar(
     var noteDialogOrigin         by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogTargetUid      by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogMarkId         by rememberSaveable { mutableLongStateOf(0L) }
+    var noteDialogIsDependent    by rememberSaveable { mutableStateOf(false) }
+    var noteDialogDayMarkIds     by rememberSaveable { mutableStateOf(longArrayOf()) }
     var noteDialogMarkCreatedAt  by rememberSaveable { mutableLongStateOf(0L) }
     var noteDialogMarkStationId  by rememberSaveable { mutableIntStateOf(OieStation.DEFAULT.id) }
     var noteDialogOriginalStationId by rememberSaveable { mutableIntStateOf(OieStation.DEFAULT.id) }
@@ -56,6 +58,8 @@ fun SymptomMarkCalendar(
         noteDialogOrigin         = null
         noteDialogTargetUid      = null
         noteDialogMarkId         = 0L
+        noteDialogIsDependent    = false
+        noteDialogDayMarkIds     = longArrayOf()
         noteDialogMarkCreatedAt  = 0L
         noteDialogMarkStationId  = OieStation.DEFAULT.id
         noteDialogOriginalStationId = OieStation.DEFAULT.id
@@ -85,6 +89,8 @@ fun SymptomMarkCalendar(
         ?.let { date ->
         val origin = enumOrNull<SymptomNoteOrigin>(noteDialogOrigin) ?: return@let
         val markIdAtOpen = noteDialogMarkId
+        val homeAtOpen = remoteMarkHome(noteDialogTargetUid, noteDialogIsDependent)
+        val seenMarkIdsAtOpen = noteDialogDayMarkIds.toSet()
         val existingMark = if (origin.isExisting) {
             SymptomMark(
                 id = markIdAtOpen,
@@ -159,7 +165,8 @@ fun SymptomMarkCalendar(
             onDelete           = {
                 when (origin) {
                     SymptomNoteOrigin.CHILD,
-                    SymptomNoteOrigin.REMOTE_OWN -> actions.onSymptomDayTap(date) {}
+                    SymptomNoteOrigin.REMOTE_OWN ->
+                        actions.onDeleteRemoteSymptomMark(homeAtOpen, date, markIdAtOpen, seenMarkIdsAtOpen)
                     SymptomNoteOrigin.LOCAL -> actions.onRemoveSymptomMark(date, noteDialogMarkId)
                     SymptomNoteOrigin.NEW_CHILD,
                     SymptomNoteOrigin.NEW_LOCAL -> Unit
@@ -249,6 +256,11 @@ fun SymptomMarkCalendar(
                             noteDialogOrigin         = draft.origin.name
                             noteDialogTargetUid      = draft.targetUid
                             noteDialogMarkId         = draft.markId
+                            noteDialogIsDependent    = draft.targetUid != null &&
+                                draft.targetUid == state.selectedDependentId
+                            noteDialogDayMarkIds     = dayMarkIdsAtOpen(
+                                draft.origin, date, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks
+                            ).toLongArray()
                             noteDialogMarkCreatedAt  = draft.markCreatedAt
                             noteDialogMarkStationId  = draft.markStationId
                             noteDialogOriginalStationId = draft.markStationId

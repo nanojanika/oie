@@ -19,3 +19,20 @@ data class RemovedDayMark(val mark: SymptomMark, val home: Home, val alongWith: 
             is Home.Dependent -> home.id
         }
 }
+
+internal fun remoteMarkHome(targetUid: String?, isDependent: Boolean): RemovedDayMark.Home = when {
+    targetUid == null -> RemovedDayMark.Home.OwnRemote
+    isDependent -> RemovedDayMark.Home.Dependent(targetUid)
+    else -> RemovedDayMark.Home.Child(targetUid)
+}
+
+internal fun dayMarkIdsAtOpen(
+    origin: SymptomNoteOrigin,
+    date: String,
+    remoteOwnMarks: List<SymptomMark>,
+    childMarks: List<SymptomMark>
+): List<Long> = when (origin) {
+    SymptomNoteOrigin.CHILD -> childMarks
+    SymptomNoteOrigin.REMOTE_OWN -> remoteOwnMarks
+    else -> emptyList()
+}.filter { it.date == date }.map { it.id }.distinct()

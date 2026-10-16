@@ -96,11 +96,13 @@ class CalendarSectionActionsGateTest {
         val offered = mutableListOf<RemovedDayMark>()
 
         actions.onSymptomDayTap(DATE) { offered += it }
+        actions.onDeleteRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L))
         assertTrue(actions.onSymptomDayLongPress(DATE, "note", 1, null))
         actions.onUnmarkMedicationTakenOnDate(9L, 7L, DATE)
         actions.onPersonTargetChanged(null)
 
-        verify { viewModel.toggleChildSymptomMark(CHILD, DATE) }
+        verify(exactly = 1) { viewModel.toggleChildSymptomMark(CHILD, DATE) }
+        verify { viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L)) }
         assertEquals("the removed mark is offered back", listOf(removed), offered)
         verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, SelectedAppContext().station.id, any()) }
         verify { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
@@ -177,6 +179,18 @@ class CalendarSectionActionsGateTest {
     }
 
     @Test
+    fun `the card's confirmed delete goes for the card's person and mark and reads the gate live`() {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+
+        actions.onDeleteRemoteSymptomMark(RemovedDayMark.Home.OwnRemote, DATE, 4L, setOf(4L))
+        verify(exactly = 1) { viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.OwnRemote, DATE, 4L, setOf(4L)) }
+
+        every { viewModel.isInactiveNow() } returns true
+        actions.onDeleteRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L))
+        verify(exactly = 1) { viewModel.deleteConfirmedRemoteSymptomMark(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a day mark restore reads the gate live and reports the view model's answer`() {
         val removed = RemovedDayMark(SymptomMark(id = 2L, date = DATE, notes = "itchy"), RemovedDayMark.Home.Child(CHILD))
         val actions = actionsFor(listOf(openChild), loaded = true)
@@ -225,6 +239,7 @@ class CalendarSectionActionsGateTest {
 
         actions.onDayTap(DATE)
         actions.onSymptomDayTap(DATE) {}
+        actions.onDeleteRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L))
         actions.onSymptomDayLongPress(DATE, "note", 1, null)
         actions.onToggleSymptomMark(DATE, "note") {}
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) {}

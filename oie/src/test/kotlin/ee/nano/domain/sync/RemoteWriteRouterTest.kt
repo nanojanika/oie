@@ -83,6 +83,7 @@ class RemoteWriteRouterTest {
         "deleteOwnRemoteSymptomMarkByDate" to { router.deleteOwnRemoteSymptomMarkByDate(DAY) },
         "updateChildSymptomMark" to { router.updateChildSymptomMark(target ?: "child", mark) },
         "toggleChildSymptomMark" to { router.toggleChildSymptomMark(target ?: "child", DAY) },
+        "deleteConfirmedSymptomMark" to { router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, target ?: "child", DAY, 1L, setOf(1L)) },
     )
 
     @Test
@@ -140,6 +141,66 @@ class RemoteWriteRouterTest {
 
         val uploaded = sync.calls.single().args[1] as SymptomMark
         assertEquals(DAY to 23, uploaded.date to uploaded.stationId)
+    }
+
+    @Test
+    fun `the card's confirmed delete removes the mark it opened on for each home and never adds one`() {
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(mark))
+        sync.dependentSymptomMarks.value = mapOf("dep" to listOf(mark.copy(id = 8L)))
+
+        assertEquals(listOf(mark), router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, "child", DAY, 1L, setOf(1L)))
+        assertEquals(listOf(8L), router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.DEPENDENT, "dep", DAY, 8L, setOf(8L)).map { it.id })
+        assertEquals(listOf(4L), router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, DAY, 4L, setOf(4L)).map { it.id })
+        assertEquals(
+            listOf(
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("child", 1L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("dep", 8L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 4L)),
+            ),
+            sync.calls
+        )
+    }
+
+    @Test
+    fun `the card's confirmed delete writes nothing when its mark went meanwhile, not even over a newer mark of the day`() {
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(mark.copy(id = 9L)))
+
+        assertEquals(emptyList<SymptomMark>(), router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, "child", DAY, 1L, setOf(1L)))
+        sync.childrenSymptomMarks.value = emptyMap()
+        assertEquals(emptyList<SymptomMark>(), router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, "child", DAY, 1L, setOf(1L)))
+
+        assertEquals("nothing deleted, nothing marked", emptyList<FakeSyncRoles.Call>(), sync.calls)
+    }
+
+    @Test
+    fun `the card's confirmed delete takes the other marks of the day it was opened over, so the day is not left marked`() {
+        val otherDay = mark.copy(id = 3L, date = "2026-05-05")
+        val cameMeanwhile = mark.copy(id = 5L, notes = "köhib")
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(mark.copy(id = 2L), mark, otherDay, cameMeanwhile))
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 4L, date = DAY), SymptomMark(id = 6L, date = DAY))
+
+        val child = router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, "child", DAY, 1L, setOf(1L, 2L))
+        val own = router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, DAY, 6L, setOf(4L, 6L))
+
+        assertEquals("the confirmed mark first", listOf(1L, 2L), child.map { it.id })
+        assertEquals(listOf(6L, 4L), own.map { it.id })
+        assertEquals(
+            "the mark that came meanwhile stays",
+            listOf("child" to 1L, "child" to 2L, "me" to 6L, "me" to 4L),
+            sync.calls.map { it.args[0] to it.args[1] }
+        )
+    }
+
+    @Test
+    fun `the card's confirmed delete leaves another person's mark of the same day alone`() {
+        sync.linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0), LinkedChild("sibling", "Uku", "🐶", 1))
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(mark), "sibling" to listOf(mark))
+        sync.dependentSymptomMarks.value = mapOf("dep" to listOf(mark))
+        sync.remoteOwnSymptomMarks.value = listOf(mark)
+
+        router.deleteConfirmedSymptomMark(RemoteWriteRouter.MarkHome.CHILD, "child", DAY, 1L, setOf(1L))
+
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("child", 1L))), sync.calls)
     }
 
     @Test
