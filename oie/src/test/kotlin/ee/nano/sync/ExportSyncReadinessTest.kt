@@ -18,13 +18,13 @@ class ExportSyncReadinessTest {
     }
 
     @Test
-    fun `self waits for the linked-parents list, then only when the user has parents`() {
-        assertFalse(signedIn.isSynced("self"))
-        assertTrue(signedIn.copy(linkedParentsSettled = true).isSynced("self"))
-        val withParents = signedIn.copy(linkedParentsSettled = true, hasLinkedParents = true)
-        assertFalse(withParents.isSynced("self"))
-        assertFalse(withParents.copy(settledListenerKeys = settled("self", except = "diaryEntries")).isSynced("self"))
-        assertTrue(withParents.copy(settledListenerKeys = settled("self")).isSynced("self"))
+    fun `self waits until it is known whether the own records are listened to, then for their six collections`() {
+        assertFalse("not known yet", signedIn.isSynced("self"))
+        assertTrue("not listened to: one phone, no parent", signedIn.copy(ownRecordsListened = false).isSynced("self"))
+        val listened = signedIn.copy(ownRecordsListened = true)
+        assertFalse(listened.isSynced("self"))
+        assertFalse(listened.copy(settledListenerKeys = settled("self", except = "diaryEntries")).isSynced("self"))
+        assertTrue(listened.copy(settledListenerKeys = settled("self")).isSynced("self"))
     }
 
     @Test
@@ -47,9 +47,9 @@ class ExportSyncReadinessTest {
     @Test
     fun `every selected person must be synced, and an unknown key waits for nothing`() {
         val r = signedIn.copy(
-            linkedParentsSettled = true,
+            ownRecordsListened = true,
             linkedChildrenLoaded = true,
-            settledListenerKeys = settled("child:kid")
+            settledListenerKeys = settled("self") + settled("child:kid")
         )
         assertTrue(r.allSynced(listOf("self", "child:kid", "nobody")))
         assertFalse(r.allSynced(listOf("self", "child:kid", "child:late")))

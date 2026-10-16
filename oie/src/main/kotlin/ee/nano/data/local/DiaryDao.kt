@@ -364,6 +364,76 @@ interface DiaryDao : SymptomDao, MedicationDao {
         markTargetRowsSynced(targetUid)
     }
 
+    @Transaction
+    suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> = gone.mapNotNull { identity ->
+        when (identity) {
+            is OwnMarkIdentity -> sweepOwnMark(identity)
+            is OwnQuickMarkIdentity -> sweepOwnQuickMark(identity)
+            is OwnEntryIdentity -> sweepOwnEntry(identity)
+            is OwnCourseIdentity -> ownCourseOf(identity)?.takeIf { it.syncState == SyncState.SYNCED }
+                ?.let { deleteMedicationEntryById(it.id); SweptOwnRecord(identity, course = it) }
+            is OwnTakenIdentity -> ownCourseOf(identity.course)
+                ?.let { getMedicationTakenLogForDate(it.id, identity.date, null) }
+                ?.takeIf { it.syncState == SyncState.SYNCED }
+                ?.let { deleteMedicationTakenLogById(it.id); SweptOwnRecord(identity) }
+        }
+    }
+
+    suspend fun sweepOwnMark(identity: OwnMarkIdentity): SweptOwnRecord? = getSymptomMarkById(identity.docId)
+        ?.takeIf { it.isSyncedOwn() && it.date == identity.date && it.createdAt == identity.createdAt }
+        ?.let { deleteSymptomMarkRow(it.id); SweptOwnRecord(identity, mark = it) }
+
+    suspend fun sweepOwnQuickMark(identity: OwnQuickMarkIdentity): SweptOwnRecord? = getQuickMarkById(identity.docId)
+        ?.takeIf { it.isSyncedOwn() && it.sameAs(identity) }
+        ?.let { deleteQuickMarkRow(it.id); SweptOwnRecord(identity, quickMark = it) }
+
+    suspend fun sweepOwnEntry(identity: OwnEntryIdentity): SweptOwnRecord? = getEntryWithRowsForDate(identity.date, null)
+        ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SyncState.SYNCED }
+        ?.let { deleteSyncedOwnDiaryEntries(listOf(it.entry.id)); SweptOwnRecord(identity, entry = it) }
+
+    suspend fun ownCourseOf(identity: OwnCourseIdentity): MedicationEntry? {
+        val row = getMedicationEntryByRemoteIdAndTarget(identity.docId, null)
+            ?: getMedicationEntry(identity.docId)?.takeIf { it.remoteId == null && it.targetUid == null }
+            ?: return null
+        val name = getMedicationRecord(row.medicationId)?.name
+        val same = row.createdAt == identity.createdAt ||
+            (row.startDate == identity.startDate && identity.medicationName != null && name == identity.medicationName)
+        return row.takeIf { same }
+    }
+
+    @Transaction
+    suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = when {
+        record.mark != null -> restoreSweptMark(record.mark)
+        record.quickMark != null -> (getQuickMarkById(record.quickMark.id) == null)
+            .also { free -> if (free) insertQuickMark(record.quickMark.copy(syncState = SyncState.SYNCED)) }
+        record.entry != null -> restoreSweptEntry(record.entry)
+        else -> false
+    }
+
+    suspend fun restoreSweptMark(mark: SymptomMark): Boolean =
+        (getSymptomMarkForDate(mark.date, null) == null && getSymptomMarkById(mark.id) == null)
+            .also { free -> if (free) insertSymptomMark(mark.copy(syncState = SyncState.SYNCED)) }
+
+    suspend fun restoreSweptEntry(rows: DiaryEntryWithRows): Boolean =
+        getEntriesForDate(rows.entry.date, null).isEmpty().also { free ->
+            if (!free) return@also
+            insertEntry(rows.entry.copy(syncState = SyncState.SYNCED))
+            rows.symptoms.forEach { insertDiarySymptom(it) }
+            rows.allergens.forEach { insertAllergen(it) }
+        }
+
+    @Query("DELETE FROM symptom_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
+    suspend fun deleteSymptomMarkRow(id: Long)
+
+    @Query("DELETE FROM quick_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
+    suspend fun deleteQuickMarkRow(id: Long)
+
+    @Query("DELETE FROM diary_entries WHERE target_uid IS NULL AND sync_state = 'SYNCED' AND id IN (:ids)")
+    suspend fun deleteSyncedOwnDiaryEntries(ids: List<Long>)
+
+    @Query("DELETE FROM medication_taken_log WHERE id = :id")
+    suspend fun deleteMedicationTakenLogById(id: Long)
+
     @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")
     suspend fun deleteMedicationTakenLogsForTarget(targetUid: String)
 
@@ -404,3 +474,10 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("DELETE FROM symptom_marks WHERE target_uid = :targetUid")
     suspend fun deleteSymptomMarksForTarget(targetUid: String)
 }
+
+private fun SymptomMark.isSyncedOwn() = targetUid == null && syncState == SyncState.SYNCED
+
+private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SyncState.SYNCED
+
+private fun QuickMark.sameAs(identity: OwnQuickMarkIdentity) =
+    date == identity.date && icon == identity.icon && timeSlot == identity.timeSlot && hour == identity.hour

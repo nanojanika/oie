@@ -61,6 +61,8 @@ internal class ListenerRetry(
         again.forEach { it() }
     }
 
+    fun isStopped(key: String): Boolean = synchronized(lock) { key in stopped }
+
     fun cancel(key: String) {
         synchronized(lock) {
             jobs.remove(key)?.cancel()

@@ -156,6 +156,36 @@ class CalendarRemoteWritesTest {
     }
 
     @Test
+    fun `a tap on the owner's day removes every own mark of it, the other phone's too, and one undo restores them all`() {
+        every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns removedMark.copy(id = 7L)
+        every { router.deleteOtherOwnRemoteSymptomMarks(DATE, 7L) } returns listOf(removedMark.copy(id = 8L))
+        every { router.restoreRemoteSymptomMark(any(), any(), any(), any(), any()) } returns true
+
+        val removed = requireNotNull(viewModel.deleteOwnRemoteSymptomMarkByDate(DATE))
+        assertEquals(listOf(8L), removed.alongWith.map { it.mark.id })
+        restore(removed)
+
+        assertEquals(listOf(true), answers)
+        verify { router.restoreRemoteSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, removedMark.copy(id = 7L), any(), setOf(8L)) }
+        verify { router.restoreRemoteSymptomMark(RemoteWriteRouter.MarkHome.OWN, null, removedMark.copy(id = 8L), any(), setOf(7L)) }
+    }
+
+    @Test
+    fun `un-marking the owner's local day also removes the other phone's mark of it, in the same removal`() {
+        val local = SymptomMark(id = 3L, date = DATE)
+        dispatcher.scheduler.runCurrent()
+        kotlinx.coroutines.runBlocking { dayMarks.insertSymptomMark(local) }
+        every { router.deleteOtherOwnRemoteSymptomMarks(DATE, 3L) } returns listOf(removedMark.copy(id = 9L))
+        var removed: RemovedDayMark? = null
+
+        viewModel.toggleSymptomMark(DATE) { removed = it }
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(3L, removed?.mark?.id)
+        assertEquals(listOf(9L), removed?.alongWith?.map { it.mark.id })
+    }
+
+    @Test
     fun `a tap that adds a mark offers nothing to restore`() {
         every { router.toggleChildSymptomMark(CHILD, DATE) } returns null
         every { router.deleteOwnRemoteSymptomMarkByDate(DATE) } returns null

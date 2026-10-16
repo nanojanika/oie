@@ -107,12 +107,12 @@ interface MedicationDao {
             ?: getMedicationRecord(remote.medicationId)?.id
             ?: return null
         val remoteId = remote.remoteId ?: remote.id
-        val byRemoteId = getMedicationEntryByFlexibleId(remoteId, targetUid)
+        val byRemoteId = getCourseByRemoteIdentity(remote, remoteId, medicationId, targetUid)
         val existing = byRemoteId ?: getMedicationEntryByMatch(medicationId, remote.startDate, targetUid)
         val toSave = remote.copy(
             id = existing?.id ?: 0L,
             medicationId = medicationId,
-            remoteId = if (existing != null && byRemoteId == null) existing.remoteId else remoteId,
+            remoteId = adoptedRemoteId(remoteId, existing, byRemoteId),
             targetUid = targetUid
         )
         return when {
@@ -125,6 +125,12 @@ interface MedicationDao {
             else -> AdoptedMedicationEntry(existing, inserted = false)
         }
     }
+
+    suspend fun getCourseByRemoteIdentity(remote: MedicationEntry, remoteId: Long, medicationId: Long, targetUid: String?): MedicationEntry? =
+        getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+            ?: getMedicationEntryByFlexibleId(remoteId, targetUid)?.takeIf { row ->
+                row.createdAt == remote.createdAt || (row.medicationId == medicationId && row.startDate == remote.startDate)
+            }
 
     @Update
     suspend fun updateMedicationEntry(entry: MedicationEntry)
@@ -307,6 +313,12 @@ interface MedicationDao {
 }
 
 private const val FRESH_ID_ATTEMPTS = 5
+
+internal fun adoptedRemoteId(remoteId: Long, existing: MedicationEntry?, byRemoteId: MedicationEntry?): Long? = when {
+    byRemoteId != null && byRemoteId.id == remoteId && byRemoteId.remoteId == null -> null
+    existing != null && byRemoteId == null -> existing.remoteId
+    else -> remoteId
+}
 
 private fun adoptionChanges(existing: MedicationEntry, synced: MedicationEntry): Boolean =
     existing.copy(syncState = synced.syncState, updatedAt = synced.updatedAt) != synced ||

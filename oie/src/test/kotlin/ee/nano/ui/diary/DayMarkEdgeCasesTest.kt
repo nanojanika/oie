@@ -31,6 +31,8 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.DiaryEntryWithRows
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -293,6 +295,27 @@ class DayMarkEdgeCasesTest {
         assertEquals(mapOf(17L to 3, -2L to null), day.initialSelectedSymptoms)
         assertEquals(listOf("Kõrvavalu"), day.syncedSymptomRecords.map { it.nameEt })
         assertFalse(day.syncedSymptomRecords.any { it.id >= 0 })
+    }
+
+    @Test
+    fun `the sheet shows the local entry over another phone's entry and an older copy, and a newer correction of it`() {
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
+        val local = DiaryEntry(id = 77, date = DATE, createdAt = 5, syncState = SyncState.SYNCED, updatedAt = 10)
+        coEvery { diaryEntries.getEntryWithRowsForDate(DATE, null) } returns DiaryEntryWithRows(local, listOf(DiarySymptom(77, 1, 2)), emptyList())
+        fun synced(createdAt: Long, updatedAt: Long, feeling: Int) = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = 77, date = DATE, createdAt = createdAt, updatedAt = updatedAt),
+            symptoms = listOf(DiarySymptom(77, 1, feeling)), allergens = emptyList(), symptomRecords = emptyList()
+        )
+        val viewModel = createViewModel()
+
+        viewModel.selectDay(DATE, SyncedDayRows(ownerUid = null, diaryDetails = listOf(synced(6, 30, 5), synced(5, 8, 4))))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(mapOf(1L to 2), viewModel.selectedDay.value!!.initialSelectedSymptoms)
+
+        viewModel.dismissDay()
+        viewModel.selectDay(DATE, SyncedDayRows(ownerUid = null, diaryDetails = listOf(synced(5, 20, 4))))
+        dispatcher.scheduler.runCurrent()
+        assertEquals("a newer correction of this entry from elsewhere", mapOf(1L to 4), viewModel.selectedDay.value!!.initialSelectedSymptoms)
     }
 
     @Test

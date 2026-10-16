@@ -30,7 +30,6 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
@@ -89,7 +88,6 @@ class OieViewModel(
     ownRemoteData:                  OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData:     DependentsData,
-    linkedParentsData:              LinkedParentsData,
     private val savedState:         SavedStateHandle
 ) : ViewModel() {
 
@@ -137,7 +135,7 @@ class OieViewModel(
     private val _useCustomRange = MutableStateFlow(initialPeriod != null)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
 
-    private val feed = OieSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+    private val feed = OieSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData)
 
     private val _externalSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())

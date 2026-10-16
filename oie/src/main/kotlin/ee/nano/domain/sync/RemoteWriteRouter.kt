@@ -169,6 +169,12 @@ class RemoteWriteRouter(
         return mark
     }
 
+    fun deleteOtherOwnRemoteSymptomMarks(dateStr: String, keepId: Long?): List<SymptomMark> =
+        ownRemoteData.remoteOwnSymptomMarks.value
+            .filter { it.date == dateStr && it.id != keepId }
+            .distinctBy { it.id }
+            .onEach { deleteRemote(KIND_SYMPTOM, it.id, null) }
+
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Boolean =
         upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark, remoteOnly = true) }
             .also { sent -> if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark) }
@@ -193,11 +199,11 @@ class RemoteWriteRouter(
 
     private val recentWrites = RecentDayMarkWrites(clock)
 
-    fun restoreRemoteSymptomMark(home: MarkHome, targetUid: String?, mark: SymptomMark, stampedAt: Long): Boolean {
+    fun restoreRemoteSymptomMark(home: MarkHome, targetUid: String?, mark: SymptomMark, stampedAt: Long, alongWith: Set<Long> = emptySet()): Boolean {
         val person = if (home == MarkHome.OWN) null else requireNotNull(targetUid)
         val restored = mark.copy(updatedAt = stampedAt)
         return canWriteQuietly(person) && syncAuth.currentUid.value != null &&
-            !dayMarkedMeanwhile(home, person, mark) &&
+            !dayMarkedMeanwhile(home, person, mark, alongWith) &&
             when (home) {
                 MarkHome.OWN -> onSymptomMarkToggled("", restored, null)
                 MarkHome.CHILD -> updateChildSymptomMark(requireNotNull(person), restored)
@@ -205,14 +211,15 @@ class RemoteWriteRouter(
             }
     }
 
-    private fun dayMarkedMeanwhile(home: MarkHome, person: String?, mark: SymptomMark): Boolean {
+    private fun dayMarkedMeanwhile(home: MarkHome, person: String?, mark: SymptomMark, alongWith: Set<Long>): Boolean {
         val shown = when (home) {
             MarkHome.OWN -> ownRemoteData.remoteOwnSymptomMarks.value
             MarkHome.CHILD -> linkedChildrenData.childrenSymptomMarks.value[person].orEmpty()
             MarkHome.DEPENDENT -> dependentsData.dependentSymptomMarks.value[person].orEmpty()
         }
         val unseen = person?.let { recentWrites.unseen(syncAuth.currentUid.value, it, mark.date, shown) }
-        return shown.any { it.date == mark.date && it.id != mark.id } || (unseen != null && unseen != mark.id)
+        return shown.any { it.date == mark.date && it.id != mark.id && it.id !in alongWith } ||
+            (unseen != null && unseen != mark.id && unseen !in alongWith)
     }
 
     suspend fun dropSymptomMarkDelete(markId: Long, targetUid: String?): Unit =

@@ -38,7 +38,6 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.sync.SyncReadinessSource
@@ -139,7 +138,6 @@ class AnalysisDataViewModel(
     ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
-    linkedParentsData: LinkedParentsData,
     syncAuth: SyncAuthState,
     listenerSettlement: ListenerSettlement,
     private val savedState: SavedStateHandle
@@ -378,14 +376,12 @@ class AnalysisDataViewModel(
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         loader.setExternalMedicationData(entries, records)
 
-    fun setOwnRemoteData(
+    internal fun setOwnRemoteData(
         marks:            List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
-        allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
-        symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
-        diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
-    ): Unit = loader.setOwnRemoteData(marks, medicationEntries, medicationRecords, allergensByDate, symptomIdsByDate, diarySymptomsByDate)
+        diary: List<PlacedDiaryEntry> = emptyList()
+    ): Unit = loader.setOwnRemoteData(marks, medicationEntries, medicationRecords, diary)
 
     fun clearOwnRemoteData(): Unit = loader.clearOwnRemoteData()
 
@@ -421,9 +417,9 @@ class AnalysisDataViewModel(
     private val catalog: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData)
 
-    private val readiness = SyncReadinessSource(syncAuth, linkedParentsData, linkedChildrenData, dependentsData, listenerSettlement)
+    private val readiness = SyncReadinessSource(syncAuth, linkedChildrenData, dependentsData, listenerSettlement)
 
     private val stateSources: List<StateFlow<*>> = listOf(
         _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
@@ -472,11 +468,7 @@ class AnalysisDataViewModel(
                 data.externalMarks, data.externalEntries, data.childAllergensByDate, data.childSymptomIdsByDate, data.childDiarySymptomsByDate
             )
             val own = data.ownRemote
-            if (own != null) {
-                setOwnRemoteData(own.marks, own.medicationEntries, own.medicationRecords, own.allergensByDate, own.symptomIdsByDate, own.diarySymptomsByDate)
-            } else {
-                clearOwnRemoteData()
-            }
+            setOwnRemoteData(own.marks, own.medicationEntries, own.medicationRecords, own.diary)
             setExternalMedicationData(data.externalMedicationEntries, data.externalMedicationRecords)
         }
     }

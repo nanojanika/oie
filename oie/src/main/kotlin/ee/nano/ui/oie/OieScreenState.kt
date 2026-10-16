@@ -16,7 +16,6 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.ui.common.targetUid
 import ee.nano.util.AppLanguage
@@ -64,11 +63,10 @@ internal class OieSyncedFeed(
     private val contextRepo: ISelectedContextRepository,
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData,
-    private val linkedParentsData: LinkedParentsData
+    private val dependentsData: DependentsData
 ) {
     val sources: List<StateFlow<*>> = listOf(
-        contextRepo.selectedContext, linkedParentsData.hasLinkedParents,
+        contextRepo.selectedContext,
         linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenMedicationEntries, linkedChildrenData.childrenMedicationRecords,
         dependentsData.dependentSymptomMarks, dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords,
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords
@@ -78,7 +76,7 @@ internal class OieSyncedFeed(
         val person = contextRepo.selectedContext.value.activePerson
         val childUid = (person as? PersonTarget.LinkedChild)?.uid
         val dependentId = (person as? PersonTarget.ManagedDependent)?.id
-        val ownRemote = person == PersonTarget.Self && linkedParentsData.hasLinkedParents.value
+        val ownRemote = person == PersonTarget.Self
         return OieSyncedSnapshot(
             targetUid = person.targetUid(),
             marks = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty() +

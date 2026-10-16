@@ -25,6 +25,7 @@ import ee.nano.notification.ReminderSyncManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -97,6 +98,7 @@ class SyncService(
     override val dependentsSettled: StateFlow<Boolean> get() = profileManager.dependentsSettled
     override val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
     override val failedListenerKeys: StateFlow<Set<String>> get() = listenerManager.failedKeys
+    override val ownRecordsListened: StateFlow<Boolean?> get() = ownRecords.listened
     override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
     override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
@@ -111,6 +113,11 @@ class SyncService(
     override val writeRejected: StateFlow<Boolean> = _writeRejected.asStateFlow()
 
     private val listenerManager = FirestoreListenerManager()
+    private val ownRoomLock = Mutex()
+    private val ownRecords = OwnRecordsListeners(
+        scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), NoBackupInstallRecord(context),
+        OwnRecordsListeners.linkedParents(profileManager.linkedParentsSettled, profileManager.hasLinkedParents)
+    )
 
     private val systemNotifier = SystemMessageNotifier(context, profileStore)
 
@@ -131,8 +138,9 @@ class SyncService(
 
     private val reminderSyncManager = ReminderSyncManager(
         context, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
-        reminders = reminders
+        reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock
     )
+    internal val ownDeletionSweep = OwnDeletionSweep(scope, ownRecords, localDataWipe, reminders, ownRoomLock)
 
     init {
         tryInit()
@@ -189,6 +197,7 @@ class SyncService(
         listenToLinkedChildren(uid)
         listenToDependents(uid)
         listenToLinkedParents(uid)
+        ownRecords.start(uid)
         listenToMessages(uid)
         listenToOwnRoleChangeRequest(uid)
         profileManager.listenToOwnProfile(dbOrThrow(), uid) { }
@@ -201,15 +210,6 @@ class SyncService(
         diaryManager.clear()
         medicationManager.clear()
         relationManager.clear()
-    }
-
-    private fun clearOwnRemoteDataFlows() {
-        diaryManager.clearOwn()
-        medicationManager.clearOwn()
-    }
-
-    private fun removeOwnRemoteDataListeners() {
-        listenerManager.removeOwnRemoteDataListeners()
     }
 
     override suspend fun awaitCurrentUid(timeoutMillis: Long) = authManager.awaitCurrentUid(timeoutMillis)
@@ -429,7 +429,7 @@ class SyncService(
                     db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(it.reference) }
                 }
             }
-            userDoc.collection("messages").serverDocs().forEach { data.add(it.reference) }
+            listOf("messages", OwnRecordsListeners.DEVICES).forEach { userDoc.collection(it).serverDocs().mapTo(data) { doc -> doc.reference } }
             val parentLinks = userDoc.collection("linkedParents").serverDocs()
             parentLinks.forEach { parent ->
                 RelationSyncManager.WITHDRAWN_ON_ACCOUNT_DELETION.forEach { type ->
@@ -437,8 +437,7 @@ class SyncService(
                         .document(RelationSyncManager.childMessageId(type, uid)))
                 }
             }
-            data.add(db.collection("roleChangeRequests").document(uid))
-            data.add(db.collection("accountDeletionRequests").document(uid))
+            data += listOf("roleChangeRequests", "accountDeletionRequests").map { db.collection(it).document(uid) }
 
             val links = mutableListOf<DocumentReference>()
             userDoc.collection("linkedChildren").serverDocs().forEach {
@@ -452,6 +451,7 @@ class SyncService(
                 if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(codeDoc.reference)
             }
 
+            ownRecords.forgetRegistration()
             deleteInBatches(db, data)
             deleteInBatches(db, dependentDocs)
             deleteInBatches(db, links)
@@ -505,11 +505,15 @@ class SyncService(
         if (!isAvailable.value) return
         val uid = currentUid.value ?: return
         listenToLinkedParents(uid)
+        ownRecords.retry(givenUpOnly = false)
+        ownRecords.reattach(uid)
         profileManager.retryStoppedListeners()
     }
 
     override fun retryGivenUpListeners() {
-        if (isAvailable.value) profileManager.retryGivenUpListeners()
+        if (!isAvailable.value) return
+        profileManager.retryGivenUpListeners()
+        ownRecords.retry(givenUpOnly = true)
     }
 
     private suspend fun cancelDependentReminders(depId: String) =
@@ -556,10 +560,9 @@ class SyncService(
     ) { p, d -> listenToDependentMarks(p, d) }
 
     private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
-        onHasParents = { reattachOwnListeners(ownUid); listenToOwnRemoteData(it) },
+        onHasParents = { reattachOwnListeners(ownUid) },
         onNoParents = {
             reattachOwnListeners(ownUid)
-            removeOwnRemoteDataListeners(); clearOwnRemoteDataFlows()
             relationManager.withdrawOrphanedRoleChangeRequest(dbOrThrow(), ownUid)
         }
     )
@@ -567,6 +570,7 @@ class SyncService(
     private fun reattachOwnListeners(ownUid: String) {
         if (!listenerManager.hasMessagesListener()) listenToMessages(ownUid)
         listenToOwnRoleChangeRequest(ownUid)
+        ownRecords.reattach(ownUid)
     }
 
     private fun listenToChildMarks(childUid: String) {
@@ -589,16 +593,6 @@ class SyncService(
         listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setDependentDiaryDetails(dependentId, it) }
     }
 
-    private fun listenToOwnRemoteData(ownUid: String) {
-        val target = SyncTarget.Self
-        listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { diaryManager.setOwnSymptomMarks(it) }
-        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { medicationManager.setOwnMedicationEntries(it) }
-        listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setOwnMedicationRecords(it) }
-        listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { medicationManager.setOwnMedicationTakenLogs(it) }
-        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setOwnQuickMarks(it) }
-        listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setOwnDiaryDetails(it) }
-    }
-
     private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
         listenerManager.listenToCollection(
             db = dbOrThrow(),
@@ -608,7 +602,7 @@ class SyncService(
             mapper = mapper,
             onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err) },
             onUpdate = onUpdate,
-            onClearError = { if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection) }
+            onSnapshot = { _, _ -> if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection) }
         )
     }
 
@@ -673,6 +667,7 @@ class SyncService(
     }
 
     private fun resetListeners() {
+        ownRecords.reset()
         profileManager.dispose()
         listenerManager.resetAll()
     }

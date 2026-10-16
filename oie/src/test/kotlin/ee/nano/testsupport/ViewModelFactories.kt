@@ -102,7 +102,6 @@ internal fun correlationViewModel(
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,
-    linkedParentsData = sync,
     analysisRunner = analysisRunner,
 )
 
@@ -124,7 +123,7 @@ internal fun oieForecastViewModel(
     symptomCatalog = symptomCatalog,
     linkedChildrenData = sync,
     dependentsData = sync,
-    loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
+    loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync),
     savedState = savedState,
     clock = clock,
 )
@@ -267,7 +266,6 @@ internal fun calendarViewModel(
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,
-    linkedParentsData = sync,
     listenerSettlement = sync,
     diaryWrites = sync,
     clock = writeClock,
@@ -297,7 +295,6 @@ internal fun oieViewModel(
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,
-    linkedParentsData = sync,
     savedState = savedState,
 )
 
@@ -337,7 +334,6 @@ internal fun analysisDataViewModel(
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,
-    linkedParentsData = sync,
     syncAuth = sync,
     listenerSettlement = sync,
     savedState = savedState,

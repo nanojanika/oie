@@ -39,9 +39,9 @@ internal class FirestoreListenerManager {
         mapper: (DocumentSnapshot) -> T?,
         onError: (Throwable) -> Unit,
         onUpdate: (List<T>) -> Unit,
-        onClearError: () -> Unit
-    ) {
-        val uid = currentUid ?: return
+        onSnapshot: (fromServer: Boolean, docIds: Set<String>) -> Unit
+    ): Boolean {
+        val uid = currentUid ?: return false
         val key = "${target.logLabel()}:$collection"
         val root = when (target) {
             SyncTarget.Self -> db.marksRoot(uid, uid, isDependent = false)
@@ -49,8 +49,8 @@ internal class FirestoreListenerManager {
             is SyncTarget.Dependent -> db.marksRoot(uid, target.id, isDependent = true)
         }
 
-        synchronized(lock) {
-            if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return
+        return synchronized(lock) {
+            if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return@synchronized false
             forgetSettled { it == key }
 
             val thisReg = arrayOfNulls<ListenerRegistration>(1)
@@ -63,12 +63,13 @@ internal class FirestoreListenerManager {
                 }
                 val items = snap?.documents?.mapNotNull { doc -> mapOrSkip(key, doc, mapper) } ?: emptyList()
                 onUpdate(items)
-                onClearError()
+                onSnapshot(snap?.metadata?.isFromCache == false, snap?.documents?.mapTo(HashSet()) { it.id }.orEmpty())
                 markSettledIfCurrent(key, thisReg[0])
             }
             thisReg[0] = reg
 
             collectionMapFor(target)[key] = reg
+            true
         }
     }
 

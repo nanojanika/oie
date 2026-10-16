@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
@@ -52,11 +53,12 @@ internal class CalendarMonthGrid(
         return SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
     }
 
-    suspend fun loadSymptomIconsByDate(shown: ShownMonth): Map<String, List<String>> =
-        fallbackOnError(emptyMap(), "Month symptom icons") {
-            val entriesById = diaryEntries.getEntriesInRange(shown.start, shown.end, shown.targetUid).associateBy { it.id }
+    suspend fun loadMonthDiary(shown: ShownMonth): MonthDiary =
+        fallbackOnError(MonthDiary(), "Month symptom icons") {
+            val entries = diaryEntries.getEntriesInRange(shown.start, shown.end, shown.targetUid)
+            val entriesById = entries.associateBy { it.id }
             val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-            diaryEntries.getDiarySymptomsInRange(shown.start, shown.end, shown.targetUid)
+            val icons = diaryEntries.getDiarySymptomsInRange(shown.start, shown.end, shown.targetUid)
                 .mapNotNull { symptom ->
                     val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
                     val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
@@ -64,7 +66,10 @@ internal class CalendarMonthGrid(
                 }
                 .groupBy({ it.first }, { it.second })
                 .mapValues { (_, icons) -> icons.distinct() }
+            MonthDiary(entries, icons)
         }
+
+    class MonthDiary(val entries: List<DiaryEntry> = emptyList(), val iconsByDate: Map<String, List<String>> = emptyMap())
 
     suspend fun loadMedicationDataForMonth(shown: ShownMonth): MedicationDataResult {
         val monthStart = shown.start

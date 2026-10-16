@@ -39,7 +39,8 @@ sealed class CalendarUiState {
         val year: Int,
         val month: Int,
         val monthLabel: String,
-        val days: List<CalendarDay>
+        val days: List<CalendarDay>,
+        val entries: List<DiaryEntry> = emptyList()
     ) : CalendarUiState()
 }
 

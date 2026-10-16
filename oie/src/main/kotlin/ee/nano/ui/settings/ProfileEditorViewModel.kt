@@ -62,7 +62,8 @@ class ProfileEditorViewModel(
         linkedParentsData.hasLinkedParents.value, listenerSettlement.settledListenerKeys.value, listenerSettlement.failedListenerKeys.value
     ).state
 
-    private fun hasOwnRemoteDataNow(): Boolean = ownDataLists.any { it.value.isNotEmpty() }
+    private fun hasOwnRemoteDataNow(): Boolean =
+        linkedParentsData.hasLinkedParents.value && ownDataLists.any { it.value.isNotEmpty() }
 
     private fun stateNow() = ProfileEditorState(
         profile = profiles.profileFlow.value,

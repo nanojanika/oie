@@ -57,9 +57,15 @@ class EditDayMarkUseCase(
         }
     }
 
-    suspend fun restoreRemoteMark(home: RemoteWriteRouter.MarkHome, mark: SymptomMark, targetUid: String?): Boolean =
+    suspend fun restoreRemoteMark(
+        home: RemoteWriteRouter.MarkHome,
+        mark: SymptomMark,
+        targetUid: String?,
+        alongWith: Set<Long> = emptySet()
+    ): Boolean =
         dayLocks.withDayLock(mark.date, targetUid) {
-            val markedHere = home == RemoteWriteRouter.MarkHome.OWN && dayMarks.getSymptomMarkForDate(mark.date, null) != null
-            !markedHere && remoteWrites.restoreRemoteSymptomMark(home, targetUid, mark, clock.nowMillis())
+            val markedHere = home == RemoteWriteRouter.MarkHome.OWN &&
+                dayMarks.getSymptomMarkForDate(mark.date, null)?.let { it.id !in alongWith } == true
+            !markedHere && remoteWrites.restoreRemoteSymptomMark(home, targetUid, mark, clock.nowMillis(), alongWith)
         }
 }

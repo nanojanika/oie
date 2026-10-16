@@ -1,5 +1,7 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.model.OwnDocIdentity
+import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.repository.ILocalDataWipe
 
 enum class LocalTable {
@@ -34,6 +36,22 @@ internal class FakeLocalDataWipe(
     override suspend fun deleteUnlinkedChildData(targetUid: String) {
         stored.removeAll { it.targetUid == targetUid && it.table in UNLINKED_CHILD_TABLES }
         pendingCleanups?.wipeWhere { it.targetUid == targetUid }
+    }
+
+    val ownDeletions = mutableListOf<List<OwnDocIdentity>>()
+
+    var swept: (OwnDocIdentity) -> SweptOwnRecord? = { null }
+
+    val restored = mutableListOf<SweptOwnRecord>()
+
+    override suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> {
+        ownDeletions += gone
+        return gone.mapNotNull(swept)
+    }
+
+    override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean {
+        restored += record
+        return true
     }
 
     private companion object {

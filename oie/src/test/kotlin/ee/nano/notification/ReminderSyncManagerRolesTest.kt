@@ -10,6 +10,10 @@ import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.sync.OwnCollection
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
@@ -139,7 +143,38 @@ class ReminderSyncManagerRolesTest {
         assertEquals(1, replans)
     }
 
-    private fun TestScope.manager() = ReminderSyncManager(
+    @Test
+    fun `the owner's sweep leaves Room rows to the deletion sweep, whether or not the server confirmed the list`() = runTest {
+        val collections = MutableStateFlow<Map<String, OwnCollection>>(emptyMap())
+        roles.currentUid.value = "me"
+        medications.insertMedicationWithFreshId(record(1L, "Zyrtec"))
+        val adopted = medications.insertMedicationEntryWithFreshId(course(id = 501L, medicationId = 1L).copy(remoteId = 77L, syncState = SyncState.SYNCED))
+
+        manager(collections).start()
+        runCurrent()
+        collections.value = mapOf("medicationEntries" to OwnCollection(emptySet(), fromServer = true))
+        runCurrent()
+
+        assertEquals(listOf(adopted.id), medications.entries.map { it.id })
+    }
+
+    @Test
+    fun `a Room copy edited here and not sent is armed instead of the synced copy`() = runTest {
+        roles.currentUid.value = "me"
+        roles.remoteOwnMedicationRecords.value = listOf(record(1L, "Zyrtec"))
+        roles.remoteOwnMedicationEntries.value = listOf(course(id = 11L, medicationId = 1L).copy(updatedAt = 10L))
+        medications.insertMedicationWithFreshId(record(1L, "Zyrtec"))
+        medications.insertMedicationEntryWithFreshId(
+            course(id = 600L, medicationId = 1L).copy(remoteId = 11L, reminderEnabled = false, syncState = SyncState.PENDING, updatedAt = 20L)
+        )
+
+        manager().start()
+        runCurrent()
+
+        assertTrue("the edit turned the reminder off", shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.isEmpty())
+    }
+
+    private fun TestScope.manager(ownCollections: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap())) = ReminderSyncManager(
         context = app,
         syncAuth = roles,
         ownRemoteData = roles,
@@ -151,6 +186,7 @@ class ReminderSyncManagerRolesTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
         dayCheckIntervalMillis = 60_000L,
         reminders = countingReplans(MedicationReminderScheduler(app, medications, UserProfileStore(app), DefaultClock(), backgroundScope)),
+        ownCollections = ownCollections,
     )
 
     private fun countingReplans(scheduler: MedicationReminderScheduler): IMedicationReminderScheduler =

@@ -11,6 +11,7 @@ import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.mergeMedicationLayers
@@ -33,7 +34,6 @@ import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.ui.common.showsOwnRecords
 import ee.nano.ui.common.targetUid
@@ -78,7 +78,6 @@ class CorrelationViewModel(
     ownRemoteData: OwnRemoteData,
     linkedChildrenData: LinkedChildrenData,
     dependentsData: DependentsData,
-    linkedParentsData: LinkedParentsData,
     private val analysisRunner: IAnalysisRunner,
 ) : ViewModel() {
 
@@ -163,11 +162,10 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
-    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData)
 
     private fun applyFeed(snapshot: AnalysisSyncedSnapshot, forceLoad: Boolean = false) {
         val range = snapshot.context.dateRange
-        val own = snapshot.hasLinkedParents
         val changed = listOf(
             setIfChanged(activeTargetUid, snapshot.context.activePerson.targetUid()) { activeTargetUid = it },
             setIfChanged(showOwnData, snapshot.showOwnData) { showOwnData = it },
@@ -179,10 +177,10 @@ class CorrelationViewModel(
             setIfChanged(extraChildDiaryDetails, snapshot.selectedChildUids.associateWith { uid -> snapshot.childrenDiaryDetails[uid].orEmpty() }) {
                 extraChildDiaryDetails = it
             },
-            setIfChanged(ownRemoteSymptomMarks, if (own) snapshot.remoteOwnSymptomMarks else emptyList()) { ownRemoteSymptomMarks = it },
-            setIfChanged(ownRemoteMedicationEntries, if (own) snapshot.remoteOwnMedicationEntries else emptyList()) { ownRemoteMedicationEntries = it },
-            setIfChanged(ownRemoteMedicationRecords, if (own) snapshot.remoteOwnMedicationRecords else emptyList()) { ownRemoteMedicationRecords = it },
-            setIfChanged(ownRemoteDiaryDetails, snapshot.ownRemoteDiaryDetails) { ownRemoteDiaryDetails = it },
+            setIfChanged(ownRemoteSymptomMarks, snapshot.remoteOwnSymptomMarks) { ownRemoteSymptomMarks = it },
+            setIfChanged(ownRemoteMedicationEntries, snapshot.remoteOwnMedicationEntries) { ownRemoteMedicationEntries = it },
+            setIfChanged(ownRemoteMedicationRecords, snapshot.remoteOwnMedicationRecords) { ownRemoteMedicationRecords = it },
+            setIfChanged(ownRemoteDiaryDetails, snapshot.remoteOwnDiaryDetails) { ownRemoteDiaryDetails = it },
             setIfChanged(externalMedicationEntries, snapshot.externalMedicationEntries) { externalMedicationEntries = it },
             setIfChanged(externalMedicationRecords, snapshot.externalMedicationRecords) { externalMedicationRecords = it }
         )
@@ -411,6 +409,3 @@ internal fun mergeSyncedDiary(
     }
     return MergedDiary(entries, symptoms, allergens, catalogue.all)
 }
-
-private fun isSameRecord(local: DiaryEntry, synced: DiaryEntry): Boolean =
-    local.id == synced.id && local.createdAt == synced.createdAt

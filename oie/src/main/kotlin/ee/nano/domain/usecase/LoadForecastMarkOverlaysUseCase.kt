@@ -6,6 +6,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PersonTarget
@@ -13,13 +14,13 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.OwnRemoteData
 
 data class ForecastMarkOverlays(
@@ -41,7 +42,6 @@ class LoadForecastMarkOverlaysUseCase(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
-    private val linkedParentsData: LinkedParentsData,
 ) {
 
     suspend operator fun invoke(
@@ -63,13 +63,7 @@ class LoadForecastMarkOverlaysUseCase(
                 val dependentDetails = dependentsData.dependentDiaryDetails.value[activePerson.id]?.resolved()
                 dependentOverlays(activePerson.id, dependentDetails, filter())
             }
-            PersonTarget.Self ->
-                if (linkedParentsData.hasLinkedParents.value) {
-                    val ownRemoteDetails = ownRemoteData.remoteOwnDiaryDetails.value.resolved()
-                    remoteSelfOverlays(ownRemoteDetails, filter())
-                } else {
-                    localSelfOverlays(filter())
-                }
+            PersonTarget.Self -> selfOverlays(ownRemoteData.remoteOwnDiaryDetails.value.resolved(), filter())
         }
     }
 
@@ -152,7 +146,7 @@ class LoadForecastMarkOverlaysUseCase(
             medicationRecords: List<MedicationRecord>?
         ) = ForecastMarkOverlays(
             trendMarkedDates = syncedTrendDates(marks, entries, details),
-            markIconsByDate = mergeIconMaps(details?.let { detailIcons(it) } ?: emptyMap(), quickMarkIcons(quickMarks)),
+            markIconsByDate = mergeDistinctByDate(details?.let { detailIcons(it) } ?: emptyMap(), quickMarkIcons(quickMarks)),
             symptomsByDate = details?.let { detailSymptomLabels(it) } ?: emptyMap(),
             medicationPeriods = syncedMedicationPeriods(medicationEntries, medicationRecords)
         )
@@ -189,91 +183,61 @@ class LoadForecastMarkOverlaysUseCase(
             medicationRecords = dependentsData.dependentMedicationRecords.value[depId]
         )
 
-    private fun remoteSelfOverlays(ownRemoteDetails: List<DiaryEntryWithDetails>, filter: OverlayFilter) =
-        filter.syncedOverlays(
+    private suspend fun selfOverlays(ownRemoteDetails: List<DiaryEntryWithDetails>, filter: OverlayFilter): ForecastMarkOverlays {
+        val local = roomSelfOverlays(filter)
+        val remote = filter.syncedOverlays(
             marks = ownRemoteData.remoteOwnSymptomMarks.value,
             entries = ownRemoteData.remoteOwnDiaryEntries.value,
             details = ownRemoteDetails,
             quickMarks = ownRemoteData.remoteOwnQuickMarks.value,
-            medicationEntries = ownRemoteData.remoteOwnMedicationEntries.value,
-            medicationRecords = ownRemoteData.remoteOwnMedicationRecords.value
+            medicationEntries = null,
+            medicationRecords = null
         )
+        return ForecastMarkOverlays(
+            trendMarkedDates = local.trendMarkedDates + remote.trendMarkedDates,
+            markIconsByDate = mergeDistinctByDate(local.markIconsByDate, remote.markIconsByDate),
+            symptomsByDate = mergeDistinctByDate(local.symptomsByDate, remote.symptomsByDate),
+            medicationPeriods = selfMedicationPeriods(filter.start, filter.end)
+        )
+    }
 
-    private suspend fun localSelfOverlays(filter: OverlayFilter): ForecastMarkOverlays {
+    private suspend fun roomSelfOverlays(filter: OverlayFilter): ForecastMarkOverlays {
         val start = filter.start
         val end = filter.end
-        val symptomIds = filter.symptomIds
-        val trendDates = when {
-            filter.showsAll -> dayMarks.getMarkedDatesInRange(start, end, null).toSet()
-            else -> {
-                val smDates = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
-                    dayMarks.getMarkedDatesInRange(start, end, null).toSet()
-                } else emptySet()
+        val markedDates = if (filter.showsPlainMarks) dayMarks.getMarkedDatesInRange(start, end, null).toSet() else emptySet()
+        val specificIds = filter.specificIds
+        val symptomDates = if (!filter.showsAll && specificIds.isNotEmpty()) {
+            diaryEntries.getDatesWithSymptomsInRange(specificIds, start, end, null).toSet()
+        } else emptySet()
 
-                val specificIds = filter.specificIds
-                val deDates = if (specificIds.isNotEmpty()) {
-                    diaryEntries.getDatesWithSymptomsInRange(specificIds, start, end, null).toSet()
-                } else emptySet()
-
-                smDates + deDates
-            }
-        }
-
-        val entriesById = diaryEntries.getEntriesInRange(start, end, null).associateBy { it.id }
+        val dateById = diaryEntries.getEntriesInRange(start, end, null).associate { it.id to it.date }
         val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-
-        val symptomIconsByDate = if (symptomIds.isEmpty() || symptomIds.any { it > 0 }) {
-            diaryEntries.getDiarySymptomsInRange(start, end, null)
-                .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
-                .mapNotNull { symptom ->
-                    val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
-                    val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
-                    date to icon
-                }
-                .groupBy({ it.first }, { it.second })
-                .mapValues { (_, icons) -> icons.distinct() }
-        } else emptyMap()
-
+        val shown = diaryEntries.getDiarySymptomsInRange(start, end, null)
+            .filter { filter.showsAll || it.symptomId in specificIds }
+            .mapNotNull { symptom ->
+                val date = dateById[symptom.diaryEntryId] ?: return@mapNotNull null
+                val record = symptomsById[symptom.symptomId] ?: return@mapNotNull null
+                date to record
+            }
         val quickMarkIconsByDate = if (filter.showsPlainMarks) {
-            dayMarks.getQuickMarksInRange(start, end, null)
-                .groupBy { it.date }
-                .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
+            dayMarks.getQuickMarksInRange(start, end, null).groupBy({ it.date }, { it.icon })
         } else emptyMap()
 
         return ForecastMarkOverlays(
-            trendMarkedDates = trendDates,
-            markIconsByDate = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate),
-            symptomsByDate = localSymptomLabels(entriesById, symptomsById, filter),
-            medicationPeriods = localMedicationPeriods(start, end)
+            trendMarkedDates = markedDates + symptomDates,
+            markIconsByDate = mergeDistinctByDate(shown.groupBy({ it.first }, { it.second.icon }), quickMarkIconsByDate),
+            symptomsByDate = shown.groupBy({ it.first }, { "${it.second.icon} ${it.second.nameEt}" }).mapValues { it.value.distinct() },
+            medicationPeriods = emptyList()
         )
     }
 
-    private suspend fun localSymptomLabels(
-        entriesById: Map<Long, DiaryEntry>,
-        symptomsById: Map<Long, SymptomRecord>,
-        filter: OverlayFilter
-    ): Map<String, List<String>> {
-        val diarySymptoms = diaryEntries.getDiarySymptomsInRange(filter.start, filter.end, null)
-        val specificIds = filter.specificIds
-        val filteredDiarySymptoms = when {
-            filter.showsAll -> diarySymptoms
-            specificIds.isNotEmpty() -> diarySymptoms.filter { it.symptomId in specificIds }
-            else -> emptyList()
-        }
-        return filteredDiarySymptoms
-            .mapNotNull { ds ->
-                val date = entriesById[ds.diaryEntryId]?.date ?: return@mapNotNull null
-                val record = symptomsById[ds.symptomId] ?: return@mapNotNull null
-                date to "${record.icon} ${record.nameEt}"
-            }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { it.value.distinct() }
-    }
-
-    private suspend fun localMedicationPeriods(start: String, end: String): List<MedicationPeriodDisplay> {
-        val localEntries = medications.getMedicationEntriesInRange(start, end, null)
-        val localRecords = medications.getAllMedicationsOnce(null).associateBy { it.id }
-        return medicationPeriods(localEntries, localRecords)
+    private suspend fun selfMedicationPeriods(start: String, end: String): List<MedicationPeriodDisplay> {
+        val merged = mergeMedicationLayers(
+            MedicationLayer(medications.getAllMedicationEntriesOwn(), medications.getAllMedicationsOnce(null)),
+            MedicationLayer(ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value)
+        )
+        val inRange = merged.entries.filter { it.startDate <= end && (it.endDate == null || it.endDate >= start) }
+        return medicationPeriods(inRange, merged.records.associateBy { it.id })
     }
 }
 
@@ -295,7 +259,7 @@ private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<L
     }
 }
 
-private fun mergeIconMaps(
+private fun mergeDistinctByDate(
     first: Map<String, List<String>>,
     second: Map<String, List<String>>
 ): Map<String, List<String>> =
