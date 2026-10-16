@@ -68,9 +68,7 @@ class ForecastViewsTest {
     fun trendsBannerWithoutAMeasuredDateShowsTheModelLineAndTheMedicalNote() {
         val lang = AppLanguage.ET
         val state = content(days = listOf(day("2026-05-11", species("BIRCH", 12.0))))
-        setContent(lang) {
-            Box(Modifier.requiredHeight(3000.dp)) { TrendsView(state = state, lastMeasuredDate = null) }
-        }
+        setContent(lang) { TrendsView(state = state, lastMeasuredDate = null) }
 
         val modelLine = AppStrings.get("forecast.source.modelForecastFetched", lang).replace("{date}", "10.05.2026")
         composeRule.onNodeWithText(modelLine).assertIsDisplayed()
