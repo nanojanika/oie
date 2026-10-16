@@ -15,7 +15,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal class RemoteDeleteOutbox(
@@ -27,7 +26,7 @@ internal class RemoteDeleteOutbox(
     private val onSent: (Exception?) -> Unit
 ) {
 
-    private val order = Mutex()
+    private val order = writes.order.lock
 
     private val liveSends = HashMap<Long, Deferred<Exception?>>()
 
@@ -37,7 +36,7 @@ internal class RemoteDeleteOutbox(
             var rowId: Long? = null
             val sending = order.withLock {
                 rowId = insertOrNull(tombstone)
-                sendTo?.let { issue(kind, it, remoteId) }?.also { send -> rowId?.let { liveSends[it] = send } }
+                sendTo?.let { issue(kind, it, remoteId, targetUid) }?.also { send -> rowId?.let { liveSends[it] = send } }
             } ?: return@launch
             val failure = try {
                 sending.await()
@@ -112,15 +111,16 @@ internal class RemoteDeleteOutbox(
             liveSends[tombstone.id]?.let { return@withLock it }
             val copyStamp = mirror.updatedAtOf(tombstone.kind, tombstone.targetUid, tombstone.loserId)
             if (copyStamp != null && copyStamp > tombstone.survivorId) return true
-            issue(tombstone.kind, uid, tombstone.loserId)
+            issue(tombstone.kind, uid, tombstone.loserId, tombstone.targetUid)
         }
         sending.await()?.let { throw it }
         onSent(null)
         return true
     }
 
-    private fun issue(kind: String, uid: String, remoteId: Long): Deferred<Exception?> =
-        scope.async(start = CoroutineStart.UNDISPATCHED) {
+    private fun issue(kind: String, uid: String, remoteId: Long, targetUid: String?): Deferred<Exception?> {
+        writes.order.noteDeleteIssued(Tombstone(kind, targetUid, remoteId))
+        return scope.async(start = CoroutineStart.UNDISPATCHED) {
             try {
                 writes.send(kind, uid, remoteId)
                 null
@@ -130,6 +130,7 @@ internal class RemoteDeleteOutbox(
                 e
             }
         }
+    }
 
     private suspend fun insertOrNull(tombstone: PendingRemoteCleanup): Long? = try {
         pendingCleanups.insertPendingRemoteCleanup(tombstone)
@@ -165,7 +166,11 @@ internal fun collectionOf(kind: String): SyncedCollection = when (kind) {
     else -> error("not a delete kind: $kind")
 }
 
-internal class RemoteDeletes(private val diaryWrites: DiaryRemoteWrites, private val medicationWrites: MedicationRemoteWrites) {
+internal class RemoteDeletes(
+    private val diaryWrites: DiaryRemoteWrites,
+    private val medicationWrites: MedicationRemoteWrites,
+    val order: RemoteWriteOrder = RemoteWriteOrder()
+) {
     suspend fun send(kind: String, uid: String, remoteId: Long) {
         when (kind) {
             PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> diaryWrites.deleteQuickMarkRemoteAwait(uid, remoteId)

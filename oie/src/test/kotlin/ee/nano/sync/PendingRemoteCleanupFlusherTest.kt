@@ -502,6 +502,17 @@ class PendingRemoteCleanupFlusherTest {
     }
 
     @Test
+    fun `a restored tombstone whose person's namespace is not known yet stays for a retry`() = runTest {
+        restoreCheck = openRestoreCheck(installedAt = NOW + 1)
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        sync.serverStampFailure = DependentTargetResolver.DependentsNotLoadedException()
+
+        assertEquals(DrainResult.RETRY, flusher(scope = backgroundScope).drain())
+        assertEquals(listOf("serverUpdatedAt"), sync.calls.map { it.name })
+        assertEquals(1, queue.cleanups.size)
+    }
+
+    @Test
     fun `a delete made on this install is not checked, and the check closes once no restored tombstone is left`() = runTest {
         val dir = Files.createTempDirectory("no_backup").toFile()
         restoreCheck = openRestoreCheck(installedAt = NOW, dir = dir)

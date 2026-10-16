@@ -495,6 +495,18 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `a restored row whose person's namespace is not known yet is retried, not marked synced`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.serverStampFailure = DependentTargetResolver.DependentsNotLoadedException()
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.RETRY, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverCopy"), sync.callNames())
+        assertEquals(listOf("Quick" to id), pending())
+    }
+
+    @Test
     fun `a row written on this install is sent unchecked, also a restored row edited here, though its server copy is newer`() = outboxTest {
         val restored = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
         clock = INSTALLED + 1

@@ -49,8 +49,8 @@ class ProfileSyncManager(
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents.asStateFlow()
 
-    private val _dependentsLoaded = MutableStateFlow(false)
-    val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded.asStateFlow()
+    private val _dependentsConfirmedFor = MutableStateFlow<String?>(null)
+    val dependentsConfirmedFor: StateFlow<String?> = _dependentsConfirmedFor.asStateFlow()
 
     private val _linkedParentsSettled = MutableStateFlow(false)
     val linkedParentsSettled: StateFlow<Boolean> = _linkedParentsSettled.asStateFlow()
@@ -79,8 +79,8 @@ class ProfileSyncManager(
         _linkedParentsList.value = emptyList()
         _hasLinkedParents.value = false
         _linkedParentsLoaded.value = false
+        _dependentsConfirmedFor.value = null
         _dependents.value = emptyList()
-        _dependentsLoaded.value = false
         _linkedParentsSettled.value = false
         _dependentsSettled.value = false
         synchronized(listenerLock) {
@@ -433,7 +433,7 @@ class ProfileSyncManager(
                 synchronized(listenerLock) { flaggedDependentIds = flagged }
                 publishDeletingIds()
                 _dependents.value = deps
-                _dependentsLoaded.value = true
+                if (!fromCache) _dependentsConfirmedFor.value = parentUid
                 _dependentsSettled.value = true
                 val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), fromCache)
                 deps.forEach { onDependentAdded(parentUid, it.id) }

@@ -111,9 +111,9 @@ class RemoteWriteRouter(
         deleteRemote(KIND_DIARY, entryId, targetUid)
     }
 
-    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?) {
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?, remoteOnly: Boolean = false) {
         if (record != null) remoteDeletes.forgetRemoteDelete(KIND_RECORD, record.id, person(targetUid))
-        upload(KIND_COURSE, entry.remoteId ?: entry.id, targetUid) { medicationWrites.uploadMedicationEntry(it, entry, record) }
+        upload(KIND_COURSE, entry.remoteId ?: entry.id, targetUid) { medicationWrites.uploadMedicationEntry(it, entry, record, remoteOnly) }
     }
 
     suspend fun queueMedicationStatus(course: MedicationEntry, status: MedicationStatus) {
@@ -144,7 +144,7 @@ class RemoteWriteRouter(
         val fact = log.copy(takenByUid = syncAuth.currentUid.value)
         val factId = medicationTakenFactId(fact.medicationEntryId, fact.date)
         val older = olderTakenFactIds(fact, person(targetUid))
-        upload(KIND_TAKEN, factId, targetUid, keptBeside = older) { medicationWrites.uploadMedicationTakenLog(it, fact) }
+        upload(KIND_TAKEN, factId, targetUid, keptBeside = older) { medicationWrites.uploadMedicationTakenLog(it, fact, remoteOnly = true) }
     }
 
     private fun olderTakenFactIds(log: MedicationTakenLog, person: String?): List<Long> {
@@ -170,7 +170,7 @@ class RemoteWriteRouter(
     }
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Boolean =
-        upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) }
+        upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark, remoteOnly = true) }
             .also { sent -> if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark) }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String): SymptomMark? {
@@ -183,7 +183,7 @@ class RemoteWriteRouter(
             create = { newRemoteSymptomMark(dateStr) },
             delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, childUid) },
             insert = { mark ->
-                val sent = upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) }
+                val sent = upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark, remoteOnly = true) }
                 if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark)
             }
         )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, childUid, removed.date) }

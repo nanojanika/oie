@@ -267,7 +267,7 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `a taken log stamped with an edit time carries it`() = runManagerTest {
-        manager.uploadMedicationTakenLogAwait(db, ME, ME, takenLog.copy(updatedAt = 7_003L)) { _, _ -> false }
+        manager.uploadMedicationTakenLogAwait(db, ME, ME, takenLog.copy(updatedAt = 7_003L), isDependent = false)
 
         assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationTakenLogs/$FACT_ID", takenLogPayload() + ("updatedAt" to 7_003L))), fake.writes)
     }
@@ -286,18 +286,15 @@ class MedicationSyncManagerTest {
     }
 
     @Test
-    fun `awaited taken log is set under the fact id in the resolved own namespace`() = runManagerTest {
-        val asked = mutableListOf<Pair<String, String>>()
+    fun `awaited taken log is set under the fact id in the person's own namespace`() = runManagerTest {
+        manager.uploadMedicationTakenLogAwait(db, ME, CHILD, takenLog, isDependent = false)
 
-        manager.uploadMedicationTakenLogAwait(db, ME, CHILD, takenLog) { uid, current -> asked += uid to current; false }
-
-        assertEquals(listOf(CHILD to ME), asked)
         assertEquals(listOf(Write(Op.SET, "marks/$CHILD/medicationTakenLogs/$FACT_ID", takenLogPayload())), fake.writes)
     }
 
     @Test
     fun `awaited taken log for a dependent is set under the parent's dependents`() = runManagerTest {
-        manager.uploadMedicationTakenLogAwait(db, ME, DEP, takenLog) { _, _ -> true }
+        manager.uploadMedicationTakenLogAwait(db, ME, DEP, takenLog, isDependent = true)
 
         assertEquals(listOf(Write(Op.SET, "marks/$ME/dependents/$DEP/medicationTakenLogs/$FACT_ID", takenLogPayload())), fake.writes)
     }
@@ -307,7 +304,7 @@ class MedicationSyncManagerTest {
         val denied = FakeFirestore.permissionDenied()
         fake.fail("marks/$CHILD/medicationTakenLogs/$FACT_ID", denied)
 
-        val thrown = runCatching { manager.uploadMedicationTakenLogAwait(db, ME, CHILD, takenLog) { _, _ -> false } }
+        val thrown = runCatching { manager.uploadMedicationTakenLogAwait(db, ME, CHILD, takenLog, isDependent = false) }
 
         assertSame(denied, thrown.exceptionOrNull())
         assertEquals(0, rejections)

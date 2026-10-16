@@ -28,6 +28,7 @@ import ee.nano.sync.LocalPersonCopyRemoval
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.OUTBOX_CHECKED_MARKER
 import ee.nano.sync.PendingRemoteCleanupFlusher
+import ee.nano.sync.RemoteWriteOrder
 import ee.nano.sync.RestoredQueueCheck
 import ee.nano.sync.TOMBSTONES_CHECKED_MARKER
 import ee.nano.sync.SyncBacklogScheduler
@@ -67,10 +68,11 @@ val repositoryModule = module {
 
     singleOf(::FirebaseProviderImpl) { bind<IFirebaseProvider>() }
 
+    single { RemoteWriteOrder() }
     single {
         SyncService(
             context = androidContext(), scope = get(), profileStore = get(), medications = get(), localDataWipe = get(),
-            reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER)
+            reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER), writeOrder = get()
         )
     } binds arrayOf(
         SyncAuthState::class,
@@ -116,7 +118,8 @@ val repositoryModule = module {
             scope = get(), pendingCleanups = get(), diaryEntries = get(), symptomCatalog = get(), dayMarks = get(),
             diaryWrites = get(), medicationWrites = get(), syncAuth = get(), profileStore = get(), ownRemoteData = get(),
             linkedChildrenData = get(), dependentsData = get(), stamps = get(),
-            restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, TOMBSTONES_CHECKED_MARKER) }, { firstInstallTime(context) })
+            restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, TOMBSTONES_CHECKED_MARKER) }, { firstInstallTime(context) }),
+            writeOrder = get()
         )
     } bind RemoteCleanupFlush::class
     single<RemoteDeleteQueue> { get<PendingRemoteCleanupFlusher>().remoteDeletes }
