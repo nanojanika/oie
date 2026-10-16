@@ -21,6 +21,10 @@ interface ISyncProfileStore : IUserProfileRepository, IPersonCacheRepository {
     fun addDependentsToAdopt(ids: Set<String>)
     fun removeDependentToAdopt(id: String)
 
+    fun unlinkedChildIds(): Set<String>
+    fun addUnlinkedChildId(uid: String)
+    fun removeUnlinkedChildIds(ids: Set<String>)
+
     fun restoreLegacyGuestBackup()
 
     fun neutralizeLegacyGuestSession(): Boolean

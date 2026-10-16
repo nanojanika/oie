@@ -239,26 +239,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun getPendingTakenLogsOfFact(canonicalId: Long, date: String): List<MedicationTakenLog>
 
     @Transaction
-    suspend fun markTargetRowsSynced(targetUid: String) {
-        markTargetDiaryEntriesSynced(targetUid)
-        markTargetQuickMarksSynced(targetUid)
-        markTargetSymptomMarksSynced(targetUid)
-        markTargetMedicationRecordsSynced(targetUid)
-    }
-
-    @Query("UPDATE diary_entries SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
-    suspend fun markTargetDiaryEntriesSynced(targetUid: String)
-
-    @Query("UPDATE quick_marks SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
-    suspend fun markTargetQuickMarksSynced(targetUid: String)
-
-    @Query("UPDATE symptom_marks SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
-    suspend fun markTargetSymptomMarksSynced(targetUid: String)
-
-    @Query("UPDATE medication_records SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
-    suspend fun markTargetMedicationRecordsSynced(targetUid: String)
-
-    @Transaction
     suspend fun requeueSyncedRows(targetUid: String?) {
         requeueSyncedMedicationRecords(targetUid)
         requeueSyncedMedicationEntries(targetUid)
@@ -358,10 +338,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Transaction
     suspend fun deleteUnlinkedChildData(targetUid: String) {
-        deleteMedicationTakenLogsForTarget(targetUid)
-        deleteMedicationEntriesForTarget(targetUid)
-        deletePendingRemoteCleanupsForTarget(targetUid)
-        markTargetRowsSynced(targetUid)
+        deleteAllForTarget(targetUid)
     }
 
     @Transaction
@@ -449,7 +426,8 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query(
         """
         UPDATE medication_records
-        SET target_uid = (SELECT e.target_uid FROM medication_entries e WHERE e.medication_id = medication_records.id AND (e.target_uid IS NULL OR e.target_uid != :targetUid) ORDER BY e.created_at, e.id LIMIT 1)
+        SET target_uid = (SELECT e.target_uid FROM medication_entries e WHERE e.medication_id = medication_records.id AND (e.target_uid IS NULL OR e.target_uid != :targetUid) ORDER BY e.created_at, e.id LIMIT 1),
+            sync_state = 'PENDING'
         WHERE is_custom = 1 AND target_uid = :targetUid
           AND id IN (SELECT medication_id FROM medication_entries WHERE target_uid IS NULL OR target_uid != :targetUid)
         """

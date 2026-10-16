@@ -318,6 +318,22 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `a row of a child unlinked meanwhile is skipped quietly, with no card and no retry`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        sync.awaitFailure = SyncService.ChildUnlinkedException()
+
+        flusher().flushOutbox().join()
+        sync.awaitFailure = null
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+
+        assertFalse(sync.writeRejected.value)
+        assertEquals("no retry after a pause", 1, sent("uploadSymptomMarkAwait").size)
+        assertEquals(listOf("Symptom" to 70L), pending())
+    }
+
+    @Test
     fun `a send the rules refuse raises the write-rejected card and keeps the row`() = outboxTest {
         sync.currentUid.value = ME
         dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))

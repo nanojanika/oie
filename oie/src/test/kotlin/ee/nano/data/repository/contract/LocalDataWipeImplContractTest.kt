@@ -1,6 +1,8 @@
 package ee.nano.data.repository.contract
 
 import ee.nano.data.repository.LocalDataWipeImpl
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
@@ -99,6 +101,34 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(listOf("3", "12"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
         assertEquals(listOf("3"), database.firstColumn("SELECT id FROM quick_marks"))
         assertEquals(listOf("3"), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
+        assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
+    }
+
+    @Test
+    fun `an unlinked child's PENDING rows, symptoms and allergens go unsent, and a record self still uses is handed over as PENDING`() = runBlocking {
+        val dao = database.dao
+        val symptomId = dao.insertSymptom(SymptomRecord(nameEt = "Aevastamine", icon = "🤧"))
+        val entryId = dao.insertEntry(DiaryEntry(date = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
+        dao.insertDiarySymptom(DiarySymptom(entryId, symptomId, 3))
+        dao.insertAllergen(AllergenEntry(diaryEntryId = entryId, name = "Kass", category = AllergenCategory.ANIMAL))
+        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = CHILD, syncState = SyncState.PENDING))
+        dao.insertSymptomMark(SymptomMark(date = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
+        val shared = dao.insertMedication(MedicationRecord(name = "Lapse rohi", isCustom = true, targetUid = CHILD, syncState = SyncState.PENDING))
+        dao.insertMedicationEntry(MedicationEntry(medicationId = shared, startDate = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
+        dao.insertMedicationEntry(MedicationEntry(medicationId = shared, startDate = DATE))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 5, CHILD, 1L))
+
+        repository.deleteUnlinkedChildData(CHILD)
+
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT target_uid FROM diary_entries"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM allergen_entries"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM quick_marks"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM symptom_marks"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"))
+        assertEquals(listOf(null), database.firstColumn("SELECT target_uid FROM medication_entries"))
+        assertEquals(listOf(null), database.firstColumn("SELECT target_uid FROM medication_records WHERE id = $shared"))
+        assertEquals("handed over, it goes to self's namespace", listOf("PENDING"), database.firstColumn("SELECT sync_state FROM medication_records WHERE id = $shared"))
         assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
 

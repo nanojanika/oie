@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -249,6 +250,47 @@ class SyncServiceDependentRoutingTest {
         }
     }
 
+    @Test
+    fun `a write held for a child goes nowhere once the child is unlinked, nor does a later one`() {
+        val childRoot = mockk<DocumentReference>()
+        every { marks.document(KID) } returns childRoot
+        val fact = document(childRoot, "medicationTakenLogs", FACT_ID)
+        service.uploadMedicationTakenLog(KID, takenLog, remoteOnly = true)
+        scope.runCurrent()
+
+        service.unlinkChild(KID)
+        serverListsDependent()
+        scope.runCurrent()
+        service.uploadMedicationTakenLog(KID, takenLog, remoteOnly = false)
+        val awaited = scope.async { runCatching { service.uploadMedicationTakenLogAwait(KID, takenLog) } }
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+        val thrown = awaited.getCompleted().exceptionOrNull()
+        assertTrue("the outbox's write is dropped quietly: $thrown", thrown is SyncService.ChildUnlinkedException)
+        assertFalse("a dropped write is no failure", service.writeRejected.value)
+    }
+
+    @Test
+    fun `a write held before an unlink is not sent after the child is linked again`() {
+        val childRoot = mockk<DocumentReference>()
+        every { marks.document(KID) } returns childRoot
+        val fact = document(childRoot, "medicationTakenLogs", FACT_ID)
+        service.uploadMedicationTakenLog(KID, takenLog, remoteOnly = true)
+        scope.runCurrent()
+
+        service.unlinkChild(KID)
+        (field(service, "unlinked") as UnlinkedChildren).onListed(KID)
+        stateField<List<LinkedChild>>(field(service, "profileManager"), "_linkedChildren").value = listOf(LinkedChild(KID, "Mia", "🦊", 0))
+        serverListsDependent()
+        scope.runCurrent()
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+
+        service.uploadMedicationTakenLog(KID, takenLog, remoteOnly = true)
+        scope.runCurrent()
+        verify(exactly = 1) { fact.set(any<Map<String, Any?>>()) }
+    }
+
     private val takenLog = MedicationTakenLog(id = 17L, medicationEntryId = 42L, date = DAY, takenByUid = ME)
 
     private fun field(target: Any, name: String): Any =
@@ -260,6 +302,7 @@ class SyncServiceDependentRoutingTest {
     private companion object {
         const val ME = "parent-123"
         const val DEP = "dependent-456"
+        const val KID = "child-789"
         const val DAY = "2026-10-16"
         val FACT_ID = medicationTakenFactId(42L, DAY)
     }

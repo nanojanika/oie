@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -70,6 +71,7 @@ class SyncService(
     private val dependentTarget =
         DependentTargetResolver(profileManager.dependents, profileManager.dependentsConfirmedFor, profileManager.linkedChildren, authManager.currentUid)
     private val heldBack = HeldBackWrites(scope, dependentTarget, writeOrder, pendingCleanups) { _writeRejected.value = true }
+    private val unlinked = UnlinkedChildren(localDataWipe, profileStore)
 
     override val isAvailable: StateFlow<Boolean> = authManager.isAvailable
     override val currentUid: StateFlow<String?> = authManager.currentUid
@@ -196,6 +198,7 @@ class SyncService(
         profileStore.setFirebaseUid(uid)
         listenToLinkedChildren(uid)
         listenToDependents(uid)
+        sweepUnlinkedChildren(uid)
         listenToLinkedParents(uid)
         ownRecords.start(uid)
         listenToMessages(uid)
@@ -216,19 +219,30 @@ class SyncService(
 
     internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
 
+    internal class ChildUnlinkedException : IllegalStateException("The child was unlinked")
+
     private suspend inline fun <T> awaitedWrite(uid: String, write: (current: String, isDependent: Boolean) -> T): T {
-        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        writeBlock(uid)?.let { throw it }
         val current = currentUid.value ?: error("No user")
         val isDependent = dependentTarget.resolve(uid, current)
-        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        writeBlock(uid)?.let { throw it }
         check(currentUid.value == current) { "The user changed" }
         return write(current, isDependent)
     }
 
+    private fun writeBlock(uid: String): IllegalStateException? = when {
+        dependentCleanup.skipDeletingDependent(uid) -> DependentBeingDeletedException()
+        uid in unlinked -> ChildUnlinkedException()
+        else -> null
+    }
+
     private fun <T> liveWrite(uid: String, record: Tombstone, remoteOnly: Boolean, sent: T, write: (current: String, isDep: Boolean, sent: T) -> Unit) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid) || uid in unlinked) return
         val current = currentUid.value ?: return
-        val stillWanted = { currentUid.value == current && !dependentCleanup.skipDeletingDependent(uid) }
+        val generation = unlinked.generation(uid)
+        val stillWanted = {
+            currentUid.value == current && !dependentCleanup.skipDeletingDependent(uid) && uid !in unlinked && unlinked.generation(uid) == generation
+        }
         heldBack.route(HeldBackWrites.Write(uid, current, record, stillWanted) { write(current, it, sent) }, remoteOnly)
     }
 
@@ -346,51 +360,40 @@ class SyncService(
     override fun unlinkChild(childUid: String) {
         val db = dbOrThrow()
         val parentUid = currentUid.value ?: return
-        val ownLink = db.collection("users").document(parentUid).collection("linkedChildren").document(childUid)
-        scope.launch {
-            try {
-                val batch = db.batch()
-                batch.delete(ownLink)
-                batch.delete(db.collection("users").document(childUid).collection("linkedParents").document(parentUid))
-                batch.set(db.collection("users").document(childUid).collection("messages").document(), childMessageToFirestore("removal"))
-                try {
-                    batch.commit().await()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (!e.isPermissionDenied()) throw e
-                    AppLog.i(TAG) { "The child already removed the link; unlinking without the message" }
-                    db.batch().apply {
-                        delete(ownLink)
-                        delete(db.collection("users").document(childUid).collection("linkedParents").document(parentUid))
-                    }.commit().await()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "unlinkChild failed", e)
-                authManager.setLastError("sync.error.unlink_failed")
-            }
-        }
         profileManager.removeLinkedChild(childUid)
         forgetChild(childUid)
+        scope.launch {
+            val failed = !relationManager.unlinkChild(db, parentUid, childUid)
+            if (failed) authManager.setLastError("sync.error.unlink_failed")
+            if (profileManager.endUnlink(childUid, failed)) onChildListed(childUid)
+        }
     }
 
     private fun forgetChild(childUid: String) {
+        val generation = unlinked.onUnlinked(childUid)
         val syncedEntries = childrenMedicationEntries.value[childUid].orEmpty()
         listenerManager.removeChildListeners(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
-        profileStore.clearPerson(childUid)
+        scope.launch { unlinked.wipeUnlinked(childUid, generation) { cancelPersonReminders(childUid, syncedEntries) } }
+    }
+
+    private fun onChildListed(childUid: String) {
+        unlinked.onListed(childUid)
+        listenToChildMarks(childUid)
+        listenToAccountDeletionRequest(childUid)
+        listenToRoleChangeRequest(childUid)
+    }
+
+    private fun sweepUnlinkedChildren(parentUid: String) {
+        if (!unlinked.startSweep()) return
         scope.launch {
-            try {
-                cancelPersonReminders(childUid, syncedEntries)
-                localDataWipe.deleteUnlinkedChildData(childUid)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Unlinked child local cleanup failed", e)
-            }
+            combine(profileManager.linkedChildrenConfirmedFor, profileManager.dependentsConfirmedFor, currentUid) { children, deps, uid ->
+                uid != parentUid || (children == parentUid && deps == parentUid)
+            }.first { it }
+            if (currentUid.value != parentUid) return@launch
+            val isListed = { uid: String -> linkedChildren.value.any { it.uid == uid } }
+            unlinked.sweep(parentUid, isListed, dependents.value.map { it.id }.toSet()) { cancelPersonReminders(it, emptyList()) }
         }
     }
 
@@ -538,7 +541,7 @@ class SyncService(
     override fun getOwnerNickname(): String? = profileStore.get().nickname
 
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
-        onChildAdded = { listenToChildMarks(it) },
+        onChildAdded = { unlinked.onListed(it); listenToChildMarks(it) },
         onChildRequestsListen = { listenToAccountDeletionRequest(it); listenToRoleChangeRequest(it) },
         onChildRequestsListenerRemove = { removeChildRequestListeners(it); forgetChild(it) },
         onSnapshot = { reattachOwnListeners(parentUid) }
@@ -667,6 +670,7 @@ class SyncService(
     }
 
     private fun resetListeners() {
+        unlinked.reset()
         ownRecords.reset()
         profileManager.dispose()
         listenerManager.resetAll()

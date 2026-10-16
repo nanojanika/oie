@@ -112,6 +112,21 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         }
     }
 
+    override fun unlinkedChildIds(): Set<String> = stringSet(KEY_UNLINKED_CHILD_IDS)
+
+    override fun addUnlinkedChildId(uid: String) {
+        synchronized(lock) { prefs.edit { putStringSet(KEY_UNLINKED_CHILD_IDS, unlinkedChildIds() + uid) } }
+    }
+
+    override fun removeUnlinkedChildIds(ids: Set<String>) {
+        synchronized(lock) {
+            val current = unlinkedChildIds()
+            if (ids.none { it in current }) return
+            val left = current - ids
+            prefs.edit { if (left.isEmpty()) remove(KEY_UNLINKED_CHILD_IDS) else putStringSet(KEY_UNLINKED_CHILD_IDS, left) }
+        }
+    }
+
     override fun finishIdentitySwitch(oldUids: Set<String>) {
         synchronized(lock) {
             val left = pendingIdentitySwitches() - oldUids
@@ -347,6 +362,7 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
         const val KEY_PENDING_DELETION        = "pending_deletion"
         const val KEY_IDENTITY_SWITCH_FROM    = "identity_switch_from"
         const val KEY_DEPENDENTS_TO_ADOPT     = "identity_switch_dependents_to_adopt"
+        const val KEY_UNLINKED_CHILD_IDS      = "unlinked_child_ids"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"

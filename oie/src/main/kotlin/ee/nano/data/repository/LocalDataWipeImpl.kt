@@ -9,6 +9,7 @@ class LocalDataWipeImpl(private val dao: DiaryDao) : ILocalDataWipe {
     override suspend fun clearAllUserData() = dao.clearAllUserData()
     override suspend fun deleteAllForTarget(targetUid: String) = dao.deleteAllForTarget(targetUid)
     override suspend fun deleteUnlinkedChildData(targetUid: String) = dao.deleteUnlinkedChildData(targetUid)
+    override suspend fun rowTargets(): Set<String> = dao.getRowTargets().toSet()
     override suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> = dao.deleteSyncedOwnRecords(gone)
     override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = dao.restoreSweptOwnRecord(record)
 }
