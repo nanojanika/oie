@@ -17,6 +17,7 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.ui.common.ShownPeriod
 import ee.nano.ui.common.targetUid
 import ee.nano.util.AppLanguage
 import kotlinx.coroutines.flow.StateFlow
@@ -39,9 +40,11 @@ data class OieScreenState(
     val profile: UserProfile = UserProfile(),
     val linkedChildren: List<LinkedChild> = emptyList(),
     val dependents: List<DependentPerson> = emptyList(),
-    val allSymptoms: List<SymptomRecord> = emptyList()
+    val allSymptoms: List<SymptomRecord> = emptyList(),
+    val shownPeriod: ShownPeriod? = null
 ) {
     val monitoredSymptomIds: Set<Long> get() = selectedContext.monitoredSymptomIds
+
 }
 
 sealed interface OieEvent {

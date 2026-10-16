@@ -62,14 +62,15 @@ fun SharedContextExpandedControls(
     modifier: Modifier = Modifier,
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
-    showPerson: Boolean = true
+    showPerson: Boolean = true,
+    shownPeriod: ShownPeriod? = null
 ) {
     val lang = LocalAppLanguage.current
     
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val effectiveDateRange = pickerSeedRange(selectedContext)
+    val effectiveDateRange = periodChipRange(selectedContext, shownPeriod)
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
@@ -185,29 +186,53 @@ fun SharedContextExpandedControls(
         }
 
         if (showDateRange && showStartDatePicker) {
-            DateInputDialog(
-                title = AppStrings.get("oie.start_date", lang),
-                initialIso = effectiveStartIso,
-                lang = lang,
-                onConfirm = { newStart -> onSharedDateRangeChanged(newStart, effectiveEndIso, true) },
-                onDismiss = { showStartDatePicker = false }
-            )
+            PeriodEndPicker(PeriodEnd.START, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
+                showStartDatePicker = false
+            }
         }
         if (showDateRange && showEndDatePicker) {
-            DateInputDialog(
-                title = AppStrings.get("oie.end_date", lang),
-                initialIso = effectiveEndIso,
-                lang = lang,
-                onConfirm = { newEnd -> onSharedDateRangeChanged(effectiveStartIso, newEnd, true) },
-                onDismiss = { showEndDatePicker = false }
-            )
+            PeriodEndPicker(PeriodEnd.END, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
+                showEndDatePicker = false
+            }
         }
     }
 }
 
+@Composable
+private fun PeriodEndPicker(
+    end: PeriodEnd,
+    context: SelectedAppContext,
+    seed: DateRange,
+    shownPeriod: ShownPeriod?,
+    onSharedDateRangeChanged: (String, String, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val isStart = end == PeriodEnd.START
+    DateInputDialog(
+        title = if (isStart) AppStrings.get("oie.start_date", lang) else AppStrings.get("oie.end_date", lang),
+        initialIso = (if (isStart) seed.startIso else seed.endIso).orEmpty(),
+        lang = lang,
+        bounds = pickerBounds(end, shownPeriod),
+        onConfirm = { picked ->
+            val (start, endIso) = periodAfterEdit(end, picked, context, seed, shownPeriod)
+            onSharedDateRangeChanged(start, endIso, true)
+        },
+        onDismiss = onDismiss
+    )
+}
+
+internal fun periodChipRange(context: SelectedAppContext, shown: ShownPeriod?): DateRange =
+    if (shown == null) pickerSeedRange(context) else pickerSeedRange(context, shown.today, shown.range)
+
 internal fun shouldShowOwnPersonChip(profile: UserProfile): Boolean =
     profile.nickname.isNotBlank()
 
-internal fun pickerSeedRange(context: SelectedAppContext, today: String = DateUtils.today()): DateRange =
-    context.dateRange.takeIf { it.isComplete }
+internal fun pickerSeedRange(
+    context: SelectedAppContext,
+    today: String = DateUtils.today(),
+    shownRange: DateRange? = null
+): DateRange =
+    shownRange?.takeIf { it.isComplete }
+        ?: context.dateRange.takeIf { it.isComplete }
         ?: DateRange.of(DateUtils.addDays(today, -(context.dateRangePreset.days - 1)), today)

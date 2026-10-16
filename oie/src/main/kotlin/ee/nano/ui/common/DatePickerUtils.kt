@@ -68,12 +68,15 @@ fun DateInputDialog(
     title:      String,
     initialIso: String,
     lang:       AppLanguage = AppLanguage.ET,
+    bounds:     PickerBounds = PickerBounds(),
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
     val compactHeight = rememberIsCompactHeight()
     val formatter = remember(lang) { datePickerFormatter(lang) }
     val pickerLocale = datePickerLocale(lang)
+    val selectableDates = remember { BoundedSelectableDates(bounds) }
+    val openingFallbackDay = remember { bounds.openingDay() }
 
     remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 
@@ -86,8 +89,9 @@ fun DateInputDialog(
                 DatePickerState(
                     locale                      = pickerLocale,
                     initialSelectedDateMillis   = selected,
-                    initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, DateUtils.today()),
-                    initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
+                    initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, openingFallbackDay),
+                    initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
+                    selectableDates             = selectableDates
                 )
             }
         )
@@ -96,8 +100,9 @@ fun DateInputDialog(
         DatePickerState(
             locale                      = pickerLocale,
             initialSelectedDateMillis   = selected,
-            initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, DateUtils.today()),
-            initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker
+            initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, openingFallbackDay),
+            initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
+            selectableDates             = selectableDates
         )
     }
     LaunchedEffect(compactHeight) {

@@ -14,6 +14,8 @@ class LoadMeasuredOieUseCase(
     private val today: () -> String = DateUtils::today
 ) {
 
+    fun currentDay(): String = today()
+
     private data class Key(val range: String, val station: OieStation, val day: String)
 
     private class Answer(val key: Key, val rows: List<OieMeasurement>, val generation: Long)
