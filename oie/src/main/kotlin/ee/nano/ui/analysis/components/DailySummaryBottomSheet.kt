@@ -101,6 +101,14 @@ internal fun dailySummaryOieValue(dayData: DailyEffectiveness, lang: AppLanguage
 internal fun dailySummaryMedicationLabel(record: MedicationRecord, lang: AppLanguage): String =
     AppStrings.translateMedicationName(record.name, lang, record.isCustom)
 
+internal fun dailySummaryNoDoseText(dayData: DailyEffectiveness, lang: AppLanguage): String =
+    if (dayData.runningMedications.isEmpty()) {
+        AppStrings.get("analysis.no_medication_scheduled", lang)
+    } else {
+        AppStrings.get("analysis.medication_course_no_dose", lang)
+            .replace("{names}", dayData.runningMedications.joinToString(", ") { dailySummaryMedicationLabel(it, lang) })
+    }
+
 @Composable
 private fun DailySummaryContent(
     dayData: DailyEffectiveness,
@@ -191,7 +199,7 @@ private fun DailySummaryContent(
         SummarySection(
             title = AppStrings.get("med.title", lang),
             items = dayData.medications,
-            emptyText = AppStrings.get("analysis.no_medication_logged", lang),
+            emptyText = dailySummaryNoDoseText(dayData, lang),
             iconProvider = { medication ->
                 if (medication.icon.isNotBlank()) {
                     Text(text = medication.icon, fontSize = EmojiSize.Row)
@@ -328,7 +336,7 @@ private fun DailySummaryBottomSheetFullPreview() {
                 hasSymptoms = true,
                 hasMarkedDay = true,
                 symptoms = listOf(SymptomRecord(1, "Aevastamine", "🤧")),
-                takenMedication = true,
+                isMedicationDay = true,
                 medications = listOf(MedicationRecord(1, "Tsetirisiin (Zyrtec)"))
             )
         }

@@ -173,6 +173,9 @@ interface MedicationDao {
     @Query("SELECT * FROM medication_entries WHERE target_uid = :targetUid ORDER BY start_date ASC")
     suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
 
+    @Query("SELECT * FROM medication_entries WHERE target_uid IS :targetUid ORDER BY start_date ASC, id ASC")
+    fun observeMedicationEntries(targetUid: String?): Flow<List<MedicationEntry>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
 

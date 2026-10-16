@@ -174,7 +174,7 @@ class MedicationComparisonSummaryTest {
                     oieSeverity = OieSeverity.LOW,
                     hasSymptoms = false,
                     symptoms = emptyList(),
-                    takenMedication = false,
+                    isMedicationDay = false,
                     medications = emptyList()
                 )
             ),

@@ -1,6 +1,8 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.analysis.CorrelationAnalyzer
+import ee.nano.domain.analysis.dayKeyedCourses
+import ee.nano.domain.analysis.medicationDayCourses
 import ee.nano.domain.analysis.symptomDayEntries
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
@@ -95,13 +97,10 @@ class GetEffectivenessTimelineUseCase(
             }
             val diaryByDate = symptomDayEntries(evidence.diaryEntries) { DateUtils.dayKey(it.date) }
             val markedDates = evidence.symptomMarks.mapTo(HashSet()) { DateUtils.dayKey(it.date) }
-            val logsByDate = evidence.medicationLogs.groupBy { DateUtils.dayKey(it.date) }
-            val courseDays = evidence.medicationEntries.map { entry ->
-                Triple(entry, DateUtils.dayKey(entry.startDate), entry.endDate?.let(DateUtils::dayKey))
-            }
-            
             val allSymptoms = evidence.symptomRecords.associateBy { it.id }
             val allMedications = evidence.medicationRecords.associateBy { it.id }
+            val courses = dayKeyedCourses(evidence.medicationEntries.filter { it.medicationId in allMedications })
+            val medicationDays = medicationDayCourses(courses, start, end)
             val diarySymptomsByEntry = evidence.diarySymptoms.groupBy { it.diaryEntryId }
 
             val indicators = OieIndicator.entries
@@ -132,16 +131,16 @@ class GetEffectivenessTimelineUseCase(
                     diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId] } ?: emptyList()
                 }.distinctBy { it.id }.sortedBy { it.nameEt }
                 
-                val dayLogs = logsByDate[date] ?: emptyList()
-                val activeEntries = courseDays.filter { (_, courseStart, courseEnd) ->
-                    date >= courseStart && (courseEnd == null || date <= courseEnd)
-                }.map { it.first }
-                
-                val dayMedications = activeEntries.mapNotNull { entry ->
+                val scheduledCourses = medicationDays[date].orEmpty()
+                val dayMedications = scheduledCourses.mapNotNull { entry ->
                     allMedications[entry.medicationId]
                 }.distinctBy { it.id }.sortedBy { it.name }
-                
-                val isCourseActive = activeEntries.isNotEmpty()
+
+                val runningCourses = courses.filter { it.covers(date) }
+                val isCourseActive = runningCourses.isNotEmpty()
+                val runningMedications = runningCourses.mapNotNull { allMedications[it.course.medicationId] }
+                    .filter { running -> dayMedications.none { it.id == running.id } }
+                    .distinctBy { it.id }.sortedBy { it.name }
 
                 val daily = DailyEffectiveness(
                     date = date,
@@ -150,9 +149,10 @@ class GetEffectivenessTimelineUseCase(
                     hasSymptoms = date in diaryByDate,
                     hasMarkedDay = hasMark,
                     symptoms = daySymptoms,
-                    takenMedication = dayLogs.isNotEmpty(),
+                    isMedicationDay = scheduledCourses.isNotEmpty(),
                     isMedicationCourseActive = isCourseActive,
                     medications = dayMedications,
+                    runningMedications = runningMedications,
                     oieMeasurements = validMeasurements,
                     isOieUnknown = isOieUnknown
                 )
@@ -160,7 +160,7 @@ class GetEffectivenessTimelineUseCase(
                 validMeasurements.forEach { (exposedIndicator, value) ->
                     if (value < CorrelationAnalyzer.OVERLAP_THRESHOLD) return@forEach
                     val index = exposedIndicator.ordinal
-                    if (daily.takenMedication) {
+                    if (daily.isMedicationDay) {
                         medExposedDates[index] += date
                         if (daily.hasSymptoms) medOverlapDates[index] += date
                     } else {

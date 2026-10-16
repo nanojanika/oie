@@ -40,7 +40,7 @@ class UnknownOieDayRenderTest {
         oieSeverity = OieSeverity.NONE,
         hasSymptoms = false,
         symptoms = emptyList(),
-        takenMedication = false,
+        isMedicationDay = false,
         medications = emptyList(),
         isOieUnknown = unknown
     )

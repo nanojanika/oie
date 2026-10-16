@@ -1,7 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.util.DateUtils
-import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntry
@@ -326,20 +326,7 @@ internal class AnalysisDataLoader(
         )
         val medicationRecords = mergedMedication.records.associateBy { it.id }
         val today = DateUtils.today()
-        return mergedMedication.entries.mapNotNull { entry ->
-            val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
-            MedicationPeriodDisplay(
-                medicationName       = record.name,
-                isCustom             = record.isCustom,
-                category             = record.category,
-                startDate            = entry.startDate,
-                endDate              = entry.endDate,
-                status               = entry.statusOn(today),
-                reminderType         = entry.reminderType,
-                reminderIntervalDays = entry.reminderIntervalDays,
-                reminderWeekdays     = entry.reminderWeekdays
-            )
-        }.sortedByDescending { it.startDate }
+        return medicationPeriodsOf(mergedMedication.entries, medicationRecords, today).sortedByDescending { it.startDate }
     }
 }
 

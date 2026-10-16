@@ -14,9 +14,12 @@ internal val EffectivenessStrings = mapOf(
     "timeline.oie.unknown" to mapOf(AppLanguage.ET to "Tundmatu liik", AppLanguage.EN to "Unknown type"),
     "timeline.symptoms.recorded" to mapOf(AppLanguage.ET to "Sümptomid märgitud", AppLanguage.EN to "Symptoms recorded"),
     "timeline.symptoms.none" to mapOf(AppLanguage.ET to "Sümptomeid pole", AppLanguage.EN to "No symptoms recorded"),
-    "timeline.medication.taken" to mapOf(AppLanguage.ET to "Ravim võetud", AppLanguage.EN to "Medication taken"),
-    "timeline.medication.not_taken" to mapOf(AppLanguage.ET to "Ravimit pole võetud", AppLanguage.EN to "Medication not taken"),
-    "timeline.medication.active_course" to mapOf(AppLanguage.ET to "Ravimiperiood on aktiivne", AppLanguage.EN to "Medication course is active"),
+    "timeline.medication.day" to mapOf(AppLanguage.ET to "Ravimipäev", AppLanguage.EN to "Medication day"),
+    "timeline.medication.none" to mapOf(AppLanguage.ET to "Ravimita päev", AppLanguage.EN to "Day without medication"),
+    "timeline.medication.active_course" to mapOf(
+        AppLanguage.ET to "Ravimikuur käib, sel päeval annust pole",
+        AppLanguage.EN to "Medication course running, no dose this day"
+    ),
     "timeline.marked_day" to mapOf(AppLanguage.ET to "Päevamärge", AppLanguage.EN to "Marked day"),
     "timeline.accessibility" to mapOf(
         AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {markedDay}, {medication}",

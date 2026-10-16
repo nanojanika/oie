@@ -10,9 +10,10 @@ data class DailyEffectiveness(
     val hasSymptoms: Boolean,
     val hasMarkedDay: Boolean = false,
     val symptoms: List<SymptomRecord>,
-    val takenMedication: Boolean,
+    val isMedicationDay: Boolean,
     val isMedicationCourseActive: Boolean = false,
     val medications: List<MedicationRecord>,
+    val runningMedications: List<MedicationRecord> = emptyList(),
     val oieMeasurements: Map<OieIndicator, Float> = emptyMap(),
     val isOieUnknown: Boolean = false
 )

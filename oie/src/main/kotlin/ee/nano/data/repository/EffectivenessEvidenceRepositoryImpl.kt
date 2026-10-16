@@ -82,14 +82,14 @@ class EffectivenessEvidenceRepositoryImpl(
     }
 
     private suspend fun contentNow(target: PersonTarget): List<Any?> = when (target) {
-        is PersonTarget.Self -> listOf(isSynced(target), records.mirrorContentNow(null))
-        is PersonTarget.ManagedDependent -> listOf(isSynced(target), records.mirrorContentNow(target.id))
+        is PersonTarget.Self -> listOf(isSynced(target), records.mirrorContentNow(null), roomMedicationOf(null).first())
+        is PersonTarget.ManagedDependent ->
+            listOf(isSynced(target), records.mirrorContentNow(target.id), roomMedicationOf(target.id).first())
         is PersonTarget.LinkedChild -> listOf(
             syncAuth.isAvailable.value,
             syncAuth.currentUid.value,
             linkedChildrenData.childrenDiaryDetails.value[target.uid],
             linkedChildrenData.childrenSymptomMarks.value[target.uid],
-            linkedChildrenData.childrenMedicationTakenLogs.value[target.uid],
             linkedChildrenData.childrenMedicationEntries.value[target.uid],
             linkedChildrenData.childrenMedicationRecords.value[target.uid],
             linkedChildrenData.childrenEvidenceErrors.value[target.uid]
@@ -97,16 +97,28 @@ class EffectivenessEvidenceRepositoryImpl(
     }
 
     private fun contentOf(target: PersonTarget): Flow<List<Any?>> = when (target) {
-        is PersonTarget.Self -> combine(readinessOf(target), records.mirrorContentChanges(null)) { ready, mirror -> listOf(ready, mirror) }
-        is PersonTarget.ManagedDependent ->
-            combine(readinessOf(target), records.mirrorContentChanges(target.id)) { ready, mirror -> listOf(ready, mirror) }
+        is PersonTarget.Self ->
+            combine(readinessOf(target), records.mirrorContentChanges(null), roomMedicationOf(null)) { ready, mirror, room -> listOf(ready, mirror, room) }
+        is PersonTarget.ManagedDependent -> combine(readinessOf(target), records.mirrorContentChanges(target.id), roomMedicationOf(target.id)) {
+                ready, mirror, room -> listOf(ready, mirror, room)
+            }
         is PersonTarget.LinkedChild -> combine(
             listOf(
                 syncAuth.isAvailable, syncAuth.currentUid, linkedChildrenData.childrenDiaryDetails, linkedChildrenData.childrenSymptomMarks,
-                linkedChildrenData.childrenMedicationTakenLogs, linkedChildrenData.childrenMedicationEntries,
+                linkedChildrenData.childrenMedicationEntries,
                 linkedChildrenData.childrenMedicationRecords, linkedChildrenData.childrenEvidenceErrors
             )
         ) { contentNow(target) }
+    }.distinctUntilChanged()
+
+    private fun roomMedicationOf(targetUid: String?): Flow<List<Any>> = combine(
+        medicationRepository.observeMedicationEntries(targetUid),
+        medicationRepository.getAllMedications(targetUid)
+    ) { courses, medications ->
+        listOf(
+            courses.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED) },
+            medications.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED) }
+        )
     }.distinctUntilChanged()
 
     private suspend fun isSynced(target: PersonTarget): Boolean = readinessOf(target).first()
@@ -128,37 +140,37 @@ class EffectivenessEvidenceRepositoryImpl(
             return Result.Error("Synchronized evidence is unavailable")
         }
         val errors = linkedChildrenData.childrenEvidenceErrors.value[uid] ?: emptyMap()
-        val criticalError = errors["symptomMarks"] ?: errors["diaryEntries"]
+        val criticalError = CRITICAL_CHILD_COLLECTIONS.firstNotNullOfOrNull { errors[it] }
         if (criticalError != null) {
             return Result.Error("Linked-person evidence sync failed: $criticalError")
         }
-        
+
         errors.forEach { (collection, error) ->
-            if (collection != "symptomMarks" && collection != "diaryEntries") {
+            if (collection !in CRITICAL_CHILD_COLLECTIONS) {
                 AppLog.w(TAG, "Non-critical sync error in $collection") { "uid $uid: $error" }
             }
         }
 
         val diaryDetailsByChild = linkedChildrenData.childrenDiaryDetails.value
         val symptomMarksByChild = linkedChildrenData.childrenSymptomMarks.value
-        val medicationLogsByChild = linkedChildrenData.childrenMedicationTakenLogs.value
         val medicationEntriesByChild = linkedChildrenData.childrenMedicationEntries.value
         val medicationRecordsByChild = linkedChildrenData.childrenMedicationRecords.value
         
         val hasCompleteSnapshot = (syncAuth.currentUid.value != null) &&
             diaryDetailsByChild.containsKey(uid) &&
-            symptomMarksByChild.containsKey(uid)
+            symptomMarksByChild.containsKey(uid) &&
+            medicationEntriesByChild.containsKey(uid) &&
+            medicationRecordsByChild.containsKey(uid)
             
         if (!hasCompleteSnapshot) return Result.Success(incompleteEvidence())
 
         val diaryDetails = diaryDetailsByChild.getValue(uid)
         val symptomMarks = symptomMarksByChild.getValue(uid)
-        val medicationLogs = medicationLogsByChild[uid] ?: emptyList()
-        val medicationEntries = medicationEntriesByChild[uid] ?: emptyList()
-        val medicationRecords = medicationRecordsByChild[uid] ?: emptyList()
+        val medicationEntries = medicationEntriesByChild.getValue(uid)
+        val medicationRecords = medicationRecordsByChild.getValue(uid)
 
         val localSymptoms = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-        val localMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+        val localMedications = medicationRepository.getAllMedicationsOnce(uid).associateBy { it.id }
 
         val detailsInRange = diaryDetails.filter { it.entry.date in start..end }
         val filteredEntries = detailsInRange.map { it.entry }
@@ -194,13 +206,11 @@ class EffectivenessEvidenceRepositoryImpl(
             .toList()
 
         val filteredMarks = symptomMarks.filter { it.date in start..end }
-        val filteredLogs = medicationLogs.filter { it.date in start..end }
         
         return Result.Success(
             EffectivenessEvidence(
                 diaryEntries = filteredEntries,
                 symptomMarks = filteredMarks,
-                medicationLogs = filteredLogs,
                 diarySymptoms = filteredSymptoms,
                 medicationEntries = medicationEntries,
                 symptomRecords = embeddedRecords + fallbackSymptoms,
@@ -213,7 +223,6 @@ class EffectivenessEvidenceRepositoryImpl(
     private fun incompleteEvidence() = EffectivenessEvidence(
         diaryEntries = emptyList(),
         symptomMarks = emptyList(),
-        medicationLogs = emptyList(),
         diarySymptoms = emptyList(),
         medicationEntries = emptyList(),
         symptomRecords = emptyList(),
@@ -224,5 +233,6 @@ class EffectivenessEvidenceRepositoryImpl(
     private companion object {
         const val TAG = "EffectivenessEvidence"
         const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
+        val CRITICAL_CHILD_COLLECTIONS = listOf("symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords")
     }
 }

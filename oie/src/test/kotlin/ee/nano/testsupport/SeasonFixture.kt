@@ -14,7 +14,6 @@ import ee.nano.domain.model.EffectivenessEvidence
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
@@ -47,7 +46,6 @@ data class SeasonFixture(
     fun materializeEvidence() = evidence.copy(
         diaryEntries = evidence.diaryEntries.map { it.copy() },
         symptomMarks = evidence.symptomMarks.map { it.copy() },
-        medicationLogs = evidence.medicationLogs.map { it.copy() },
         diarySymptoms = evidence.diarySymptoms.map { it.copy() },
         medicationEntries = evidence.medicationEntries.map { it.copy() },
         symptomRecords = evidence.symptomRecords.map { it.copy() },
@@ -122,17 +120,10 @@ data class SeasonFixture(
                 medicationId = medicationRecord.id,
                 startDate = SEASON_START_DATE,
                 endDate = SEASON_END_DATE,
-                createdAt = 0
+                createdAt = 0,
+                reminderType = ReminderType.DAYS,
+                reminderIntervalDays = 2
             )
-            val medicationLogs = dates.filterIndexed { index, _ -> index % 2 == 0 }
-                .mapIndexed { index, date ->
-                    MedicationTakenLog(
-                        id = index.toLong() + 1,
-                        medicationEntryId = medicationEntry.id,
-                        date = date,
-                        takenAt = index.toLong()
-                    )
-                }
 
             return SeasonFixture(
                 oie = oie,
@@ -147,7 +138,6 @@ data class SeasonFixture(
                                 stationId = stationId
                             )
                         },
-                    medicationLogs = medicationLogs,
                     diarySymptoms = diarySymptoms,
                     medicationEntries = listOf(medicationEntry),
                     symptomRecords = symptomRecords,
@@ -217,6 +207,8 @@ data class SeasonFixture(
                     startDate = SEASON_START_DATE,
                     endDate = SEASON_END_DATE,
                     status = MedicationStatus.ACTIVE,
+                    reminderType = ReminderType.DAYS,
+                    reminderIntervalDays = 2,
                     isCustom = false
                 ),
                 MedicationPeriodDisplay(

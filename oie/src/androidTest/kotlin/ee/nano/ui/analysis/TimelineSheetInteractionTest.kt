@@ -38,7 +38,7 @@ class TimelineSheetInteractionTest {
             oieSeverity = OieSeverity.HIGH,
             hasSymptoms = true,
             symptoms = listOf(SymptomRecord(nameEt = "aevastamine", icon = "🤧")),
-            takenMedication = true,
+            isMedicationDay = true,
             medications = listOf(MedicationRecord(name = "Cetirizine")),
             oieMeasurements = mapOf(OieIndicator.BIRCH to 20f, OieIndicator.GRASS to 5f)
         )
@@ -69,7 +69,7 @@ class TimelineSheetInteractionTest {
             }
         }
 
-        val expectedDesc = "10. august 2026: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude, kokkupuude ilma sümptomiteta"
+        val expectedDesc = "10. august 2026: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravimipäev. Kõrrelised, Ravimiga, sümptomitega kokkupuude, kokkupuude ilma sümptomiteta"
         composeTestRule.onNodeWithContentDescription(expectedDesc).assertIsSelected().performClick()
 
         composeTestRule.onNodeWithText("Valitud õietolmu tõend").assertIsDisplayed()

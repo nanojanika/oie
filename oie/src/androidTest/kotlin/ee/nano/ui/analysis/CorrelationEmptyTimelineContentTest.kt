@@ -72,7 +72,7 @@ class CorrelationEmptyTimelineContentTest {
             hasSymptoms = false,
             hasMarkedDay = false,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
 
@@ -102,7 +102,7 @@ class CorrelationEmptyTimelineContentTest {
             hasSymptoms = false,
             hasMarkedDay = true,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
         setTimelineContent(
@@ -128,7 +128,7 @@ class CorrelationEmptyTimelineContentTest {
             hasSymptoms = true,
             hasMarkedDay = true,
             symptoms = emptyList(),
-            takenMedication = false,
+            isMedicationDay = false,
             medications = emptyList()
         )
         setTimelineContent(

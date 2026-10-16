@@ -133,12 +133,12 @@ fun TimelineColumn(
                 )
             }
 
-            if (dayData.takenMedication || dayData.isMedicationCourseActive) {
+            if (dayData.isMedicationDay || dayData.isMedicationCourseActive) {
                 Icon(
                     imageVector = AppIcons.Medication,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = if (dayData.takenMedication) 
+                    tint = if (dayData.isMedicationDay) 
                         MaterialTheme.colorScheme.secondary 
                     else 
                         MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f)
@@ -201,9 +201,9 @@ internal fun timelineAccessibilityLabel(
         lang
     )
     val medicationDescription = when {
-        dayData.takenMedication -> AppStrings.get("timeline.medication.taken", lang)
+        dayData.isMedicationDay -> AppStrings.get("timeline.medication.day", lang)
         dayData.isMedicationCourseActive -> AppStrings.get("timeline.medication.active_course", lang)
-        else -> AppStrings.get("timeline.medication.not_taken", lang)
+        else -> AppStrings.get("timeline.medication.none", lang)
     }
     val markedDayDescription = if (dayData.hasMarkedDay) AppStrings.get("timeline.marked_day", lang) else ""
 
@@ -263,7 +263,7 @@ private fun TimelineColumnPreview() {
                     hasSymptoms = true,
                     hasMarkedDay = true,
                     symptoms = emptyList(),
-                    takenMedication = true,
+                    isMedicationDay = true,
                     medications = emptyList()
                 ),
                 onClick = {}
@@ -276,7 +276,7 @@ private fun TimelineColumnPreview() {
                     hasSymptoms = false,
                     hasMarkedDay = false,
                     symptoms = emptyList(),
-                    takenMedication = false,
+                    isMedicationDay = false,
                     medications = emptyList()
                 ),
                 onClick = {}

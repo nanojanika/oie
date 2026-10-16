@@ -17,16 +17,30 @@ class TimelineColumnTest {
             dominantOie = OieIndicator.BIRCH,
             oieSeverity = OieSeverity.HIGH,
             hasSymptoms = true,
-            takenMedication = true
+            isMedicationDay = true
         )
 
         assertEquals(
-            "10 August 2026: Pollen: Birch (High), Symptoms recorded, Medication taken",
+            "10 August 2026: Pollen: Birch (High), Symptoms recorded, Medication day",
             timelineAccessibilityLabel(day, AppLanguage.EN)
         )
         assertEquals(
-            "10. august 2026: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud",
+            "10. august 2026: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravimipäev",
             timelineAccessibilityLabel(day, AppLanguage.ET)
+        )
+    }
+
+    @Test
+    fun `a running course's day without a scheduled dose is not spoken as a medication day`() {
+        val offDay = day(dominantOie = null, oieSeverity = OieSeverity.NONE).copy(isMedicationCourseActive = true)
+
+        assertEquals(
+            "10 August 2026: Pollen: None (Not detected), No symptoms recorded, Medication course running, no dose this day",
+            timelineAccessibilityLabel(offDay, AppLanguage.EN)
+        )
+        assertEquals(
+            "10. august 2026: Õietolm: Ei ole (Ei tuvastatud), Sümptomeid pole, Ravimikuur käib, sel päeval annust pole",
+            timelineAccessibilityLabel(offDay, AppLanguage.ET)
         )
     }
 
@@ -35,7 +49,7 @@ class TimelineColumnTest {
         val day = day(dominantOie = null, oieSeverity = OieSeverity.NONE).copy(date = "bad")
 
         assertEquals(
-            "bad: Pollen: None (Not detected), No symptoms recorded, Medication not taken",
+            "bad: Pollen: None (Not detected), No symptoms recorded, Day without medication",
             timelineAccessibilityLabel(day, AppLanguage.EN)
         )
     }
@@ -52,11 +66,11 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "10 August 2026: Pollen: Unknown type (High), No symptoms recorded, Medication not taken",
+            "10 August 2026: Pollen: Unknown type (High), No symptoms recorded, Day without medication",
             timelineAccessibilityLabel(unknownOie, AppLanguage.EN)
         )
         assertEquals(
-            "10 August 2026: Pollen: None (Not detected), No symptoms recorded, Medication not taken",
+            "10 August 2026: Pollen: None (Not detected), No symptoms recorded, Day without medication",
             timelineAccessibilityLabel(noOie, AppLanguage.EN)
         )
     }
@@ -71,7 +85,7 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "10 August 2026: Pollen: Birch (High), Symptoms recorded, Medication not taken. Grasses, Without medication, symptom overlap, exposure without symptoms",
+            "10 August 2026: Pollen: Birch (High), Symptoms recorded, Day without medication. Grasses, Without medication, symptom overlap, exposure without symptoms",
             timelineAccessibilityLabel(
                 day(dominantOie = OieIndicator.BIRCH, oieSeverity = OieSeverity.HIGH, hasSymptoms = true),
                 AppLanguage.EN,
@@ -95,11 +109,11 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "10 August 2026: Pollen: Birch (High), No symptoms recorded, Medication not taken. Grasses, Without medication, exposure without symptoms",
+            "10 August 2026: Pollen: Birch (High), No symptoms recorded, Day without medication. Grasses, Without medication, exposure without symptoms",
             timelineAccessibilityLabel(contributingDay, AppLanguage.EN, selectedEvidence)
         )
         assertEquals(
-            "10 August 2026: Pollen: Birch (High), No symptoms recorded, Medication not taken",
+            "10 August 2026: Pollen: Birch (High), No symptoms recorded, Day without medication",
             timelineAccessibilityLabel(
                 contributingDay,
                 AppLanguage.EN,
@@ -113,11 +127,11 @@ class TimelineColumnTest {
         val unknown = day(dominantOie = null, oieSeverity = OieSeverity.NONE, isOieUnknown = true)
 
         assertEquals(
-            "10 August 2026: Pollen: could not be loaded (Unknown), No symptoms recorded, Medication not taken",
+            "10 August 2026: Pollen: could not be loaded (Unknown), No symptoms recorded, Day without medication",
             timelineAccessibilityLabel(unknown, AppLanguage.EN)
         )
         assertEquals(
-            "10. august 2026: Õietolm: andmeid ei õnnestunud laadida (Teadmata), Sümptomeid pole, Ravimit pole võetud",
+            "10. august 2026: Õietolm: andmeid ei õnnestunud laadida (Teadmata), Sümptomeid pole, Ravimita päev",
             timelineAccessibilityLabel(unknown, AppLanguage.ET)
         )
         assertEquals("Unknown", timelineSeverityLabel(unknown, AppLanguage.EN))
@@ -142,7 +156,7 @@ class TimelineColumnTest {
         dominantOie: OieIndicator?,
         oieSeverity: OieSeverity,
         hasSymptoms: Boolean = false,
-        takenMedication: Boolean = false,
+        isMedicationDay: Boolean = false,
         isOieUnknown: Boolean = false,
     ) = DailyEffectiveness(
         date = "2026-08-10",
@@ -150,7 +164,7 @@ class TimelineColumnTest {
         oieSeverity = oieSeverity,
         hasSymptoms = hasSymptoms,
         symptoms = emptyList(),
-        takenMedication = takenMedication,
+        isMedicationDay = isMedicationDay,
         medications = emptyList(),
         isOieUnknown = isOieUnknown
     )

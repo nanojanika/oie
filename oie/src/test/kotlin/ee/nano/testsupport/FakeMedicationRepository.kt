@@ -31,6 +31,7 @@ internal class FakeMedicationRepository(
             if (!inTransaction) recordFlow.value = value
         }
     private val entryRows = sortedMapOf<Long, MedicationEntry>()
+    private val entryWrites = MutableStateFlow(0L)
     private val logRows = sortedMapOf<Long, MedicationTakenLog>()
     private var lastRecordId = 0L
     private var lastEntryId = 0L
@@ -109,6 +110,7 @@ internal class FakeMedicationRepository(
         if (entry.medicationId !in recordRows) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
         entryRows[id] = entry.copy(id = id)
         lastEntryId = maxOf(lastEntryId, id)
+        entryWrites.value++
         return id
     }
 
@@ -146,6 +148,7 @@ internal class FakeMedicationRepository(
         } catch (e: Throwable) {
             recordRows = recordsBefore
             entryRows.clear(); entryRows.putAll(entriesBefore)
+            entryWrites.value++
             lastRecordId = lastIdsBefore.first; lastEntryId = lastIdsBefore.second
             inTransaction = false
             throw e
@@ -181,10 +184,12 @@ internal class FakeMedicationRepository(
 
     override suspend fun updateMedicationEntry(entry: MedicationEntry) {
         if (entry.id in entryRows) entryRows[entry.id] = entry
+        entryWrites.value++
     }
 
     override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) {
         entryRows[id]?.let { entryRows[id] = it.copy(status = status) }
+        entryWrites.value++
     }
 
     override suspend fun deleteMedicationEntry(entry: MedicationEntry) = deleteMedicationEntryById(entry.id)
@@ -192,6 +197,7 @@ internal class FakeMedicationRepository(
     override suspend fun deleteMedicationEntryById(id: Long) {
         if (entryRows.remove(id) == null) return
         logRows.values.removeAll { it.medicationEntryId == id }
+        entryWrites.value++
     }
 
     override suspend fun getMedicationEntry(id: Long): MedicationEntry? = entryRows[id]
@@ -223,6 +229,9 @@ internal class FakeMedicationRepository(
     override suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry> = coursesOf(null)
 
     override suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry> = coursesOf(targetUid)
+
+    override fun observeMedicationEntries(targetUid: String?): Flow<List<MedicationEntry>> =
+        entryWrites.map { coursesOf(targetUid) }
 
     override suspend fun getActiveMedicationEntriesOwn(today: String): List<MedicationEntry> =
         coursesOf(null).filter { it.isActiveRow(today) }

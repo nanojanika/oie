@@ -44,13 +44,7 @@ object CorrelationAnalyzer {
         val markedRecords = symptomMarks.distinct()
         val markedDayDates = markedRecords.map { it.date }.toSet()
 
-        val medicatedDates = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
-            emptySet<String>()
-        } else {
-            DateUtils.generateDateSequence(startIso, endIso).filter { date ->
-                medicationPeriods.any { it.isActiveOnDate(date) }
-            }.toSet()
-        }
+        val medicatedDates = medicationDayCourses(medicationPeriods, startIso, endIso).keys
 
         val allDates = if (startIso.isEmpty() || endIso.isEmpty()) {
             emptySet<String>()

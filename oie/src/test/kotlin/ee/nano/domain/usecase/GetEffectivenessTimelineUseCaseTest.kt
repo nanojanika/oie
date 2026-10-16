@@ -28,20 +28,22 @@ class GetEffectivenessTimelineUseCaseTest {
     private fun mockEvidence(
         entries: List<DiaryEntry> = emptyList(),
         marks: List<SymptomMark> = emptyList(),
-        logs: List<MedicationTakenLog> = emptyList()
+        courses: List<MedicationEntry> = emptyList()
     ) {
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
             EffectivenessEvidence(
                 diaryEntries = entries,
                 symptomMarks = marks,
-                medicationLogs = logs,
                 diarySymptoms = emptyList(),
-                medicationEntries = emptyList(),
+                medicationEntries = courses,
                 symptomRecords = emptyList(),
-                medicationRecords = emptyList()
+                medicationRecords = if (courses.isEmpty()) emptyList() else listOf(ZYRTEC)
             )
         )
     }
+
+    private fun zyrtec(start: String, end: String?, id: Long = 1, intervalDays: Int = 1) =
+        MedicationEntry(id = id, medicationId = ZYRTEC.id, startDate = start, endDate = end, reminderIntervalDays = intervalDays)
 
     @Test
     fun `returns aggregated data for each day in range`() = runBlocking {
@@ -53,7 +55,7 @@ class GetEffectivenessTimelineUseCaseTest {
         )
         mockEvidence(
             marks = listOf(SymptomMark(date = "2026-06-02")),
-            logs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-06-03"))
+            courses = listOf(zyrtec("2026-06-03", "2026-06-03"))
         )
 
         val result = useCase(start, end, PersonTarget.Self)
@@ -72,7 +74,7 @@ class GetEffectivenessTimelineUseCaseTest {
         assertFalse("Marked day alone is no longer a Recorded Symptom Day", data[1].hasSymptoms)
         
         assertEquals("2026-06-03", data[2].date)
-        assertTrue(data[2].takenMedication)
+        assertTrue(data[2].isMedicationDay)
     }
 
     @Test
@@ -108,7 +110,7 @@ class GetEffectivenessTimelineUseCaseTest {
         data.forEach { day ->
             assertEquals(OieSeverity.NONE, day.oieSeverity)
             assertEquals(false, day.hasSymptoms)
-            assertEquals(false, day.takenMedication)
+            assertEquals(false, day.isMedicationDay)
         }
     }
 
@@ -126,13 +128,12 @@ class GetEffectivenessTimelineUseCaseTest {
             )
         }
         
-        val medicationLogs = (1..4).map { i -> MedicationTakenLog(medicationEntryId = 1, date = "2026-06-%02d".format(i)) }
         val entries = (1..2).map { i -> DiaryEntry(id = i.toLong(), date = "2026-06-%02d".format(i), overallSeverity = 3) }
         
         val nonMedEntries = (5..7).map { i -> DiaryEntry(id = i.toLong(), date = "2026-06-%02d".format(i), overallSeverity = 3) }
         
         coEvery { oieRepository.getOieData(any(), any()) } returns measurements
-        mockEvidence(entries = (entries + nonMedEntries), logs = medicationLogs)
+        mockEvidence(entries = (entries + nonMedEntries), courses = listOf(zyrtec("2026-06-01", "2026-06-04")))
 
         val result = useCase(start, end, PersonTarget.Self)
         assertTrue(result is Result.Success)
@@ -185,7 +186,6 @@ class GetEffectivenessTimelineUseCaseTest {
                     DiaryEntry(id = 3, date = "2026-06-03", overallSeverity = 3)
                 ),
                 symptomMarks = listOf(SymptomMark(date = "2026-06-01"), SymptomMark(date = "2026-06-03")),
-                medicationLogs = emptyList(),
                 diarySymptoms = listOf(
                     DiarySymptom(diaryEntryId = 2, symptomId = 1, severity = 3),
                     DiarySymptom(diaryEntryId = 3, symptomId = 1, severity = 3)
@@ -272,7 +272,6 @@ class GetEffectivenessTimelineUseCaseTest {
             EffectivenessEvidence(
                 diaryEntries = emptyList(),
                 symptomMarks = emptyList(),
-                medicationLogs = emptyList(),
                 diarySymptoms = emptyList(),
                 medicationEntries = emptyList(),
                 symptomRecords = emptyList(),
@@ -335,11 +334,9 @@ class GetEffectivenessTimelineUseCaseTest {
         
         coEvery { oieRepository.getOieData(any(), any()) } returns measurements
         
-        val logs = (1..5).map { MedicationTakenLog(medicationEntryId = 1, date = "2026-06-%02d".format(it)) }
-        
         val marks = listOf(1, 2, 3, 6, 7, 8).map { SymptomMark(date = "2026-06-%02d".format(it)) }
         
-        mockEvidence(marks = marks, logs = logs)
+        mockEvidence(marks = marks, courses = listOf(zyrtec("2026-06-01", "2026-06-05")))
 
         val result = (useCase(start, end, PersonTarget.Self) as Result.Success).data
         val sorted = result.oieComparisons
@@ -384,7 +381,6 @@ class GetEffectivenessTimelineUseCaseTest {
             EffectivenessEvidence(
                 diaryEntries = entries,
                 symptomMarks = marks,
-                medicationLogs = emptyList(),
                 diarySymptoms = diarySymptoms,
                 medicationEntries = emptyList(),
                 symptomRecords = listOf(SymptomRecord(id = 1, nameEt = "Nohu", icon = "👃")),
@@ -435,14 +431,13 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `a timestamped record date keeps its city, symptoms, mark, dose and course`() = runBlocking {
+    fun `a timestamped record date keeps its city, symptoms, mark and course`() = runBlocking {
         stubCity(OieStation.TALLINN, birch("2026-05-10", "300", OieStation.TALLINN))
         stubCity(OieStation.TARTU, birch("2026-05-10", "5", OieStation.TARTU))
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
             EffectivenessEvidence(
                 diaryEntries = listOf(DiaryEntry(id = 1, date = "2026-05-10T08:30:00Z", overallSeverity = 3, stationId = OieStation.TALLINN.id)),
                 symptomMarks = listOf(SymptomMark(date = "2026-05-10T08:30:00Z", stationId = OieStation.TALLINN.id)),
-                medicationLogs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-05-10T09:00:00Z")),
                 diarySymptoms = listOf(DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 3)),
                 medicationEntries = listOf(MedicationEntry(id = 1, medicationId = 1, startDate = "2026-05-10T07:00:00Z", endDate = "2026-05-10T23:00:00Z")),
                 symptomRecords = listOf(SymptomRecord(id = 1, nameEt = "Nohu", icon = "👃")),
@@ -456,7 +451,7 @@ class GetEffectivenessTimelineUseCaseTest {
         assertTrue(day.hasSymptoms)
         assertEquals(listOf(1L), day.symptoms.map { it.id })
         assertTrue(day.hasMarkedDay)
-        assertTrue(day.takenMedication)
+        assertTrue(day.isMedicationDay)
         assertTrue(day.isMedicationCourseActive)
         assertEquals(listOf(1L), day.medications.map { it.id })
     }
@@ -468,14 +463,14 @@ class GetEffectivenessTimelineUseCaseTest {
         mockEvidence(
             entries = listOf(DiaryEntry(id = 1, date = "2026-05-09T21:30:00Z", overallSeverity = 3, stationId = OieStation.TALLINN.id)),
             marks = listOf(SymptomMark(date = "2026-05-09T21:30:00Z", stationId = OieStation.TALLINN.id)),
-            logs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-05-09T21:30:00Z"))
+            courses = listOf(zyrtec("2026-05-09T21:30:00Z", "2026-05-09T21:30:00Z"))
         )
 
         val (may9, may10) = (useCase("2026-05-09", "2026-05-10", PersonTarget.Self, OieStation.TARTU) as Result.Success).data.timeline
 
-        assertFalse(may9.hasSymptoms || may9.hasMarkedDay || may9.takenMedication)
+        assertFalse(may9.hasSymptoms || may9.hasMarkedDay || may9.isMedicationDay)
         assertEquals("the day before follows the selected city", 5f, may9.oieMeasurements[OieIndicator.BIRCH])
-        assertTrue(may10.hasSymptoms && may10.hasMarkedDay && may10.takenMedication)
+        assertTrue(may10.hasSymptoms && may10.hasMarkedDay && may10.isMedicationDay)
         assertEquals("the Tallinn day follows the record's city", 300f, may10.oieMeasurements[OieIndicator.BIRCH])
     }
 
@@ -486,7 +481,6 @@ class GetEffectivenessTimelineUseCaseTest {
             EffectivenessEvidence(
                 diaryEntries = emptyList(),
                 symptomMarks = emptyList(),
-                medicationLogs = emptyList(),
                 diarySymptoms = emptyList(),
                 medicationEntries = listOf(MedicationEntry(id = 1, medicationId = 1, startDate = "2026-05-09", endDate = "2026-05-09T22:30:00Z")),
                 symptomRecords = emptyList(),
@@ -603,7 +597,7 @@ class GetEffectivenessTimelineUseCaseTest {
         stubCity(OieStation.TARTU, birch("2026-05-11", "90", OieStation.TARTU))
         mockEvidence(
             marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)),
-            logs = listOf(MedicationTakenLog(medicationEntryId = 1L, date = "2026-05-10"))
+            courses = listOf(zyrtec("2026-05-10", "2026-05-10"))
         )
 
         val analysis = (useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU) as Result.Success).data
@@ -670,5 +664,9 @@ class GetEffectivenessTimelineUseCaseTest {
 
         coVerify(exactly = 1) { oieRepository.getOieData(any(), OieStation.PARNU) }
         coVerify(exactly = 1) { oieRepository.getOieData(any(), any()) }
+    }
+
+    private companion object {
+        val ZYRTEC = MedicationRecord(id = 1, name = "Zyrtec", createdAt = 0)
     }
 }

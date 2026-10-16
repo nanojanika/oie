@@ -137,7 +137,7 @@ private fun EffectivenessTimelinePreview() {
             hasSymptoms = true,
             hasMarkedDay = true,
             symptoms = listOf(ee.nano.domain.model.SymptomRecord(1, "sneezing", "🤧")),
-            takenMedication = true,
+            isMedicationDay = true,
             isMedicationCourseActive = true,
             medications = listOf(ee.nano.domain.model.MedicationRecord(1, "Cetirizine"))
         )

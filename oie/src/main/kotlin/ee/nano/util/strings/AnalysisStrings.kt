@@ -103,9 +103,13 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Sümptomeid pole märgitud",
         AppLanguage.EN to "No symptoms logged"
     ),
-    "analysis.no_medication_logged" to mapOf(
-        AppLanguage.ET to "Ravimeid pole märgitud",
-        AppLanguage.EN to "No medication logged"
+    "analysis.no_medication_scheduled" to mapOf(
+        AppLanguage.ET to "Sel päeval ravimiannust ette nähtud pole",
+        AppLanguage.EN to "No dose scheduled this day"
+    ),
+    "analysis.medication_course_no_dose" to mapOf(
+        AppLanguage.ET to "Ravimikuur käib ({names}), sel päeval annust ette nähtud pole",
+        AppLanguage.EN to "Medication course running ({names}), no dose scheduled this day"
     ),
     "analysis.disclaimer" to mapOf(
         AppLanguage.ET to "Tulemused on personaalseks jälgimiseks",
@@ -126,8 +130,14 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "How are potential interactions identified?"
     ),
     "analysis.logic_desc" to mapOf(
-        AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Sümptomite all on näidatud õietolmu esinemiskorrad sümptomi märkimise ajal (kattuvus), õietolmu esinemiste arv kokku ning esinemiskorrad päevadel, mil võeti ravimeid (💊) ja mil mitte (🧪). Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda põhjuslikkust.",
-        AppLanguage.EN to "Recorded symptoms have been compared with pollen levels, and days where they overlap are highlighted. Under symptoms, you can see pollen occurrences at the time of symptom recording (overlap), total pollen occurrences, and occurrences on days with medication (💊) and without (🧪). Overlaps may help to identify possible relationships, but they do not confirm causation."
+        AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. " +
+            "Sümptomite all on näidatud õietolmu esinemiskorrad sümptomi märkimise ajal (kattuvus), õietolmu esinemiste arv kokku " +
+            "ning esinemiskorrad päevadel, mil ravimikuur nägi ette annuse (💊) ja mil mitte (🧪). " +
+            "Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda põhjuslikkust.",
+        AppLanguage.EN to "Recorded symptoms have been compared with pollen levels, and days where they overlap are highlighted. " +
+            "Under symptoms, you can see pollen occurrences at the time of symptom recording (overlap), total pollen occurrences, " +
+            "and occurrences on days a medication course scheduled a dose (💊) and on other days (🧪). " +
+            "Overlaps may help to identify possible relationships, but they do not confirm causation."
     ),
     "analysis.missing_oie_data" to mapOf(
         AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",

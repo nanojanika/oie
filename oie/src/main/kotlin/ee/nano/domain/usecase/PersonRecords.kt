@@ -17,7 +17,7 @@ import ee.nano.domain.model.knownStamp
 import ee.nano.domain.model.mergeLocalAndMirror
 import ee.nano.domain.model.mergeLocalAndMirrorMedication
 import ee.nano.domain.model.quickMarkLabelsByDate
-import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -74,14 +74,9 @@ internal data class PersonRecords(
     fun toEffectivenessEvidence(period: ClosedRange<String>, catalogue: SyncedSymptomCatalogue): EffectivenessEvidence {
         val shown = inPeriod(period)
         val placed = catalogue.place(shown.diaryDetails)
-        val courseOf = courseOfLog(shown.medication.entries)
-        val recordIds = shown.medication.records.mapTo(HashSet()) { it.id }
         return EffectivenessEvidence(
             diaryEntries = shown.diaryDetails.map { it.entry },
             symptomMarks = shown.symptomMarks,
-            medicationLogs = shown.takenLogs.mapNotNull { log ->
-                courseOf(log.medicationEntryId)?.takeIf { it.medicationId in recordIds }?.let { log.copy(medicationEntryId = it.id) }
-            },
             diarySymptoms = placed.symptoms,
             medicationEntries = shown.medication.entries.filter { it.overlaps(period) },
             symptomRecords = placed.records,
@@ -124,22 +119,7 @@ private fun medicationExport(
 ): Pair<List<MedicationPeriodDisplay>, List<MedicationTakenFact>> {
     val records = layer.records.associateBy { it.id }
     val courseOf = courseOfLog(layer.entries)
-    val periods = layer.entries
-        .filter { it.overlaps(period) }
-        .mapNotNull { entry ->
-            val record = records[entry.medicationId] ?: return@mapNotNull null
-            MedicationPeriodDisplay(
-                medicationName = record.name,
-                isCustom = record.isCustom,
-                category = record.category,
-                startDate = entry.startDate,
-                endDate = entry.endDate,
-                status = entry.statusOn(today),
-                reminderType = entry.reminderType,
-                reminderIntervalDays = entry.reminderIntervalDays,
-                reminderWeekdays = entry.reminderWeekdays
-            )
-        }
+    val periods = medicationPeriodsOf(layer.entries.filter { it.overlaps(period) }, records, today)
     val taken = logs.mapNotNull { log ->
         val entry = courseOf(log.medicationEntryId) ?: return@mapNotNull null
         val record = records[entry.medicationId] ?: return@mapNotNull null
