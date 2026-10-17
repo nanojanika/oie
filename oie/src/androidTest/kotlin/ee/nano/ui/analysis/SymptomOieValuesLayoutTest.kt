@@ -36,6 +36,7 @@ import ee.nano.domain.analysis.SymptomOieSummary
 import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.levelMark
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.subtleDivider
 import ee.nano.ui.theme.color
@@ -192,9 +193,9 @@ class SymptomOieValuesLayoutTest {
     }
 }
 
-private val PRE_SPEED_UP_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
-private val PRE_SPEED_UP_MIN_CARD_WIDTH = 300.dp
-private val PRE_SPEED_UP_MIN_SUB_CARD_WIDTH = 150.dp
+private val PRE_BASELINE_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
+private val PRE_BASELINE_MIN_CARD_WIDTH = 300.dp
+private val PRE_BASELINE_MIN_SUB_CARD_WIDTH = 150.dp
 
 private fun preBaselineFormat(value: Float, lang: AppLanguage): String {
     return NumberFormat.getNumberInstance(localeFor(lang)).apply {
@@ -223,11 +224,13 @@ private fun preBaselineAccessibilityText(
         "value" to preBaselineFormat(oieValue.averageValue, lang),
         "unit" to AppStrings.get("season.unit", lang)
     )
-    val base = PRE_SPEED_UP_PLACEHOLDER.replace(
+    val base = PRE_BASELINE_PLACEHOLDER.replace(
         AppStrings.get("analysis.symptom_oie.accessibility", lang)
     ) { match -> replacements.getValue(match.groupValues[1]) }
 
-    return "$base ($countBreakdown, $exposureInfo)"
+    val level = OieSeverity.fromMeasured(oieValue.averageValue, oieValue.indicator)
+    val levelPart = if (level != OieSeverity.NONE) ", ${level.label(lang)}" else ""
+    return "$base$levelPart ($countBreakdown, $exposureInfo)"
 }
 
 
@@ -323,7 +326,7 @@ private fun PreBaselineSymptomOieValueSections(
                         medicatedCount = summary.medicatedCount,
                         nonMedicatedCount = summary.nonMedicatedCount,
                         modifier = Modifier
-                            .widthIn(min = PRE_SPEED_UP_MIN_CARD_WIDTH)
+                            .widthIn(min = PRE_BASELINE_MIN_CARD_WIDTH)
                             .weight(1f)
                     )
                 }
@@ -441,7 +444,7 @@ private fun PreBaselineSymptomOieValueSection(
                             symptomName = symptomName,
                             oieValue = oieValue,
                             modifier = Modifier
-                                .widthIn(min = PRE_SPEED_UP_MIN_SUB_CARD_WIDTH)
+                                .widthIn(min = PRE_BASELINE_MIN_SUB_CARD_WIDTH)
                                 .weight(1f)
                         )
                     }
@@ -500,8 +503,9 @@ private fun PreBaselineOieValueItem(
                     verticalArrangement = Arrangement.Center,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
+                    val mark = OieSeverity.fromMeasured(oieValue.averageValue, oieValue.indicator).levelMark()
                     Text(
-                        text = "$formattedValue $unit",
+                        text = if (mark.isEmpty()) "$formattedValue $unit" else "$formattedValue $unit $mark",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = preBaselineOieValueColor(oieValue.averageValue, oieValue.indicator),

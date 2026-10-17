@@ -256,7 +256,7 @@ fun AnalysisDataTable(
                             if (isForecastRow) OieSeverity.fromForecast(it, ind)
                             else OieSeverity.fromMeasured(it, ind)
                         }
-                        val shown = if (v != null && v > 0f) String.format(Locale.ROOT, "%.0f", v) else null
+                        val shown = tableCellValue(v)
                         val mark = if (shown != null) oieLevel?.levelMark().orEmpty() else ""
                         StickyCell(
                             text     = if (shown == null) "–" else if (mark.isEmpty()) shown else "$shown $mark",
@@ -434,4 +434,14 @@ fun StickyCell(
         }
         if (feeling != null) TableFeelingBadge(feeling)
     }
+}
+
+private const val TABLE_ROUNDS_TO_ZERO = 0.5f
+
+internal const val TABLE_SMALL_VALUE = "<1"
+
+internal fun tableCellValue(v: Float?): String? = when {
+    v == null || v <= 0f -> null
+    v < TABLE_ROUNDS_TO_ZERO -> TABLE_SMALL_VALUE
+    else -> String.format(Locale.ROOT, "%.0f", v)
 }
