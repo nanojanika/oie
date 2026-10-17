@@ -2,6 +2,8 @@ package ee.nano.ui.common
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -9,12 +11,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +38,14 @@ import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.analysis.AnalysisDataTable
 import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.ui.analysis.SymptomOieValueSections
+import ee.nano.ui.analysis.tableCellValue
+import ee.nano.ui.diary.CalendarDay
+import ee.nano.ui.diary.CalendarLegend
+import ee.nano.ui.diary.DayCell
+import ee.nano.ui.diary.MedicationDayCell
+import ee.nano.ui.diary.OIE_DOTS_TAG
 import ee.nano.ui.diary.OieDaySummary
+import ee.nano.ui.diary.SymptomDayCell
 import ee.nano.ui.forecast.ForecastDayValueCard
 import ee.nano.ui.oie.OieHistoryView
 import ee.nano.ui.oie.SPECIES_CHIP_LEVEL_TAG
@@ -50,18 +64,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.assert
-import ee.nano.ui.diary.CalendarDay
-import ee.nano.ui.diary.CalendarLegend
-import ee.nano.ui.diary.DayCell
-import ee.nano.ui.diary.MedicationDayCell
-import ee.nano.ui.diary.SymptomDayCell
-import ee.nano.ui.diary.OIE_DOTS_TAG
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [RobolectricSdk.TARGET], qualifiers = "w411dp-h891dp")
@@ -122,6 +124,17 @@ class LevelCueTest {
         cell.assertIsDisplayed()
         assertEquals("the mark is drawn in the text shade", OieSeverity.MODERATE.textColor(scheme), textLayout(cell).layoutInput.style.color)
         composeRule.onNode(hasContentDescription("Kask 85, Mõõdukas")).assertExists()
+    }
+
+    @Test
+    fun `a Tabel value above 0 that rounds to 0 shows and reads as under 1 with its mark, never as 0`() {
+        show(AppLanguage.ET) { AnalysisDataTable(tableState(value = "0.3"), monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
+
+        val level = OieSeverity.fromMeasured(0.3f, OieIndicator.BIRCH)
+        composeRule.onNodeWithText("<1 ${level.levelMark()}".trim(), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("Kask <1, ${level.label(AppLanguage.ET)}")).assertExists()
+        assertEquals(0, composeRule.onAllNodesWithText("0 ${level.levelMark()}".trim(), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(listOf(null, null, "<1", "1", "85"), listOf(null, 0f, 0.3f, 0.5f, 85f).map { tableCellValue(it) })
     }
 
     @Test

@@ -74,7 +74,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun iconOnlyBarIs40dpWithIconsThatKeepTheirDescriptions() {
+    fun iconOnlyBarIs48dpWithIconsThatKeepTheirDescriptions() {
         val selected = mutableListOf<NavSection>()
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
@@ -86,7 +86,7 @@ class AppNavigationTest {
             }
         }
 
-        composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(40.dp)
+        composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(48.dp)
         val items = itemsLeftToRight()
         assertEquals(NavSection.values().size, items.size)
         items.forEach { assertEquals("an icon-only item has no label", null, it.config.getOrNull(SemanticsProperties.Text)) }

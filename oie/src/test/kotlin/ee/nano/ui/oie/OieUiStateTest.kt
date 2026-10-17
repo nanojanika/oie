@@ -139,10 +139,17 @@ class OieUiStateTest {
     @Test
     fun `a first visit reuses what start-up loaded, and Refresh asks afresh`() = runTest(dispatcher) {
         var calls = 0
+        var freshCalls = 0
         val counting = object : ee.nano.domain.repository.IOieRepository by repository {
             override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
                 calls++
                 return repository.getOieData(range, station)
+            }
+
+            override suspend fun getOieDataFresh(range: String, station: OieStation): List<OieMeasurement> {
+                calls++
+                freshCalls++
+                return repository.getOieDataFresh(range, station)
             }
         }
         val shared = LoadMeasuredOieUseCase(counting)
@@ -156,6 +163,7 @@ class OieUiStateTest {
         viewModel.fetchOieData()
         settle()
         assertEquals(2, calls)
+        assertEquals("Refresh takes the fresh path", 1, freshCalls)
         assertFalse(viewModel.oieState.value is OieUiState.Error)
     }
 

@@ -72,7 +72,7 @@ class SymptomOieValuesTest {
         composeRule.onNodeWithContentDescription("Aevastamine, 1 kord:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Köha, 2 korda", substring = true).assertIsDisplayed()
         
-        val markedDayOieDesc = oieValueAccessibilityText("Päevamärge", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET)
+        val markedDayOieDesc = oieValueAccessibilityText("Päevamärge", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET, withLevel = true)
         composeRule.onNodeWithContentDescription(markedDayOieDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Aevastamine, 1 kord: 0 ravimiga, 1 ravimita"
@@ -140,7 +140,8 @@ class SymptomOieValuesTest {
             val description = oieValueAccessibilityText(
                 longSymptom.nameEt,
                 oieValue,
-                AppLanguage.EN
+                AppLanguage.EN,
+                withLevel = true
             )
             val item = composeRule.onNodeWithContentDescription(description)
             item.performScrollTo().assertIsDisplayed()
@@ -174,8 +175,8 @@ class SymptomOieValuesTest {
             }
         }
 
-        val birchDescription = oieValueAccessibilityText("Sneezing", birch, AppLanguage.EN)
-        val grassDescription = oieValueAccessibilityText("Sneezing", grass, AppLanguage.EN)
+        val birchDescription = oieValueAccessibilityText("Sneezing", birch, AppLanguage.EN, withLevel = true)
+        val grassDescription = oieValueAccessibilityText("Sneezing", grass, AppLanguage.EN, withLevel = true)
 
         val birchBounds = composeRule.onNodeWithContentDescription(birchDescription).fetchSemanticsNode().boundsInRoot
         val grassBounds = composeRule.onNodeWithContentDescription(grassDescription).fetchSemanticsNode().boundsInRoot
