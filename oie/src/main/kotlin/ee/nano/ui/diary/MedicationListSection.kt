@@ -222,8 +222,8 @@ fun MedicationListSection(
                         }
                     }
 
-                    if (status == MedicationStatus.ACTIVE && onMarkTaken != null &&
-                        (!readOnly || entry.id in takenToday)) {
+                    if (onMarkTaken != null &&
+                        showsTakenRow(status, entry.id in takenToday, readOnly, entry.isActiveOnDate(today))) {
                         val isTaken = entry.id in takenToday
                         Row(
                             modifier              = Modifier
@@ -332,3 +332,6 @@ internal fun courseA11yName(displayName: String, entry: MedicationEntry, status:
         (entry.endDate?.let { " – ${DateUtils.formatFullDate(it, lang)}" } ?: "")
     return "$displayName, ${status.label(lang)}, $dates"
 }
+
+internal fun showsTakenRow(status: MedicationStatus, isTaken: Boolean, readOnly: Boolean, scheduled: Boolean): Boolean =
+    status == MedicationStatus.ACTIVE && (isTaken || (!readOnly && scheduled))

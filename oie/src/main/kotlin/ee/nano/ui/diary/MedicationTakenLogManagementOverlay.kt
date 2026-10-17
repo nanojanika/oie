@@ -430,9 +430,8 @@ fun MedicationTakenLogManagementOverlay(
                             if (mutationInProgress) return@TextButton
                             val entry = selectedEntry ?: return@TextButton
                             val range = mutableRange ?: return@TextButton
-                            val datesToMark = overlayDays
-                                .filter { !it.isPadding && it.dateStr in range && it.dateStr !in takenDates }
-                                .map { it.dateStr }
+                            val datesToMark = selectAllDates(entry, overlayDays, range, takenDates)
+                            if (datesToMark.isEmpty()) return@TextButton
                             datesToMark.forEach { date ->
                                 onMarkTaken(entry.id, date)
                             }
@@ -444,7 +443,8 @@ fun MedicationTakenLogManagementOverlay(
                             mutationInProgress = true
                             reloadTrigger++
                         },
-                        enabled = selectedEntry != null && mutableRange != null && !mutationInProgress,
+                        enabled = !mutationInProgress && selectedEntry != null && mutableRange != null &&
+                            selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates).isNotEmpty(),
                         modifier = Modifier.testTag("medication-log-select-all")
                     ) { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelMedium) }
                     TextButton(
@@ -561,3 +561,12 @@ fun MedicationTakenLogManagementOverlay(
         }
     }
 }
+
+internal fun selectAllDates(
+    entry: MedicationEntry,
+    days: List<CalendarDay>,
+    range: InclusiveDateRange,
+    takenDates: Set<String>
+): List<String> = days
+    .filter { !it.isPadding && it.dateStr in range && it.dateStr !in takenDates && entry.isActiveOnDate(it.dateStr) }
+    .map { it.dateStr }
