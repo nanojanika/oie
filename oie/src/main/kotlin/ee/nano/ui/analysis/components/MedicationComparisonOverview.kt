@@ -34,10 +34,8 @@ import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
-import ee.nano.ui.theme.SeverityLow
-import ee.nano.ui.theme.SeverityModerate
-import ee.nano.ui.theme.SeverityHigh
-import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.textColor
 import ee.nano.ui.theme.subtleDivider
 
 import androidx.compose.ui.draw.drawWithContent
@@ -272,7 +270,7 @@ fun OieComparisonCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.ComparisonCard)
         )
     ) {
         Column(modifier = Modifier.padding(Spacing.lg)) {
@@ -524,6 +522,7 @@ private fun ComparisonItemRow(
 ) {
     val medPercent = RoundingUtils.wholePercentageOf(medCount, medDenominator)
     val nonMedPercent = RoundingUtils.wholePercentageOf(nonMedCount, nonMedDenominator)
+    val highlight = OieSeverity.HIGH.textColor(MaterialTheme.colorScheme)
 
     Row(
         modifier = Modifier
@@ -547,7 +546,7 @@ private fun ComparisonItemRow(
                 text = medCount.toString(),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
-                color = if (medCount > nonMedCount && medDenominator > 0 && nonMedDenominator > 0) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+                color = if (medCount > nonMedCount && medDenominator > 0 && nonMedDenominator > 0) highlight else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -565,7 +564,7 @@ private fun ComparisonItemRow(
                 text = nonMedCount.toString(),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
-                color = if (nonMedCount > medCount && medDenominator > 0 && nonMedDenominator > 0) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+                color = if (nonMedCount > medCount && medDenominator > 0 && nonMedDenominator > 0) highlight else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

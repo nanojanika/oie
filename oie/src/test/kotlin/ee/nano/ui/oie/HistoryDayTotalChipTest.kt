@@ -1,6 +1,7 @@
 package ee.nano.ui.oie
 
 import android.app.Application
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,7 +13,8 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.ui.theme.color
+import ee.nano.ui.theme.OieTheme
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
@@ -34,7 +36,14 @@ class HistoryDayTotalChipTest {
         render(AppLanguage.ET, reading("35", OieIndicator.GRASS))
 
         composeRule.onNodeWithContentDescription("Kokku 35, Mõõdukas").assertExists()
-        assertEquals(OieSeverity.HIGH.color, textColor("35"))
+        assertEquals(OieSeverity.HIGH.textColor(scheme), textColor("35"))
+    }
+
+    @Test
+    fun `the dark theme draws the species value in High's dark text shade`() {
+        render(AppLanguage.ET, reading("35", OieIndicator.GRASS), darkTheme = true)
+
+        assertEquals(OieSeverity.HIGH.textColor(scheme), textColor("35"))
     }
 
     @Test
@@ -44,12 +53,18 @@ class HistoryDayTotalChipTest {
         composeRule.onNodeWithContentDescription("Total 101, High").assertExists()
     }
 
-    private fun render(lang: AppLanguage, vararg rows: OieMeasurement) {
+    private lateinit var scheme: ColorScheme
+
+    private fun render(lang: AppLanguage, vararg rows: OieMeasurement, darkTheme: Boolean = false) {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
-                MaterialTheme { OieHistoryView(measurements = rows.toList()) }
+                OieTheme(darkTheme = darkTheme) {
+                    scheme = MaterialTheme.colorScheme
+                    OieHistoryView(measurements = rows.toList())
+                }
             }
         }
+        composeRule.waitForIdle()
     }
 
     private fun textColor(text: String) =

@@ -4,6 +4,7 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
+import ee.nano.ui.theme.textColor
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction
@@ -19,7 +20,6 @@ import ee.nano.domain.model.label
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.combinedClickable
@@ -582,13 +582,13 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                     val sev = OieSeverity.fromMeasured(m.concentration, ind)
                     Box(
                         modifier = Modifier
-                            .background(sev.color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
+                            .background(sev.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip), shape = MaterialTheme.shapes.small)
                             .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     ) {
                         Text(
                             text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = sev.color,
+                            color = sev.textColor(MaterialTheme.colorScheme),
                             fontWeight = FontWeight.SemiBold
                         )
                     }

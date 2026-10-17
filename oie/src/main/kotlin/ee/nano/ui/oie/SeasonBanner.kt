@@ -75,7 +75,7 @@ fun SeasonBanner(
         modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.Banner)
         )
     ) {
         val vPad  = if (compactHeight) 12.dp else 16.dp

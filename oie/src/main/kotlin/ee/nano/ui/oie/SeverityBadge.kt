@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.style
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -76,14 +77,14 @@ fun SeverityBadge(severity: OieSeverity, modifier: Modifier = Modifier) {
         OhuseireOieLevelBadge(severity = severity, sizeDp = 20)
         Surface(
             shape    = RoundedCornerShape(50),
-            color    = severity.color.copy(alpha = 0.13f),
+            color    = severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Badge),
             modifier = Modifier.wrapContentSize()
         ) {
             Text(
                 text       = severity.label(lang),
                 style      = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color      = severity.color,
+                color      = severity.textColor(MaterialTheme.colorScheme),
                 maxLines   = 1,
                 softWrap   = false,
                 modifier   = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
