@@ -2,17 +2,25 @@ package ee.nano.data.remote
 
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
-import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.time.Duration
 import java.time.YearMonth
+import kotlin.coroutines.cancellation.CancellationException
 
 class OieRepository(
     private val api: OieApiService,
-    private val clock: IClock = DefaultClock()
+    private val clock: IClock,
+    scope: CoroutineScope,
+    ioDispatcher: CoroutineDispatcher
 ) : IOieRepository {
 
     override suspend fun getOieData(
@@ -41,28 +49,54 @@ class OieRepository(
     private suspend fun fetch(
         indicators: String,
         range:      String,
-        station:    OieStation
+        station:    OieStation,
+        fresh:      Boolean = false
     ): List<OieMeasurement> {
-        val bounds = range.split(",").mapNotNull { DateUtils.displayToIso(it.trim()) }
-        val liveStart = DateUtils.addDays(DateUtils.today(clock), -(LIVE_WINDOW_DAYS - 1))
-        if (bounds.size != 2) return call(indicators, range, station)
-        if (bounds[1] < liveStart || bounds[0] >= liveStart) {
-            return dropArchivePadding(call(indicators, range, station))
+        val request = Request(indicators, station, fresh)
+        val rows = request.rows(range)
+        if (rows.isEmpty() && request.servedKept) return Request(indicators, station, fresh = true).rows(range)
+        return rows
+    }
+
+    private inner class Request(val indicators: String, val station: OieStation, val fresh: Boolean) {
+        @Volatile var servedKept = false
+            private set
+
+        suspend fun rows(range: String): List<OieMeasurement> {
+            val bounds = range.split(",").mapNotNull { DateUtils.displayToIso(it.trim()) }
+            val today = DateUtils.today(clock)
+            val liveStart = DateUtils.addDays(today, -(LIVE_WINDOW_DAYS - 1))
+            val rows = if (bounds.size != 2) call(range) else {
+                val (startIso, endIso) = bounds
+                when {
+                    endIso < liveStart -> dropArchivePadding(call(range))
+                    startIso >= liveStart -> dropArchivePadding(live(range, startIso, endIso, today))
+                    else -> split(startIso, endIso, liveStart, today)
+                }
+            }
+            return rows.toList()
         }
-        val (startIso, endIso) = bounds
-        val archiveEnd = DateUtils.addDays(liveStart, -1)
-        return coroutineScope {
-            val archive = async { call(indicators, apiRange(startIso, archiveEnd), station) }
-            val live = async { call(indicators, apiRange(liveStart, endIso), station) }
+
+        private suspend fun split(startIso: String, endIso: String, liveStart: String, today: String) = coroutineScope {
+            val archive = async { call(apiRange(startIso, DateUtils.addDays(liveStart, -1))) }
+            val live = async { live(apiRange(liveStart, endIso), liveStart, endIso, today) }
             val archiveRows = archive.await().filter { it.date < liveStart }
             dropArchivePadding(archiveRows + live.await())
         }
-    }
 
-    private suspend fun call(indicators: String, range: String, station: OieStation): List<OieMeasurement> =
-        apiCall { api.getOieData(indicators = indicators, range = range, stations = station.stationId) }
-            .getOrThrow()
-            .mapNotNull { it.toDomain() }
+        private suspend fun live(range: String, startIso: String, endIso: String, today: String): List<OieMeasurement> =
+            if (endIso >= today) call(range) else call(apiRange(startIso, today)).filter { it.date <= endIso }
+
+        private suspend fun call(range: String): List<OieMeasurement> {
+            val served = fetches.get(FetchKey(indicators, range, station), fresh) {
+                apiCall { api.getOieData(indicators = indicators, range = range, stations = station.stationId) }
+                    .getOrThrow()
+                    .mapNotNull { it.toDomain() }
+            }
+            if (served.kept) servedKept = true
+            return served.value
+        }
+    }
 
     private fun apiRange(startIso: String, endIso: String) =
         "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(endIso)}"
@@ -80,5 +114,38 @@ class OieRepository(
         const val MEASURED_INDICATORS = "44,47,48,49,51,57,59,62"
 
         const val LIVE_WINDOW_DAYS = 14
+    }
+
+    override suspend fun getOieDataFresh(
+        range:   String,
+        station: OieStation
+    ): List<OieMeasurement> = fetch(MEASURED_INDICATORS, range, station, fresh = true)
+
+    private val fetches = SharedFetches<FetchKey, List<OieMeasurement>>(
+        scope = scope,
+        dispatcher = ioDispatcher,
+        clock = clock,
+        limits = SharedFetchLimits(timeout = Sharing.FETCH_TIMEOUT, maxEntries = Sharing.MAX_KEPT_PIECES),
+        failure = ::callerFailure,
+        keep = { it.isNotEmpty() }
+    )
+
+    private fun callerFailure(shared: Throwable): RemoteFetchException = when (shared) {
+        is CancellationException -> RemoteFetchException(RemoteErrorKind.OFFLINE, "Ohuseire fetch was cancelled", shared)
+        else -> RemoteFetchException(shared.remoteErrorKind(), shared.message ?: "Ohuseire fetch failed", shared)
+    }
+
+    private data class FetchKey(val indicators: String, val range: String, val station: OieStation)
+
+    internal object Sharing {
+        private const val FETCH_TIMEOUT_SECONDS = 20L
+
+        val FETCH_TIMEOUT: Duration = Duration.ofSeconds(FETCH_TIMEOUT_SECONDS)
+
+        private const val PIECES_PER_RANGE = 2
+
+        private const val SPARE_PIECES = 2
+
+        val MAX_KEPT_PIECES = OieStation.entries.size * PIECES_PER_RANGE + SPARE_PIECES
     }
 }
