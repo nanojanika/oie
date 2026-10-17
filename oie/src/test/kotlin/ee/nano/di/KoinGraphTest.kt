@@ -322,6 +322,7 @@ class KoinGraphTest {
             AppViewModel::class,
             SettingsViewModel::class,
             ProfileEditorViewModel::class,
+            ee.nano.app.DatabaseGateViewModel::class,
         )
 
         val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(

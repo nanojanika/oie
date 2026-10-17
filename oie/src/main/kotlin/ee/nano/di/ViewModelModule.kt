@@ -1,5 +1,6 @@
 package ee.nano.di
 
+import ee.nano.app.DatabaseGateViewModel
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
@@ -114,4 +115,6 @@ val viewModelModule = module {
     viewModelOf(::SettingsViewModel)
 
     viewModelOf(::ProfileEditorViewModel)
+
+    viewModelOf(::DatabaseGateViewModel)
 }

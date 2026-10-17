@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.room3.useReaderConnection
 import ee.nano.R
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.domain.enum.DatabaseOpenFailure
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
 import ee.nano.util.AppStrings
@@ -24,27 +25,15 @@ object DatabaseUpdateNotice {
     const val NOTIFICATION_TAG = "database_update"
     const val NOTIFICATION_ID = 1
 
-    fun openOrNotify(
-        context: Context,
-        open: (Context) -> DiaryDatabase = ::openDiaryDatabase
-    ): DiaryDatabase? {
-        val db = try {
-            open(context)
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Diary database could not be opened", e)
-            if (needsUpdate(e)) runCatching { show(context) }.onFailure { AppLog.w(TAG, "Database update notice failed", it) }
-            return null
-        }
-        runCatching { clear(context) }.onFailure { AppLog.w(TAG, "Clearing the database update notice failed", it) }
-        return db
-    }
+    fun openOrNotify(context: Context, open: (Context) -> DiaryDatabase = ::openDiaryDatabase): DiaryDatabase? =
+        (openForResult(context, open) as? DatabaseOpenResult.Opened)?.db
 
     internal fun needsUpdate(error: Exception): Boolean =
         error is IllegalStateException && !error.message.orEmpty().startsWith(ROOM_LOCK_FAILURE)
 
     internal const val ROOM_LOCK_FAILURE = "Unable to open database"
 
-    fun show(context: Context) {
+    fun show(context: Context, failure: DatabaseOpenFailure) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -56,10 +45,10 @@ object DatabaseUpdateNotice {
             return
         }
         val lang = reminderLanguage()
-        val body = AppStrings.get("notif.db_update_body", lang)
+        val body = AppStrings.get(failure.bodyKey, lang)
         val notification = NotificationCompat.Builder(context, channelFor(context, lang))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(AppStrings.get("notif.db_update_title", lang))
+            .setContentTitle(AppStrings.get(failure.titleKey, lang))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -123,4 +112,25 @@ object DatabaseUpdateNotice {
 
     private const val ACTION_OPEN_APP = "ee.nano.action.OPEN_FROM_DATABASE_NOTICE"
     private const val TAG = "DatabaseUpdateNotice"
+
+    fun openForResult(context: Context, open: (Context) -> DiaryDatabase = ::openDiaryDatabase): DatabaseOpenResult {
+        val db = try {
+            open(context)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Diary database could not be opened", e)
+            val failure = failureOf(e)
+            runCatching { show(context, failure) }.onFailure { AppLog.w(TAG, "Database update notice failed", it) }
+            return DatabaseOpenResult.Failed(failure)
+        }
+        runCatching { clear(context) }.onFailure { AppLog.w(TAG, "Clearing the database update notice failed", it) }
+        return DatabaseOpenResult.Opened(db)
+    }
 }
+
+sealed interface DatabaseOpenResult {
+    data class Opened(val db: DiaryDatabase) : DatabaseOpenResult
+    data class Failed(val failure: DatabaseOpenFailure) : DatabaseOpenResult
+}
+
+internal fun failureOf(error: Exception): DatabaseOpenFailure =
+    if (DatabaseUpdateNotice.needsUpdate(error)) DatabaseOpenFailure.NEEDS_UPDATE else DatabaseOpenFailure.CANNOT_OPEN

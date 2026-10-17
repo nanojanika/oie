@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         applySystemBars(themeMode, darkTheme = themeMode.isDark(systemDark = resources.configuration.isNightMode()))
         super.onCreate(savedInstanceState)
         launchNavigation.onCreate(intent, savedInstanceState)
+        val databaseGate = viewModel<DatabaseGateViewModel>().value
         setContent {
             val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDarkTheme()
@@ -49,7 +50,11 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(appViewModel, launchNavigation.pending, onLaunchNavigationHandled = launchNavigation::consume)
+                    val gate by databaseGate.state.collectAsStateWithLifecycle()
+                    val language by appViewModel.language.collectAsStateWithLifecycle()
+                    DatabaseGateContent(gate, language) {
+                        AppRoot(appViewModel, launchNavigation.pending, onLaunchNavigationHandled = launchNavigation::consume)
+                    }
                 }
             }
         }
