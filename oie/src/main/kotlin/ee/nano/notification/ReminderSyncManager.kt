@@ -14,6 +14,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.DateUtils
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -88,12 +89,15 @@ class ReminderSyncManager(
     private val reminders: IMedicationReminderScheduler,
     private val ownCollections: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
     private val ownRoomLock: Mutex = Mutex(),
+    private val personCourses: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
+    private val onReplan: () -> Unit = {},
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L
 ) {
     private val tag = "ReminderSyncManager"
     private val currentDay = MutableStateFlow(todayProvider())
     private val takenCache = DateScopedTakenCache(currentDay.value)
+    private val lastSynced = ConcurrentHashMap<Pair<MedicationSubjectKind, String>, Any>()
 
     private suspend fun replanRoomRemindersIfNeeded(revoked: Boolean) {
         try {
@@ -120,6 +124,7 @@ class ReminderSyncManager(
                     takenCache.update(today, emptySet())
                     currentDay.value = today
                     reminders.rescheduleAllReminders()
+                    onReplan()
                 }
             }
         }
@@ -141,13 +146,14 @@ class ReminderSyncManager(
                 linkedChildrenData.childrenMedicationEntries,
                 linkedChildrenData.childrenMedicationRecords,
                 linkedChildrenData.linkedChildren,
+                personCourses,
                 currentDay
-            ) { entryMap, recordMap, children, _ ->
+            ) { entryMap, recordMap, children, _, _ ->
                 val names = children.associate { it.uid to it.nickname }
                 entryMap.map { (uid, entries) ->
                     ReminderContext(MedicationSubjectKind.CHILD, uid, uid, entries, recordMap[uid].orEmpty().associateBy { it.id }, names[uid])
                 }
-            }.collect { contexts -> contexts.forEach(::syncReminders) }
+            }.collect { contexts -> syncChanged(MedicationSubjectKind.CHILD, contexts) }
         }
 
         scope.launch {
@@ -155,13 +161,14 @@ class ReminderSyncManager(
                 dependentsData.dependentMedicationEntries,
                 dependentsData.dependentMedicationRecords,
                 dependentsData.dependents,
+                personCourses,
                 currentDay
-            ) { entryMap, recordMap, dependents, _ ->
+            ) { entryMap, recordMap, dependents, _, _ ->
                 val names = dependents.associate { it.id to it.nickname }
                 entryMap.map { (id, entries) ->
                     ReminderContext(MedicationSubjectKind.DEPENDENT, id, id, entries, recordMap[id].orEmpty().associateBy { it.id }, names[id])
                 }
-            }.collect { contexts -> contexts.forEach(::syncReminders) }
+            }.collect { contexts -> syncChanged(MedicationSubjectKind.DEPENDENT, contexts) }
         }
 
         scope.launch {
@@ -214,11 +221,21 @@ class ReminderSyncManager(
         scope.launch {
             try {
                 allReminderContexts().forEach(::syncReminders)
+                onReplan()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(tag, "Replanning synced reminders failed", e)
             }
+        }
+    }
+
+    private fun syncChanged(kind: MedicationSubjectKind, contexts: List<ReminderContext>) {
+        val listed = contexts.mapTo(HashSet()) { it.subjectUid }
+        lastSynced.keys.removeAll { it.first == kind && it.second !in listed }
+        contexts.forEach { context ->
+            val state = Triple(context, personCourses.value[context.subjectUid], currentDay.value)
+            if (lastSynced.put(kind to context.subjectUid, state) != state) syncReminders(context)
         }
     }
 
@@ -266,8 +283,10 @@ class ReminderSyncManager(
         if (enabledReminders.isNotEmpty()) {
             scope.launch {
                 ownRoomLock.withLock {
-                    val adopted = autoAdoptReminders(reminderContext, enabledReminders)
-                    enabledReminders.forEach { remote -> scheduleSynced(reminderContext, remote, adopted[remote], today) }
+                    val listed = if (reminderContext.subjectKind == MedicationSubjectKind.OWN) enabledReminders
+                    else enabledReminders.listedIn(personCourses.value[reminderContext.subjectUid])
+                    val adopted = autoAdoptReminders(reminderContext, listed)
+                    listed.forEach { remote -> scheduleSynced(reminderContext, remote, adopted[remote], today) }
                 }
             }
         }
@@ -291,9 +310,10 @@ class ReminderSyncManager(
                     localEntry.remoteId != null &&
                     localEntry.remoteId !in activeRemoteIds
             }
-            val serverCourses = if (isOwn) ownCollections.value["medicationEntries"]?.takeIf { it.fromServer } ?: return@withLock else null
+            val courses = if (targetUid == null) ownCollections.value["medicationEntries"] else personCourses.value[targetUid]
+            if (courses?.fromServer == false || (courses == null && targetUid == null)) return@withLock
             staleLocalEntries
-                .filter { serverCourses == null || it.remoteId !in serverCourses.ids }
+                .filter { courses == null || it.remoteId !in courses.ids }
                 .forEach { staleEntry ->
                     reminders.cancelReminder(staleEntry)
                     AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
@@ -409,6 +429,9 @@ internal suspend fun IMedicationRepository.localReminderCourse(
         roomTargetUid
     )
 }
+
+private fun List<MedicationEntry>.listedIn(list: OwnCollection?): List<MedicationEntry> =
+    list?.takeIf { it.fromServer }?.let { server -> filter { (it.remoteId ?: it.id) in server.ids } } ?: this
 
 private fun MedicationEntry.isReminderDueOn(date: String): Boolean =
     reminderEnabled && statusOn(date) != MedicationStatus.COMPLETED && isActiveOnDate(date)

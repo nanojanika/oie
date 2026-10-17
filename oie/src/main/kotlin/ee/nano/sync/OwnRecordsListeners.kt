@@ -101,7 +101,7 @@ internal class OwnRecordsListeners(
         }
     }
 
-    fun takeRemoved(): List<OwnDocIdentity> = synchronized(lock) { if (listening) snapshots.take() else emptyList() }
+    fun takeRemoved(ready: (OwnDocIdentity) -> Boolean): List<OwnDocIdentity> = synchronized(lock) { if (listening) snapshots.take(ready) else emptyList() }
 
     fun forgetRegistration() = install.markRegistered("")
 
@@ -247,7 +247,7 @@ private fun <T> documentsOf(docIds: Set<String>, items: List<T>, identify: (T) -
     return docIds.mapNotNull { it.toLongOrNull() }.associateWith { byId[it] }
 }
 
-private fun courseIdentityOf(course: MedicationEntry, recordNames: Map<Long, String>) =
+internal fun courseIdentityOf(course: MedicationEntry, recordNames: Map<Long, String>) =
     OwnCourseIdentity(course.remoteId ?: course.id, course.createdAt, course.startDate, recordNames[course.medicationId])
 
 private fun wanted(parents: Boolean?, otherDevice: Boolean?): Boolean? = when {

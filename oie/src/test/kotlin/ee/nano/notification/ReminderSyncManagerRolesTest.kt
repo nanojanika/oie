@@ -15,7 +15,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.sync.OwnCollection
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.OwnCourseIdentity
+import ee.nano.sync.PersonCourseDeletions
+import ee.nano.testsupport.FakeLocalDataWipe
 import ee.nano.testsupport.FakeMedicationRepository
+import kotlinx.coroutines.sync.Mutex
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.startReceiverKoin
@@ -51,6 +55,8 @@ class ReminderSyncManagerRolesTest {
     private val medications = FakeMedicationRepository()
     private var replans = 0
     private var replanSucceeds = true
+    private val cancelled = mutableListOf<MedicationEntry>()
+    private val scheduledIds = mutableListOf<Long>()
 
     @Before
     fun setUp() {
@@ -174,7 +180,91 @@ class ReminderSyncManagerRolesTest {
         assertTrue("the edit turned the reminder off", shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.isEmpty())
     }
 
-    private fun TestScope.manager(ownCollections: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap())) = ReminderSyncManager(
+    @Test
+    fun `a child's course deleted on another device arms nothing at the next boot re-plan`() = runTest {
+        childWithCourse()
+        val lock = Mutex()
+        val deletions = PersonCourseDeletions(backgroundScope, FakeLocalDataWipe(medications = medications), medications, scheduler(), lock)
+        manager(personCourses = deletions.courses, lock = lock).start()
+        runCurrent()
+        val adopted = medications.entries.single()
+        assertEquals(1, alarms().size)
+
+        val registration = Any()
+        deletions.note("child", registration, fromServer = true, docs = mapOf(22L to OwnCourseIdentity(22L, adopted.createdAt, adopted.startDate, "Aerius")))
+        roles.childrenMedicationEntries.value = mapOf("child" to emptyList())
+        deletions.note("child", registration, fromServer = true, docs = emptyMap())
+        runCurrent()
+        scheduler().rescheduleAllRemindersAndAwait()
+
+        assertTrue(medications.entries.isEmpty())
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `a person's course its latest server list lacks is neither adopted nor armed`() = runTest {
+        childWithCourse()
+        manager(personCourses = MutableStateFlow(mapOf("child" to OwnCollection(emptySet(), fromServer = true)))).start()
+        runCurrent()
+
+        assertTrue(medications.entries.isEmpty())
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `a person's stale alarm waits on a cache list and is cancelled, alarm only, without one`() = runTest {
+        roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
+        roles.childrenMedicationEntries.value = mapOf("child" to emptyList())
+        medications.insertMedicationWithFreshId(record(2L, "Aerius"))
+        val copy = medications.insertMedicationEntryWithFreshId(course(id = 501L, medicationId = 2L).copy(remoteId = 77L, targetUid = "child"))
+        val courses = MutableStateFlow(mapOf("child" to OwnCollection(emptySet(), fromServer = false)))
+
+        manager(personCourses = courses).start()
+        runCurrent()
+        assertTrue("a cache list proves nothing", cancelled.isEmpty())
+
+        courses.value = emptyMap()
+        runCurrent()
+        assertEquals(listOf(copy.id), cancelled.map { it.id })
+        assertEquals(listOf(copy.id), medications.entries.map { it.id })
+    }
+
+    @Test
+    fun `one person's course list syncs only that person again`() = runTest {
+        roles.linkedChildren.value = listOf(LinkedChild("a", "A", "🦊", 0), LinkedChild("b", "B", "🐻", 1))
+        roles.childrenMedicationRecords.value = mapOf("a" to listOf(record(2L, "Aerius")), "b" to listOf(record(3L, "Telfast")))
+        roles.childrenMedicationEntries.value = mapOf("a" to listOf(course(id = 22L, medicationId = 2L)), "b" to listOf(course(id = 33L, medicationId = 3L)))
+        val courses = MutableStateFlow<Map<String, OwnCollection>>(emptyMap())
+        manager(personCourses = courses).start()
+        runCurrent()
+        val before = scheduledIds.groupingBy { it }.eachCount()
+
+        courses.value = mapOf("a" to OwnCollection(setOf(22L), fromServer = true))
+        runCurrent()
+
+        val after = scheduledIds.groupingBy { it }.eachCount()
+        assertEquals(before.getValue(22L) + 1, after.getValue(22L))
+        assertEquals(before.getValue(33L), after.getValue(33L))
+    }
+
+    private fun childWithCourse() {
+        roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
+        roles.childrenMedicationRecords.value = mapOf("child" to listOf(record(2L, "Aerius")))
+        roles.childrenMedicationEntries.value = mapOf("child" to listOf(course(id = 22L, medicationId = 2L)))
+    }
+
+    private fun alarms() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+
+    private var realScheduler: MedicationReminderScheduler? = null
+
+    private fun TestScope.scheduler(): MedicationReminderScheduler =
+        realScheduler ?: MedicationReminderScheduler(app, medications, UserProfileStore(app), DefaultClock(), backgroundScope).also { realScheduler = it }
+
+    private fun TestScope.manager(
+        ownCollections: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
+        personCourses: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
+        lock: Mutex = Mutex()
+    ) = ReminderSyncManager(
         context = app,
         syncAuth = roles,
         ownRemoteData = roles,
@@ -185,8 +275,10 @@ class ReminderSyncManagerRolesTest {
         scope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         dayCheckIntervalMillis = 60_000L,
-        reminders = countingReplans(MedicationReminderScheduler(app, medications, UserProfileStore(app), DefaultClock(), backgroundScope)),
+        reminders = countingReplans(scheduler()),
         ownCollections = ownCollections,
+        ownRoomLock = lock,
+        personCourses = personCourses,
     )
 
     private fun countingReplans(scheduler: MedicationReminderScheduler): IMedicationReminderScheduler =
@@ -194,6 +286,16 @@ class ReminderSyncManagerRolesTest {
             override suspend fun replanAllReminders(): Boolean {
                 replans++
                 return replanSucceeds
+            }
+
+            override fun cancelReminder(entry: MedicationEntry) {
+                cancelled += entry
+                scheduler.cancelReminder(entry)
+            }
+
+            override fun scheduleReminder(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) {
+                scheduledIds += entry.remoteId ?: entry.id
+                scheduler.scheduleReminder(entry, medicationName, personName, isCustom)
             }
         }
 

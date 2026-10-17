@@ -28,13 +28,13 @@ internal class OwnDeletionSweep(
 
     init {
         scope.launch { own.removedDocuments.collect { if (it.isNotEmpty()) sweep() } }
-        scope.launch { own.collections.collect { restore(it) } }
+        scope.launch { own.collections.collect { restore(it); if (own.removedDocuments.value.isNotEmpty()) sweep() } }
     }
 
     suspend fun sweep() = lock.withLock {
         val latest = own.collections.value
-        val gone = own.takeRemoved().filter { identity ->
-            latest[identity.collection]?.takeIf { it.fromServer }?.let { identity.docId !in it.ids } == true
+        val gone = own.takeRemoved { latest[it.collection]?.fromServer == true }.filter { identity ->
+            latest[identity.collection]?.let { identity.docId !in it.ids } == true
         }
         if (gone.isEmpty()) return@withLock
         try {

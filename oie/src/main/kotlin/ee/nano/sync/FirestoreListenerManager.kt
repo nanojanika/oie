@@ -63,7 +63,7 @@ internal class FirestoreListenerManager {
                 }
                 val items = snap?.documents?.mapNotNull { doc -> mapOrSkip(key, doc, mapper) } ?: emptyList()
                 onUpdate(items)
-                onSnapshot(snap?.metadata?.isFromCache == false, snap?.documents?.mapTo(HashSet()) { it.id }.orEmpty())
+                onSnapshot(snap?.metadata?.let { !it.isFromCache && !it.hasPendingWrites() } == true, snap?.documents?.mapTo(HashSet()) { it.id }.orEmpty())
                 markSettledIfCurrent(key, thisReg[0])
             }
             thisReg[0] = reg

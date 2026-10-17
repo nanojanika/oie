@@ -1,7 +1,9 @@
 package ee.nano.domain.repository
 
+import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.SweptOwnRecord
+import ee.nano.domain.model.SweptTargetCourse
 
 interface ILocalDataWipe {
     suspend fun clearAllUserData()
@@ -15,4 +17,8 @@ interface ILocalDataWipe {
     suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord>
 
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean
+
+    suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse>
+
+    suspend fun restoreSweptTargetCourse(swept: SweptTargetCourse): Boolean
 }

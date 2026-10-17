@@ -119,9 +119,11 @@ class OwnRecordsListenersTest {
 
         fake.seed("marks/$UID/symptomMarks/3", mapOf("date" to "2026-10-03", "createdAt" to 3L))
         fake.emit("marks/$UID/symptomMarks")
+        assertEquals(listOf(listOf(OwnMarkIdentity(2L, "2026-10-02", 2L))), wipe.ownDeletions)
+
         fake.remove("marks/$UID/symptomMarks/3")
         fake.emit("marks/$UID/symptomMarks")
-        assertEquals(listOf(listOf(OwnMarkIdentity(3L, "2026-10-03", 3L))), wipe.ownDeletions)
+        assertEquals(listOf(listOf(OwnMarkIdentity(2L, "2026-10-02", 2L)), listOf(OwnMarkIdentity(3L, "2026-10-03", 3L))), wipe.ownDeletions)
     }
 
     @Test
@@ -179,6 +181,53 @@ class OwnRecordsListenersTest {
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
         assertEquals(listOf(5L), wipe.restored.map { it.mark?.id })
+    }
+
+    @Test
+    fun `a cache list between two server lists hides no deletion`() {
+        val wipe = FakeLocalDataWipe()
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        own.start(UID)
+        fake.seed("marks/$UID/quickMarks/5", mapOf("date" to "2026-10-05", "icon" to "x"))
+        fake.emit("marks/$UID/quickMarks")
+
+        fake.remove("marks/$UID/quickMarks/5")
+        fake.emit("marks/$UID/quickMarks", fromCache = true)
+        assertTrue("a cache list proves nothing", wipe.ownDeletions.isEmpty())
+        fake.seed("marks/$UID/quickMarks/6", mapOf("date" to "2026-10-06", "icon" to "y"))
+        fake.emit("marks/$UID/quickMarks")
+
+        assertEquals(listOf(5L), wipe.ownDeletions.flatten().map { it.docId })
+    }
+
+    @Test
+    fun `a deletion whose collection has no server list when the sweep runs waits for one, and an unsent-write list proves none`() {
+        val wipe = FakeLocalDataWipe()
+        val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
+        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        own.start(UID)
+        fake.seed("marks/$UID/symptomMarks/7", mapOf("date" to "2026-10-07", "createdAt" to 7L))
+        fake.seed("marks/$UID/symptomMarks/8", mapOf("date" to "2026-10-08", "createdAt" to 8L))
+        fake.emit("marks/$UID/symptomMarks")
+
+        fake.remove("marks/$UID/symptomMarks/8")
+        fake.emit("marks/$UID/symptomMarks", pendingWrites = true)
+        sweepScope.testScheduler.runCurrent()
+        assertTrue(wipe.ownDeletions.isEmpty())
+
+        fake.seed("marks/$UID/symptomMarks/8", mapOf("date" to "2026-10-08", "createdAt" to 8L))
+        fake.emit("marks/$UID/symptomMarks")
+        fake.remove("marks/$UID/symptomMarks/7")
+        fake.emit("marks/$UID/symptomMarks")
+        fake.seed("marks/$UID/symptomMarks/9", mapOf("date" to "2026-10-09", "createdAt" to 9L))
+        fake.emit("marks/$UID/symptomMarks", fromCache = true)
+        sweepScope.testScheduler.runCurrent()
+        assertTrue(wipe.ownDeletions.isEmpty())
+
+        fake.seed("marks/$UID/symptomMarks/10", mapOf("date" to "2026-10-10", "createdAt" to 10L))
+        fake.emit("marks/$UID/symptomMarks")
+        sweepScope.testScheduler.runCurrent()
+        assertEquals(listOf(listOf(OwnMarkIdentity(7L, "2026-10-07", 7L))), wipe.ownDeletions)
     }
 
     @Test
