@@ -50,7 +50,7 @@ import java.io.File
 
 val repositoryModule = module {
 
-    single<IOieRepository> { OieRepository(api = get(), clock = get()) }
+    single<IOieRepository> { OieRepository(api = get(), clock = get(), scope = get(), ioDispatcher = get(IO_DISPATCHER)) }
 
     single { OieForecastRepository(dataSource = get(), clock = get(), scope = get()) } bind IOieForecastRepository::class
 

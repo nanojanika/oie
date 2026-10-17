@@ -8,6 +8,8 @@ import ee.nano.domain.model.FORECAST_PAST_DAYS
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.isPlaceholderValue
 import ee.nano.domain.model.lastMeasuredDay
+import ee.nano.domain.model.measuredIndicatorIds
+import ee.nano.domain.model.measuredLookupRange
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
@@ -102,9 +104,8 @@ class GetMergedOieDataUseCase(
         station: OieStation,
         today: String
     ): List<OieMeasurement> {
-        val lookupEnd = if (endIso < today && endIso >= DateUtils.addDays(today, -FORECAST_PAST_DAYS)) today else endIso
-        val indicatorStr = OieIndicator.entries.map { it.id }.sorted().joinToString(",")
-        val range = "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(lookupEnd)}"
+        val indicatorStr = measuredIndicatorIds()
+        val range = measuredLookupRange(startIso, endIso, today)
         return oieRepo.getOieDataCustom(indicatorStr, range, station)
     }
 

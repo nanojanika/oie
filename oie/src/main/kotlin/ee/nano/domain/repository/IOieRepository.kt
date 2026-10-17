@@ -21,4 +21,9 @@ interface IOieRepository {
         month:   Int,
         station: OieStation = OieStation.DEFAULT
     ): List<OieMeasurement>
+
+    suspend fun getOieDataFresh(
+        range:   String,
+        station: OieStation = OieStation.DEFAULT
+    ): List<OieMeasurement> = getOieData(range, station)
 }

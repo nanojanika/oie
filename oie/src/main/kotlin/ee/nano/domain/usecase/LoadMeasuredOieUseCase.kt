@@ -65,7 +65,7 @@ class LoadMeasuredOieUseCase(
                     }
                 }
                 if (answer != null) return@withLock answer.rows
-                val rows = repository.getOieData(key.range, key.station).filterNot { it.isForecast }
+                val rows = fetch(key, refresh).filterNot { it.isForecast }
                 synchronized(guard) {
                     kept.removeAll { it.key == key }
                     kept.addFirst(Answer(key, rows, ++generation))
@@ -90,4 +90,7 @@ class LoadMeasuredOieUseCase(
             if (custom != null) "${DateUtils.isoToApiFormat(custom.first)},${DateUtils.isoToApiFormat(custom.second)}"
             else preset.toRange(today, extraDays = LAGGING_STATION_BUFFER_DAYS)
     }
+
+    private suspend fun fetch(key: Key, refresh: Boolean): List<OieMeasurement> =
+        if (refresh) repository.getOieDataFresh(key.range, key.station) else repository.getOieData(key.range, key.station)
 }

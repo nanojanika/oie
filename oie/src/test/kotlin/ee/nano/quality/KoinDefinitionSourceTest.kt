@@ -1,6 +1,5 @@
 package ee.nano.quality
 
-import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.sync.OutboxFlusher
 import ee.nano.testsupport.kotlinWithoutCommentsAndLiterals
@@ -78,7 +77,7 @@ class KoinDefinitionSourceTest {
 
     @Test
     fun `the constructor check flags defaulted parameters and second constructors`() {
-        assertEquals("a defaulted parameter", referenceProblem(OieRepository::class.java))
+        assertEquals("a defaulted parameter", referenceProblem(DefaultedParameter::class.java))
         assertEquals("a defaulted parameter", referenceProblem(OieForecastRepository::class.java))
         assertEquals("2 public constructors", referenceProblem(TwoConstructors::class.java))
         assertEquals(null, referenceProblem(OutboxFlusher::class.java))
@@ -130,6 +129,8 @@ class KoinDefinitionSourceTest {
     }
 
     private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset).count { it == '\n' } + 1
+
+    class DefaultedParameter(val id: Int, val name: String = "")
 
     class TwoConstructors(val name: String) {
         constructor(number: Int) : this(number.toString())

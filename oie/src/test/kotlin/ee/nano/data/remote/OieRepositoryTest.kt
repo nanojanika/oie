@@ -5,8 +5,10 @@ import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.model.remoteErrorKind
 import ee.nano.testsupport.TestClock
+import ee.nano.testsupport.virtualTimeAppScope
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,7 +22,7 @@ class OieRepositoryTest {
     @Test
     fun `default measured fetch uses ohuseire measured pollen indicators only`() = runBlocking {
         val api = RecordingOieApiService()
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         repository.getOieData("01.06.2026,02.06.2026", OieStation.TARTU)
 
@@ -34,7 +36,7 @@ class OieRepositoryTest {
     @Test
     fun `custom measured fetch keeps selected indicator ids and measured pollen type`() = runBlocking {
         val api = RecordingOieApiService()
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         repository.getOieDataCustom("48,49", "01.06.2026,30.06.2026", OieStation.PARNU)
 
@@ -47,7 +49,7 @@ class OieRepositoryTest {
     @Test
     fun `a range reaching into the live window ends on the station's last real day, not the archive padding`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -60,7 +62,7 @@ class OieRepositoryTest {
     @Test
     fun `a range inside the live window is fetched once as asked`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("25.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -71,7 +73,7 @@ class OieRepositoryTest {
     @Test
     fun `a historical range is fetched once as asked`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieDataForMonth(2026, 8, OieStation.TALLINN)
 
@@ -82,7 +84,7 @@ class OieRepositoryTest {
     @Test
     fun `a station silent through the live window loses only the archive's trailing zero days`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-09-10")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("01.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -92,7 +94,7 @@ class OieRepositoryTest {
     @Test
     fun `a measured zero day inside the live window is the latest measured day`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01", zeroDays = setOf("2026-10-01"))
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -102,7 +104,7 @@ class OieRepositoryTest {
     @Test
     fun `a historical range loses the archive padding after the station's last real day`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-09-10")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("01.09.2026,20.09.2026", OieStation.TALLINN)
 
@@ -113,7 +115,7 @@ class OieRepositoryTest {
     @Test
     fun `a decimal comma reading is never taken for padding`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-09-10", lastDayValue = "1,5")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("01.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -123,7 +125,7 @@ class OieRepositoryTest {
     @Test
     fun `a live call answered in archive form is still cleared of padding`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01", today = "2026-10-09")
-        val repository = OieRepository(api, clock)
+        val repository = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
 
@@ -132,7 +134,7 @@ class OieRepositoryTest {
 
     @Test
     fun `an api failure in either part reaches the caller`() = runBlocking {
-        val repository = OieRepository(FailingOieApiService { throw java.io.IOException("ohuseire unreachable") }, clock)
+        val repository = OieRepository(FailingOieApiService { throw java.io.IOException("ohuseire unreachable") }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val failure = runCatching { repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN) }
 
@@ -141,7 +143,7 @@ class OieRepositoryTest {
 
     @Test
     fun `an http error status reaches the caller as a server fault`() = runBlocking {
-        val repository = OieRepository(FailingOieApiService { throw httpError(503) }, clock)
+        val repository = OieRepository(FailingOieApiService { throw httpError(503) }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val failure = runCatching { repository.getOieData("25.09.2026,07.10.2026", OieStation.TALLINN) }
 
@@ -149,21 +151,21 @@ class OieRepositoryTest {
     }
 
     @Test
-    fun `a malformed body in a split fetch propagates unchanged and reads as a server fault`() = runBlocking {
+    fun `a malformed body in a split fetch reads as a server fault with the parse error as its cause`() = runBlocking {
         val malformed = kotlinx.serialization.SerializationException("not a list")
-        val repository = OieRepository(FailingOieApiService { throw malformed }, clock)
+        val repository = OieRepository(FailingOieApiService { throw malformed }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
 
         val failure = runCatching { repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN) }.exceptionOrNull()
 
-        assertTrue("got $failure", failure is kotlinx.serialization.SerializationException)
-        assertEquals(RemoteErrorKind.SERVER, failure!!.remoteErrorKind())
+        assertTrue("got ${failure?.cause}", failure?.cause is kotlinx.serialization.SerializationException)
+        assertEquals(RemoteErrorKind.SERVER, kindOf(failure))
     }
 
     @Test
     fun `wire rows become measured domain rows`() = runBlocking {
         val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
 
-        val rows = OieRepository(api, clock).getOieData("25.09.2026,07.10.2026", OieStation.TALLINN)
+        val rows = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher()).getOieData("25.09.2026,07.10.2026", OieStation.TALLINN)
 
         assertTrue(rows.isNotEmpty())
         assertTrue(rows.none { it.isForecast })
@@ -179,7 +181,7 @@ class OieRepositoryTest {
             )
         )
 
-        val rows = OieRepository(api, clock).getOieData("01.10.2026,07.10.2026", OieStation.TALLINN)
+        val rows = OieRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher()).getOieData("01.10.2026,07.10.2026", OieStation.TALLINN)
 
         assertEquals(listOf(1, 3), rows.map { it.id })
         assertEquals(listOf(4f, null), rows.map { it.concentration })
