@@ -61,7 +61,10 @@ internal val ForecastStrings = mapOf(
         AppLanguage.EN to "Shown for {date}."
     ),
     "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
-    "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
+    "forecast.unavailable.no_species" to mapOf(
+        AppLanguage.ET to "Lähipäevade prognoosis pole ühtegi kuvatavat liiki.",
+        AppLanguage.EN to "The forecast has no species to show for the coming days."
+    ),
     "forecast.unavailable.no_days_to_show" to mapOf(AppLanguage.ET to "Prognoosis pole kuvatavaid päevi.", AppLanguage.EN to "The forecast has no days to show."),
     "forecast.error.offline" to mapOf(AppLanguage.ET to "Prognoosi ei saanud laadida: ühendus puudub või on liiga aeglane.", AppLanguage.EN to "Couldn't load the forecast: no connection, or it is too slow."),
     "forecast.error.server" to mapOf(AppLanguage.ET to "Prognoosi ei saanud Open-Meteo teenusest kätte või rakendus ei suutnud seda lugeda. Proovi hiljem uuesti.", AppLanguage.EN to "The forecast could not be fetched from Open-Meteo or read by the app. Try again later."),
