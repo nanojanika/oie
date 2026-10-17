@@ -7,10 +7,12 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteFullException
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.DatabaseOpenFailure
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.RobolectricSdk
@@ -114,14 +116,17 @@ class DatabaseUpdateNoticeTest {
     }
 
     @Test
-    fun `a full disk is only logged, since an app update would not help`() {
-        assertNull(DatabaseUpdateNotice.openOrNotify(app) { throw SQLiteFullException("database or disk is full") })
+    fun `a full disk posts the could-not-open notice, not the update one`() {
+        UserProfileStore(app).setLanguage(AppLanguage.ET)
 
-        assertNull(notice())
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, { throw SQLiteFullException("database or disk is full") }))
+
+        assertEquals("Päevikut ei saa avada", notice()?.extras?.getString(Notification.EXTRA_TITLE))
     }
 
     @Test
-    fun `a lock file Room3 cannot create is only logged, since an app update would not help`() {
+    fun `a lock file Room3 cannot create posts the could-not-open notice, not the update one`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
         val db = app.getDatabasePath("pollen_diary.db")
         val lock = java.io.File(db.path + ".lck")
         lock.deleteRecursively()
@@ -129,7 +134,7 @@ class DatabaseUpdateNoticeTest {
         try {
             assertNull(DatabaseUpdateNotice.openOrNotify(app))
 
-            assertNull(notice())
+            assertEquals("The diary cannot be opened", notice()?.extras?.getString(Notification.EXTRA_TITLE))
         } finally {
             DiaryDatabase.resetInstanceForTests()
             lock.deleteRecursively()
@@ -186,7 +191,7 @@ class DatabaseUpdateNoticeTest {
 
         assertEquals("The diary database needs an update", notice()?.extras?.getString(Notification.EXTRA_TITLE))
         assertEquals(
-            "Reminders cannot open the diary. Update the app so that reminders work again.",
+            "The diary can't be opened because the app needs an update. Update the app so that the diary and reminders work again.",
             notice()?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
         )
     }
@@ -280,6 +285,39 @@ class DatabaseUpdateNoticeTest {
         assertTrue(rescheduled)
         assertNull(notice())
         coVerify { medications.getActiveMedicationEntries(any()) }
+    }
+
+    @Test
+    fun `an sqlite error posts the could-not-open notice and reports the failure`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
+        val result = DatabaseUpdateNotice.openForResult(app) { throw SQLiteDiskIOException("disk I/O error") }
+
+        assertEquals(DatabaseOpenResult.Failed(DatabaseOpenFailure.CANNOT_OPEN), result)
+        assertEquals("The diary cannot be opened", notice()?.extras?.getString(Notification.EXTRA_TITLE))
+        assertEquals(
+            "The diary database could not be opened. Free up space on the phone or restart it.",
+            notice()?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        )
+    }
+
+    @Test
+    fun `a schema failure reports needs-update and a successful open reports nothing`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
+        assertEquals(DatabaseOpenResult.Failed(DatabaseOpenFailure.NEEDS_UPDATE), DatabaseUpdateNotice.openForResult(app, failingOpen()))
+        assertEquals("The diary database needs an update", notice()?.extras?.getString(Notification.EXTRA_TITLE))
+
+        assertTrue(DatabaseUpdateNotice.openForResult(app) is DatabaseOpenResult.Opened)
+        assertNull(notice())
+    }
+
+    @Test
+    fun `failureOf tells a schema failure from every other open failure`() {
+        assertEquals(DatabaseOpenFailure.NEEDS_UPDATE, failureOf(IllegalStateException("A migration from 1 to 2")))
+        assertEquals(
+            DatabaseOpenFailure.CANNOT_OPEN,
+            failureOf(IllegalStateException("${DatabaseUpdateNotice.ROOM_LOCK_FAILURE} at /data/pollen_diary.db"))
+        )
+        assertEquals(DatabaseOpenFailure.CANNOT_OPEN, failureOf(java.io.IOException("read-only file system")))
     }
 
     private fun watchedMedications(): IMedicationRepository =

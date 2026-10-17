@@ -78,3 +78,9 @@ internal inline fun <reified T> createRetrofitService(baseUrl: String, client: O
         .build()
         .create(T::class.java)
 }
+
+val databaseOpenModule = module {
+    single<ee.nano.domain.repository.IDiaryDatabaseOpener> {
+        ee.nano.notification.DiaryDatabaseOpenerImpl(context = androidContext(), io = get(IO_DISPATCHER))
+    }
+}

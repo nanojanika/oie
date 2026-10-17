@@ -63,6 +63,8 @@ import ee.nano.sync.RemoteWriteOrder
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.navigation.AppViewModel
+import ee.nano.app.DatabaseGateViewModel
+import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
@@ -389,3 +391,5 @@ internal fun syncService(
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
     ioDispatcher = ioDispatcher, writeOrder = writeOrder,
 )
+
+internal fun databaseGateViewModel(opener: IDiaryDatabaseOpener) = DatabaseGateViewModel(opener = opener)

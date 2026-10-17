@@ -76,7 +76,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
     val name        = getString(F.NAME) ?: return null
     val dosage      = getString(F.DOSAGE) ?: ""
     val categoryStr = getString(F.CATEGORY) ?: MedicationCategory.ANTIHISTAMINE.name
-    val category    = enumOrNull<MedicationCategory>(categoryStr) ?: MedicationCategory.ANTIHISTAMINE
+    val category    = enumOrNull<MedicationCategory>(categoryStr) ?: MedicationCategory.OTHER
     val icon        = getString(F.ICON) ?: ""
     val isCustom    = getBoolean(F.IS_CUSTOM) ?: false
     val targetUid   = getString(F.TARGET_UID)

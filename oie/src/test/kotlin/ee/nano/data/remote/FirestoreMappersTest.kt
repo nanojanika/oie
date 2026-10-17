@@ -454,6 +454,13 @@ class FirestoreMappersTest {
     }
 
     @Test
+    fun `a medication with an unknown category reads as other`() {
+        val wire = stored(medicationRecordToFirestore(medication)) + ("category" to "TABLET")
+
+        assertEquals(MedicationCategory.OTHER, snapshot("41", wire).toMedicationRecord()?.category)
+    }
+
+    @Test
     fun `a taken log round-trips through its payload and reader with the server's takenAt`() {
         val log = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenAt = 1L, takenByUid = "me", updatedAt = 7_003L)
 
