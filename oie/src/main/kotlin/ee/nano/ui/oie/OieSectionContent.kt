@@ -131,7 +131,7 @@ fun OieScreen(
                     OieHeaderControls(state, onEvent)
                 }
 
-                OieTabRow(state.activeTab, compactHeight, onEvent)
+                OieTabRow(state.activeTab, onEvent)
 
                 Box(modifier = Modifier.weight(1f)) {
                     OieContent(state, onEvent)
@@ -242,11 +242,12 @@ private fun OieHeaderControls(state: OieScreenState, onEvent: (OieEvent) -> Unit
 }
 
 @Composable
-private fun OieTabRow(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (OieEvent) -> Unit) {
+internal fun OieTabRow(activeTab: ActiveTab, onEvent: (OieEvent) -> Unit, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     val tabs = ActiveTab.values()
     SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
+        modifier         = modifier,
         containerColor   = MaterialTheme.colorScheme.surface,
         contentColor     = TabRowDefaults.primaryContentColor
     ) {
@@ -254,7 +255,6 @@ private fun OieTabRow(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (Oi
             Tab(
                 selected = tab == activeTab,
                 onClick  = { onEvent(OieEvent.TabSelected(tab)) },
-                modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
                 text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
             )
         }

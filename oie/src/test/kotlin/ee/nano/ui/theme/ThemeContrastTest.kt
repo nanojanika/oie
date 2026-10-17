@@ -119,6 +119,15 @@ class ThemeContrastTest {
         error("Unclosed argument list at offset $open")
     }
 
+    @Test
+    fun `the feeling badge digit reads at 4,5 to 1 on each of the five steps in both schemes`() {
+        listOf(LightColors, DarkColors).forEach { scheme ->
+            (1..SymptomFeelingColors.size).forEach { feeling ->
+                assertAtLeast(4.5f, symptomFeelingTextColor(feeling), symptomFeelingColor(feeling), "${if (scheme.isDark) "dark" else "light"} feeling $feeling digit")
+            }
+        }
+    }
+
     private fun assertAtLeast(min: Float, fg: Color, bg: Color, what: String) {
         val ratio = contrastRatio(fg, bg)
         assertTrue("$what: ${"%.2f".format(ratio)}:1 is below $min:1", ratio >= min)

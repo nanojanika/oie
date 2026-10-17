@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.common.outlinedAssistChipBorder
 
 @Composable
@@ -270,7 +271,7 @@ fun OieComparisonCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.ComparisonCard)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.ComparisonCard)
         )
     ) {
         Column(modifier = Modifier.padding(Spacing.lg)) {

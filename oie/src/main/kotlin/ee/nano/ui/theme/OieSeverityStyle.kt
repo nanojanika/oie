@@ -95,3 +95,10 @@ internal object SeverityTints {
     const val FeelingRow = 0.20f
     const val MarkedRow = 0.08f
 }
+
+fun OieSeverity.levelMark(): String = when (this) {
+    OieSeverity.NONE -> ""
+    OieSeverity.LOW -> "●"
+    OieSeverity.MODERATE -> "●●"
+    OieSeverity.HIGH -> "●●●"
+}

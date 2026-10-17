@@ -60,6 +60,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),
     "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
     "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
+    "analysis.table.feeling_cd" to mapOf(AppLanguage.ET to "{date}, sümptomi tunne {feeling}/5", AppLanguage.EN to "{date}, symptom feeling {feeling}/5"),
     "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
     "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on pollen days"),
     "analysis.marked_day_impact" to mapOf(AppLanguage.ET to "Päevamärge õietolmu päevadel", AppLanguage.EN to "Marked day on pollen days"),

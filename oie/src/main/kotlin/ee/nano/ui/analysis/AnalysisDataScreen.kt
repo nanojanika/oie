@@ -90,6 +90,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.InputChip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.indicatorSeriesColor
 import ee.nano.ui.theme.sumSeriesColor
@@ -317,9 +318,10 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
 }
 
 @Composable
-private fun IndicatorSelector(
+internal fun IndicatorSelector(
     selectedIds:   Set<Int>,
     onToggle:      (Int) -> Unit,
+    modifier:      Modifier     = Modifier,
     onSelectAll:   () -> Unit   = {},
     onDeselectAll: () -> Unit   = {},
     showSum:       Boolean      = true,
@@ -334,13 +336,13 @@ private fun IndicatorSelector(
                        .replace("{selected}", selCount.toString())
                        .replace("{total}", allIndicators.size.toString())
 
-    Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
+    Box(modifier = modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
             selected     = selCount > 0,
             border       = outlinedFilterChipBorder(selected = selCount > 0),
             onClick      = { expanded = true },
             label        = { Text(label, style = MaterialTheme.typography.labelSmall) },
-            modifier     = Modifier.height(40.dp),
+            modifier     = Modifier.heightIn(min = 40.dp).testTag(INDICATOR_SELECTOR_TAG),
             trailingIcon = {
                 Text(
                     "▼",
@@ -567,3 +569,5 @@ internal fun buildChartSeries(
         indicatorSeries
     }
 }
+
+internal const val INDICATOR_SELECTOR_TAG = "indicator-selector"

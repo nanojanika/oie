@@ -93,6 +93,9 @@ import ee.nano.ui.oie.MarkedDayBadge
 import ee.nano.ui.oie.TrendArrow
 import ee.nano.ui.oie.dayTotalChipDescription
 import ee.nano.ui.oie.severityRangeLabel
+import ee.nano.ui.oie.SpeciesLevelChip
+import ee.nano.ui.oie.LevelWord
+import ee.nano.ui.oie.TOTAL_CHIP_LEVEL_TAG
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.color
@@ -107,7 +110,9 @@ import java.util.Locale
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.common.outlinedFilterChipBorder
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun ForecastRoute(
@@ -172,7 +177,7 @@ fun ForecastScreen(
                     ForecastHeaderControls(state, onEvent)
                 }
 
-                ForecastTabs(state.activeTab, compactHeight, onEvent)
+                ForecastTabs(state.activeTab, onEvent)
 
                 Box(modifier = Modifier.weight(1f)) {
                     ForecastBody(state, onEvent)
@@ -226,11 +231,12 @@ private fun ForecastTopBar(
 }
 
 @Composable
-private fun ForecastTabs(activeTab: ActiveTab, compactHeight: Boolean, onEvent: (ForecastEvent) -> Unit) {
+internal fun ForecastTabs(activeTab: ActiveTab, onEvent: (ForecastEvent) -> Unit, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     val tabs = ActiveTab.entries
     SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = TabRowDefaults.primaryContentColor
     ) {
@@ -243,7 +249,6 @@ private fun ForecastTabs(activeTab: ActiveTab, compactHeight: Boolean, onEvent: 
             Tab(
                 selected = tab == activeTab,
                 onClick = { onEvent(ForecastEvent.TabSelected(tab)) },
-                modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
                 text = { Text(label, style = MaterialTheme.typography.labelLarge) }
             )
         }
@@ -621,9 +626,9 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
     val description = dayTotalChipDescription(total, severity, LocalAppLanguage.current)
     Row(
         modifier = Modifier
-            .clearAndSetSemantics { contentDescription = description }
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .clip(RoundedCornerShape(50))
-            .background(severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip))
+            .background(severity.color.copy(alpha = SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -640,6 +645,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
             fontWeight = FontWeight.SemiBold,
             color = severity.textColor(MaterialTheme.colorScheme)
         )
+        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG))
     }
 }
 
@@ -651,31 +657,12 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
         OieIndicator.fromSpeciesKey(species.speciesKey)
     )
 
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Text(
-            text = species.icon(),
-            fontSize = EmojiSize.SpeciesChip
-        )
-        Text(
-            text = if (lang == AppLanguage.EN) species.labelEn else species.labelEt,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(Spacing.xxs))
-        Text(
-            text = String.format(Locale.ROOT, "%.1f", species.value ?: 0.0),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = severity.textColor(MaterialTheme.colorScheme)
-        )
-    }
+    SpeciesLevelChip(
+        icon = species.icon(),
+        name = if (lang == AppLanguage.EN) species.labelEn else species.labelEt,
+        value = forecastChipValue(species.value ?: 0.0),
+        severity = severity
+    )
 }
 
 @Composable
@@ -693,7 +680,7 @@ private fun ForecastBanner(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.Banner)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.Banner)
         )
     ) {
         val vPad = if (compactHeight) 12.dp else 16.dp
@@ -980,3 +967,8 @@ private fun ForecastSpeciesMissingRow(speciesKey: String) {
 
 private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
     AppStrings.get("forecast.species.${speciesKey.lowercase(Locale.US)}", lang)
+
+private const val SMALLEST_SHOWN_FORECAST = 0.05
+
+internal fun forecastChipValue(value: Double): String =
+    if (value > 0.0 && value < SMALLEST_SHOWN_FORECAST) "<0.1" else String.format(Locale.ROOT, "%.1f", value)

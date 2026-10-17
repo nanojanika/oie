@@ -45,6 +45,7 @@ import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.forecastLineLegend
+import ee.nano.ui.theme.SeverityTints
 
 @Composable
 fun SeasonBanner(
@@ -75,7 +76,7 @@ fun SeasonBanner(
         modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.Banner)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.Banner)
         )
     ) {
         val vPad  = if (compactHeight) 12.dp else 16.dp

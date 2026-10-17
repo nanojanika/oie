@@ -142,7 +142,7 @@ fun MedicationDayCell(
                     Text(text = "💊", fontSize = EmojiSize.CellLarge)
                 }
                 if (day.oieMaxSeverity != OieSeverity.NONE) {
-                    DotIndicator(color = day.oieMaxSeverity.color)
+                    OieLevelDots(day.oieMaxSeverity)
                 }
             }
         }
