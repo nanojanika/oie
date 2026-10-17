@@ -448,7 +448,6 @@
     <ID>MaxLineLength:MonitoredSymptomSelector.kt$else -&gt; AppStrings.getPlural("oie.symptoms_selected_count", monitoredSymptomIds.size, lang).replace("{count}", monitoredSymptomIds.size.toString())</ID>
     <ID>MaxLineLength:MonitoredSymptomSelector.kt$monitoredSymptomIds.size == 1 &amp;&amp; monitoredSymptomIds.contains(MARKED_DAY_SYMPTOM_ID) -&gt; AppStrings.get("oie.marked_day_default", lang)</ID>
     <ID>MaxLineLength:NotificationStrings.kt$"notif.child_deletion_body" to mapOf(AppLanguage.ET to "{name} konto kustutamine on kinnitatud.", AppLanguage.EN to "{name}'s account deletion has been approved.")</ID>
-    <ID>MaxLineLength:NotificationStrings.kt$"notif.db_update_body" to mapOf(AppLanguage.ET to "Meeldetuletused ei saa päevikut avada. Uuenda rakendus, et meeldetuletused jälle töötaksid.", AppLanguage.EN to "Reminders cannot open the diary. Update the app so that reminders work again.")</ID>
     <ID>MaxLineLength:NotificationStrings.kt$"notif.delete_approved_body" to mapOf(AppLanguage.ET to "Sinu konto kustutamise päring on kinnitatud.", AppLanguage.EN to "Your account deletion request has been approved.")</ID>
     <ID>MaxLineLength:NotificationStrings.kt$"notif.med_channel_desc" to mapOf(AppLanguage.ET to "Meeldetuletused planeeritud ravimite võtmiseks", AppLanguage.EN to "Reminders for scheduled medications")</ID>
     <ID>MaxLineLength:NotificationStrings.kt$"notif.role_denied_body" to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi.", AppLanguage.EN to "A parent denied your request to become a parent.")</ID>
@@ -474,8 +473,6 @@
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.change_body" to mapOf(AppLanguage.ET to "Sinu vanemale saadetakse kinnitamiseks päring. Kui see kinnitatakse, saad hallata oma peregruppi.", AppLanguage.EN to "A request will be sent to your parent for approval. If approved, you will be able to manage your own family group.")</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.denied_body" to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi. Võid hiljem uuesti taotleda.", AppLanguage.EN to "A parent denied your request to become a parent. You can ask again later.")</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.needs_parent" to mapOf(AppLanguage.ET to "Rolli muutmiseks seo end esmalt vanemaga.", AppLanguage.EN to "Link with a parent first to request a role change.")</ID>
-    <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.EN to "Add persons whose symptom data is managed locally on this device (e.g. an older family member without a smartphone). They don't need the app."</ID>
-    <ID>MaxLineLength:SettingsStrings.kt$AppLanguage.ET to "Lisa isikuid, kelle sümptomite andmeid hallatakse kohalikult selles seadmes (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust."</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun createDependent(parentUid: String, nickname: String, avatar: String)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)</ID>
     <ID>MaxLineLength:SyncService.kt$SyncService$override suspend fun previewChildByCode(code: String)</ID>
@@ -536,7 +533,6 @@
     <ID>ReturnCount:OieForecastRepository.kt$OieForecastRepository$private suspend fun load(locationId: String): OieForecastSnapshot?</ID>
     <ID>ReturnCount:OieForecastViewModel.kt$OieForecastViewModel$private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState</ID>
     <ID>ReturnCount:OieRepository.kt$OieRepository$private fun dropArchivePadding(rows: List&lt;OieMeasurement&gt;): List&lt;OieMeasurement&gt;</ID>
-    <ID>ReturnCount:OieRepository.kt$OieRepository$private suspend fun fetch( indicators: String, range: String, station: OieStation ): List&lt;OieMeasurement&gt;</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$override suspend fun drain(): DrainResult</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun prepare(row: OutboxRow, uid: String, ownUid: String): suspend () -&gt; Unit</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
