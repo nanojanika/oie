@@ -27,6 +27,7 @@ check(Regex("[A-Za-z0-9.:\\[\\]-]+").matches(firebaseEmulatorHost)) {
     "local.properties: firestore.emulator.host must be a host name or IP address, not \"$firebaseEmulatorHost\""
 }
 val firebaseDebugProduction = localFlag("firebase.debug.production")
+val releaseWithDebugKey = localFlag("release.debug.key")
 
 android {
     namespace = "ee.nano"
@@ -55,6 +56,7 @@ android {
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             buildConfigField("boolean", "FIREBASE_DEBUG_PRODUCTION", "false")
+            if (releaseWithDebugKey) signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

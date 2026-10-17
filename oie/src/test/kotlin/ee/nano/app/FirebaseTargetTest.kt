@@ -161,6 +161,15 @@ class FirebaseTargetTest {
     }
 
     @Test
+    fun `the release build is signed with the debug key only when local properties asks for it`() {
+        val build = repoFile("oie/build.gradle.kts").readText()
+        val release = build.substringAfter("buildTypes {").substringAfter("release {").substringBefore("}")
+        assertTrue(build.contains("val releaseWithDebugKey = localFlag(\"release.debug.key\")"))
+        assertTrue(release.contains("if (releaseWithDebugKey) signingConfig = signingConfigs.getByName(\"debug\")"))
+        assertFalse("no unconditional release signing", Regex("""^\s*signingConfig\s*=""", RegexOption.MULTILINE).containsMatchIn(release))
+    }
+
+    @Test
     fun `only a loopback emulator host escapes android 17's local network block`() {
         listOf("localhost", " LOCALHOST ", "127.0.0.1", "127.0.0.2", "::1", "[::1]").forEach {
             assertEquals(it, true, OieApp.isLoopback(it))
