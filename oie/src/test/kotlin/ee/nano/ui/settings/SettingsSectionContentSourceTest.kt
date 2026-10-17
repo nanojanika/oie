@@ -165,17 +165,35 @@ class SettingsSectionContentSourceTest {
     }
 
     @Test
-    fun `managed dependent copy states data is local to this device`() {
-        val source = allStringsSource()
+    fun `managed dependent copy says the data syncs with the account`() {
+        val et = AppStrings.get("settings.managed_persons_desc", AppLanguage.ET)
+        val en = AppStrings.get("settings.managed_persons_desc", AppLanguage.EN)
 
-        assertTrue(
-            "Managed dependent English copy must say the data is managed locally on this device",
-            source.contains("managed locally on this device")
-        )
-        assertTrue(
-            "Managed dependent Estonian copy must say the data is managed locally on this device",
-            source.contains("kohalikult selles seadmes")
-        )
+        assertTrue(et.contains("sünkroonitakse sinu kontoga"))
+        assertTrue(en.contains("syncs with your account"))
+        assertFalse(et.contains("kohalikult") || et.contains("selles seadmes"))
+        assertFalse(en.contains("locally") || en.contains("on this device"))
+    }
+
+    @Test
+    fun `unlink dialog never calls the unlink a deletion`() {
+        listOf(AppLanguage.ET, AppLanguage.EN).forEach { lang ->
+            listOf("settings.unlink_child_body", "settings.unlink_child_no_data_body").forEach { key ->
+                val body = AppStrings.get(key, lang)
+                assertTrue("$key/$lang names the link", body.contains(if (lang == AppLanguage.ET) "eemaldada seose" else "remove the link"))
+                assertTrue(
+                    "$key/$lang says the account and own data stay",
+                    body.contains(if (lang == AppLanguage.ET) "Tema konto ja tema enda andmed jäävad alles" else "Their account and their own data stay")
+                )
+            }
+        }
+        assertTrue(AppStrings.get("settings.unlink_child_body", AppLanguage.ET).contains("selles seadmes olev koopia neist kustutatakse"))
+        assertTrue(AppStrings.get("settings.unlink_child_body", AppLanguage.EN).contains("this device's copy of it is deleted"))
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsPairingSection.kt").readText()
+        assertTrue(source.contains("private fun UnlinkChildDialog"))
+        val dialog = source.substringAfter("private fun UnlinkChildDialog").substringBefore("\n}\n")
+        assertFalse(dialog.contains("action.delete"))
+        assertFalse(dialog.contains("delete_child"))
     }
 
     @Test

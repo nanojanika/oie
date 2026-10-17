@@ -96,14 +96,10 @@ class AppStringsTest {
             "About the forecast",
             AppStrings.get("forecast.species_info.title", AppLanguage.EN)
         )
-        assertEquals(
-            "Prognoositavad liigid: lepp, kask, kõrrelised ja puju. Prognoos puudub liigil Alternaria.",
-            AppStrings.get("forecast.species_info.body", AppLanguage.ET)
-        )
-        assertEquals(
-            "Forecasted species: alder, birch, grass, and mugwort. Forecast not available for Alternaria.",
-            AppStrings.get("forecast.species_info.body", AppLanguage.EN)
-        )
+        assertEquals("Prognoositavad liigid: {species}.", AppStrings.get("forecast.species_info.forecasted", AppLanguage.ET))
+        assertEquals("Prognoos puudub: {species}.", AppStrings.get("forecast.species_info.missing", AppLanguage.ET))
+        assertEquals("Forecasted species: {species}.", AppStrings.get("forecast.species_info.forecasted", AppLanguage.EN))
+        assertEquals("No forecast for: {species}.", AppStrings.get("forecast.species_info.missing", AppLanguage.EN))
         assertEquals(
             "CAMS-i mudel prognoosib õietolmu kuni 4 päeva ette (täna ja järgmised 3 päeva), seega hilisemaid kuupäevi veel pole. Prognoos liigub iga päevaga ühe päeva võrra edasi.",
             AppStrings.get("forecast.horizon_info.body", AppLanguage.ET)

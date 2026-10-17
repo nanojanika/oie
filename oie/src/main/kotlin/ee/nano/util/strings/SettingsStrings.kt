@@ -55,8 +55,10 @@ internal val SettingsStrings = mapOf(
     "settings.no_children"       to mapOf(AppLanguage.ET to "Ühtegi last pole veel seotud.", AppLanguage.EN to "No children linked yet."),
     "settings.managed_persons"   to mapOf(AppLanguage.ET to "Hallatavad isikud",     AppLanguage.EN to "Managed persons"),
     "settings.managed_persons_desc" to mapOf(
-        AppLanguage.ET to "Lisa isikuid, kelle sümptomite andmeid hallatakse kohalikult selles seadmes (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust.",
-        AppLanguage.EN to "Add persons whose symptom data is managed locally on this device (e.g. an older family member without a smartphone). They don't need the app."
+        AppLanguage.ET to "Lisa isikuid, kelle päevikut ja ravimeid pead sina (nt vanem pereliige ilma nutitelefonita). " +
+            "Nende andmed sünkroonitakse sinu kontoga, kui oled võrgus; neil ei pea rakendust olema.",
+        AppLanguage.EN to "Add persons whose diary and medications you keep (e.g. an older family member without a smartphone). " +
+            "Their data syncs with your account when you are online; they don't need the app."
     ),
     "settings.add_person"        to mapOf(AppLanguage.ET to "Lisa isik",             AppLanguage.EN to "Add person"),
     "settings.no_managed"        to mapOf(AppLanguage.ET to "Ühtegi hallatavat isikut pole lisatud.", AppLanguage.EN to "No managed persons added."),
@@ -209,13 +211,14 @@ internal val SettingsStrings = mapOf(
     ),
     "settings.unlink_child_title" to mapOf(AppLanguage.ET to "Eemalda laps?", AppLanguage.EN to "Remove child?"),
     "settings.unlink_child_body" to mapOf(
-        AppLanguage.ET to "Kas soovid eemaldada seose kasutajaga {name}? See ei kustuta tema kontot, kuid te ei näe enam üksteise andmeid.",
-        AppLanguage.EN to "Do you want to remove the link with {name}? This will not delete their account, but you will no longer see each other's data."
+        AppLanguage.ET to "Kas soovid eemaldada seose kasutajaga {name}? Sa ei näe enam tema andmeid ja selles seadmes olev koopia neist kustutatakse. " +
+            "Tema konto ja tema enda andmed jäävad alles.",
+        AppLanguage.EN to "Do you want to remove the link with {name}? You will no longer see their data, and this device's copy of it is deleted. " +
+            "Their account and their own data stay."
     ),
-    "settings.delete_child_no_data_title" to mapOf(AppLanguage.ET to "Kustuta laps?", AppLanguage.EN to "Delete child?"),
-    "settings.delete_child_no_data_body" to mapOf(
-        AppLanguage.ET to "Kas soovid kustutada lapse {name}? Kuna tal andmeid pole, eemaldatakse ta nimekirjast kohe.",
-        AppLanguage.EN to "Do you want to delete child {name}? Since they have no data, they will be removed from the list immediately."
+    "settings.unlink_child_no_data_body" to mapOf(
+        AppLanguage.ET to "Kas soovid eemaldada seose kasutajaga {name}? Selles seadmes pole tema andmeid. Tema konto ja tema enda andmed jäävad alles.",
+        AppLanguage.EN to "Do you want to remove the link with {name}? This device holds none of their data. Their account and their own data stay."
     ),
     "settings.unlink_child_confirm" to mapOf(AppLanguage.ET to "Eemalda seos", AppLanguage.EN to "Remove link"),
     "settings.account.delete_approved_body" to mapOf(

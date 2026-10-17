@@ -308,15 +308,10 @@ private fun UnlinkChildDialog(
 ) {
     AlertDialog(
         onDismissRequest = { state.childToUnlinkUid = null },
-        title = {
-            Text(
-                if (hasData) AppStrings.get("settings.unlink_child_title", lang)
-                else AppStrings.get("settings.delete_child_no_data_title", lang)
-            )
-        },
+        title = { Text(AppStrings.get("settings.unlink_child_title", lang)) },
         text = {
             Text(
-                AppStrings.get(if (hasData) "settings.unlink_child_body" else "settings.delete_child_no_data_body", lang)
+                AppStrings.get(if (hasData) "settings.unlink_child_body" else "settings.unlink_child_no_data_body", lang)
                     .replace("{name}", "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}")
             )
         },
@@ -328,10 +323,7 @@ private fun UnlinkChildDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                Text(
-                    if (hasData) AppStrings.get("settings.unlink_child_confirm", lang)
-                    else AppStrings.get("action.delete", lang)
-                )
+                Text(AppStrings.get("settings.unlink_child_confirm", lang))
             }
         },
         dismissButton = {

@@ -29,10 +29,15 @@ internal val ForecastStrings = mapOf(
     "forecast.location.kuressaare" to mapOf(AppLanguage.ET to "Kuressaare", AppLanguage.EN to "Kuressaare"),
     "forecast.day.today" to mapOf(AppLanguage.ET to "Täna", AppLanguage.EN to "Today"),
     "forecast.species_info.title" to mapOf(AppLanguage.ET to "Prognoosist", AppLanguage.EN to "About the forecast"),
-    "forecast.species_info.body" to mapOf(
-        AppLanguage.ET to "Prognoositavad liigid: lepp, kask, kõrrelised ja puju. Prognoos puudub liigil Alternaria.",
-        AppLanguage.EN to "Forecasted species: alder, birch, grass, and mugwort. Forecast not available for Alternaria."
+    "forecast.species_info.forecasted" to mapOf(
+        AppLanguage.ET to "Prognoositavad liigid: {species}.",
+        AppLanguage.EN to "Forecasted species: {species}."
     ),
+    "forecast.species_info.missing" to mapOf(
+        AppLanguage.ET to "Prognoos puudub: {species}.",
+        AppLanguage.EN to "No forecast for: {species}."
+    ),
+    "forecast.species_info.and" to mapOf(AppLanguage.ET to "ja", AppLanguage.EN to "and"),
     "forecast.horizon_info.body" to mapOf(
         AppLanguage.ET to "CAMS-i mudel prognoosib õietolmu kuni 4 päeva ette (täna ja järgmised 3 päeva), seega hilisemaid kuupäevi veel pole. Prognoos liigub iga päevaga ühe päeva võrra edasi.",
         AppLanguage.EN to "The CAMS model forecasts pollen up to 4 days ahead (today and the next 3 days), so later dates aren't available yet. The forecast moves forward by one day each day."
