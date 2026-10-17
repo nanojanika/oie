@@ -96,6 +96,7 @@ import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.color
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -622,7 +623,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = description }
             .clip(RoundedCornerShape(50))
-            .background(severity.color.copy(alpha = 0.12f))
+            .background(severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -637,7 +638,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
             text = "Σ $total",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = severity.color
+            color = severity.textColor(MaterialTheme.colorScheme)
         )
     }
 }
@@ -672,7 +673,7 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
             text = String.format(Locale.ROOT, "%.1f", species.value ?: 0.0),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = severity.color
+            color = severity.textColor(MaterialTheme.colorScheme)
         )
     }
 }
@@ -692,7 +693,7 @@ private fun ForecastBanner(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.Banner)
         )
     ) {
         val vPad = if (compactHeight) 12.dp else 16.dp

@@ -31,7 +31,7 @@ import ee.nano.ui.common.MarkedDayMark
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
-import ee.nano.ui.theme.color
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -74,7 +74,7 @@ fun AnalysisDataTable(
 
     val hScrollState = rememberScrollState()
     val headerBg  = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
-    val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.EvenRow)
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -213,9 +213,9 @@ fun AnalysisDataTable(
             val symptomFeeling: Int? = if (hasSym) uiState.symptomSeverityByDate[date] else null
             val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.isActiveOnDate(date) }
             val rowBg = when {
-                isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)
-                symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = 0.20f)
-                hasSym                 -> SymptomMarkColor.copy(alpha = 0.08f)
+                isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.ForecastRow)
+                symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = ee.nano.ui.theme.SeverityTints.FeelingRow)
+                hasSym                 -> SymptomMarkColor.copy(alpha = ee.nano.ui.theme.SeverityTints.MarkedRow)
                 hasMed          -> MedicationBlue.copy(alpha = MedicationRowAlpha)
                 rowIdx % 2 == 0 -> evenRowBg
                 else            -> Color.Transparent
@@ -256,7 +256,7 @@ fun AnalysisDataTable(
                         StickyCell(
                             text     = if (v != null && v > 0f) String.format(Locale.ROOT, "%.0f", v) else "–",
                             width    = dataCellWidth,
-                            color    = oieLevel?.color?.copy(alpha = 0.85f),
+                            color    = oieLevel?.textColor(MaterialTheme.colorScheme),
                             fontSize = cellFontSize,
                             padding  = cellPadding
                         )

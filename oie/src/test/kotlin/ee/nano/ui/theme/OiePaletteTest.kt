@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import ee.nano.testsupport.contrastRatio
 import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,8 +55,8 @@ class OiePaletteTest {
             "inversePrimary (snackbar action) on inverseSurface" to (LightColors.inversePrimary to LightColors.inverseSurface),
             "onSurface on surfaceContainerHighest" to (LightColors.onSurface to LightColors.surfaceContainerHighest),
         )
-        val failing = pairs.filterValues { (fg, bg) -> contrast(fg, bg) < 4.5f }
-            .map { (name, c) -> "$name: ${"%.2f".format(contrast(c.first, c.second))}:1" }
+        val failing = pairs.filterValues { (fg, bg) -> contrastRatio(fg, bg) < 4.5f }
+            .map { (name, c) -> "$name: ${"%.2f".format(contrastRatio(c.first, c.second))}:1" }
         assertTrue("Below 4.5:1: $failing", failing.isEmpty())
     }
 
@@ -106,10 +107,5 @@ class OiePaletteTest {
             "Use SymptomMarkColor / colorScheme.subtleDivider instead, in:\n" + offenders.joinToString("\n"),
             offenders.isEmpty()
         )
-    }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
     }
 }

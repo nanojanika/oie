@@ -7,9 +7,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import ee.nano.testsupport.RobolectricSdk
+import ee.nano.testsupport.contrastRatio
 import ee.nano.ui.theme.DarkColors
 import ee.nano.ui.theme.LightColors
 import org.junit.Assert.assertEquals
@@ -74,14 +74,9 @@ class ChipBordersTest {
         schemes.zip(bordersIn(LightColors, DarkColors)).forEach { (named, borders) ->
             val (name, scheme) = named
             listOf(scheme.surface, scheme.background, scheme.surfaceContainer).forEach { bg ->
-                assertTrue("$name outline on $bg", contrast(scheme.outline, bg) >= 3f)
-                assertTrue("$name Material3 default edge on $bg", contrast(borders.materialDefault.color, bg) < 3f)
+                assertTrue("$name outline on $bg", contrastRatio(scheme.outline, bg) >= 3f)
+                assertTrue("$name Material3 default edge on $bg", contrastRatio(borders.materialDefault.color, bg) < 3f)
             }
         }
-    }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
     }
 }

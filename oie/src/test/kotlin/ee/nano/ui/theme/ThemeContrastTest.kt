@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.testsupport.contrastRatio
 import ee.nano.testsupport.repoFile
 import ee.nano.ui.analysis.components.timelineBadgeColors
 import ee.nano.ui.analysis.components.unknownBadgeColors
@@ -119,12 +120,7 @@ class ThemeContrastTest {
     }
 
     private fun assertAtLeast(min: Float, fg: Color, bg: Color, what: String) {
-        val ratio = contrast(fg, bg)
+        val ratio = contrastRatio(fg, bg)
         assertTrue("$what: ${"%.2f".format(ratio)}:1 is below $min:1", ratio >= min)
-    }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
     }
 }

@@ -43,9 +43,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.model.SymptomRecord
-import ee.nano.ui.theme.SeverityHigh
-import ee.nano.ui.theme.SeverityLow
-import ee.nano.ui.theme.SeverityNone
+import ee.nano.ui.theme.textColor
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -62,11 +60,12 @@ import ee.nano.ui.theme.Spacing
 
 @Composable
 fun TrendArrow(trend: OieTrend, modifier: Modifier = Modifier) {
-    val (symbol, color) = when (trend) {
-        OieTrend.UP     -> "↑" to SeverityHigh
-        OieTrend.DOWN   -> "↓" to SeverityLow
-        OieTrend.STABLE -> "→" to SeverityNone
+    val (symbol, level) = when (trend) {
+        OieTrend.UP     -> "↑" to OieSeverity.HIGH
+        OieTrend.DOWN   -> "↓" to OieSeverity.LOW
+        OieTrend.STABLE -> "→" to OieSeverity.NONE
     }
+    val color = level.textColor(MaterialTheme.colorScheme)
     Text(symbol, modifier = modifier, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)
 }
 
@@ -194,7 +193,7 @@ fun OieCard(
                 Text(
                     text       = measurement.value,
                     style      = MaterialTheme.typography.measurementValue,
-                    color      = severity.color
+                    color      = severity.textColor(MaterialTheme.colorScheme)
                 )
                 Text(
                     text     = AppStrings.get("season.unit", lang),

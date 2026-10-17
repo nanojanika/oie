@@ -14,10 +14,10 @@ import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -229,7 +229,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = description }
             .clip(RoundedCornerShape(50))
-            .background(severity.color.copy(alpha = 0.12f))
+            .background(severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -239,7 +239,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
             text       = "Σ $total",
             style      = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color      = severity.color
+            color      = severity.textColor(MaterialTheme.colorScheme)
         )
     }
 }
@@ -272,7 +272,7 @@ private fun IndicatorChip(measurement: OieMeasurement) {
             text       = measurement.value,
             style      = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color      = severity.color
+            color      = severity.textColor(MaterialTheme.colorScheme)
         )
     }
 }

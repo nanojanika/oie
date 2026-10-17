@@ -37,7 +37,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.subtleDivider
-import ee.nano.ui.theme.color
+import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -349,7 +349,7 @@ private fun OieValueItem(
                 contentDescription = oieValueAccessibilityText(symptomName, oieValue, lang)
             },
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = ee.nano.ui.theme.SeverityTints.ValueTile)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = Spacing.sm),
@@ -423,4 +423,4 @@ private fun OieValueItem(
 
 @Composable
 private fun oieValueColor(value: Float, indicator: OieIndicator): Color =
-    OieSeverity.fromMeasured(value, indicator).color
+    OieSeverity.fromMeasured(value, indicator).textColor(MaterialTheme.colorScheme)
