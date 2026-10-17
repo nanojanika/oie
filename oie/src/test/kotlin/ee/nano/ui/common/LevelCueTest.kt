@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,6 +39,7 @@ import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.analysis.AnalysisDataTable
 import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.ui.analysis.SymptomOieValueSections
+import ee.nano.ui.analysis.TABLE_SMALL_VALUE
 import ee.nano.ui.analysis.tableCellValue
 import ee.nano.ui.diary.CalendarDay
 import ee.nano.ui.diary.CalendarLegend
@@ -135,6 +137,28 @@ class LevelCueTest {
         composeRule.onNode(hasContentDescription("Kask <1, ${level.label(AppLanguage.ET)}")).assertExists()
         assertEquals(0, composeRule.onAllNodesWithText("0 ${level.levelMark()}".trim(), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(listOf(null, null, "<1", "1", "85"), listOf(null, 0f, 0.3f, 0.5f, 85f).map { tableCellValue(it) })
+    }
+
+    @Test
+    fun `a Tabel Kokku total above 0 that rounds to 0 shows as under 1, never as 0`() {
+        val state = AnalysisDataUiState(
+            measurements = listOf(
+                OieMeasurement(measured = "2026-05-15 00:00:00", value = "0.2", station = 23, indicator = OieIndicator.ALDER.id),
+                OieMeasurement(measured = "2026-05-15 00:00:00", value = "0.2", station = 23, indicator = OieIndicator.BIRCH.id)
+            ),
+            selectedIndicatorIds = setOf(OieIndicator.ALDER.id, OieIndicator.BIRCH.id),
+            startDate = "2026-05-15",
+            endDate = "2026-05-15",
+            showMedications = false,
+            showSumSeries = true
+        )
+        show(AppLanguage.ET) { AnalysisDataTable(state, monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
+
+        composeRule.onNode(hasContentDescription("Kokku $TABLE_SMALL_VALUE"))
+            .assertIsDisplayed()
+            .assert(hasText(TABLE_SMALL_VALUE, substring = false))
+        composeRule.onAllNodesWithText(TABLE_SMALL_VALUE, useUnmergedTree = true).assertCountEquals(1)
+        assertEquals(listOf(null, null, null), listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.3f).map { tableCellValue(it) })
     }
 
     @Test
