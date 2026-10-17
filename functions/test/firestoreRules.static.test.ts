@@ -161,6 +161,23 @@ test("an update justifies only the keys it adds or changes, a create all of them
   assert.match(body, /\.diff\(resource\.data\)\.affectedKeys\(\)\s*\.intersection\(request\.resource\.data\.keys\(\)\.toSet\(\)\)/);
 });
 
+test("a linked parent's message to a child is only what the app writes: type, server time, an auto or removal_ id", () => {
+  const messagesBlock = blockFor("match /users/{uid}/messages/{messageId}");
+  const parentCreates = (messagesBlock.match(/allow create:[^;]*;/g) ?? [])
+    .filter((rule) => rule.includes("['removal', 'delete_approved', 'role_denied']"));
+  assert.equal(parentCreates.length, 1, "exactly one create for a linked parent's message");
+  const rule = parentCreates[0];
+  assert.doesNotMatch(rule, /\|\|/);
+  assert.match(rule, /request\.resource\.data\.keys\(\)\.hasOnly\(\['type', 'timestamp'\]\)/);
+  assert.match(rule, /request\.resource\.data\.timestamp == request\.time/);
+  assert.match(rule, /isParentMessageId\(messageId, request\.resource\.data\.type\)/);
+  assert.match(rule, /isLinkedParent\(uid\)/);
+
+  const id = blockFor("function isParentMessageId(messageId, type)");
+  assert.match(id, /messageId\.matches\('\[A-Za-z0-9\]\{20\}'\)/);
+  assert.match(id, /type == 'removal' && messageId == 'removal_' \+ request\.auth\.uid/);
+});
+
 test("rules end with deny-all fallback", () => {
   const fallbackBlock = blockFor("match /{document=**}");
   assert.match(fallbackBlock, /allow read,\s*write:\s*if false;/);

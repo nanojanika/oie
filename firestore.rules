@@ -147,8 +147,12 @@ service cloud.firestore {
 
     match /users/{uid}/messages/{messageId} {
       allow read, delete: if isSignedIn() && isOwner(uid);
-      allow create: if isSignedIn() && isLinkedParent(uid)
-        && request.resource.data.type in ['removal', 'delete_approved', 'role_denied'];
+      allow create: if isSignedIn()
+        && request.resource.data.type in ['removal', 'delete_approved', 'role_denied']
+        && request.resource.data.keys().hasOnly(['type', 'timestamp'])
+        && request.resource.data.timestamp == request.time
+        && isParentMessageId(messageId, request.resource.data.type)
+        && isLinkedParent(uid);
       allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid))
         && request.resource.data.childUid == request.auth.uid
         && request.resource.data.type in ['role_request', 'delete_request']
@@ -173,6 +177,11 @@ service cloud.firestore {
     function childMessageWithdrawable(inboxUid, childUid, approvalNotice) {
       return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(inboxUid))
         && ((request.auth.uid == childUid && !approvalNotice) || isLinkedParent(childUid));
+    }
+
+    function isParentMessageId(messageId, type) {
+      return messageId.matches('[A-Za-z0-9]{20}')
+        || (type == 'removal' && messageId == 'removal_' + request.auth.uid);
     }
 
     match /marks/{uid}/{document=**} {

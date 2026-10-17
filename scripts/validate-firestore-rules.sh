@@ -64,6 +64,14 @@ require_text 'allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseC
 require_text 'function keepsNewerCourseCopy()' 'the stale status-change guard'
 require_text "optionalInt(d, ks, 'statusBase'" 'the status-change marker allowed in a parent course write'
 forbid_text 'allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);' 'an unchecked parent write into child marks'
+require_text "&& request.resource.data.keys().hasOnly(['type', 'timestamp'])" "a parent's message to a child carries only type and timestamp"
+require_text '&& request.resource.data.timestamp == request.time' "a parent's message to a child stamped with the server time"
+require_text "&& isParentMessageId(messageId, request.resource.data.type)" "a parent's message to a child under an auto id or removal_{parentUid}"
+forbid_text "&& request.resource.data.type in ['removal', 'delete_approved', 'role_denied'];" "a parent's message to a child checked only by its type"
+if [ "$(grep -Fc "request.resource.data.type in ['removal', 'delete_approved', 'role_denied']" "$rules_file")" -ne 1 ]; then
+  echo "Forbidden: a second rule for a parent's message to a child" >&2
+  exit 1
+fi
 require_text 'match /{document=**}' 'final deny-all rule'
 
 echo "Firestore rules static validation passed."
