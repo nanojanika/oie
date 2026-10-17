@@ -451,6 +451,41 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("DELETE FROM symptom_marks WHERE target_uid = :targetUid")
     suspend fun deleteSymptomMarksForTarget(targetUid: String)
+
+    @Transaction
+    suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse> = gone.mapNotNull { identity ->
+        val row = targetCourseOf(targetUid, identity)
+            ?.takeIf { it.syncState == SyncState.SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return@mapNotNull null
+        val logs = getMedicationTakenLogsOfEntry(row.id)
+        deleteMedicationEntryById(row.id)
+        PendingRemoteCleanup.STATUS_KINDS.keys.forEach { deletePendingRemoteCleanups(it, identity.docId, targetUid) }
+        SweptTargetCourse(identity, row, logs)
+    }
+
+    suspend fun targetCourseOf(targetUid: String, identity: OwnCourseIdentity): MedicationEntry? {
+        val row = getMedicationEntryByRemoteIdAndTarget(identity.docId, targetUid) ?: return null
+        val name = getMedicationRecord(row.medicationId)?.name
+        val same = row.createdAt == identity.createdAt ||
+            (row.startDate == identity.startDate && identity.medicationName != null && name == identity.medicationName)
+        return row.takeIf { same }
+    }
+
+    @Query("SELECT COUNT(*) FROM medication_taken_log WHERE medication_entry_id = :entryId AND sync_state != 'SYNCED'")
+    suspend fun countUnsentTakenLogs(entryId: Long): Int
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY id")
+    suspend fun getMedicationTakenLogsOfEntry(entryId: Long): List<MedicationTakenLog>
+
+    @Transaction
+    suspend fun restoreSweptTargetCourse(swept: SweptTargetCourse): Boolean {
+        val course = swept.course
+        val free = getMedicationEntry(course.id) == null && getMedicationRecord(course.medicationId) != null &&
+            course.targetUid?.let { getMedicationEntryByRemoteIdAndTarget(swept.identity.docId, it) } == null
+        if (!free) return false
+        insertMedicationEntry(course.copy(syncState = SyncState.SYNCED))
+        swept.takenLogs.forEach { insertMedicationTakenLog(it.copy(syncState = SyncState.SYNCED)) }
+        return true
+    }
 }
 
 private fun SymptomMark.isSyncedOwn() = targetUid == null && syncState == SyncState.SYNCED

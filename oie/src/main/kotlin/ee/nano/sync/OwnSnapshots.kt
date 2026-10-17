@@ -33,14 +33,17 @@ internal class OwnSnapshots {
             before.forEach { (id, identity) -> if (id !in docs && identity != null) pending[id] = identity }
         }
         if (pending.isEmpty()) removed.remove(collection) else removed[collection] = pending
-        last[collection] = docs
+        last[collection] = if (fromServer || before == null) docs else before + docs
         _collections.update { it + (collection to OwnCollection(docs.keys, fromServer, docs.values.filterNotNull().toSet())) }
         _removed.value = removed.mapValues { (_, gone) -> gone.keys }
     }
 
-    fun take(): List<OwnDocIdentity> = removed.values.flatMap { it.values }.also {
-        removed.clear()
-        _removed.value = emptyMap()
+    fun take(ready: (OwnDocIdentity) -> Boolean): List<OwnDocIdentity> {
+        val taken = removed.values.flatMap { it.values }.filter(ready)
+        removed.replaceAll { _, gone -> gone.filterValues { it !in taken } }
+        removed.values.removeAll { it.isEmpty() }
+        _removed.value = removed.mapValues { (_, gone) -> gone.keys }
+        return taken
     }
 
     fun clear() {

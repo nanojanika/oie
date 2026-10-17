@@ -117,6 +117,7 @@ class SyncService(
 
     private val listenerManager = FirestoreListenerManager()
     private val ownRoomLock = Mutex()
+    internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
     private val ownRecords = OwnRecordsListeners(
         scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), NoBackupInstallRecord(context),
         OwnRecordsListeners.linkedParents(profileManager.linkedParentsSettled, profileManager.hasLinkedParents)
@@ -127,7 +128,7 @@ class SyncService(
     private val dependentCleanup = DependentLocalCleanup(
         scope, profileManager, localDataWipe,
         DependentLocalCleanup.Hooks(
-            removeListeners = listenerManager::removeDependentListeners,
+            removeListeners = { listenerManager.removeDependentListeners(it); personCourses.forget(it) },
             cancelReminders = ::cancelDependentReminders,
             forgetSyncedData = { depId ->
                 diaryManager.onDependentRemoved(depId)
@@ -141,7 +142,8 @@ class SyncService(
 
     private val reminderSyncManager = ReminderSyncManager(
         context, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
-        reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock
+        reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock, personCourses = personCourses.courses,
+        onReplan = personCourses::retry
     )
     internal val ownDeletionSweep = OwnDeletionSweep(scope, ownRecords, localDataWipe, reminders, ownRoomLock)
 
@@ -379,7 +381,7 @@ class SyncService(
     private fun forgetChild(childUid: String) {
         val generation = unlinked.onUnlinked(childUid)
         val syncedEntries = childrenMedicationEntries.value[childUid].orEmpty()
-        listenerManager.removeChildListeners(childUid)
+        listenerManager.removeChildListeners(childUid); personCourses.forget(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
         scope.launch { unlinked.wipeUnlinked(childUid, generation) { cancelPersonReminders(childUid, syncedEntries) } }
@@ -564,7 +566,7 @@ class SyncService(
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
         onDependentRemoved = { depId -> dependentCleanup.onDependentRemovedRemotely(parentUid, depId) },
         onDependentDeleting = { depId ->
-            listenerManager.removeDependentListeners(depId)
+            listenerManager.removeDependentListeners(depId); personCourses.forget(depId)
             dependentCleanup.resumeDependentDeletion(parentUid, depId)
         }
     ) { p, d -> listenToDependentMarks(p, d) }
@@ -587,7 +589,7 @@ class SyncService(
         val target = SyncTarget.Child(childUid)
         listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setChildrenQuickMarks(childUid, it) }
         listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { diaryManager.setChildrenSymptomMarks(childUid, it) }
-        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { medicationManager.setChildrenMedicationEntries(childUid, it) }
+        listenToPersonCourses(target, childUid) { medicationManager.setChildrenMedicationEntries(childUid, it) }
         listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setChildrenMedicationRecords(childUid, it) }
         listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { medicationManager.setChildrenMedicationTakenLogs(childUid, it) }
         listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setChildrenDiaryDetails(childUid, it) }
@@ -596,7 +598,7 @@ class SyncService(
     private fun listenToDependentMarks(parentUid: String, dependentId: String) {
         val target = SyncTarget.Dependent(dependentId)
         listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { diaryManager.setDependentSymptomMarks(dependentId, it) }
-        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { medicationManager.setDependentMedicationEntries(dependentId, it) }
+        listenToPersonCourses(target, dependentId) { medicationManager.setDependentMedicationEntries(dependentId, it) }
         listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setDependentMedicationRecords(dependentId, it) }
         listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { medicationManager.setDependentMedicationTakenLogs(dependentId, it) }
         listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setDependentQuickMarks(dependentId, it) }
@@ -604,12 +606,7 @@ class SyncService(
     }
 
     private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
-        listenerManager.listenToCollection(
-            db = dbOrThrow(),
-            currentUid = currentUid.value,
-            target = target,
-            collection = collection,
-            mapper = mapper,
+        listenerManager.listenToCollection(dbOrThrow(), currentUid.value, target, collection, mapper,
             onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err) },
             onUpdate = onUpdate,
             onSnapshot = { _, _ -> if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection) }
@@ -678,7 +675,7 @@ class SyncService(
 
     private fun resetListeners() {
         unlinked.reset()
-        ownRecords.reset()
+        ownRecords.reset(); personCourses.clear()
         profileManager.dispose()
         listenerManager.resetAll()
     }
@@ -702,6 +699,9 @@ class SyncService(
         return linkedChildren.value.any { it.uid == uid && it.isInactive }
     }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
+
+    private fun listenToPersonCourses(target: SyncTarget, uid: String, publish: (List<MedicationEntry>) -> Unit) =
+        personCourses.listen(listenerManager, dbOrThrow(), currentUid.value, target, PersonCourseSource(uid, diaryManager, medicationManager, publish))
 
     companion object {
         private const val TAG = "SyncService"

@@ -63,6 +63,25 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         return QUERIES.flatMap { (table, sql) -> database.firstColumn(sql).map { LocalRow(table, it) } }
     }
 
+    override suspend fun seedRecord(name: String, targetUid: String?): Long =
+        database.dao.insertMedication(MedicationRecord(name = name, isCustom = true, targetUid = targetUid))
+
+    override suspend fun seedCourse(course: MedicationEntry, logs: List<MedicationTakenLog>) {
+        database.dao.insertMedicationEntry(course)
+        logs.forEach { database.dao.insertMedicationTakenLog(it) }
+    }
+
+    override suspend fun seedStatusChange(courseId: Long, targetUid: String?) {
+        database.dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_MEDICATION_STATUS_ACTIVE, loserId = courseId, survivorId = 0, targetUid = targetUid))
+    }
+
+    override suspend fun courseIds(): List<Long> = database.firstColumn("SELECT id FROM medication_entries").map { it!!.toLong() }
+
+    override suspend fun takenLogIds(): List<Long> = database.firstColumn("SELECT id FROM medication_taken_log").map { it!!.toLong() }
+
+    override suspend fun statusChanges(): List<String> =
+        database.firstColumn("SELECT loser_id || ':' || IFNULL(target_uid, '') FROM pending_remote_cleanups").map { it.orEmpty() }
+
     @Test
     fun `the sweep deletes only the owner's SYNCED rows that are the documents' records, never another phone's record under the same id`() = runBlocking {
         val dao = database.dao
