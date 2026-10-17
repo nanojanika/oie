@@ -99,27 +99,7 @@ fun CalendarSectionView(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                SecondaryTabRow(
-                    selectedTabIndex = DiarySubTab.entries.indexOf(state.activeSubTab),
-                    containerColor   = MaterialTheme.colorScheme.surface,
-                    contentColor     = TabRowDefaults.primaryContentColor
-                ) {
-                    DiarySubTab.entries.forEach { tab ->
-                        Tab(
-                            selected = tab == state.activeSubTab,
-                            onClick  = { actions.onSubTabChanged(tab) },
-                            modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
-                            text     = {
-                                Text(
-                                    text     = tab.label(lang),
-                                    style    = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
+                DiaryTabRow(state.activeSubTab, actions.onSubTabChanged)
 
                 if (state.isInactive) {
                     Card(
@@ -406,4 +386,30 @@ internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage
     DiaryReadOnlyReason.ChildNotLinked -> AppStrings.get("calendar.child_not_linked_msg", lang)
     DiaryReadOnlyReason.OwnAccountInactive, DiaryReadOnlyReason.None ->
         AppStrings.get("settings.account.inactive_msg", lang)
+}
+
+@Composable
+internal fun DiaryTabRow(activeSubTab: DiarySubTab, onSubTabChanged: (DiarySubTab) -> Unit, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    SecondaryTabRow(
+        selectedTabIndex = DiarySubTab.entries.indexOf(activeSubTab),
+        modifier         = modifier,
+        containerColor   = MaterialTheme.colorScheme.surface,
+        contentColor     = TabRowDefaults.primaryContentColor
+    ) {
+        DiarySubTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == activeSubTab,
+                onClick  = { onSubTabChanged(tab) },
+                text     = {
+                    Text(
+                        text     = tab.label(lang),
+                        style    = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
+    }
 }

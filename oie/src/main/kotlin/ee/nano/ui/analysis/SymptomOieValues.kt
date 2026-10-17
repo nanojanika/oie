@@ -48,6 +48,8 @@ import java.util.Locale
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
+import ee.nano.ui.theme.levelMark
 import kotlin.concurrent.getOrSet
 
 private val MIN_SUB_CARD_WIDTH = 150.dp
@@ -71,7 +73,8 @@ internal fun formatOieAverage(value: Float, lang: AppLanguage): String {
 internal fun oieValueAccessibilityText(
     symptomName: String,
     oieValue: OieValueSummary,
-    lang: AppLanguage
+    lang: AppLanguage,
+    withLevel: Boolean = false
 ): String {
     val countBreakdown = AppStrings.getPlural("analysis.count_with_breakdown", oieValue.totalCount, lang)
         .replace("{total}", oieValue.totalCount.toString())
@@ -91,7 +94,9 @@ internal fun oieValueAccessibilityText(
         }
     }
 
-    return "$base ($countBreakdown, $exposureInfo)"
+    val level = OieSeverity.fromMeasured(oieValue.averageValue, oieValue.indicator)
+    val levelPart = if (withLevel && level != OieSeverity.NONE) ", ${level.label(lang)}" else ""
+    return "$base$levelPart ($countBreakdown, $exposureInfo)"
 }
 
 internal fun fillPlaceholders(template: String, valueOf: (String) -> String?): String {
@@ -346,10 +351,10 @@ private fun OieValueItem(
     Surface(
         modifier = modifier
             .clearAndSetSemantics {
-                contentDescription = oieValueAccessibilityText(symptomName, oieValue, lang)
+                contentDescription = oieValueAccessibilityText(symptomName, oieValue, lang, withLevel = true)
             },
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = ee.nano.ui.theme.SeverityTints.ValueTile)
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = SeverityTints.ValueTile)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = Spacing.sm),
@@ -382,8 +387,9 @@ private fun OieValueItem(
                     verticalArrangement = Arrangement.Center,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
+                    val mark = OieSeverity.fromMeasured(oieValue.averageValue, oieValue.indicator).levelMark()
                     Text(
-                        text = "$formattedValue $unit",
+                        text = if (mark.isEmpty()) "$formattedValue $unit" else "$formattedValue $unit $mark",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = oieValueColor(oieValue.averageValue, oieValue.indicator),

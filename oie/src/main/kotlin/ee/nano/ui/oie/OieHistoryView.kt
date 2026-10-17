@@ -45,13 +45,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun OieHistoryView(
@@ -227,9 +229,9 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
     val description = dayTotalChipDescription(total, severity, LocalAppLanguage.current)
     Row(
         modifier = Modifier
-            .clearAndSetSemantics { contentDescription = description }
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .clip(RoundedCornerShape(50))
-            .background(severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip))
+            .background(severity.color.copy(alpha = SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -241,6 +243,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
             fontWeight = FontWeight.SemiBold,
             color      = severity.textColor(MaterialTheme.colorScheme)
         )
+        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG))
     }
 }
 
@@ -250,31 +253,12 @@ private fun IndicatorChip(measurement: OieMeasurement) {
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromMeasured(measurement.concentration, indicator)
 
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Text(
-            text     = indicator?.icon ?: "🌿",
-            fontSize = EmojiSize.SpeciesChip
-        )
-        Text(
-            text  = indicator?.displayName(lang) ?: "${measurement.indicator}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(Spacing.xxs))
-        Text(
-            text       = measurement.value,
-            style      = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color      = severity.textColor(MaterialTheme.colorScheme)
-        )
-    }
+    SpeciesLevelChip(
+        icon     = indicator?.icon ?: "🌿",
+        name     = indicator?.displayName(lang) ?: AppStrings.get("timeline.oie.unknown", lang),
+        value    = measurement.value,
+        severity = severity
+    )
 }
 
 @Composable

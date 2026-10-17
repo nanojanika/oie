@@ -589,7 +589,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                             border = outlinedFilterChipBorder(selected = chipSelected),
                             onClick  = { state.reminderIntervalDays.value = d.toString() },
                             label    = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.width(44.dp)
+                            modifier = Modifier.width(MIN_TOUCH_TARGET)
                         )
                     }
                 }

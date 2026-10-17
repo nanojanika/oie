@@ -7,7 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -204,12 +203,7 @@ fun SymptomDayCell(
                     )
                 }
                 if (day.oieMaxSeverity != OieSeverity.NONE) {
-                    Box(
-                        modifier = Modifier
-                            .size(SymptomCalendarDefaults.OIE_DOT_SIZE)
-                            .clip(CircleShape)
-                            .background(day.oieMaxSeverity.color)
-                    )
+                    OieLevelDots(day.oieMaxSeverity)
                 }
             }
         }

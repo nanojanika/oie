@@ -29,6 +29,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.style
 import ee.nano.ui.theme.textColor
+import ee.nano.ui.theme.SeverityTints
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -77,7 +78,7 @@ fun SeverityBadge(severity: OieSeverity, modifier: Modifier = Modifier) {
         OhuseireOieLevelBadge(severity = severity, sizeDp = 20)
         Surface(
             shape    = RoundedCornerShape(50),
-            color    = severity.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Badge),
+            color    = severity.color.copy(alpha = SeverityTints.Badge),
             modifier = Modifier.wrapContentSize()
         ) {
             Text(
@@ -115,4 +116,10 @@ fun SeverityBar(severity: OieSeverity, modifier: Modifier = Modifier) {
 fun dayTotalChipDescription(total: Int, severity: OieSeverity, lang: AppLanguage): String =
     AppStrings.get("severity.day_total_cd", lang)
         .replace("{total}", total.toString())
+        .replace("{level}", severity.label(lang))
+
+fun speciesChipDescription(species: String, value: String, severity: OieSeverity, lang: AppLanguage): String =
+    AppStrings.get("severity.species_chip_cd", lang)
+        .replace("{species}", species)
+        .replace("{value}", if (lang == AppLanguage.ET) value.replace('.', ',') else value)
         .replace("{level}", severity.label(lang))

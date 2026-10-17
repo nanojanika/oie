@@ -36,7 +36,10 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
+import ee.nano.ui.theme.levelMark
 import java.util.Locale
+import ee.nano.ui.oie.speciesChipDescription
 
 @Composable
 fun AnalysisDataTable(
@@ -74,7 +77,7 @@ fun AnalysisDataTable(
 
     val hScrollState = rememberScrollState()
     val headerBg  = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
-    val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.EvenRow)
+    val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.EvenRow)
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -213,9 +216,9 @@ fun AnalysisDataTable(
             val symptomFeeling: Int? = if (hasSym) uiState.symptomSeverityByDate[date] else null
             val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.isActiveOnDate(date) }
             val rowBg = when {
-                isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ee.nano.ui.theme.SeverityTints.ForecastRow)
-                symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = ee.nano.ui.theme.SeverityTints.FeelingRow)
-                hasSym                 -> SymptomMarkColor.copy(alpha = ee.nano.ui.theme.SeverityTints.MarkedRow)
+                isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.ForecastRow)
+                symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = SeverityTints.FeelingRow)
+                hasSym                 -> SymptomMarkColor.copy(alpha = SeverityTints.MarkedRow)
                 hasMed          -> MedicationBlue.copy(alpha = MedicationRowAlpha)
                 rowIdx % 2 == 0 -> evenRowBg
                 else            -> Color.Transparent
@@ -228,12 +231,12 @@ fun AnalysisDataTable(
                     .background(rowBg),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val dateSubText = if (isForecastRow) AppStrings.get("forecast.label.forecasted", lang) else null
                 StickyCell(
                     text     = DateUtils.isoToDisplay(date),
-                    subText  = when {
-                        isForecastRow -> AppStrings.get("forecast.label.forecasted", lang)
-                        else          -> null
-                    },
+                    modifier = Modifier.tableFeelingSemantics(date, symptomFeeling, lang, dateSubText),
+                    feeling  = symptomFeeling,
+                    subText  = dateSubText,
                     width    = dateColWidth,
                     fontSize = cellFontSize,
                     padding  = cellPadding,
@@ -253,12 +256,18 @@ fun AnalysisDataTable(
                             if (isForecastRow) OieSeverity.fromForecast(it, ind)
                             else OieSeverity.fromMeasured(it, ind)
                         }
+                        val shown = if (v != null && v > 0f) String.format(Locale.ROOT, "%.0f", v) else null
+                        val mark = if (shown != null) oieLevel?.levelMark().orEmpty() else ""
                         StickyCell(
-                            text     = if (v != null && v > 0f) String.format(Locale.ROOT, "%.0f", v) else "–",
+                            text     = if (shown == null) "–" else if (mark.isEmpty()) shown else "$shown $mark",
+                            modifier = if (shown == null || oieLevel == null) Modifier else Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = speciesChipDescription(ind.displayName(lang), shown, oieLevel, lang)
+                            },
                             width    = dataCellWidth,
                             color    = oieLevel?.textColor(MaterialTheme.colorScheme),
                             fontSize = cellFontSize,
-                            padding  = cellPadding
+                            padding  = cellPadding,
+                            maxLines = 2
                         )
                     }
                     if (uiState.showSumSeries) {
@@ -389,7 +398,9 @@ fun StickyCell(
     isBold:   Boolean                            = false,
     color:    Color?                             = null,
     fontSize: TextUnit,
-    padding:  Dp
+    padding:  Dp,
+    feeling:  Int?                               = null,
+    maxLines: Int                                = 1
 ) {
     val textColor = color ?: if (isHeader)
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -408,7 +419,7 @@ fun StickyCell(
             fontSize   = fontSize,
             fontWeight = if (isHeader || isBold) FontWeight.SemiBold else FontWeight.Normal,
             color      = textColor,
-            maxLines   = 1,
+            maxLines   = maxLines,
             textAlign  = TextAlign.Center
         )
         if (subText != null) {
@@ -421,5 +432,6 @@ fun StickyCell(
                 textAlign = TextAlign.Center
             )
         }
+        if (feeling != null) TableFeelingBadge(feeling)
     }
 }

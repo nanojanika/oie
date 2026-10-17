@@ -67,12 +67,49 @@ class TouchTargetSourceTest {
 
     private fun smallButtons(text: String): List<Int> {
         val code = mask(text)
-        val button = Regex("""(?<![\w.])(?<!fun )[A-Z]\w*Button\(""")
+        val button = Regex(
+            """(?<![\w.])(?<!fun )(?:[A-Z]\w*Button|Tab|LeadingIconTab|[A-Z]\w*TabRow|NavigationBar|NavigationBarItem|""" +
+                """NavigationRail|NavigationRailItem|NavigationDrawerItem|(?:Elevated)?(?:Filter|Input|Assist|Suggestion)Chip)\("""
+        )
         val sizeCall = Regex("""\b(size|height|width|requiredSize|requiredHeight|requiredWidth|heightIn|widthIn|sizeIn|requiredSizeIn|defaultMinSize)\(""")
         val dp = Regex("""(\d+(\.\d+)?)\.dp\b""")
         return calls(code, button).filter { call ->
-            calls(call.args, sizeCall).any { size -> dp.findAll(size.args).any { it.groupValues[1].toFloat() < 48f } }
+            val sized = if (call.name.endsWith("Button")) call.args
+            else topLevelArgs(call.args).filter { Regex("""^modifier\s*=""").containsMatchIn(it) }.joinToString(",")
+            calls(sized, sizeCall).any { size -> dp.findAll(cappingArgs(size)).any { it.groupValues[1].toFloat() < 48f } }
         }.map { it.line }
+    }
+
+    private fun cappingArgs(size: Call): String {
+        val bounds = setOf("heightIn", "widthIn", "sizeIn", "requiredSizeIn")
+        if (size.name == "defaultMinSize") return ""
+        if (size.name !in bounds) return size.args
+        val args = topLevelArgs(size.args)
+        val firstMax = if (size.name == "heightIn" || size.name == "widthIn") 1 else 2
+        return args.filterIndexed { i, arg ->
+            val named = Regex("""^(\w+)\s*=""").find(arg)?.groupValues?.get(1)
+            if (named != null) named.startsWith("max") else i >= firstMax
+        }.joinToString(",")
+    }
+
+    @Test
+    fun `the guard sees tabs and navigation items sized below 48 dp`() {
+        val sample = """
+            Tab(selected = a, onClick = {}, modifier = if (compact) Modifier.height(32.dp) else Modifier)
+            NavigationBar(modifier = Modifier.height(40.dp + inset)) { }
+            NavigationBarItem(selected = a, onClick = {}, icon = {}, modifier = Modifier.size(36.dp))
+            Tab(selected = a, onClick = {}, modifier = Modifier.height(MIN_TOUCH_TARGET))
+            NavigationBar(modifier = Modifier.height(MIN_TOUCH_TARGET + inset)) { }
+            SecondaryTabRow(selectedTabIndex = 0, modifier = Modifier.height(30.dp)) { }
+            FilterChip(selected = a, onClick = {}, label = {}, modifier = Modifier.height(40.dp))
+            NavigationRail(modifier = Modifier.width(40.dp)) { }
+            NavigationDrawerItem(label = {}, selected = a, onClick = {}, modifier = Modifier.heightIn(max = 40.dp))
+            AssistChip(onClick = {}, label = {}, modifier = Modifier.heightIn(min = 40.dp))
+            InputChip(selected = a, onClick = {}, label = {}, modifier = Modifier.heightIn(40.dp, 56.dp).defaultMinSize(minHeight = 32.dp))
+            SpeciesLevelChip(icon = "x", name = "y", value = "1", severity = s, modifier = Modifier.height(20.dp))
+            FilterChip(selected = a, onClick = {}, label = {}, leadingIcon = { Icon(i, null, Modifier.size(14.dp)) })
+        """.trimIndent()
+        assertEquals(listOf(1, 2, 3, 6, 7, 8, 9), smallButtons(sample))
     }
 
     private fun keylessItems(text: String): List<Int> {

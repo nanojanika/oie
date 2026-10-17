@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import ee.nano.domain.enum.NavSection
 import ee.nano.ui.common.isCompactHeight
+import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.NavLabelSize
 import ee.nano.ui.theme.navLabel
@@ -79,7 +80,7 @@ internal fun AppBottomBar(
     NavigationBar(
         modifier = modifier
             .onConsumedWindowInsetsChanged { consumed = it }
-            .then(if (iconOnly) Modifier.height(40.dp + bottomInset) else Modifier),
+            .then(if (iconOnly) Modifier.height(MIN_TOUCH_TARGET + bottomInset) else Modifier),
         windowInsets = insets
     ) {
         NavSection.entries.forEach { section ->

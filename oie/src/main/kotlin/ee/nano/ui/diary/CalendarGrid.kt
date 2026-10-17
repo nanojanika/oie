@@ -120,37 +120,23 @@ fun OieLevelLegendItems() {
     val lang = LocalAppLanguage.current
     OieSeverity.entries.forEach { severity ->
         oieLevelLabel(severity, lang)?.let { label ->
-            LegendItem(
-                color    = severity.color,
-                label    = label,
-                modifier = Modifier.testTag(oieLegendTag(severity))
-            )
+            Row(
+                modifier              = Modifier.testTag(oieLegendTag(severity)),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                OieLevelDots(severity)
+                Text(
+                    text  = label,
+                    style = MaterialTheme.typography.labelExtraSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
         }
     }
 }
 
 internal fun oieLegendTag(severity: OieSeverity): String = "oie-legend-${severity.name}"
-
-@Composable
-fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(color)
-        )
-        Text(
-            text     = label,
-            style    = MaterialTheme.typography.labelExtraSmall,
-            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-        )
-    }
-}
 
 @Composable
 fun EmojiLegendItem(symbol: String, label: String, modifier: Modifier = Modifier) {

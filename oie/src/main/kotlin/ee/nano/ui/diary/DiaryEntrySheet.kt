@@ -80,8 +80,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.model.CustomIcon
 import ee.nano.ui.theme.Spacing
+import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.common.outlinedAssistChipBorder
 import ee.nano.ui.common.outlinedFilterChipBorder
+import ee.nano.ui.oie.SpeciesLevelChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -567,9 +569,9 @@ private fun QuickMarksSection(
 }
 
 @Composable
-private fun OieDaySummary(oieList: List<OieMeasurement>) {
+internal fun OieDaySummary(oieList: List<OieMeasurement>, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SectionLabel(AppStrings.get("entry.oie_today", lang))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -580,18 +582,13 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                 .forEach { m ->
                     val ind = OieIndicator.fromId(m.indicator)
                     val sev = OieSeverity.fromMeasured(m.concentration, ind)
-                    Box(
-                        modifier = Modifier
-                            .background(sev.color.copy(alpha = ee.nano.ui.theme.SeverityTints.Chip), shape = MaterialTheme.shapes.small)
-                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-                    ) {
-                        Text(
-                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = sev.textColor(MaterialTheme.colorScheme),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    SpeciesLevelChip(
+                        icon      = ind?.icon ?: "🌿",
+                        name      = ind?.displayName(lang) ?: AppStrings.get("timeline.oie.unknown", lang),
+                        value     = m.value,
+                        severity  = sev,
+                        container = sev.color.copy(alpha = SeverityTints.Chip)
+                    )
                 }
         }
     }

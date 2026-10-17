@@ -33,6 +33,7 @@ import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.UserProfile
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.AdaptiveTopBar
+import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.settings.SetupScreen
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -131,10 +132,10 @@ class WindowInsetsTest {
     }
 
     @Test
-    fun `the icon-only bar is 40 dp plus the navigation bar inset`() {
+    fun `the icon-only bar is 48 dp plus the navigation bar inset`() {
         show { Box(Modifier.testTag(BAR)) { AppBottomBar(NavSection.OIE, iconOnly = true, onSelect = {}) } }
 
-        assertEquals(px(40.dp) + NAV_PX, barHeight(), 2f)
+        assertEquals(px(MIN_TOUCH_TARGET) + NAV_PX, barHeight(), 2f)
     }
 
     @Test
@@ -145,7 +146,7 @@ class WindowInsetsTest {
             }
         }
 
-        assertEquals(px(40.dp), barHeight(), 2f)
+        assertEquals(px(MIN_TOUCH_TARGET), barHeight(), 2f)
     }
 
     @Composable

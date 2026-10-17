@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +85,7 @@ fun DayCell(
                     verticalAlignment     = Alignment.CenterVertically
                 ) {
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
-                        DotIndicator(color = day.oieMaxSeverity.color)
+                        OieLevelDots(day.oieMaxSeverity)
                     }
                     val mergedSymptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
                     if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
@@ -202,5 +203,20 @@ fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Co
         MedicationCategory.DECONGESTANT   -> MedicationGrey
         MedicationCategory.IMMUNOTHERAPY  -> MedicationGrey
         MedicationCategory.OTHER          -> medicationOtherColor(name)
+    }
+}
+
+internal const val OIE_DOTS_TAG = "pollen-dots"
+
+@Composable
+fun OieLevelDots(severity: OieSeverity, modifier: Modifier = Modifier) {
+    val count = severity.levelMark().length
+    if (count == 0) return
+    Row(
+        modifier              = modifier.testTag("$OIE_DOTS_TAG-$count"),
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
+        verticalAlignment     = Alignment.CenterVertically
+    ) {
+        repeat(count) { DotIndicator(color = severity.color) }
     }
 }
