@@ -1,6 +1,7 @@
 package ee.nano.notification
 
 import android.app.AlarmManager
+import ee.nano.testsupport.today
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -275,6 +276,7 @@ class ReminderSyncManagerRolesTest {
         scope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         dayCheckIntervalMillis = 60_000L,
+        todayProvider = { DateUtils.today() },
         reminders = countingReplans(scheduler()),
         ownCollections = ownCollections,
         ownRoomLock = lock,

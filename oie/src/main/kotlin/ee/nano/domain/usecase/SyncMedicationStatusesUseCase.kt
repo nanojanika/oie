@@ -5,7 +5,6 @@ import ee.nano.domain.model.statusOn
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationCourses
 import ee.nano.domain.sync.RemoteWriteRouter
-import ee.nano.util.DateUtils
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -32,7 +31,7 @@ class SyncMedicationStatusesUseCase(
 
     fun startDaily(
         scope: CoroutineScope,
-        today: () -> String = DateUtils::today,
+        today: () -> String,
         checkEveryMillis: Long = DAY_CHECK_INTERVAL_MILLIS
     ): Job = scope.launch {
         var synced: String? = null

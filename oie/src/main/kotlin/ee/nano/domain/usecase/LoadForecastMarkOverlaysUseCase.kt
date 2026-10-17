@@ -1,6 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -42,6 +43,7 @@ class LoadForecastMarkOverlaysUseCase(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val clock: IClock,
 ) {
 
     suspend operator fun invoke(
@@ -52,8 +54,9 @@ class LoadForecastMarkOverlaysUseCase(
         symptomsOf: (DiaryEntryWithDetails) -> List<DiarySymptom>,
         symptomRecords: () -> List<SymptomRecord>
     ): ForecastMarkOverlays {
+        val today = DateUtils.today(clock)
         fun List<DiaryEntryWithDetails>.resolved() = map { it.copy(symptoms = symptomsOf(it)) }
-        fun filter() = OverlayFilter(start, end, symptomIds, symptomRecords())
+        fun filter() = OverlayFilter(start, end, symptomIds, symptomRecords(), today)
         return when (activePerson) {
             is PersonTarget.LinkedChild -> {
                 val childDetails = linkedChildrenData.childrenDiaryDetails.value[activePerson.uid]?.resolved()
@@ -67,7 +70,13 @@ class LoadForecastMarkOverlaysUseCase(
         }
     }
 
-    private class OverlayFilter(val start: String, val end: String, val symptomIds: Set<Long>, val symptomRecords: List<SymptomRecord>) {
+    private class OverlayFilter(
+        val start: String,
+        val end: String,
+        val symptomIds: Set<Long>,
+        val symptomRecords: List<SymptomRecord>,
+        val today: String,
+    ) {
         val range = start..end
         val showsAll get() = symptomIds.isEmpty()
         val showsPlainMarks get() = symptomIds.isEmpty() || MARKED_DAY_SYMPTOM_ID in symptomIds
@@ -159,7 +168,7 @@ class LoadForecastMarkOverlaysUseCase(
                 entry.startDate <= end && (entry.endDate == null || entry.endDate >= start)
             } ?: emptyList()
             val extRecords = records?.associateBy { it.id } ?: emptyMap()
-            return medicationPeriods(extEntries, extRecords)
+            return medicationPeriods(extEntries, extRecords, today)
         }
     }
 
@@ -197,7 +206,7 @@ class LoadForecastMarkOverlaysUseCase(
             trendMarkedDates = local.trendMarkedDates + remote.trendMarkedDates,
             markIconsByDate = mergeDistinctByDate(local.markIconsByDate, remote.markIconsByDate),
             symptomsByDate = mergeDistinctByDate(local.symptomsByDate, remote.symptomsByDate),
-            medicationPeriods = selfMedicationPeriods(filter.start, filter.end)
+            medicationPeriods = selfMedicationPeriods(filter.start, filter.end, filter.today)
         )
     }
 
@@ -231,18 +240,17 @@ class LoadForecastMarkOverlaysUseCase(
         )
     }
 
-    private suspend fun selfMedicationPeriods(start: String, end: String): List<MedicationPeriodDisplay> {
+    private suspend fun selfMedicationPeriods(start: String, end: String, today: String): List<MedicationPeriodDisplay> {
         val merged = mergeMedicationLayers(
             MedicationLayer(medications.getAllMedicationEntriesOwn(), medications.getAllMedicationsOnce(null)),
             MedicationLayer(ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value)
         )
         val inRange = merged.entries.filter { it.startDate <= end && (it.endDate == null || it.endDate >= start) }
-        return medicationPeriods(inRange, merged.records.associateBy { it.id })
+        return medicationPeriods(inRange, merged.records.associateBy { it.id }, today)
     }
 }
 
-private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<Long, MedicationRecord>): List<MedicationPeriodDisplay> {
-    val today = DateUtils.today()
+private fun medicationPeriods(entries: List<MedicationEntry>, recordsById: Map<Long, MedicationRecord>, today: String): List<MedicationPeriodDisplay> {
     return entries.mapNotNull { entry ->
         val record = recordsById[entry.medicationId] ?: return@mapNotNull null
         MedicationPeriodDisplay(

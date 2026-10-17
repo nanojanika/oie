@@ -51,6 +51,7 @@ val viewModelModule = module {
     viewModelOf(::OieForecastViewModel)
 
     viewModel {
+        val clock = get<IClock>()
         CalendarViewModel(
             diaryEntries = get(), symptomCatalog = get(), dayMarks = get(), medications = get(), oieRepo = get(),
             reminderScheduler = get(), saveDiaryEntry = get(), toggleDayMark = get(), saveMedicationCourse = get(),
@@ -58,7 +59,8 @@ val viewModelModule = module {
             deleteMedicationRecord = get(), deleteTakenLogsInRange = get(), editDayMark = get(), changeQuickMark = get(),
             deleteDiaryEntry = get(), editSymptomCatalog = get(), remoteWrites = get(), profileStore = get(), contextRepo = get(), syncAuth = get(),
             ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(),
-            listenerSettlement = get(), diaryWrites = get(), clock = get(), savedState = get()
+            listenerSettlement = get(), diaryWrites = get(), clock = clock, todayProvider = { DateUtils.today(clock) },
+            savedState = get()
         )
     }
 

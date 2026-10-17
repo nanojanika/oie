@@ -1,6 +1,8 @@
 package ee.nano.sync
 
 import ee.nano.domain.model.statusOn
+import ee.nano.util.DefaultClock
+import ee.nano.testsupport.today
 import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.enum.MedicationStatus
 import android.app.Application
@@ -94,7 +96,7 @@ class OutboxFlusherTest {
 
     private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
         backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true)
+        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true), DefaultClock()
     )
 
     private suspend fun pending() = outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
@@ -198,7 +200,7 @@ class OutboxFlusherTest {
         val statusQueue = io.mockk.mockk<RemoteDeleteQueue>(relaxed = true)
         val flusher = OutboxFlusher(
             backgroundScope, outbox, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue
+            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue, DefaultClock()
         )
 
         flusher.flushOutbox().join()

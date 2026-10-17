@@ -76,7 +76,8 @@ fun DateInputDialog(
     val formatter = remember(lang) { datePickerFormatter(lang) }
     val pickerLocale = datePickerLocale(lang)
     val selectableDates = remember { BoundedSelectableDates(bounds) }
-    val openingFallbackDay = remember { bounds.openingDay() }
+    val clock = LocalAppClock.current
+    val openingFallbackDay = remember { bounds.openingDay(DateUtils.today(clock)) }
 
     remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 

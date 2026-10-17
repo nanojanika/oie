@@ -1,6 +1,8 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
+import ee.nano.testsupport.daysAgo
+import ee.nano.testsupport.today
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry

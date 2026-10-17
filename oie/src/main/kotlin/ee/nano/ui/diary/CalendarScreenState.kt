@@ -91,7 +91,7 @@ internal class CalendarStateCaches {
     }
     val recordMap = LastResult<List<MedicationRecord>, Map<Long, MedicationRecord>> { records -> records.associateBy { it.id } }
     val localEntryIds = LastResult<List<MedicationEntry>, Set<Long>> { entries -> entries.map { it.id }.toSet() }
-    val medicationDates = LastResult<Pair<List<MedicationEntry>, String>, List<String>> { (entries, _) -> activeMedicationDates(entries) }
+    val medicationDates = LastResult<Pair<List<MedicationEntry>, String>, List<String>> { (entries, today) -> activeMedicationDates(entries, today) }
 }
 
 internal fun buildCalendarSectionState(
@@ -224,9 +224,12 @@ private fun shownPersonName(person: ShownPerson, synced: CalendarSyncedInputs): 
     else -> synced.profile.nickname
 }
 
-private fun activeMedicationDates(entries: List<MedicationEntry>): List<String> {
-    val futureCap = DateUtils.daysAhead(365)
-    val pastCap = DateUtils.daysAgo(365)
+private const val DAYS_EITHER_SIDE = 365
+
+private fun activeMedicationDates(entries: List<MedicationEntry>, today: String): List<String> {
+    if (entries.isEmpty() || today.isBlank()) return emptyList()
+    val futureCap = DateUtils.addDays(today, DAYS_EITHER_SIDE)
+    val pastCap = DateUtils.addDays(today, -DAYS_EITHER_SIDE)
     return entries.flatMap { entry ->
         val end = entry.endDate ?: futureCap
         val start = if (entry.startDate < pastCap) pastCap else entry.startDate

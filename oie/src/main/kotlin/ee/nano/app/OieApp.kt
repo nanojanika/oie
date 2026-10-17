@@ -1,6 +1,8 @@
 package ee.nano.app
 
 import ee.nano.BuildConfig
+import ee.nano.util.IClock
+import ee.nano.util.DateUtils
 import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
@@ -70,7 +72,8 @@ class OieApp : Application(), Configuration.Provider {
         koinApplication.koin.get<PendingRemoteCleanupFlusher>().start()
         koinApplication.koin.get<IdentitySwitchTidyUp>().start(koinApplication.koin.get())
         koinApplication.koin.get<SyncBacklogScheduler>().start()
-        koinApplication.koin.get<SyncMedicationStatusesUseCase>().startDaily(koinApplication.koin.get())
+        val clock = koinApplication.koin.get<IClock>()
+        koinApplication.koin.get<SyncMedicationStatusesUseCase>().startDaily(koinApplication.koin.get(), today = { DateUtils.today(clock) })
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
 

@@ -28,7 +28,7 @@ import ee.nano.util.AppLanguage
 import kotlinx.coroutines.flow.StateFlow
 
 data class AnalysisScreenState(
-    val data: AnalysisDataUiState = AnalysisDataUiState(),
+    val data: AnalysisDataUiState,
     val headerExpanded: Boolean = false,
     val selectedContext: SelectedAppContext = SelectedAppContext(),
     val profile: UserProfile = UserProfile(),

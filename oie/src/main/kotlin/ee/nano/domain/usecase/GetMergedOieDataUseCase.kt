@@ -13,7 +13,6 @@ import ee.nano.domain.model.measuredLookupRange
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
-import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -40,7 +39,7 @@ data class MultiStationOie(
 class GetMergedOieDataUseCase(
     private val oieRepo: IOieRepository,
     private val forecastRepo: IOieForecastRepository,
-    private val clock: IClock = DefaultClock()
+    private val clock: IClock
 ) {
     suspend operator fun invoke(
         indicatorIds: Set<Int>,

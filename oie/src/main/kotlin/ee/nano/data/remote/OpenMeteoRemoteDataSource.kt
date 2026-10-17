@@ -1,6 +1,7 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.util.IClock
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -9,7 +10,8 @@ import ee.nano.util.DateUtils
 import java.time.Instant
 
 class OpenMeteoRemoteDataSource(
-    private val apiService: OieForecastApiService
+    private val apiService: OieForecastApiService,
+    private val clock: IClock
 ) {
     private companion object {
         const val MIN_FULL_DAY_HOURS = 23
@@ -37,13 +39,13 @@ class OpenMeteoRemoteDataSource(
             )
         }.sortedBy { it.date }
 
-        val nowBasis = DateUtils.today()
+        val nowBasis = DateUtils.today(clock)
 
         return OieForecastSnapshot(
             locationId = locationId,
             locationName = location.displayName,
             source = "Open-Meteo/CAMS",
-            runId = "remote-${System.currentTimeMillis()}",
+            runId = "remote-${clock.nowMillis()}",
             modelRunAt = nowBasis,
             validFrom = days.firstOrNull()?.date,
             validTo = days.lastOrNull()?.date,

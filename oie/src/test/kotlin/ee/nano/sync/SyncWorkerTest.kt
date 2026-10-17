@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import android.app.Application
+import ee.nano.util.DefaultClock
 import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -200,5 +201,5 @@ class SyncWorkerTest {
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles,
         scope: CoroutineScope
-    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true))
+    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true), DefaultClock())
 }

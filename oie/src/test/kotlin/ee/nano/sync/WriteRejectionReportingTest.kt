@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import android.util.Log
+import ee.nano.util.DefaultClock
 import android.util.SparseArray
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
@@ -93,7 +94,7 @@ class WriteRejectionReportingTest {
 
     private fun runMedicationUpload() {
         val scope = TestScope()
-        MedicationSyncManager(scope) { rejections++ }
+        MedicationSyncManager(scope, DefaultClock()) { rejections++ }
             .uploadMedicationRecord(db, "parent", "kid", MedicationRecord(id = 7L, name = "Zyrtec", isCustom = true), isDependent = false)
         scope.advanceUntilIdle()
     }

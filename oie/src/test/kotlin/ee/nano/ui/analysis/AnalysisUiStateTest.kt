@@ -1,6 +1,8 @@
 package ee.nano.ui.analysis
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.testsupport.daysAgo
+import ee.nano.testsupport.today
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation

@@ -85,7 +85,7 @@ internal data class ReminderPayload(
     )
 
     companion object {
-        fun from(intent: Intent): ReminderPayload? {
+        fun from(intent: Intent, nowMillis: Long): ReminderPayload? {
             val entryId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L)
             if (entryId < 0) return null
             val reminderType = enumOrNull<ReminderType>(intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE)) ?: ReminderType.DAYS
@@ -94,7 +94,7 @@ internal data class ReminderPayload(
                 medicationId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, -1L),
                 medicationName = intent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME).orEmpty(),
                 notes = intent.getStringExtra(MedicationReminderReceiver.EXTRA_NOTES).orEmpty(),
-                triggerMillis = intent.getLongExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, System.currentTimeMillis()),
+                triggerMillis = intent.getLongExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, nowMillis),
                 targetUid = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID),
                 targetName = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME),
                 isSnooze = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE, false),

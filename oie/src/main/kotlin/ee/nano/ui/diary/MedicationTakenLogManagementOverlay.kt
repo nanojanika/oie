@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import androidx.activity.compose.BackHandler
+import ee.nano.ui.common.LocalAppClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,7 +116,7 @@ fun MedicationTakenLogManagementOverlay(
         }
     }
 
-    val todayStr = DateUtils.today()
+    val todayStr = DateUtils.today(LocalAppClock.current)
     val startMonth = takenLogOverlayStartMonth(calendarState, todayStr)
     var overlayYear  by rememberSaveable { mutableStateOf(startMonth.year) }
     var overlayMonth by rememberSaveable { mutableStateOf(startMonth.monthValue) }

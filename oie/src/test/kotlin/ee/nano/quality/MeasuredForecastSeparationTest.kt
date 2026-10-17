@@ -1,6 +1,7 @@
 package ee.nano.quality
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.util.DefaultClock
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
@@ -196,7 +197,7 @@ class MeasuredForecastSeparationTest {
     private fun useCase(
         repo: IOieRepository,
         forecast: IOieForecastRepository
-    ) = GetMergedOieDataUseCase(repo, forecast)
+    ) = GetMergedOieDataUseCase(repo, forecast, DefaultClock())
 
     private class CountingOieRepository : IOieRepository {
         val dataByStation = mutableMapOf<OieStation, List<OieMeasurement>>()

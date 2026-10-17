@@ -91,7 +91,7 @@ class ReminderSyncManager(
     private val ownRoomLock: Mutex = Mutex(),
     private val personCourses: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
     private val onReplan: () -> Unit = {},
-    private val todayProvider: () -> String = DateUtils::today,
+    private val todayProvider: () -> String,
     private val dayCheckIntervalMillis: Long = 60_000L
 ) {
     private val tag = "ReminderSyncManager"

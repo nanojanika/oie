@@ -1,6 +1,8 @@
 package ee.nano.ui.settings
 
 import ee.nano.util.AppLanguage
+import ee.nano.ui.common.LocalAppClock
+import ee.nano.util.DateUtils
 import ee.nano.util.AppStrings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -50,7 +52,7 @@ internal fun SourceCredits(lang: AppLanguage, modifier: Modifier = Modifier, onO
             onClick    = { onOpen(OPEN_METEO_URL) }
         )
         Text(
-            text      = camsAttribution(lang),
+            text      = camsAttribution(lang, DateUtils.today(LocalAppClock.current).take(4)),
             style     = MaterialTheme.typography.bodySmall,
             color     = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -76,7 +78,7 @@ private fun SourceLink(text: String, clickLabel: String, onClick: () -> Unit) {
     }
 }
 
-internal fun camsAttribution(lang: AppLanguage, year: String = ee.nano.util.DateUtils.today().take(4)): String =
+internal fun camsAttribution(lang: AppLanguage, year: String): String =
     AppStrings.get("settings.attribution.cams", lang).replace("{year}", year)
 
 internal const val OHUSEIRE_URL = "https://ohuseire.ee/pollen"

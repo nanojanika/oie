@@ -1,6 +1,7 @@
 package ee.nano.ui.forecast
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.testsupport.today
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.OieForecastLocation

@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.util.IClock
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
@@ -60,7 +61,8 @@ internal class OutboxFlusher(
     private val stamps: RemoteStamps,
     private val restoreCheck: RestoredQueueCheck,
     private val reminders: IMedicationReminderScheduler,
-    private val statusQueue: RemoteDeleteQueue
+    private val statusQueue: RemoteDeleteQueue,
+    private val clock: IClock
 ) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
@@ -207,7 +209,7 @@ internal class OutboxFlusher(
     }
 
     private suspend fun queueStatusAheadOfSent(row: OutboxRow.Course) {
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
         val now = medications.getMedicationEntry(row.id) ?: return
         val status = now.statusOn(today)
         if (!uploadsStatusChange(now.copy(status = row.entry.statusOn(today)), status)) return
@@ -227,7 +229,7 @@ internal class OutboxFlusher(
     private suspend fun replanAdoptedCourse(row: OutboxRow.Course) {
         reminders.cancelReminder(row.entry)
         val course = medications.getMedicationEntry(row.id) ?: return
-        if (!course.reminderEnabled || course.statusOn(DateUtils.today()) == MedicationStatus.COMPLETED) return
+        if (!course.reminderEnabled || course.statusOn(DateUtils.today(clock)) == MedicationStatus.COMPLETED) return
         val record = medications.getMedicationRecord(course.medicationId)
         reminders.scheduleReminder(course, record?.name.orEmpty(), personName(course.targetUid), isCustom = record?.isCustom == true)
     }

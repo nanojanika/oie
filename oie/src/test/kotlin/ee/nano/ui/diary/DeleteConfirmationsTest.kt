@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import android.app.Application
+import ee.nano.testsupport.today
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

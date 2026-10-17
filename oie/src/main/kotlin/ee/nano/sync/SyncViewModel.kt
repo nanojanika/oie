@@ -122,10 +122,12 @@ class SyncViewModel(
 
     val showOwnData: StateFlow<Boolean> = selection.showOwnData
 
-    private val _sharedStartDate = MutableStateFlow<String?>(contextRepo.selectedContext.value.dateRange.startIso ?: DateUtils.daysAgo(29))
+    private val _sharedStartDate = MutableStateFlow<String?>(
+        contextRepo.selectedContext.value.dateRange.startIso ?: DateUtils.daysAgo(clock, DateRangePreset.DAYS_30.days - 1)
+    )
     val sharedStartDate: StateFlow<String?> = _sharedStartDate.asStateFlow()
 
-    private val _sharedEndDate = MutableStateFlow<String?>(contextRepo.selectedContext.value.dateRange.endIso ?: DateUtils.today())
+    private val _sharedEndDate = MutableStateFlow<String?>(contextRepo.selectedContext.value.dateRange.endIso ?: DateUtils.today(clock))
     val sharedEndDate: StateFlow<String?> = _sharedEndDate.asStateFlow()
 
     fun setSharedDateRange(start: String, end: String, useCustom: Boolean = true) {
