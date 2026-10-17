@@ -27,7 +27,7 @@ private fun yearOf(iso: String?): Int? =
         null
     }
 
-internal fun PickerBounds.openingDay(): String = latestIso ?: DateUtils.today()
+internal fun PickerBounds.openingDay(today: String): String = latestIso ?: today
 
 internal class BoundedSelectableDates(private val bounds: PickerBounds) : SelectableDates {
     override fun isSelectableDate(utcTimeMillis: Long): Boolean = isSelectablePickerDay(utcTimeMillis, bounds)

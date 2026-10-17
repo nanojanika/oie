@@ -116,7 +116,7 @@ fun MedicationPickerSheet(
     if (state.showStartDatePicker.value) {
         DateInputDialog(
             title      = AppStrings.get("analysis.start_date", lang),
-            initialIso = state.isoStart.ifEmpty { DateUtils.today() },
+            initialIso = state.isoStart.ifEmpty { state.today() },
             lang       = lang,
             onConfirm  = { iso ->
                 state.startDate.value = DateUtils.isoToDisplay(iso)
@@ -129,7 +129,7 @@ fun MedicationPickerSheet(
     if (state.showEndDatePicker.value) {
         DateInputDialog(
             title      = AppStrings.get("analysis.end_date", lang),
-            initialIso = state.isoEnd ?: DateUtils.today(),
+            initialIso = state.isoEnd ?: state.today(),
             lang       = lang,
             onConfirm  = { iso ->
                 state.endDate.value = DateUtils.isoToDisplay(iso)
@@ -197,7 +197,7 @@ fun MedicationPickerSheet(
                     ScheduleSection(state, errorRequesters.getValue(MedicationEditorArea.SCHEDULE))
                 }
 
-                if (!isPastCourseEnd(state.isoEnd)) {
+                if (!isPastCourseEnd(state.isoEnd, state.today())) {
                     ReminderSection(
                         state                      = state,
                         permission                 = notificationPermission,
@@ -227,11 +227,11 @@ fun MedicationPickerSheet(
                             medicationId         = state.selectedMedicationId.value,
                             startDate            = state.isoStart,
                             endDate              = state.isoEnd,
-                            status               = state.statusToSave(DateUtils.today()),
+                            status               = state.statusToSave(state.today()),
                             notes                = state.dosage.value,
                             reminderEnabled      = reminderEnabledForSave(
                                 requested = state.reminderEnabled.value,
-                                isPastCourse = isPastCourseEnd(state.isoEnd)
+                                isPastCourse = isPastCourseEnd(state.isoEnd, state.today())
                             ),
                             reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                             reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
@@ -359,7 +359,7 @@ private fun MedicationSelectorSection(
 @Composable
 internal fun SingleDayRow(state: MedicationPickerState, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    val today = remember { DateUtils.today() }
+    val today = state.today()
     SwitchRow(AppStrings.get("med.picker.single_day", lang), state.isSingleDay.value, modifier) { on ->
         state.isSingleDay.value = on
         if (on) {
@@ -464,7 +464,7 @@ private fun PeriodSection(
 @Composable
 private fun StatusSection(state: MedicationPickerState) {
     val lang = LocalAppLanguage.current
-    val today = remember { DateUtils.today() }
+    val today = state.today()
 
     SectionLabel(AppStrings.get("med.picker.status", lang))
 

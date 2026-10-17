@@ -1,6 +1,5 @@
 package ee.nano.ui.analysis
 
-import ee.nano.util.DateUtils
 import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.AllergenEvent
@@ -41,7 +40,8 @@ internal class AnalysisDataLoader(
     private val getMergedOieData: GetMergedOieDataUseCase,
     private val showOwnData: () -> Boolean,
     private val activeTargetUid: () -> String?,
-    private val monitoredSymptomIds: () -> Set<Long>
+    private val monitoredSymptomIds: () -> Set<Long>,
+    private val today: () -> String
 ) {
 
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
@@ -325,8 +325,7 @@ internal class AnalysisDataLoader(
             MedicationLayer(inRange(externalMedicationEntries), externalMedicationRecords)
         )
         val medicationRecords = mergedMedication.records.associateBy { it.id }
-        val today = DateUtils.today()
-        return medicationPeriodsOf(mergedMedication.entries, medicationRecords, today).sortedByDescending { it.startDate }
+        return medicationPeriodsOf(mergedMedication.entries, medicationRecords, today()).sortedByDescending { it.startDate }
     }
 }
 

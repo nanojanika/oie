@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import android.util.Log
+import ee.nano.util.DefaultClock
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.testsupport.recordingAppLog
@@ -444,7 +445,8 @@ class CorrelationViewModelTest {
 
         val realUseCase = GetMergedOieDataUseCase(
             FailingForTartuRepository(day),
-            TartuForecastRepository(day)
+            TartuForecastRepository(day),
+            DefaultClock()
         )
         val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedOieData = realUseCase)
         viewModel.setDateRange(day, day)

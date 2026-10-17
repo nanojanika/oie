@@ -107,8 +107,8 @@ class OieViewModel(
     private var symptomJob: Job? = null
     private var medicationJob: Job? = null
 
-    private val _activeRangeStart = MutableStateFlow(DateUtils.today())
-    private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
+    private val _activeRangeStart = MutableStateFlow(loadMeasured.currentDay())
+    private val _activeRangeEnd = MutableStateFlow(_activeRangeStart.value)
     private val _loadedPresetEnd = MutableStateFlow<String?>(null)
 
     private val initialPeriod = contextRepo.selectedContext.value.customRangeOrNull()
@@ -283,7 +283,7 @@ class OieViewModel(
                         start to end
                     }
                     else -> {
-                        DateUtils.daysAgo(_selectedPreset.value.days - 1) to today
+                        DateUtils.addDays(today, -(_selectedPreset.value.days - 1)) to today
                     }
                 }
 
@@ -400,7 +400,7 @@ class OieViewModel(
                 val allEntries = merged.entries
                 val allRecords = merged.records.associateBy { it.id }
 
-                val today = DateUtils.today()
+                val today = loadMeasured.currentDay()
                 val periods = allEntries.mapNotNull { entry ->
                     val record = allRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

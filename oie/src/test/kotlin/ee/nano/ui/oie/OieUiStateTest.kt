@@ -1,6 +1,8 @@
 package ee.nano.ui.oie
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.testsupport.daysAgo
+import ee.nano.testsupport.today
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.LinkedChild
@@ -152,7 +154,7 @@ class OieUiStateTest {
                 return repository.getOieDataFresh(range, station)
             }
         }
-        val shared = LoadMeasuredOieUseCase(counting)
+        val shared = LoadMeasuredOieUseCase(counting) { DateUtils.today() }
         shared(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_30, null, DateUtils.today()), OieStation.TALLINN)
 
         val viewModel = oieViewModel(repository = counting, profileStore = profiles, contextRepo = context, sync = sync, loadMeasured = shared)

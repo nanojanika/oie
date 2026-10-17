@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.model.DateRange
 import ee.nano.testsupport.NoForecastRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.TestClock
@@ -1393,5 +1394,20 @@ class AnalysisDataViewModelTest {
         val PARNU = OieStation.PARNU.id
         val JOHVI = OieStation.JOHVI.id
         val KURESSAARE = OieStation.KURESSAARE.id
+    }
+
+    @Test
+    fun `without a complete shared range Analuus opens on the clock's last 30 days`() {
+        val clock = TestClock("2026-05-14T21:30:00Z")
+        val contextRepo = selectedContextRepository(profileStore, clock).apply {
+            transformContext { it.copy(dateRange = DateRange()) }
+        }
+
+        val vm = analysisDataViewModel(
+            profileStore = profileStore, sync = roles, clock = clock, getMergedOieData = realUseCase(), contextRepo = contextRepo,
+        )
+
+        assertEquals("2026-04-16", vm.dataState.value.startDate)
+        assertEquals("2026-05-15", vm.dataState.value.endDate)
     }
 }

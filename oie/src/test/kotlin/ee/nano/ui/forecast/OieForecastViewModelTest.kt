@@ -1,6 +1,8 @@
 package ee.nano.ui.forecast
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.testsupport.daysAgo
+import ee.nano.testsupport.today
 import ee.nano.testsupport.FakeForecastRepository
 import ee.nano.data.repository.ForecastTimeoutException
 import ee.nano.domain.model.RemoteErrorKind

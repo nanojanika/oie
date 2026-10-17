@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.model.SyncedSymptomCatalogue
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -85,8 +86,8 @@ data class AnalysisDataUiState(
     val measurements: List<OieMeasurement> = emptyList(),
     val selectedStation: OieStation = OieStation.DEFAULT,
     val selectedIndicatorIds: Set<Int> = OieIndicator.values().map { it.id }.toSet(),
-    val startDate: String = DateUtils.daysAgo(29),
-    val endDate: String = DateUtils.today(),
+    val startDate: String,
+    val endDate: String,
     val showSymptoms: Boolean = true,
     val symptomMarkedDates: Set<String> = emptySet(),
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
@@ -169,7 +170,11 @@ class AnalysisDataViewModel(
 
     private val _dataState = MutableStateFlow(
         contextRepo.selectedContext.value.let { context ->
-            AnalysisDataUiState(selectedStation = context.station).let { state ->
+            AnalysisDataUiState(
+                selectedStation = context.station,
+                startDate = DateUtils.daysAgo(clock, DateRangePreset.DAYS_30.days - 1),
+                endDate = DateUtils.today(clock),
+            ).let { state ->
                 val range = context.dateRange
                 if (range.isComplete) state.copy(startDate = range.startIso.orEmpty(), endDate = range.endIso.orEmpty()) else state
             }
@@ -226,7 +231,8 @@ class AnalysisDataViewModel(
         orchestrator, _dataState, diaryEntries, dayMarks, medications, getMergedOieData,
         showOwnData = { showOwnData },
         activeTargetUid = { activeTargetUid },
-        monitoredSymptomIds = { currentMonitoredSymptomIds }
+        monitoredSymptomIds = { currentMonitoredSymptomIds },
+        today = { DateUtils.today(clock) }
     )
 
     init {

@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.testsupport.today
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -211,9 +212,19 @@ class CalendarUiStateTest {
         val same = buildCalendarSectionState(CalendarSyncedInputs(), local, caches).allMedicationDates
         assertTrue("the same courses and day reuse the dates", first === same)
 
-        val nextDay = buildCalendarSectionState(CalendarSyncedInputs(), local.copy(currentDay = "2099-01-01"), caches).allMedicationDates
+        val nextDay = buildCalendarSectionState(CalendarSyncedInputs(), local.copy(currentDay = DateUtils.addDays(today, 1)), caches).allMedicationDates
         assertFalse("a new day works them out again", first === nextDay)
         assertEquals(first, nextDay)
+    }
+
+    @Test
+    fun `the medication dates reach a year either side of the screen's day, not the system's`() {
+        val record = MedicationRecord(id = 7, name = "Zyrtec", createdAt = 1L)
+        val entry = MedicationEntry(id = 1, medicationId = 7, startDate = "2026-05-10", endDate = "2026-05-12", createdAt = 1L)
+        val local = CalendarLocalInputs(allMedications = listOf(record), allMedicationEntries = listOf(entry), currentDay = "2026-05-15")
+
+        assertEquals(listOf("2026-05-10", "2026-05-11", "2026-05-12"), buildCalendarSectionState(CalendarSyncedInputs(), local).allMedicationDates)
+        assertEquals(emptyList<String>(), buildCalendarSectionState(CalendarSyncedInputs(), local.copy(currentDay = "2027-06-01")).allMedicationDates)
     }
 
     @Test

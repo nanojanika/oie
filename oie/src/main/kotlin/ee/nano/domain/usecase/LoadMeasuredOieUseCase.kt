@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 
 class LoadMeasuredOieUseCase(
     private val repository: IOieRepository,
-    private val today: () -> String = DateUtils::today
+    private val today: () -> String
 ) {
 
     fun currentDay(): String = today()

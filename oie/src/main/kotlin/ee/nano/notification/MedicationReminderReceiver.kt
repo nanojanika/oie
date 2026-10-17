@@ -47,7 +47,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleAlarm(context: Context, intent: Intent) {
-        val payload = ReminderPayload.from(intent) ?: return
+        val payload = ReminderPayload.from(intent, ReminderEntryPoint.clock.nowMillis()) ?: return
 
         val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
@@ -217,7 +217,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             .build()
 
     private fun handleDismissed(intent: Intent) {
-        val shown = ReminderPayload.from(intent) ?: return
+        val shown = ReminderPayload.from(intent, ReminderEntryPoint.clock.nowMillis()) ?: return
         val legacyDoseDay = intent.takeIf { shown.doseDay == null && it.hasExtra(EXTRA_TRIGGER_MS) }
             ?.let { MedicationReminderScheduler.tallinnDate(shown.triggerMillis) }
         ReminderEntryPoint.scheduler.snoozeReminder(shown.copy(doseDay = shown.doseDay ?: legacyDoseDay))

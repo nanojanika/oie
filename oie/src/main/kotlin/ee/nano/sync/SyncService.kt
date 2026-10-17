@@ -1,6 +1,8 @@
 package ee.nano.sync
 
 import ee.nano.domain.repository.ISyncProfileStore
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import com.google.firebase.firestore.DocumentReference
@@ -55,6 +57,7 @@ class SyncService(
     private val firebase: IFirebaseProvider,
     pendingCleanups: IPendingCleanupRepository,
     ioDispatcher: CoroutineDispatcher,
+    private val clock: IClock,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
     RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
@@ -64,7 +67,7 @@ class SyncService(
     private val _uploaded = MutableSharedFlow<SentRecord>(extraBufferCapacity = UPLOADED_BUFFER)
     override val uploaded: SharedFlow<SentRecord> = _uploaded.asSharedFlow()
     private val diaryManager = DiarySyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
-    private val medicationManager = MedicationSyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
+    private val medicationManager = MedicationSyncManager(scope, clock, _uploaded::tryEmit) { _writeRejected.value = true }
     private val relationManager = RelationSyncManager(scope, profileStore)
 
     private val tombstones = queuedTombstones(pendingCleanups, scope)
@@ -143,7 +146,7 @@ class SyncService(
     private val reminderSyncManager = ReminderSyncManager(
         context, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
         reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock, personCourses = personCourses.courses,
-        onReplan = personCourses::retry
+        onReplan = personCourses::retry, todayProvider = { DateUtils.today(clock) }
     )
     internal val ownDeletionSweep = OwnDeletionSweep(scope, ownRecords, localDataWipe, reminders, ownRoomLock)
 
@@ -203,7 +206,7 @@ class SyncService(
         listenToDependents(uid)
         sweepUnlinkedChildren(uid)
         listenToLinkedParents(uid)
-        ownRecords.start(uid)
+        ownRecords.start(uid, DateUtils.today(clock))
         listenToMessages(uid)
         listenToOwnRoleChangeRequest(uid)
         profileManager.listenToOwnProfile(dbOrThrow(), uid) { }
@@ -660,7 +663,7 @@ class SyncService(
                 )
             }
             systemNotifier.notifyNewMessages(uid, messages, complete = !snap.metadata.isFromCache)
-            expiredNotificationMessageIds(messages, System.currentTimeMillis()).forEach { deleteMessage(it) }
+            expiredNotificationMessageIds(messages, clock.nowMillis()).forEach { deleteMessage(it) }
             relationManager.setSystemMessages(messages)
         }
         thisReg[0] = reg

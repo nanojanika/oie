@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.testsupport.AppLogRule
+import ee.nano.util.DefaultClock
 import com.google.firebase.firestore.FieldValue
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
@@ -41,7 +42,7 @@ class MedicationSyncManagerTest {
     private lateinit var manager: MedicationSyncManager
 
     private fun runManagerTest(body: suspend TestScope.() -> Unit) = runTest {
-        manager = MedicationSyncManager(this) { rejections++ }
+        manager = MedicationSyncManager(this, DefaultClock()) { rejections++ }
         body()
     }
 
@@ -275,7 +276,7 @@ class MedicationSyncManagerTest {
     @Test
     fun `an accepted record or course upload is reported as sent, a failed one is not`() = runTest {
         val sent = mutableListOf<SentRecord>()
-        val reporting = MedicationSyncManager(this, { sent += it }) { rejections++ }
+        val reporting = MedicationSyncManager(this, DefaultClock(), { sent += it }) { rejections++ }
         fake.fail("marks/$ME/medicationRecords/41")
 
         reporting.uploadMedicationRecord(db, ME, ME, record, isDependent = false)

@@ -1,6 +1,8 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.util.DateUtils
+import ee.nano.testsupport.today
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
@@ -34,7 +36,7 @@ class LoadMeasuredOieUseCaseTest {
     @Test
     fun `the same period and city is asked once, a refresh or another key asks again, and forecast rows are dropped`() = runTest {
         val repository = CountingRepository()
-        val load = LoadMeasuredOieUseCase(repository)
+        val load = LoadMeasuredOieUseCase(repository) { DateUtils.today() }
 
         val first = load(RANGE, OieStation.TALLINN)
         load(RANGE, OieStation.TALLINN)
@@ -50,7 +52,7 @@ class LoadMeasuredOieUseCaseTest {
     @Test
     fun `a failure is never kept`() = runTest {
         val repository = CountingRepository(failNext = true)
-        val load = LoadMeasuredOieUseCase(repository)
+        val load = LoadMeasuredOieUseCase(repository) { DateUtils.today() }
 
         runCatching { load(RANGE, OieStation.TALLINN) }
         assertEquals(1, load(RANGE, OieStation.TALLINN).size)
@@ -61,7 +63,7 @@ class LoadMeasuredOieUseCaseTest {
     fun `a second caller for the same key waits for the first answer instead of asking again`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val repository = CountingRepository(gate = gate)
-        val load = LoadMeasuredOieUseCase(repository)
+        val load = LoadMeasuredOieUseCase(repository) { DateUtils.today() }
 
         val a = async { load(RANGE, OieStation.TALLINN) }
         val b = async { load(RANGE, OieStation.TALLINN) }
@@ -83,7 +85,7 @@ class LoadMeasuredOieUseCaseTest {
                 return emptyList()
             }
         }
-        val load = LoadMeasuredOieUseCase(slowTallinn)
+        val load = LoadMeasuredOieUseCase(slowTallinn) { DateUtils.today() }
 
         val first = async { load(RANGE, OieStation.TALLINN) }
         val refresh = async { load(RANGE, OieStation.TALLINN, refresh = true) }

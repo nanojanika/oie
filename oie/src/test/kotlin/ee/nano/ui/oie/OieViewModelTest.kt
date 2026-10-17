@@ -1,6 +1,10 @@
 package ee.nano.ui.oie
 
 import ee.nano.testsupport.FakeOieRepository
+import kotlinx.coroutines.test.TestScope
+import ee.nano.testsupport.TestClock
+import ee.nano.testsupport.daysAgo
+import ee.nano.testsupport.today
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.FakeUserProfileRepository
 import android.util.Log
@@ -529,5 +533,39 @@ class OieViewModelTest {
         val birch = (viewModel.oieState.value as OieUiState.Success).stats[44]
         assertTrue("indicator 44 stats missing - the assertion would be vacuous", birch != null)
         assertEquals(OieTrend.STABLE, birch!!.trend)
+    }
+
+    private val lateEveningClock = TestClock("2026-05-14T21:30:00Z")
+
+    private fun TestScope.presetWindowOn(clock: TestClock, value: String): OieUiState.Success {
+        val rows = (0..20).map { offset ->
+            OieMeasurement(measured = "${DateUtils.addDays("2026-05-20", -offset)} 01:00:00", value = value, station = 23, indicator = 44)
+        }
+        val repository = FakeOieRepository(rows)
+        val viewModel = oieViewModel(
+            repository = repository,
+            profileStore = FakeUserProfileRepository(),
+            contextRepo = selectedContextRepository(clock = clock),
+            loadMeasured = LoadMeasuredOieUseCase(repository) { DateUtils.today(clock) },
+        )
+        viewModel.selectPreset(DateRangePreset.DAYS_7)
+        advanceUntilIdle()
+        return viewModel.oieState.value as OieUiState.Success
+    }
+
+    @Test
+    fun `the 7-day preset window ends on the clock's Tallinn day`() = runTest {
+        val state = presetWindowOn(lateEveningClock, "10")
+
+        assertEquals("2026-05-15", state.lastMeasuredDate)
+        assertEquals((0..6).map { DateUtils.addDays("2026-05-09", it) }, state.measurements.map { it.measured.take(10) }.distinct().sorted())
+    }
+
+    @Test
+    fun `with no measured day the 7-day preset window is the clock's last seven days`() = runTest {
+        val state = presetWindowOn(lateEveningClock, " ")
+
+        assertEquals(null, state.lastMeasuredDate)
+        assertEquals((0..6).map { DateUtils.addDays("2026-05-09", it) }, state.measurements.map { it.measured.take(10) }.distinct().sorted())
     }
 }

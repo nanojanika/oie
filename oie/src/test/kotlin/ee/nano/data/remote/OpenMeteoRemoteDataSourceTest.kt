@@ -1,6 +1,7 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.util.DefaultClock
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.FORECAST_INDICATORS
 import ee.nano.domain.model.RemoteErrorKind
@@ -33,7 +34,7 @@ class OpenMeteoRemoteDataSourceTest {
                 )
             )
         )
-        val dataSource = OpenMeteoRemoteDataSource(service)
+        val dataSource = OpenMeteoRemoteDataSource(service, DefaultClock())
 
         val snapshot = dataSource.getLatestForecast("tallinn")
 
@@ -81,7 +82,7 @@ class OpenMeteoRemoteDataSourceTest {
             OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = time, alderOie = alder, birchOie = birch))
         )
 
-        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service, DefaultClock()).getLatestForecast("tallinn")).days
         val birchMax = days.associate { day -> day.date to day.species.first { it.speciesKey == "BIRCH" }.value }
         val firstHour = days.associate { day -> day.date to 100.0 - (day.species.first { it.speciesKey == "ALDER" }.value ?: 0.0) }
 
@@ -103,7 +104,7 @@ class OpenMeteoRemoteDataSourceTest {
             )
         )
 
-        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service, DefaultClock()).getLatestForecast("tallinn")).days
 
         assertEquals(listOf("2026-06-21", "2026-06-22"), days.map { it.date })
     }
@@ -114,7 +115,7 @@ class OpenMeteoRemoteDataSourceTest {
             OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = listOf(epoch("2026-07-06T21:00:00Z")), birchOie = listOf(3.0)))
         )
 
-        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service, DefaultClock()).getLatestForecast("tallinn")).days
 
         assertEquals(listOf("2026-07-07"), days.map { it.date })
     }
@@ -124,7 +125,7 @@ class OpenMeteoRemoteDataSourceTest {
         val service = FakeOieForecastApiService(
             response = OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = emptyList()))
         )
-        val dataSource = OpenMeteoRemoteDataSource(service)
+        val dataSource = OpenMeteoRemoteDataSource(service, DefaultClock())
 
         val snapshot = dataSource.getLatestForecast("estonia:tallinn")
 
@@ -141,7 +142,7 @@ class OpenMeteoRemoteDataSourceTest {
             java.net.UnknownHostException("air-quality-api.open-meteo.com") to RemoteErrorKind.OFFLINE
         )
         cases.forEach { (cause, kind) ->
-            val dataSource = OpenMeteoRemoteDataSource(FakeOieForecastApiService(failure = cause))
+            val dataSource = OpenMeteoRemoteDataSource(FakeOieForecastApiService(failure = cause), DefaultClock())
 
             val thrown = runCatching { dataSource.getLatestForecast("tallinn") }.exceptionOrNull()
 

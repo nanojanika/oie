@@ -14,6 +14,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import ee.nano.util.DefaultClock
 import ee.nano.util.LocalAppLanguage
 import org.junit.Rule
 import org.junit.Test
@@ -26,8 +27,8 @@ class MedicationListSectionReadOnlyTest {
     val composeRule = createComposeRule()
 
     private val lang = AppLanguage.ET
-    private val takenEntry = MedicationEntry(id = 1L, medicationId = 10L, startDate = DateUtils.daysAgo(2))
-    private val openEntry = MedicationEntry(id = 2L, medicationId = 11L, startDate = DateUtils.daysAgo(2))
+    private val takenEntry = MedicationEntry(id = 1L, medicationId = 10L, startDate = DateUtils.daysAgo(DefaultClock(), 2))
+    private val openEntry = MedicationEntry(id = 2L, medicationId = 11L, startDate = DateUtils.daysAgo(DefaultClock(), 2))
 
     @Test
     fun readOnlyListHidesAddDeleteEditAndTakenControls() {
@@ -65,7 +66,7 @@ class MedicationListSectionReadOnlyTest {
                         onEdit        = {},
                         onDelete      = {},
                         onAdd         = {},
-                        today         = DateUtils.today(),
+                        today         = DateUtils.today(DefaultClock()),
                         takenToday    = setOf(takenEntry.id),
                         onMarkTaken   = {},
                         onUnmarkTaken = {},

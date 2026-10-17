@@ -1,6 +1,8 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.model.medicationPeriodsOf
+import ee.nano.util.IClock
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.isAnalysisRangeTooLong
@@ -78,6 +80,7 @@ class CorrelationViewModel(
     linkedChildrenData: LinkedChildrenData,
     dependentsData: DependentsData,
     private val analysisRunner: IAnalysisRunner,
+    private val clock: IClock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
@@ -110,8 +113,8 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
-    private var startDate: String = DateUtils.daysAgo(29)
-    private var endDate:   String = DateUtils.today()
+    private var startDate: String = DateUtils.daysAgo(clock, DateRangePreset.DAYS_30.days - 1)
+    private var endDate:   String = DateUtils.today(clock)
 
     fun setDateRange(start: String, end: String) {
         if (startDate == start && endDate == end) return
@@ -313,7 +316,7 @@ class CorrelationViewModel(
                 )
                 val medicationEntries = mergedMedication.entries
                 val medicationRecords = mergedMedication.records.associateBy { it.id }
-                val today = DateUtils.today()
+                val today = DateUtils.today(clock)
                 val medicationPeriods = medicationPeriodsOf(medicationEntries, medicationRecords, today)
 
                 val result = analysisRunner.compute {

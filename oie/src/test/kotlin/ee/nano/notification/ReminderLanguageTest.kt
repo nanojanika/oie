@@ -66,9 +66,9 @@ class ReminderLanguageTest {
     @Test
     fun `an alarm set before the flag was carried reads as predefined`() {
         val intent = android.content.Intent().putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, 3L)
-        assertEquals(false, ReminderPayload.from(intent)?.isCustom)
+        assertEquals(false, ReminderPayload.from(intent, 0L)?.isCustom)
         intent.putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true)
-        assertEquals(true, ReminderPayload.from(intent)?.isCustom)
+        assertEquals(true, ReminderPayload.from(intent, 0L)?.isCustom)
     }
 
     @Test

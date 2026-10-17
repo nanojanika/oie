@@ -1,6 +1,8 @@
 package ee.nano.domain.usecase
 
 import ee.nano.util.DateUtils
+import ee.nano.util.DefaultClock
+import ee.nano.testsupport.today
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DiaryEntry
@@ -42,7 +44,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
         symptomsOf: (DiaryEntryWithDetails) -> List<DiarySymptom> = { it.symptoms },
         symptomRecords: () -> List<SymptomRecord> = { listOf(sneeze, cough) },
     ) = runBlocking {
-        LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync)(
+        LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync, DefaultClock())(
             start, end, symptomIds, person, symptomsOf, symptomRecords
         )
     }

@@ -1,10 +1,10 @@
 package ee.nano.sync
 
 import android.util.Log
+import ee.nano.util.DefaultClock
 import com.google.firebase.firestore.FieldValue
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
-import ee.nano.util.DateUtils
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -45,7 +45,7 @@ class OwnRecordsListenersTest {
     }
     private val listeners = FirestoreListenerManager()
     private val own = OwnRecordsListeners(
-        scope, listeners, { fake.db }, OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, {}) {}), install,
+        scope, listeners, { fake.db }, OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {}), install,
         OwnRecordsListeners.linkedParents(parentsSettled, hasParents)
     )
 
@@ -66,16 +66,16 @@ class OwnRecordsListenersTest {
         assertTrue(fake.activeListenerPaths.isEmpty())
         assertEquals("not known for a session yet", null, own.listened.value)
 
-        own.start(UID)
+        own.start(UID, TODAY)
 
         assertEquals(true, own.listened.value)
         assertEquals((MARK_COLLECTIONS.map { "marks/$UID/$it" } + "users/$UID/devices").toSet(), fake.activeListenerPaths.toSet())
-        assertEquals("registered for the day once the server took it", "$UID@${DateUtils.today()}", install.registeredOn())
+        assertEquals("registered for the day once the server took it", "$UID@$TODAY", install.registeredOn())
     }
 
     @Test
     fun `an ended session's waiting retries are cancelled and register nothing`() {
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.emitError("marks/$UID/quickMarks", FakeFirestore.permissionDenied())
         own.reset()
         listeners.resetAll()
@@ -89,7 +89,7 @@ class OwnRecordsListenersTest {
 
     @Test
     fun `each own collection is published as one value, its ids with their source, and gone on an error`() {
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/medicationEntries/1", mapOf("medicationId" to 1L, "startDate" to "2026-10-01"))
         fake.emit("marks/$UID/medicationEntries", fromCache = true)
         assertEquals(setOf(1L) to false, own.collections.value["medicationEntries"]?.let { it.ids to it.fromServer })
@@ -106,7 +106,7 @@ class OwnRecordsListenersTest {
     fun `a document seen and then missing from a server snapshot is deleted from Room, nothing else is`() {
         val wipe = FakeLocalDataWipe()
         OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
         fake.seed("marks/$UID/symptomMarks/2", mapOf("date" to "2026-10-02", "createdAt" to 2L))
 
@@ -131,7 +131,7 @@ class OwnRecordsListenersTest {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
         OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/7", mapOf("date" to "2026-10-01", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks", fromCache = true)
         fake.remove("marks/$UID/quickMarks/7")
@@ -152,7 +152,7 @@ class OwnRecordsListenersTest {
     fun `a link snapshot finding the listeners live keeps their comparison, so a later deletion still reaches the sweep`() {
         val wipe = FakeLocalDataWipe()
         OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/4", mapOf("date" to "2026-10-04", "createdAt" to 4L))
         fake.emit("marks/$UID/symptomMarks", fromCache = true)
 
@@ -167,7 +167,7 @@ class OwnRecordsListenersTest {
     fun `a swept record comes back when its document does with the same identity, not with another`() {
         val wipe = FakeLocalDataWipe().apply { swept = { SweptOwnRecord(it, mark = SymptomMark(id = it.docId, date = "2026-10-05", createdAt = 5L)) } }
         OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
         fake.remove("marks/$UID/symptomMarks/5")
@@ -187,7 +187,7 @@ class OwnRecordsListenersTest {
     fun `a cache list between two server lists hides no deletion`() {
         val wipe = FakeLocalDataWipe()
         OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/5", mapOf("date" to "2026-10-05", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks")
 
@@ -205,7 +205,7 @@ class OwnRecordsListenersTest {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
         OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/7", mapOf("date" to "2026-10-07", "createdAt" to 7L))
         fake.seed("marks/$UID/symptomMarks/8", mapOf("date" to "2026-10-08", "createdAt" to 8L))
         fake.emit("marks/$UID/symptomMarks")
@@ -233,7 +233,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a cached devices list without another install leaves the scope unknown until the server answers`() {
         hasParents.value = false
-        own.start(UID)
+        own.start(UID, TODAY)
         fake.emit("users/$UID/devices", fromCache = true)
         assertEquals(null, own.listened.value)
         fake.emit("users/$UID/devices")
@@ -242,10 +242,10 @@ class OwnRecordsListenersTest {
 
     @Test
     fun `a reset forgets the parents, and a forgotten registration registers again at the next start`() {
-        own.start(UID)
+        own.start(UID, TODAY)
         own.reset()
         own.forgetRegistration()
-        own.start(UID)
+        own.start(UID, TODAY)
 
         assertEquals("waits for the new session's parents list", null, own.listened.value)
         assertEquals(2, fake.writes.count { it.path == "users/$UID/devices/this-phone" })
@@ -253,5 +253,6 @@ class OwnRecordsListenersTest {
 
     private companion object {
         const val UID = "u1"
+        const val TODAY = "2026-05-15"
     }
 }

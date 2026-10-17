@@ -46,7 +46,7 @@ val dataModule = module {
         )
     }
 
-    single { OpenMeteoRemoteDataSource(apiService = get(named("openMeteo"))) }
+    single { OpenMeteoRemoteDataSource(apiService = get(named("openMeteo")), clock = get()) }
 }
 
 internal const val OHUSEIRE_BASE_URL = "https://www.ohuseire.ee/"

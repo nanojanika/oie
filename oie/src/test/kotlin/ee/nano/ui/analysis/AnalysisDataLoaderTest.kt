@@ -1,6 +1,8 @@
 package ee.nano.ui.analysis
 
 import ee.nano.analysis.AnalysisOrchestrator
+import ee.nano.util.DateUtils
+import ee.nano.testsupport.today
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.AllergenEntry
@@ -79,6 +81,7 @@ class AnalysisDataLoaderTest {
         showOwnData = { showOwnData },
         activeTargetUid = { targetUid },
         monitoredSymptomIds = { monitored },
+        today = { DateUtils.today() },
     )
 
     private suspend fun seedDiaryRows() {

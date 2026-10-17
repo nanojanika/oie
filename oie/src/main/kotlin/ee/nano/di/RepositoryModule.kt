@@ -72,7 +72,8 @@ val repositoryModule = module {
     single {
         SyncService(
             context = androidContext(), scope = get(), profileStore = get(), medications = get(), localDataWipe = get(),
-            reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER), writeOrder = get()
+            reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER), clock = get(),
+            writeOrder = get()
         )
     } binds arrayOf(
         SyncAuthState::class,
@@ -129,7 +130,7 @@ val repositoryModule = module {
             scope = get(), outbox = get(), diaryEntries = get(), symptomCatalog = get(), medications = get(), diaryWrites = get(),
             medicationWrites = get(), syncAuth = get(), profileStore = get(), linkedChildrenData = get(), dependentsData = get(),
             stamps = get(), restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, OUTBOX_CHECKED_MARKER) }, { firstInstallTime(context) }),
-            reminders = get(), statusQueue = get()
+            reminders = get(), statusQueue = get(), clock = get()
         )
     } bind OutboxFlush::class
 

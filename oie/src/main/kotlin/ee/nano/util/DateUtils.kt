@@ -23,15 +23,15 @@ object DateUtils {
 
     val APP_ZONE: ZoneId = ZoneId.of("Europe/Tallinn")
 
-    fun today(): String = LocalDate.now(APP_ZONE).format(isoFormatter)
-
     fun today(clock: IClock): String = LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).format(isoFormatter)
 
     fun currentHour(clock: IClock): Int = clock.nowInstant().atZone(APP_ZONE).hour
 
-    fun daysAgo(days: Int): String = LocalDate.now(APP_ZONE).minusDays(days.toLong()).format(isoFormatter)
+    fun daysAgo(clock: IClock, days: Int): String =
+        LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).minusDays(days.toLong()).format(isoFormatter)
 
-    fun daysAhead(days: Int): String = LocalDate.now(APP_ZONE).plusDays(days.toLong()).format(isoFormatter)
+    fun daysAhead(clock: IClock, days: Int): String =
+        LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).plusDays(days.toLong()).format(isoFormatter)
 
     fun dayKey(date: String): String {
         if (date.length <= ISO_DATE_LENGTH) return date

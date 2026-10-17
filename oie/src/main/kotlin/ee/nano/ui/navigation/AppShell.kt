@@ -46,6 +46,7 @@ import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.AnalysisRoute
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
+import ee.nano.ui.common.LocalAppClock
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.UndoBar
@@ -139,7 +140,8 @@ fun AppShell(
     ProvideAppWindow {
     CompositionLocalProvider(
         LocalAppLanguage provides currentLanguage,
-        LocalUndoController provides undoController
+        LocalUndoController provides undoController,
+        LocalAppClock provides appViewModel.clock
     ) {
         val navigation = shellNavigation(rememberWindowSizeClass())
 

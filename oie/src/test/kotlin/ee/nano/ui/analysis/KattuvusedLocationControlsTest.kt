@@ -106,7 +106,7 @@ open class KattuvusedLocationControlsTest {
     private fun render() {
         composeRule.setContent {
             var state by remember {
-                mutableStateOf(AnalysisScreenState(selectedContext = SelectedAppContext(station = station), headerExpanded = headerExpanded))
+                mutableStateOf(AnalysisScreenState(data = AnalysisDataUiState(startDate = "2026-06-01", endDate = "2026-06-07"), selectedContext = SelectedAppContext(station = station), headerExpanded = headerExpanded))
             }
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {

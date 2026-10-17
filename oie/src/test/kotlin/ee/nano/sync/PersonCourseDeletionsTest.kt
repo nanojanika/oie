@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.util.DefaultClock
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.SweptTargetCourse
@@ -56,7 +57,7 @@ class PersonCourseDeletionsTest {
 
     private fun listen() = deletions.listen(
         listeners, fake.db, UID, SyncTarget.Child(KID),
-        PersonCourseSource(KID, DiarySyncManager(scope), MedicationSyncManager(scope)) { onPublish() }
+        PersonCourseSource(KID, DiarySyncManager(scope), MedicationSyncManager(scope, DefaultClock())) { onPublish() }
     )
 
     @Test

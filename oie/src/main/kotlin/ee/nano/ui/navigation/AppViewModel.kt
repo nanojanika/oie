@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import ee.nano.util.IClock
 
 class AppViewModel(
     private val profiles: IUserProfileRepository,
     relationsState: RelationsState,
     private val relationCommands: RelationCommands,
     private val accountCommands: AccountCommands,
+    val clock: IClock,
 ) : ViewModel() {
 
     val profile: StateFlow<UserProfile> = profiles.profileFlow

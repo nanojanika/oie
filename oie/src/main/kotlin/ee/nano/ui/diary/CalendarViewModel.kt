@@ -92,7 +92,7 @@ class CalendarViewModel(
     private val deleteDiaryEntry: DeleteDiaryEntryUseCase,
     private val editSymptomCatalog: EditSymptomCatalogUseCase,
     private val remoteWrites: RemoteWriteRouter,
-    private val todayProvider: () -> String = DateUtils::today,
+    private val todayProvider: () -> String,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository,
     private val contextRepo: ISelectedContextRepository,

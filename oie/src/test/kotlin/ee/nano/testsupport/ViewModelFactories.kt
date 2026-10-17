@@ -94,6 +94,7 @@ internal fun correlationViewModel(
     contextRepo: ISelectedContextRepository = selectedContextRepository(FakeUserProfileRepository()),
     sync: FakeSyncRoles = FakeSyncRoles(),
     analysisRunner: IAnalysisRunner = InPlaceAnalysisRunner,
+    clock: IClock = DefaultClock(),
 ) = CorrelationViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -105,6 +106,7 @@ internal fun correlationViewModel(
     linkedChildrenData = sync,
     dependentsData = sync,
     analysisRunner = analysisRunner,
+    clock = clock,
 )
 
 internal fun oieForecastViewModel(
@@ -125,7 +127,7 @@ internal fun oieForecastViewModel(
     symptomCatalog = symptomCatalog,
     linkedChildrenData = sync,
     dependentsData = sync,
-    loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync),
+    loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, clock),
     savedState = savedState,
     clock = clock,
 )
@@ -172,7 +174,8 @@ private object NoServerReads : RemoteStamps {
 internal fun appViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
     sync: FakeSyncRoles = FakeSyncRoles(),
-) = AppViewModel(profiles = profiles, relationsState = sync, relationCommands = sync, accountCommands = sync)
+    clock: IClock = DefaultClock(),
+) = AppViewModel(profiles = profiles, relationsState = sync, relationCommands = sync, accountCommands = sync, clock = clock)
 
 internal fun profileEditorViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
@@ -227,7 +230,6 @@ internal fun calendarViewModel(
     oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
-    todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = CalendarViewModel.DAY_CHECK_INTERVAL_MILLIS,
     profileStore: IUserProfileRepository,
     sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
@@ -237,6 +239,7 @@ internal fun calendarViewModel(
     savedState: SavedStateHandle = SavedStateHandle(),
     dayLocks: DayWriteLocks = DayWriteLocks(),
     writeClock: IClock = DefaultClock(),
+    todayProvider: () -> String = { DateUtils.today(writeClock) },
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -283,7 +286,8 @@ internal fun oieViewModel(
     profileStore: IUserProfileRepository,
     contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore),
     sync: FakeSyncRoles = FakeSyncRoles(),
-    loadMeasured: LoadMeasuredOieUseCase = LoadMeasuredOieUseCase(repository),
+    clock: IClock = DefaultClock(),
+    loadMeasured: LoadMeasuredOieUseCase = LoadMeasuredOieUseCase(repository) { DateUtils.today(clock) },
     savedState: SavedStateHandle = SavedStateHandle(),
 ) = OieViewModel(
     loadMeasured = loadMeasured,
@@ -370,7 +374,7 @@ internal fun <R> syncViewModel(
     diaryWrites = sync,
     writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
-    loadMeasured = LoadMeasuredOieUseCase(oieRepository),
+    loadMeasured = LoadMeasuredOieUseCase(oieRepository) { DateUtils.today(clock) },
     clock = clock,
     savedState = savedState,
 ) }
@@ -386,10 +390,11 @@ internal fun syncService(
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     ioDispatcher: CoroutineDispatcher = scope.coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher ?: Dispatchers.Unconfined,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
+    clock: IClock = DefaultClock(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
-    ioDispatcher = ioDispatcher, writeOrder = writeOrder,
+    ioDispatcher = ioDispatcher, clock = clock, writeOrder = writeOrder,
 )
 
 internal fun databaseGateViewModel(opener: IDiaryDatabaseOpener) = DatabaseGateViewModel(opener = opener)

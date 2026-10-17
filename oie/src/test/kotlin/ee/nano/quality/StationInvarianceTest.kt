@@ -1,6 +1,7 @@
 package ee.nano.quality
 
 import ee.nano.testsupport.NoForecastRepository
+import ee.nano.util.DefaultClock
 import ee.nano.testsupport.unstubAndroidLog
 import ee.nano.testsupport.stubAndroidLog
 import org.junit.After
@@ -403,7 +404,8 @@ class StationInvarianceTest {
     private fun mergedOie(fixture: SeasonFixture, selected: OieStation) = runBlocking {
         val useCase = GetMergedOieDataUseCase(
             oieRepo = FixedOieRepository(fixture),
-            forecastRepo = NoForecastRepository
+            forecastRepo = NoForecastRepository,
+            clock = DefaultClock()
         )
         useCase(
             indicatorIds = OieIndicator.entries.map { it.id }.toSet(),
@@ -695,7 +697,8 @@ class StationInvarianceTest {
                 clock = fixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(
                     oieRepo = FixedOieRepository(fixture),
-                    forecastRepo = NoForecastRepository
+                    forecastRepo = NoForecastRepository,
+                    clock = DefaultClock()
                 )
             )
             viewModel.setStation(selected)

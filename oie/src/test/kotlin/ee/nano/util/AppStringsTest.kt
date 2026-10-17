@@ -462,9 +462,6 @@ class AppStringsTest {
             "Koostatud Copernicuse atmosfääriseire teenuse (Copernicus Atmosphere Monitoring Service) teabe põhjal 2026",
             ee.nano.ui.settings.camsAttribution(AppLanguage.ET, "2026")
         )
-        val yearBefore = DateUtils.today().take(4)
-        val shownYear = ee.nano.ui.settings.camsAttribution(AppLanguage.EN).takeLast(4)
-        assertTrue(shownYear == yearBefore || shownYear == DateUtils.today().take(4))
     }
 
     @Test

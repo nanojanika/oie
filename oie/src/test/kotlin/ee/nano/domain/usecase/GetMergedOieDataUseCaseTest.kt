@@ -1,6 +1,8 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.util.DefaultClock
+import ee.nano.testsupport.today
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
@@ -29,7 +31,7 @@ class GetMergedOieDataUseCaseTest {
     fun setup() {
         mockOieRepo = MockOieRepository()
         mockForecastRepo = MockForecastRepository()
-        useCase = GetMergedOieDataUseCase(mockOieRepo, mockForecastRepo)
+        useCase = GetMergedOieDataUseCase(mockOieRepo, mockForecastRepo, clock = DefaultClock())
     }
 
     @Test
@@ -249,7 +251,7 @@ class GetMergedOieDataUseCaseTest {
         }
 
         val result = withTimeout(5_000) {
-            GetMergedOieDataUseCase(gated, mockForecastRepo).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
+            GetMergedOieDataUseCase(gated, mockForecastRepo, clock = DefaultClock()).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
         }
 
         assertEquals(stations.toSet(), result.perStation.keys)
@@ -278,7 +280,7 @@ class GetMergedOieDataUseCaseTest {
         var returned = false
 
         val caller = launch(Dispatchers.Default) {
-            GetMergedOieDataUseCase(hanging, mockForecastRepo).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
+            GetMergedOieDataUseCase(hanging, mockForecastRepo, clock = DefaultClock()).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
             returned = true
         }
         withTimeout(5_000) { allSuspended.await() }
@@ -300,7 +302,7 @@ class GetMergedOieDataUseCaseTest {
         }
 
         val thrown = runCatching {
-            GetMergedOieDataUseCase(cancelling, mockForecastRepo)
+            GetMergedOieDataUseCase(cancelling, mockForecastRepo, clock = DefaultClock())
                 .forStations(setOf(48), "2026-07-20", "2026-07-20", listOf(OieStation.TALLINN, OieStation.TARTU))
         }.exceptionOrNull()
 

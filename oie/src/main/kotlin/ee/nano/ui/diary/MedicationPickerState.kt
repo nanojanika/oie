@@ -1,6 +1,8 @@
 package ee.nano.ui.diary
 
 import androidx.compose.runtime.*
+import ee.nano.util.IClock
+import ee.nano.ui.common.LocalAppClock
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import ee.nano.domain.enum.MedicationStatus
@@ -20,7 +22,8 @@ fun rememberMedicationPickerState(
     initialEntry: MedicationEntry? = null,
     initialDate:  String?          = null
 ): MedicationPickerState {
-    val today = remember { DateUtils.today() }
+    val clock = LocalAppClock.current
+    val today = remember { DateUtils.today(clock) }
 
     val selectedMedicationId = rememberSaveable {
         mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
@@ -78,14 +81,14 @@ fun rememberMedicationPickerState(
         showCustomMedicationDialog, showConfirmDelete, isSingleDay,
         showStartDatePicker, showEndDatePicker,
         reminderEnabled, reminderTime, reminderIntervalDays,
-        reminderType, reminderWeekdays, showTimePicker, showErrors
+        reminderType, reminderWeekdays, showTimePicker, showErrors, clock
     ) {
         MedicationPickerState(
             selectedMedicationId, startDate, endDate, status, dosage,
             showCustomMedicationDialog, showConfirmDelete, isSingleDay,
             showStartDatePicker, showEndDatePicker,
             reminderEnabled, reminderTime, reminderIntervalDays,
-            reminderType, reminderWeekdays, showTimePicker, showErrors
+            reminderType, reminderWeekdays, showTimePicker, showErrors, clock
         )
     }
 }
@@ -107,12 +110,15 @@ class MedicationPickerState(
     val reminderType:               MutableState<ReminderType>,
     val reminderWeekdays:           MutableState<Set<Int>>,
     val showTimePicker:             MutableState<Boolean>,
-    val showErrors:                 MutableState<Boolean>
+    val showErrors:                 MutableState<Boolean>,
+    private val clock:              IClock
 ) {
+    fun today(): String = DateUtils.today(clock)
+
     val isoStart: String get() = DateUtils.displayToIso(startDate.value) ?: ""
     val isoEnd:   String? get() = if (isSingleDay.value) isoStart else endDate.value?.let { DateUtils.displayToIso(it) }
 
-    val isScheduleShown: Boolean get() = !isSingleDay.value && !isPastCourseEnd(isoEnd)
+    val isScheduleShown: Boolean get() = !isSingleDay.value && !isPastCourseEnd(isoEnd, today())
 
     val errors: Set<MedicationCourseError> get() = validateMedicationCourse(
         medicationId  = selectedMedicationId.value,
@@ -133,4 +139,4 @@ class MedicationPickerState(
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
 }
 
-internal fun isPastCourseEnd(isoEnd: String?): Boolean = isoEnd != null && isoEnd < DateUtils.today()
+internal fun isPastCourseEnd(isoEnd: String?, today: String): Boolean = isoEnd != null && isoEnd < today

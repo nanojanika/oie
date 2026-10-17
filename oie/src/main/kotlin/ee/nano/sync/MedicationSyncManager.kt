@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import com.google.firebase.firestore.DocumentReference
+import ee.nano.util.IClock
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.data.remote.FirestoreFields
 import ee.nano.data.remote.medicationEntryToFirestore
@@ -24,6 +25,7 @@ import ee.nano.util.DateUtils
 
 class MedicationSyncManager(
     private val scope: CoroutineScope,
+    private val clock: IClock,
     private val onSent: (SentRecord) -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
@@ -169,7 +171,7 @@ class MedicationSyncManager(
     private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?) {
         val targetPath = to.db.marksRoot(to.currentUid, to.uid, to.isDependent)
         targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
-            .set(medicationEntryToFirestore(entry, DateUtils.today()))
+            .set(medicationEntryToFirestore(entry, DateUtils.today(clock)))
             .await()
         if (record != null) {
             try {

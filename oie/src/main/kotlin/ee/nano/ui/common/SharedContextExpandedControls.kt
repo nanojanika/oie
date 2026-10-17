@@ -70,7 +70,8 @@ fun SharedContextExpandedControls(
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val effectiveDateRange = periodChipRange(selectedContext, shownPeriod)
+    val clock = LocalAppClock.current
+    val effectiveDateRange = periodChipRange(selectedContext, shownPeriod, DateUtils.today(clock))
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
@@ -222,15 +223,15 @@ private fun PeriodEndPicker(
     )
 }
 
-internal fun periodChipRange(context: SelectedAppContext, shown: ShownPeriod?): DateRange =
-    if (shown == null) pickerSeedRange(context) else pickerSeedRange(context, shown.today, shown.range)
+internal fun periodChipRange(context: SelectedAppContext, shown: ShownPeriod?, today: String): DateRange =
+    if (shown == null) pickerSeedRange(context, today) else pickerSeedRange(context, shown.today, shown.range)
 
 internal fun shouldShowOwnPersonChip(profile: UserProfile): Boolean =
     profile.nickname.isNotBlank()
 
 internal fun pickerSeedRange(
     context: SelectedAppContext,
-    today: String = DateUtils.today(),
+    today: String,
     shownRange: DateRange? = null
 ): DateRange =
     shownRange?.takeIf { it.isComplete }

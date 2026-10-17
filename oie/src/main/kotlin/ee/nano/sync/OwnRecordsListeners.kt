@@ -21,7 +21,6 @@ import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.util.AppLog
-import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -69,12 +68,12 @@ internal class OwnRecordsListeners(
         }
     }
 
-    fun start(ownUid: String) {
+    fun start(ownUid: String, today: String) {
         synchronized(lock) {
             uid = ownUid
             registerDevicesListener(ownUid, generation)
         }
-        registerInstall(scope, db, install, ownUid)
+        registerInstall(scope, db, install, ownUid, today)
         evaluate()
     }
 
@@ -264,8 +263,8 @@ private fun lastSeenOf(doc: DocumentSnapshot): Long? = when (val value = doc.get
 
 private fun keyOf(collection: String) = "${SyncTarget.Self.logLabel()}:$collection"
 
-private fun registerInstall(scope: CoroutineScope, db: () -> FirebaseFirestore, install: InstallRecord, ownUid: String) {
-    val stamp = "$ownUid@${DateUtils.today()}"
+private fun registerInstall(scope: CoroutineScope, db: () -> FirebaseFirestore, install: InstallRecord, ownUid: String, today: String) {
+    val stamp = "$ownUid@$today"
     if (install.registeredOn() == stamp) return
     scope.launch {
         try {
