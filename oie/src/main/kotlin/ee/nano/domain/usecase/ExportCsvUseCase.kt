@@ -8,6 +8,8 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.Collator
 import java.text.Normalizer
 import java.time.LocalDate
@@ -86,8 +88,13 @@ class ExportCsvUseCase {
     }
 
     private fun OieMeasurement?.formattedValue(): String {
-        val floatValue = this?.concentration ?: 0f
-        return if (floatValue == 0f) "" else String.format(Locale.US, "%.0f", floatValue)
+        val v = this?.concentration ?: 0f
+        return when {
+            !v.isFinite() || v <= 0f -> ""
+            v < WHOLE_NUMBER_FROM -> BigDecimal(v.toString()).setScale(1, RoundingMode.HALF_UP)
+                .max(SMALLEST_SHOWN).toPlainString()
+            else -> String.format(Locale.US, "%.0f", v)
+        }
     }
 
     private fun PersonExportBlock.dataCells(date: String, lang: AppLanguage): List<String> = listOf(
@@ -144,6 +151,10 @@ class ExportCsvUseCase {
 
     companion object {
         const val UTF8_BOM = "\uFEFF"
+
+        private const val WHOLE_NUMBER_FROM = 0.5f
+
+        private val SMALLEST_SHOWN = BigDecimal("0.1")
 
         private val englishCollator: Collator by lazy { Collator.getInstance(Locale.ENGLISH) }
         private val estonianCollator: Collator by lazy { Collator.getInstance(Locale.forLanguageTag("et")) }
