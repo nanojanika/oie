@@ -13,6 +13,7 @@ import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.repository.IOieForecastRepository
@@ -342,6 +343,61 @@ class OieForecastViewModelTest {
 
         val dates = (viewModel.forecastState.value as OieForecastUiState.Content).selectableDays.map { it.date }
         assertEquals(expectedOffsets.map { DateUtils.addDays(today, it) }, dates)
+    }
+
+    @Test
+    fun `days without any available species give the no-species reason`() = runBlocking {
+        val today = "2026-05-14"
+        val viewModel = oieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(date = today, days = (0..3).map { forecastDay(DateUtils.addDays(today, it), birchValue = null) })
+            ),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN),
+            clock = TestClock("${today}T09:00:00Z")
+        )
+
+        viewModel.onScreenShown()
+
+        val state = viewModel.forecastState.value as OieForecastUiState.Unavailable
+        assertEquals("forecast.unavailable.no_species", state.reasonKey)
+        assertEquals("Lähipäevade prognoosis pole ühtegi kuvatavat liiki.", AppStrings.get(state.reasonKey, AppLanguage.ET))
+        assertEquals("The forecast has no species to show for the coming days.", AppStrings.get(state.reasonKey, AppLanguage.EN))
+    }
+
+    @Test
+    fun `species only up to the last measured day give the no-species reason`() = runBlocking {
+        val today = "2026-05-14"
+        val days = (-3..-1).map { forecastDay(DateUtils.addDays(today, it)) } +
+            (0..2).map { forecastDay(DateUtils.addDays(today, it), birchValue = null) }
+        val viewModel = oieForecastViewModel(
+            repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today, days = days)),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN),
+            clock = TestClock("${today}T09:00:00Z")
+        )
+
+        viewModel.setLastMeasuredDate(DateUtils.addDays(today, -1))
+        viewModel.onScreenShown()
+
+        val state = viewModel.forecastState.value as OieForecastUiState.Unavailable
+        assertEquals("forecast.unavailable.no_species", state.reasonKey)
+    }
+
+    @Test
+    fun `days only up to the last measured day give the no-days reason`() = runBlocking {
+        val today = "2026-05-14"
+        val viewModel = oieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(date = today, days = (-3..0).map { forecastDay(DateUtils.addDays(today, it)) })
+            ),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN),
+            clock = TestClock("${today}T09:00:00Z")
+        )
+
+        viewModel.setLastMeasuredDate(today)
+        viewModel.onScreenShown()
+
+        val state = viewModel.forecastState.value as OieForecastUiState.Unavailable
+        assertEquals("forecast.unavailable.no_days_to_show", state.reasonKey)
     }
 
     @Test
@@ -728,7 +784,7 @@ class OieForecastViewModelTest {
         validTo: String = "${date}T23:59:59Z",
         alderValue: Double? = null,
         hazelValue: Double? = null,
-        birchValue: Double = 42.0,
+        birchValue: Double? = 42.0,
         grassValue: Double? = null,
         mugwortValue: Double? = null,
         alternariaValue: Double? = null,

@@ -206,7 +206,7 @@ class OieForecastViewModel(
 
         if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
             val hasFutureDays = snapshot.days.any { it.date >= minSelectableDate }
-            val reason = if (!hasFutureDays) "forecast.unavailable.no_days_to_show" else "forecast.unavailable.no_day"
+            val reason = if (!hasFutureDays) "forecast.unavailable.no_days_to_show" else "forecast.unavailable.no_species"
             return OieForecastUiState.Unavailable(location, locations, reason)
         } else if (selectableDays.isEmpty()) {
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")
