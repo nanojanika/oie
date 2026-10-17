@@ -451,22 +451,16 @@ class SyncService(
             }
             data += listOf("roleChangeRequests", "accountDeletionRequests").map { db.collection(it).document(uid) }
 
-            val links = mutableListOf<DocumentReference>()
-            userDoc.collection("linkedChildren").serverDocs().forEach {
-                links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedParents").document(uid))
-            }
-            parentLinks.forEach {
-                links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedChildren").document(uid))
-            }
+            val links = linkDeletionGroups(db, uid, userDoc.collection("linkedChildren").serverDocs(), parentLinks)
             profileStore.get().pairingCode?.let { code ->
                 val codeDoc = db.collection("pairingCodes").document(code).get(Source.SERVER).await()
-                if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(codeDoc.reference)
+                if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(BatchGroup(listOf(codeDoc.reference)))
             }
 
             ownRecords.forgetRegistration()
             deleteInBatches(db, data)
             deleteInBatches(db, dependentDocs)
-            deleteInBatches(db, links)
+            deleteGroupsInBatches(db, links)
             deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
         } catch (e: CancellationException) {
             throw e
@@ -484,7 +478,7 @@ class SyncService(
         }
         val wiped = clearLocalUserData()
         profileStore.clearProfile()
-        signOutAndRestore()
+        authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
         if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
         return true
     }

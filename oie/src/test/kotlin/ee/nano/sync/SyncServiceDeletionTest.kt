@@ -5,7 +5,12 @@ import android.content.Context
 import android.util.Log
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.FirebaseNetworkException
+import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -41,13 +46,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.syncService
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.domain.model.PendingRemoteCleanup
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceDeletionTest {
+
+    @get:Rule
+    val logs = AppLogRule()
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
@@ -192,7 +202,7 @@ class SyncServiceDeletionTest {
         assertTrue(order.indexOf("users/$UID/dependents/$DEP") > lastData)
         assertTrue(order.indexOf("users/$UID/linkedChildren/kid") > order.indexOf("users/$UID/dependents/$DEP"))
         assertEquals("users/$UID/profile/data", order.last())
-        assertEquals(4, store.commits)
+        assertEquals(5, store.commits)
         coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
         verify(exactly = 1) { profileStore.clearProfile() }
         verify { auth.signOut() }
@@ -261,7 +271,7 @@ class SyncServiceDeletionTest {
 
         assertTrue(syncService.deleteAccount())
 
-        assertEquals(5, store.commits)
+        assertEquals(6, store.commits)
         assertTrue(store.batchSizes.all { it <= 500 })
     }
 
@@ -922,12 +932,15 @@ class SyncServiceDeletionTest {
         private val contents = mutableMapOf<String, List<String>>()
         val failingReads = mutableSetOf<String>()
         val deleted = mutableListOf<String>()
+        val sets = mutableListOf<String>()
+        val batches = mutableListOf<List<String>>()
         val batchSizes = mutableListOf<Int>()
         val existing = mutableMapOf<String, String>()
         var failCommit = false
         var failCommitAt: Int? = null
         var hangCommit = false
         var commits = 0
+        private var autoIds = 0
 
         init {
             every { db.collection(any()) } answers { coll(firstArg()) }
@@ -941,6 +954,7 @@ class SyncServiceDeletionTest {
         private fun coll(path: String): CollectionReference = colls.getOrPut(path) {
             mockk<CollectionReference>(relaxed = true).also { c ->
                 every { c.document(any()) } answers { doc("$path/${firstArg<String>()}") }
+                every { c.document() } answers { doc("$path/auto-${++autoIds}") }
                 every { c.get(any<Source>()) } answers {
                     if (path in failingReads) Tasks.forException(RuntimeException("offline"))
                     else Tasks.forResult(snapshot(path))
@@ -971,6 +985,7 @@ class SyncServiceDeletionTest {
                 mockk<DocumentSnapshot> {
                     every { id } returns docId
                     every { reference } returns ref
+                    every { getBoolean(any()) } returns null
                 }
             }
             return mockk { every { documents } returns snapshots }
@@ -978,14 +993,17 @@ class SyncServiceDeletionTest {
 
         private fun newBatch(): WriteBatch {
             val pending = mutableListOf<String>()
+            val pendingSets = mutableListOf<String>()
             val batch = mockk<WriteBatch>()
             every { batch.delete(any()) } answers { pending += firstArg<DocumentReference>().path; batch }
+            every { batch.set(any(), any()) } answers { pendingSets += firstArg<DocumentReference>().path; batch }
             every { batch.commit() } answers {
                 commits++
                 if (hangCommit) TaskCompletionSource<Void>().task
                 else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))
                 else {
-                    batchSizes += pending.size; deleted += pending
+                    batchSizes += pending.size + pendingSets.size; deleted += pending; sets += pendingSets
+                    batches += listOf(pending + pendingSets)
                     pending.forEach { p ->
                         val parent = p.substringBeforeLast('/')
                         contents[parent]?.let { ids -> contents[parent] = ids - p.substringAfterLast('/') }
@@ -995,6 +1013,231 @@ class SyncServiceDeletionTest {
             }
             return batch
         }
+    }
+
+    @Test
+    fun `each linked child gets one removal message in its own batch with its link deletes`() = runTest {
+        val fake = parentWithChildren("a", "b")
+
+        assertTrue(syncService.deleteAccount())
+
+        listOf("a", "b").forEach { kid ->
+            assertNull(fake.data("users/$UID/linkedChildren/$kid"))
+            assertNull(fake.data("users/$kid/linkedParents/$UID"))
+            assertEquals("removal", fake.data(removal(kid))?.get("type"))
+            assertEquals(childBatch(kid), fake.batches.single { removal(kid) in it }.toSet())
+        }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a child's message that fails otherwise keeps its links, so they are never written apart`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.fail("users/a/messages/*", on = FakeFirestore.On.SET)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.data("users/$UID/linkedChildren/a") != null)
+        assertTrue(fake.data("users/a/linkedParents/$UID") != null)
+        assertTrue(fake.data("users/$UID/profile/data") != null)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `when the rules refuse one child's message the others are still told and every link goes`() = runTest {
+        val fake = parentWithChildren("a", "b", "c")
+        fake.fail("users/b/messages/*", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        assertTrue(syncService.deleteAccount())
+
+        listOf("a", "b", "c").forEach { kid ->
+            assertNull(fake.data("users/$UID/linkedChildren/$kid"))
+            assertNull(fake.data("users/$kid/linkedParents/$UID"))
+        }
+        val told = fake.writes.filter { "/messages/" in it.path && it.op == FakeFirestore.Op.SET }
+        assertEquals(listOf(removal("a"), removal("c")), told.map { it.path })
+        assertEquals(1, logs.count("SyncTarget") { it.startsWith("A removal message was refused") })
+        assertNull(fake.data("users/$UID/profile/data"))
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a child's links the rules still refuse without the message fail the deletion`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.fail("users/a/linkedParents/$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.DELETE)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.data("users/a/linkedParents/$UID") != null)
+        assertTrue(fake.data("users/$UID/profile/data") != null)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a parent without children sends no message and deletes as before`() = runTest {
+        val fake = parentWithChildren()
+
+        assertTrue(syncService.deleteAccount())
+
+        assertTrue(fake.writes.none { "/messages/" in it.path && it.op == FakeFirestore.Op.SET })
+        assertNull(fake.data("users/$UID/profile/data"))
+    }
+
+    @Test
+    fun `a child whose link is inactive gets no message, its links still go`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.seed("users/$UID/linkedChildren/b", mapOf("isInactive" to true))
+        fake.seed("users/b/linkedParents/$UID")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertNull(fake.data("users/$UID/linkedChildren/b"))
+        assertNull(fake.data("users/b/linkedParents/$UID"))
+        assertTrue(fake.writes.none { it.path.startsWith("users/b/messages/") })
+        assertEquals("removal", fake.data(removal("a"))?.get("type"))
+    }
+
+    @Test
+    fun `with many children and parents no child's batch or parent pair is split`() = runTest {
+        val kids = List(170) { "k$it" }
+        val parents = List(300) { "p$it" }
+        val fake = parentWithChildren(*kids.toTypedArray())
+        parents.forEach {
+            fake.seed("users/$UID/linkedParents/$it")
+            fake.seed("users/$it/linkedChildren/$UID")
+        }
+
+        assertTrue(syncService.deleteAccount())
+
+        kids.forEach { kid -> assertEquals(childBatch(kid), fake.batches.single { removal(kid) in it }.toSet()) }
+        parents.forEach { p ->
+            val pair = setOf("users/$UID/linkedParents/$p", "users/$p/linkedChildren/$UID")
+            assertTrue(fake.batches.single { "users/$UID/linkedParents/$p" in it }.containsAll(pair))
+            assertNull(fake.data("users/$p/linkedChildren/$UID"))
+        }
+        assertTrue(fake.batches.all { it.size <= 500 })
+    }
+
+    @Test
+    fun `message-less groups are chunked at 500 writes without splitting a pair`() {
+        val ref = mockk<DocumentReference>()
+        val groups = List(251) { BatchGroup(listOf(ref, ref)) } + BatchGroup(listOf(ref))
+
+        val chunks = chunkGroups(groups)
+
+        assertEquals(listOf(250, 2), chunks.map { it.size })
+        assertEquals(listOf(500, 3), chunks.map { c -> c.sumOf { it.size } })
+        assertEquals(groups, chunks.flatten())
+        assertTrue(chunkGroups(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `the child is told in its own batch and the anonymous Auth user is deleted before the new sign-in`() = runTest {
+        seedAccount()
+        val user = anonymousUser(UID, Tasks.forResult(null))
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(listOf("users/kid/messages/removal_$UID"), store.sets)
+        assertEquals(childBatch("kid"), store.batches.single { "users/kid/messages/removal_$UID" in it }.toSet())
+        verifyOrder {
+            user.delete()
+            auth.signInAnonymously()
+        }
+        verify(exactly = 0) { auth.signOut() }
+        assertNull(syncService.currentUid.value)
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `an Auth delete that needs a recent login only signs out, and the deletion is done`() = runTest {
+        seedAccount()
+        val user = anonymousUser(UID, Tasks.forException(mockk<FirebaseAuthRecentLoginRequiredException>(relaxed = true)))
+
+        assertTrue(syncService.deleteAccount())
+
+        verifyOrder {
+            user.delete()
+            auth.signOut()
+            auth.signInAnonymously()
+        }
+        assertEquals(1, logs.count("AuthSyncManager") { it.startsWith("Deleting the anonymous user failed") })
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `an Auth delete that fails or never answers offline only signs out`() = runTest {
+        val failures = listOf(
+            Tasks.forException<Void>(mockk<FirebaseNetworkException>(relaxed = true)) to "Deleting the anonymous user failed",
+            TaskCompletionSource<Void>().task to "Deleting the anonymous user timed out"
+        )
+        failures.forEach { (task, logLine) ->
+            seedAccount()
+            val user = anonymousUser(UID, task)
+
+            assertTrue(syncService.deleteAccount())
+
+            verify(exactly = 1) { user.delete() }
+            verify(exactly = 1) { auth.signOut() }
+            verify(exactly = 1) { auth.signInAnonymously() }
+            assertEquals(1, logs.count("AuthSyncManager") { it.startsWith(logLine) })
+            assertNull(syncService.lastError.value)
+        }
+    }
+
+    @Test
+    fun `no user, another uid or a non-anonymous user is only signed out, never deleted`() = runTest {
+        val others = listOf(null, anonymousUser("someone-else", Tasks.forResult(null)), anonymousUser(UID, Tasks.forResult(null), anonymous = false))
+        others.forEach { user ->
+            seedAccount()
+            clearMocks(auth, answers = false)
+            every { auth.currentUser } returns user
+
+            assertTrue(syncService.deleteAccount())
+
+            user?.let { verify(exactly = 0) { it.delete() } }
+            verify(exactly = 1) { auth.signOut() }
+            verify(exactly = 1) { auth.signInAnonymously() }
+        }
+        assertEquals(3, logs.count("AuthSyncManager") { it.startsWith("The signed-in user is not the deleted anonymous account") })
+    }
+
+    @Test
+    fun `a new anonymous session with the deleted uid is logged`() = runTest {
+        seedAccount()
+        anonymousUser(UID, Tasks.forException(mockk<FirebaseNetworkException>(relaxed = true)))
+        val sameUser = mockk<FirebaseUser>(relaxed = true) { every { uid } returns UID }
+        every { auth.signInAnonymously() } returns Tasks.forResult(mockk<AuthResult> { every { user } returns sameUser })
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(1, logs.count("AuthSyncManager", "The new anonymous session has the deleted account's uid"))
+    }
+
+    private fun anonymousUser(uid: String, delete: Task<Void>, anonymous: Boolean = true): FirebaseUser {
+        clearMocks(auth, answers = false)
+        val user = mockk<FirebaseUser> {
+            every { this@mockk.uid } returns uid
+            every { isAnonymous } returns anonymous
+            every { delete() } returns delete
+        }
+        every { auth.currentUser } returns user
+        return user
+    }
+
+    private fun removal(kid: String) = "users/$kid/messages/removal_$UID"
+
+    private fun childBatch(kid: String) = setOf("users/$UID/linkedChildren/$kid", "users/$kid/linkedParents/$UID", removal(kid))
+
+    private fun parentWithChildren(vararg kids: String): FakeFirestore {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        kids.forEach {
+            fake.seed("users/$UID/linkedChildren/$it")
+            fake.seed("users/$it/linkedParents/$UID")
+        }
+        return fake
     }
 
     private companion object {

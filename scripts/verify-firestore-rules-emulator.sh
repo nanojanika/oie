@@ -602,4 +602,26 @@ seed 'accountDeletionRequests/kid8' "{\"fields\":{\"nickname\":$(str Kid8)}}"
 expect_status 403 GET 'users/p8/linkedChildren/kid8' '' p8x
 expect_status 403 GET 'users/q1/linkedChildren/kid8' '' p8
 
+for k in kid9 kid10 kid11; do
+  seed "users/$k/profile/data" "{\"fields\":{\"nickname\":$(str "$k")}}"
+  seed "users/$k/linkedParents/p9" "{\"fields\":{\"nickname\":$(str P9)}}"
+  seed "users/p9/linkedChildren/$k" "{\"fields\":{\"nickname\":$(str "$k")}}"
+done
+deletion_batch() {
+  printf '%s' "{\"writes\":[
+{\"delete\":$(doc_name "users/p9/linkedChildren/$1")},
+{\"delete\":$(doc_name "users/$1/linkedParents/p9")}$2]}"
+}
+removal_write() {
+  printf '%s' ",
+{\"update\":{\"name\":$(doc_name "users/$1/messages/removal_p9"),\"fields\":{\"type\":$(str removal)}}}"
+}
+expect_commit 200 p9 "$(deletion_batch kid9 "$(removal_write kid9)")"
+expect_commit 200 p9 "$(deletion_batch kid10 "$(removal_write kid10)")"
+expect_status 404 GET 'users/kid9/linkedParents/p9' '' kid9
+expect_status 200 GET 'users/kid10/messages/removal_p9' '' kid10
+seed 'users/kid11/messages/removal_p9' "{\"fields\":{\"type\":$(str removal)}}"
+expect_commit 403 p9 "$(deletion_batch kid11 "$(removal_write kid11)")"
+expect_commit 200 p9 "$(deletion_batch kid11 '')"
+
 echo "Firestore emulator rule checks passed."
