@@ -57,6 +57,9 @@ class FakeFirestore {
 
     val writes: List<Write> get() = applied.toList()
 
+    val batches: List<List<String>> get() = committedBatches.toList()
+    private val committedBatches = mutableListOf<List<String>>()
+
     val activeListenerPaths: List<String> get() = listeners.filter { !it.removed }.map { it.path }
 
     val removedListenerPaths: List<String> get() = listeners.filter { it.removed }.map { it.path }
@@ -159,7 +162,7 @@ class FakeFirestore {
             if (pending.size > MAX_BATCH_WRITES) {
                 Tasks.forException(firestoreError("INVALID_ARGUMENT", "Maximum $MAX_BATCH_WRITES writes allowed per request"))
             } else {
-                commit(pending.toList())
+                commit(pending.toList()).also { if (it.isSuccessful) committedBatches += listOf(pending.map { w -> w.path }) }
             }
         }
         return batch

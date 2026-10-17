@@ -1,6 +1,8 @@
 import { initializeApp, cert } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { sweepOrphanedDependentMarks, type SweepFirestore } from "./dependents/orphanedMarksSweep.ts";
+import { sweepAbandonedAnonymousUsers, type SweepAuth } from "./auth/abandonedAnonymousUsersSweep.ts";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
@@ -37,8 +39,27 @@ async function manualSweep() {
 
     const result = await sweepOrphanedDependentMarks(target);
 
-    console.log(apply ? "✅ Sweep finished!" : "✅ Dry run finished! The 'deleted' count below is what --apply would delete.");
     console.log(JSON.stringify(result, null, 2));
+
+    const auth = getAuth();
+    const authTarget: SweepAuth = apply
+      ? auth
+      : {
+          listUsers: (maxResults, pageToken) => auth.listUsers(maxResults, pageToken),
+          deleteUsers: async (uids) => {
+            uids.forEach((uid) => console.log(`Would delete: Auth user ${uid}`));
+            return { successCount: uids.length, failureCount: 0, errors: [] };
+          }
+        };
+    console.log(
+      apply
+        ? "🧹 Deleting abandoned anonymous Auth users..."
+        : "🔎 Dry run: listing abandoned anonymous Auth users (nothing is deleted; add --apply to delete)..."
+    );
+    const authResult = await sweepAbandonedAnonymousUsers(authTarget, firestore);
+
+    console.log(apply ? "✅ Sweep finished!" : "✅ Dry run finished! The 'deleted' counts are what --apply would delete.");
+    console.log(JSON.stringify(authResult, null, 2));
   } catch (error: any) {
     if (error.code === "ENOENT") {
       console.error("❌ Error: 'service-account.json' not found in the 'functions/' folder.");

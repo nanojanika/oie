@@ -81,7 +81,51 @@ class AuthSyncManager(
         return withTimeoutOrNull(timeoutMillis) { _currentUid.filterNotNull().first() }
     }
 
+    suspend fun deleteUserAndRestore(
+        deletedUid: String,
+        resetListeners: () -> Unit,
+        clearRemoteDataFlows: () -> Unit,
+        onSignedIn: suspend (String) -> Unit
+    ) {
+        resetListeners()
+        clearRemoteDataFlows()
+        _currentUid.value = null
+        if (!deleteAuthUser(deletedUid)) {
+            try {
+                auth?.signOut()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Sign-out before the new anonymous session failed", e)
+            }
+        }
+        scope.launch {
+            signInAnonymously { uid ->
+                if (uid == deletedUid) AppLog.w(TAG, "The new anonymous session has the deleted account's uid")
+                onSignedIn(uid)
+            }
+        }
+    }
+
+    private suspend fun deleteAuthUser(deletedUid: String): Boolean {
+        val user = auth?.currentUser
+        if (user == null || user.uid != deletedUid || !user.isAnonymous) {
+            AppLog.w(TAG, "The signed-in user is not the deleted anonymous account; signing out only")
+            return false
+        }
+        return try {
+            withTimeoutOrNull(AUTH_DELETE_TIMEOUT_MS) { user.delete().await(); true }
+                ?: false.also { AppLog.w(TAG, "Deleting the anonymous user timed out; signing out only") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Deleting the anonymous user failed; signing out only", e)
+            false
+        }
+    }
+
     companion object {
         private const val TAG = "AuthSyncManager"
+        internal const val AUTH_DELETE_TIMEOUT_MS = 10_000L
     }
 }
