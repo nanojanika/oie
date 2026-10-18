@@ -148,7 +148,10 @@ class SyncService(
         reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock, personCourses = personCourses.courses,
         onReplan = personCourses::retry, todayProvider = { DateUtils.today(clock) }
     )
-    internal val ownDeletionSweep = OwnDeletionSweep(scope, ownRecords, localDataWipe, reminders, ownRoomLock)
+    internal val ownDeletionSweep = OwnDeletionSweep(
+        scope, ownRecords, localDataWipe, reminders, ownRoomLock,
+        identitySwitchPending = { profileStore.pendingIdentitySwitches().isNotEmpty() }
+    )
 
     init {
         tryInit()

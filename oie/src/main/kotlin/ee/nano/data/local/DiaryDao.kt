@@ -347,8 +347,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
             is OwnMarkIdentity -> sweepOwnMark(identity)
             is OwnQuickMarkIdentity -> sweepOwnQuickMark(identity)
             is OwnEntryIdentity -> sweepOwnEntry(identity)
-            is OwnCourseIdentity -> ownCourseOf(identity)?.takeIf { it.syncState == SyncState.SYNCED }
-                ?.let { deleteMedicationEntryById(it.id); SweptOwnRecord(identity, course = it) }
+            is OwnCourseIdentity -> sweepOwnCourse(ownCourseOf(identity), identity)
             is OwnTakenIdentity -> ownCourseOf(identity.course)
                 ?.let { getMedicationTakenLogForDate(it.id, identity.date, null) }
                 ?.takeIf { it.syncState == SyncState.SYNCED }
@@ -368,15 +367,28 @@ interface DiaryDao : SymptomDao, MedicationDao {
         ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SyncState.SYNCED }
         ?.let { deleteSyncedOwnDiaryEntries(listOf(it.entry.id)); SweptOwnRecord(identity, entry = it) }
 
+    @Transaction
+    suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? =
+        sweepOwnCourse(getMedicationEntryByRemoteIdAndTarget(gone.docId, null)?.takeIf { isSameCourse(it, gone) }, gone)
+
+    suspend fun sweepOwnCourse(row: MedicationEntry?, identity: OwnCourseIdentity): SweptOwnRecord? {
+        val course = row?.takeIf { it.syncState == SyncState.SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return null
+        val logs = getMedicationTakenLogsOfEntry(course.id)
+        deleteMedicationEntryById(course.id)
+        val name = identity.medicationName ?: getMedicationRecord(course.medicationId)?.name
+        return SweptOwnRecord(identity.copy(medicationName = name), course = course, takenLogs = logs)
+    }
+
     suspend fun ownCourseOf(identity: OwnCourseIdentity): MedicationEntry? {
         val row = getMedicationEntryByRemoteIdAndTarget(identity.docId, null)
             ?: getMedicationEntry(identity.docId)?.takeIf { it.remoteId == null && it.targetUid == null }
             ?: return null
-        val name = getMedicationRecord(row.medicationId)?.name
-        val same = row.createdAt == identity.createdAt ||
-            (row.startDate == identity.startDate && identity.medicationName != null && name == identity.medicationName)
-        return row.takeIf { same }
+        return row.takeIf { isSameCourse(it, identity) }
     }
+
+    suspend fun isSameCourse(row: MedicationEntry, identity: OwnCourseIdentity): Boolean =
+        row.createdAt == identity.createdAt ||
+            (row.startDate == identity.startDate && identity.medicationName != null && getMedicationRecord(row.medicationId)?.name == identity.medicationName)
 
     @Transaction
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = when {
@@ -384,8 +396,33 @@ interface DiaryDao : SymptomDao, MedicationDao {
         record.quickMark != null -> (getQuickMarkById(record.quickMark.id) == null)
             .also { free -> if (free) insertQuickMark(record.quickMark.copy(syncState = SyncState.SYNCED)) }
         record.entry != null -> restoreSweptEntry(record.entry)
+        record.course != null && record.identity is OwnCourseIdentity -> restoreSweptOwnCourse(record.course, record.identity, record.takenLogs)
         else -> false
     }
+
+    suspend fun restoreSweptOwnCourse(course: MedicationEntry, identity: OwnCourseIdentity, logs: List<MedicationTakenLog>): Boolean {
+        val docId = course.remoteId ?: course.id
+        val byRemoteId = getMedicationEntryByRemoteIdAndTarget(docId, null)
+        val ownUnderId = getMedicationEntry(docId)?.takeIf { it.targetUid == null && it.remoteId == null }
+        val same = listOfNotNull(byRemoteId, ownUnderId).firstOrNull { it.id != course.id && isSameCourse(it, identity) }
+        val free = byRemoteId == null && getMedicationEntry(course.id) == null && getMedicationRecord(course.medicationId) != null
+        when {
+            same != null -> logs.forEach { insertMedicationTakenLog(it.copy(medicationEntryId = same.id, syncState = SyncState.SYNCED)) }
+            free -> {
+                insertMedicationEntry(course.copy(syncState = SyncState.SYNCED))
+                logs.forEach { insertMedicationTakenLog(it.copy(syncState = SyncState.SYNCED)) }
+            }
+        }
+        return same != null || free
+    }
+
+    @Transaction
+    suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> = getSyncedAdoptedOwnCourses().map { row ->
+        OwnCourseIdentity(requireNotNull(row.remoteId), row.createdAt, row.startDate, getMedicationRecord(row.medicationId)?.name)
+    }
+
+    @Query("SELECT * FROM medication_entries WHERE target_uid IS NULL AND sync_state = 'SYNCED' AND remote_id IS NOT NULL")
+    suspend fun getSyncedAdoptedOwnCourses(): List<MedicationEntry>
 
     suspend fun restoreSweptMark(mark: SymptomMark): Boolean =
         (getSymptomMarkForDate(mark.date, null) == null && getSymptomMarkById(mark.id) == null)

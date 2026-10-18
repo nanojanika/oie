@@ -53,12 +53,56 @@ internal class FakeLocalDataWipe(
 
     override suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> {
         ownDeletions += gone
-        return gone.mapNotNull(swept)
+        val repo = medications ?: return gone.mapNotNull(swept)
+        return gone.mapNotNull { identity ->
+            if (identity !is OwnCourseIdentity) return@mapNotNull swept(identity)
+            val row = repo.getMedicationEntryByRemoteIdAndTarget(identity.docId, null)
+                ?: repo.getMedicationEntry(identity.docId)?.takeIf { it.remoteId == null && it.targetUid == null }
+            sweepOwnCourse(repo, row, identity)
+        }
+    }
+
+    val adoptedOwnCourseDeletions = mutableListOf<OwnCourseIdentity>()
+
+    override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? {
+        adoptedOwnCourseDeletions += gone
+        val repo = medications ?: return null
+        return sweepOwnCourse(repo, repo.getMedicationEntryByRemoteIdAndTarget(gone.docId, null), gone)
+    }
+
+    private suspend fun sweepOwnCourse(repo: FakeMedicationRepository, row: MedicationEntry?, identity: OwnCourseIdentity): SweptOwnRecord? {
+        val course = row?.takeIf { it.isCourse(identity, repo) && it.syncState == SyncState.SYNCED } ?: return null
+        val logs = repo.takenLogs.filter { it.medicationEntryId == course.id }
+        if (logs.any { it.syncState != SyncState.SYNCED }) return null
+        repo.deleteMedicationEntryById(course.id)
+        val name = identity.medicationName ?: repo.getMedicationRecord(course.medicationId)?.name
+        return SweptOwnRecord(identity.copy(medicationName = name), course = course, takenLogs = logs)
     }
 
     override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean {
         restored += record
-        return true
+        val repo = medications ?: return true
+        val course = record.course ?: return true
+        val identity = record.identity as OwnCourseIdentity
+        val docId = course.remoteId ?: course.id
+        val byRemoteId = repo.getMedicationEntryByRemoteIdAndTarget(docId, null)
+        val ownUnderId = repo.getMedicationEntry(docId)?.takeIf { it.targetUid == null && it.remoteId == null }
+        val same = listOfNotNull(byRemoteId, ownUnderId).firstOrNull { it.id != course.id && it.isCourse(identity, repo) }
+        val free = byRemoteId == null && repo.getMedicationEntry(course.id) == null && repo.getMedicationRecord(course.medicationId) != null
+        when {
+            same != null -> record.takenLogs.forEach { repo.insertMedicationTakenLog(it.copy(medicationEntryId = same.id, syncState = SyncState.SYNCED)) }
+            free -> {
+                repo.insertMedicationEntryWithFreshId(course.copy(syncState = SyncState.SYNCED))
+                record.takenLogs.forEach { repo.insertMedicationTakenLog(it.copy(syncState = SyncState.SYNCED)) }
+            }
+        }
+        return same != null || free
+    }
+
+    override suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> {
+        val repo = medications ?: return emptyList()
+        return repo.entries.filter { it.targetUid == null && it.syncState == SyncState.SYNCED && it.remoteId != null }
+            .map { OwnCourseIdentity(requireNotNull(it.remoteId), it.createdAt, it.startDate, repo.getMedicationRecord(it.medicationId)?.name) }
     }
 
     val targetCourseDeletions = mutableListOf<Pair<String, List<OwnCourseIdentity>>>()

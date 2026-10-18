@@ -124,6 +124,46 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     }
 
     @Test
+    fun `an adopted own course goes by its remote id with its doses, never this phone's course or one with an unsent dose, and comes back with them`() = runBlocking {
+        val dao = database.dao
+        val recordId = dao.insertMedication(MedicationRecord(name = "Aerius", isCustom = true))
+        dao.insertMedicationEntry(MedicationEntry(id = 9, medicationId = recordId, startDate = DATE, createdAt = 100, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(MedicationEntry(id = 21, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED))
+        dao.insertMedicationTakenLog(MedicationTakenLog(id = 61, medicationEntryId = 21, date = DATE, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(MedicationEntry(id = 22, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 31, syncState = SyncState.SYNCED))
+        dao.insertMedicationTakenLog(MedicationTakenLog(id = 62, medicationEntryId = 22, date = DATE, syncState = SyncState.PENDING))
+
+        assertEquals("made here: no remote id", null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(9, 100, DATE, null)))
+        assertEquals("an unsent dose", null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(31, 100, DATE, null)))
+        assertEquals("an unsent dose, seen and missed too", emptyList<SweptOwnRecord>(), repository.deleteSyncedOwnRecords(listOf(OwnCourseIdentity(31, 100, DATE, null))))
+        assertEquals("another course under the id", null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 200, "2026-08-01", null)))
+        val swept = requireNotNull(repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 100, DATE, null)))
+        assertEquals(listOf("9", "22"), database.firstColumn("SELECT id FROM medication_entries ORDER BY id"))
+        assertEquals(listOf("62"), database.firstColumn("SELECT id FROM medication_taken_log"))
+        assertEquals("the medication's name kept for the restore", "Aerius", (swept.identity as OwnCourseIdentity).medicationName)
+
+        dao.insertMedicationEntry(MedicationEntry(id = 30, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, syncState = SyncState.SYNCED))
+        assertEquals(true, repository.restoreSweptOwnRecord(swept))
+        assertEquals(listOf("21:30:SYNCED"), database.firstColumn("SELECT id || ':' || remote_id || ':' || sync_state FROM medication_entries WHERE id = 21"))
+        assertEquals(listOf("61", "62"), database.firstColumn("SELECT id FROM medication_taken_log ORDER BY id"))
+        assertEquals("nothing queued for the server", emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"))
+
+        val again = requireNotNull(repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 100, DATE, null)))
+        dao.insertMedicationEntry(MedicationEntry(id = 40, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED))
+        assertEquals(true, repository.restoreSweptOwnRecord(again))
+        assertEquals(listOf("40"), database.firstColumn("SELECT medication_entry_id FROM medication_taken_log WHERE id = 61"))
+        assertEquals(listOf("9", "22", "30", "40"), database.firstColumn("SELECT id FROM medication_entries ORDER BY id"))
+
+        dao.deleteMedicationEntryById(40)
+        dao.insertMedicationEntry(MedicationEntry(id = 41, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, remoteId = 30, syncState = SyncState.SYNCED))
+        assertEquals(false, repository.restoreSweptOwnRecord(again))
+        dao.deleteMedicationEntryById(41)
+        dao.insertMedicationEntry(MedicationEntry(id = 21, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, syncState = SyncState.SYNCED))
+        assertEquals(false, repository.restoreSweptOwnRecord(again))
+        assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
+    }
+
+    @Test
     fun `an unlinked child's PENDING rows, symptoms and allergens go unsent, and a record self still uses is handed over as PENDING`() = runBlocking {
         val dao = database.dao
         val symptomId = dao.insertSymptom(SymptomRecord(nameEt = "Aevastamine", icon = "🤧"))
