@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.platform.app.InstrumentationRegistry
+import ee.nano.RenderBenchmark
 import ee.nano.domain.analysis.AllergenCount
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
@@ -85,6 +86,7 @@ import org.junit.Rule
 import org.junit.Test
 
 
+@RenderBenchmark
 class RecordedPatternsRenderBenchmarkTest {
 
     @get:Rule
