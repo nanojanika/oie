@@ -55,6 +55,9 @@ internal fun inBetweenSymptomDays(
         }
 }
 
+internal fun trendLegendShowsMarkedDay(healthEventsByDate: Map<String, HealthEvent>): Boolean =
+    healthEventsByDate.values.any { it.hasQuickMark }
+
 private fun AllergenEvent.displayName(): String = name.trim()
 private fun String.nameKey(): String = lowercase()
 
