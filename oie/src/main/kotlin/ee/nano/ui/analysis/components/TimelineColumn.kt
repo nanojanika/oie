@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +32,9 @@ import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
 import ee.nano.ui.analysis.isOverlap
+import ee.nano.ui.common.MarkedDayMark
 import ee.nano.ui.theme.AppIcons
+import ee.nano.ui.theme.ChartTextSize
 import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -124,6 +127,12 @@ fun TimelineColumn(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (dayData.hasMarkedDay) {
+                MarkedDayMark(
+                    modifier = Modifier.clearAndSetSemantics { testTag = "$TIMELINE_MARKED_DAY_TAG-${dayData.date}" },
+                    fontSize = ChartTextSize.MarkedDayIcon
+                )
+            }
             if (dayData.hasSymptoms) {
                 Box(
                     modifier = Modifier
@@ -147,6 +156,8 @@ fun TimelineColumn(
         }
     }
 }
+
+internal const val TIMELINE_MARKED_DAY_TAG = "timeline-marked-day"
 
 internal data class TimelineBadgeColors(val fill: Color, val content: Color, val border: Color?)
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -19,12 +20,14 @@ import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.common.MarkedDayMark
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.ChartTextSize
 import ee.nano.ui.theme.OiePreviewTheme
 import ee.nano.ui.theme.Spacing
 
@@ -93,6 +96,9 @@ fun EffectivenessTimeline(
                                 )
                             }
                         }
+                        if (uiState.analysis.timeline.any { it.hasMarkedDay }) {
+                            MarkedDayLegend()
+                        }
                         if (uiState.analysis.timeline.any { it.isOieUnknown }) {
                             UnknownDayLegend()
                         }
@@ -104,6 +110,28 @@ fun EffectivenessTimeline(
 }
 
 internal const val TIMELINE_UNKNOWN_LEGEND_TAG = "timeline-unknown-legend"
+internal const val TIMELINE_MARKED_DAY_LEGEND_TAG = "timeline-marked-day-legend"
+
+@Composable
+private fun MarkedDayLegend() {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            .semantics(mergeDescendants = true) {}
+            .testTag(TIMELINE_MARKED_DAY_LEGEND_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        MarkedDayMark(modifier = Modifier.clearAndSetSemantics {}, fontSize = ChartTextSize.MarkedDayIcon)
+        Text(
+            text = AppStrings.get("timeline.marked_day", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
 private fun UnknownDayLegend() {
