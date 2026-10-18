@@ -368,11 +368,20 @@ expect_status 403 PATCH 'roleChangeRequests/child' "$request_body" parent
 expect_status 403 GET 'roleChangeRequests/child' '' attacker
 expect_status 200 DELETE 'roleChangeRequests/child' '' parent
 
+server_time=',"updateTransforms":[{"fieldPath":"timestamp","setToServerValue":"REQUEST_TIME"}]'
+request_message_write() {
+  rmw_transform="$server_time"
+  if [ -n "${5:-}" ]; then rmw_transform=''; fi
+  printf '{"update":{"name":%s,"fields":{"type":%s,"childUid":%s%s}}%s}' \
+    "$(doc_name "$1")" "$(str "$2")" "$(str "$3")" "${4:-}" "$rmw_transform"
+}
+role_request_write="$(request_message_write users/parent/messages/role_request_child role_request child ",\"childNickname\":$(str Mari)")"
+
 message_body="{\"fields\":{\"type\":$(str role_request),\"childUid\":$(str child)}}"
 seed 'users/child/linkedParents/coparent' "$(link_body)"
 expect_status 404 GET 'users/parent/messages/role_request_child' '' parent
 expect_status 200 DELETE 'users/parent/messages/role_request_child' '' child
-expect_status 200 PATCH 'users/parent/messages/role_request_child' "$message_body" child
+expect_commit 200 child "{\"writes\":[$role_request_write]}"
 seed 'users/coparent/messages/role_request_child' "$message_body"
 seed 'users/coparent/messages/other' "$message_body"
 seed 'users/stranger/messages/role_request_child' "$message_body"
@@ -383,18 +392,30 @@ expect_status 403 DELETE 'users/stranger/messages/role_request_child' '' parent
 expect_status 403 DELETE 'users/stranger/messages/role_request_child' '' child
 expect_status 200 DELETE 'users/coparent/messages/role_request_child' '' parent
 expect_status 200 DELETE 'users/parent/messages/role_request_child' '' child
-expect_status 200 PATCH 'users/parent/messages/role_request_child' "$message_body" child
-expect_status 403 PATCH 'users/parent/messages/role_request_child' "$message_body" child
+expect_commit 200 child "{\"writes\":[$role_request_write]}"
+expect_commit 403 child "{\"writes\":[$role_request_write]}"
 
-expect_status 403 PATCH 'users/parent/messages/fake1' "{\"fields\":{\"type\":$(str removal),\"childUid\":$(str child)}}" child
-expect_status 403 PATCH 'users/parent/messages/fake2' "$message_body" child
-expect_status 403 PATCH 'users/parent/messages/role_request_sibling' "{\"fields\":{\"type\":$(str role_request),\"childUid\":$(str sibling)}}" child
-expect_status 403 PATCH 'users/parent/messages/del1' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
-expect_status 200 PATCH 'users/parent/messages/delete_request_child' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
-expect_status 403 PATCH 'users/parent/messages/delete_request_sibling' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str sibling)}}" child
-expect_status 403 PATCH 'users/parent/messages/role_request_child2' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/fake1 removal child)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/fake2 role_request child)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/stranger/messages/role_request_child role_request child)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/role_request_sibling role_request sibling)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/del1 delete_request child)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_sibling delete_request sibling)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/role_request_child2 delete_request child)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/role_request_sibling role_request child ",\"text\":$(str x)")]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"text\":$(str x)")]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"childNickname\":$(str "$(head -c 101 /dev/zero | tr '\0' 'a')")")]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ',"childNickname":{"integerValue":"1"}')]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"timestamp\":{\"timestampValue\":\"$(utc_ago 60)\"}" no-server-time)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child '' no-server-time)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"timestamp\":$(str now)" no-server-time)]}"
+expect_commit 403 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ',"childNickname":{"nullValue":null}')]}"
+expect_commit 200 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child)]}"
+expect_status 200 DELETE 'users/parent/messages/delete_request_child' '' child
+expect_commit 200 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"childNickname\":$(str '')")]}"
+expect_status 200 DELETE 'users/parent/messages/delete_request_child' '' child
+expect_commit 200 child "{\"writes\":[$(request_message_write users/parent/messages/delete_request_child delete_request child ",\"childNickname\":$(str "$(head -c 100 /dev/zero | tr '\0' 'a')")")]}"
 
-server_time=',"updateTransforms":[{"fieldPath":"timestamp","setToServerValue":"REQUEST_TIME"}]'
 child_message_write() {
   cmw_transform="$server_time"
   if [ -n "${4:-}" ]; then cmw_transform=''; fi
@@ -431,8 +452,8 @@ approved_body() {
     "$(str child_deletion_approved)" "$(str "$1")" "$(str Kid9)" "${2:-}"
 }
 
-expect_status 200 PATCH 'users/pa/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}" kid9
-expect_status 200 PATCH 'users/pb/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}" kid9
+expect_commit 200 kid9 "{\"writes\":[$(request_message_write users/pa/messages/delete_request_kid9 delete_request kid9 ",\"childNickname\":$(str Kid9)")]}"
+expect_commit 200 kid9 "{\"writes\":[$(request_message_write users/pb/messages/delete_request_kid9 delete_request kid9 ",\"childNickname\":$(str Kid9)")]}"
 
 expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9)" pa
 

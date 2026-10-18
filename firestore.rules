@@ -156,7 +156,11 @@ service cloud.firestore {
       allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid))
         && request.resource.data.childUid == request.auth.uid
         && request.resource.data.type in ['role_request', 'delete_request']
-        && messageId == request.resource.data.type + '_' + request.auth.uid;
+        && messageId == request.resource.data.type + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['type', 'childUid', 'childNickname', 'timestamp'])
+        && request.resource.data.get('childNickname', '') is string
+        && request.resource.data.get('childNickname', '').size() <= 100
+        && request.resource.data.timestamp == request.time;
       allow create: if isSignedIn()
         && request.resource.data.type == 'child_deletion_approved'
         && request.resource.data.childUid is string
