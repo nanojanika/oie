@@ -121,5 +121,10 @@ fun dayTotalChipDescription(total: Int, severity: OieSeverity, lang: AppLanguage
 fun speciesChipDescription(species: String, value: String, severity: OieSeverity, lang: AppLanguage): String =
     AppStrings.get("severity.species_chip_cd", lang)
         .replace("{species}", species)
-        .replace("{value}", if (lang == AppLanguage.ET) value.replace('.', ',') else value)
+        .replace("{value}", spokenValue(value, lang))
         .replace("{level}", severity.label(lang))
+
+fun spokenValue(value: String, lang: AppLanguage): String {
+    val number = if (lang == AppLanguage.ET) value.replace('.', ',') else value
+    return if (number.startsWith("<")) AppStrings.get("severity.under_cd", lang).replace("{value}", number.removePrefix("<")) else number
+}

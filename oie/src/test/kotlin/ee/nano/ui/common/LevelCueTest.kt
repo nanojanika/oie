@@ -53,6 +53,7 @@ import ee.nano.ui.oie.OieHistoryView
 import ee.nano.ui.oie.SPECIES_CHIP_LEVEL_TAG
 import ee.nano.ui.oie.SPECIES_CHIP_VALUE_TAG
 import ee.nano.ui.oie.TOTAL_CHIP_LEVEL_TAG
+import ee.nano.ui.oie.spokenValue
 import ee.nano.ui.theme.OieTheme
 import ee.nano.ui.theme.levelMark
 import ee.nano.ui.theme.textColor
@@ -134,7 +135,7 @@ class LevelCueTest {
 
         val level = OieSeverity.fromMeasured(0.3f, OieIndicator.BIRCH)
         composeRule.onNodeWithText("<1 ${level.levelMark()}".trim(), useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("Kask <1, ${level.label(AppLanguage.ET)}")).assertExists()
+        composeRule.onNode(hasContentDescription("Kask alla 1, ${level.label(AppLanguage.ET)}")).assertExists()
         assertEquals(0, composeRule.onAllNodesWithText("0 ${level.levelMark()}".trim(), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(listOf(null, null, "<1", "1", "85"), listOf(null, 0f, 0.3f, 0.5f, 85f).map { tableCellValue(it) })
     }
@@ -154,11 +155,50 @@ class LevelCueTest {
         )
         show(AppLanguage.ET) { AnalysisDataTable(state, monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
 
-        composeRule.onNode(hasContentDescription("Kokku $TABLE_SMALL_VALUE"))
+        composeRule.onNode(hasContentDescription("Kokku alla 1"))
             .assertIsDisplayed()
             .assert(hasText(TABLE_SMALL_VALUE, substring = false))
         composeRule.onAllNodesWithText(TABLE_SMALL_VALUE, useUnmergedTree = true).assertCountEquals(1)
         assertEquals(listOf(null, null, null), listOf(Float.NaN, Float.POSITIVE_INFINITY, -0.3f).map { tableCellValue(it) })
+    }
+
+    @Test
+    fun `a Tabel dash cell reads its column, a measured 0 as 0 and a day without a measurement as no data`() {
+        show(AppLanguage.ET) { AnalysisDataTable(dashState(), monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
+
+        val none = OieSeverity.NONE.label(AppLanguage.ET)
+        composeRule.onNode(hasContentDescription("Kokku 0")).assert(hasText("–", substring = false))
+        composeRule.onNode(hasContentDescription("Kask 0, $none")).assert(hasText("–", substring = false))
+        composeRule.onNode(hasContentDescription("Kokku: andmed puuduvad")).assert(hasText("–", substring = false))
+        composeRule.onNode(hasContentDescription("Kask: andmed puuduvad")).assert(hasText("–", substring = false))
+    }
+
+    @Test
+    fun `in English a Tabel dash cell without a measurement reads no data and an under-1 total reads under 1`() {
+        show(AppLanguage.EN) { AnalysisDataTable(dashState(birchOnFirstDay = "0.3"), monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
+
+        composeRule.onNode(hasContentDescription("Total under 1")).assert(hasText(TABLE_SMALL_VALUE, substring = false))
+        composeRule.onNode(hasContentDescription("Total: no data")).assert(hasText("–", substring = false))
+        composeRule.onNode(hasContentDescription("Birch: no data")).assert(hasText("–", substring = false))
+    }
+
+    private fun dashState(birchOnFirstDay: String = "0") = AnalysisDataUiState(
+        measurements = listOf(OieMeasurement(measured = "2026-05-15 00:00:00", value = birchOnFirstDay, station = 23, indicator = OieIndicator.BIRCH.id)),
+        selectedIndicatorIds = setOf(OieIndicator.BIRCH.id),
+        startDate = "2026-05-15",
+        endDate = "2026-05-16",
+        showMedications = false,
+        showSumSeries = true
+    )
+
+    @Test
+    fun `in English an under-1 cell reads under 1, and the spoken form is only for under 1`() {
+        show(AppLanguage.EN) { AnalysisDataTable(tableState(value = "0.3"), monitoredSymptomIds = emptySet(), allSymptoms = emptyList()) }
+
+        val level = OieSeverity.fromMeasured(0.3f, OieIndicator.BIRCH)
+        composeRule.onNode(hasContentDescription("Birch under 1, ${level.label(AppLanguage.EN)}")).assertExists()
+        assertEquals(listOf("under 1", "under 0.1", "85", "0.4"), listOf(TABLE_SMALL_VALUE, "<0.1", "85", "0.4").map { spokenValue(it, AppLanguage.EN) })
+        assertEquals(listOf("alla 1", "alla 0,1", "0,4"), listOf(TABLE_SMALL_VALUE, "<0.1", "0.4").map { spokenValue(it, AppLanguage.ET) })
     }
 
     @Test

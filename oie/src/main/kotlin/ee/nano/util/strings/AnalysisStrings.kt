@@ -61,6 +61,8 @@ internal val AnalysisStrings = mapOf(
     "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
     "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
     "analysis.table.total_cd" to mapOf(AppLanguage.ET to "Kokku {total}", AppLanguage.EN to "Total {total}"),
+    "analysis.table.total_empty_cd" to mapOf(AppLanguage.ET to "Kokku: andmed puuduvad", AppLanguage.EN to "Total: no data"),
+    "analysis.table.species_empty_cd" to mapOf(AppLanguage.ET to "{species}: andmed puuduvad", AppLanguage.EN to "{species}: no data"),
     "analysis.table.feeling_cd" to mapOf(AppLanguage.ET to "{date}, sümptomi tunne {feeling}/5", AppLanguage.EN to "{date}, symptom feeling {feeling}/5"),
     "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
     "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on pollen days"),
