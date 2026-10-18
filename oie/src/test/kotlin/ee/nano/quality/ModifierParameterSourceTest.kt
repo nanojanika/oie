@@ -287,6 +287,7 @@ class ModifierParameterSourceTest {
             "common/AdaptiveLayout.kt#ProvideAppWindow" to "provides a composition local",
             "navigation/LaunchNavigation.kt#LaunchNavigationEffect" to "an effect, draws nothing",
             "common/SaveableState.kt#ClearWhenTurnedReadOnly" to "an effect, draws nothing",
+            "diary/DiaryEntrySheet.kt#FullScreenSheetSystemBars" to "an effect on the sheet's dialog window, draws nothing",
             "diary/CalendarGrid.kt#OieLevelLegendItems" to "emits several items into the caller's FlowRow",
             "diary/MedicationPickerSheet.kt#ReminderSection" to "emits several rows into the picker's column",
             "settings/SettingsPickers.kt#ThemePicker" to "emits a label and radio rows into Seaded's column",
