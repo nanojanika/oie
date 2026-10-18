@@ -54,7 +54,7 @@ private fun DatabaseOpening(language: AppLanguage) {
         showSpinner = true
     }
     if (!showSpinner) return
-    val label = AppStrings.get("notif.db_opening", language)
+    val label = AppStrings.get("app.db_opening", language)
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = label })
     }

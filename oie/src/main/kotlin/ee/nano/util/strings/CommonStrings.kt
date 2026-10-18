@@ -124,5 +124,6 @@ internal val CommonStrings = mapOf(
     "chart.a11y.series"      to mapOf(AppLanguage.ET to "{label}: suurim {max} ({date})", AppLanguage.EN to "{label}: highest {max} ({date})"),
     "chart.a11y.feeling_max" to mapOf(AppLanguage.ET to "suurim sümptomi tunne {value}/5", AppLanguage.EN to "highest symptom feeling {value}/5"),
     "chart.a11y.symptom_days" to mapOf(AppLanguage.ET to "sümptomiga päevi: {count}", AppLanguage.EN to "symptom days: {count}"),
-    "chart.a11y.medications"  to mapOf(AppLanguage.ET to "ravimid: {names}",          AppLanguage.EN to "medications: {names}")
+    "chart.a11y.medications"  to mapOf(AppLanguage.ET to "ravimid: {names}",          AppLanguage.EN to "medications: {names}"),
+    "app.db_opening" to mapOf(AppLanguage.ET to "Päevikut avatakse", AppLanguage.EN to "Opening the diary")
 )

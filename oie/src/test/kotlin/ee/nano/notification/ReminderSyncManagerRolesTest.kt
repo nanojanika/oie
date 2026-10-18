@@ -213,6 +213,25 @@ class ReminderSyncManagerRolesTest {
     }
 
     @Test
+    fun `the owner's course its latest own server list lacks is neither adopted nor armed, and is once the list has it`() = runTest {
+        roles.currentUid.value = "parent"
+        roles.remoteOwnMedicationRecords.value = listOf(record(1L, "Zyrtec"))
+        roles.remoteOwnMedicationEntries.value = listOf(course(id = 11L, medicationId = 1L))
+        val ownCourses = MutableStateFlow(mapOf("medicationEntries" to OwnCollection(emptySet(), fromServer = true)))
+
+        manager(ownCollections = ownCourses).start()
+        runCurrent()
+        assertTrue(medications.entries.isEmpty())
+        assertTrue(alarms().isEmpty())
+
+        ownCourses.value = mapOf("medicationEntries" to OwnCollection(setOf(11L), fromServer = true))
+        runCurrent()
+        assertEquals(listOf(11L to null), medications.entries.map { it.remoteId to it.targetUid })
+        assertEquals(listOf(11L), scheduledIds.distinct())
+        assertEquals(1, alarms().size)
+    }
+
+    @Test
     fun `a person's stale alarm waits on a cache list and is cancelled, alarm only, without one`() = runTest {
         roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
         roles.childrenMedicationEntries.value = mapOf("child" to emptyList())

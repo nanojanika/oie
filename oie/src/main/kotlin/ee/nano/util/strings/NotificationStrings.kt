@@ -32,6 +32,5 @@ internal val NotificationStrings = mapOf(
     "notif.db_open_body"  to mapOf(
         AppLanguage.ET to "Päeviku andmebaasi ei õnnestunud avada. Vabasta telefonis ruumi või taaskäivita telefon.",
         AppLanguage.EN to "The diary database could not be opened. Free up space on the phone or restart it."
-    ),
-    "notif.db_opening" to mapOf(AppLanguage.ET to "Päevikut avatakse", AppLanguage.EN to "Opening the diary")
+    )
 )
