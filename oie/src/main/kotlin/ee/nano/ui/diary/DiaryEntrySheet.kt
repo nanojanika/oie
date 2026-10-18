@@ -117,7 +117,8 @@ fun DiaryEntrySheet(
     onUpdateSymptomRecord: (SymptomRecord) -> Unit,
     onDeleteSymptomRecord: (SymptomRecord) -> Unit,
     onDismiss: () -> Unit,
-    readOnlyMessage: String? = null
+    readOnlyMessage: String? = null,
+    personLabel: String? = null
 ) = key(initialData.dateStr) {
     val lang = LocalAppLanguage.current
     var timeSlot        by rememberSaveable(saver = enumStateSaver<TimeSlot>()) {
@@ -206,6 +207,13 @@ fun DiaryEntrySheet(
                                 style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
+                            personLabel?.let {
+                                Text(
+                                    text  = "${AppStrings.get("diary.entry_for", lang)} $it",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
+                            }
                             Text(
                                 text  = initialData.displayDate,
                                 style = MaterialTheme.typography.bodySmall,

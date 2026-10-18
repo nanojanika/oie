@@ -367,7 +367,8 @@ fun CalendarSectionView(
             onUpdateSymptomRecord = actions.onUpdateSymptomRecord,
             onDeleteSymptomRecord = actions.onDeleteSymptomRecord,
             onDismiss   = { actions.onDismissDiarySheet() },
-            readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null
+            readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null,
+            personLabel = medicationPickerPersonLabel(state, lang)
         )
     } }
 }
