@@ -115,7 +115,7 @@
     <ID>LongParameterList:MedicationEntry.kt$( startDate: String, endDate: String?, reminderType: ReminderType, intervalDays: Int, weekdays: String, dateIso: String )</ID>
     <ID>LongParameterList:MedicationPickerState.kt$MedicationPickerState$( val selectedMedicationId: MutableState&lt;Long&gt;, val startDate: MutableState&lt;String&gt;, val endDate: MutableState&lt;String?&gt;, val status: MutableState&lt;MedicationStatus&gt;, val dosage: MutableState&lt;String&gt;, val showCustomMedicationDialog: MutableState&lt;Boolean&gt;, val showConfirmDelete: MutableState&lt;Boolean&gt;, val isSingleDay: MutableState&lt;Boolean&gt;, val showStartDatePicker: MutableState&lt;Boolean&gt;, val showEndDatePicker: MutableState&lt;Boolean&gt;, val reminderEnabled: MutableState&lt;Boolean&gt;, val reminderTime: MutableState&lt;String&gt;, val reminderIntervalDays: MutableState&lt;String&gt;, val reminderType: MutableState&lt;ReminderType&gt;, val reminderWeekdays: MutableState&lt;Set&lt;Int&gt;&gt;, val showTimePicker: MutableState&lt;Boolean&gt;, val showErrors: MutableState&lt;Boolean&gt;, private val clock: IClock )</ID>
     <ID>LongParameterList:MedicationSyncManager.kt$MedicationSyncManager$( db: FirebaseFirestore, currentUid: String, uid: String, entry: MedicationEntry, record: MedicationRecord?, isDependent: Boolean )</ID>
-    <ID>LongParameterList:OieForecastApiService.kt$OieForecastApiService$( @Query("latitude") latitude: Double, @Query("longitude") longitude: Double, Only the species the app shows; the backend also stores RAGWEED/OLIVE as hidden. @Query("hourly") hourly: String = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen", @Query("domains") domains: String = "cams_europe", @Query("timezone") timezone: String = "Europe/Tallinn", @Query("timeformat") timeformat: String = "unixtime", @Query("forecast_days") forecastDays: Int = 4, The backend importer uses the same value. @Query("past_days") pastDays: Int = FORECAST_PAST_DAYS )</ID>
+    <ID>LongParameterList:OieForecastApiService.kt$OieForecastApiService$( @Query("latitude") latitude: Double, @Query("longitude") longitude: Double, @Query("hourly") hourly: String = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen", @Query("domains") domains: String = "cams_europe", @Query("timezone") timezone: String = "Europe/Tallinn", @Query("timeformat") timeformat: String = "unixtime", @Query("forecast_days") forecastDays: Int = 4, @Query("past_days") pastDays: Int = FORECAST_PAST_DAYS )</ID>
     <ID>LongParameterList:ProfileSyncManager.kt$ProfileSyncManager$( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit )</ID>
     <ID>LongParameterList:ProfileSyncManager.kt$ProfileSyncManager$( db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -&gt; Unit, onChildRequestsListen: (String) -&gt; Unit, onChildRequestsListenerRemove: (String) -&gt; Unit, onSnapshot: () -&gt; Unit = {} )</ID>
     <ID>LongParameterList:ProfileSyncManager.kt$ProfileSyncManager$(db: FirebaseFirestore, parentUid: String, id: String, nickname: String, avatar: String, onLastError: (String) -&gt; Unit)</ID>
@@ -125,7 +125,6 @@
     <ID>LongParameterList:SymptomMarkCalendar.kt$( opened: SymptomMark?, live: SymptomMark?, date: String, note: String, stationId: Int, preselectedStationId: Int, now: Long )</ID>
     <ID>LoopWithTooManyJumpStatements:SyncViewModel.kt$SyncViewModel$while</ID>
     <ID>MagicNumber:A11yDescriptions.kt$5</ID>
-    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataUiState$29</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4.0f</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4f</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$5_000</ID>
@@ -136,7 +135,6 @@
     <ID>MagicNumber:CalendarDayCell.kt$0x7FFFFFFF</ID>
     <ID>MagicNumber:CalendarMedicationState.kt$CalendarMedicationState$5_000</ID>
     <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$7</ID>
-    <ID>MagicNumber:CalendarScreenState.kt$365</ID>
     <ID>MagicNumber:CalendarSession.kt$CalendarSession$12</ID>
     <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$5_000</ID>
     <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$7</ID>
@@ -377,7 +375,6 @@
     <ID>MagicNumber:QuickMark.kt$24</ID>
     <ID>MagicNumber:QuickMark.kt$6</ID>
     <ID>MagicNumber:SeasonBanner.kt$10</ID>
-    <ID>MagicNumber:SettingsSourcesSection.kt$4</ID>
     <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$5_000</ID>
     <ID>MagicNumber:SymptomFeeling.kt$5</ID>
     <ID>MagicNumber:SyncTarget.kt$500</ID>
@@ -580,7 +577,6 @@
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationBandAlpha = 0.08f</ID>
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val MedicationStripAlpha = 0.30f</ID>
     <ID>TopLevelPropertyNaming:OieTheme.kt$const val MarkedDayBadgeTintAlpha = 0.12f</ID>
-    <ID>UnusedParameter:DateUtils.kt$DateUtils$lang: AppLanguage = AppLanguage.ET</ID>
     <ID>UnusedParameter:MedicationDayBottomSheet.kt$localEntryIds: Set&lt;Long&gt;</ID>
     <ID>UnusedParameter:MedicationDayBottomSheet.kt$selectedChildUid: String?</ID>
     <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$activeTargetUid: String?</ID>
