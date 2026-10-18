@@ -423,7 +423,7 @@ private fun PeriodSection(
             { FieldErrorText(MedicationCourseError.START_DATE) }
         } else if (state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
             { Text(
-                DateUtils.displayToIso(state.startDate.value)?.let { DateUtils.formatDisplayDate(it, lang) } ?: state.startDate.value,
+                DateUtils.displayToIso(state.startDate.value)?.let { DateUtils.isoToDisplay(it) } ?: state.startDate.value,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
             ) }
@@ -452,7 +452,7 @@ private fun PeriodSection(
                 { FieldErrorText(endError) }
             } else if (state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
                 { Text(
-                    state.endDate.value?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.formatDisplayDate(iso, lang) } } ?: "",
+                    state.endDate.value?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.isoToDisplay(iso) } } ?: "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 ) }

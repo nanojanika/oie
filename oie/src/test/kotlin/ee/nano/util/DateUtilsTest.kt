@@ -11,21 +11,6 @@ import java.util.TimeZone
 class DateUtilsTest {
 
     @Test
-    fun `formatIsoInstantToLocalDisplay uses Estonian card date-time shape`() {
-        val previousTimeZone = TimeZone.getDefault()
-        try {
-            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
-
-            assertEquals(
-                "04.07.2026, 14:17",
-                DateUtils.formatIsoInstantToLocalDisplay("2026-07-04T11:17:30.489Z", AppLanguage.ET)
-            )
-        } finally {
-            TimeZone.setDefault(previousTimeZone)
-        }
-    }
-
-    @Test
     fun `dayKey puts a record date on its Tallinn day whatever the device zone`() {
         val previousTimeZone = TimeZone.getDefault()
         try {

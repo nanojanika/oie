@@ -149,7 +149,7 @@ private fun DayCard(
     symptoms:          List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
-    val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
+    val displayDate   = DateUtils.isoToDisplay(dateIso)
     val totalIndex    = readings.dayTotal()
     val totalSeverity = readings.totalSeverity()
 

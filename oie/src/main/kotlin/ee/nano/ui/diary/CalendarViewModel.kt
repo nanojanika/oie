@@ -413,7 +413,7 @@ class CalendarViewModel(
             ensureActive()
             _selectedDay.value = DiaryInitialData(
                 dateStr                = dateStr,
-                displayDate            = DateUtils.formatDisplayDate(dateStr),
+                displayDate            = DateUtils.isoToDisplay(dateStr),
                 existingEntry          = existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens       = allergens,

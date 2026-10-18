@@ -290,7 +290,7 @@ class OieViewModelTest {
         context.updateContext(context.selectedContext.value.copy(dateRangePreset = DateRangePreset.SEASON))
         advanceUntilIdle()
         assertEquals(DateRangePreset.SEASON, viewModel.selectedPreset.value)
-        val seasonStart = DateUtils.apiToIso(repository.ranges.last().substringBefore(','))
+        val seasonStart = checkNotNull(DateUtils.displayToIso(repository.ranges.last().substringBefore(','))) { "range start not dd.MM.yyyy" }
         assertTrue("3 kuud reaches back 90 days, got $seasonStart", DateUtils.daysBetween(seasonStart, DateUtils.today()) >= 89)
 
         context.updateContext(context.selectedContext.value.copy(useCustomRange = true, dateRange = DateRange.of("2026-08-01", "2026-08-20")))
