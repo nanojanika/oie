@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -49,8 +50,9 @@ internal fun BoxScope.UndoSnackbar(
     Surface(
         modifier        = modifier
             .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .padding(Spacing.lg),
+            .padding(Spacing.lg)
+            .widthIn(max = SNACKBAR_MAX_WIDTH)
+            .fillMaxWidth(),
         shape           = SnackbarDefaults.shape,
         color           = SnackbarDefaults.color,
         contentColor    = SnackbarDefaults.contentColor,
@@ -70,6 +72,8 @@ internal fun BoxScope.UndoSnackbar(
         }
     }
 }
+
+private val SNACKBAR_MAX_WIDTH = 600.dp
 
 private val SNACKBAR_ELEVATION = 6.dp
 
