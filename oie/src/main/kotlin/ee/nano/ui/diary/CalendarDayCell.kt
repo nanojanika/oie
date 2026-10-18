@@ -32,7 +32,6 @@ import ee.nano.util.LocalAppLanguage
 fun DayCell(
     day:             CalendarDay,
     modifier:        Modifier = Modifier,
-    showOwnData:     Boolean = true,
     extraHasDiary:   Boolean = false,
     extraSymptomIcons: List<String> = emptyList(),
     extraQuickIcons: List<String> = emptyList(),
@@ -42,7 +41,7 @@ fun DayCell(
     val compactHeight  = cellLayout.compactHeight
     val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
-    val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
+    val showsDiary   = day.hasDiaryEntry || extraHasDiary
     val symptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
     val description =if (day.isPadding) null else calendarDayDescription(
         day            = day,
@@ -69,45 +68,49 @@ fun DayCell(
             MedicationLeftStrip(medications = day.activeMedications)
         }
         if (!day.isPadding) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text      = day.dayNum.toString(),
-                    style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
-                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                    color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                    verticalAlignment     = Alignment.CenterVertically
-                ) {
-                    if (day.oieMaxSeverity != OieSeverity.NONE) {
-                        OieLevelDots(day.oieMaxSeverity)
-                    }
-                    val mergedSymptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
-                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
-                        if (mergedSymptomIcons.size == 1) {
-                            Text(text = mergedSymptomIcons[0], fontSize = EmojiSize.Cell)
-                        } else {
-                            Text(text = "📝", fontSize = EmojiSize.Cell)
-                        }
-                    }
-                }
-                val mergedSymptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
-                if (mergedSymptomIcons.size > 1) {
-                    CalendarIconRow(icons = mergedSymptomIcons)
-                }
-                val mergedQuickIcons = day.quickMarkIcons + extraQuickIcons
-                if (mergedQuickIcons.isNotEmpty()) {
-                    CalendarIconRow(icons = mergedQuickIcons)
-                }
-                if (day.activeMedications.isNotEmpty()) {
-                    Text(text = "💊", fontSize = EmojiSize.CellMedication)
-                }
+            DayCellMarks(day, showsDiary, symptomIcons, day.quickMarkIcons + extraQuickIcons, compactHeight)
+        }
+    }
+}
+
+@Composable
+private fun DayCellMarks(
+    day: CalendarDay,
+    showsDiary: Boolean,
+    symptomIcons: List<String>,
+    quickIcons: List<String>,
+    compactHeight: Boolean
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text      = day.dayNum.toString(),
+            style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
+            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+            color     = if (day.isToday) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            verticalAlignment     = Alignment.CenterVertically
+        ) {
+            if (day.oieMaxSeverity != OieSeverity.NONE) {
+                OieLevelDots(day.oieMaxSeverity)
             }
+            if (showsDiary) {
+                Text(text = symptomIcons.singleOrNull() ?: "📝", fontSize = EmojiSize.Cell)
+            }
+        }
+        if (symptomIcons.size > 1) {
+            CalendarIconRow(icons = symptomIcons)
+        }
+        if (quickIcons.isNotEmpty()) {
+            CalendarIconRow(icons = quickIcons)
+        }
+        if (day.activeMedications.isNotEmpty()) {
+            Text(text = "💊", fontSize = EmojiSize.CellMedication)
         }
     }
 }

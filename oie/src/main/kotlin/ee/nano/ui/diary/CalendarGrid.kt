@@ -26,7 +26,6 @@ import ee.nano.util.LocalAppLanguage
 fun CalendarGrid(
     state:            CalendarUiState.Ready,
     modifier:         Modifier                   = Modifier,
-    showOwnData:      Boolean                    = true,
     extraDiaryDates:  Set<String>               = emptySet(),
     extraSymptomIcons: Map<String, List<String>> = emptyMap(),
     extraQuickMarks:  Map<String, List<String>>  = emptyMap(),
@@ -67,7 +66,6 @@ fun CalendarGrid(
                     DayCell(
                         day             = day,
                         modifier        = Modifier.weight(1f),
-                        showOwnData     = showOwnData,
                         extraHasDiary   = !day.isPadding && day.dateStr in extraDiaryDates,
                         extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
                         extraQuickIcons = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),

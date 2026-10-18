@@ -194,7 +194,6 @@ fun CalendarSectionView(
                                 ) {
                                     CalendarGrid(
                                         state            = calendarState,
-                                        showOwnData      = state.showOwnData,
                                         extraDiaryDates  = state.activeRemoteDiaryDates,
                                         extraSymptomIcons = state.activeRemoteSymptomIconsByDate,
                                         extraQuickMarks  = state.activeRemoteQuickMarksByDate,
