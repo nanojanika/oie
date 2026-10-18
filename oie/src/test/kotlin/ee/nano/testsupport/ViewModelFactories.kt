@@ -139,11 +139,12 @@ internal fun <R> remoteWriteRouter(
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     currentStationId: () -> Int = { profileStore.getSelectedStation().id },
     remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = virtualTimeAppScope()).remoteDeletes,
+    clock: IClock = DefaultClock(),
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
         R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
     syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
     ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, listenerSettlement = sync, remoteDeletes = remoteDeletes,
-    symptomCatalog = symptomCatalog, currentStationId = currentStationId,
+    symptomCatalog = symptomCatalog, currentStationId = currentStationId, clock = clock,
 )
 
 internal fun virtualTimeAppScope(scheduler: TestCoroutineScheduler = TestCoroutineScheduler()): CoroutineScope =

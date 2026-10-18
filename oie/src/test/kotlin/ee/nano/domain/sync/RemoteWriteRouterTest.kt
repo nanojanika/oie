@@ -21,6 +21,7 @@ import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteCleanupFlusher
 import ee.nano.testsupport.remoteWriteRouter
 import ee.nano.testsupport.virtualTimeAppScope
@@ -33,6 +34,7 @@ import kotlinx.coroutines.CompletableDeferred
 import ee.nano.domain.repository.IPendingCleanupRepository
 import org.junit.Rule
 import org.junit.Test
+import java.time.Instant
 
 class RemoteWriteRouterTest {
 
@@ -50,9 +52,11 @@ class RemoteWriteRouterTest {
     private val catalog = FakeSymptomCatalogRepository()
     private val queue = FakePendingCleanupRepository()
     private val scheduler = TestCoroutineScheduler()
+    private val clock = TestClock(CREATED_AT)
     private val router = remoteWriteRouter(
         sync, profile, personCache, catalog, currentStationId = { 23 },
         remoteDeletes = remoteCleanupFlusher(sync, profile, queue, scope = virtualTimeAppScope(scheduler), clock = { DELETED_AT }).remoteDeletes,
+        clock = clock,
     )
 
     private val mark = SymptomMark(id = 1L, date = DAY)
@@ -141,6 +145,18 @@ class RemoteWriteRouterTest {
 
         val uploaded = sync.calls.single().args[1] as SymptomMark
         assertEquals(DAY to 23, uploaded.date to uploaded.stationId)
+    }
+
+    @Test
+    fun `a mark toggled on for a child or a managed person is stamped by the injected clock`() {
+        router.toggleChildSymptomMark("child", DAY)
+        clock.now = clock.now.plusSeconds(60)
+        router.toggleDependentSymptomMark("dep", DAY)
+
+        val created = Instant.parse(CREATED_AT).toEpochMilli()
+        assertEquals(listOf("uploadSymptomMark" to "child", "uploadDependentSymptomMark" to "dep"), sync.calls.map { it.name to it.args.first { a -> a == "child" || a == "dep" } })
+        val stamps = sync.calls.map { call -> call.args.filterIsInstance<SymptomMark>().single().createdAt }
+        assertEquals("read at each write", listOf(created, created + 60_000), stamps)
     }
 
     @Test
@@ -445,5 +461,6 @@ class RemoteWriteRouterTest {
     private companion object {
         const val DAY = "2026-05-04"
         const val DELETED_AT = 5L
+        const val CREATED_AT = "2026-05-04T08:30:00Z"
     }
 }

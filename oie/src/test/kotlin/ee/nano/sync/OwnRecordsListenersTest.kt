@@ -5,6 +5,7 @@ import ee.nano.util.DefaultClock
 import com.google.firebase.firestore.FieldValue
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.TestClock
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -52,8 +53,9 @@ class OwnRecordsListenersTest {
         override fun markRegistered(value: String) { registered = value }
     }
     private val listeners = FirestoreListenerManager()
+    private val clock = TestClock("${TODAY}T09:00:00Z")
     private val own = OwnRecordsListeners(
-        scope, listeners, { fake.db }, OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {}), install,
+        scope, listeners, { fake.db }, OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {}), OwnInstall(install, clock),
         OwnRecordsListeners.linkedParents(parentsSettled, hasParents)
     )
 
@@ -336,7 +338,7 @@ class OwnRecordsListenersTest {
         repo.course(id = 501, remoteId = 9)
         repo.course(id = 502, remoteId = 10)
         hasParents.value = false
-        fake.seed("users/$UID/devices/other-phone", mapOf(OwnRecordsListeners.LAST_SEEN to System.currentTimeMillis()))
+        fake.seed("users/$UID/devices/other-phone", mapOf(OwnRecordsListeners.LAST_SEEN to clock.nowMillis()))
         own.start(UID, TODAY)
         fake.emit("users/$UID/devices")
         assertEquals(true, own.listened.value)
@@ -387,6 +389,24 @@ class OwnRecordsListenersTest {
         fake.emit(COURSES)
         assertEquals(deletionsBefore + 1, fakeWipe.adoptedOwnCourseDeletions.size)
         assertEquals(1, repo.entries.size)
+    }
+
+    @Test
+    fun `another install counts for 60 days of the app clock`() {
+        hasParents.value = false
+        val day = 86_400_000L
+        fake.seed("users/$UID/devices/other-phone", mapOf(OwnRecordsListeners.LAST_SEEN to clock.nowMillis() - 59 * day))
+        own.start(UID, TODAY)
+        fake.emit("users/$UID/devices")
+        assertEquals("seen 59 days before the app clock's now", true, own.listened.value)
+
+        clock.now = clock.now.plusMillis(day)
+        fake.emit("users/$UID/devices")
+        assertEquals("on the 60th day it still counts", true, own.listened.value)
+
+        clock.now = clock.now.plusMillis(1)
+        fake.emit("users/$UID/devices")
+        assertEquals("a moment later it no longer counts", false, own.listened.value)
     }
 
     @Test
