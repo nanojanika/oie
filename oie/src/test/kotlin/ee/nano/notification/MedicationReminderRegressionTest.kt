@@ -3,6 +3,7 @@ package ee.nano.notification
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.testsupport.TestClock
 import ee.nano.ui.diary.reminderEnabledForSave
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
@@ -363,9 +364,7 @@ class MedicationReminderRegressionTest {
                 java.time.Instant.parse("2026-07-02T05:00:00Z").toEpochMilli(),
                 MedicationReminderScheduler.initialValidOccurrence(oneDay, now.toEpochMilli())
             )
-            assertEquals("2026-07-02", ee.nano.util.DateUtils.today(object : ee.nano.util.IClock {
-                override fun nowInstant() = now
-            }))
+            assertEquals("2026-07-02", ee.nano.util.DateUtils.today(TestClock(now)))
         } finally {
             TimeZone.setDefault(original)
         }

@@ -14,8 +14,6 @@ import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredOieUseCase
-import ee.nano.util.DateUtils
-import ee.nano.util.IClock
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -34,6 +32,8 @@ import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -102,7 +102,7 @@ val viewModelModule = module {
 
     factoryOf(::GetEffectivenessTimelineUseCase)
 
-    factory { GetMergedOieDataUseCase(oieRepo = get(), forecastRepo = get(), clock = get()) }
+    factoryOf(::GetMergedOieDataUseCase)
 
     factoryOf(::ExportCsvUseCase)
 

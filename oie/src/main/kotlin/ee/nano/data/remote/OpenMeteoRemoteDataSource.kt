@@ -1,12 +1,12 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.ForecastDisposition
-import ee.nano.util.IClock
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.DateUtils
+import ee.nano.util.IClock
 import java.time.Instant
 
 class OpenMeteoRemoteDataSource(
