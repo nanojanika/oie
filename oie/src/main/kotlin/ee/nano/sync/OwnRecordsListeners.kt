@@ -21,6 +21,7 @@ import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.util.AppLog
+import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +37,7 @@ internal class OwnRecordsListeners(
     private val listeners: FirestoreListenerManager,
     private val db: () -> FirebaseFirestore,
     private val mirror: OwnMirror,
-    private val install: InstallRecord,
+    private val install: OwnInstall,
     parents: Flow<Boolean?>
 ) {
     private val lock = Any()
@@ -74,7 +75,7 @@ internal class OwnRecordsListeners(
             uid = ownUid
             registerDevicesListener(ownUid, generation)
         }
-        registerInstall(scope, db, install, ownUid, today)
+        registerInstall(scope, db, install.record, ownUid, today)
         evaluate()
     }
 
@@ -106,7 +107,7 @@ internal class OwnRecordsListeners(
 
     val forSweep = SweepAccess()
 
-    fun forgetRegistration() = install.markRegistered("")
+    fun forgetRegistration() = install.record.markRegistered("")
 
     fun retry(givenUpOnly: Boolean) = if (givenUpOnly) retry.restartGivenUp() else retry.retryNow()
 
@@ -231,8 +232,7 @@ internal class OwnRecordsListeners(
             if (snap == null) return@addSnapshotListener
             val fromServer = !snap.metadata.isFromCache
             if (fromServer) retry.delivered(DEVICES)
-            val since = System.currentTimeMillis() - OTHER_DEVICE_DAYS * DAY_MILLIS
-            val seen = snap.documents.any { it.id != install.installId && (lastSeenOf(it) ?: Long.MAX_VALUE) >= since }
+            val seen = install.anotherSeenIn(snap.documents)
             if (!seen && !fromServer) return@addSnapshotListener
             synchronized(lock) { otherDevice = seen }
             evaluate()
@@ -246,7 +246,6 @@ internal class OwnRecordsListeners(
         internal const val DEVICES = "devices"
         internal const val LAST_SEEN = "lastSeen"
         internal const val OTHER_DEVICE_DAYS = 60L
-        private const val DAY_MILLIS = 86_400_000L
         private val COLLECTIONS = MARK_COLLECTIONS
 
         fun linkedParents(settled: StateFlow<Boolean>, has: StateFlow<Boolean>): Flow<Boolean?> =
@@ -274,6 +273,15 @@ private fun <T> documentsOf(docIds: Set<String>, items: List<T>, identify: (T) -
 
 internal fun courseIdentityOf(course: MedicationEntry, recordNames: Map<Long, String>) =
     OwnCourseIdentity(course.remoteId ?: course.id, course.createdAt, course.startDate, recordNames[course.medicationId])
+
+internal class OwnInstall(val record: InstallRecord, private val clock: IClock) {
+    fun anotherSeenIn(devices: List<DocumentSnapshot>): Boolean {
+        val since = clock.nowMillis() - OwnRecordsListeners.OTHER_DEVICE_DAYS * DAY_MILLIS
+        return devices.any { it.id != record.installId && (lastSeenOf(it) ?: Long.MAX_VALUE) >= since }
+    }
+}
+
+private const val DAY_MILLIS = 86_400_000L
 
 private fun wanted(parents: Boolean?, otherDevice: Boolean?): Boolean? = when {
     parents == true || otherDevice == true -> true

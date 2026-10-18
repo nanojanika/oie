@@ -39,10 +39,8 @@ class NoSystemClockDateSourceTest {
         Allowed("main/kotlin/ee/nano/data/remote/FirestoreMappers.kt", TIMESTAMP, 2),
         Allowed("main/kotlin/ee/nano/data/repository/RowStamp.kt", TIMESTAMP, 1),
         Allowed("main/kotlin/ee/nano/data/repository/CsvFileWriterImpl.kt", TIMESTAMP, 1),
-        Allowed("main/kotlin/ee/nano/domain/sync/RemoteWriteRouter.kt", TIMESTAMP, 2),
         Allowed("main/kotlin/ee/nano/sync/PendingRemoteCleanupFlusher.kt", TIMESTAMP, 1),
         Allowed("main/kotlin/ee/nano/sync/SyncService.kt", TIMESTAMP, 1),
-        Allowed("main/kotlin/ee/nano/sync/OwnRecordsListeners.kt", TIMESTAMP, 1),
         Allowed("main/kotlin/ee/nano/ui/diary/CalendarViewModel.kt", TIMESTAMP, 1),
     )
 

@@ -122,7 +122,7 @@ class SyncService(
     private val ownRoomLock = Mutex()
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
     private val ownRecords = OwnRecordsListeners(
-        scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), NoBackupInstallRecord(context),
+        scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), OwnInstall(NoBackupInstallRecord(context), clock),
         OwnRecordsListeners.linkedParents(profileManager.linkedParentsSettled, profileManager.hasLinkedParents)
     )
 

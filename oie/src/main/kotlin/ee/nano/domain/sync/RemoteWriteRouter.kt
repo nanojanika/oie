@@ -18,6 +18,7 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.IClock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -34,7 +35,7 @@ class RemoteWriteRouter(
     private val remoteDeletes: RemoteDeleteQueue,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val currentStationId: () -> Int,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: IClock
 ) {
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): SymptomMark? {
@@ -217,7 +218,7 @@ class RemoteWriteRouter(
         MarkHome.DEPENDENT -> dependentsData.dependentSymptomMarks.value[person].orEmpty()
     }
 
-    private val recentWrites = RecentDayMarkWrites(clock)
+    private val recentWrites = RecentDayMarkWrites(clock::nowMillis)
 
     fun restoreRemoteSymptomMark(home: MarkHome, targetUid: String?, mark: SymptomMark, stampedAt: Long, alongWith: Set<Long> = emptySet()): Boolean {
         val person = if (home == MarkHome.OWN) null else requireNotNull(targetUid)
@@ -244,7 +245,7 @@ class RemoteWriteRouter(
     private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
         id = newRecordId(),
         date = dateStr,
-        createdAt = System.currentTimeMillis(),
+        createdAt = clock.nowMillis(),
         stationId = currentStationId()
     )
 

@@ -110,7 +110,7 @@ val repositoryModule = module {
             syncAuth = get(), diaryWrites = get(), medicationWrites = get(), profileStore = get(), personCache = get(),
             ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), listenerSettlement = get(),
             remoteDeletes = get(), symptomCatalog = get(),
-            currentStationId = { contextRepo.selectedContext.value.station.id }
+            currentStationId = { contextRepo.selectedContext.value.station.id }, clock = get()
         )
     }
     single {
