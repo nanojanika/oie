@@ -40,6 +40,7 @@ import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.theme.levelMark
 import java.util.Locale
 import ee.nano.ui.oie.speciesChipDescription
+import ee.nano.ui.oie.spokenValue
 
 @Composable
 fun AnalysisDataTable(
@@ -260,8 +261,11 @@ fun AnalysisDataTable(
                         val mark = if (shown != null) oieLevel?.levelMark().orEmpty() else ""
                         StickyCell(
                             text     = if (shown == null) "–" else if (mark.isEmpty()) shown else "$shown $mark",
-                            modifier = if (shown == null || oieLevel == null) Modifier else Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = speciesChipDescription(ind.displayName(lang), shown, oieLevel, lang)
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = when {
+                                    oieLevel == null -> AppStrings.get("analysis.table.species_empty_cd", lang).replace("{species}", ind.displayName(lang))
+                                    else -> speciesChipDescription(ind.displayName(lang), shown ?: "0", oieLevel, lang)
+                                }
                             },
                             width    = dataCellWidth,
                             color    = oieLevel?.textColor(MaterialTheme.colorScheme),
@@ -272,10 +276,15 @@ fun AnalysisDataTable(
                     }
                     if (uiState.showSumSeries) {
                         val total = tableCellValue(sumByDate[date])
+                        val measured = selectedIndicators.any { byDate[date]?.get(it.id) != null }
                         StickyCell(
                             text     = total ?: "–",
-                            modifier = if (total == null) Modifier else Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = AppStrings.get("analysis.table.total_cd", lang).replace("{total}", total)
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = when {
+                                    total != null -> AppStrings.get("analysis.table.total_cd", lang).replace("{total}", spokenValue(total, lang))
+                                    measured -> AppStrings.get("analysis.table.total_cd", lang).replace("{total}", "0")
+                                    else -> AppStrings.get("analysis.table.total_empty_cd", lang)
+                                }
                             },
                             width    = dataCellWidth,
                             isBold   = true,

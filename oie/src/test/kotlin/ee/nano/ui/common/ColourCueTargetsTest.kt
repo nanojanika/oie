@@ -143,6 +143,7 @@ class ColourCueTargetsTest {
 
         composeRule.onNodeWithTag(SPECIES_CHIP_VALUE_TAG, useUnmergedTree = true).assertTextEquals("<0.1")
         composeRule.onNodeWithText("0.0", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription(" under 0.1, ", substring = true)).assertExists()
         composeRule.onAllNodesWithTag(SPECIES_CHIP_NAME_TAG, useUnmergedTree = true).assertCountEquals(1)
         composeRule.onNode(hasContentDescription("Birch", substring = true)).assertDoesNotExist()
         assertEquals("0.1", forecastChipValue(0.05))

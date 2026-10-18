@@ -48,6 +48,7 @@ internal val CommonStrings = mapOf(
     "severity.thresholds.row_total" to mapOf(AppLanguage.ET to "Kokku / muu", AppLanguage.EN to "Total / other"),
     "severity.day_total_cd" to mapOf(AppLanguage.ET to "Kokku {total}, {level}", AppLanguage.EN to "Total {total}, {level}"),
     "severity.species_chip_cd" to mapOf(AppLanguage.ET to "{species} {value}, {level}", AppLanguage.EN to "{species} {value}, {level}"),
+    "severity.under_cd" to mapOf(AppLanguage.ET to "alla {value}", AppLanguage.EN to "under {value}"),
     "severity.thresholds.total_note" to mapOf(
         AppLanguage.ET to "Σ on päeva kõigi liikide summa. See ja tundmatu liik värvitakse rea „Kokku / muu” skaala järgi.",
         AppLanguage.EN to "Σ is the day's total of all species. It and any unknown species are coloured on the “Total / other” scale."
