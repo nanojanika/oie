@@ -75,6 +75,21 @@ test("a failed read keeps that user, a failed delete is counted, and the run end
   assert.equal(f.logs.at(-1), "warn: Abandoned anonymous users swept: 1 deleted, 2 failed (3 examined)");
 });
 
+test("an unreadable creation, sign-in or refresh time, or no creation time, keeps that user", async () => {
+  const f = fake([[
+    user("badCreated", { created: "not-a-date" }),
+    user("noCreated", { created: "" }),
+    user("badSignedIn", { signedIn: "not-a-date" }),
+    user("badRefreshed", { refreshed: "not-a-date" }),
+    user("gone")
+  ]]);
+
+  const result = await sweepAbandonedAnonymousUsers(f.auth, f.firestore, NOW, f.logger);
+
+  assert.deepEqual(f.deleteCalls, [["gone"]]);
+  assert.deepEqual(result, { examined: 5, deleted: 1, failed: 0 });
+});
+
 test("a failed page listing still sweeps the users found before it", async () => {
   const f = fake([[user("gone")], [user("unseen")]], [], [], ["page1"]);
 
