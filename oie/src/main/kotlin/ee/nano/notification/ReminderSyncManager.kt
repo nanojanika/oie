@@ -283,8 +283,9 @@ class ReminderSyncManager(
         if (enabledReminders.isNotEmpty()) {
             scope.launch {
                 ownRoomLock.withLock {
-                    val listed = if (reminderContext.subjectKind == MedicationSubjectKind.OWN) enabledReminders
-                    else enabledReminders.listedIn(personCourses.value[reminderContext.subjectUid])
+                    val latest = if (reminderContext.subjectKind == MedicationSubjectKind.OWN) ownCollections.value[OWN_COURSES]
+                    else personCourses.value[reminderContext.subjectUid]
+                    val listed = enabledReminders.listedIn(latest)
                     val adopted = autoAdoptReminders(reminderContext, listed)
                     listed.forEach { remote -> scheduleSynced(reminderContext, remote, adopted[remote], today) }
                 }
@@ -310,7 +311,7 @@ class ReminderSyncManager(
                     localEntry.remoteId != null &&
                     localEntry.remoteId !in activeRemoteIds
             }
-            val courses = if (targetUid == null) ownCollections.value["medicationEntries"] else personCourses.value[targetUid]
+            val courses = if (targetUid == null) ownCollections.value[OWN_COURSES] else personCourses.value[targetUid]
             if (courses?.fromServer == false || (courses == null && targetUid == null)) return@withLock
             staleLocalEntries
                 .filter { courses == null || it.remoteId !in courses.ids }
@@ -429,6 +430,8 @@ internal suspend fun IMedicationRepository.localReminderCourse(
         roomTargetUid
     )
 }
+
+private const val OWN_COURSES = "medicationEntries"
 
 private fun List<MedicationEntry>.listedIn(list: OwnCollection?): List<MedicationEntry> =
     list?.takeIf { it.fromServer }?.let { server -> filter { (it.remoteId ?: it.id) in server.ids } } ?: this

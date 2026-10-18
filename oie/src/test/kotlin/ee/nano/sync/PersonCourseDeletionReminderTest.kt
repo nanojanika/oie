@@ -40,7 +40,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PersonCourseDeletionTest {
+class PersonCourseDeletionReminderTest {
 
     @get:Rule
     val appLog = AppLogRule()
