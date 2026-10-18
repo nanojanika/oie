@@ -601,11 +601,13 @@ private fun ChartLegend(
                     lineThicknessDp = 1.5f
                 )
                 SymptomFeelingLegendItem(label = AppStrings.get("chart.feeling_scale", lang))
-                LegendItem(
-                    color = SymptomMarkColor,
-                    label = monitoredLabel,
-                    icon  = monitoredIcon
-                )
+                if (trendLegendShowsMarkedDay(healthEventsByDate)) {
+                    LegendItem(
+                        color = SymptomMarkColor,
+                        label = monitoredLabel,
+                        icon  = monitoredIcon
+                    )
+                }
                 healthLegendItems.forEach { (icon, label) ->
                     LegendItem(color = Color.Unspecified, label = label, icon = icon)
                 }

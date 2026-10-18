@@ -5,6 +5,7 @@ import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -117,5 +118,24 @@ class TrendChartModelTest {
         assertEquals(listOf("🤧"), healthEventIcons(sameTwice, symptoms))
         assertEquals(listOf("🤧"), healthEventIcons(HealthEvent(d1, allergens = listOf(AllergenEvent("Kask", 1))), symptoms))
         assertTrue(healthEventIcons(null, symptoms).isEmpty())
+    }
+
+    @Test
+    fun `diary symptom days without a day mark keep the marked-day item out of the legend`() {
+        val diaryOnly = mapOf(
+            d1 to HealthEvent(d1, symptomSeverity = 5, symptomIds = listOf(3L)),
+            d2 to HealthEvent(d2, allergens = listOf(AllergenEvent("Kask", 2)))
+        )
+        assertFalse(trendLegendShowsMarkedDay(diaryOnly))
+        assertFalse(trendLegendShowsMarkedDay(emptyMap()))
+    }
+
+    @Test
+    fun `one day mark in the range puts the marked-day item in the legend`() {
+        val withMark = mapOf(
+            d1 to HealthEvent(d1, symptomSeverity = 5),
+            d3 to HealthEvent(d3, hasQuickMark = true)
+        )
+        assertTrue(trendLegendShowsMarkedDay(withMark))
     }
 }
