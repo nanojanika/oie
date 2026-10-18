@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.AVATAR_OPTIONS
@@ -271,10 +272,11 @@ class SetupScreenTest {
         start.performScrollTo().assertIsNotEnabled()
 
         composeRule.onNode(hasSetTextAction()).performScrollTo().performTextInput("  Mari ")
+        Espresso.closeSoftKeyboard()
         composeRule.onNodeWithText("🐱").performScrollTo().performClick()
         composeRule.onNodeWithText("🐱").assertIsSelected()
         composeRule.onNodeWithText(AVATAR_OPTIONS.first()).assertIsNotSelected()
-        composeRule.onNodeWithText(s("setup.role.parent", lang)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s("setup.role.parent", lang)).performScrollTo().performClick().assertIsSelected()
 
         start.performScrollTo().assertIsEnabled().performClick()
 
