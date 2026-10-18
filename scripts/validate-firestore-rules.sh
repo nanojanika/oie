@@ -65,13 +65,31 @@ require_text 'function keepsNewerCourseCopy()' 'the stale status-change guard'
 require_text "optionalInt(d, ks, 'statusBase'" 'the status-change marker allowed in a parent course write'
 forbid_text 'allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);' 'an unchecked parent write into child marks'
 require_text "&& request.resource.data.keys().hasOnly(['type', 'timestamp'])" "a parent's message to a child carries only type and timestamp"
-require_text '&& request.resource.data.timestamp == request.time' "a parent's message to a child stamped with the server time"
+if ! grep -F -A4 "request.resource.data.type in ['removal', 'delete_approved', 'role_denied']" "$rules_file" \
+  | grep -Fq '&& request.resource.data.timestamp == request.time'; then
+  echo "Missing: a parent's message to a child stamped with the server time" >&2
+  exit 1
+fi
 require_text "&& isParentMessageId(messageId, request.resource.data.type)" "a parent's message to a child under an auto id or removal_{parentUid}"
 forbid_text "&& request.resource.data.type in ['removal', 'delete_approved', 'role_denied'];" "a parent's message to a child checked only by its type"
 if [ "$(grep -Fc "request.resource.data.type in ['removal', 'delete_approved', 'role_denied']" "$rules_file")" -ne 1 ]; then
   echo "Forbidden: a second rule for a parent's message to a child" >&2
   exit 1
 fi
+if [ "$(grep -Fc "request.resource.data.type in ['role_request', 'delete_request']" "$rules_file")" -ne 1 ]; then
+  echo "Forbidden: a second rule for a child's message to a parent" >&2
+  exit 1
+fi
+child_rule="$(grep -F -A5 "request.resource.data.type in ['role_request', 'delete_request']" "$rules_file")"
+for check in "&& request.resource.data.keys().hasOnly(['type', 'childUid', 'childNickname', 'timestamp'])" \
+  "&& request.resource.data.get('childNickname', '') is string" \
+  "&& request.resource.data.get('childNickname', '').size() <= 100" \
+  "&& request.resource.data.timestamp == request.time;"; do
+  if ! printf '%s\n' "$child_rule" | grep -Fq "$check"; then
+    echo "Missing: a child's message to a parent checks $check" >&2
+    exit 1
+  fi
+done
 require_text 'match /{document=**}' 'final deny-all rule'
 
 echo "Firestore rules static validation passed."
