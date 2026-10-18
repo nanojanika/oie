@@ -445,7 +445,7 @@ class OieRepositorySharingTest {
             type: String
         ): List<OieMeasurementDto> {
             calls += "$indicators|$range|$stations"
-            val (start, end) = range.split(",").map { DateUtils.apiToIso(it) }
+            val (start, end) = range.split(",").map { checkNotNull(DateUtils.displayToIso(it)) { "range bound not dd.MM.yyyy: $it" } }
             val archive = start < DateUtils.addDays(TODAY, -14)
             if (!archive && failLive) throw IOException("live form down")
             val ids = indicators.split(",").map { it.toInt() }

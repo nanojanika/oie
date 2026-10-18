@@ -214,7 +214,7 @@ class OieRepositoryTest {
             type: String
         ): List<OieMeasurementDto> {
             synchronized(ranges) { ranges += range }
-            val (start, end) = range.split(",").map { DateUtils.apiToIso(it) }
+            val (start, end) = range.split(",").map { checkNotNull(DateUtils.displayToIso(it)) { "range bound not dd.MM.yyyy: $it" } }
             val archive = start < DateUtils.addDays(today, -14)
             val ids = indicators.split(",").map { it.toInt() }
             return DateUtils.generateDateSequence(start, end).toList().flatMap { day ->

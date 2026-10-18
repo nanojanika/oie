@@ -1,3 +1,5 @@
+import type { SweepLogger } from "../sweepLogger.ts";
+
 export const ABANDONED_AFTER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AUTH_BATCH = 1000;
@@ -18,11 +20,6 @@ export interface SweepProfiles {
     get(): Promise<{ exists: boolean }>;
     listCollections(): Promise<Array<{ id: string }>>;
   };
-}
-
-export interface SweepLogger {
-  info(message: string): void;
-  warn(message: string, error?: unknown): void;
 }
 
 export interface AnonymousSweepResult {

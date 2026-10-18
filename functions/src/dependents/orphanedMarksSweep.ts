@@ -1,12 +1,9 @@
+import type { SweepLogger } from "../sweepLogger.ts";
+
 export interface SweepFirestore {
   collection(path: string): { listDocuments(): Promise<Array<{ id: string; path: string }>> };
   doc(path: string): { get(): Promise<{ exists: boolean }> };
   recursiveDelete(ref: { path: string }): Promise<void>;
-}
-
-export interface SweepLogger {
-  info(message: string): void;
-  warn(message: string, error?: unknown): void;
 }
 
 export interface SweepResult {

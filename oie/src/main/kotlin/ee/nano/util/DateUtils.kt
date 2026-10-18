@@ -3,7 +3,6 @@ package ee.nano.util
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.Month
 import java.time.OffsetDateTime
 import java.time.Year
@@ -11,14 +10,12 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 object DateUtils {
 
     internal val isoFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd")
     private val displayFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val shortDisplayFormatter = DateTimeFormatter.ofPattern("dd.MM")
-    private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
     private val basisFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     val APP_ZONE: ZoneId = ZoneId.of("Europe/Tallinn")
@@ -29,9 +26,6 @@ object DateUtils {
 
     fun daysAgo(clock: IClock, days: Int): String =
         LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).minusDays(days.toLong()).format(isoFormatter)
-
-    fun daysAhead(clock: IClock, days: Int): String =
-        LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).plusDays(days.toLong()).format(isoFormatter)
 
     fun dayKey(date: String): String {
         if (date.length <= ISO_DATE_LENGTH) return date
@@ -65,23 +59,6 @@ object DateUtils {
         }
     }
 
-    fun formatIsoInstantToLocalDisplay(iso: String, lang: AppLanguage = AppLanguage.ET): String? {
-        return try {
-            val instant = Instant.parse(iso)
-            val dateTime = instant.atZone(APP_ZONE)
-            val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale.forLanguageTag("et-EE")
-            dateTime.format(instantFormatter.withLocale(locale))
-        } catch (_: DateTimeException) {
-            null
-        }
-    }
-
-    fun isAfter(iso1: String, iso2: String): Boolean = try {
-        Instant.parse(iso1).isAfter(Instant.parse(iso2))
-    } catch (_: DateTimeException) {
-        false
-    }
-
     fun parseIsoUtcInstantToBasis(iso: String): String? {
         return try {
             val instant = Instant.parse(iso)
@@ -98,8 +75,6 @@ object DateUtils {
             null
         }
     }
-
-    fun apiToIso(ddMmYyyy: String): String = displayToIso(ddMmYyyy) ?: ddMmYyyy
 
     val ESTONIAN_MONTHS_FULL = listOf(
         "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
@@ -163,8 +138,6 @@ object DateUtils {
         val day = if (lang == AppLanguage.EN) "${date.dayOfMonth}" else "${date.dayOfMonth}."
         return "$day ${months.getOrElse(date.monthValue - 1) { date.month.name }} ${date.year}"
     }
-
-    fun formatDisplayDate(iso: String, lang: AppLanguage = AppLanguage.ET): String = isoToDisplay(iso)
 
     fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = AppLanguage.ET): String {
         val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
