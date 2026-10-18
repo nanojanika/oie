@@ -16,6 +16,10 @@ interface ILocalDataWipe {
 
     suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord>
 
+    suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord?
+
+    suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity>
+
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean
 
     suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse>

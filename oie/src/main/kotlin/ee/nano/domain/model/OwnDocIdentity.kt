@@ -23,7 +23,8 @@ data class SweptOwnRecord(
     val mark: SymptomMark? = null,
     val quickMark: QuickMark? = null,
     val entry: DiaryEntryWithRows? = null,
-    val course: MedicationEntry? = null
+    val course: MedicationEntry? = null,
+    val takenLogs: List<MedicationTakenLog> = emptyList()
 )
 
 data class SweptTargetCourse(val identity: OwnCourseIdentity, val course: MedicationEntry, val takenLogs: List<MedicationTakenLog>)

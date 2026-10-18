@@ -42,6 +42,7 @@ internal class OwnRecordsListeners(
     private val lock = Any()
     private val retry = ListenerRetry(scope)
     private var generation = 0
+    private var session = 0
     private var uid: String? = null
     private var parents: Boolean? = null
     private var otherDevice: Boolean? = null
@@ -80,6 +81,7 @@ internal class OwnRecordsListeners(
     fun reset() {
         synchronized(lock) {
             generation++
+            session++
             retry.cancelAll()
             devicesListener?.remove()
             devicesListener = null
@@ -102,9 +104,31 @@ internal class OwnRecordsListeners(
 
     fun takeRemoved(ready: (OwnDocIdentity) -> Boolean): List<OwnDocIdentity> = synchronized(lock) { if (listening) snapshots.take(ready) else emptyList() }
 
+    val forSweep = SweepAccess()
+
     fun forgetRegistration() = install.markRegistered("")
 
     fun retry(givenUpOnly: Boolean) = if (givenUpOnly) retry.restartGivenUp() else retry.retryNow()
+
+    inner class SweepAccess {
+        fun session(): Int? = synchronized(lock) { session.takeIf { listening } }
+
+        fun latestServerList(session: Int, collection: String): OwnCollection? = synchronized(lock) {
+            snapshots.collections.value[collection]?.takeIf { it.fromServer && listening && this@OwnRecordsListeners.session == session }
+        }
+
+        fun roomCheckDue(): Boolean = synchronized(lock) { listening && snapshots.roomCheckDue() }
+
+        fun takeRoomCheck(session: Int): OwnCollection? = synchronized(lock) {
+            if (listening && this@OwnRecordsListeners.session == session) snapshots.takeRoomCheck() else null
+        }
+
+        fun roomCheckAgain(session: Int) = synchronized(lock) {
+            if (listening && this@OwnRecordsListeners.session == session) snapshots.rearmRoomCheck()
+        }
+
+        fun deliveredCourses(): Map<Long, OwnCourseIdentity> = synchronized(lock) { courseIdentities }
+    }
 
     private fun evaluate() {
         val detach = synchronized(lock) {
@@ -114,11 +138,13 @@ internal class OwnRecordsListeners(
             when {
                 wanted == true && !listening -> {
                     listening = true
+                    session++
                     COLLECTIONS.forEach { listenTo(ownUid, it, generation) }
                     false
                 }
                 wanted == false && listening -> {
                     listening = false
+                    session++
                     COLLECTIONS.forEach { retry.cancel(keyOf(it)) }
                     listeners.removeOwnRemoteDataListeners()
                     snapshots.clear()

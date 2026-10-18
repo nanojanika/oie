@@ -17,9 +17,21 @@ internal class OwnSnapshots {
     private val _removed = MutableStateFlow<Map<String, Set<Long>>>(emptyMap())
     val removedDocuments: StateFlow<Map<String, Set<Long>>> = _removed.asStateFlow()
 
+    private var roomCheck = false
+
     fun restart(collection: String) {
         last.remove(collection)
+        if (collection == OWN_COURSE_COLLECTION) roomCheck = true
     }
+
+    fun rearmRoomCheck() {
+        roomCheck = true
+    }
+
+    fun roomCheckDue(): Boolean = roomCheck
+
+    fun takeRoomCheck(): OwnCollection? =
+        _collections.value[OWN_COURSE_COLLECTION]?.takeIf { roomCheck && it.fromServer }?.also { roomCheck = false }
 
     fun failed(collection: String) {
         _collections.update { it - collection }
@@ -49,7 +61,10 @@ internal class OwnSnapshots {
     fun clear() {
         last.clear()
         removed.clear()
+        roomCheck = false
         _collections.value = emptyMap()
         _removed.value = emptyMap()
     }
 }
+
+internal const val OWN_COURSE_COLLECTION = "medicationEntries"

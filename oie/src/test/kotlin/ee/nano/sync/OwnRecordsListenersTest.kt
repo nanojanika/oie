@@ -15,6 +15,14 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.model.OwnMarkIdentity
 import ee.nano.testsupport.FakeLocalDataWipe
+import ee.nano.testsupport.FakeMedicationRepository
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.OwnCourseIdentity
+import ee.nano.domain.model.SyncState
+import ee.nano.domain.repository.ILocalDataWipe
+import kotlinx.coroutines.runBlocking
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -105,7 +113,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a document seen and then missing from a server snapshot is deleted from Room, nothing else is`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
         fake.seed("marks/$UID/symptomMarks/2", mapOf("date" to "2026-10-02", "createdAt" to 2L))
@@ -130,7 +138,7 @@ class OwnRecordsListenersTest {
     fun `the sweep re-reads the list, so a document back by then or a session ended deletes nothing`() {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
-        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/7", mapOf("date" to "2026-10-01", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks", fromCache = true)
@@ -151,7 +159,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a link snapshot finding the listeners live keeps their comparison, so a later deletion still reaches the sweep`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/4", mapOf("date" to "2026-10-04", "createdAt" to 4L))
         fake.emit("marks/$UID/symptomMarks", fromCache = true)
@@ -166,7 +174,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a swept record comes back when its document does with the same identity, not with another`() {
         val wipe = FakeLocalDataWipe().apply { swept = { SweptOwnRecord(it, mark = SymptomMark(id = it.docId, date = "2026-10-05", createdAt = 5L)) } }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
@@ -186,7 +194,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a cache list between two server lists hides no deletion`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/5", mapOf("date" to "2026-10-05", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks")
@@ -204,7 +212,7 @@ class OwnRecordsListenersTest {
     fun `a deletion whose collection has no server list when the sweep runs waits for one, and an unsent-write list proves none`() {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
-        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex())
+        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/7", mapOf("date" to "2026-10-07", "createdAt" to 7L))
         fake.seed("marks/$UID/symptomMarks/8", mapOf("date" to "2026-10-08", "createdAt" to 8L))
@@ -231,6 +239,157 @@ class OwnRecordsListenersTest {
     }
 
     @Test
+    fun `a course adopted from the other phone and deleted there while this app was closed goes with its doses and alarm at the first server list`() {
+        val repo = FakeMedicationRepository()
+        val reminders = FakeMedicationReminderScheduler()
+        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), reminders, Mutex()) { false }
+        val gone = repo.course(id = 501, remoteId = 9)
+        repo.dose(501)
+        val madeHere = repo.course(id = 600, remoteId = null)
+        val unsentEdit = repo.course(id = 502, remoteId = 10, state = SyncState.PENDING)
+        val unsentDose = repo.course(id = 503, remoteId = 11)
+        repo.dose(503, SyncState.PENDING)
+        val listed = repo.course(id = 504, remoteId = 12)
+        fake.seed("$COURSES/12", courseDoc(504))
+        own.start(UID, TODAY)
+
+        fake.emit(COURSES, fromCache = true)
+        fake.seed("$COURSES/13", courseDoc(13))
+        fake.emit(COURSES, pendingWrites = true)
+        assertEquals(5, repo.entries.size)
+
+        fake.seed("$COURSES/14", courseDoc(14))
+        fake.emit(COURSES)
+
+        assertEquals(listOf(madeHere, unsentEdit, unsentDose, listed).map { it.id }.sorted(), repo.entries.map { it.id }.sorted())
+        assertEquals("its dose went with it, the unsent one stayed", listOf(503L), repo.takenLogs.map { it.medicationEntryId })
+        assertTrue(FakeMedicationReminderScheduler.Call.CancelEntry(gone) in reminders.calls)
+        assertTrue("the kept courses keep their alarms", reminders.calls.none { it is FakeMedicationReminderScheduler.Call.CancelEntry && it.entry.id != 501L })
+    }
+
+    @Test
+    fun `a course swept that way comes back with its id and doses when its document does, not for another course under the id`() {
+        val repo = FakeMedicationRepository()
+        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), FakeMedicationReminderScheduler(), Mutex()) { false }
+        val gone = repo.course(id = 501, remoteId = 9)
+        repo.dose(501)
+        own.start(UID, TODAY)
+        fake.emit(COURSES)
+        assertTrue(repo.entries.isEmpty())
+
+        fake.seed("$COURSES/9", courseDoc(999L) + ("startDate" to "2026-09-01"))
+        fake.emit(COURSES)
+        assertTrue("another course under the id", repo.entries.isEmpty())
+
+        fake.seed("marks/$UID/medicationRecords/$RECORD", mapOf("name" to "Aerius"))
+        fake.emit("marks/$UID/medicationRecords")
+        fake.seed("$COURSES/9", courseDoc(555L))
+        fake.emit(COURSES)
+        assertEquals(listOf(gone), repo.entries)
+        assertEquals(listOf(501L), repo.takenLogs.map { it.medicationEntryId })
+    }
+
+    @Test
+    fun `a course under a non-numeric document id, a failed Room read and a failed delete delete nothing until compared again`() {
+        val repo = FakeMedicationRepository()
+        val fakeWipe = FakeLocalDataWipe(medications = repo)
+        var failRead = true
+        var failDelete = true
+        val wipe = object : ILocalDataWipe by fakeWipe {
+            override suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> =
+                if (failRead) { failRead = false; error("database locked") } else fakeWipe.syncedAdoptedOwnCourses()
+            override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? =
+                if (failDelete) { failDelete = false; error("database locked") } else fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
+        }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        repo.course(id = 500, remoteId = 8)
+        repo.course(id = 501, remoteId = 9)
+        fake.seed("$COURSES/legacy-course", courseDoc(500) + ("id" to 8L))
+        repo.course(id = 505, remoteId = 7, createdAt = 777)
+        fake.seed("$COURSES/15", courseDoc(777) + ("startDate" to "2026-09-01"))
+        own.start(UID, TODAY)
+
+        fake.emit(COURSES)
+        assertEquals("the Room read failed: compared at the next server list", 3, repo.entries.size)
+
+        fake.seed("$COURSES/13", courseDoc(13))
+        fake.emit(COURSES)
+        assertEquals("the delete failed: compared at the next server list", 3, repo.entries.size)
+
+        fake.seed("$COURSES/14", courseDoc(14))
+        fake.emit(COURSES)
+        assertEquals("the course under the non-numeric id and the re-matched row stay", listOf(500L, 505L), repo.entries.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `no reason left to listen during a sweep stops it before its next delete`() {
+        val repo = FakeMedicationRepository()
+        val fakeWipe = FakeLocalDataWipe(medications = repo)
+        val wipe = object : ILocalDataWipe by fakeWipe {
+            override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? {
+                fake.remove("users/$UID/devices/other-phone")
+                fake.emit("users/$UID/devices")
+                return fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
+            }
+        }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        repo.course(id = 501, remoteId = 9)
+        repo.course(id = 502, remoteId = 10)
+        hasParents.value = false
+        fake.seed("users/$UID/devices/other-phone", mapOf(OwnRecordsListeners.LAST_SEEN to System.currentTimeMillis()))
+        own.start(UID, TODAY)
+        fake.emit("users/$UID/devices")
+        assertEquals(true, own.listened.value)
+
+        fake.emit(COURSES)
+
+        assertEquals(false, own.listened.value)
+        assertEquals(1, fakeWipe.adoptedOwnCourseDeletions.size)
+        assertEquals(1, repo.entries.size)
+    }
+
+    @Test
+    fun `the Room check waits for a pending identity switch, runs again for a new registration, and a session ended mid-sweep stops it`() {
+        val repo = FakeMedicationRepository()
+        val fakeWipe = FakeLocalDataWipe(medications = repo)
+        var switchPending = true
+        var beforeDelete: () -> Unit = {}
+        val wipe = object : ILocalDataWipe by fakeWipe {
+            override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? {
+                beforeDelete()
+                return fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
+            }
+        }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { switchPending }
+        repo.course(id = 501, remoteId = 9)
+        own.start(UID, TODAY)
+        fake.emit(COURSES)
+        assertEquals("the switch's re-queue first", 1, repo.entries.size)
+
+        switchPending = false
+        fake.seed("$COURSES/20", courseDoc(20))
+        fake.emit(COURSES)
+        assertTrue(repo.entries.isEmpty())
+
+        repo.course(id = 502, remoteId = 10)
+        fake.seed("$COURSES/21", courseDoc(21))
+        fake.emit(COURSES)
+        assertEquals(1, repo.entries.size)
+        relisten()
+        fake.emit(COURSES)
+        assertTrue(repo.entries.isEmpty())
+
+        repo.course(id = 503, remoteId = 11)
+        repo.course(id = 504, remoteId = 12)
+        relisten()
+        val deletionsBefore = fakeWipe.adoptedOwnCourseDeletions.size
+        beforeDelete = { own.reset() }
+        fake.emit(COURSES)
+        assertEquals(deletionsBefore + 1, fakeWipe.adoptedOwnCourseDeletions.size)
+        assertEquals(1, repo.entries.size)
+    }
+
+    @Test
     fun `a cached devices list without another install leaves the scope unknown until the server answers`() {
         hasParents.value = false
         own.start(UID, TODAY)
@@ -251,8 +410,30 @@ class OwnRecordsListenersTest {
         assertEquals(2, fake.writes.count { it.path == "users/$UID/devices/this-phone" })
     }
 
+    private fun relisten() {
+        fake.emitError(COURSES, FakeFirestore.permissionDenied())
+        scope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        scope.testScheduler.runCurrent()
+    }
+
+    private fun courseDoc(createdAt: Long) = mapOf("medicationId" to RECORD, "startDate" to START, "createdAt" to createdAt)
+
+    private fun FakeMedicationRepository.course(id: Long, remoteId: Long?, state: SyncState = SyncState.SYNCED, createdAt: Long = id): MedicationEntry = runBlocking {
+        if (getMedicationRecord(RECORD) == null) insertMedicationWithFreshId(MedicationRecord(id = RECORD, name = "Aerius"))
+        insertMedicationEntryWithFreshId(
+            MedicationEntry(id = id, medicationId = RECORD, startDate = START, createdAt = createdAt, remoteId = remoteId, reminderEnabled = true, syncState = state)
+        )
+    }
+
+    private fun FakeMedicationRepository.dose(courseId: Long, state: SyncState = SyncState.SYNCED) = runBlocking {
+        insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = courseId, date = START, syncState = state))
+    }
+
     private companion object {
         const val UID = "u1"
         const val TODAY = "2026-05-15"
+        const val COURSES = "marks/$UID/medicationEntries"
+        const val RECORD = 5L
+        const val START = "2026-10-01"
     }
 }
