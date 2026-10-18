@@ -40,7 +40,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.SymptomMark
@@ -308,8 +307,9 @@ fun CalendarSectionView(
                                 if (state.showMedicationPicker && !state.isInactive) {
                                     Dialog(
                                         onDismissRequest = { actions.onDismissMedicationPicker() },
-                                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                                        properties = FullScreenSheetDialogProperties
                                     ) {
+                                        FullScreenSheetSystemBars()
                                         MedicationPickerSheet(
                                             medications    = state.mergedMedications,
                                             initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },

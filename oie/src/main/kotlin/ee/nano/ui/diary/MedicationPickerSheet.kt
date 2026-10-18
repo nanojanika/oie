@@ -168,7 +168,7 @@ fun MedicationPickerSheet(
         modifier = Modifier.fillMaxSize(),
         color    = MaterialTheme.colorScheme.background
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             MedicationPickerTopBar(
                 compactHeight    = compactHeight,
                 isEdit           = initialEntry != null,

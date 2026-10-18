@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import android.os.Build
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
@@ -9,6 +10,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.enumStateSaver
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.AllergenEntry
@@ -26,14 +28,21 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -72,12 +81,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import ee.nano.domain.model.CustomIcon
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.SeverityTints
@@ -173,16 +187,18 @@ fun DiaryEntrySheet(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = FullScreenSheetDialogProperties
     ) {
+        FullScreenSheetSystemBars()
         Surface(
             modifier = Modifier.fillMaxSize(),
             color    = MaterialTheme.colorScheme.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
 
-                    TopAppBar(
+                    val keyboardCrowded = isKeyboardCrowded()
+                    if (!keyboardCrowded) TopAppBar(
                     title = {
                         Column {
                             Text(
@@ -349,7 +365,7 @@ fun DiaryEntrySheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                        .padding(horizontal = Spacing.lg, vertical = if (keyboardCrowded) Spacing.xs else Spacing.md)
                 ) {
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
@@ -394,7 +410,7 @@ fun DiaryEntrySheet(
                     }
                 }
             }
-            UndoBar(modifier = Modifier.navigationBarsPadding())
+            UndoBar(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
             }
         }
     }
@@ -604,6 +620,32 @@ internal fun SectionLabel(text: String, modifier: Modifier = Modifier, isError: 
         color      = if (isError) MaterialTheme.colorScheme.error
                      else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun isKeyboardCrowded(): Boolean = rememberIsCompactHeight() && WindowInsets.isImeVisible
+
+internal val FullScreenSheetDialogProperties =
+    DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+
+@Composable
+internal fun FullScreenSheetSystemBars() {
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    SideEffect {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars     = lightBackground
+            isAppearanceLightNavigationBars = lightBackground
+        }
+    }
 }
 
 internal fun buildDiaryEntryForSave(
