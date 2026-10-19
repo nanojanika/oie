@@ -87,6 +87,7 @@ import ee.nano.ui.theme.forecastLineLegend
 
 private val SymptomVerticalColor = SymptomMarkColor
 
+
 data class ChartSeries(
     val indicator: OieIndicator?,
     val label:     String,
@@ -149,6 +150,11 @@ fun AnalysisLineChart(
     val chartDescription = remember(activeSeries, allDates, markedDates, symptomSeverityByDate, showSymptoms, chartLang) {
         analysisChartDescription(activeSeries, allDates, markedDates, symptomSeverityByDate, showSymptoms, chartLang)
     }
+    val dateLabels = remember(allDates) { allDates.map(::formatChartDate) }
+    val longestDateLabels = remember(dateLabels) {
+        val longest = dateLabels.maxOf { it.length }
+        dateLabels.filter { it.length == longest }.distinct()
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -204,23 +210,73 @@ fun AnalysisLineChart(
                         val w     = size.width
                         val h     = size.height
                         val count = allDates.size
-                        val stepX = w / (count - 1).coerceAtLeast(1).toFloat()
 
-                        fun xOf(dateIndex: Int) = dateIndex * stepX
+                        fun iconPaint(size: TextUnit) = android.graphics.Paint().apply {
+                            textSize    = with(density) { size.toPx() }
+                            textAlign   = android.graphics.Paint.Align.CENTER
+                            isAntiAlias = true
+                        }
+                        val markedIconPaint = iconPaint(ChartTextSize.MarkedDayIcon)
+                        val stackIconPaint  = iconPaint(ChartTextSize.StackIcon)
+                        val rowIconPaint    = iconPaint(ChartTextSize.RowIcon)
+                        val badgePaint = android.graphics.Paint().apply {
+                            textSize    = with(density) { ChartTextSize.BadgeDigit.toPx() }
+                            textAlign   = android.graphics.Paint.Align.CENTER
+                            isAntiAlias = true
+                            typeface    = android.graphics.Typeface.DEFAULT_BOLD
+                        }
+                        val markedDayIcon = monitoredSymptomIds.firstOrNull()
+                            ?.let { id -> if (id == MARKED_DAY_SYMPTOM_ID) null else allSymptoms.find { it.id == id }?.icon }
+                            ?: MARKED_DAY_ICON
+                        val xLabelSp    = if (largeWindow) ChartTextSize.AxisLabelLarge else ChartTextSize.AxisLabel
+                        val labelPaint  = android.graphics.Paint().apply {
+                            color     = axisLabelColor
+                            textSize  = with(density) { xLabelSp.toPx() }
+                            textAlign = android.graphics.Paint.Align.CENTER
+                            isAntiAlias = true
+                        }
+                        val badgeRadius = 8.dp.toPx()
+
+                        fun dayTopHalfWidth(date: String): Float {
+                            if (!showSymptoms || date !in markedDates) return 0f
+                            val event       = healthEventsByDate[date]
+                            val isMarkedDay = event?.hasQuickMark == true
+                            val badge       = symptomDayBadgeFeeling(symptomSeverityByDate[date], isMarkedDay)
+                            val icons       = healthEventIcons(event, allSymptoms)
+                            return if (badge != null || isMarkedDay) {
+                                maxOf(
+                                    if (badge != null) badgeRadius else 0f,
+                                    if (isMarkedDay) markedIconPaint.measureText(markedDayIcon) / 2f else 0f,
+                                    icons.take(3).maxOfOrNull { stackIconPaint.measureText(it) / 2f } ?: 0f
+                                )
+                            } else {
+                                rowIconPaint.measureText(icons.joinToString("")) / 2f
+                            }
+                        }
+
+                        val inset = maxOf(
+                            labelPaint.measureText(dateLabels.first()) / 2f,
+                            labelPaint.measureText(dateLabels.last()) / 2f,
+                            dayTopHalfWidth(allDates.first()),
+                            dayTopHalfWidth(allDates.last())
+                        ) + 2.dp.toPx()
+                        val stepX = trendDayStep(count, w, inset)
+
+                        fun xOf(dateIndex: Int) = trendDayX(dateIndex, count, w, inset)
                         fun yOf(value: Float)   = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
+                        fun drawDayBand(i: Int, top: Float, height: Float, color: Color, toEdge: Boolean = false) {
+                            val x     = xOf(i)
+                            val left  = if (toEdge && i == 0) 0f else (x - stepX / 2f).coerceAtLeast(0f)
+                            val right = if (toEdge && i == count - 1) w else (x + stepX / 2f).coerceAtMost(w)
+                            if (right > left) drawRect(color = color, topLeft = Offset(left, top), size = Size(right - left, height))
+                        }
 
                         if (medicationPeriods.isNotEmpty() && allDates.isNotEmpty()) {
                             allDates.forEachIndexed { i, date ->
                                 val activeMedsOnDay = medicationPeriods.filter { it.isActiveOnDate(date) }
                                 activeMedsOnDay.forEach { period ->
                                     val color  = medicationCategoryColor(period.category, period.medicationName)
-                                    val x      = xOf(i)
-                                    val halfStep = stepX / 2f
-                                    drawRect(
-                                        color    = color.copy(alpha = MedicationBandAlpha),
-                                        topLeft  = Offset((x - halfStep).coerceAtLeast(0f), 0f),
-                                        size     = Size((halfStep * 2).coerceAtMost(w - (x - halfStep)), h)
-                                    )
+                                    drawDayBand(i, 0f, h, color.copy(alpha = MedicationBandAlpha), toEdge = true)
                                 }
                             }
                         }
@@ -266,15 +322,9 @@ fun AnalysisLineChart(
                                 if (date in markedDates) {
                                     val severity = symptomSeverityByDate[date]
                                     if (severity != null && severity > 0) {
-                                        val x = xOf(i)
                                         val stripOpacity = 0.08f + (severity.coerceIn(1, 5) / 5f) * 0.22f
-                                        val halfStep     = stepX / 2f
                                         val stripH       = 8.dp.toPx()
-                                        drawRect(
-                                            color    = SymptomMarkColor.copy(alpha = stripOpacity),
-                                            topLeft  = Offset((x - halfStep).coerceAtLeast(0f), h - stripH),
-                                            size     = Size(halfStep * 2, stripH)
-                                        )
+                                        drawDayBand(i, h - stripH, stripH, SymptomMarkColor.copy(alpha = stripOpacity))
                                     }
                                 }
                             }
@@ -370,24 +420,6 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        fun iconPaint(size: TextUnit) = android.graphics.Paint().apply {
-                            textSize    = with(density) { size.toPx() }
-                            textAlign   = android.graphics.Paint.Align.CENTER
-                            isAntiAlias = true
-                        }
-                        val markedIconPaint = iconPaint(ChartTextSize.MarkedDayIcon)
-                        val stackIconPaint  = iconPaint(ChartTextSize.StackIcon)
-                        val rowIconPaint    = iconPaint(ChartTextSize.RowIcon)
-                        val badgePaint = android.graphics.Paint().apply {
-                            textSize    = with(density) { ChartTextSize.BadgeDigit.toPx() }
-                            textAlign   = android.graphics.Paint.Align.CENTER
-                            isAntiAlias = true
-                            typeface    = android.graphics.Typeface.DEFAULT_BOLD
-                        }
-                        val markedDayIcon = monitoredSymptomIds.firstOrNull()
-                            ?.let { id -> if (id == MARKED_DAY_SYMPTOM_ID) null else allSymptoms.find { it.id == id }?.icon }
-                            ?: MARKED_DAY_ICON
-
                         fun drawSymptomDayTop(x: Float, isMarkedDay: Boolean, badgeFeeling: Int?, event: HealthEvent?) {
                             val badgeCenterY = 10.dp.toPx()
                             if (isMarkedDay) {
@@ -396,7 +428,7 @@ fun AnalysisLineChart(
                             if (badgeFeeling != null) {
                                 drawCircle(
                                     color  = symptomFeelingColor(badgeFeeling),
-                                    radius = 8.dp.toPx(),
+                                    radius = badgeRadius,
                                     center = Offset(x, badgeCenterY)
                                 )
                                 badgePaint.color = symptomFeelingTextColor(badgeFeeling).toArgb()
@@ -409,7 +441,10 @@ fun AnalysisLineChart(
                                     drawContext.canvas.nativeCanvas.drawText(icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), stackIconPaint)
                                 }
                             } else if (icons.isNotEmpty()) {
-                                drawContext.canvas.nativeCanvas.drawText(icons.joinToString(""), x, 12.dp.toPx(), rowIconPaint)
+                                val row     = icons.joinToString("")
+                                val halfRow = rowIconPaint.measureText(row) / 2f
+                                val rowX    = if (halfRow * 2 < w) x.coerceIn(halfRow, w - halfRow) else x
+                                drawContext.canvas.nativeCanvas.drawText(row, rowX, 12.dp.toPx(), rowIconPaint)
                             }
                         }
 
@@ -467,24 +502,12 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
-                        val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
-                        val labelColor  = axisLabelColor
-                        val xLabelSp    = if (largeWindow) ChartTextSize.AxisLabelLarge else ChartTextSize.AxisLabel
-                        val labelPaint  = android.graphics.Paint().apply {
-                            color     = labelColor
-                            textSize  = with(density) { xLabelSp.toPx() }
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            isAntiAlias = true
-                        }
-                        var nextLabel = 0f
-                        allDates.forEachIndexed { i, date ->
-                            if (i >= nextLabel.toInt()) {
-                                val x     = xOf(i)
-                                val label = formatChartDate(date)
-                                drawContext.canvas.nativeCanvas.drawText(label, x, h - 2.dp.toPx(), labelPaint)
-                                nextLabel += step
-                            }
+                        val labelCount  = minOf(count, if (localZoom >= 2f) count else 7)
+                        val widestLabel = longestDateLabels.maxOf { labelPaint.measureText(it) }
+                        val minLabelStep = if (stepX > 0f) kotlin.math.ceil((widestLabel + 6.dp.toPx()) / stepX) else count.toFloat()
+                        val step        = maxOf(count.toFloat() / labelCount, minLabelStep, 1f)
+                        trendLabelIndices(count, step, minLabelStep.toInt()).forEach { i ->
+                            drawContext.canvas.nativeCanvas.drawText(dateLabels[i], xOf(i), h - 2.dp.toPx(), labelPaint)
                         }
                     }
                 }
