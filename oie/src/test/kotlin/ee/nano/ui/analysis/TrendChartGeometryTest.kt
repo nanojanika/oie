@@ -40,6 +40,12 @@ class TrendChartGeometryTest {
     }
 
     @Test
+    fun `the symptom-day marker is a diamond around its centre, not an X`() {
+        val corners = symptomDayMarkerCorners(x = 100f, y = 50f, radius = 6f)
+        assertEquals(listOf(100f to 44f, 106f to 50f, 100f to 56f, 94f to 50f), corners)
+    }
+
+    @Test
     fun `labels every step and always the last day`() {
         assertEquals(listOf(0, 3, 6, 9), trendLabelIndices(count = 10, step = 3f, minGap = 3))
         assertEquals(listOf(0, 4, 8, 11), trendLabelIndices(count = 12, step = 4f, minGap = 3))
