@@ -31,3 +31,6 @@ internal fun trendDayStep(count: Int, width: Float, inset: Float): Float {
     val edge = inset.coerceIn(0f, width / 2f)
     return (width - 2 * edge) / (count - 1)
 }
+
+internal fun symptomDayMarkerCorners(x: Float, y: Float, radius: Float): List<Pair<Float, Float>> =
+    listOf(x to y - radius, x + radius to y, x to y + radius, x - radius to y)
