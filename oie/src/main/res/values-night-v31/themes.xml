@@ -1,5 +1,0 @@
-<resources>
-    <style name="Theme.Oie.Starting.System" parent="Theme.Oie">
-        <item name="android:windowSplashScreenBackground">@color/starting_window_dark</item>
-    </style>
-</resources>

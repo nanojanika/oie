@@ -1,50 +1,20 @@
-/build
-/*/build
-node_modules/
-functions/node_modules/
-
-.gradle/
-
-local.properties
-
-*.log
-hs_err_pid*.log
-replay_pid*.log
-java_pid*.hprof
-
-.idea/
-*.iml
-*.iws
-*.ipr
-out/
-
-captures/
-.externalNativeBuild
-.cxx/
-
-*.apk
-*.aar
-*.ap_
-*.dex
 *.class
 
-*.jks
-*.keystore
+*.log
 
-google-services.json
-oie/google-services.json
-service-account.json
-functions/service-account.json
+*.ctxt
 
-.DS_Store
+.mtj.tmp/
 
-.svn
-.git
-.hg
-/oie/google-services_20260608.json
-/oie/google-services_21062026.json
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
 
-
-oie/DefaultIsolatedProject*/
+hs_err_pid*
+replay_pid*
 
 .kotlin/
