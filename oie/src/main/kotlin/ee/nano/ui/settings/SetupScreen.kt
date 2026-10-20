@@ -53,6 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,23 +83,26 @@ fun SetupScreen(
 ) {
     val isEditMode = existingProfile != null
     val hasTopBar = onCancel != null
+    val title = AppStrings.get(if (isEditMode) "setup.edit_profile" else "setup.welcome", LocalAppLanguage.current)
 
     var nickname by rememberSaveable { mutableStateOf(existingProfile?.nickname ?: "") }
     var avatar by rememberSaveable { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
     var role by rememberSaveable { mutableStateOf(existingProfile?.role ?: UserRole.CHILD) }
     var openDialog by rememberSaveable { mutableStateOf<SetupDialog?>(null) }
 
-    SetupDialogs(openDialog.takeIf { ownDataState == OwnDataState.READY || it == SetupDialog.ROLE_CHANGE }, { openDialog = null },
-        existingProfile, onRequestRoleChange, onRequestAccountDeletion, onDeleteAccount)
+    val shownDialog = openDialog.takeIf {
+        if (it == SetupDialog.ROLE_CHANGE) !accountDeletionInProgress else ownDataState == OwnDataState.READY
+    }
+    SetupDialogs(shownDialog, { openDialog = null }, existingProfile, onRequestRoleChange, onRequestAccountDeletion, onDeleteAccount)
 
     BackHandler(enabled = onCancel != null) { onCancel?.invoke() }
 
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().semantics { paneTitle = title },
         color    = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            onCancel?.let { SetupTopBar(onBack = it, showTitle = isEditMode) }
+            onCancel?.let { SetupTopBar(onBack = it, title = title.takeIf { isEditMode }) }
 
             Column(
                 modifier = Modifier
@@ -106,7 +112,7 @@ fun SetupScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                SetupHeader(isEditMode = isEditMode, hasTopBar = hasTopBar)
+                SetupHeader(isEditMode = isEditMode, hasTopBar = hasTopBar, title = title)
                 NicknameField(nickname = nickname, onChange = { nickname = Nickname.limit(it) })
                 AvatarPicker(selected = avatar, onSelect = { avatar = it })
                 if (!isEditMode) RoleChooser(selected = role, onSelect = { role = it })
@@ -114,7 +120,9 @@ fun SetupScreen(
                 Spacer(Modifier.height(Spacing.sm))
 
                 if (existingProfile != null && existingProfile.isChild) {
-                    RoleChangeSection(roleChangePending, hasLinkedParents, linkedParentsLoaded) { openDialog = SetupDialog.ROLE_CHANGE }
+                    RoleChangeSection(roleChangePending, hasLinkedParents, linkedParentsLoaded, accountDeletionInProgress) {
+                        openDialog = SetupDialog.ROLE_CHANGE
+                    }
                 }
 
                 if (existingProfile != null) {
@@ -142,7 +150,7 @@ fun SetupScreen(
 }
 
 @Composable
-private fun SetupTopBar(onBack: () -> Unit, showTitle: Boolean) {
+private fun SetupTopBar(onBack: () -> Unit, title: String?) {
     val lang = LocalAppLanguage.current
     Row(
         modifier          = Modifier
@@ -156,9 +164,10 @@ private fun SetupTopBar(onBack: () -> Unit, showTitle: Boolean) {
                 contentDescription = AppStrings.get("setup.back", lang)
             )
         }
-        if (showTitle) {
+        if (title != null) {
             Text(
-                text       = AppStrings.get("setup.edit_profile", lang),
+                text       = title,
+                modifier   = Modifier.semantics { heading() },
                 style      = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -167,13 +176,14 @@ private fun SetupTopBar(onBack: () -> Unit, showTitle: Boolean) {
 }
 
 @Composable
-private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean) {
+private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean, title: String) {
     val lang = LocalAppLanguage.current
     if (!hasTopBar) Spacer(Modifier.height(Spacing.xxl))
     if (!isEditMode) Text("🌸", fontSize = EmojiSize.Splash)
     if (!(isEditMode && hasTopBar)) {
         Text(
-            text       = AppStrings.get(if (isEditMode) "setup.edit_profile" else "setup.welcome", lang),
+            text       = title,
+            modifier   = Modifier.semantics { heading() },
             style      = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign  = TextAlign.Center
@@ -258,12 +268,13 @@ private fun RoleChangeSection(
     roleChangePending: Boolean,
     hasLinkedParents: Boolean,
     linkedParentsLoaded: Boolean,
+    accountDeletionInProgress: Boolean,
     onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Button(
         onClick = onClick,
-        enabled = !roleChangePending && hasLinkedParents,
+        enabled = !roleChangePending && hasLinkedParents && !accountDeletionInProgress,
         modifier = Modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
     ) {
@@ -318,7 +329,7 @@ private fun AccountDeletionSection(
             )
         }
         if (ownDataState == OwnDataState.FAILED) {
-            TextButton(onClick = onReloadOwnData) { Text(AppStrings.get("error.retry", lang)) }
+            TextButton(onClick = onReloadOwnData, enabled = !accountDeletionInProgress) { Text(AppStrings.get("error.retry", lang)) }
         }
         OutlinedButton(
             onClick = { if (mustAsk) onRequestDeletion() else onDelete() },

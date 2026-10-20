@@ -144,5 +144,58 @@ class SetupScreenDeletionGateTest {
         composeRule.onNodeWithText(s("error.retry")).assertDoesNotExist()
     }
 
+    @Test
+    fun `while an account deletion runs the role change and Try again are disabled, in Estonian`() {
+        var deleting by mutableStateOf(false)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
+                        onRequestRoleChange = {},
+                        onDeleteAccount = {},
+                        hasLinkedParents = true,
+                        linkedParentsLoaded = true,
+                        ownDataState = OwnDataState.FAILED,
+                        accountDeletionInProgress = deleting
+                    ) {}
+                }
+            }
+        }
+        composeRule.onNodeWithText("Muuda rolli vanemaks").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText("Proovi uuesti").performScrollTo().assertIsEnabled()
+
+        deleting = true
+
+        composeRule.onNodeWithText("Muuda rolli vanemaks").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Proovi uuesti").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a role change confirmation restored while an account deletion runs is not shown, in Estonian`() {
+        var deleting by mutableStateOf(false)
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
+                        onRequestRoleChange = {},
+                        hasLinkedParents = true,
+                        linkedParentsLoaded = true,
+                        accountDeletionInProgress = deleting
+                    ) {}
+                }
+            }
+        }
+        composeRule.onNodeWithText("Muuda rolli vanemaks").performScrollTo().performClick()
+        composeRule.onNodeWithText("Hakka lapsevanemaks?").assertIsDisplayed()
+
+        deleting = true
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("Hakka lapsevanemaks?").assertDoesNotExist()
+    }
+
     private fun s(key: String) = AppStrings.get(key, lang)
 }

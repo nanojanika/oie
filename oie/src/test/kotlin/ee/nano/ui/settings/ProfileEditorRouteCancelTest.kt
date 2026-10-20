@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -63,6 +65,25 @@ class ProfileEditorRouteCancelTest {
         composeRule.onNodeWithContentDescription(s("setup.back")).assertDoesNotExist()
         composeRule.onNodeWithText(s("setup.cancel_btn")).assertDoesNotExist()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.runOnIdle { assertEquals(0, closes) }
+    }
+
+    @Test
+    fun `while an account deletion clears the stored profile the editor stays the edit form`() {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        val viewModel = show()
+
+        composeRule.runOnUiThread { viewModel.onEvent(ProfileEditorEvent.DeleteAccount) }
+        composeRule.waitForIdle()
+
+        assertFalse("the store is cleared mid-deletion", profiles.get().isSetUp)
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Muuda profiili"), useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithText("Tere tulemast!").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s("setup.back")).assertDoesNotExist()
+        composeRule.onNodeWithText(s("setup.cancel_btn")).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(0, closes) }
     }
 

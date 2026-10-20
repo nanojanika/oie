@@ -279,6 +279,112 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
+    fun `while the delete event runs the editor keeps the profile from its start although the store is cleared`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari", role = UserRole.PARENT))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertEquals("the store is cleared before the Auth user goes", UserProfile(), profiles.get())
+        val running = vm.uiState.value
+        assertEquals("no first-setup form meanwhile", "Mari", running.profile.nickname)
+        assertTrue(running.profile.isSetUp)
+        assertTrue(running.accountDeletionInProgress)
+        assertEquals("Mari", vm.refreshUiState().value.profile.nickname)
+
+        remote.complete(false)
+        runCurrent()
+        collector.cancel()
+    }
+
+    @Test
+    fun `a successful delete event marks the account deleted, and after it is seen the profile follows the cleared store`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertEquals("Mari", vm.uiState.value.profile.nickname)
+
+        remote.complete(true)
+        runCurrent()
+        val done = vm.uiState.value
+        assertTrue(done.accountDeleted)
+        assertFalse(done.accountDeletionInProgress)
+        assertEquals("held until the route has seen the deletion", "Mari", done.profile.nickname)
+        assertEquals("Mari", vm.refreshUiState().value.profile.nickname)
+
+        vm.onEvent(ProfileEditorEvent.DeletionSeen)
+        runCurrent()
+        assertFalse(vm.uiState.value.accountDeleted)
+        assertEquals(UserProfile(), vm.uiState.value.profile)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a failed delete event shows the live profile again`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari", avatar = "🦊"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { remote.await() }
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        profiles.save(UserProfile(nickname = "Mari", avatar = "🦊", pendingDeletion = true))
+        runCurrent()
+        assertFalse("held from the start", vm.uiState.value.profile.pendingDeletion)
+
+        remote.complete(false)
+        runCurrent()
+        val after = vm.uiState.value
+        assertFalse(after.accountDeletionInProgress)
+        assertEquals("the live profile, which the failed deletion did not change", profiles.get(), after.profile)
+        assertEquals("Mari", after.profile.nickname)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a refused delete event holds nothing and the live profile shows`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        sync.currentUid.value = "kid"
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertTrue(calls("deleteAccount").isEmpty())
+        val refused = vm.uiState.value
+        assertFalse(refused.accountDeletionInProgress)
+        assertFalse(refused.accountDeleted)
+
+        profiles.save(UserProfile(nickname = "Mari", avatar = "🐻"))
+        runCurrent()
+        assertEquals("the live profile, nothing held", profiles.get(), vm.uiState.value.profile)
+        assertEquals(profiles.get(), vm.refreshUiState().value.profile)
+        collector.cancel()
+    }
+
+    @Test
+    fun `without a deletion the profile follows the store while collected`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        profiles.save(UserProfile(nickname = "Mari", avatar = "🐻"))
+        runCurrent()
+        assertEquals("🐻", vm.uiState.value.profile.avatar)
+        collector.cancel()
+    }
+
+    @Test
     fun `a failed delete event leaves the editor open and allows another try`() = runTest(dispatcher) {
         sync.deleteAccountResult = false
         val vm = viewModel()
