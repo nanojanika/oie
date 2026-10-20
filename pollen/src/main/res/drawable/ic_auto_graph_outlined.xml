@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Icons Outlined.AutoGraph, path for path from androidx.compose.material:material-icons 1.7.8 (Apache 2.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/black"
+        android:pathData="M 14.06,9.94 L 12,9 l 2.06,-0.94 L 15,6 l 0.94,2.06 L 18,9 l -2.06,0.94 L 15,12 L 14.06,9.94 Z M 4,14 l 0.94,-2.06 L 7,11 l -2.06,-0.94 L 4,8 l -0.94,2.06 L 1,11 l 2.06,0.94 L 4,14 Z M 8.5,9 l 1.09,-2.41 L 12,5.5 L 9.59,4.41 L 8.5,2 L 7.41,4.41 L 5,5.5 l 2.41,1.09 L 8.5,9 Z M 4.5,20.5 l 6,-6.01 l 4,4 L 23,8.93 l -1.41,-1.41 l -7.09,7.97 l -4,-4 L 3,19 L 4.5,20.5 Z" />
+</vector>

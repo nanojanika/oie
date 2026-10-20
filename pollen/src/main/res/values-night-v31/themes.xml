@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Pollen.Starting.System" parent="Theme.Pollen">
+        <item name="android:windowSplashScreenBackground">@color/starting_window_dark</item>
+    </style>
+</resources>
