@@ -1,0 +1,75 @@
+package ee.nano.domain.model
+
+import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.util.AppLanguage
+
+import androidx.room3.ColumnInfo
+import androidx.room3.Entity
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+import java.util.Locale
+
+@Entity(
+    tableName = "quick_marks",
+    indices = [Index("date", "target_uid")]
+)
+data class QuickMark(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+
+    @ColumnInfo(name = "date")
+    val date: String,
+
+    @ColumnInfo(name = "time_slot")
+    val timeSlot: TimeSlot = TimeSlot.FULL_DAY,
+
+    @ColumnInfo(name = "hour")
+    val hour: Int? = null,
+
+    @ColumnInfo(name = "icon")
+    val icon: String,
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "target_uid")
+    val targetUid: String? = null,
+
+    @ColumnInfo(name = "station_id", defaultValue = "23")
+    val stationId: Int = PollenStation.DEFAULT.id,
+
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED")
+    val syncState: SyncState = SyncState.SYNCED,
+
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    val updatedAt: Long = 0L
+)
+
+fun QuickMark.label(lang: AppLanguage): String {
+    val hour = hour?.takeIf { timeSlot == TimeSlot.HOURLY && it in 0..23 }
+    val time = hour?.let { String.format(Locale.ROOT, " %02d:00", it) }.orEmpty()
+    return "$icon ${timeSlot.label(lang)}$time"
+}
+
+val PREDEFINED_QUICK_MARK_ICONS = listOf(
+    "💧", "🌈", "⭐", "💜", "🚀",
+    "🌞", "❄️", "🌝", "🐞", "🦋",
+    "🌻", "🍓", "🦄", "💤", "🎵",
+    "❤️", "😢", "😊", "🌸", "🔥"
+)
+
+internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
+    marks.groupBy { it.date }.mapValues { (_, day) ->
+        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
+            .map { it.label(lang) }
+    }
+
+private fun QuickMark.clockHour(): Int = when (timeSlot) {
+    TimeSlot.FULL_DAY -> -1
+    TimeSlot.MORNING -> 6
+    TimeSlot.DAY -> 12
+    TimeSlot.EVENING -> 18
+    TimeSlot.NIGHT -> 22
+    TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
+}

@@ -1,0 +1,22 @@
+package ee.nano.data.repository
+
+import ee.nano.data.local.DiaryDao
+import ee.nano.domain.model.OwnCourseIdentity
+import ee.nano.domain.model.OwnDocIdentity
+import ee.nano.domain.model.SweptOwnRecord
+import ee.nano.domain.model.SweptTargetCourse
+import ee.nano.domain.repository.ILocalDataWipe
+
+class LocalDataWipeImpl(private val dao: DiaryDao) : ILocalDataWipe {
+    override suspend fun clearAllUserData() = dao.clearAllUserData()
+    override suspend fun deleteAllForTarget(targetUid: String) = dao.deleteAllForTarget(targetUid)
+    override suspend fun deleteUnlinkedChildData(targetUid: String) = dao.deleteUnlinkedChildData(targetUid)
+    override suspend fun rowTargets(): Set<String> = dao.getRowTargets().toSet()
+    override suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> = dao.deleteSyncedOwnRecords(gone)
+    override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? = dao.deleteSyncedAdoptedOwnCourse(gone)
+    override suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> = dao.syncedAdoptedOwnCourses()
+    override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = dao.restoreSweptOwnRecord(record)
+    override suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse> =
+        dao.deleteSyncedTargetCourses(targetUid, gone)
+    override suspend fun restoreSweptTargetCourse(swept: SweptTargetCourse): Boolean = dao.restoreSweptTargetCourse(swept)
+}

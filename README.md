@@ -1,0 +1,57 @@
+# Pollen (oie)
+
+A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen allergy and their families: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
+
+## Project Structure
+
+- **`:pollen`**: The original Android application module.
+- **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Koin dependency injection, and shared Compose UI for Android and iOS.
+- **`:androidApp`**: Android application shell hosting `:shared`.
+- **`iosApp/`**: Xcode iOS project hosting `:shared`.
+- **`functions/`**: Node.js/TypeScript project for manual data sweep scripts and static tests for Firestore rules.
+- **`scripts/`**: Verification and helper scripts.
+
+## Prerequisites
+
+- **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.4-tem`).
+- **Android SDK**, with `sdk.dir` in `local.properties`.
+- **Firebase Configuration**:
+  - `pollen/google-services.json` for Android.
+  - `iosApp/iosApp/GoogleService-Info.plist` for iOS.
+- **Node.js 24** (24.12 or newer, below 25; in `functions/`, `.nvmrc`), required for `functions/` tests and manual sweep scripts (`npm run sweep:manual`).
+
+## Build and Test
+
+### Gradle (Android & KMP)
+
+```bash
+# Build and test the Android app module
+./gradlew :pollen:assembleDebug
+./gradlew :pollen:testDebugUnitTest
+./gradlew :pollen:detekt :pollen:lintDebug
+
+# Build and test the KMP shared module and Android app shell
+./gradlew :shared:testAndroidHostTest
+./gradlew :shared:check
+./gradlew :androidApp:assembleDebug
+./gradlew :androidApp:testDebugUnitTest
+```
+
+Kotlin warnings and new lint findings fail the build; detekt and lint findings from before are tracked against baselines.
+
+Debug builds keep Firebase off (no sign-in, no sync) unless `local.properties` opts in:
+- `firestore.emulator=true` points Firestore and Auth at local Firebase emulators.
+- `firebase.debug.production=true` points to the production project.
+- Release builds always use production, and `release.debug.key=true` signs them with the debug key for testing on family devices.
+
+### Firebase Functions & Rules Tests
+
+```bash
+cd functions && npm ci && npm test
+```
+
+Validation scripts for Firestore rules can also be executed directly:
+```bash
+./scripts/validate-firestore-rules.sh
+./scripts/verify-firestore-rules-emulator.sh
+```
