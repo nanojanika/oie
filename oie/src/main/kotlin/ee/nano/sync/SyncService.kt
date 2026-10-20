@@ -120,6 +120,7 @@ class SyncService(
 
     private val listenerManager = FirestoreListenerManager()
     private val ownRoomLock = Mutex()
+    private val accountDeletionLock = Mutex()
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
     private val ownRecords = OwnRecordsListeners(
         scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), OwnInstall(NoBackupInstallRecord(context), clock),
@@ -434,59 +435,61 @@ class SyncService(
     override fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     override suspend fun deleteAccount(): Boolean {
-        val uid = currentUid.value ?: return false
-        val db = dbOrThrow()
-        try {
-            val userDoc = db.collection("users").document(uid)
-            val ownMarks = db.marksRoot(uid, uid, isDependent = false)
-            val data = mutableListOf<DocumentReference>()
-            MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(it.reference) } }
-            val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
-            dependentDocs.forEach { dep ->
-                MARK_COLLECTIONS.forEach { coll ->
-                    db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(it.reference) }
+        return accountDeletionLock.runIfFree(refused = false) {
+            val uid = currentUid.value ?: return false
+            val db = dbOrThrow()
+            try {
+                val userDoc = db.collection("users").document(uid)
+                val ownMarks = db.marksRoot(uid, uid, isDependent = false)
+                val data = mutableListOf<DocumentReference>()
+                MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(it.reference) } }
+                val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
+                dependentDocs.forEach { dep ->
+                    MARK_COLLECTIONS.forEach { coll ->
+                        db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(it.reference) }
+                    }
                 }
-            }
-            listOf("messages", OwnRecordsListeners.DEVICES).forEach { userDoc.collection(it).serverDocs().mapTo(data) { doc -> doc.reference } }
-            val parentLinks = userDoc.collection("linkedParents").serverDocs()
-            parentLinks.forEach { parent ->
-                RelationSyncManager.WITHDRAWN_ON_ACCOUNT_DELETION.forEach { type ->
-                    data.add(db.collection("users").document(parent.id).collection("messages")
-                        .document(RelationSyncManager.childMessageId(type, uid)))
+                listOf("messages", OwnRecordsListeners.DEVICES).forEach { userDoc.collection(it).serverDocs().mapTo(data) { doc -> doc.reference } }
+                val parentLinks = userDoc.collection("linkedParents").serverDocs()
+                parentLinks.forEach { parent ->
+                    RelationSyncManager.WITHDRAWN_ON_ACCOUNT_DELETION.forEach { type ->
+                        data.add(db.collection("users").document(parent.id).collection("messages")
+                            .document(RelationSyncManager.childMessageId(type, uid)))
+                    }
                 }
-            }
-            data += listOf("roleChangeRequests", "accountDeletionRequests").map { db.collection(it).document(uid) }
+                data += listOf("roleChangeRequests", "accountDeletionRequests").map { db.collection(it).document(uid) }
 
-            val links = linkDeletionGroups(db, uid, userDoc.collection("linkedChildren").serverDocs(), parentLinks)
-            profileStore.get().pairingCode?.let { code ->
-                val codeDoc = db.collection("pairingCodes").document(code).get(Source.SERVER).await()
-                if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(BatchGroup(listOf(codeDoc.reference)))
-            }
+                val links = linkDeletionGroups(db, uid, userDoc.collection("linkedChildren").serverDocs(), parentLinks)
+                profileStore.get().pairingCode?.let { code ->
+                    val codeDoc = db.collection("pairingCodes").document(code).get(Source.SERVER).await()
+                    if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(BatchGroup(listOf(codeDoc.reference)))
+                }
 
-            ownRecords.forgetRegistration()
-            deleteInBatches(db, data)
-            deleteInBatches(db, dependentDocs)
-            deleteGroupsInBatches(db, links)
-            deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "deleteAccount failed", e)
-            authManager.setLastError("sync.error.account_delete_failed")
-            return false
+                ownRecords.forgetRegistration()
+                deleteInBatches(db, data)
+                deleteInBatches(db, dependentDocs)
+                deleteGroupsInBatches(db, links)
+                deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "deleteAccount failed", e)
+                authManager.setLastError("sync.error.account_delete_failed")
+                return false
+            }
+            try {
+                cancelAllReminders()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
+            }
+            val wiped = clearLocalUserData()
+            profileStore.clearProfile()
+            authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
+            if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
+            return true
         }
-        try {
-            cancelAllReminders()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
-        }
-        val wiped = clearLocalUserData()
-        profileStore.clearProfile()
-        authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
-        if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
-        return true
     }
 
     private suspend fun clearLocalUserData(): Boolean {

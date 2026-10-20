@@ -34,6 +34,8 @@ import ee.nano.testsupport.FakeFirebaseProvider
 import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -262,6 +264,87 @@ class SyncServiceDeletionTest {
         assertFalse(syncService.deleteAccount())
 
         assertLocalDataKept()
+    }
+
+    @Test
+    fun `a second account deletion while one is held mid-commit is refused and touches nothing`() = runTest {
+        seedAccount()
+        every { profileStore.get() } returns UserProfile(pairingCode = "ABCD1234")
+        store.existing["pairingCodes/ABCD1234"] = UID
+        store.hangCommit = true
+        val first = async { syncService.deleteAccount() }
+        runCurrent()
+        assertEquals("the first is held in its first commit", 1, store.commits)
+        val reads = store.reads
+        val commits = store.commits
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals("no extra read", reads, store.reads)
+        assertEquals("no extra batch", commits, store.commits)
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verify(exactly = 0) { profileStore.clearProfile() }
+        assertNull("no lastError from the refused call", syncService.lastError.value)
+
+        store.hangCommit = false
+        assertFalse(first.await())
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `after a failed account deletion a new one runs normally`() = runTest {
+        seedAccount()
+        store.hangCommit = true
+        val first = async { syncService.deleteAccount() }
+        runCurrent()
+        store.hangCommit = false
+        assertFalse(first.await())
+
+        assertTrue(syncService.deleteAccount())
+        assertEquals("users/$UID/profile/data", store.deleted.last())
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `after a successful account deletion a new one runs normally`() = runTest {
+        seedAccount()
+        assertTrue(syncService.deleteAccount())
+        assertNull("signed out, so a call now exits early as before", syncService.currentUid.value)
+        assertFalse(syncService.deleteAccount())
+        val commits = store.commits
+
+        setCurrentUid(UID)
+        assertTrue(syncService.deleteAccount())
+
+        assertTrue("the new deletion committed", store.commits > commits)
+        coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `an exception in an account deletion releases the guard`() = runTest {
+        seedAccount()
+        every { profileStore.clearProfile() } throws IllegalStateException("prefs gone") andThen Unit
+
+        assertTrue(runCatching { syncService.deleteAccount() }.exceptionOrNull() is IllegalStateException)
+
+        assertTrue("not refused", syncService.deleteAccount())
+        verify(exactly = 2) { profileStore.clearProfile() }
+    }
+
+    @Test
+    fun `a cancelled account deletion releases the guard`() = runTest {
+        seedAccount()
+        store.hangCommit = true
+        val first = launch { syncService.deleteAccount() }
+        runCurrent()
+        first.cancel()
+        first.join()
+        assertTrue(first.isCompleted)
+        assertTrue(first.isCancelled)
+
+        store.hangCommit = false
+        assertTrue("not refused", syncService.deleteAccount())
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
     }
 
     @Test
@@ -940,6 +1023,7 @@ class SyncServiceDeletionTest {
         var failCommitAt: Int? = null
         var hangCommit = false
         var commits = 0
+        var reads = 0
         private var autoIds = 0
 
         init {
@@ -956,6 +1040,7 @@ class SyncServiceDeletionTest {
                 every { c.document(any()) } answers { doc("$path/${firstArg<String>()}") }
                 every { c.document() } answers { doc("$path/auto-${++autoIds}") }
                 every { c.get(any<Source>()) } answers {
+                    reads++
                     if (path in failingReads) Tasks.forException(RuntimeException("offline"))
                     else Tasks.forResult(snapshot(path))
                 }
@@ -969,6 +1054,7 @@ class SyncServiceDeletionTest {
                 every { d.collection(any()) } answers { coll("$path/${firstArg<String>()}") }
                 every { d.update(any<String>(), any(), *anyVararg()) } returns Tasks.forResult(null)
                 every { d.get(any<Source>()) } answers {
+                    reads++
                     val owner = existing[path]
                     Tasks.forResult(mockk<DocumentSnapshot> {
                         every { exists() } returns (owner != null)

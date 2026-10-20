@@ -9,6 +9,7 @@ import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -103,6 +104,15 @@ private suspend fun commitGroups(db: FirebaseFirestore, chunk: List<BatchGroup>,
         if (withMessages) group.message?.let { (ref, data) -> batch.set(ref, data) }
     }
     withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { batch.commit().await(); true } ?: throw IOException("Delete batch timed out")
+}
+
+internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {
+    if (!tryLock()) return refused
+    try {
+        return block()
+    } finally {
+        unlock()
+    }
 }
 
 private const val BATCH_TAG = "SyncTarget"
