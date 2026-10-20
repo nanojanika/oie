@@ -83,3 +83,4 @@ node_modules/
 
 /.artifacts/
 pollen/DefaultIsolatedProject*/
+pollen/google-services_*.json
