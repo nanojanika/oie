@@ -12,5 +12,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "pollen"
+rootProject.name = "oie"
 include(":pollen")
+include(":shared")
+include(":androidApp")
