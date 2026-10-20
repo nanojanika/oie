@@ -9,6 +9,9 @@ import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -112,6 +115,21 @@ internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {
         return block()
     } finally {
         unlock()
+    }
+}
+
+internal class AccountDeletionGuard {
+    @PublishedApi internal val lock = Mutex()
+    @PublishedApi internal val runningState = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = runningState.asStateFlow()
+
+    inline fun <T> runIfFree(refused: T, block: () -> T): T = lock.runIfFree(refused) {
+        runningState.value = true
+        try {
+            block()
+        } finally {
+            runningState.value = false
+        }
     }
 }
 

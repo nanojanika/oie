@@ -120,7 +120,8 @@ class SyncService(
 
     private val listenerManager = FirestoreListenerManager()
     private val ownRoomLock = Mutex()
-    private val accountDeletionLock = Mutex()
+    private val accountDeletionGuard = AccountDeletionGuard()
+    override val accountDeletionRunning: StateFlow<Boolean> get() = accountDeletionGuard.running
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
     private val ownRecords = OwnRecordsListeners(
         scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), OwnInstall(NoBackupInstallRecord(context), clock),
@@ -435,7 +436,7 @@ class SyncService(
     override fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     override suspend fun deleteAccount(): Boolean {
-        return accountDeletionLock.runIfFree(refused = false) {
+        return accountDeletionGuard.runIfFree(refused = false) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
             try {

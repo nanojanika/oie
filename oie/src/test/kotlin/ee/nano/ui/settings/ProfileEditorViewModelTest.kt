@@ -372,6 +372,121 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
+    fun `while another editor's deletion runs this one shows it in progress, saves nothing and starts no deletion`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        sync.accountDeletionRunning.value = true
+        runCurrent()
+
+        assertTrue(vm.uiState.value.accountDeletionInProgress)
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Late")))
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        vm.onEvent(ProfileEditorEvent.RequestRoleChange)
+        vm.onEvent(ProfileEditorEvent.RequestAccountDeletion)
+        runCurrent()
+
+        assertEquals("Mari", profiles.get().nickname)
+        assertTrue(calls("uploadCurrentProfile").isEmpty())
+        assertTrue(calls("deleteAccount").isEmpty())
+        assertTrue("no request outlives the deleted account", calls("requestRoleChange").isEmpty() && calls("requestAccountDeletion").isEmpty())
+        assertFalse(vm.uiState.value.accountDeleted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `while another editor's deletion clears the store this one keeps its edit form, then follows the cleared store`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        sync.accountDeletionRunning.value = true
+        runCurrent()
+
+        profiles.save(UserProfile())
+        runCurrent()
+        val between = vm.uiState.value
+        assertEquals("no first-setup form in between", "Mari", between.profile.nickname)
+        assertTrue(between.accountDeletionInProgress)
+        assertEquals(UserProfile(), profiles.get())
+
+        sync.accountDeletionRunning.value = false
+        runCurrent()
+        assertEquals(UserProfile(), vm.uiState.value.profile)
+        assertFalse(vm.uiState.value.accountDeletionInProgress)
+        collector.cancel()
+    }
+
+    @Test
+    fun `when another editor's deletion succeeds this one follows the cleared store, as it never ran its own`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        sync.accountDeletionRunning.value = true
+        runCurrent()
+
+        profiles.save(UserProfile())
+        sync.accountDeletionRunning.value = false
+        runCurrent()
+
+        val after = vm.uiState.value
+        assertFalse(after.accountDeletionInProgress)
+        assertFalse("only the editor that deleted closes", after.accountDeleted)
+        assertEquals("no hold: the first setup follows", UserProfile(), after.profile)
+        collector.cancel()
+    }
+
+    @Test
+    fun `when another editor's deletion fails this one is the normal edit form again`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        sync.accountDeletionRunning.value = true
+        runCurrent()
+
+        sync.accountDeletionRunning.value = false
+        runCurrent()
+
+        val after = vm.uiState.value
+        assertFalse(after.accountDeletionInProgress)
+        assertEquals("Mari", after.profile.nickname)
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Mari Maasikas")))
+        assertEquals("Mari Maasikas", profiles.get().nickname)
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        assertEquals(1, calls("deleteAccount").size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `this editor's own delete event, which raises the shared flag too, keeps its hold until seen as before`() = runTest(dispatcher) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        val vm = viewModel()
+        val collector = launch { vm.uiState.collect { } }
+        runCurrent()
+        assertFalse("no deletion anywhere: as before", vm.uiState.value.accountDeletionInProgress)
+
+        vm.onEvent(ProfileEditorEvent.DeleteAccount)
+        runCurrent()
+        val running = vm.uiState.value
+        assertTrue(running.accountDeletionInProgress)
+        assertEquals("Mari", running.profile.nickname)
+
+        remote.complete(true)
+        runCurrent()
+        val done = vm.uiState.value
+        assertTrue(done.accountDeleted)
+        assertFalse(done.accountDeletionInProgress)
+        assertEquals("the own hold outlasts the shared flag until seen", "Mari", done.profile.nickname)
+
+        vm.onEvent(ProfileEditorEvent.DeletionSeen)
+        runCurrent()
+        assertEquals(UserProfile(), vm.uiState.value.profile)
+        collector.cancel()
+    }
+
+    @Test
     fun `without a deletion the profile follows the store while collected`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         val vm = viewModel()

@@ -348,6 +348,59 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `the running flag is true while a deletion is held, a refused call leaves it, and a failure clears it`() = runTest {
+        seedAccount()
+        assertFalse(syncService.accountDeletionRunning.value)
+        store.hangCommit = true
+        val first = async { syncService.deleteAccount() }
+        runCurrent()
+        assertTrue("held mid-commit", syncService.accountDeletionRunning.value)
+
+        assertFalse(syncService.deleteAccount())
+        assertTrue("the refused call neither sets nor clears it", syncService.accountDeletionRunning.value)
+
+        store.hangCommit = false
+        assertFalse(first.await())
+        assertFalse("cleared after the failure", syncService.accountDeletionRunning.value)
+    }
+
+    @Test
+    fun `the running flag is true during the local wipe and false after a success`() = runTest {
+        seedAccount()
+        var seenDuringWipe: Boolean? = null
+        coEvery { localDataWipe.clearAllUserData() } answers { seenDuringWipe = syncService.accountDeletionRunning.value }
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(true, seenDuringWipe)
+        assertFalse(syncService.accountDeletionRunning.value)
+    }
+
+    @Test
+    fun `the running flag is false after an exception in the deletion`() = runTest {
+        seedAccount()
+        every { profileStore.clearProfile() } throws IllegalStateException("prefs gone")
+
+        assertTrue(runCatching { syncService.deleteAccount() }.exceptionOrNull() is IllegalStateException)
+
+        assertFalse(syncService.accountDeletionRunning.value)
+    }
+
+    @Test
+    fun `the running flag is false after a cancelled deletion`() = runTest {
+        seedAccount()
+        store.hangCommit = true
+        val first = launch { syncService.deleteAccount() }
+        runCurrent()
+        assertTrue(syncService.accountDeletionRunning.value)
+
+        first.cancel()
+        first.join()
+
+        assertFalse(syncService.accountDeletionRunning.value)
+    }
+
+    @Test
     fun `account deletion commits in batches of at most 500`() = runTest {
         seedAccount()
         store.seed("marks/$UID/quickMarks", *Array(600) { "q$it" })

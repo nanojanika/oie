@@ -47,6 +47,8 @@ class ProfileEditorViewModel(
 
     @Volatile private var profileWhileDeleting: UserProfile? = null
 
+    @Volatile private var profileWhileOthersDelete: UserProfile? = null
+
     private val ownDataLists: List<StateFlow<List<*>>> = listOf(
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnQuickMarks, ownRemoteData.remoteOwnDiaryEntries,
         ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
@@ -54,6 +56,7 @@ class ProfileEditorViewModel(
 
     private val stateSources: List<StateFlow<*>> = listOf(
         profiles.profileFlow, relationsState.roleChangePending, accountDeletion.accountDeletionInProgress, deletion,
+        accountCommands.accountDeletionRunning,
         syncAuth.currentUid, linkedParentsData.hasLinkedParents, linkedParentsData.linkedParentsLoaded,
         linkedParentsData.linkedParentsSettled, listenerSettlement.settledListenerKeys, listenerSettlement.failedListenerKeys,
         syncAuth.lastError,
@@ -67,14 +70,19 @@ class ProfileEditorViewModel(
     private fun hasOwnRemoteDataNow(): Boolean =
         linkedParentsData.hasLinkedParents.value && ownDataLists.any { it.value.isNotEmpty() }
 
+    private fun deletionRunningNow(): Boolean = accountDeletion.accountDeletionInProgress.value ||
+        deletion.value == DeletionPhase.RUNNING || accountCommands.accountDeletionRunning.value
+
     private fun stateNow() = ProfileEditorState(
-        profile = profileWhileDeleting?.takeIf { deletion.value != DeletionPhase.IDLE } ?: profiles.profileFlow.value,
+        profile = profileWhileDeleting?.takeIf { deletion.value != DeletionPhase.IDLE }
+            ?: profileWhileOthersDelete?.takeIf { accountCommands.accountDeletionRunning.value }
+            ?: profiles.profileFlow.value,
         roleChangePending = relationsState.roleChangePending.value,
         hasLinkedParents = linkedParentsData.hasLinkedParents.value,
         linkedParentsLoaded = linkedParentsData.linkedParentsLoaded.value,
         hasOwnRemoteData = hasOwnRemoteDataNow(),
         ownDataState = ownDataStateNow(),
-        accountDeletionInProgress = accountDeletion.accountDeletionInProgress.value || deletion.value == DeletionPhase.RUNNING,
+        accountDeletionInProgress = deletionRunningNow(),
         accountDeleted = deletion.value == DeletionPhase.DONE,
         requestError = syncAuth.lastError.value?.takeIf { it == RelationCommandErrors.REQUEST_FAILED },
     )
@@ -90,8 +98,8 @@ class ProfileEditorViewModel(
 
     fun onEvent(event: ProfileEditorEvent) {
         when (event) {
-            ProfileEditorEvent.RequestRoleChange -> relationCommands.requestRoleChange()
-            ProfileEditorEvent.RequestAccountDeletion -> relationCommands.requestAccountDeletion()
+            ProfileEditorEvent.RequestRoleChange -> if (!deletionRunningNow()) relationCommands.requestRoleChange()
+            ProfileEditorEvent.RequestAccountDeletion -> if (!deletionRunningNow()) relationCommands.requestAccountDeletion()
             ProfileEditorEvent.ReloadOwnData -> accountCommands.reloadOwnData()
             is ProfileEditorEvent.Save -> saveProfile(event.profile)
             ProfileEditorEvent.DeleteAccount -> startDeletion()
@@ -101,6 +109,7 @@ class ProfileEditorViewModel(
     }
 
     private fun startDeletion() {
+        if (accountCommands.accountDeletionRunning.value) return
         if (!deletion.compareAndSet(DeletionPhase.IDLE, DeletionPhase.RUNNING)) return
         profileWhileDeleting = profiles.profileFlow.value
         viewModelScope.launch {
@@ -121,7 +130,7 @@ class ProfileEditorViewModel(
     suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
 
     private fun saveProfile(profile: UserProfile) {
-        if (accountDeletion.accountDeletionInProgress.value || deletion.value != DeletionPhase.IDLE) return
+        if (deletionRunningNow() || deletion.value != DeletionPhase.IDLE) return
         val name = Nickname.normalize(profile.nickname) ?: return
         val stored = profiles.get()
         val role = if (profiles.isSetupComplete()) stored.role else profile.role
@@ -130,6 +139,11 @@ class ProfileEditorViewModel(
     }
 
     init {
+        viewModelScope.launch {
+            accountCommands.accountDeletionRunning.collect { running ->
+                profileWhileOthersDelete = if (running) profiles.profileFlow.value else null
+            }
+        }
         viewModelScope.launch {
             SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
