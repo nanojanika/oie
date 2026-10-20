@@ -79,7 +79,7 @@ fun SetupScreen(
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
-    val hasTopBar = isEditMode && onCancel != null
+    val hasTopBar = onCancel != null
 
     var nickname by rememberSaveable { mutableStateOf(existingProfile?.nickname ?: "") }
     var avatar by rememberSaveable { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
@@ -96,7 +96,7 @@ fun SetupScreen(
         color    = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            if (isEditMode) onCancel?.let { SetupTopBar(onBack = it) }
+            onCancel?.let { SetupTopBar(onBack = it, showTitle = isEditMode) }
 
             Column(
                 modifier = Modifier
@@ -132,7 +132,7 @@ fun SetupScreen(
                         val base = existingProfile ?: UserProfile()
                         onComplete(base.copy(nickname = nickname.trim(), avatar = avatar, role = if (isEditMode) base.role else role))
                     },
-                    onCancel = if (hasTopBar) onCancel else null
+                    onCancel = onCancel
                 )
 
                 Spacer(Modifier.height(Spacing.lg))
@@ -142,7 +142,7 @@ fun SetupScreen(
 }
 
 @Composable
-private fun SetupTopBar(onBack: () -> Unit) {
+private fun SetupTopBar(onBack: () -> Unit, showTitle: Boolean) {
     val lang = LocalAppLanguage.current
     Row(
         modifier          = Modifier
@@ -156,11 +156,13 @@ private fun SetupTopBar(onBack: () -> Unit) {
                 contentDescription = AppStrings.get("setup.back", lang)
             )
         }
-        Text(
-            text       = AppStrings.get("setup.edit_profile", lang),
-            style      = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        if (showTitle) {
+            Text(
+                text       = AppStrings.get("setup.edit_profile", lang),
+                style      = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -169,7 +171,7 @@ private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean) {
     val lang = LocalAppLanguage.current
     if (!hasTopBar) Spacer(Modifier.height(Spacing.xxl))
     if (!isEditMode) Text("🌸", fontSize = EmojiSize.Splash)
-    if (!hasTopBar) {
+    if (!(isEditMode && hasTopBar)) {
         Text(
             text       = AppStrings.get(if (isEditMode) "setup.edit_profile" else "setup.welcome", lang),
             style      = MaterialTheme.typography.headlineMedium,

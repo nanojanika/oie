@@ -55,7 +55,7 @@ fun ProfileEditorRoute(viewModel: ProfileEditorViewModel, onClose: () -> Unit) {
 
     SetupScreen(
         existingProfile = if (setupComplete) state.profile else null,
-        onCancel = if (setupComplete && !state.accountDeletionInProgress) onClose else null,
+        onCancel = if (!state.accountDeletionInProgress) onClose else null,
         roleChangePending = state.roleChangePending,
         onRequestRoleChange = { viewModel.onEvent(ProfileEditorEvent.RequestRoleChange) },
         onDeleteAccount = { viewModel.onEvent(ProfileEditorEvent.DeleteAccount) },

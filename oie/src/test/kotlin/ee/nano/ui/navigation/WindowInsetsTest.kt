@@ -69,6 +69,29 @@ class WindowInsetsTest {
     }
 
     @Test
+    fun `the first-setup back button lies below the status bar, inset once`() {
+        show {
+            SetupScreen(existingProfile = null, onCancel = {}) {}
+        }
+
+        val back = composeRule.onNodeWithContentDescription(AppStrings.get("setup.back", lang))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("back button top ${back.top} px must be below the $STATUS_PX px status bar", back.top >= STATUS_PX)
+        assertTrue("back button top ${back.top} px must not carry the status bar twice", back.top < 2 * STATUS_PX)
+    }
+
+    @Test
+    fun `the first-setup form with a cancel ends above the keyboard`() {
+        show(imePx = IME_PX) {
+            SetupScreen(existingProfile = null, onCancel = {}) {}
+        }
+
+        val form = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("form bottom ${form.bottom} px must end above the keyboard at ${rootHeight() - IME_PX} px", form.bottom <= rootHeight() - IME_PX + 1f)
+    }
+
+    @Test
     fun `the setup form ends above the keyboard`() {
         show(imePx = IME_PX) {
             SetupScreen(existingProfile = null) {}
