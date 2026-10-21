@@ -1,33 +1,18 @@
 package ee.nano.sync
 
-import dev.gitlive.firebase.Firebase
-import dev.gitlive.firebase.auth.auth
-import dev.gitlive.firebase.firestore.firestore
 import ee.nano.app.BuildFlags
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
 
 object FirebaseSpike {
-    private const val FIRESTORE_EMULATOR_PORT = 8080
-    private const val AUTH_EMULATOR_PORT = 9099
-
-    @OptIn(ExperimentalAtomicApi::class)
-    private val emulatorsConfigured = AtomicBoolean(false)
-
-    @OptIn(ExperimentalAtomicApi::class)
     @Suppress("TooGenericExceptionCaught")
     suspend fun run(flags: BuildFlags): String {
         if (flags.debug && !flags.useFirebaseEmulators && !flags.firebaseDebugProduction) {
             return "Firebase off (debug build without opt-in, as pollen)"
         }
         return try {
-            val auth = Firebase.auth
-            val firestore = Firebase.firestore
-            if (flags.useFirebaseEmulators && emulatorsConfigured.compareAndSet(expectedValue = false, newValue = true)) {
-                auth.useEmulator(flags.firebaseEmulatorHost, AUTH_EMULATOR_PORT)
-                firestore.useEmulator(flags.firebaseEmulatorHost, FIRESTORE_EMULATOR_PORT)
-            }
+            val provider = FirebaseProviderImpl(flags)
+            val auth = provider.auth
+            val firestore = provider.firestore
             val uid = (if (flags.useFirebaseEmulators) null else auth.currentUser?.uid)
                 ?: auth.signInAnonymously().user?.uid
                 ?: return "sign-in returned no user"

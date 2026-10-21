@@ -1,0 +1,252 @@
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
+package ee.nano.sync
+
+import ee.nano.domain.model.DayRecordMerge
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.RemoteStamps
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.sync.SyncedCollection
+import ee.nano.util.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.fetchAndUpdate
+import kotlin.time.Clock
+
+internal class PendingRemoteCleanupFlusher(
+    private val scope: CoroutineScope,
+    private val pendingCleanups: IPendingCleanupRepository,
+    private val diaryEntries: IDiaryEntryRepository,
+    private val symptomCatalog: ISymptomCatalogRepository,
+    private val dayMarks: IDayMarkRepository,
+    private val diaryWrites: DiaryRemoteWrites,
+    private val medicationWrites: MedicationRemoteWrites,
+    private val syncAuth: SyncAuthState,
+    private val profileStore: IUserProfileRepository,
+    ownRemoteData: OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val stamps: RemoteStamps,
+    private val restoreCheck: RestoredQueueCheck,
+    clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    writeOrder: RemoteWriteOrder = RemoteWriteOrder()
+) : RemoteCleanupFlush, BacklogDrain {
+
+    private val remoteCleanupLock = Mutex()
+
+    private val rerunRequested = AtomicBoolean(false)
+
+    private val started = AtomicBoolean(false)
+
+    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
+    private val retryScheduled = AtomicBoolean(false)
+
+    private val deleteOutbox = RemoteDeleteOutbox(
+        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
+        SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
+        onSent = { failure -> if (failure == null) retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
+    )
+
+    val remoteDeletes: RemoteDeleteQueue = StatusQueueingDeletes(deleteOutbox, pendingCleanups) { flushPendingRemoteCleanups() }
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        scope.launch {
+            combine(
+                syncAuth.currentUid,
+                profileStore.profileFlow,
+                linkedChildrenData.linkedChildren,
+                dependentsData.dependents
+            ) { uid, profile, children, dependents ->
+                FlushTrigger(
+                    uid = uid,
+                    active = !profile.isInactive,
+                    children = children.filterNot { it.isInactive }.mapTo(HashSet()) { it.uid },
+                    dependents = dependents.mapTo(HashSet()) { it.id }
+                )
+            }
+                .distinctUntilChanged()
+                .collect { if (it.uid != null && it.active) flushPendingRemoteCleanups() }
+        }
+    }
+
+    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
+
+    private fun onSendFailure(e: Exception) {
+        when {
+            e.isPermissionDenied() -> diaryWrites.reportWriteRejected()
+            e.isRetryable() -> scheduleRetry()
+        }
+    }
+
+    private fun scheduleRetry() {
+        if (!retryScheduled.compareAndSet(false, true)) return
+        val pause = retryDelayMillis.fetchAndUpdate { minOf(it * 2, MAX_RETRY_DELAY_MILLIS) }
+        scope.launch {
+            delay(pause)
+            retryScheduled.store(false)
+            flushPendingRemoteCleanups()
+        }
+    }
+
+    override fun flushPendingRemoteCleanups(): Job = scope.launch {
+        rerunRequested.store(true)
+        if (!remoteCleanupLock.tryLock()) return@launch
+        try {
+            while (rerunRequested.exchange(false)) runPendingRemoteCleanups()
+        } finally {
+            remoteCleanupLock.unlock()
+        }
+    }
+
+    override suspend fun drain(): DrainResult {
+        try {
+            return remoteCleanupLock.withLock {
+                var result = DrainResult.CLEAR
+                rerunRequested.store(true)
+                while (rerunRequested.exchange(false)) result = runPendingRemoteCleanups()
+                result
+            }
+        } finally {
+            if (rerunRequested.load()) flushPendingRemoteCleanups()
+        }
+    }
+
+    private suspend fun runPendingRemoteCleanups(): DrainResult {
+        val ownUid = syncAuth.currentUid.value ?: return DrainResult.LEFT
+        if (profileStore.profileFlow.value.isInactive) return DrainResult.LEFT
+        val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            logCleanupFailure("pending remote cleanups unreadable", e)
+            return DrainResult.RETRY
+        }
+        restoreCheck.onQueueRead(pending.map(::restoreStamp))
+        var failed = false
+        var retryable = false
+        var left = false
+        var rejected = false
+        for (cleanup in pending) {
+            val uid = cleanupUid(cleanup.targetUid, ownUid)
+            if (uid == null) {
+                left = true
+                continue
+            }
+            try {
+                if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id) else left = true
+            } catch (e: SyncService.ChildUnlinkedException) {
+                left = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logCleanupFailure("remote cleanup ${cleanup.kind} failed", e) { "loser ${cleanup.loserId}" }
+                failed = true
+                if (e.isRetryable()) retryable = true else left = true
+                if (!(rejected && e.isPermissionDenied())) onSendFailure(e)
+                rejected = rejected || e.isPermissionDenied()
+            }
+        }
+        if (!failed) retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
+        return when {
+            retryable -> DrainResult.RETRY
+            left -> DrainResult.LEFT
+            else -> DrainResult.CLEAR
+        }
+    }
+
+    private fun Exception.isRetryable() = !isPermissionDenied() && this !is SyncService.DependentBeingDeletedException
+
+    private fun logCleanupFailure(what: String, e: Exception, detail: (() -> String)? = null) {
+        AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)
+    }
+
+    private fun cleanupUid(targetUid: String?, ownUid: String): String? =
+        writableNamespace(targetUid, ownUid, dependentsData, linkedChildrenData)
+
+    private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
+        when (cleanup.kind) {
+            in PendingRemoteCleanup.DELETE_KINDS -> return deleteOutbox.sendQueued(cleanup, uid)
+            in PendingRemoteCleanup.STATUS_KINDS -> sendStatusChange(cleanup, uid)
+            PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
+                val survivor = diaryEntries.getEntryWithRows(cleanup.survivorId)?.entry
+                val restored = survivor != null && restoreCheck.needsCheck(survivor.updatedAt)
+                fun newerOnServer(stamp: Long?) = survivor != null && stamp != null && stamp > survivor.updatedAt
+                if (survivor != null && !(restored && newerOnServer(serverStamp(uid, survivor.id)))) {
+                    diaryEntries.getEntryWithRows(survivor.id)?.let { now ->
+                        val symptomIds = now.symptoms.map { it.symptomId }.toSet()
+                        diaryWrites.uploadDiaryEntryFullAwait(
+                            uid, now.entry, now.symptoms, now.allergens,
+                            symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
+                        )
+                    }
+                }
+                if (cleanup.loserId != cleanup.survivorId && !(restored && newerOnServer(serverStamp(uid, cleanup.loserId)))) {
+                    diaryWrites.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
+                }
+            }
+            PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS -> {
+                if (cleanup.targetUid != null) return true
+                val remoteMarks = diaryWrites.fetchSymptomMarks(uid)
+                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), remoteMarks)
+                val serverStamps = remoteMarks.associate { it.id to it.updatedAt }
+                plan.survivors.forEach { planned ->
+                    val fresh = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
+                    if (restoreCheck.needsCheck(fresh.updatedAt) && (serverStamps[fresh.id] ?: 0L) > fresh.updatedAt) return@forEach
+                    val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
+                    if (merged != fresh) dayMarks.updateSymptomMark(merged)
+                    diaryWrites.uploadSymptomMarkAwait(uid, merged)
+                }
+                plan.loserIds.forEach { diaryWrites.deleteSymptomMarkRemoteAwait(uid, it) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private suspend fun sendStatusChange(change: PendingRemoteCleanup, uid: String) {
+        val status = PendingRemoteCleanup.STATUS_KINDS.getValue(change.kind)
+        try {
+            medicationWrites.uploadMedicationStatusAwait(uid, change.loserId, status, change.survivorId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!e.isPermissionDenied() && !e.isNotFound()) throw e
+            AppLog.d(SYNC_VIEW_MODEL_LOG_TAG) { "status change of course ${change.loserId} dropped: ${if (e.isNotFound()) "gone" else "refused as stale"}" }
+        }
+    }
+
+    private suspend fun serverStamp(uid: String, entryId: Long): Long? = stamps.serverUpdatedAt(uid, SyncedCollection.DIARY_ENTRIES, entryId)
+
+    private suspend fun restoredCopyStamp(tombstone: PendingRemoteCleanup, uid: String): Long? =
+        if (restoreCheck.needsCheck(tombstone.survivorId)) stamps.serverUpdatedAt(uid, collectionOf(tombstone.kind), tombstone.loserId) else null
+
+    private fun restoreStamp(cleanup: PendingRemoteCleanup): Long = when (cleanup.kind) {
+        in PendingRemoteCleanup.DELETE_KINDS -> cleanup.survivorId
+        in PendingRemoteCleanup.STATUS_KINDS -> Long.MAX_VALUE
+        else -> 0L
+    }
+
+    private companion object {
+        const val FIRST_RETRY_DELAY_MILLIS = 30_000L
+        const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L
+    }
+}

@@ -8,13 +8,18 @@ plugins {
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
-fun localFlag(name: String): Boolean = when (val value = localProperties.getProperty(name)?.trim()?.lowercase()) {
+fun localFlag(name: String): Boolean = when (
+    val value = providers.gradleProperty(name).orNull?.trim()?.lowercase()
+        ?: localProperties.getProperty(name)?.trim()?.lowercase()
+) {
     null, "", "false" -> false
     "true" -> true
     else -> throw GradleException("local.properties: $name must be true or false, not \"$value\"")
 }
 val useFirebaseEmulators = localFlag("firestore.emulator")
-val firebaseEmulatorHost = localProperties.getProperty("firestore.emulator.host")?.trim()?.takeIf { it.isNotEmpty() } ?: "10.0.2.2"
+val firebaseEmulatorHost = providers.gradleProperty("firestore.emulator.host").orNull?.trim()?.takeIf { it.isNotEmpty() }
+    ?: localProperties.getProperty("firestore.emulator.host")?.trim()?.takeIf { it.isNotEmpty() }
+    ?: "10.0.2.2"
 check(Regex("[A-Za-z0-9.:\\[\\]-]+").matches(firebaseEmulatorHost)) {
     "local.properties: firestore.emulator.host must be a host name or IP address, not \"$firebaseEmulatorHost\""
 }
