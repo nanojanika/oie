@@ -20,6 +20,7 @@ import ee.nano.domain.sync.*
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.notification.MedicationReminderScheduler
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.FirestoreDependentAdoption
@@ -73,7 +74,7 @@ val repositoryModule = module {
         SyncService(
             context = androidContext(), scope = get(), profileStore = get(), medications = get(), localDataWipe = get(),
             reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER), clock = get(),
-            writeOrder = get()
+            writeOrder = get(), accountDeletionGuard = get()
         )
     } binds arrayOf(
         SyncAuthState::class,
@@ -167,7 +168,13 @@ val profileModule = module {
 }
 
 val reminderModule = module {
-    singleOf(::MedicationReminderScheduler) { bind<IMedicationReminderScheduler>() }
+    single { AccountDeletionGuard() }
+    single {
+        MedicationReminderScheduler(
+            context = androidContext(), medications = get(), personCache = get(), clock = get(), scope = get(),
+            deletionGuard = get()
+        )
+    } bind IMedicationReminderScheduler::class
 }
 
 val medicationModule = module {

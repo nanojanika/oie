@@ -35,6 +35,7 @@ import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -345,6 +346,71 @@ class SyncServiceDeletionTest {
         store.hangCommit = false
         assertTrue("not refused", syncService.deleteAccount())
         coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a deletion waits for a reminder write in flight before its first read`() = runTest {
+        val guard = AccountDeletionGuard()
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        seedAccount()
+        val release = CompletableDeferred<Unit>()
+        var readsWhenWritten: Int? = null
+        val write = async { guard.since().writeIfClear { release.await(); readsWhenWritten = store.reads } }
+        runCurrent()
+
+        val deletion = async { syncService.deleteAccount() }
+        advanceTimeBy(1_000)
+        assertEquals("no read while the write is in flight", 0, store.reads)
+        assertTrue(syncService.accountDeletionRunning.value)
+        assertNull("a write marked now is refused", guard.since().writeIfClear { "written" })
+
+        release.complete(Unit)
+        assertEquals(Unit, write.await())
+        assertTrue(deletion.await())
+        assertEquals(0, readsWhenWritten)
+    }
+
+    @Test
+    fun `a deletion awaits the pending writes before its first read and still runs when they time out`() = runTest {
+        seedAccount()
+        store.pendingWrites = TaskCompletionSource<Void>().task
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(0, store.readsWhenPendingWritesAwaited)
+        assertEquals("users/$UID/profile/data", store.deleted.last())
+    }
+
+    @Test
+    fun `a deletion whose remote part fails plans every reminder again, a successful or refused one does not`() = runTest {
+        seedAccount()
+        store.failCommit = true
+        assertFalse(syncService.deleteAccount())
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+
+        store.hangCommit = true
+        store.failCommit = false
+        val held = async { syncService.deleteAccount() }
+        runCurrent()
+        assertFalse("refused", syncService.deleteAccount())
+        store.hangCommit = false
+        assertFalse(held.await())
+        verify(exactly = 2) { reminders.rescheduleAllReminders() }
+
+        assertTrue(syncService.deleteAccount())
+        verify(exactly = 2) { reminders.rescheduleAllReminders() }
+    }
+
+    @Test
+    fun `a deletion cancelled in its remote part plans every reminder again`() = runTest {
+        seedAccount()
+        store.hangCommit = true
+        val first = launch { syncService.deleteAccount() }
+        runCurrent()
+        first.cancel()
+        first.join()
+
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
     }
 
     @Test
@@ -1079,9 +1145,13 @@ class SyncServiceDeletionTest {
         var reads = 0
         private var autoIds = 0
 
+        var pendingWrites: Task<Void> = Tasks.forResult(null)
+        var readsWhenPendingWritesAwaited: Int? = null
+
         init {
             every { db.collection(any()) } answers { coll(firstArg()) }
             every { db.batch() } answers { newBatch() }
+            every { db.waitForPendingWrites() } answers { readsWhenPendingWritesAwaited = reads; pendingWrites }
         }
 
         fun seed(collectionPath: String, vararg ids: String) {

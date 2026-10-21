@@ -67,6 +67,7 @@ class FakeFirestore {
     init {
         every { db.collection(any()) } answers { collection(firstArg()) }
         every { db.batch() } answers { newBatch() }
+        every { db.waitForPendingWrites() } answers { Tasks.forResult(null) }
     }
 
     fun seed(path: String, data: Map<String, Any?> = emptyMap()) {

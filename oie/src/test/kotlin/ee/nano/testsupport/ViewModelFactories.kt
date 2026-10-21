@@ -60,6 +60,7 @@ import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.RemoteWriteOrder
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.navigation.AppViewModel
@@ -392,10 +393,11 @@ internal fun syncService(
     ioDispatcher: CoroutineDispatcher = scope.coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher ?: Dispatchers.Unconfined,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     clock: IClock = DefaultClock(),
+    accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
-    ioDispatcher = ioDispatcher, clock = clock, writeOrder = writeOrder,
+    ioDispatcher = ioDispatcher, clock = clock, writeOrder = writeOrder, accountDeletionGuard = accountDeletionGuard,
 )
 
 internal fun databaseGateViewModel(opener: IDiaryDatabaseOpener) = DatabaseGateViewModel(opener = opener)
