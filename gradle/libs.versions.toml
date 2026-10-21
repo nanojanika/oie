@@ -17,7 +17,7 @@ room2ForWorkManager = "2.8.5"
 retrofit = "3.0.0"
 okhttp = "5.5.0"
 kotlinxSerializationJson = "1.11.0"
-firebaseBom = "35.0.0"
+firebaseBom = "35.0.2"
 koin = "4.2.2"
 work = "2.12.0"
 junit = "4.13.2"
@@ -40,6 +40,7 @@ kotlinxDatetime = "0.8.0"
 kotlincryptoHash = "0.8.0"
 kotlincryptoRandom = "0.6.0"
 annotation = "1.11.0"
+gitlive = "2.7.0"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -75,6 +76,8 @@ okhttp-logging-interceptor = { module = "com.squareup.okhttp3:logging-intercepto
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
+gitlive-firebase-auth = { module = "dev.gitlive:firebase-auth", version.ref = "gitlive" }
+gitlive-firebase-firestore = { module = "dev.gitlive:firebase-firestore", version.ref = "gitlive" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 junit = { module = "junit:junit", version.ref = "junit" }

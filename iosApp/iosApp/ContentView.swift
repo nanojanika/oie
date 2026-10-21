@@ -1,9 +1,15 @@
 import SwiftUI
 import Shared
 
+#if DEBUG
+private let debugBuild = true
+#else
+private let debugBuild = false
+#endif
+
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        MainViewControllerKt.MainViewController(debug: debugBuild)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
