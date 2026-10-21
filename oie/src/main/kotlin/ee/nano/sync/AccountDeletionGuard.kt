@@ -2,10 +2,13 @@ package ee.nano.sync
 
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
@@ -18,6 +21,12 @@ class AccountDeletionGuard {
     val running: StateFlow<Boolean> = runningState.asStateFlow()
 
     @Volatile internal var remoteUnfinished = false
+
+    @Volatile var accountDeleted = false
+        private set
+
+    @Volatile var localDataLeft = false
+        private set
 
     internal inline fun <T> runIfFree(refused: T, noinline onRemoteUnfinished: () -> Unit = {}, block: () -> T): T {
         var replan = false
@@ -55,10 +64,9 @@ class AccountDeletionGuard {
     }
 
     internal suspend fun awaitWritesBeforeReading(pendingWrites: suspend () -> Unit) {
-        val writesDone = withTimeoutOrNull(REMINDER_WRITES_WAIT_MS) {
+        withTimeoutOrNull(GUARDED_WRITES_WAIT_MS) {
             while (writesInFlight.get() > 0) delay(WRITES_POLL_MS)
-        }
-        if (writesDone == null) AppLog.w(TAG, "Reminder writes still in flight after $REMINDER_WRITES_WAIT_MS ms; deleting anyway")
+        } ?: throw WritesInFlightException()
         val acknowledged = try {
             withTimeoutOrNull(PENDING_WRITES_WAIT_MS) { pendingWrites() } != null
         } catch (e: CancellationException) {
@@ -70,12 +78,29 @@ class AccountDeletionGuard {
         if (!acknowledged) AppLog.w(TAG, "Pending writes not acknowledged after $PENDING_WRITES_WAIT_MS ms; deleting anyway")
     }
 
+    fun flushWhenReleased(scope: CoroutineScope, flush: () -> Unit) {
+        scope.launch {
+            running.first { !it }
+            flush()
+        }
+    }
+
     internal fun remoteFinished() {
         remoteUnfinished = false
+        accountDeleted = true
+    }
+
+    internal fun localWipeFailed() {
+        localDataLeft = true
     }
 
     class Since internal constructor(private val guard: AccountDeletionGuard, private val mark: Int) {
         fun isClear(): Boolean = !guard.runningState.value && guard.started.get() == mark
+
+        fun queueMaySend(): Boolean = isClear() && !guard.localDataLeft
+
+        fun takenFactMaySend(hasRoomCourse: Boolean): Boolean =
+            !guard.accountDeleted || (hasRoomCourse && !guard.localDataLeft)
 
         suspend fun <T> writeIfClear(write: suspend () -> T): T? {
             guard.writesInFlight.incrementAndGet()
@@ -85,13 +110,24 @@ class AccountDeletionGuard {
                 guard.writesInFlight.decrementAndGet()
             }
         }
+
+        fun <T> issueIfClear(issue: () -> T): T? {
+            guard.writesInFlight.incrementAndGet()
+            try {
+                return if (queueMaySend()) issue() else null
+            } finally {
+                guard.writesInFlight.decrementAndGet()
+            }
+        }
     }
+
+    internal class WritesInFlightException : java.io.IOException("Writes still in flight after $GUARDED_WRITES_WAIT_MS ms")
 
     private companion object {
         const val TAG = "AccountDeletionGuard"
         const val NEVER_CLEAR = -1
         const val WRITES_POLL_MS = 50L
-        const val REMINDER_WRITES_WAIT_MS = 10_000L
+        const val GUARDED_WRITES_WAIT_MS = 10_000L
         const val PENDING_WRITES_WAIT_MS = 10_000L
     }
 }

@@ -165,7 +165,7 @@ internal fun <R> remoteCleanupFlusher(
         R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
         scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync,
-        NoServerReads, closedRestoreCheck(), clock, writeOrder,
+        NoServerReads, closedRestoreCheck(), clock, writeOrder, AccountDeletionGuard(),
     )
 
 private object NoServerReads : RemoteStamps {

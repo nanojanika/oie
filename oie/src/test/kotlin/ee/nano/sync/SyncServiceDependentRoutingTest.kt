@@ -1,5 +1,8 @@
 package ee.nano.sync
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
 import android.content.Context
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
@@ -57,6 +60,7 @@ class SyncServiceDependentRoutingTest {
     private val queue = FakePendingCleanupRepository()
     private val order = RemoteWriteOrder()
     private lateinit var service: SyncService
+    private val guard = AccountDeletionGuard()
     private lateinit var marks: CollectionReference
     private lateinit var dependentRoot: DocumentReference
     private lateinit var ownRoot: DocumentReference
@@ -70,7 +74,7 @@ class SyncServiceDependentRoutingTest {
         service = syncService(
             context = mockk<Context>(relaxed = true), scope = scope, profileStore = mockk<UserProfileStore>(relaxed = true),
             medications = FakeMedicationRepository(), firebase = FakeFirebaseProvider.online(mockk<FirebaseAuth>(relaxed = true), db),
-            pendingCleanups = queue, writeOrder = order
+            pendingCleanups = queue, writeOrder = order, accountDeletionGuard = guard
         )
         scope.runCurrent()
         currentUid().value = ME
@@ -298,6 +302,34 @@ class SyncServiceDependentRoutingTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> stateField(target: Any, name: String): MutableStateFlow<T> = field(target, name) as MutableStateFlow<T>
+
+    @Test
+    fun `a held write is not sent once an account deletion started during its wait`() {
+        val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
+        service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
+        scope.runCurrent()
+        val release = CompletableDeferred<Unit>()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { guard.runIfFree(Unit) { release.await() } }
+
+        serverListsDependent()
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+        release.complete(Unit)
+        scope.runCurrent()
+    }
+
+    @Test
+    fun `after a deletion that left its rows on the device no live write is sent`() {
+        val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
+        serverListsDependent()
+        runBlocking { guard.runIfFree(Unit) { guard.remoteFinished(); guard.localWipeFailed() } }
+
+        service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+    }
 
     private companion object {
         const val ME = "parent-123"

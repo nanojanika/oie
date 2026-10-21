@@ -247,13 +247,14 @@ class SyncService(
     }
 
     private fun <T> liveWrite(uid: String, record: Tombstone, remoteOnly: Boolean, sent: T, write: (current: String, isDep: Boolean, sent: T) -> Unit) {
-        if (dependentCleanup.skipDeletingDependent(uid) || uid in unlinked) return
+        val deletions = accountDeletionGuard.since()
+        if (dependentCleanup.skipDeletingDependent(uid) || uid in unlinked || !deletions.queueMaySend()) return
         val current = currentUid.value ?: return
         val generation = unlinked.generation(uid)
         val stillWanted = {
             currentUid.value == current && !dependentCleanup.skipDeletingDependent(uid) && uid !in unlinked && unlinked.generation(uid) == generation
         }
-        heldBack.route(HeldBackWrites.Write(uid, current, record, stillWanted) { write(current, it, sent) }, remoteOnly)
+        heldBack.route(HeldBackWrites.Write(uid, current, record, stillWanted) { deletions.issueIfClear { write(current, it, sent) } }, remoteOnly)
     }
 
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) =
@@ -487,6 +488,7 @@ class SyncService(
                 AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
             }
             val wiped = localDataWipe.clearAllUserDataRetrying()
+            if (!wiped) accountDeletionGuard.localWipeFailed()
             profileStore.clearProfile()
             authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
             if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
@@ -534,7 +536,9 @@ class SyncService(
     }
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (dependentCleanup.skipDeletingDependent(dId)) return
-        diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime()))
+        accountDeletionGuard.since().issueIfClear {
+            diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime()))
+        }
     }
     override fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
     override fun getOwnerNickname(): String? = profileStore.get().nickname

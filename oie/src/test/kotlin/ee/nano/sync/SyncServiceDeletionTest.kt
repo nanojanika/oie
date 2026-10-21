@@ -516,10 +516,17 @@ class SyncServiceDeletionTest {
 
     @Test
     fun `a local wipe that fails twice still signs out and reports the data left on the device`() = runTest {
+        val guard = AccountDeletionGuard()
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
         seedAccount()
         coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
+        var leftWhileHeld: Boolean? = null
+        every { profileStore.clearProfile() } answers { leftWhileHeld = guard.localDataLeft && guard.running.value }
 
         assertTrue(syncService.deleteAccount())
+        assertEquals("the queues are told while the guard is held", true, leftWhileHeld)
+        assertTrue(guard.accountDeleted)
+        assertFalse(guard.since().queueMaySend())
 
         coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
         verify(exactly = 1) { profileStore.clearProfile() }

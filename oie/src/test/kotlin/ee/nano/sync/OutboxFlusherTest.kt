@@ -44,6 +44,8 @@ import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.closedRestoreCheck
 import ee.nano.testsupport.openRestoreCheck
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -96,8 +98,22 @@ class OutboxFlusherTest {
 
     private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
         backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true), DefaultClock()
+        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true), DefaultClock(), guard
     )
+
+    private val guard = AccountDeletionGuard()
+
+    private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
+        val release = CompletableDeferred<Unit>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            guard.runIfFree(Unit) {
+                release.await()
+                if (finish) guard.remoteFinished()
+                if (wipeFailed) guard.localWipeFailed()
+            }
+        }
+        return release
+    }
 
     private suspend fun pending() = outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
 
@@ -200,7 +216,7 @@ class OutboxFlusherTest {
         val statusQueue = io.mockk.mockk<RemoteDeleteQueue>(relaxed = true)
         val flusher = OutboxFlusher(
             backgroundScope, outbox, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue, DefaultClock()
+            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue, DefaultClock(), guard
         )
 
         flusher.flushOutbox().join()
@@ -731,6 +747,102 @@ class OutboxFlusherTest {
         assertEquals(listOf("serverCopy", "uploadQuickMarkAwait"), sync.callNames())
         val stored = dao.getQuickMarkById(id)!!
         assertEquals("🌸" to SyncState.SYNCED, stored.icon to stored.syncState)
+    }
+
+    @Test
+    fun `a pass while an account deletion runs writes nothing, and the end of a deletion that kept the account sends the rows`() = outboxTest {
+        sync.currentUid.value = ME
+        val flusher = flusher()
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val release = deletion()
+
+        flusher.flushOutbox().join()
+        assertEquals("the worker leaves the rows", DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(listOf("Quick" to id), pending())
+
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `a deletion that starts after the pass read the queue stops the write the pass had not made yet`() = outboxTest {
+        sync.currentUid.value = ME
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        var release: CompletableDeferred<Unit>? = null
+        val deletionStartsBeforeTheWrite = object : IOutboxRepository by outbox {
+            override suspend fun isUnchanged(row: OutboxRow): Boolean {
+                if (release == null) release = deletion()
+                return outbox.isUnchanged(row)
+            }
+        }
+        val flusher = flusher(deletionStartsBeforeTheWrite)
+
+        assertEquals("the worker leaves the row", DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertTrue(sync.calls.isEmpty())
+        assertEquals(listOf("Quick" to id), pending())
+
+        release!!.complete(Unit)
+        runCurrent()
+        assertEquals("sent once the deletion ended with the account kept", 1, sent("uploadQuickMarkAwait").size)
+    }
+
+    @Test
+    fun `a deletion waits for a send in flight, and its row is marked before the deletion reads`() = outboxTest {
+        sync.currentUid.value = ME
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val server = CompletableDeferred<Unit>()
+        sync.duringAwait = { server.await() }
+        val flush = flusher().flushOutbox()
+        runCurrent()
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
+
+        var syncStateAtRead: SyncState? = null
+        val deletion = backgroundScope.async {
+            guard.runIfFree(false) {
+                guard.awaitWritesBeforeReading {}
+                syncStateAtRead = dao.getQuickMarkById(id)!!.syncState
+                true
+            }
+        }
+        advanceTimeBy(5_000)
+        assertEquals("still waiting for the send", null, syncStateAtRead)
+        server.complete(Unit)
+        flush.join()
+        assertTrue(deletion.await())
+        assertEquals(SyncState.SYNCED, syncStateAtRead)
+    }
+
+    @Test
+    fun `after a deletion whose local wipe failed no row goes to the next account in this process`() = outboxTest {
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        deletion(finish = true, wipeFailed = true).complete(Unit)
+        runCurrent()
+        sync.currentUid.value = "new-anonymous"
+        val flusher = flusher()
+        flusher.start()
+        runCurrent()
+
+        flusher.flushOutbox().join()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(1, pending().size)
+    }
+
+    @Test
+    fun `after a deletion whose wipe succeeded the next account's rows go as usual`() = outboxTest {
+        deletion(finish = true).complete(Unit)
+        runCurrent()
+        sync.currentUid.value = "new-anonymous"
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+
+        assertEquals(DrainResult.CLEAR, flusher().drain())
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
     }
 
     private companion object {
