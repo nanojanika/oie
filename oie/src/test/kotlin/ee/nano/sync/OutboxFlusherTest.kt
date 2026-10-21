@@ -101,7 +101,7 @@ class OutboxFlusherTest {
         sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true), DefaultClock(), guard
     )
 
-    private val guard = AccountDeletionGuard()
+    private var guard = AccountDeletionGuard()
 
     private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
         val release = CompletableDeferred<Unit>()
@@ -843,6 +843,60 @@ class OutboxFlusherTest {
 
         assertEquals(DrainResult.CLEAR, flusher().drain())
         assertEquals(1, sent("uploadQuickMarkAwait").size)
+    }
+
+    private fun TestScope.restartAfterDeletion(phase: AccountDeletionMarker.Phase, finish: suspend () -> Unit) {
+        val marker = AccountDeletionMarker(Files.createTempDirectory("marker").toFile().resolve(AccountDeletionMarker.FILE_NAME))
+        marker.write(phase, ME)
+        guard = AccountDeletionGuard(marker)
+        assertTrue(guard.finishInterrupted(backgroundScope, {}) { finish() })
+    }
+
+    @Test
+    fun `after a restart the deleted account's pending rows are wiped before the queue sends, and the next account's rows go`() = outboxTest {
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val wipe = CompletableDeferred<Unit>()
+        restartAfterDeletion(AccountDeletionMarker.Phase.LOCAL) {
+            wipe.await()
+            ee.nano.data.repository.LocalDataWipeImpl(dao).clearAllUserData()
+            guard.localWiped(ME)
+            guard.markers.finished()
+        }
+        sync.currentUid.value = "new-anonymous"
+        val flusher = flusher()
+        flusher.start()
+        runCurrent()
+        flusher.flushOutbox().join()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertEquals("nothing while the start finishes the deletion", emptyList<FakeSyncRoles.Call>(), sync.calls)
+
+        wipe.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+
+        val next = dayMarks.insertQuickMark(QuickMark(id = 12, date = DAY, icon = "🌸", createdAt = 600))
+        assertEquals(DrainResult.CLEAR, flusher.drain())
+        assertEquals(listOf(next), sent("uploadQuickMarkAwait").map { (it.args.last() as QuickMark).id })
+    }
+
+    @Test
+    fun `after a restart whose wipe fails again no row of the deleted account goes to the next one`() = outboxTest {
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        restartAfterDeletion(AccountDeletionMarker.Phase.LOCAL) { guard.localWipeFailed() }
+        runCurrent()
+        assertFalse(guard.running.value)
+        sync.currentUid.value = "new-anonymous"
+        val flusher = flusher()
+        flusher.start()
+        runCurrent()
+
+        flusher.flushOutbox().join()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        advanceUntilIdle()
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(1, pending().size)
     }
 
     private companion object {

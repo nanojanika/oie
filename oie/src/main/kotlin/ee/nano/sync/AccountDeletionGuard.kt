@@ -3,6 +3,8 @@ package ee.nano.sync
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +15,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
-class AccountDeletionGuard {
+class AccountDeletionGuard(
+    marker: AccountDeletionMarker? = null,
+) {
+    internal val markers = DeletionMarkerRun(marker)
+
     internal val lock = Mutex()
     internal val runningState = MutableStateFlow(false)
     internal val started = AtomicInteger(0)
@@ -33,19 +39,60 @@ class AccountDeletionGuard {
         try {
             return lock.runIfFree(refused) {
                 remoteUnfinished = true
+                markers.reset()
                 runningState.value = true
                 started.incrementAndGet()
                 try {
                     block()
                 } finally {
-                    runningState.value = false
                     replan = remoteUnfinished
+                    if (replan) markers.endedUnfinished()
+                    if (!replan && markers.phase == AccountDeletionMarker.Phase.LOCAL) localWipeFailed()
+                    markers.reset()
+                    runningState.value = false
                     remoteUnfinished = false
                 }
             }
         } finally {
             if (replan) replanAfterUnfinished(onRemoteUnfinished)
         }
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    fun finishInterrupted(
+        scope: CoroutineScope,
+        onRemoteUnfinished: () -> Unit,
+        finish: suspend (AccountDeletionMarker.State) -> Unit,
+    ): Boolean {
+        val state = markers.read()
+        if (state == null || !lock.tryLock()) return false
+        val remote = state.phase == AccountDeletionMarker.Phase.REMOTE || state.uid == null
+        remoteUnfinished = remote
+        if (!remote) {
+            accountDeleted = true
+            if (state.phase == AccountDeletionMarker.Phase.LOCAL) localDataLeft = true
+        }
+        runningState.value = true
+        started.incrementAndGet()
+        AppLog.w(TAG, "An account deletion was interrupted (${state.phase}); finishing it before anything syncs")
+        scope.launch(start = CoroutineStart.ATOMIC) {
+            var replan = false
+            try {
+                finish(state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Finishing the interrupted account deletion failed", e)
+            } finally {
+                replan = remoteUnfinished
+                if (replan) markers.clear()
+                remoteUnfinished = false
+                runningState.value = false
+                lock.unlock()
+                if (replan) replanAfterUnfinished(onRemoteUnfinished)
+            }
+        }
+        return true
     }
 
     internal fun replanAfterUnfinished(onRemoteUnfinished: () -> Unit) {
@@ -88,10 +135,23 @@ class AccountDeletionGuard {
     internal fun remoteFinished() {
         remoteUnfinished = false
         accountDeleted = true
+        markers.remoteFinished()
+    }
+
+    internal fun interruptedPastRemote(uid: String) {
+        remoteUnfinished = false
+        accountDeleted = true
+        localDataLeft = true
+        markers.write(AccountDeletionMarker.Phase.LOCAL, uid)
     }
 
     internal fun localWipeFailed() {
         localDataLeft = true
+    }
+
+    internal fun localWiped(uid: String) {
+        localDataLeft = false
+        markers.wiped(uid)
     }
 
     class Since internal constructor(private val guard: AccountDeletionGuard, private val mark: Int) {

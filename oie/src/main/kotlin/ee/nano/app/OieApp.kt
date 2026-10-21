@@ -7,6 +7,7 @@ import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.notification.NotificationChannels
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.IdentitySwitchTidyUp
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
@@ -25,6 +26,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 
 class OieApp : Application(), Configuration.Provider {
 
@@ -73,7 +75,10 @@ class OieApp : Application(), Configuration.Provider {
         koinApplication.koin.get<IdentitySwitchTidyUp>().start(koinApplication.koin.get())
         koinApplication.koin.get<SyncBacklogScheduler>().start()
         val clock = koinApplication.koin.get<IClock>()
-        koinApplication.koin.get<SyncMedicationStatusesUseCase>().startDaily(koinApplication.koin.get(), today = { DateUtils.today(clock) })
+        val appScope = koinApplication.koin.get<CoroutineScope>()
+        koinApplication.koin.get<AccountDeletionGuard>().flushWhenReleased(appScope) {
+            koinApplication.koin.get<SyncMedicationStatusesUseCase>().startDaily(appScope, today = { DateUtils.today(clock) })
+        }
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
 

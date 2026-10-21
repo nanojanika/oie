@@ -21,6 +21,7 @@ import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.sync.AccountDeletionGuard
+import ee.nano.sync.AccountDeletionMarker
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.FirestoreDependentAdoption
@@ -168,7 +169,7 @@ val profileModule = module {
 }
 
 val reminderModule = module {
-    single { AccountDeletionGuard() }
+    single { AccountDeletionGuard(marker = AccountDeletionMarker(File(androidContext().noBackupFilesDir, AccountDeletionMarker.FILE_NAME))) }
     single {
         MedicationReminderScheduler(
             context = androidContext(), medications = get(), personCache = get(), clock = get(), scope = get(),

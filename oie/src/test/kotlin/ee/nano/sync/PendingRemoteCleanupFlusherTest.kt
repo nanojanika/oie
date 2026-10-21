@@ -51,7 +51,7 @@ class PendingRemoteCleanupFlusherTest {
         profile, sync, sync, sync, sync, restoreCheck, clock = { NOW }, deletionGuard = guard
     )
 
-    private val guard = AccountDeletionGuard()
+    private var guard = AccountDeletionGuard()
 
     private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
         val release = CompletableDeferred<Unit>()
@@ -109,6 +109,28 @@ class PendingRemoteCleanupFlusherTest {
         sync.currentUid.value = "new-anonymous"
         val flusher = flusher()
 
+        flusher.flushPendingRemoteCleanups().join()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertTrue(sync.calls.isEmpty())
+        assertEquals(1, queue.cleanups.size)
+    }
+
+    @Test
+    fun `after a restart the deleted account's cleanups wait for the interrupted wipe and never go to the next account`() = runTest {
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        val marker = AccountDeletionMarker(Files.createTempDirectory("marker").toFile().resolve(AccountDeletionMarker.FILE_NAME))
+        marker.write(AccountDeletionMarker.Phase.LOCAL, "me")
+        guard = AccountDeletionGuard(marker)
+        val wipe = CompletableDeferred<Boolean>()
+        assertTrue(guard.finishInterrupted(backgroundScope, {}) { if (!wipe.await()) guard.localWipeFailed() })
+        sync.currentUid.value = "new-anonymous"
+        val flusher = flusher()
+
+        flusher.flushPendingRemoteCleanups().join()
+        assertEquals("held from the start", DrainResult.LEFT, flusher.drain())
+        wipe.complete(false)
+        runCurrent()
         flusher.flushPendingRemoteCleanups().join()
         assertEquals(DrainResult.LEFT, flusher.drain())
         runCurrent()

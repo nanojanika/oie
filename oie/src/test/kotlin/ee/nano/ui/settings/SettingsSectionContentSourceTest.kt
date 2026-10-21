@@ -84,7 +84,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `sync startup neutralizes legacy guest session before firebase routing`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/SessionStart.kt").readText()
         assertTrue(
             "Sync startup must purge or restore stale guest-session state before routing Firebase identity",
             source.contains("profileStore.neutralizeLegacyGuestSession()")
