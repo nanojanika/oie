@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room3)
 }
 
 kotlin {
@@ -17,6 +19,9 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
     }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
@@ -28,6 +33,7 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors.set(true)
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
     sourceSets {
@@ -36,9 +42,68 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
+            implementation(libs.androidx.room3.runtime)
+            implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlincrypto.sha2)
+            implementation(libs.kotlincrypto.crypto.rand)
+            implementation(libs.androidx.annotation)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.sqlite.framework)
+        }
+        iosMain.dependencies {
+            implementation(libs.androidx.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.test.core)
+            implementation(libs.androidx.sqlite.bundled.jvm)
         }
     }
 }
+
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "2g"
+    jvmArgs(
+        "-XX:+EnableDynamicAgentLoading",
+        "--sun-misc-unsafe-memory-access=allow",
+        "--enable-native-access=ALL-UNNAMED",
+        "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
+    )
+}
+
+dependencies {
+    add("kspAndroid", libs.androidx.room3.compiler)
+    add("kspIosArm64", libs.androidx.room3.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room3.compiler)
+}
+
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
+val checkSchemaParity = tasks.register("checkSchemaParity") {
+    group = "verification"
+    description = "Fails when shared/schemas/…/17.json has a different identityHash than pollen/schemas/…/17.json."
+    val sharedSchema = layout.projectDirectory.file("schemas/ee.nano.data.local.DiaryDatabase/17.json")
+    val pollenSchema = rootProject.layout.projectDirectory.file("pollen/schemas/ee.nano.data.local.DiaryDatabase/17.json")
+    inputs.files(sharedSchema, pollenSchema)
+    dependsOn("copyRoomSchemas")
+    doLast {
+        fun hashOf(file: File): String = Regex("\"identityHash\"\\s*:\\s*\"([0-9a-f]+)\"").find(file.readText())
+            ?.groupValues?.get(1) ?: error("No identityHash in $file")
+        val shared = hashOf(sharedSchema.asFile)
+        val pollen = hashOf(pollenSchema.asFile)
+        check(shared == pollen) { "Room schema 17 differs from pollen's: shared $shared, pollen $pollen" }
+        logger.lifecycle("Room schema 17 identityHash $shared matches pollen's")
+    }
+}
+tasks.named("check") { dependsOn(checkSchemaParity) }
