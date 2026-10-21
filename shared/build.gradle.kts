@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room3)
 }
@@ -21,6 +22,9 @@ kotlin {
         }
         withHostTest {
             isIncludeAndroidResources = true
+        }
+        androidResources {
+            enable = true
         }
     }
 
@@ -51,27 +55,40 @@ kotlin {
             implementation(libs.kotlincrypto.sha2)
             implementation(libs.kotlincrypto.crypto.rand)
             implementation(libs.androidx.annotation)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.logging)
+            api(libs.koin.core)
             implementation(libs.gitlive.firebase.auth)
             implementation(libs.gitlive.firebase.firestore)
         }
         androidMain.dependencies {
             implementation(libs.androidx.sqlite.framework)
             implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.koin.android)
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.androidx.work.runtime)
         }
         iosMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.koin.test)
         }
+
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
             implementation(libs.mockk)
             implementation(libs.androidx.sqlite.bundled.jvm)
+            implementation(libs.androidx.work.testing)
         }
     }
 }

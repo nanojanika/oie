@@ -8,8 +8,11 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import ee.nano.App
 import ee.nano.BuildConfig
+import ee.nano.di.androidPlatformModule
+import ee.nano.di.initKoin
 import ee.nano.util.AndroidLogSink
 import ee.nano.util.AppLog
+import org.koin.android.ext.koin.androidContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +26,7 @@ class MainActivity : ComponentActivity() {
             firebaseDebugProduction = BuildConfig.FIREBASE_DEBUG_PRODUCTION,
         )
         initFirebaseForSpike(flags)
+        initKoin(androidPlatformModule(applicationContext, flags)) { androidContext(applicationContext) }
         setContent { App(flags) }
     }
 

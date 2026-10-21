@@ -16,7 +16,7 @@ sqlite = "2.7.1"
 room2ForWorkManager = "2.8.5"
 retrofit = "3.0.0"
 okhttp = "5.5.0"
-kotlinxSerializationJson = "1.11.0"
+kotlinxSerializationJson = "1.12.0"
 firebaseBom = "35.0.2"
 koin = "4.2.2"
 work = "2.12.0"
@@ -42,6 +42,7 @@ kotlincryptoRandom = "0.6.0"
 kotlinxIo = "0.9.1"
 atomicfu = "0.33.0"
 annotation = "1.11.0"
+ktor = "3.6.0"
 gitlive = "2.7.0"
 
 [libraries]
@@ -119,6 +120,12 @@ kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.re
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 kotlincrypto-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincryptoHash" }
 kotlincrypto-crypto-rand = { module = "org.kotlincrypto.random:crypto-rand", version.ref = "kotlincryptoRandom" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
