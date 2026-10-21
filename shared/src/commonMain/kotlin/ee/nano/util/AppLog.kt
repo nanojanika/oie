@@ -16,6 +16,8 @@ object AppLog {
 
     private const val DEBUG_DEFAULT = false
 
+    private val NO_ERROR_CODE: (Throwable) -> String? = { null }
+
     @VisibleForTesting
     @Volatile
     internal var debug: Boolean = DEBUG_DEFAULT
@@ -23,6 +25,14 @@ object AppLog {
     @VisibleForTesting
     @Volatile
     internal var sink: Sink = PrintlnSink
+
+    @Volatile
+    var errorCodeOf: (Throwable) -> String? = NO_ERROR_CODE
+
+    fun install(debug: Boolean, sink: Sink) {
+        this.debug = debug
+        this.sink = sink
+    }
 
     fun d(tag: String, message: () -> String) {
         if (debug) emit(PRIORITY_DEBUG, tag, build(message) ?: return, null)
@@ -48,8 +58,11 @@ object AppLog {
         }
     }
 
-    private fun releaseSummary(error: Throwable): String =
-        error::class.simpleName ?: "Throwable"
+    private fun releaseSummary(error: Throwable): String {
+        val name = throwableClassName(error)
+        val code = runCatching { errorCodeOf(error) }.getOrNull()
+        return if (code != null) "$name $code" else name
+    }
 
     private fun build(message: () -> String): String? =
         try {
@@ -69,6 +82,7 @@ object AppLog {
     internal fun resetForTests() {
         debug = DEBUG_DEFAULT
         sink = PrintlnSink
+        errorCodeOf = NO_ERROR_CODE
     }
 
     private object PrintlnSink : Sink {
@@ -84,3 +98,5 @@ object AppLog {
         }
     }
 }
+
+internal expect fun throwableClassName(error: Throwable): String

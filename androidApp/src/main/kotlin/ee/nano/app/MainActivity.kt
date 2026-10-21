@@ -8,11 +8,14 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import ee.nano.App
 import ee.nano.BuildConfig
+import ee.nano.util.AndroidLogSink
+import ee.nano.util.AppLog
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        AppLog.install(debug = BuildConfig.DEBUG, sink = AndroidLogSink)
         val flags = BuildFlags(
             debug = BuildConfig.DEBUG,
             useFirebaseEmulators = BuildConfig.USE_FIREBASE_EMULATORS,
