@@ -100,6 +100,19 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `the shell's deletion flag is the account role's`() {
+        val sync = FakeSyncRoles()
+        val vm = appViewModel(store, sync)
+        assertFalse(vm.accountDeletionRunning.value)
+
+        sync.accountDeletionRunning.value = true
+        assertTrue(vm.accountDeletionRunning.value)
+
+        sync.accountDeletionRunning.value = false
+        assertFalse(vm.accountDeletionRunning.value)
+    }
+
+    @Test
     fun `it takes no saved state handle, since MainActivity makes it before super onCreate`() {
         val parameters = AppViewModel::class.java.constructors.flatMap { it.parameterTypes.toList() }
         assertFalse(parameters.toString(), SavedStateHandle::class.java in parameters)

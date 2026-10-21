@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.hasSetTextAction
@@ -55,7 +57,7 @@ class ProfileEditorRouteCancelTest {
         assertGuestCancelClosesOnce { composeRule.onNodeWithText(s("setup.cancel_btn")).performScrollTo().performClick() }
 
     @Test
-    fun `while an account deletion runs there is no back arrow, no Cancel and Back does not close`() {
+    fun `while its own account deletion runs there is no back arrow, no Cancel and Back does not close`() {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()
         sync.deleteAccountAnswer = { remote.await() }
@@ -102,7 +104,7 @@ class ProfileEditorRouteCancelTest {
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Muuda profiili"), useUnmergedTree = true)
             .assertExists()
         composeRule.onNodeWithText("Tere tulemast!").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(s("setup.back")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s("setup.back")).assertExists()
 
         composeRule.runOnUiThread { sync.accountDeletionRunning.value = false }
         composeRule.waitForIdle()
@@ -116,6 +118,54 @@ class ProfileEditorRouteCancelTest {
         composeRule.runOnIdle {
             assertEquals(0, closes)
             assertFalse("only the editor that deleted closes", viewModel.uiState.value.accountDeleted)
+        }
+    }
+
+    @Test
+    fun `an editor that sees another's deletion is closed by its back arrow`() =
+        assertOthersDeletionLetsLeave { composeRule.onNodeWithContentDescription(s("setup.back")).performClick() }
+
+    @Test
+    fun `an editor that sees another's deletion is closed by Cancel`() =
+        assertOthersDeletionLetsLeave { composeRule.onNodeWithText(s("setup.cancel_btn")).performScrollTo().performClick() }
+
+    @Test
+    fun `an editor that sees another's deletion is closed by Back`() =
+        assertOthersDeletionLetsLeave { composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() } }
+
+    @Test
+    fun `the deleting editor shows the status line until the outcome, in Estonian`() {
+        profiles.save(UserProfile(nickname = "Mari"))
+        val remote = CompletableDeferred<Boolean>()
+        sync.deleteAccountAnswer = { remote.await() }
+        val viewModel = show()
+        composeRule.onNodeWithText("Kontot kustutatakse…").assertDoesNotExist()
+
+        composeRule.runOnUiThread { viewModel.onEvent(ProfileEditorEvent.DeleteAccount) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Kontot kustutatakse…").performScrollTo().assertIsDisplayed()
+        composeRule.runOnUiThread { remote.complete(false) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Kontot kustutatakse…").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s("setup.back")).assertExists()
+    }
+
+    private fun assertOthersDeletionLetsLeave(leave: () -> Unit) {
+        profiles.save(UserProfile(nickname = "Mari"))
+        sync.accountDeletionRunning.value = true
+        val viewModel = show()
+        composeRule.onNodeWithText("Kontot kustutatakse…").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("setup.save_btn")).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().assertIsNotEnabled()
+
+        leave()
+
+        composeRule.runOnIdle {
+            assertEquals(1, closes)
+            assertFalse("leaving is not the deletion's outcome", viewModel.uiState.value.accountDeleted)
+            assertTrue("leaving saves nothing", sync.calls.none { it.name == "uploadCurrentProfile" })
         }
     }
 

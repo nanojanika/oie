@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,9 +26,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
 
@@ -142,6 +154,7 @@ internal fun SettingsRelationRequests(
     roleChangeRequests: List<RoleChangeRequest>,
     accountDeletionRequests: List<AccountDeletionRequest>,
     lang: AppLanguage,
+    enabled: Boolean,
     onApproveRoleChange: (String) -> Unit,
     onDenyRoleChange: (String) -> Unit,
     onApproveAccountDeletion: (String) -> Unit,
@@ -153,6 +166,7 @@ internal fun SettingsRelationRequests(
             roleChangeRequests.forEach { req ->
                 RoleChangeRequestCard(
                     request = req,
+                    enabled = enabled,
                     onApprove = { onApproveRoleChange(req.uid) },
                     onDeny = { onDenyRoleChange(req.uid) }
                 )
@@ -163,6 +177,7 @@ internal fun SettingsRelationRequests(
             accountDeletionRequests.forEach { req ->
                 AccountDeletionRequestCard(
                     request = req,
+                    enabled = enabled,
                     onApprove = { onApproveAccountDeletion(req.uid) },
                     onDeny = { onDenyAccountDeletion(req.uid) }
                 )
@@ -197,5 +212,59 @@ internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, modifier: 
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun AccountDeletionBanner(running: Boolean, lang: AppLanguage, modifier: Modifier = Modifier) {
+    val text = AppStrings.get("settings.account.deleting", lang)
+    AccountDeletionAnnouncementEffect(running, text)
+    if (running) {
+        Card(
+            modifier = modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg).fillMaxWidth(),
+            colors   = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        ) {
+            AccountDeletionStatusRow(text, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(Spacing.md))
+        }
+    }
+}
+
+@Composable
+internal fun AccountDeletionStatus(running: Boolean, lang: AppLanguage, color: Color, modifier: Modifier = Modifier) {
+    val text = AppStrings.get("settings.account.deleting", lang)
+    AccountDeletionAnnouncementEffect(running, text)
+    if (running) AccountDeletionStatusRow(text, color, modifier.padding(bottom = Spacing.sm))
+}
+
+@Composable
+private fun AccountDeletionAnnouncementEffect(running: Boolean, text: String) {
+    val view = LocalView.current
+    var announced by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        if (!running) {
+            announced = false
+        } else if (!announced) {
+            announced = true
+            @Suppress("DEPRECATION")
+            view.announceForAccessibility(text)
+        }
+    }
+}
+
+@Composable
+private fun AccountDeletionStatusRow(text: String, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier              = modifier.semantics(mergeDescendants = true) { },
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(16.dp).clearAndSetSemantics { }, color = color, strokeWidth = 2.dp)
+        Text(
+            text  = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = color
+        )
     }
 }

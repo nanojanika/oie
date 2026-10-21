@@ -45,6 +45,7 @@ fun RoleChangeRequestCard(
     request: RoleChangeRequest,
     onApprove: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onDeny: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -68,11 +69,14 @@ fun RoleChangeRequestCard(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDeny) {
-                    Text(AppStrings.get("settings.role.deny", lang), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onDeny, enabled = enabled) {
+                    Text(
+                        AppStrings.get("settings.role.deny", lang),
+                        color = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
                 }
                 Spacer(Modifier.width(Spacing.sm))
-                Button(onClick = onApprove) {
+                Button(onClick = onApprove, enabled = enabled) {
                     Text(AppStrings.get("settings.role.approve", lang))
                 }
             }
@@ -85,6 +89,7 @@ fun AccountDeletionRequestCard(
     request: AccountDeletionRequest,
     onApprove: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onDeny: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -108,12 +113,13 @@ fun AccountDeletionRequestCard(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDeny) {
+                TextButton(onClick = onDeny, enabled = enabled) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Button(
                     onClick = onApprove,
+                    enabled = enabled,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text(AppStrings.get("settings.role.approve", lang))
@@ -129,9 +135,12 @@ fun PairingCodeCard(
     status:    PairingStatus,
     onCopy:    () -> Unit,
     modifier:  Modifier = Modifier,
+    enabled:   Boolean = true,
     onRefresh: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val refresh = onRefresh.takeIf { enabled }
+    val copy = onCopy.takeIf { enabled }
     Card(
         modifier = modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
@@ -159,16 +168,16 @@ fun PairingCodeCard(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                PairingStatus.FAILED -> PairingCodeEnded("⚠️", "settings.pairing_failed", lang, onRefresh, failed = true)
-                PairingStatus.EXPIRED -> PairingCodeEnded("⏰", "settings.pairing_expired", lang, onRefresh, failed = false)
-                else -> PairingCodeShown(code, lang, onCopy, onRefresh)
+                PairingStatus.FAILED -> PairingCodeEnded("⚠️", "settings.pairing_failed", lang, refresh, failed = true)
+                PairingStatus.EXPIRED -> PairingCodeEnded("⏰", "settings.pairing_expired", lang, refresh, failed = false)
+                else -> PairingCodeShown(code, lang, copy, refresh)
             }
         }
     }
 }
 
 @Composable
-private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguage, onRefresh: () -> Unit, failed: Boolean) {
+private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguage, onRefresh: (() -> Unit)?, failed: Boolean) {
     Text(emoji, fontSize = EmojiSize.Display)
     Text(
         text = AppStrings.get(messageKey, lang),
@@ -177,7 +186,8 @@ private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguag
         color = MaterialTheme.colorScheme.onErrorContainer
     )
     Button(
-        onClick = onRefresh,
+        onClick = { onRefresh?.invoke() },
+        enabled = onRefresh != null,
         colors = if (failed) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             else ButtonDefaults.buttonColors()
     ) {
@@ -186,7 +196,7 @@ private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguag
 }
 
 @Composable
-private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit, onRefresh: () -> Unit) {
+private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: (() -> Unit)?, onRefresh: (() -> Unit)?) {
     Text(
         text       = AppStrings.get("settings.sharing_code_label", lang),
         style      = MaterialTheme.typography.labelMedium,
@@ -204,11 +214,11 @@ private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit
         textAlign = TextAlign.Center
     )
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedButton(onClick = onCopy) {
+        OutlinedButton(onClick = { onCopy?.invoke() }, enabled = onCopy != null) {
             Icon(AppIcons.ContentCopy, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("settings.copy_code", lang))
         }
-        TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
+        TextButton(onClick = { onRefresh?.invoke() }, enabled = onRefresh != null) { Text(AppStrings.get("settings.refresh_code", lang)) }
     }
 }

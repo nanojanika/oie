@@ -6,7 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -195,6 +198,35 @@ class SetupScreenDeletionGateTest {
         tester.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText("Hakka lapsevanemaks?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `while any account deletion runs the status line stands in for the hints, read without the spinner, in English`() {
+        var deleting by mutableStateOf(true)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserRole.CHILD),
+                        onCancel = {},
+                        onDeleteAccount = {},
+                        ownDataState = OwnDataState.FAILED,
+                        accountDeletionInProgress = deleting
+                    ) {}
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Deleting the account…").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Deleting the account…").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo))
+        composeRule.onNodeWithText(s("settings.account.delete_load_failed")).assertDoesNotExist()
+        composeRule.onNodeWithText(s("error.retry")).performScrollTo().assertIsNotEnabled()
+
+        deleting = false
+
+        composeRule.onNodeWithText("Deleting the account…").assertDoesNotExist()
+        composeRule.onNodeWithText(s("settings.account.delete_load_failed")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("error.retry")).performScrollTo().assertIsEnabled()
     }
 
     private fun s(key: String) = AppStrings.get(key, lang)

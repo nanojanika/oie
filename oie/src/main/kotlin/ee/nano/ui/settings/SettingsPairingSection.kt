@@ -163,24 +163,25 @@ internal fun SettingsPairingSection(
     linkChildAndWait: suspend (String, Boolean) -> LinkedChild?,
     onClearError: () -> Unit,
     hasChildData: (String) -> Boolean,
+    enabled: Boolean = true,
     onUnlinkChild: (String) -> Unit
 ) {
     val state = rememberSaveable(saver = ChildLinkDialogState.StateSaver) { ChildLinkDialogState() }
     val coroutineScope = rememberCoroutineScope()
 
-    if (state.showLinkDialog) LinkChildDialog(state, lastError, lang, coroutineScope, previewChildLink, linkChildAndWait, onClearError)
+    if (state.showLinkDialog) LinkChildDialog(state, lastError, lang, coroutineScope, previewChildLink, linkChildAndWait, onClearError, enabled)
     state.pendingExistingChildLink?.let { pendingLink ->
-        UpdateChildLinkDialog(state, pendingLink, lastError, lang, coroutineScope, linkChildAndWait, onClearError)
+        UpdateChildLinkDialog(state, pendingLink, lastError, lang, coroutineScope, linkChildAndWait, onClearError, enabled)
     }
     val childToUnlink = state.childToUnlinkUid?.let { uid -> linkedChildren.find { it.uid == uid } }
-    childToUnlink?.let { child -> UnlinkChildDialog(state, child, hasChildData(child.uid), lang, onUnlinkChild) }
+    childToUnlink?.let { child -> UnlinkChildDialog(state, child, hasChildData(child.uid), lang, enabled, onUnlinkChild) }
 
     if (profile.isChild) {
         SectionLabel(AppStrings.get("settings.share_with_parent", lang))
         if (profile.nickname.isBlank()) {
             AnonymousShareInfo(lang)
         } else {
-            ShareCode(pairingCode, pairingStatus, isFirebase, lang, onGenerateCode, onCopyCode)
+            ShareCode(pairingCode, pairingStatus, isFirebase, enabled, lang, onGenerateCode, onCopyCode)
         }
     }
 
@@ -189,7 +190,10 @@ internal fun SettingsPairingSection(
     }
 
     if (profile.isParent) {
-        LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid })
+        LinkedChildrenList(
+            linkedChildren, isFirebase, enabled, lang,
+            onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid }
+        )
     }
 }
 
@@ -201,7 +205,8 @@ private fun LinkChildDialog(
     coroutineScope: CoroutineScope,
     previewChildLink: suspend (String) -> ChildLinkPreview?,
     linkChildAndWait: suspend (String, Boolean) -> LinkedChild?,
-    onClearError: () -> Unit
+    onClearError: () -> Unit,
+    enabled: Boolean
 ) {
     AlertDialog(
         onDismissRequest = { state.closeLinkDialog(); onClearError() },
@@ -214,7 +219,7 @@ private fun LinkChildDialog(
                     onClearError()
                     coroutineScope.launch { state.submitLinkCode(previewChildLink, linkChildAndWait) }
                 },
-                enabled = state.linkCodeInput.length == 8 && !state.linkingInProgress
+                enabled = state.linkCodeInput.length == 8 && !state.linkingInProgress && enabled
             ) {
                 if (state.linkingInProgress) CircularProgressIndicator(modifier = Modifier.size(18.dp))
                 else Text(AppStrings.get("settings.link_btn", lang))
@@ -264,7 +269,8 @@ private fun UpdateChildLinkDialog(
     lang: AppLanguage,
     coroutineScope: CoroutineScope,
     linkChildAndWait: suspend (String, Boolean) -> LinkedChild?,
-    onClearError: () -> Unit
+    onClearError: () -> Unit,
+    enabled: Boolean
 ) {
     AlertDialog(
         onDismissRequest = { state.closeUpdateDialog(); onClearError() },
@@ -285,7 +291,7 @@ private fun UpdateChildLinkDialog(
                     onClearError()
                     coroutineScope.launch { state.confirmExistingLink(pendingLink, linkChildAndWait) }
                 },
-                enabled = !state.linkingInProgress
+                enabled = !state.linkingInProgress && enabled
             ) {
                 Text(AppStrings.get("settings.update_child_link_confirm", lang))
             }
@@ -304,6 +310,7 @@ private fun UnlinkChildDialog(
     child: LinkedChild,
     hasData: Boolean,
     lang: AppLanguage,
+    enabled: Boolean,
     onUnlinkChild: (String) -> Unit
 ) {
     AlertDialog(
@@ -321,6 +328,7 @@ private fun UnlinkChildDialog(
                     onUnlinkChild(child.uid)
                     state.childToUnlinkUid = null
                 },
+                enabled = enabled,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
                 Text(AppStrings.get("settings.unlink_child_confirm", lang))
@@ -364,6 +372,7 @@ private fun ShareCode(
     pairingCode: String?,
     pairingStatus: PairingStatus,
     isFirebase: Boolean,
+    enabled: Boolean,
     lang: AppLanguage,
     onGenerateCode: () -> Unit,
     onCopyCode: (String) -> Unit
@@ -377,13 +386,14 @@ private fun ShareCode(
                 code      = existingCode,
                 status    = pairingStatus,
                 onCopy    = { onCopyCode(existingCode) },
+                enabled   = enabled,
                 onRefresh = onGenerateCode
             )
         } else {
             OutlinedButton(
                 onClick  = onGenerateCode,
                 modifier = Modifier.fillMaxWidth(),
-                enabled  = isFirebase
+                enabled  = isFirebase && enabled
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -401,7 +411,7 @@ private fun ShareCode(
             Row(
                 modifier              = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = isFirebase) {
+                    .clickable(enabled = isFirebase && enabled) {
                         if (pairingCode == null) {
                             onGenerateCode()
                         }
@@ -451,6 +461,7 @@ private fun LinkedParentsList(linkedParents: List<LinkedParent>, lang: AppLangua
 private fun LinkedChildrenList(
     linkedChildren: List<LinkedChild>,
     isFirebase: Boolean,
+    enabled: Boolean,
     lang: AppLanguage,
     onAddChild: () -> Unit,
     onUnlink: (LinkedChild) -> Unit
@@ -460,7 +471,7 @@ private fun LinkedChildrenList(
     OutlinedButton(
         onClick  = onAddChild,
         modifier = Modifier.fillMaxWidth(),
-        enabled  = isFirebase
+        enabled  = isFirebase && enabled
     ) {
         Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -477,8 +488,9 @@ private fun LinkedChildrenList(
     } else {
         linkedChildren.forEach { child ->
             LinkedChildRow(
-                child    = child,
-                onUnlink = { onUnlink(child) }
+                child         = child,
+                unlinkEnabled = enabled,
+                onUnlink      = { onUnlink(child) }
             )
         }
     }

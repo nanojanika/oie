@@ -59,6 +59,7 @@ class SettingsViewModel(
         linkedChildrenData.linkedChildren, linkedParentsData.linkedParentsList, dependentsData.dependents, _deletingDependentIds,
         linkedChildrenData.childrenDiaryEntries, linkedChildrenData.childrenSymptomMarks,
         linkedChildrenData.childrenQuickMarks, linkedChildrenData.childrenMedicationEntries,
+        accountCommands.accountDeletionRunning,
     )
 
     private fun stateNow() = SettingsScreenState(
@@ -74,6 +75,7 @@ class SettingsViewModel(
         dependents = dependentsData.dependents.value,
         deletingDependentIds = _deletingDependentIds.value,
         childrenWithData = childrenWithData(),
+        accountDeletionRunning = accountCommands.accountDeletionRunning.value,
     )
 
     private fun childrenWithData(): Set<String> = listOf(
@@ -91,6 +93,7 @@ class SettingsViewModel(
     }
 
     fun onEvent(event: SettingsEvent) {
+        if (event.changesAccount && accountCommands.accountDeletionRunning.value) return
         when (event) {
             is SettingsEvent.ApproveRoleChange -> relationCommands.approveRoleChange(event.childUid)
             is SettingsEvent.DenyRoleChange -> relationCommands.denyRoleChange(event.childUid)
@@ -109,10 +112,11 @@ class SettingsViewModel(
 
     val childLinkCalls = ChildLinkCalls(preview = ::previewChildLinkByCode, linkAndWait = ::linkChildByCodeAndWait)
 
-    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? = pairing.previewChildLinkByCode(code)
+    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? =
+        if (accountCommands.accountDeletionRunning.value) null else pairing.previewChildLinkByCode(code)
 
     suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
-        pairing.linkChildByCodeAndWait(code, allowExistingUpdate)
+        if (accountCommands.accountDeletionRunning.value) null else pairing.linkChildByCodeAndWait(code, allowExistingUpdate)
 
     fun createDependent(nickname: String, avatar: String) {
         val parentUid = syncAuth.currentUid.value ?: return
