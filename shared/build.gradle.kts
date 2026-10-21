@@ -49,9 +49,12 @@ kotlin {
             implementation(libs.kotlincrypto.sha2)
             implementation(libs.kotlincrypto.crypto.rand)
             implementation(libs.androidx.annotation)
+            implementation(libs.gitlive.firebase.auth)
+            implementation(libs.gitlive.firebase.firestore)
         }
         androidMain.dependencies {
             implementation(libs.androidx.sqlite.framework)
+            implementation(project.dependencies.platform(libs.firebase.bom))
         }
         iosMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
