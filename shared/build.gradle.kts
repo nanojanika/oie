@@ -46,6 +46,8 @@ kotlin {
             implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.io.core)
+            implementation(libs.kotlinx.atomicfu)
             implementation(libs.kotlincrypto.sha2)
             implementation(libs.kotlincrypto.crypto.rand)
             implementation(libs.androidx.annotation)
@@ -68,6 +70,7 @@ kotlin {
             implementation(libs.junit)
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
+            implementation(libs.mockk)
             implementation(libs.androidx.sqlite.bundled.jvm)
         }
     }
