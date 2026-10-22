@@ -1,0 +1,1253 @@
+package ee.nano.sync
+
+import ee.nano.domain.sync.RelationCommandErrors
+import android.content.Context
+import android.util.Log
+import com.google.android.gms.tasks.TaskCompletionSource
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.FirebaseNetworkException
+import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.AuthResult
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.testsupport.FakeFirebaseProvider
+import ee.nano.testsupport.FakeFirestore
+import io.mockk.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import ee.nano.testsupport.AppLogRule
+import ee.nano.testsupport.syncService
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.domain.model.PendingRemoteCleanup
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncServiceDeletionTest {
+
+    @get:Rule
+    val logs = AppLogRule()
+
+    private val context = mockk<Context>(relaxed = true)
+    private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private val medications = mockk<IMedicationRepository>(relaxed = true)
+    private val reminders = mockk<IMedicationReminderScheduler>(relaxed = true)
+    private val localDataWipe = mockk<ILocalDataWipe>(relaxed = true)
+    private val testScope = TestScope(UnconfinedTestDispatcher())
+    private val auth = mockk<FirebaseAuth>(relaxed = true)
+    private val bootstrapFirestore = FakeFirestore()
+    private val db = bootstrapFirestore.nativeDb
+    private lateinit var store: FakeStore
+    private val cleanups = FakePendingCleanupRepository()
+    private lateinit var syncService: SyncService
+
+    @Before
+    fun setup() {
+        mockkStatic(FieldValue::class)
+        every { FieldValue.serverTimestamp() } returns mockk()
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
+        every { profileStore.get() } returns UserProfile()
+
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups)
+        store = FakeStore(db)
+    }
+
+    @After
+    fun tearDown() {
+        syncService.dispose()
+        unmockkStatic(Log::class, FieldValue::class)
+    }
+
+    @Test
+    fun `deleting a dependent removes all six collections, the doc, Room rows and flows`() = runTest {
+        setCurrentUid(PARENT)
+        MARK_COLLECTIONS.forEach { store.seed("marks/$PARENT/dependents/$DEP/$it", "x-$it") }
+        seedDependentState()
+
+        assertTrue(syncService.deleteDependent(PARENT, DEP))
+
+        val expected = MARK_COLLECTIONS.map { "marks/$PARENT/dependents/$DEP/$it/x-$it" } + "users/$PARENT/dependents/$DEP"
+        assertEquals(expected.toSet(), store.deleted.toSet())
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
+        assertTrue(syncService.dependents.value.isEmpty())
+        assertEquals("users/$PARENT/dependents/$DEP", store.deleted.last())
+        assertFalse(DEP in syncService.dependentSymptomMarks.value)
+        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertFalse(DEP in syncService.dependentDiaryDetails.value)
+        assertFalse(DEP in syncService.dependentMedicationEntries.value)
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a failed dependent batch keeps the dependent and its local data and reports the error`() = runTest {
+        setCurrentUid(PARENT)
+        MARK_COLLECTIONS.forEach { store.seed("marks/$PARENT/dependents/$DEP/$it", "x-$it") }
+        seedDependentState()
+        store.failCommit = true
+
+        assertFalse(syncService.deleteDependent(PARENT, DEP))
+
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+        assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
+        assertTrue(DEP in syncService.dependentQuickMarks.value)
+        assertTrue(DEP in syncService.dependentDiaryDetails.value)
+        assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `a failed dependent read commits nothing`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+        store.failingReads += "marks/$PARENT/dependents/$DEP/medicationTakenLogs"
+
+        assertFalse(syncService.deleteDependent(PARENT, DEP))
+
+        assertEquals(0, store.commits)
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+        assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
+    }
+
+    @Test
+    fun `a dependent commit that never completes times out and keeps everything`() = runTest {
+        setCurrentUid(PARENT)
+        MARK_COLLECTIONS.forEach { store.seed("marks/$PARENT/dependents/$DEP/$it", "x-$it") }
+        seedDependentState()
+        store.hangCommit = true
+
+        assertFalse(syncService.deleteDependent(PARENT, DEP))
+
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+        assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
+        assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `dependent reminders are cancelled before the Room rows are deleted`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+        coEvery { medications.getAllMedicationEntriesTarget(DEP) } returns
+            listOf(MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP, remoteId = 50L))
+
+        assertTrue(syncService.deleteDependent(PARENT, DEP))
+
+        coVerifyOrder {
+            reminders.cancelRemovedPersonReminders(DEP, match { it.containsAll(setOf(5L, 50L)) })
+            localDataWipe.deleteAllForTarget(DEP)
+        }
+    }
+
+    @Test
+    fun `a local cleanup failure is reported but the deleted dependent still leaves the list`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+        coEvery { localDataWipe.deleteAllForTarget(DEP) } throws IllegalStateException("disk full")
+
+        assertTrue(syncService.deleteDependent(PARENT, DEP))
+
+        assertTrue(syncService.dependents.value.isEmpty())
+        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `deleting the account removes own, dependent, link, request and message docs, then wipes locally`() = runTest {
+        seedAccount()
+
+        assertTrue(syncService.deleteAccount())
+
+        val expected = listOf(
+            "users/$UID/profile/data",
+            "users/$UID/linkedChildren/kid", "users/kid/linkedParents/$UID",
+            "users/$UID/linkedParents/par", "users/par/linkedChildren/$UID",
+            "roleChangeRequests/$UID", "accountDeletionRequests/$UID",
+            "users/$UID/messages/m1",
+            "users/par/messages/role_request_$UID", "users/par/messages/delete_request_$UID",
+            "users/$UID/dependents/$DEP"
+        ) + MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } +
+            MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
+        assertEquals(expected.toSet(), store.deleted.toSet())
+        val order = store.deleted
+        val lastData = order.indexOf("accountDeletionRequests/$UID")
+        assertTrue(expected.filter { it.startsWith("marks/") || "/messages/" in it }.all { order.indexOf(it) < lastData })
+        assertTrue(order.indexOf("users/$UID/dependents/$DEP") > lastData)
+        assertTrue(order.indexOf("users/$UID/linkedChildren/kid") > order.indexOf("users/$UID/dependents/$DEP"))
+        assertEquals("users/$UID/profile/data", order.last())
+        assertEquals(5, store.commits)
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify { auth.signOut() }
+        assertNull(syncService.currentUid.value)
+    }
+
+    @Test
+    fun `account deletion removes the own live pairing code with the links`() = runTest {
+        seedAccount()
+        every { profileStore.get() } returns UserProfile(pairingCode = "ABCD1234")
+        store.existing["pairingCodes/ABCD1234"] = UID
+
+        assertTrue(syncService.deleteAccount())
+
+        assertTrue("pairingCodes/ABCD1234" in store.deleted)
+        assertTrue(store.deleted.indexOf("pairingCodes/ABCD1234") < store.deleted.indexOf("users/$UID/profile/data"))
+    }
+
+    @Test
+    fun `a consumed pairing code is not deleted`() = runTest {
+        seedAccount()
+        every { profileStore.get() } returns UserProfile(pairingCode = "GONE0000")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertFalse(store.deleted.any { it.startsWith("pairingCodes/") })
+    }
+
+    @Test
+    fun `a foreign pairing code is not deleted`() = runTest {
+        seedAccount()
+        every { profileStore.get() } returns UserProfile(pairingCode = "FOREIGN1")
+        store.existing["pairingCodes/FOREIGN1"] = "someone-else"
+
+        assertTrue(syncService.deleteAccount())
+
+        assertFalse(store.deleted.any { it.startsWith("pairingCodes/") })
+    }
+
+    @Test
+    fun `a failure after the data phase leaves dependent docs, links and profile for a retry`() = runTest {
+        seedAccount()
+        store.failCommitAt = 2
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue("marks/$UID/quickMarks/own-quickMarks" in store.deleted)
+        assertFalse(store.deleted.any { it.startsWith("users/$UID/dependents/") || "/linked" in it || it.endsWith("profile/data") })
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `an account commit that never completes times out without a local wipe`() = runTest {
+        seedAccount()
+        store.hangCommit = true
+
+        assertFalse(syncService.deleteAccount())
+
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `account deletion commits in batches of at most 500`() = runTest {
+        seedAccount()
+        store.seed("marks/$UID/quickMarks", *Array(600) { "q$it" })
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(6, store.commits)
+        assertTrue(store.batchSizes.all { it <= 500 })
+    }
+
+    @Test
+    fun `a failed account read aborts before any delete or local wipe`() = runTest {
+        seedAccount()
+        store.failingReads += "users/$UID/messages"
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals(0, store.commits)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a failed account batch keeps local data and allows a retry`() = runTest {
+        seedAccount()
+        store.failCommit = true
+
+        assertFalse(syncService.deleteAccount())
+        assertLocalDataKept()
+
+        store.failCommit = false
+        assertTrue(syncService.deleteAccount())
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a local wipe that fails once after the remote deletion is tried again and reports nothing`() = runTest {
+        seedAccount()
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk busy") andThen Unit
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify { auth.signOut() }
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a local wipe that fails twice still signs out and reports the data left on the device`() = runTest {
+        seedAccount()
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify { auth.signOut() }
+        assertNull(syncService.currentUid.value)
+        assertEquals("sync.error.account_deleted_local_data_left", syncService.lastError.value)
+    }
+
+    @Test
+    fun `linking a child without a signed-in user returns null and reports the failure`() = runTest {
+        setCurrentUid(null)
+
+        assertNull(syncService.linkChildByCode("ABCD1234", allowExistingUpdate = false))
+
+        assertEquals("sync.error.link_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `a link the child's side refuses as expired takes back the parent's new link doc`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("pairingCodes/ABCD1234", mapOf("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻"))
+        fake.fail("users/kid/linkedParents/$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        assertNull(syncService.linkChildByCode("ABCD1234", allowExistingUpdate = false))
+
+        assertNull(fake.data("users/$UID/linkedChildren/kid"))
+        assertEquals(mapOf<String, Any?>("uid" to "kid", "nickname" to "Mari", "avatar" to "🐻"), fake.data("pairingCodes/ABCD1234"))
+        assertEquals("sync.error.code_expired", syncService.lastError.value)
+    }
+
+    @Test
+    fun `account deletion withdraws the account's requests from every parent's inbox before the links`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        listOf("par", "par2").forEach { p ->
+            fake.seed("users/$UID/linkedParents/$p")
+            fake.seed("users/$p/linkedChildren/$UID")
+            listOf("role_request", "delete_request", "child_deletion_approved", "other").forEach {
+                fake.seed("users/$p/messages/${it}_$UID", mapOf("type" to it))
+            }
+        }
+        fake.seed("users/par/messages/m9", mapOf("type" to "delete_request", "childUid" to "sibling"))
+
+        assertTrue(syncService.deleteAccount())
+
+        val paths = fake.writes.map { it.path }
+        listOf("par", "par2").forEach { p ->
+            assertNull(fake.data("users/$p/messages/role_request_$UID"))
+            assertNull(fake.data("users/$p/messages/delete_request_$UID"))
+            assertEquals(mapOf<String, Any?>("type" to "child_deletion_approved"), fake.data("users/$p/messages/child_deletion_approved_$UID"))
+            assertEquals(mapOf<String, Any?>("type" to "other"), fake.data("users/$p/messages/other_$UID"))
+            assertTrue(paths.indexOf("users/$p/messages/delete_request_$UID") < paths.indexOf("users/$UID/linkedParents/$p"))
+        }
+        assertEquals("sibling", fake.data("users/par/messages/m9")?.get("childUid"))
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a refused parent message delete fails the account deletion and keeps everything`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        fake.seed("users/$UID/linkedParents/par")
+        fake.seed("users/par/messages/delete_request_$UID", mapOf("type" to "delete_request"))
+        fake.fail("users/par/messages/delete_request_$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.DELETE)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals("delete_request", fake.data("users/par/messages/delete_request_$UID")?.get("type"))
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a removed dependent's cached name and type are forgotten`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+
+        assertTrue(syncService.deleteDependent(PARENT, DEP))
+
+        verify(exactly = 1) { profileStore.clearPerson(DEP) }
+    }
+
+    @Test
+    fun `a dependent whose remote deletion failed keeps its cached name and type`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+        store.failCommit = true
+
+        assertFalse(syncService.deleteDependent(PARENT, DEP))
+
+        verify(exactly = 0) { profileStore.clearPerson(any()) }
+    }
+
+    @Test
+    fun `unlinking a child removes both sides and tells the child in one batch`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(
+            listOf(
+                "users/$UID/linkedChildren/kid" to FakeFirestore.Op.DELETE,
+                "users/kid/linkedParents/$UID" to FakeFirestore.Op.DELETE,
+                "users/kid/messages/auto-1" to FakeFirestore.Op.SET
+            ),
+            fake.writes.map { it.path to it.op }
+        )
+        assertTrue(fake.writes.all { it.batched })
+        assertEquals("removal", fake.data("users/kid/messages/auto-1")?.get("type"))
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `when the rules refuse the removal message both sides are deleted without it`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.fail("users/kid/messages/*", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(
+            listOf(
+                FakeFirestore.Write(FakeFirestore.Op.DELETE, "users/$UID/linkedChildren/kid", batched = true),
+                FakeFirestore.Write(FakeFirestore.Op.DELETE, "users/kid/linkedParents/$UID", batched = true)
+            ),
+            fake.writes
+        )
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a failed unlink leaves both sides and is reported`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/linkedParents/$UID", on = FakeFirestore.On.DELETE)
+
+        syncService.unlinkChild("kid")
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals("sync.error.unlink_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `unlinking a child cancels its reminders, then deletes its adopted courses and forgets the person`() = runTest {
+        useFakeFirestore().seed("users/$UID/linkedChildren/kid")
+        seedChildCourses()
+
+        syncService.unlinkChild("kid")
+
+        assertChildForgotten()
+    }
+
+    @Test
+    fun `a child unlinked on another device is forgotten here from the snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        fake.emit("users/$UID/linkedChildren")
+        assertEquals(listOf("kid"), syncService.linkedChildren.value.map { it.uid })
+        seedChildCourses()
+
+        fake.remove("users/$UID/linkedChildren/kid")
+        fake.emit("users/$UID/linkedChildren")
+
+        assertTrue(syncService.linkedChildren.value.isEmpty())
+        assertChildForgotten()
+    }
+
+    @Test
+    fun `a refused unlink puts the child back, and writes for it go again`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        fake.emit("users/$UID/linkedChildren")
+        fake.fail("users/kid/linkedParents/$UID", on = FakeFirestore.On.DELETE)
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(listOf("kid"), syncService.linkedChildren.value.map { it.uid })
+        assertFalse("kid" in (getPrivateField(syncService, "unlinked") as UnlinkedChildren))
+        syncService.uploadQuickMark("kid", QuickMark(id = 4L, date = "2026-10-16", icon = "🤧"))
+        assertTrue(fake.writes.any { it.path.startsWith("marks/kid/") && it.op == FakeFirestore.Op.SET })
+    }
+
+    @Test
+    fun `only a server snapshot sweeps, once the dependents are confirmed, a child unlinked while the device was off`() = runTest {
+        val fake = useFakeFirestore()
+        coEvery { localDataWipe.rowTargets() } returns setOf("gone", DEP)
+        every { profileStore.getPersonType("gone") } returns "child"
+        every { profileStore.getPersonType(DEP) } returns "dependent"
+        (getPrivateField(syncService, "unlinked") as UnlinkedChildren).reset()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "sweepUnlinkedChildren", UID)
+
+        fake.emit("users/$UID/linkedChildren", fromCache = true)
+        fake.emit("users/$UID/linkedChildren")
+        coVerify(exactly = 0) { localDataWipe.rowTargets() }
+
+        val profileManager = getPrivateField(syncService, "profileManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(profileManager, "_dependentsConfirmedFor") as MutableStateFlow<String?>).value = UID
+
+        coVerify(exactly = 1) { localDataWipe.deleteUnlinkedChildData("gone") }
+        coVerify(exactly = 0) { localDataWipe.deleteUnlinkedChildData(DEP) }
+        verify { profileStore.clearPerson("gone") }
+    }
+
+    @Test
+    fun `account deletion cancels every reminder before the local wipe`() = runTest {
+        seedAccount()
+        val own = MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L)
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(own)
+        seedChildCourses()
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        meds.setDependentMedicationEntries(DEP, listOf(MedicationEntry(id = 8L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP)))
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerifyOrder {
+            reminders.cancelReminder(own)
+            localDataWipe.clearAllUserData()
+        }
+        coVerifyOrder {
+            reminders.cancelRemovedPersonReminders("kid", setOf(5L, 50L, 7L, 70L))
+            reminders.cancelRemovedPersonReminders(DEP, setOf(8L))
+            reminders.forgetAllReminders()
+            localDataWipe.clearAllUserData()
+        }
+    }
+
+    @Test
+    fun `a dependent removed on another device is cleaned up here from the server snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        assertTrue(fake.activeListenerPaths.contains("marks/$UID/dependents/$DEP/quickMarks"))
+        (getPrivateField(syncService, "diaryManager") as DiarySyncManager).setDependentQuickMarks(DEP, listOf(mockk(relaxed = true)))
+
+        fake.remove("users/$UID/dependents/$DEP")
+        fake.emit("users/$UID/dependents", fromCache = true)
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+
+        fake.emit("users/$UID/dependents")
+
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
+        verify(exactly = 1) { profileStore.clearPerson(DEP) }
+        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertTrue(fake.activeListenerPaths.none { it.startsWith("marks/$UID/dependents/$DEP/") })
+    }
+
+    @Test
+    fun `a dependent left flagged deleting is deleted once per session and cleaned up here`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.seed("marks/$UID/dependents/$DEP/quickMarks/q1")
+        callPrivate(syncService, "listenToDependents", UID)
+
+        fake.emit("users/$UID/dependents")
+
+        assertNull(fake.data("users/$UID/dependents/$DEP"))
+        assertNull(fake.data("marks/$UID/dependents/$DEP/quickMarks/q1"))
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
+        assertNull(syncService.lastError.value)
+
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.emit("users/$UID/dependents", fromCache = true)
+        fake.emit("users/$UID/dependents")
+        assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
+    }
+
+    @Test
+    fun `a failed local cleanup of a dependent removed elsewhere is reported and tried again`() = runTest {
+        val fake = useFakeFirestore()
+        val known = mutableMapOf<String, Set<String>>()
+        every { profileStore.getKnownDependentIds(any()) } answers { known[firstArg()] ?: emptySet() }
+        every { profileStore.setKnownDependentIds(any(), any()) } answers { known[firstArg()] = secondArg() }
+        coEvery { localDataWipe.deleteAllForTarget(DEP) } throws IllegalStateException("disk full") andThenJust Runs
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        fake.remove("users/$UID/dependents/$DEP")
+
+        fake.emit("users/$UID/dependents")
+        assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
+        assertEquals(setOf(DEP), known[UID])
+
+        fake.emit("users/$UID/dependents", fromCache = true)
+        fake.emit("users/$UID/dependents")
+        coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
+        assertEquals(emptySet<String>(), known[UID])
+
+        fake.emit("users/$UID/dependents", fromCache = true)
+        fake.emit("users/$UID/dependents")
+        coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
+    }
+
+    @Test
+    fun `a failed resumed deletion keeps the flag, reports nothing and is not tried again this session`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.fail("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        callPrivate(syncService, "listenToDependents", UID)
+
+        fake.emit("users/$UID/dependents")
+        fake.emit("users/$UID/dependents", fromCache = true)
+        fake.emit("users/$UID/dependents")
+
+        assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
+        assertEquals(1, fake.writes.size)
+        assertNull(syncService.lastError.value)
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+    }
+
+    @Test
+    fun `a dependent's medication record is written and deleted under the parent's namespace`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        val writesBefore = fake.writes.size
+
+        syncService.uploadMedicationRecord(DEP, MedicationRecord(id = 41L, name = "Zyrtec", isCustom = true, targetUid = DEP))
+        syncService.deleteMedicationRecordRemoteAwait(DEP, 42L)
+
+        assertEquals(
+            listOf("marks/$UID/dependents/$DEP/medicationRecords/41", "marks/$UID/dependents/$DEP/medicationRecords/42"),
+            fake.writes.drop(writesBefore).map { it.path }
+        )
+    }
+
+    @Test
+    fun `nothing is written for a dependent that is being deleted`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.hang("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        val writesBefore = fake.writes.size
+
+        syncService.uploadQuickMark(DEP, mockk(relaxed = true))
+        syncService.uploadDiaryEntryFull(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList())
+        listOf<suspend () -> Unit>(
+            { syncService.uploadDiaryEntryFullAwait(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList()) },
+            { syncService.deleteDiaryEntryRemoteAwait(DEP, 1L) },
+            { syncService.deleteQuickMarkRemoteAwait(DEP, 1L) },
+            { syncService.deleteSymptomMarkRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationEntryRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationTakenLogRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationRecordRemoteAwait(DEP, 1L) },
+            { syncService.uploadMedicationTakenLogAwait(DEP, mockk(relaxed = true)) }
+        ).forEach { write ->
+            val thrown = runCatching { write() }.exceptionOrNull()
+            assertTrue(thrown.toString(), thrown is SyncService.DependentBeingDeletedException)
+        }
+        syncService.uploadMedicationEntry(DEP, mockk(relaxed = true))
+        syncService.uploadMedicationTakenLog(DEP, mockk(relaxed = true))
+        syncService.uploadMedicationRecord(DEP, mockk(relaxed = true))
+        syncService.uploadDependentSymptomMark(UID, DEP, SymptomMark(id = 1L, date = "2026-09-01"))
+        syncService.updateDependent(UID, DEP, "Mari", "👤")
+
+        assertEquals(writesBefore, fake.writes.size)
+        assertEquals(listOf(FakeFirestore.Write(FakeFirestore.Op.UPDATE, "users/$UID/dependents/$DEP", mapOf("deleting" to true))), fake.writes)
+    }
+
+    @Test
+    fun `the messages and own request listeners stopped by an error are registered again by the linked-parents snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToMessages", UID)
+        callPrivate(syncService, "listenToOwnRoleChangeRequest", UID)
+        callPrivate(syncService, "listenToLinkedParents", UID)
+
+        fake.emitError("users/$UID/messages")
+        fake.emitError("roleChangeRequests/$UID")
+        assertFalse("users/$UID/messages" in fake.activeListenerPaths)
+        assertFalse("roleChangeRequests/$UID" in fake.activeListenerPaths)
+
+        fake.emit("users/$UID/linkedParents")
+
+        assertEquals(1, fake.activeListenerPaths.count { it == "users/$UID/messages" })
+        assertEquals(1, fake.activeListenerPaths.count { it == "roleChangeRequests/$UID" })
+        fake.emit("users/$UID/linkedParents")
+        assertEquals(1, fake.activeListenerPaths.count { it == "users/$UID/messages" })
+        assertEquals(1, fake.activeListenerPaths.count { it == "roleChangeRequests/$UID" })
+    }
+
+    @Test
+    fun `Proovi uuesti registers the stopped linked-children and dependents listeners again at once`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emitError("users/$UID/linkedChildren")
+        fake.emitError("users/$UID/dependents")
+
+        syncService.reloadOwnData()
+
+        assertEquals(listOf("users/$UID/linkedChildren", "users/$UID/dependents"), fake.removedListenerPaths)
+        assertEquals(listOf("users/$UID/linkedParents", "users/$UID/linkedChildren", "users/$UID/dependents"), fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `signing out leaves no profile listener to come back from a waiting retry`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emitError("users/$UID/linkedChildren")
+        fake.emitError("users/$UID/dependents")
+
+        syncService.signOutAndRestore()
+        testScope.advanceTimeBy(10 * ListenerRetry.MAX_DELAY_MS)
+        testScope.runCurrent()
+
+        assertTrue(fake.activeListenerPaths.toString(), fake.activeListenerPaths.none { it.startsWith("users/$UID/") })
+        assertTrue(fake.removedListenerPaths.isEmpty())
+    }
+
+    @Test
+    fun `a consumed pairing code ends its listener`() = runTest {
+        val fake = useFakeFirestore()
+        var deleted = 0
+        syncService.listenToPairingCodeDeletion("CODE1") { deleted++ }
+
+        fake.emit("pairingCodes/CODE1")
+
+        assertEquals(1, deleted)
+        assertEquals(listOf("pairingCodes/CODE1"), fake.removedListenerPaths)
+    }
+
+    @Test
+    fun `session clear empties every dependent flow`() {
+        seedDependentState()
+
+        callPrivateNoArg(syncService, "clearRemoteDataFlows")
+
+        assertTrue(syncService.dependents.value.isEmpty())
+        assertTrue(syncService.dependentSymptomMarks.value.isEmpty())
+        assertTrue(syncService.dependentQuickMarks.value.isEmpty())
+        assertTrue(syncService.dependentDiaryDetails.value.isEmpty())
+        assertTrue(syncService.dependentMedicationEntries.value.isEmpty())
+    }
+
+    private fun assertLocalDataKept() {
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verify(exactly = 0) { profileStore.clearProfile() }
+        verify(exactly = 0) { auth.signOut() }
+        assertEquals(UID, syncService.currentUid.value)
+        assertEquals("sync.error.account_delete_failed", syncService.lastError.value)
+    }
+
+    private fun seedAccount() {
+        setCurrentUid(UID)
+        store.seed("users/$UID/linkedChildren", "kid")
+        store.seed("users/$UID/linkedParents", "par")
+        store.seed("users/$UID/messages", "m1")
+        store.seed("users/$UID/dependents", DEP)
+        MARK_COLLECTIONS.forEach {
+            store.seed("marks/$UID/$it", "own-$it")
+            store.seed("marks/$UID/dependents/$DEP/$it", "dep-$it")
+        }
+    }
+
+    @Test
+    fun `the synced mirrors hide a record a queued delete names for that person until it is confirmed`() = runTest {
+        val diary = getPrivateField(syncService, "diaryManager") as DiarySyncManager
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        val own = QuickMark(id = 1L, date = "2026-09-01", icon = "🌧")
+        val kept = QuickMark(id = 2L, date = "2026-09-01", icon = "🌞")
+        val adopted = MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", remoteId = 50L)
+        diary.setOwnQuickMarks(listOf(own, kept))
+        diary.setDependentQuickMarks(DEP, listOf(own, kept))
+        diary.setOwnSymptomMarks(listOf(SymptomMark(id = 1L, date = "2026-09-01")))
+        meds.setOwnMedicationEntries(listOf(adopted))
+
+        val quickTombstone = cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 1L, null, deletedAt = 1L))
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, 50L, null, deletedAt = 1L))
+
+        assertEquals(listOf(kept), syncService.remoteOwnQuickMarks.value)
+        assertEquals("another person's copy stays", listOf(own, kept), syncService.dependentQuickMarks.value[DEP])
+        assertEquals("another kind's copy stays", 1, syncService.remoteOwnSymptomMarks.value.size)
+        assertTrue("a course is named by its remote id", syncService.remoteOwnMedicationEntries.value.isEmpty())
+
+        cleanups.deletePendingRemoteCleanup(quickTombstone)
+
+        assertEquals(listOf(own, kept), syncService.remoteOwnQuickMarks.value)
+    }
+
+    @Test
+    fun `a dependent's toggled day mark is written once, under the parent's dependents path`() {
+        val fake = useFakeFirestore()
+        seedDependentState()
+        val mark = SymptomMark(id = 77L, date = "2026-10-07")
+
+        syncService.uploadSymptomMark(DEP, mark)
+        testScope.runCurrent()
+
+        assertEquals(listOf("marks/$UID/dependents/$DEP/symptomMarks/77"), fake.writes.map { it.path })
+    }
+
+    @Test
+    fun `a day mark for a dependent being deleted is not uploaded`() {
+        val fake = useFakeFirestore()
+        seedDependentState()
+        val profileManager = getPrivateField(syncService, "profileManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(profileManager, "_deletingDependentIds") as MutableStateFlow<Set<String>>).value = setOf(DEP)
+
+        syncService.uploadSymptomMark(DEP, SymptomMark(id = 78L, date = "2026-10-07"))
+        testScope.runCurrent()
+
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a refused parent decision is shown in Seaded, a confirmed one is not`() {
+        val fake = useFakeFirestore()
+        fake.seed("roleChangeRequests/kid", mapOf("nickname" to "Mari"))
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+
+        syncService.approveRoleChange("kid")
+        testScope.runCurrent()
+
+        assertEquals(RelationCommandErrors.DECISION_FAILED, syncService.lastError.value)
+    }
+
+    @Test
+    fun `a later confirmed decision clears the earlier decision error`() {
+        val fake = useFakeFirestore()
+        fake.seed("roleChangeRequests/kid", mapOf("nickname" to "Mari"))
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+        syncService.approveRoleChange("kid")
+        testScope.runCurrent()
+        fake.fail("users/kid/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.READ)
+
+        syncService.denyRoleChange("kid")
+        testScope.runCurrent()
+
+        assertEquals(null, syncService.lastError.value)
+    }
+
+    private fun seedDependentState() {
+        val profileManager = getPrivateField(syncService, "profileManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(profileManager, "_dependents") as MutableStateFlow<List<DependentPerson>>).value =
+            listOf(DependentPerson(id = DEP, nickname = "Mari", avatar = "👤", colorIndex = 0))
+        val diary = getPrivateField(syncService, "diaryManager") as DiarySyncManager
+        diary.setDependentSymptomMarks(DEP, listOf(SymptomMark(id = 1L, date = "2026-09-01")))
+        diary.setDependentQuickMarks(DEP, listOf(mockk<QuickMark>(relaxed = true)))
+        diary.setDependentDiaryDetails(DEP, listOf(mockk<DiaryEntryWithDetails>(relaxed = true)))
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        meds.setDependentMedicationEntries(DEP, listOf(mockk<MedicationEntry>(relaxed = true)))
+    }
+
+    private fun seedChildCourses() {
+        coEvery { medications.getAllMedicationEntriesTarget("kid") } returns
+            listOf(MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", targetUid = "kid", remoteId = 50L))
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        meds.setChildrenMedicationEntries("kid", listOf(MedicationEntry(id = 7L, medicationId = 1L, startDate = "2026-09-01", remoteId = 70L)))
+    }
+
+    private fun assertChildForgotten() {
+        coVerifyOrder {
+            reminders.cancelRemovedPersonReminders("kid", setOf(5L, 50L, 7L, 70L))
+            localDataWipe.deleteUnlinkedChildData("kid")
+        }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+        verify { profileStore.clearPerson("kid") }
+        assertFalse("kid" in syncService.childrenMedicationEntries.value)
+    }
+
+    private fun useFakeFirestore(): FakeFirestore {
+        val fake = FakeFirestore()
+        val authManager = getPrivateField(syncService, "authManager")
+        authManager.javaClass.getDeclaredField("db").apply { isAccessible = true }.set(authManager, fake.db)
+        setCurrentUid(UID)
+        return fake
+    }
+
+    private fun setCurrentUid(uid: String?) {
+        val authManager = getPrivateField(syncService, "authManager")
+        @Suppress("UNCHECKED_CAST")
+        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = uid
+    }
+
+    private fun getPrivateField(target: Any, fieldName: String): Any {
+        val field = target.javaClass.getDeclaredField(fieldName)
+        field.isAccessible = true
+        return field.get(target)!!
+    }
+
+    private fun callPrivate(target: Any, methodName: String, arg: String) {
+        target.javaClass.getDeclaredMethod(methodName, String::class.java).apply { isAccessible = true }.invoke(target, arg)
+    }
+
+    private fun callPrivateNoArg(target: Any, methodName: String) {
+        target.javaClass.getDeclaredMethod(methodName).apply { isAccessible = true }.invoke(target)
+    }
+
+    private class FakeStore(private val db: FirebaseFirestore) {
+        private val docs = mutableMapOf<String, DocumentReference>()
+        private val colls = mutableMapOf<String, CollectionReference>()
+        private val contents = mutableMapOf<String, List<String>>()
+        val failingReads = mutableSetOf<String>()
+        val deleted = mutableListOf<String>()
+        val sets = mutableListOf<String>()
+        val batches = mutableListOf<List<String>>()
+        val batchSizes = mutableListOf<Int>()
+        val existing = mutableMapOf<String, String>()
+        var failCommit = false
+        var failCommitAt: Int? = null
+        var hangCommit = false
+        var commits = 0
+        private var autoIds = 0
+
+        init {
+            every { db.collection(any()) } answers { coll(firstArg()) }
+            every { db.batch() } answers { newBatch() }
+        }
+
+        fun seed(collectionPath: String, vararg ids: String) {
+            contents[collectionPath] = contents[collectionPath].orEmpty() + ids
+        }
+
+        private fun coll(path: String): CollectionReference = colls.getOrPut(path) {
+            mockk<CollectionReference>(relaxed = true).also { c ->
+                every { c.document(any()) } answers { doc("$path/${firstArg<String>()}") }
+                every { c.document() } answers { doc("$path/auto-${++autoIds}") }
+                every { c.get(any<Source>()) } answers {
+                    if (path in failingReads) Tasks.forException(RuntimeException("offline"))
+                    else Tasks.forResult(snapshot(path))
+                }
+            }
+        }
+
+        private fun doc(path: String): DocumentReference = docs.getOrPut(path) {
+            mockk<DocumentReference>(relaxed = true).also { d ->
+                every { d.firestore } returns db
+                every { d.path } returns path
+                every { d.id } returns path.substringAfterLast('/')
+                every { d.collection(any()) } answers { coll("$path/${firstArg<String>()}") }
+                every { d.update(any<String>(), any(), *anyVararg()) } returns Tasks.forResult(null)
+                every { d.get(any<Source>()) } answers {
+                    val owner = existing[path]
+                    Tasks.forResult(mockk<DocumentSnapshot> {
+                        every { exists() } returns (owner != null)
+                        every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } answers {
+                            if (firstArg<String>() == "uid") owner else null
+                        }
+                        every { reference } returns d
+                    })
+                }
+            }
+        }
+
+        private fun snapshot(path: String): QuerySnapshot {
+            val snapshots = contents[path].orEmpty().map { docId ->
+                val ref = doc("$path/$docId")
+                mockk<DocumentSnapshot> {
+                    every { id } returns docId
+                    every { reference } returns ref
+                    every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } returns null
+                }
+            }
+            return mockk { every { documents } returns snapshots }
+        }
+
+        private fun newBatch(): WriteBatch {
+            val pending = mutableListOf<String>()
+            val pendingSets = mutableListOf<String>()
+            val batch = mockk<WriteBatch>()
+            every { batch.delete(any()) } answers { pending += firstArg<DocumentReference>().path; batch }
+            every { batch.set(any(), any()) } answers { pendingSets += firstArg<DocumentReference>().path; batch }
+            every { batch.commit() } answers {
+                commits++
+                if (hangCommit) TaskCompletionSource<Void>().task
+                else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))
+                else {
+                    batchSizes += pending.size + pendingSets.size; deleted += pending; sets += pendingSets
+                    batches += listOf(pending + pendingSets)
+                    pending.forEach { p ->
+                        val parent = p.substringBeforeLast('/')
+                        contents[parent]?.let { ids -> contents[parent] = ids - p.substringAfterLast('/') }
+                    }
+                    Tasks.forResult(null)
+                }
+            }
+            return batch
+        }
+    }
+
+    @Test
+    fun `each linked child gets one removal message in its own batch with its link deletes`() = runTest {
+        val fake = parentWithChildren("a", "b")
+
+        assertTrue(syncService.deleteAccount())
+
+        listOf("a", "b").forEach { kid ->
+            assertNull(fake.data("users/$UID/linkedChildren/$kid"))
+            assertNull(fake.data("users/$kid/linkedParents/$UID"))
+            assertEquals("removal", fake.data(removal(kid))?.get("type"))
+            assertEquals(childBatch(kid), fake.batches.single { removal(kid) in it }.toSet())
+        }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a child's message that fails otherwise keeps its links, so they are never written apart`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.fail("users/a/messages/*", on = FakeFirestore.On.SET)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.data("users/$UID/linkedChildren/a") != null)
+        assertTrue(fake.data("users/a/linkedParents/$UID") != null)
+        assertTrue(fake.data("users/$UID/profile/data") != null)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `when the rules refuse one child's message the others are still told and every link goes`() = runTest {
+        val fake = parentWithChildren("a", "b", "c")
+        fake.fail("users/b/messages/*", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        assertTrue(syncService.deleteAccount())
+
+        listOf("a", "b", "c").forEach { kid ->
+            assertNull(fake.data("users/$UID/linkedChildren/$kid"))
+            assertNull(fake.data("users/$kid/linkedParents/$UID"))
+        }
+        val told = fake.writes.filter { "/messages/" in it.path && it.op == FakeFirestore.Op.SET }
+        assertEquals(listOf(removal("a"), removal("c")), told.map { it.path })
+        assertEquals(1, logs.count("SyncTarget") { it.startsWith("A removal message was refused") })
+        assertNull(fake.data("users/$UID/profile/data"))
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a child's links the rules still refuse without the message fail the deletion`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.fail("users/a/linkedParents/$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.DELETE)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.data("users/a/linkedParents/$UID") != null)
+        assertTrue(fake.data("users/$UID/profile/data") != null)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a parent without children sends no message and deletes as before`() = runTest {
+        val fake = parentWithChildren()
+
+        assertTrue(syncService.deleteAccount())
+
+        assertTrue(fake.writes.none { "/messages/" in it.path && it.op == FakeFirestore.Op.SET })
+        assertNull(fake.data("users/$UID/profile/data"))
+    }
+
+    @Test
+    fun `a child whose link is inactive gets no message, its links still go`() = runTest {
+        val fake = parentWithChildren("a")
+        fake.seed("users/$UID/linkedChildren/b", mapOf("isInactive" to true))
+        fake.seed("users/b/linkedParents/$UID")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertNull(fake.data("users/$UID/linkedChildren/b"))
+        assertNull(fake.data("users/b/linkedParents/$UID"))
+        assertTrue(fake.writes.none { it.path.startsWith("users/b/messages/") })
+        assertEquals("removal", fake.data(removal("a"))?.get("type"))
+    }
+
+    @Test
+    fun `with many children and parents no child's batch or parent pair is split`() = runTest {
+        val kids = List(170) { "k$it" }
+        val parents = List(300) { "p$it" }
+        val fake = parentWithChildren(*kids.toTypedArray())
+        parents.forEach {
+            fake.seed("users/$UID/linkedParents/$it")
+            fake.seed("users/$it/linkedChildren/$UID")
+        }
+
+        assertTrue(syncService.deleteAccount())
+
+        kids.forEach { kid -> assertEquals(childBatch(kid), fake.batches.single { removal(kid) in it }.toSet()) }
+        parents.forEach { p ->
+            val pair = setOf("users/$UID/linkedParents/$p", "users/$p/linkedChildren/$UID")
+            assertTrue(fake.batches.single { "users/$UID/linkedParents/$p" in it }.containsAll(pair))
+            assertNull(fake.data("users/$p/linkedChildren/$UID"))
+        }
+        assertTrue(fake.batches.all { it.size <= 500 })
+    }
+
+    @Test
+    fun `message-less groups are chunked at 500 writes without splitting a pair`() {
+        val ref = mockk<dev.gitlive.firebase.firestore.DocumentReference>()
+        val groups = List(251) { BatchGroup(listOf(ref, ref)) } + BatchGroup(listOf(ref))
+
+        val chunks = chunkGroups(groups)
+
+        assertEquals(listOf(250, 2), chunks.map { it.size })
+        assertEquals(listOf(500, 3), chunks.map { c -> c.sumOf { it.size } })
+        assertEquals(groups, chunks.flatten())
+        assertTrue(chunkGroups(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `the child is told in its own batch and the anonymous Auth user is deleted before the new sign-in`() = runTest {
+        seedAccount()
+        val user = anonymousUser(UID, Tasks.forResult(null))
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(listOf("users/kid/messages/removal_$UID"), store.sets)
+        assertEquals(childBatch("kid"), store.batches.single { "users/kid/messages/removal_$UID" in it }.toSet())
+        verifyOrder {
+            user.delete()
+            auth.signInAnonymously()
+        }
+        verify(exactly = 0) { auth.signOut() }
+        assertNull(syncService.currentUid.value)
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `an Auth delete that needs a recent login only signs out, and the deletion is done`() = runTest {
+        seedAccount()
+        val user = anonymousUser(UID, Tasks.forException(mockk<FirebaseAuthRecentLoginRequiredException>(relaxed = true)))
+
+        assertTrue(syncService.deleteAccount())
+
+        verifyOrder {
+            user.delete()
+            auth.signOut()
+            auth.signInAnonymously()
+        }
+        assertEquals(1, logs.count("AuthSyncManager") { it.startsWith("Deleting the anonymous user failed") })
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `an Auth delete that fails or never answers offline only signs out`() = runTest {
+        val failures = listOf(
+            Tasks.forException<Void>(mockk<FirebaseNetworkException>(relaxed = true)) to "Deleting the anonymous user failed",
+            TaskCompletionSource<Void>().task to "Deleting the anonymous user timed out"
+        )
+        failures.forEach { (task, logLine) ->
+            seedAccount()
+            val user = anonymousUser(UID, task)
+
+            assertTrue(syncService.deleteAccount())
+
+            verify(exactly = 1) { user.delete() }
+            verify(exactly = 1) { auth.signOut() }
+            verify(exactly = 1) { auth.signInAnonymously() }
+            assertEquals(1, logs.count("AuthSyncManager") { it.startsWith(logLine) })
+            assertNull(syncService.lastError.value)
+        }
+    }
+
+    @Test
+    fun `no user, another uid or a non-anonymous user is only signed out, never deleted`() = runTest {
+        val others = listOf(null, anonymousUser("someone-else", Tasks.forResult(null)), anonymousUser(UID, Tasks.forResult(null), anonymous = false))
+        others.forEach { user ->
+            seedAccount()
+            clearMocks(auth, answers = false)
+            every { auth.currentUser } returns user
+
+            assertTrue(syncService.deleteAccount())
+
+            user?.let { verify(exactly = 0) { it.delete() } }
+            verify(exactly = 1) { auth.signOut() }
+            verify(exactly = 1) { auth.signInAnonymously() }
+        }
+        assertEquals(3, logs.count("AuthSyncManager") { it.startsWith("The signed-in user is not the deleted anonymous account") })
+    }
+
+    @Test
+    fun `a new anonymous session with the deleted uid is logged`() = runTest {
+        seedAccount()
+        anonymousUser(UID, Tasks.forException(mockk<FirebaseNetworkException>(relaxed = true)))
+        val sameUser = mockk<FirebaseUser>(relaxed = true) { every { uid } returns UID }
+        every { auth.signInAnonymously() } returns Tasks.forResult(mockk<AuthResult> { every { user } returns sameUser })
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(1, logs.count("AuthSyncManager", "The new anonymous session has the deleted account's uid"))
+    }
+
+    private fun anonymousUser(uid: String, delete: Task<Void>, anonymous: Boolean = true): FirebaseUser {
+        clearMocks(auth, answers = false)
+        val user = mockk<FirebaseUser> {
+            every { this@mockk.uid } returns uid
+            every { isAnonymous } returns anonymous
+            every { delete() } returns delete
+        }
+        every { auth.currentUser } returns user
+        return user
+    }
+
+    private fun removal(kid: String) = "users/$kid/messages/removal_$UID"
+
+    private fun childBatch(kid: String) = setOf("users/$UID/linkedChildren/$kid", "users/$kid/linkedParents/$UID", removal(kid))
+
+    private fun parentWithChildren(vararg kids: String): FakeFirestore {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        kids.forEach {
+            fake.seed("users/$UID/linkedChildren/$it")
+            fake.seed("users/$it/linkedParents/$UID")
+        }
+        return fake
+    }
+
+    private companion object {
+        const val UID = "me"
+        const val PARENT = "parent"
+        const val DEP = "dep1"
+    }
+}
