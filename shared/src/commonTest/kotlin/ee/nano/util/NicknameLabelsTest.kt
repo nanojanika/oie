@@ -34,6 +34,12 @@ class NicknameLabelsTest {
     }
 
     @Test
+    fun `a missing nickname is left out of a parent's link doc`() {
+        assertEquals(mapOf("avatar" to "🦊"), ee.nano.data.remote.linkedChildToFirestore("", "🦊"))
+        assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻"), ee.nano.data.remote.linkedChildToFirestore("Mari", "🐻"))
+    }
+
+    @Test
     fun `the owner's own name is the nickname - else Minu or Mine`() {
         assertEquals("Mari", ownDisplayName("Mari", AppLanguage.EN))
         assertEquals("Mine", ownDisplayName("  ", AppLanguage.EN))
