@@ -34,8 +34,13 @@ internal val MARK_COLLECTIONS = listOf(
 
 internal const val DELETE_BATCH_TIMEOUT_MS = 30_000L
 
-internal suspend fun deleteInBatches(db: FirebaseFirestore, refs: List<DocumentReference>) {
+internal suspend fun deleteInBatches(
+    db: FirebaseFirestore,
+    refs: List<DocumentReference>,
+    beforeCommit: (List<DocumentReference>) -> Unit = {},
+) {
     refs.chunked(500).forEach { chunk ->
+        beforeCommit(chunk)
         val batch = db.batch()
         chunk.forEach { batch.delete(it) }
         withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { batch.commit().await(); true }

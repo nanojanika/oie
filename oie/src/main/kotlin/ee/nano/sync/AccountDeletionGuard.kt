@@ -20,6 +20,8 @@ class AccountDeletionGuard(
 ) {
     internal val markers = DeletionMarkerRun(marker)
 
+    internal val deletedDocuments = AccountDeletionDocuments()
+
     internal val lock = Mutex()
     internal val runningState = MutableStateFlow(false)
     internal val started = AtomicInteger(0)

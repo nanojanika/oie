@@ -261,6 +261,45 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `the deleted mark documents are recorded before the first batch and stay recorded when a later one fails`() = runTest {
+        val guard = AccountDeletionGuard()
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        store = FakeStore(db)
+        seedAccount()
+        store.seed("marks/$UID/symptomMarks", "11")
+        store.seed("marks/$UID/dependents/$DEP/medicationEntries", "21")
+        store.seed("users/$UID/messages", "31")
+        var recordedAtFirstCommit: Boolean? = null
+        store.beforeCommit = { if (recordedAtFirstCommit == null) recordedAtFirstCommit = guard.deletedDocuments.has(UID, "symptomMarks", 11L) }
+        store.failCommitAt = 2
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals(true, recordedAtFirstCommit)
+        assertTrue(guard.deletedDocuments.has(DEP, "medicationEntries", 21L))
+        assertFalse("only marks", guard.deletedDocuments.has(UID, "messages", 31L))
+        assertFalse("per person", guard.deletedDocuments.has(DEP, "symptomMarks", 11L))
+        assertLocalDataKept()
+        assertTrue(getPrivateField(syncService.personCourses, "accountDeletion") === guard.deletedDocuments)
+        assertTrue(getPrivateField(syncService.ownDeletionSweep, "accountDeletion") === guard.deletedDocuments)
+    }
+
+    @Test
+    fun `a batch never sent is not recorded, one whose commit failed is`() = runTest {
+        val guard = AccountDeletionGuard()
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        store = FakeStore(db)
+        setCurrentUid(UID)
+        store.seed("marks/$UID/symptomMarks", *Array(MAX_BATCH_WRITES + 1) { "${it + 1}" })
+        store.failCommitAt = 1
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue("a failed commit may still have landed", guard.deletedDocuments.has(UID, "symptomMarks", 1L))
+        assertFalse("its batch was never sent", guard.deletedDocuments.has(UID, "symptomMarks", MAX_BATCH_WRITES + 1L))
+    }
+
+    @Test
     fun `an account commit that never completes times out without a local wipe`() = runTest {
         seedAccount()
         store.hangCommit = true
@@ -1408,6 +1447,7 @@ class SyncServiceDeletionTest {
         val existing = mutableMapOf<String, String>()
         var failCommit = false
         var failCommitAt: Int? = null
+        var beforeCommit: () -> Unit = {}
         var hangCommit = false
         var commits = 0
         var reads = 0
@@ -1463,6 +1503,7 @@ class SyncServiceDeletionTest {
                     every { id } returns docId
                     every { reference } returns ref
                     every { getBoolean(any()) } returns null
+                    every { getLong(any()) } returns null
                 }
             }
             return mockk { every { documents } returns snapshots }
@@ -1475,6 +1516,7 @@ class SyncServiceDeletionTest {
             every { batch.delete(any()) } answers { pending += firstArg<DocumentReference>().path; batch }
             every { batch.set(any(), any()) } answers { pendingSets += firstArg<DocumentReference>().path; batch }
             every { batch.commit() } answers {
+                beforeCommit()
                 commits++
                 if (hangCommit) TaskCompletionSource<Void>().task
                 else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))

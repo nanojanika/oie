@@ -115,7 +115,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a document seen and then missing from a server snapshot is deleted from Room, nothing else is`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
         fake.seed("marks/$UID/symptomMarks/2", mapOf("date" to "2026-10-02", "createdAt" to 2L))
@@ -137,10 +137,60 @@ class OwnRecordsListenersTest {
     }
 
     @Test
+    fun `a removal the account deletion made is not swept and stays dropped, another install's meanwhile is`() {
+        val wipe = FakeLocalDataWipe()
+        val accountDeletion = AccountDeletionDocuments()
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds(accountDeletion) { false })
+        own.start(UID, TODAY)
+        fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
+        fake.seed("marks/$UID/symptomMarks/2", mapOf("date" to "2026-10-02", "createdAt" to 2L))
+        fake.emit("marks/$UID/symptomMarks")
+
+        accountDeletion.deleting(listOf("marks/$UID/symptomMarks/1", "users/$UID/messages/1"))
+        fake.remove("marks/$UID/symptomMarks/1")
+        fake.remove("marks/$UID/symptomMarks/2")
+        fake.emit("marks/$UID/symptomMarks")
+        fake.seed("marks/$UID/symptomMarks/3", mapOf("date" to "2026-10-03", "createdAt" to 3L))
+        fake.emit("marks/$UID/symptomMarks")
+
+        assertEquals(listOf(listOf(OwnMarkIdentity(2L, "2026-10-02", 2L))), wipe.ownDeletions)
+    }
+
+    @Test
+    fun `the Room check keeps an adopted course the account deletion deleted`() {
+        val repo = FakeMedicationRepository()
+        val accountDeletion = AccountDeletionDocuments()
+        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds(accountDeletion) { false })
+        val deletedByAccount = repo.course(id = 501, remoteId = 9)
+        repo.course(id = 502, remoteId = 10)
+        accountDeletion.deleting(listOf("$COURSES/9"))
+        fake.seed("$COURSES/14", courseDoc(14))
+        own.start(UID, TODAY)
+        fake.emit(COURSES)
+
+        assertEquals("only the course the account deletion deleted is left", listOf(deletedByAccount.id), repo.entries.map { it.id })
+    }
+
+    @Test
+    fun `documents another account's deletion recorded never keep this account's rows`() {
+        val wipe = FakeLocalDataWipe()
+        val accountDeletion = AccountDeletionDocuments()
+        accountDeletion.deleting(listOf("marks/deleted-uid/symptomMarks/1"))
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds(accountDeletion) { false })
+        own.start(UID, TODAY)
+        fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
+        fake.emit("marks/$UID/symptomMarks")
+        fake.remove("marks/$UID/symptomMarks/1")
+        fake.emit("marks/$UID/symptomMarks")
+
+        assertEquals(listOf(listOf(OwnMarkIdentity(1L, "2026-10-01", 1L))), wipe.ownDeletions)
+    }
+
+    @Test
     fun `the sweep re-reads the list, so a document back by then or a session ended deletes nothing`() {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
-        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/7", mapOf("date" to "2026-10-01", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks", fromCache = true)
@@ -161,7 +211,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a link snapshot finding the listeners live keeps their comparison, so a later deletion still reaches the sweep`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/4", mapOf("date" to "2026-10-04", "createdAt" to 4L))
         fake.emit("marks/$UID/symptomMarks", fromCache = true)
@@ -176,7 +226,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a swept record comes back when its document does with the same identity, not with another`() {
         val wipe = FakeLocalDataWipe().apply { swept = { SweptOwnRecord(it, mark = SymptomMark(id = it.docId, date = "2026-10-05", createdAt = 5L)) } }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
@@ -196,7 +246,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a cache list between two server lists hides no deletion`() {
         val wipe = FakeLocalDataWipe()
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/quickMarks/5", mapOf("date" to "2026-10-05", "icon" to "x"))
         fake.emit("marks/$UID/quickMarks")
@@ -214,7 +264,7 @@ class OwnRecordsListenersTest {
     fun `a deletion whose collection has no server list when the sweep runs waits for one, and an unsent-write list proves none`() {
         val wipe = FakeLocalDataWipe()
         val sweepScope = TestScope(StandardTestDispatcher(scope.testScheduler))
-        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(sweepScope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/7", mapOf("date" to "2026-10-07", "createdAt" to 7L))
         fake.seed("marks/$UID/symptomMarks/8", mapOf("date" to "2026-10-08", "createdAt" to 8L))
@@ -244,7 +294,7 @@ class OwnRecordsListenersTest {
     fun `a course adopted from the other phone and deleted there while this app was closed goes with its doses and alarm at the first server list`() {
         val repo = FakeMedicationRepository()
         val reminders = FakeMedicationReminderScheduler()
-        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), reminders, Mutex()) { false }
+        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), reminders, Mutex(), OwnSweepHolds { false })
         val gone = repo.course(id = 501, remoteId = 9)
         repo.dose(501)
         val madeHere = repo.course(id = 600, remoteId = null)
@@ -272,7 +322,7 @@ class OwnRecordsListenersTest {
     @Test
     fun `a course swept that way comes back with its id and doses when its document does, not for another course under the id`() {
         val repo = FakeMedicationRepository()
-        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         val gone = repo.course(id = 501, remoteId = 9)
         repo.dose(501)
         own.start(UID, TODAY)
@@ -303,7 +353,7 @@ class OwnRecordsListenersTest {
             override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? =
                 if (failDelete) { failDelete = false; error("database locked") } else fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
         }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         repo.course(id = 500, remoteId = 8)
         repo.course(id = 501, remoteId = 9)
         fake.seed("$COURSES/legacy-course", courseDoc(500) + ("id" to 8L))
@@ -334,7 +384,7 @@ class OwnRecordsListenersTest {
                 return fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
             }
         }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { false }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         repo.course(id = 501, remoteId = 9)
         repo.course(id = 502, remoteId = 10)
         hasParents.value = false
@@ -362,7 +412,7 @@ class OwnRecordsListenersTest {
                 return fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
             }
         }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex()) { switchPending }
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { switchPending })
         repo.course(id = 501, remoteId = 9)
         own.start(UID, TODAY)
         fake.emit(COURSES)

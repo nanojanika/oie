@@ -91,6 +91,7 @@ class ReminderSyncManager(
     private val ownRoomLock: Mutex = Mutex(),
     private val personCourses: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
     private val onReplan: () -> Unit = {},
+    private val deletedByAccountDeletion: (person: String, courseId: Long) -> Boolean = { _, _ -> false },
     private val todayProvider: () -> String,
     private val dayCheckIntervalMillis: Long = 60_000L
 ) {
@@ -313,8 +314,10 @@ class ReminderSyncManager(
             }
             val courses = if (targetUid == null) ownCollections.value[OWN_COURSES] else personCourses.value[targetUid]
             if (courses?.fromServer == false || (courses == null && targetUid == null)) return@withLock
+            val person = targetUid ?: reminderContext.subjectUid
             staleLocalEntries
                 .filter { courses == null || it.remoteId !in courses.ids }
+                .filterNot { deletedByAccountDeletion(person, requireNotNull(it.remoteId)) }
                 .forEach { staleEntry ->
                     reminders.cancelReminder(staleEntry)
                     AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
