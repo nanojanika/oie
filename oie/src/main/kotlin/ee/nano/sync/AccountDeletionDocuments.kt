@@ -21,6 +21,16 @@ internal class AccountDeletionDocuments {
         }
     }
 
+    fun marksOf(paths: Iterable<String>): Map<Pair<String, String>, Set<Long>> {
+        val marks = HashMap<Pair<String, String>, MutableSet<Long>>()
+        paths.forEach { path ->
+            val (person, collection, docId) = keyOfPath(path)?.split('/') ?: return@forEach
+            val id = docId.toLongOrNull() ?: canonical[path] ?: return@forEach
+            marks.getOrPut(person to collection) { HashSet() }.add(id)
+        }
+        return marks
+    }
+
     fun has(person: String, collection: String, docId: Long): Boolean = keyOf(person, collection, docId.toString()) in keys
 
     private companion object {

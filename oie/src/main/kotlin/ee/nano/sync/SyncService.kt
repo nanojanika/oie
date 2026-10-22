@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
@@ -7,6 +8,7 @@ import ee.nano.domain.sync.RelationCommandErrors
 import android.content.Context
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
@@ -59,6 +61,7 @@ class SyncService(
     private val clock: IClock,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     private val accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
+    private val outbox: IOutboxRepository,
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
     RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
     private val authManager = AuthSyncManager(scope)
@@ -140,7 +143,8 @@ class SyncService(
                 profileStore.clearPerson(depId)
             },
             db = ::dbOrThrow,
-            setLastError = { authManager.setLastError(it) }
+            setLastError = { authManager.setLastError(it) },
+            toListAgain = { it in profileStore.dependentsToAdopt() },
         )
     )
 
@@ -420,19 +424,14 @@ class SyncService(
         return accountDeletionGuard.runIfFree(false, ::replanAfterUnfinishedDeletion) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
+            val resend = FailedDeletionResend(uid, accountDeletionGuard, outbox, profileStore)
+            var remoteDone = false
             try {
                 accountDeletionGuard.markers.remoteStarting(uid)
                 accountDeletionGuard.awaitWritesBeforeReading { db.waitForPendingWrites().await() }
                 val userDoc = db.collection("users").document(uid)
-                val ownMarks = db.marksRoot(uid, uid, isDependent = false)
-                val data = mutableListOf<DocumentReference>()
-                MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(markRead(it)) } }
-                val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
-                dependentDocs.forEach { dep ->
-                    MARK_COLLECTIONS.forEach { coll ->
-                        db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(markRead(it)) }
-                    }
-                }
+                val dependentDocs = userDoc.collection("dependents").serverDocs().also(resend::dependentsRead).map { it.reference }
+                val data = markDocsToDelete(db, uid, dependentDocs.map { it.id }, resend)
                 listOf("messages", OwnRecordsListeners.DEVICES).forEach { userDoc.collection(it).serverDocs().mapTo(data) { doc -> doc.reference } }
                 val parentLinks = userDoc.collection("linkedParents").serverDocs()
                 parentLinks.forEach { parent ->
@@ -450,16 +449,19 @@ class SyncService(
                 }
 
                 ownRecords.forgetRegistration()
-                deleteInBatches(db, data, ::recordDeletedMarks)
-                deleteInBatches(db, dependentDocs)
+                deleteInBatches(db, data, resend::beforeMarksCommit)
+                deleteInBatches(db, dependentDocs, resend::beforeDependentsCommit)
                 deleteGroupsInBatches(db, links)
                 deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
+                remoteDone = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "deleteAccount failed", e)
                 authManager.setLastError("sync.error.account_delete_failed")
                 return false
+            } finally {
+                if (!remoteDone) resend.restoreUnqueued(db)
             }
             accountDeletionGuard.remoteFinished()
             try {
@@ -510,9 +512,16 @@ class SyncService(
         reminders.cancelRemovedPersonReminders(targetUid, ids.toSet())
     }
 
-    private fun recordDeletedMarks(batch: List<DocumentReference>) = accountDeletionGuard.deletedDocuments.deleting(batch.map { it.path })
-
-    private fun markRead(doc: DocumentSnapshot): DocumentReference = doc.reference.also { accountDeletionGuard.deletedDocuments.read(doc) }
+    private suspend fun markDocsToDelete(db: FirebaseFirestore, uid: String, dependentIds: List<String>, resend: FailedDeletionResend) =
+        buildList<DocumentReference> {
+            val ownMarks = db.marksRoot(uid, uid, isDependent = false)
+            MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { add(resend.read(it)) } }
+            (dependentIds + profileStore.dependentsToAdopt()).distinct().forEach { depId ->
+                MARK_COLLECTIONS.forEach { coll ->
+                    db.marksRoot(uid, depId, isDependent = true).collection(coll).serverDocs().forEach { add(resend.read(it)) }
+                }
+            }
+        }.toMutableList()
 
     private suspend fun closeDeletedSession(uid: String) {
         profileStore.clearProfile()

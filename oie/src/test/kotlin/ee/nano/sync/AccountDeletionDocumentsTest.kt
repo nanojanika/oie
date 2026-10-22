@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import io.mockk.every
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,24 @@ class AccountDeletionDocumentsTest {
         docs.deleting(listOf(docPath))
 
         assertTrue(docs.has("u1", "medicationEntries", 42L))
+    }
+
+    @Test
+    fun `a batch's mark documents are grouped by person and collection, a non-numeric id under its canonical one`() {
+        val ref = mockk<DocumentReference> { every { path } returns "marks/u1/medicationEntries/legacy" }
+        docs.read(mockk { every { id } returns "legacy"; every { getLong("id") } returns 42L; every { reference } returns ref })
+
+        val marks = docs.marksOf(
+            listOf(
+                "marks/u1/symptomMarks/1", "marks/u1/symptomMarks/2", "marks/u1/medicationEntries/legacy",
+                "marks/u1/dependents/dep/symptomMarks/1", "marks/u1/quickMarks/no-canonical", "users/u1/messages/3",
+            )
+        )
+
+        assertEquals(
+            mapOf(("u1" to "symptomMarks") to setOf(1L, 2L), ("u1" to "medicationEntries") to setOf(42L), ("dep" to "symptomMarks") to setOf(1L)),
+            marks
+        )
     }
 
     @Test

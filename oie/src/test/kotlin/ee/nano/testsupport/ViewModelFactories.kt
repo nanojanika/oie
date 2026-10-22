@@ -8,6 +8,7 @@ import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
@@ -394,10 +395,12 @@ internal fun syncService(
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     clock: IClock = DefaultClock(),
     accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
+    outbox: IOutboxRepository = FakeOutboxRepository(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
     ioDispatcher = ioDispatcher, clock = clock, writeOrder = writeOrder, accountDeletionGuard = accountDeletionGuard,
+    outbox = outbox,
 )
 
 internal fun databaseGateViewModel(opener: IDiaryDatabaseOpener) = DatabaseGateViewModel(opener = opener)

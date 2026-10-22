@@ -26,6 +26,7 @@ import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.FirestoreDependentAdoption
 import ee.nano.sync.IdentitySwitchTidyUp
+import ee.nano.sync.TidyUpQueues
 import ee.nano.sync.LocalPersonCopyRemoval
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.OUTBOX_CHECKED_MARKER
@@ -75,7 +76,7 @@ val repositoryModule = module {
         SyncService(
             context = androidContext(), scope = get(), profileStore = get(), medications = get(), localDataWipe = get(),
             reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER), clock = get(),
-            writeOrder = get(), accountDeletionGuard = get()
+            writeOrder = get(), accountDeletionGuard = get(), outbox = get()
         )
     } binds arrayOf(
         SyncAuthState::class,
@@ -140,7 +141,7 @@ val repositoryModule = module {
         IdentitySwitchTidyUp(
             syncAuth = get(), profileStore = get(), outbox = get(),
             childCopies = LocalPersonCopyRemoval(reminders = get(), localDataWipe = get()),
-            adoption = FirestoreDependentAdoption(firebase = get()), outboxFlush = get()
+            adoption = FirestoreDependentAdoption(firebase = get()), queues = TidyUpQueues(outboxFlush = get(), deletionGuard = get())
         )
     }
 

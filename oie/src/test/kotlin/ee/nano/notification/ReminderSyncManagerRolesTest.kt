@@ -265,6 +265,21 @@ class ReminderSyncManagerRolesTest {
     }
 
     @Test
+    fun `a pending copy the server list lacks keeps its alarm, since it goes back to the server`() = runTest {
+        roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
+        roles.childrenMedicationEntries.value = mapOf("child" to emptyList())
+        medications.insertMedicationWithFreshId(record(2L, "Aerius"))
+        medications.insertMedicationEntryWithFreshId(course(id = 501L, medicationId = 2L).copy(remoteId = 77L, targetUid = "child", syncState = SyncState.PENDING))
+        val stale = medications.insertMedicationEntryWithFreshId(course(id = 502L, medicationId = 2L).copy(remoteId = 78L, targetUid = "child"))
+        val courses = MutableStateFlow(mapOf("child" to OwnCollection(emptySet(), fromServer = true)))
+
+        manager(personCourses = courses).start()
+        runCurrent()
+
+        assertEquals(listOf(stale.id), cancelled.map { it.id })
+    }
+
+    @Test
     fun `one person's course list syncs only that person again`() = runTest {
         roles.linkedChildren.value = listOf(LinkedChild("a", "A", "🦊", 0), LinkedChild("b", "B", "🐻", 1))
         roles.childrenMedicationRecords.value = mapOf("a" to listOf(record(2L, "Aerius")), "b" to listOf(record(3L, "Telfast")))

@@ -27,13 +27,18 @@ class IdentitySwitchTidyUp(
     private val outbox: IOutboxRepository,
     private val childCopies: PersonCopyRemoval,
     private val adoption: DependentAdoption,
-    private val outboxFlush: OutboxFlush,
+    queues: TidyUpQueues,
 ) {
+    private val outboxFlush = queues.outboxFlush
+    private val deletionGuard = queues.deletionGuard
+
     private val lock = Mutex()
 
     fun start(scope: CoroutineScope) {
         scope.launch {
-            combine(syncAuth.currentUid, profileStore.profileFlow) { signedIn, profile -> signedIn?.takeIf { it == profile.firebaseUid } }
+            combine(syncAuth.currentUid, profileStore.profileFlow, deletionGuard.running) { signedIn, profile, deleting ->
+                signedIn?.takeIf { it == profile.firebaseUid && !deleting }
+            }
                 .distinctUntilChanged()
                 .collectLatest { uid -> if (uid != null) run(uid) }
         }
@@ -86,15 +91,19 @@ class IdentitySwitchTidyUp(
         var listedAny = false
         for (id in profileStore.dependentsToAdopt()) {
             if (syncAuth.currentUid.value != uid) return
-            if (adoptOne(uid, id)) listedAny = true
+            val listed = adoptOne(uid, id) ?: break
+            if (listed) listedAny = true
         }
         if (listedAny) outboxFlush.flushOutbox()
     }
 
-    private suspend fun adoptOne(uid: String, id: String): Boolean {
+    private suspend fun adoptOne(uid: String, id: String): Boolean? {
+        val deletions = deletionGuard.since()
         val present = profileStore.getPersonName(id) != null && profileStore.get().firebaseUid == uid
         val done = !present || try {
-            adoption.adopt(uid, id, profileStore.getPersonName(id).orEmpty(), profileStore.getPersonAvatar(id) ?: DEFAULT_AVATAR)
+            deletions.writeIfClear {
+                adoption.adopt(uid, id, profileStore.getPersonName(id).orEmpty(), profileStore.getPersonAvatar(id) ?: DEFAULT_AVATAR)
+            } ?: return null
             true
         } catch (e: CancellationException) {
             throw e
@@ -126,6 +135,11 @@ class IdentitySwitchTidyUp(
         }
     }
 }
+
+class TidyUpQueues(
+    val outboxFlush: OutboxFlush,
+    val deletionGuard: AccountDeletionGuard,
+)
 
 fun interface PersonCopyRemoval {
     suspend fun remove(targetUid: String)

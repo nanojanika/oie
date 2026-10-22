@@ -769,6 +769,42 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `the rows a failed account deletion queued again go out once it releases the guard`() = outboxTest {
+        sync.currentUid.value = ME
+        val flusher = flusher()
+        flusher.start()
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        runCurrent()
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+        sync.calls.clear()
+        val release = deletion()
+        runCurrent()
+
+        assertEquals(setOf(id), outbox.requeueSyncedRecords(null, SyncedCollection.QUICK_MARKS, setOf(id)))
+        runCurrent()
+        assertEquals("nothing is sent while the deletion runs", emptyList<FakeSyncRoles.Call>(), sync.calls)
+
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `an upload acknowledged while an account deletion runs leaves its row pending`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        flusher().start()
+        runCurrent()
+        val release = deletion()
+
+        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        runCurrent()
+
+        assertEquals("the deletion may have queued it again before deleting its document", listOf("Quick" to id), pending())
+        release.complete(Unit)
+    }
+
+    @Test
     fun `a deletion that starts after the pass read the queue stops the write the pass had not made yet`() = outboxTest {
         sync.currentUid.value = ME
         val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))

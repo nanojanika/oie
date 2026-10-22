@@ -37,7 +37,7 @@ internal const val DELETE_BATCH_TIMEOUT_MS = 30_000L
 internal suspend fun deleteInBatches(
     db: FirebaseFirestore,
     refs: List<DocumentReference>,
-    beforeCommit: (List<DocumentReference>) -> Unit = {},
+    beforeCommit: suspend (List<DocumentReference>) -> Unit = {},
 ) {
     refs.chunked(500).forEach { chunk ->
         beforeCommit(chunk)

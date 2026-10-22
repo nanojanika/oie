@@ -18,6 +18,8 @@ import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -251,6 +253,40 @@ class OutboxRepositoryImplTest {
 
         outbox.requeueSyncedRows(null)
         assertEquals("a second re-queue changes nothing", 12, outbox.getPendingRows().size)
+    }
+
+    @Test
+    fun `a deletion's documents queue the synced rows that are their records, per person, and answer which are pending`() = runBlocking {
+        writeRowsFor(null, base = 100)
+        writeRowsFor("dep", base = 200)
+        dao.insertMedication(MedicationRecord(id = 1_000, name = "Predefined", isCustom = false, updatedAt = 5))
+        outbox.getPendingRows().forEach { assertTrue(outbox.markSynced(it)) }
+        medications.adoptMedicationEntry(
+            MedicationEntry(id = 0, medicationId = 140, startDate = "2026-06-20", remoteId = 900),
+            dao.getMedicationRecord(140)!!, targetUid = null
+        )
+        val stamp = dao.getEntryById(170)!!.updatedAt
+        val adoptedRowId = dao.getMedicationEntryByRemoteId(900)!!.id
+
+        assertEquals(setOf(107L), outbox.requeueSyncedRecords(null, SyncedCollection.SYMPTOM_MARKS, setOf(107L, 207L, 999L)))
+        assertEquals(setOf(110L), outbox.requeueSyncedRecords(null, SyncedCollection.QUICK_MARKS, setOf(110L)))
+        assertEquals(setOf(170L), outbox.requeueSyncedRecords(null, SyncedCollection.DIARY_ENTRIES, setOf(170L)))
+        assertEquals(setOf(150L, 900L), outbox.requeueSyncedRecords(null, SyncedCollection.MEDICATION_ENTRIES, setOf(150L, 900L, adoptedRowId)))
+        val fact = medicationTakenFactId(150L, DAY)
+        assertEquals(setOf(fact), outbox.requeueSyncedRecords(null, SyncedCollection.MEDICATION_TAKEN_LOGS, setOf(fact, 260L)))
+        assertEquals(setOf(240L), outbox.requeueSyncedRecords("dep", SyncedCollection.MEDICATION_RECORDS, setOf(240L, 1_000L)))
+
+        assertEquals(
+            listOf("Record" to 240L, "Course" to 150L, "Course" to 900L, "Taken" to 160L, "Diary" to 170L, "Quick" to 110L, "Symptom" to 107L),
+            outbox.getPendingRows().map { it.javaClass.simpleName to ((it as? OutboxRow.Course)?.entry?.let { e -> e.remoteId ?: e.id } ?: it.id) }
+                .sortedWith(compareBy({ KINDS.indexOf(it.first) }, { it.second }))
+        )
+        assertEquals("a re-queue keeps the edit time", stamp, dao.getEntryById(170)!!.updatedAt)
+        assertEquals("another person's row under the same id stays", SyncState.SYNCED, dao.getSymptomMarkById(207)!!.syncState)
+        assertEquals("a predefined record stays", SyncState.SYNCED, dao.getMedicationRecord(1_000)!!.syncState)
+        assertEquals("no Room check after a restart compares the queued course", emptyList<Any>(), dao.syncedAdoptedOwnCourses())
+        assertEquals("a row already pending counts", setOf(107L), outbox.requeueSyncedRecords(null, SyncedCollection.SYMPTOM_MARKS, setOf(107L)))
+        assertEquals(emptySet<Long>(), outbox.requeueSyncedRecords(null, SyncedCollection.SYMPTOM_MARKS, emptySet()))
     }
 
     @Test

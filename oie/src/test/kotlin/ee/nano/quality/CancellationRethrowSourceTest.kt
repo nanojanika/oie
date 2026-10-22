@@ -117,6 +117,7 @@ class CancellationRethrowSourceTest {
             "sync/RelationSyncManager.kt#generatePairingCode" to 2,
             "sync/SessionStart.kt#initFirebase" to 1,
             "sync/SessionStart.kt#start" to 1,
+            "sync/FailedDeletionResend.kt#restoreUnqueued" to 1,
         )
     }
 }

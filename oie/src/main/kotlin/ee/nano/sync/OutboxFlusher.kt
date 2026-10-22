@@ -88,21 +88,24 @@ internal class OutboxFlusher(
                 syncAuth.currentUid,
                 profileStore.profileFlow,
                 linkedChildrenData.linkedChildren,
-                dependentsData.dependents
-            ) { uid, profile, children, dependents ->
+                dependentsData.dependents,
+                deletionGuard.running
+            ) { uid, profile, children, dependents, deleting ->
                 FlushTrigger(
                     uid = uid,
                     active = !profile.isInactive,
                     children = children.filterNot { it.isInactive }.mapTo(HashSet()) { it.uid },
-                    dependents = dependents.mapTo(HashSet()) { it.id }
+                    dependents = dependents.mapTo(HashSet()) { it.id },
+                    deleting = deleting
                 )
             }
                 .distinctUntilChanged()
-                .collect { if (it.uid != null && it.active) flushOutbox() }
+                .collect { if (it.uid != null && it.active && !it.deleting) flushOutbox() }
         }
     }
 
     private suspend fun confirm(sent: SentRecord) {
+        if (deletionGuard.running.value) return
         try {
             lock.withLock {
                 if (sent is SentRecord.Course && inFlight[OutboxRow.Course::class.java to sent.entry.id]?.isCompleted == false) return@withLock
@@ -115,7 +118,13 @@ internal class OutboxFlusher(
         }
     }
 
-    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
+    private data class FlushTrigger(
+        val uid: String?,
+        val active: Boolean,
+        val children: Set<String>,
+        val dependents: Set<String>,
+        val deleting: Boolean,
+    )
 
     override fun flushOutbox(): Job = scope.launch {
         try {

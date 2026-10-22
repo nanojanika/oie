@@ -26,6 +26,7 @@ class AccountDeletionGuard(
     internal val runningState = MutableStateFlow(false)
     internal val started = AtomicInteger(0)
     private val writesInFlight = AtomicInteger(0)
+    internal val writeBacks = WriteBacks()
     val running: StateFlow<Boolean> = runningState.asStateFlow()
 
     @Volatile internal var remoteUnfinished = false
@@ -114,7 +115,7 @@ class AccountDeletionGuard(
 
     internal suspend fun awaitWritesBeforeReading(pendingWrites: suspend () -> Unit) {
         withTimeoutOrNull(GUARDED_WRITES_WAIT_MS) {
-            while (writesInFlight.get() > 0) delay(WRITES_POLL_MS)
+            while (writesInFlight.get() > 0 || writeBacks.pending()) delay(WRITES_POLL_MS)
         } ?: throw WritesInFlightException()
         val acknowledged = try {
             withTimeoutOrNull(PENDING_WRITES_WAIT_MS) { pendingWrites() } != null

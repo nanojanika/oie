@@ -7,6 +7,7 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
+import ee.nano.domain.sync.SyncedCollection
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -268,6 +269,75 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("UPDATE symptom_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
     suspend fun requeueSyncedSymptomMarks(targetUid: String?): Int
+
+    @Transaction
+    suspend fun requeueSyncedRecords(targetUid: String?, collection: SyncedCollection, docIds: Set<Long>): Set<Long> =
+        if (collection == SyncedCollection.MEDICATION_TAKEN_LOGS) requeueTakenLogsOf(targetUid, docIds).toSet()
+        else docIds.chunked(REQUEUE_CHUNK).flatMapTo(HashSet()) { ids ->
+            when (collection) {
+                SyncedCollection.SYMPTOM_MARKS -> { requeueSymptomMarksOf(targetUid, ids); pendingSymptomMarkIds(targetUid, ids) }
+                SyncedCollection.QUICK_MARKS -> { requeueQuickMarksOf(targetUid, ids); pendingQuickMarkIds(targetUid, ids) }
+                SyncedCollection.DIARY_ENTRIES -> { requeueDiaryEntriesOf(targetUid, ids); pendingDiaryEntryIds(targetUid, ids) }
+                SyncedCollection.MEDICATION_RECORDS -> { requeueCustomRecordsOf(targetUid, ids); pendingRecordIds(targetUid, ids) }
+                SyncedCollection.MEDICATION_ENTRIES -> { requeueCoursesOf(targetUid, ids); pendingCourseDocIds(targetUid, ids) }
+                SyncedCollection.MEDICATION_TAKEN_LOGS -> error("taken logs are matched by fact id above")
+            }
+        }
+
+    suspend fun requeueTakenLogsOf(targetUid: String?, factIds: Set<Long>): List<Long> {
+        val facts = unsentOrSyncedTakenLogs(targetUid).filter { medicationTakenFactId(it.canonicalId, it.date) in factIds }
+        facts.filter { it.syncState == SyncState.SYNCED.name }.map { it.logId }.chunked(REQUEUE_CHUNK).forEach { requeueTakenLogIds(it) }
+        return facts.map { medicationTakenFactId(it.canonicalId, it.date) }
+    }
+
+    @Query("UPDATE symptom_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND id IN (:ids)")
+    suspend fun requeueSymptomMarksOf(targetUid: String?, ids: List<Long>): Int
+
+    @Query("SELECT id FROM symptom_marks WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND id IN (:ids)")
+    suspend fun pendingSymptomMarkIds(targetUid: String?, ids: List<Long>): List<Long>
+
+    @Query("UPDATE quick_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND id IN (:ids)")
+    suspend fun requeueQuickMarksOf(targetUid: String?, ids: List<Long>): Int
+
+    @Query("SELECT id FROM quick_marks WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND id IN (:ids)")
+    suspend fun pendingQuickMarkIds(targetUid: String?, ids: List<Long>): List<Long>
+
+    @Query("UPDATE diary_entries SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND id IN (:ids)")
+    suspend fun requeueDiaryEntriesOf(targetUid: String?, ids: List<Long>): Int
+
+    @Query("SELECT id FROM diary_entries WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND id IN (:ids)")
+    suspend fun pendingDiaryEntryIds(targetUid: String?, ids: List<Long>): List<Long>
+
+    @Query(
+        "UPDATE medication_records SET sync_state = 'PENDING' " +
+            "WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND is_custom = 1 AND id IN (:ids)"
+    )
+    suspend fun requeueCustomRecordsOf(targetUid: String?, ids: List<Long>): Int
+
+    @Query("SELECT id FROM medication_records WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND is_custom = 1 AND id IN (:ids)")
+    suspend fun pendingRecordIds(targetUid: String?, ids: List<Long>): List<Long>
+
+    @Query(
+        "UPDATE medication_entries SET sync_state = 'PENDING' " +
+            "WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND COALESCE(remote_id, id) IN (:ids)"
+    )
+    suspend fun requeueCoursesOf(targetUid: String?, ids: List<Long>): Int
+
+    @Query(
+        "SELECT COALESCE(remote_id, id) FROM medication_entries " +
+            "WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND COALESCE(remote_id, id) IN (:ids)"
+    )
+    suspend fun pendingCourseDocIds(targetUid: String?, ids: List<Long>): List<Long>
+
+    @Query(
+        "SELECT l.id AS logId, COALESCE(e.remote_id, e.id) AS canonicalId, l.date AS date, l.sync_state AS syncState " +
+            "FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id " +
+            "WHERE e.target_uid IS :targetUid AND l.sync_state IN ('SYNCED', 'PENDING')"
+    )
+    suspend fun unsentOrSyncedTakenLogs(targetUid: String?): List<TakenLogFact>
+
+    @Query("UPDATE medication_taken_log SET sync_state = 'PENDING' WHERE sync_state = 'SYNCED' AND id IN (:ids)")
+    suspend fun requeueTakenLogIds(ids: List<Long>): Int
 
     @Query(
         "SELECT target_uid FROM diary_entries WHERE target_uid IS NOT NULL" +
@@ -531,3 +601,7 @@ private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SyncStat
 
 private fun QuickMark.sameAs(identity: OwnQuickMarkIdentity) =
     date == identity.date && icon == identity.icon && timeSlot == identity.timeSlot && hour == identity.hour
+
+private const val REQUEUE_CHUNK = 400
+
+data class TakenLogFact(val logId: Long, val canonicalId: Long, val date: String, val syncState: String)

@@ -102,7 +102,7 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
 
     override fun addDependentsToAdopt(ids: Set<String>) {
         if (ids.isEmpty()) return
-        synchronized(lock) { prefs.edit { putStringSet(KEY_DEPENDENTS_TO_ADOPT, dependentsToAdopt() + ids) } }
+        synchronized(lock) { prefs.edit(commit = true) { putStringSet(KEY_DEPENDENTS_TO_ADOPT, dependentsToAdopt() + ids) } }
     }
 
     override fun removeDependentToAdopt(id: String) {

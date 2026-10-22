@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import com.google.android.gms.tasks.TaskCompletionSource
 import ee.nano.testsupport.AppLogRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,6 +112,23 @@ class AccountDeletionGuardTest {
         assertFalse("nothing was read", read)
         hang.complete(Unit)
         write.await()
+    }
+
+    @Test
+    fun `a failed deletion's write-back still on the way holds a retry before its read, and lets it read once landed`() = runTest {
+        val writeBack = TaskCompletionSource<Void>()
+        guard.writeBacks.track(writeBack.task)
+        var read = false
+
+        val failed = async {
+            runCatching { guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; read = true; true } }.exceptionOrNull()
+        }
+        advanceTimeBy(10_100)
+        assertTrue(failed.await() is AccountDeletionGuard.WritesInFlightException)
+        assertFalse("nothing was read", read)
+
+        writeBack.setResult(null)
+        assertTrue(guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; true })
     }
 
     @Test

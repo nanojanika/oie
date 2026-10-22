@@ -40,6 +40,7 @@ class DependentLocalCleanupTest {
     private var dbReads = 0
     private var cancelReminders: suspend (String) -> Unit = {}
     private var deleteFailure: Exception? = null
+    private val toListAgain = mutableSetOf<String>()
 
     private lateinit var manager: ProfileSyncManager
     private lateinit var cleanup: DependentLocalCleanup
@@ -72,6 +73,7 @@ class DependentLocalCleanupTest {
                 forgetSyncedData = { hookCalls += "forgetSyncedData:$it" },
                 db = { dbReads++; fake.db },
                 setLastError = { errors += it },
+                toListAgain = { it in toListAgain },
             ),
         )
         body()
@@ -91,6 +93,24 @@ class DependentLocalCleanupTest {
         assertEquals(listOf(LocalRow(LocalTable.DIARY_ENTRIES, "other")), wipe.rows)
         assertEquals(setOf("dep2"), knownDependentIds[PARENT])
         assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun `a dependent to be listed again after a failed account deletion keeps its local data and stays known`() = runCleanupTest {
+        knownDependentIds[PARENT] = setOf(DEP)
+        toListAgain += DEP
+
+        cleanup.onDependentRemovedRemotely(PARENT, DEP)
+        runCurrent()
+
+        assertTrue(hookCalls.isEmpty())
+        assertEquals(2, wipe.rows.size)
+        assertEquals(setOf(DEP), knownDependentIds[PARENT])
+
+        toListAgain.clear()
+        cleanup.onDependentRemovedRemotely(PARENT, DEP)
+        runCurrent()
+        assertEquals("forgetSyncedData:$DEP", hookCalls.last())
     }
 
     @Test
