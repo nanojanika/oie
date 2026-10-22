@@ -168,7 +168,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['type', 'childUid', 'childNickname', 'timestamp'])
         && request.resource.data.get('childNickname', '') is string
         && request.resource.data.get('childNickname', '').size() <= 100
-        && request.resource.data.get('timestamp', request.time) is timestamp
+        && request.resource.data.timestamp == request.time
         && isLinkedParent(request.resource.data.childUid)
         && exists(/databases/$(database)/documents/users/$(request.resource.data.childUid)/linkedParents/$(uid))
         && hasAccountDeletionRequest(request.resource.data.childUid);
