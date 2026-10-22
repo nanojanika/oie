@@ -32,6 +32,7 @@ detekt = "1.23.8"
 composeMultiplatform = "1.12.2"
 composeMultiplatformMaterial3 = "1.9.0"
 composeMultiplatformMaterialIcons = "1.7.3"
+skiko = "0.150.2"
 jetbrainsLifecycle = "2.11.0"
 jetbrainsSavedstate = "1.4.0"
 jetbrainsWindowCore = "1.5.1"
@@ -96,6 +97,7 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 detekt-cli = { module = "io.gitlab.arturbosch.detekt:detekt-cli", version.ref = "detekt" }
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+compose-animation = { module = "org.jetbrains.compose.animation:animation", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
@@ -104,6 +106,7 @@ compose-components-resources = { module = "org.jetbrains.compose.components:comp
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatformMaterial3" }
 compose-material-icons-core-multiplatform = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "composeMultiplatformMaterialIcons" }
 compose-material3-adaptive-multiplatform = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "composeMultiplatformMaterial3Adaptive" }
+skiko = { module = "org.jetbrains.skiko:skiko", version.ref = "skiko" }
 jetbrains-window-core = { module = "org.jetbrains.androidx.window:window-core", version.ref = "jetbrainsWindowCore" }
 jetbrains-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jetbrainsLifecycle" }
 jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrainsLifecycle" }
