@@ -1,6 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Oie" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Base.Theme.Pollen" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowDisablePreview">true</item>
     </style>
+
+    <style name="Theme.Pollen" parent="Base.Theme.Pollen" />
+
+    <style name="Theme.Pollen.Starting.Dark" parent="Theme.Pollen" />
+    <style name="Theme.Pollen.Starting.Light" parent="Theme.Pollen" />
+    <style name="Theme.Pollen.Starting.System" parent="Theme.Pollen" />
 </resources>

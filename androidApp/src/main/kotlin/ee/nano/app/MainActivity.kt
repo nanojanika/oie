@@ -1,42 +1,81 @@
 package ee.nano.app
 
+import android.content.Intent
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import ee.nano.App
-import ee.nano.BuildConfig
-import ee.nano.di.androidPlatformModule
-import ee.nano.di.initKoin
-import ee.nano.util.AndroidLogSink
-import ee.nano.util.AppLog
-import org.koin.android.ext.koin.androidContext
+import ee.nano.R
+import ee.nano.domain.enum.ThemeMode
+import ee.nano.ui.navigation.AppViewModel
+import ee.nano.ui.theme.isDark
+import ee.nano.ui.theme.pollenBackground
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import androidx.compose.ui.graphics.toArgb
 
 class MainActivity : ComponentActivity() {
+    private val launchNavigation = LaunchNavigationInbox()
+    private val appViewModel: AppViewModel by viewModel()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        val themeMode = appViewModel.themeMode.value
+        applySystemBars(themeMode, themeMode.isDark(resources.configuration.isNightMode()))
         super.onCreate(savedInstanceState)
-        AppLog.install(debug = BuildConfig.DEBUG, sink = AndroidLogSink)
-        val flags = BuildFlags(
-            debug = BuildConfig.DEBUG,
-            useFirebaseEmulators = BuildConfig.USE_FIREBASE_EMULATORS,
-            firebaseEmulatorHost = BuildConfig.FIREBASE_EMULATOR_HOST,
-            firebaseDebugProduction = BuildConfig.FIREBASE_DEBUG_PRODUCTION,
-        )
-        initFirebaseForSpike(flags)
-        initKoin(androidPlatformModule(applicationContext, flags)) { androidContext(applicationContext) }
-        setContent { App(flags) }
+        launchNavigation.onCreate(intent, savedInstanceState)
+        val flags = (application as PollenApp).flags
+        setContent {
+            App(
+                flags = flags,
+                launchNavigation = launchNavigation.pending,
+                onLaunchNavigationHandled = launchNavigation::consume,
+                appViewModel = appViewModel,
+            )
+        }
     }
 
-    private fun initFirebaseForSpike(flags: BuildFlags) {
-        if (!flags.useFirebaseEmulators || FirebaseApp.getApps(this).isNotEmpty()) return
-        val options = FirebaseOptions.Builder()
-            .setProjectId("demo-pollen")
-            .setApplicationId("1:000000000000:android:0000000000000000")
-            .setApiKey("emulator")
-            .build()
-        FirebaseApp.initializeApp(this, options)
+    private fun applySystemBars(themeMode: ThemeMode, darkTheme: Boolean) {
+        val background = pollenBackground(darkTheme)
+        window.setBackgroundDrawable(ColorDrawable(background.toArgb()))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))
+        }
+        val transparent = android.graphics.Color.TRANSPARENT
+        if (darkTheme) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(transparent),
+                navigationBarStyle = SystemBarStyle.dark(transparent),
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(transparent, transparent),
+                navigationBarStyle = SystemBarStyle.light(transparent, transparent),
+            )
+        }
     }
+
+    override fun onStart() {
+        super.onStart()
+        appViewModel.onForeground()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchNavigation.onNewIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        launchNavigation.onSaveInstanceState(outState)
+    }
+}
+
+internal fun startingWindowTheme(themeMode: ThemeMode): Int = when (themeMode) {
+    ThemeMode.SYSTEM -> R.style.Theme_Pollen_Starting_System
+    ThemeMode.LIGHT -> R.style.Theme_Pollen_Starting_Light
+    ThemeMode.DARK -> R.style.Theme_Pollen_Starting_Dark
 }

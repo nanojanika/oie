@@ -204,6 +204,9 @@ internal val DarkColors = darkColorScheme(
     surfaceContainerHighest = DarkNeutral22
 )
 
+fun pollenBackground(darkTheme: Boolean): Color =
+    if (darkTheme) DarkColors.background else LightColors.background
+
 val PollenShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small      = RoundedCornerShape(8.dp),

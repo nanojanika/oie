@@ -31,6 +31,11 @@ internal class SystemMessageNotifier(
     }
 }
 
+object SystemNotificationContract {
+    const val EXTRA_OPEN_SETTINGS = "ee.nano.extra.OPEN_SETTINGS"
+    const val ACTION_OPEN_SETTINGS = "ee.nano.action.OPEN_SETTINGS"
+}
+
 internal data class SystemNotificationKind(val id: Int, val titleKey: String, val bodyKey: String)
 
 internal fun systemNotificationKind(type: String): SystemNotificationKind? = when (type) {
