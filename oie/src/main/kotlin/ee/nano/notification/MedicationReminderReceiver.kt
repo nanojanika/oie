@@ -60,6 +60,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 val doseDay = payload.doseDay ?: today
                 val validation = validateLocally(context, payload, today)
                 if (droppedForDeletion(deletions, "Reminder ${payload.entryId}")) return@launch
+                if (payload.targetUid?.let(ReminderEntryPoint.personCache::removedDependentHeldSince) != null) {
+                    AppLog.i(TAG) { "Reminder ${payload.entryId} dropped: its dependent is held after a removal" }
+                    return@launch
+                }
                 if (!payload.isSnooze) {
                     ReminderFireLog.record(context, payload.targetUid, payload.entryId, payload.triggerMillis)
                 }

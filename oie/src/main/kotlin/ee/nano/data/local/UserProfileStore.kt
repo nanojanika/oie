@@ -184,10 +184,20 @@ class UserProfileStore(context: Context) : ISyncProfileStore {
             .apply()
     }
 
+    override fun removedDependentHeldSince(uid: String): Long? =
+        personHeldKey(uid).let { key -> if (prefs.contains(key)) prefs.getLong(key, 0L) else null }
+
+    override fun holdRemovedDependent(uid: String, sinceMillis: Long) = prefs.edit { putLong(personHeldKey(uid), sinceMillis) }
+
+    override fun releaseRemovedDependent(uid: String) {
+        if (prefs.contains(personHeldKey(uid))) prefs.edit { remove(personHeldKey(uid)) }
+    }
+
     private fun personNameKey(uid: String) = "person_name_$uid"
     private fun personTypeKey(uid: String) = "person_type_$uid"
     private fun personInactiveKey(uid: String) = "person_inactive_$uid"
     private fun personAvatarKey(uid: String) = "person_avatar_$uid"
+    private fun personHeldKey(uid: String) = "person_removal_held_$uid"
 
     override fun setSelectedStation(stationId: Int) = write {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()

@@ -373,6 +373,18 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("DELETE FROM pending_remote_cleanups WHERE target_uid = :targetUid")
     suspend fun deletePendingRemoteCleanupsForTarget(targetUid: String)
 
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM diary_entries WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
+            " OR EXISTS(SELECT 1 FROM quick_marks WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
+            " OR EXISTS(SELECT 1 FROM symptom_marks WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
+            " OR EXISTS(SELECT 1 FROM medication_records WHERE target_uid = :targetUid AND sync_state = 'PENDING' AND is_custom = 1)" +
+            " OR EXISTS(SELECT 1 FROM medication_entries WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
+            " OR EXISTS(SELECT 1 FROM medication_taken_log l JOIN medication_entries e ON l.medication_entry_id = e.id" +
+            " WHERE e.target_uid = :targetUid AND l.sync_state = 'PENDING')" +
+            " OR EXISTS(SELECT 1 FROM pending_remote_cleanups WHERE target_uid = :targetUid)"
+    )
+    suspend fun hasUnsentForTarget(targetUid: String): Boolean
+
     @Transaction
     suspend fun clearAllUserData() {
         deleteAllDiaryEntries()

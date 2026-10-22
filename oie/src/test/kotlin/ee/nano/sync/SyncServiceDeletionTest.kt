@@ -1188,6 +1188,72 @@ class SyncServiceDeletionTest {
         coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
     }
 
+    private val backup get() = DeletedMarksBackup(File(tmp.root, DeletedMarksBackup.DIR_NAME))
+    private fun kept(): Map<String, Map<String, Any?>> = backup.pending().fold(emptyMap()) { all, (_, batch) -> all + batch.docs }
+
+    private val rowless get() = (MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } + MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" })
+        .associateWith { mapOf<String, Any?>("doc" to it.substringAfterLast('/')) }
+
+    @Test
+    fun `a process dying after the marks batch has kept the rowless deleted marks on disk since before its commit`() = runTest {
+        val outbox = FakeOutboxRepository()
+        resendAccount(outbox, AccountDeletionGuard(marker, backup))
+        var keptAtFirstCommit: Map<String, Map<String, Any?>>? = null
+        store.beforeCommit = {
+            if (store.commits == 0) keptAtFirstCommit = kept()
+            if (store.commits == 1) store.hangCommit = true
+        }
+        val running = launch { syncService.deleteAccount() }
+        runCurrent()
+        running.cancel()
+        running.join()
+
+        assertEquals(rowless, keptAtFirstCommit)
+        assertEquals("the in-process write-back never landed: all still kept for the next start", rowless, kept())
+        assertFalse("rows Room re-sends are not kept", kept().keys.any { it.endsWith("/11") || it.endsWith("/21") })
+    }
+
+    @Test
+    fun `an in-process write-back that landed leaves the kept copy, and a deletion that succeeds clears it`() = runTest {
+        val guard = AccountDeletionGuard(marker, backup)
+        resendAccount(FakeOutboxRepository(), guard)
+        store.failCommitAt = 2
+
+        assertFalse(syncService.deleteAccount())
+        assertTrue("written back as read, then dropped", kept().isEmpty())
+
+        resendAccount(FakeOutboxRepository(), guard)
+        backup.save(UID, mapOf("marks/$UID/quickMarks/older" to emptyMap()))
+        assertTrue(syncService.deleteAccount())
+        assertTrue("the account is gone: nothing of it is written back", kept().isEmpty())
+    }
+
+    @Test
+    fun `a deleted mark whose delete this phone still owes is not kept for a write-back`() = runTest {
+        resendAccount(FakeOutboxRepository(), AccountDeletionGuard(marker, backup))
+        store.seed("marks/$UID/quickMarks", "51")
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 51L, null, 1L))
+        store.beforeCommit = { if (store.commits == 1) store.hangCommit = true }
+        val running = launch { syncService.deleteAccount() }
+        runCurrent()
+        running.cancel()
+        running.join()
+
+        assertEquals(rowless, kept())
+    }
+
+    @Test
+    fun `a kept copy that cannot be written leaves the marks batch uncommitted`() = runTest {
+        resendAccount(FakeOutboxRepository(), AccountDeletionGuard(marker, backup))
+        File(tmp.root, DeletedMarksBackup.DIR_NAME).writeText("a file in the way")
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals(0, store.commits)
+        assertTrue(store.deleted.isEmpty())
+        assertLocalDataKept()
+    }
+
     @Test
     fun `the marker says the remote part is done before the wipe, only the session after it, and goes once finished`() = runTest {
         startWithMarker()

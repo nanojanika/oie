@@ -2,7 +2,9 @@ package ee.nano.sync
 
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.util.AppLog
+import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -11,7 +13,8 @@ internal class DependentLocalCleanup(
     private val scope: CoroutineScope,
     private val profileManager: ProfileSyncManager,
     private val localDataWipe: ILocalDataWipe,
-    private val hooks: Hooks
+    private val hooks: Hooks,
+    private val holds: RemovedDependentHolds? = null,
 ) {
 
     class Hooks(
@@ -31,7 +34,12 @@ internal class DependentLocalCleanup(
     }
 
     suspend fun cleanUpOrRememberRemoved(parentUid: String, depId: String) {
-        if (!cleanUpDependentLocally(depId)) profileManager.rememberRemovedDependent(parentUid, depId)
+        if (cleanUpDependentLocally(depId)) holds?.release(depId) else profileManager.rememberRemovedDependent(parentUid, depId)
+    }
+
+    fun onDependentListed(depId: String) {
+        val holds = holds ?: return
+        if (holds.release(depId)) holds.replanReminders()
     }
 
     fun skipDeletingDependent(uid: String): Boolean {
@@ -65,11 +73,52 @@ internal class DependentLocalCleanup(
         if (!synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.add(depId) }) return
         scope.launch {
             try {
-                if (cleanUpDependentLocally(depId)) profileManager.forgetKnownDependent(parentUid, depId)
+                if (isListed(depId)) return@launch
+                val holds = holds
+                if (holds != null && holds.holds(depId, profileManager.wasSeenDeleting(depId)) { hasUnsent(depId) }) {
+                    if (isListed(depId)) {
+                        onDependentListed(depId)
+                        return@launch
+                    }
+                    holdLocally(depId)
+                    if (isListed(depId)) {
+                        holds.release(depId)
+                        holds.relisten(depId)
+                        holds.replanReminders()
+                    }
+                    return@launch
+                }
+                if (cleanUpDependentLocally(depId)) {
+                    profileManager.forgetKnownDependent(parentUid, depId)
+                    holds?.release(depId)
+                }
             } finally {
                 synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.remove(depId) }
             }
         }
+    }
+
+    private suspend fun hasUnsent(depId: String): Boolean = try {
+        localDataWipe.hasUnsentForTarget(depId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Reading a removed dependent's unsent rows failed; holding its cleanup", e)
+        true
+    }
+
+    private fun isListed(depId: String) = profileManager.dependents.value.any { it.id == depId }
+
+    private suspend fun holdLocally(depId: String) {
+        hooks.removeListeners(depId)
+        try {
+            hooks.cancelReminders(depId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Cancelling a held dependent's reminders failed", e)
+        }
+        hooks.forgetSyncedData(depId)
     }
 
     fun resumeDependentDeletion(parentUid: String, depId: String) {
@@ -85,5 +134,47 @@ internal class DependentLocalCleanup(
 
     private companion object {
         const val TAG = "SyncService"
+    }
+}
+
+internal class RemovedDependentHolds(
+    private val store: IPersonCacheRepository,
+    private val clock: IClock,
+    val replanReminders: () -> Unit = {},
+    val relisten: (String) -> Unit = {},
+) {
+    fun heldSince(id: String): Long? = store.removedDependentHeldSince(id)
+
+    fun hold(id: String) = store.holdRemovedDependent(id, clock.nowMillis())
+
+    suspend fun holds(id: String, seenDeleting: Boolean, unsent: suspend () -> Boolean): Boolean {
+        val since = heldSince(id)
+        return when {
+            seenDeleting -> false
+            since != null -> !expired(since).also { ended ->
+                if (ended) AppLog.i(TAG) { "Dependent removal hold ended: still gone after $HOLD_DAYS days" }
+            }
+            else -> unsent().also { held ->
+                if (held) {
+                    hold(id)
+                    AppLog.i(TAG) { "Dependent local cleanup held: unsent rows here, and it may be listed again" }
+                }
+            }
+        }
+    }
+
+    fun release(id: String): Boolean {
+        if (store.removedDependentHeldSince(id) == null) return false
+        store.releaseRemovedDependent(id)
+        return true
+    }
+
+    fun expired(since: Long): Boolean = clock.nowMillis() - since >= HOLD_MILLIS
+
+    companion object {
+        const val HOLD_DAYS = 30L
+        const val HOLD_MILLIS = HOLD_DAYS * 24 * 60 * 60 * 1000
+
+        private const val TAG = "SyncService"
     }
 }

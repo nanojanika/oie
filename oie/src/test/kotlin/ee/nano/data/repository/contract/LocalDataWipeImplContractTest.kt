@@ -83,6 +83,26 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         database.firstColumn("SELECT loser_id || ':' || IFNULL(target_uid, '') FROM pending_remote_cleanups").map { it.orEmpty() }
 
     @Test
+    fun `hasUnsentForTarget sees a person's PENDING row in any table or a queued cleanup, never a SYNCED row`() = runBlocking {
+        val dao = database.dao
+        val repo = createRepository()
+        dao.insertEntry(DiaryEntry(date = DATE, targetUid = "synced", syncState = SyncState.SYNCED))
+        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = "synced", syncState = SyncState.SYNCED))
+        val record = dao.insertMedication(MedicationRecord(name = "Rohi", isCustom = true, targetUid = "synced", syncState = SyncState.SYNCED))
+        val course = dao.insertMedicationEntry(MedicationEntry(medicationId = record, startDate = DATE, targetUid = "synced", syncState = SyncState.SYNCED))
+        org.junit.Assert.assertFalse(repo.hasUnsentForTarget("synced"))
+        org.junit.Assert.assertFalse(repo.hasUnsentForTarget("nobody"))
+
+        dao.insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = course, date = DATE, syncState = SyncState.PENDING))
+        org.junit.Assert.assertTrue("a taken log counts for its course's person", repo.hasUnsentForTarget("synced"))
+
+        dao.insertSymptomMark(SymptomMark(date = DATE, targetUid = "mark", syncState = SyncState.PENDING))
+        org.junit.Assert.assertTrue(repo.hasUnsentForTarget("mark"))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1, targetUid = "cleanup"))
+        org.junit.Assert.assertTrue(repo.hasUnsentForTarget("cleanup"))
+    }
+
+    @Test
     fun `the sweep deletes only the owner's SYNCED rows that are the documents' records, never another phone's record under the same id`() = runBlocking {
         val dao = database.dao
         dao.insertQuickMark(QuickMark(id = 3, date = DATE, icon = "🤧", createdAt = 100, syncState = SyncState.SYNCED))

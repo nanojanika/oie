@@ -117,6 +117,29 @@ class AccountDeletionMarkerTest {
     }
 
     @Test
+    fun `the kept deleted records stay while the account may survive and go once its remote part finished`() = runTest {
+        val backup = DeletedMarksBackup(File(tmp.root, DeletedMarksBackup.DIR_NAME))
+        fun keep() = backup.save("me", mapOf("marks/me/quickMarks/1" to emptyMap()))
+        val guard = AccountDeletionGuard(marker, backup)
+        keep()
+        assertFalse(guard.runIfFree(false) { guard.markers.remoteStarting("me"); false })
+        assertEquals("a failed remote part keeps them", 1, backup.pending().size)
+
+        assertTrue(guard.runIfFree(false) { guard.markers.remoteStarting("me"); guard.remoteFinished(); guard.localWiped("me"); true })
+        assertTrue("the account is gone", backup.pending().isEmpty())
+
+        keep()
+        marker.write(Phase.REMOTE, "me")
+        AccountDeletionGuard(marker, backup).finishInterrupted(backgroundScope, {}) {}
+        runCurrent()
+        assertEquals(1, backup.pending().size)
+        marker.write(Phase.LOCAL, "me")
+        AccountDeletionGuard(marker, backup).finishInterrupted(backgroundScope, {}) {}
+        runCurrent()
+        assertTrue(backup.pending().isEmpty())
+    }
+
+    @Test
     fun `an empty marker is none`() {
         file.writeText("  ")
         assertNull(marker.read())

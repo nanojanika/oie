@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class AccountDeletionGuard(
     marker: AccountDeletionMarker? = null,
+    internal val deletedMarks: DeletedMarksBackup? = null,
 ) {
     internal val markers = DeletionMarkerRun(marker)
 
@@ -73,6 +74,7 @@ class AccountDeletionGuard(
         remoteUnfinished = remote
         if (!remote) {
             accountDeleted = true
+            deletedMarks?.clear()
             if (state.phase == AccountDeletionMarker.Phase.LOCAL) localDataLeft = true
         }
         runningState.value = true
@@ -139,6 +141,7 @@ class AccountDeletionGuard(
         remoteUnfinished = false
         accountDeleted = true
         markers.remoteFinished()
+        deletedMarks?.clear()
     }
 
     internal fun interruptedPastRemote(uid: String) {
@@ -146,6 +149,7 @@ class AccountDeletionGuard(
         accountDeleted = true
         localDataLeft = true
         markers.write(AccountDeletionMarker.Phase.LOCAL, uid)
+        deletedMarks?.clear()
     }
 
     internal fun localWipeFailed() {

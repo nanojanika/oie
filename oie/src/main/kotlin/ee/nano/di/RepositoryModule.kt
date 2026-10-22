@@ -22,6 +22,9 @@ import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.AccountDeletionMarker
+import ee.nano.sync.DeletedMarksBackup
+import ee.nano.sync.DeletedMarksWriteBack
+import ee.nano.sync.FirestoreMissingMarksWriter
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.FirestoreDependentAdoption
@@ -141,7 +144,14 @@ val repositoryModule = module {
         IdentitySwitchTidyUp(
             syncAuth = get(), profileStore = get(), outbox = get(),
             childCopies = LocalPersonCopyRemoval(reminders = get(), localDataWipe = get()),
-            adoption = FirestoreDependentAdoption(firebase = get()), queues = TidyUpQueues(outboxFlush = get(), deletionGuard = get())
+            adoption = FirestoreDependentAdoption(firebase = get()),
+            queues = TidyUpQueues(
+                outboxFlush = get(), deletionGuard = get(),
+                deletedMarks = get<AccountDeletionGuard>().let { guard ->
+                    val profiles = get<ISyncProfileStore>()
+                    DeletedMarksWriteBack(guard.deletedMarks, guard, FirestoreMissingMarksWriter(firebase = get()), profiles::dependentsToAdopt)
+                },
+            )
         )
     }
 
@@ -170,7 +180,13 @@ val profileModule = module {
 }
 
 val reminderModule = module {
-    single { AccountDeletionGuard(marker = AccountDeletionMarker(File(androidContext().noBackupFilesDir, AccountDeletionMarker.FILE_NAME))) }
+    single {
+        val noBackup = androidContext().noBackupFilesDir
+        AccountDeletionGuard(
+            marker = AccountDeletionMarker(File(noBackup, AccountDeletionMarker.FILE_NAME)),
+            deletedMarks = DeletedMarksBackup(File(noBackup, DeletedMarksBackup.DIR_NAME)),
+        )
+    }
     single {
         MedicationReminderScheduler(
             context = androidContext(), medications = get(), personCache = get(), clock = get(), scope = get(),

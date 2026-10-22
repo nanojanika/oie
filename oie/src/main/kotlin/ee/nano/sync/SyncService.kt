@@ -56,7 +56,7 @@ class SyncService(
     private val localDataWipe: ILocalDataWipe,
     private val reminders: IMedicationReminderScheduler,
     private val firebase: IFirebaseProvider,
-    pendingCleanups: IPendingCleanupRepository,
+    private val pendingCleanups: IPendingCleanupRepository,
     ioDispatcher: CoroutineDispatcher,
     private val clock: IClock,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
@@ -145,7 +145,12 @@ class SyncService(
             db = ::dbOrThrow,
             setLastError = { authManager.setLastError(it) },
             toListAgain = { it in profileStore.dependentsToAdopt() },
-        )
+        ),
+        RemovedDependentHolds(
+            profileStore, clock,
+            replanReminders = { reminders.rescheduleAllReminders() },
+            relisten = { depId -> currentUid.value?.let { listenToDependentMarks(it, depId) } },
+        ),
     )
 
     private val reminderSyncManager = ReminderSyncManager(
@@ -424,7 +429,7 @@ class SyncService(
         return accountDeletionGuard.runIfFree(false, ::replanAfterUnfinishedDeletion) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
-            val resend = FailedDeletionResend(uid, accountDeletionGuard, outbox, profileStore)
+            val resend = FailedDeletionResend(uid, accountDeletionGuard, outbox, profileStore, pendingCleanups) { scope.launch { it.run() } }
             var remoteDone = false
             try {
                 accountDeletionGuard.markers.remoteStarting(uid)
@@ -563,7 +568,10 @@ class SyncService(
             listenerManager.removeDependentListeners(depId); personCourses.forget(depId)
             dependentCleanup.resumeDependentDeletion(parentUid, depId)
         }
-    ) { p, d -> listenToDependentMarks(p, d) }
+    ) { p, d ->
+        dependentCleanup.onDependentListed(d)
+        listenToDependentMarks(p, d)
+    }
 
     private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
         onHasParents = { reattachOwnListeners(ownUid) },

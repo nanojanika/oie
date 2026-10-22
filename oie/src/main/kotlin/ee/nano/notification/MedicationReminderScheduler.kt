@@ -340,12 +340,13 @@ class MedicationReminderScheduler(
         val deletions = deletionGuard.since()
         val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
         val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
-        val enabledEntries = entries.filter { it.reminderEnabled }
+        val enabledEntries = entries.filter { it.reminderEnabled && it.targetUid?.let(personCache::removedDependentHeldSince) == null }
 
         AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
         enabledEntries.forEach { entry ->
             if (!deletions.isClear()) return@withLock
+            if (entry.targetUid?.let(personCache::removedDependentHeldSince) != null) return@forEach
             val record = records[entry.medicationId]
             val personName = personCache.getPersonName(entry.targetUid)
             scheduleReminder(entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)

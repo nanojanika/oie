@@ -1,0 +1,74 @@
+package ee.nano.sync
+
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Transaction
+import ee.nano.testsupport.FakeFirebaseProvider
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FirestoreMissingMarksWriterTest {
+
+    private val db = mockk<FirebaseFirestore>()
+    private val tx = mockk<Transaction>()
+    private val existing = mutableMapOf<String, Boolean>()
+    private val set = mutableListOf<String>()
+    private val refs = mutableMapOf<String, DocumentReference>()
+
+    private fun ref(path: String): DocumentReference = refs.getOrPut(path) {
+        mockk {
+            every { this@mockk.path } returns path
+            every { collection(any()) } answers { coll("$path/${firstArg<String>()}") }
+        }
+    }
+
+    private fun coll(path: String): CollectionReference = mockk { every { document(any()) } answers { ref("$path/${firstArg<String>()}") } }
+
+    private fun writer(): FirestoreMissingMarksWriter {
+        every { db.collection(any()) } answers { coll(firstArg()) }
+        every { db.document(any()) } answers { ref(firstArg()) }
+        every { tx.get(any()) } answers {
+            val path = firstArg<DocumentReference>().path
+            mockk<DocumentSnapshot> {
+                every { exists() } returns (path in existing)
+                every { getBoolean(ProfileSyncManager.DELETING) } returns existing[path]
+            }
+        }
+        every { tx.set(any(), any()) } answers { set += firstArg<DocumentReference>().path; tx }
+        val body = slot<Transaction.Function<WriteBackOutcome>>()
+        every { db.runTransaction(capture(body)) } answers { Tasks.forResult(body.captured.apply(tx)) }
+        return FirestoreMissingMarksWriter(FakeFirebaseProvider.online(mockk(relaxed = true), db))
+    }
+
+    @Test
+    fun `only the missing marks of the account and of a listed dependent are created`() = runTest {
+        existing["users/u/profile/data"] = false
+        existing["users/u/dependents/listed"] = false
+        existing["users/u/dependents/deleting"] = true
+        existing["marks/u/quickMarks/1"] = false
+        val docs = listOf(
+            "marks/u/quickMarks/1", "marks/u/quickMarks/2",
+            "marks/u/dependents/listed/quickMarks/3", "marks/u/dependents/gone/quickMarks/4", "marks/u/dependents/deleting/quickMarks/5",
+        ).associateWith { mapOf<String, Any?>("i" to it) }
+
+        val outcome = writer().createMissing("u", docs)
+
+        assertEquals(listOf("marks/u/quickMarks/2", "marks/u/dependents/listed/quickMarks/3"), set)
+        assertEquals(WriteBackOutcome(2, setOf("marks/u/dependents/gone/quickMarks/4", "marks/u/dependents/deleting/quickMarks/5")), outcome)
+    }
+
+    @Test
+    fun `nothing is created once the account's profile is gone`() = runTest {
+        val outcome = writer().createMissing("u", mapOf("marks/u/quickMarks/2" to emptyMap()))
+
+        assertEquals(WriteBackOutcome(0, accountGone = true), outcome)
+        assertEquals(emptyList<String>(), set)
+    }
+}
