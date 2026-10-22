@@ -9,6 +9,22 @@ internal fun Float.toPlainDecimalHalfUp(scale: Int): String {
     return DecimalText.parse(toString()).setScaleHalfUp(scale).toPlainString()
 }
 
+fun fixedDecimal(value: Double, scale: Int): String {
+    if (!value.isFinite()) return value.toString()
+    return DecimalText.parse(value.toString()).setScaleHalfUp(scale).toPlainString()
+}
+
+fun fixedDecimal(value: Float, scale: Int): String = fixedDecimal(value.toDouble(), scale)
+
+fun formatTemplate(template: String, vararg arguments: Any?): String {
+    var next = 0
+    return Regex("%(?:(\\d+)\\$)?[sd]").replace(template) { match ->
+        val position = match.groupValues[1]
+        val index = if (position.isEmpty()) next++ else position.toInt() - 1
+        arguments.getOrNull(index)?.toString().orEmpty()
+    }
+}
+
 internal fun Float.toWholeNumberHalfUp(): String {
     if (!isFinite()) return toString()
     val text = toDouble().toString()

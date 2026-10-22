@@ -11,6 +11,10 @@ plugins {
     alias(libs.plugins.androidx.room3)
 }
 
+compose.resources {
+    packageOfResClass = "ee.nano.shared.generated.resources"
+}
+
 kotlin {
     jvmToolchain(25)
 
@@ -44,9 +48,15 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.compose.runtime)
+            implementation(libs.compose.animation)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.material.icons.core.multiplatform)
+            implementation(libs.compose.material3.adaptive.multiplatform)
+            implementation(libs.jetbrains.window.core)
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.androidx.room3.runtime)
@@ -62,6 +72,8 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.logging)
             api(libs.koin.core)
+            implementation(libs.koin.compose)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.gitlive.firebase.auth)
             implementation(libs.gitlive.firebase.firestore)
         }
@@ -71,9 +83,11 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.koin.android)
             implementation(libs.androidx.core.ktx)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.work.runtime)
         }
         iosMain.dependencies {
+            implementation(libs.skiko)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.ktor.client.darwin)
         }
@@ -92,6 +106,10 @@ kotlin {
             implementation(libs.mockk)
             implementation(libs.androidx.sqlite.bundled.jvm)
             implementation(libs.androidx.work.testing)
+            implementation(project.dependencies.platform(libs.androidx.compose.bom))
+            implementation(libs.androidx.compose.ui.test.junit4)
+            implementation(libs.androidx.compose.ui.test.manifest)
+            implementation(libs.androidx.test.espresso.core)
         }
     }
 }

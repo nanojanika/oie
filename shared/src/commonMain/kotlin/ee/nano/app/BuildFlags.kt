@@ -1,5 +1,7 @@
 package ee.nano.app
 
+import androidx.compose.runtime.staticCompositionLocalOf
+
 data class BuildFlags(
     val debug: Boolean,
     val useFirebaseEmulators: Boolean,
@@ -15,3 +17,5 @@ data class BuildFlags(
         )
     }
 }
+
+val LocalBuildFlags = staticCompositionLocalOf { BuildFlags.PRODUCTION }
