@@ -1,6 +1,8 @@
 package ee.nano.sync
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import ee.nano.util.AppLog
 import java.io.File
 import java.io.IOException
@@ -42,3 +44,11 @@ internal class NoBackupInstallRecord(private val context: Context) : InstallReco
         const val REGISTERED_FILE = "install_registered_on"
     }
 }
+
+internal fun firstInstallTime(context: Context): Long =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).firstInstallTime
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+    }

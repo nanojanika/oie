@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
 }
 
 val localProperties = Properties().apply {
@@ -24,6 +25,7 @@ check(Regex("[A-Za-z0-9.:\\[\\]-]+").matches(firebaseEmulatorHost)) {
     "local.properties: firestore.emulator.host must be a host name or IP address, not \"$firebaseEmulatorHost\""
 }
 val firebaseDebugProduction = localFlag("firebase.debug.production")
+val releaseWithDebugKey = localFlag("release.debug.key")
 
 android {
     namespace = "ee.nano"
@@ -49,9 +51,11 @@ android {
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"\"")
             buildConfigField("boolean", "FIREBASE_DEBUG_PRODUCTION", "false")
             isMinifyEnabled = false
+            if (releaseWithDebugKey) signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -70,8 +74,10 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.koin.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
