@@ -1,0 +1,81 @@
+package ee.nano.ui.diary
+
+import ee.nano.domain.model.SymptomMark
+import ee.nano.ui.common.UndoController
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DayMarkRestoreOfferTest {
+
+    private val lang = AppLanguage.ET
+    private val mark = SymptomMark(id = 5L, date = "2026-09-20", notes = "aevastab", stationId = 2)
+    private val restored = mutableListOf<RemovedDayMark>()
+    private var shownPerson: String? = null
+    private var restoreApplies = true
+
+    private fun UndoController.offer(removed: RemovedDayMark) =
+        offerDayMarkRestore(this, removed, lang, { shownPerson }) { mark, report ->
+            restored += mark
+            report(restoreApplies)
+        }
+
+    @Test
+    fun `the offer names the removed mark with the diary's undo action`() = runTest {
+        val undo = UndoController(backgroundScope)
+
+        undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Local(null)))
+
+        assertEquals("Päevamärge eemaldatud", undo.pending.value?.message)
+        assertEquals(AppStrings.get("undo.action", lang), undo.pending.value?.actionLabel)
+    }
+
+    @Test
+    fun `undo restores the mark for the owner, a child and a dependent while each is shown`() = runTest {
+        val undo = UndoController(backgroundScope)
+        val removals = listOf(
+            RemovedDayMark(mark, RemovedDayMark.Home.Local(null)),
+            RemovedDayMark(mark, RemovedDayMark.Home.OwnRemote),
+            RemovedDayMark(mark, RemovedDayMark.Home.Child("kid")),
+            RemovedDayMark(mark, RemovedDayMark.Home.Dependent("dep"))
+        )
+
+        removals.forEach { removed ->
+            shownPerson = removed.personKey
+            undo.offer(removed)
+            undo.undo()
+        }
+
+        assertEquals(removals, restored)
+        assertNull("nothing left to say", undo.pending.value)
+    }
+
+    @Test
+    fun `undo after a person switch restores nothing`() = runTest {
+        val undo = UndoController(backgroundScope)
+        shownPerson = "kid"
+        undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Child("kid")))
+
+        shownPerson = null
+        undo.undo()
+
+        assertTrue(restored.isEmpty())
+        assertNull(undo.pending.value)
+    }
+
+    @Test
+    fun `a restore that writes nothing says the mark could not be restored`() = runTest {
+        val undo = UndoController(backgroundScope)
+        restoreApplies = false
+        undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Dependent("dep")).also { shownPerson = it.personKey })
+
+        undo.undo()
+
+        assertEquals(1, restored.size)
+        assertEquals("Päevamärget ei saanud tagasi võtta", undo.pending.value?.message)
+    }
+}
