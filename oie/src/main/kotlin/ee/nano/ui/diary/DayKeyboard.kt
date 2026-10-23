@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,7 +46,13 @@ internal fun Modifier.dayKeyboard(
 ): Modifier = this then DayKeyboardElement(clickable, interactionSource, focusOutline, onClick, onLongClick)
 
 @Immutable
-internal data class DayFocusOutline(val color: Color, val width: Dp, val cornerRadius: Dp)
+internal data class DayFocusOutline(
+    val color: Color,
+    val width: Dp,
+    val cornerRadius: Dp,
+    val insetHorizontal: Dp = 0.dp,
+    val insetVertical: Dp = 0.dp
+)
 
 private data class DayKeyboardElement(
     val clickable: Boolean,
@@ -139,12 +146,13 @@ private class DayKeyboardNode(
         drawContent()
         if (isFocused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) {
             val width = focusOutline.width.toPx()
-            val inset = width / 2
+            val insetX = focusOutline.insetHorizontal.toPx() + width / 2
+            val insetY = focusOutline.insetVertical.toPx() + width / 2
             drawRoundRect(
                 color = focusOutline.color,
-                topLeft = Offset(inset, inset),
-                size = size.copy(width = size.width - width, height = size.height - width),
-                cornerRadius = CornerRadius(focusOutline.cornerRadius.toPx() - inset),
+                topLeft = Offset(insetX, insetY),
+                size = size.copy(width = size.width - 2 * insetX, height = size.height - 2 * insetY),
+                cornerRadius = CornerRadius(focusOutline.cornerRadius.toPx() - width / 2),
                 style = Stroke(width)
             )
         }

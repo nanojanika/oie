@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.enum.AnalysisViewMode
+import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -221,7 +222,7 @@ private fun AnalysisTabRow(selectedTabIndex: Int, onEvent: (AnalysisEvent) -> Un
             Tab(
                 selected = selectedTabIndex == index,
                 onClick = { onEvent(AnalysisEvent.TabSelected(index)) },
-                text = { Text(AppStrings.get(key, lang)) }
+                text = { TabLabel(AppStrings.get(key, lang)) }
             )
         }
     }

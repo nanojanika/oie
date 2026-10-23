@@ -73,8 +73,8 @@ class SharedContextSourceTest {
         )
 
         val lineAt = controls.indexOf(key)
-        val rowAt = controls.indexOf("Date & Place row")
-        val dialogsAt = controls.indexOf("Date picker dialogs")
+        val rowAt = controls.lastIndexOf("Row(", controls.indexOf(".horizontalScroll(rememberScrollState())"))
+        val dialogsAt = controls.indexOf("if (showDateRange && showStartDatePicker)")
         assertTrue("layout anchors not found - the placement check would be vacuous", rowAt >= 0 && dialogsAt >= 0)
         fun depthAt(index: Int) = controls.substring(0, index).let { it.count { c -> c == '{' } - it.count { c -> c == '}' } }
         assertEquals("the explanation must be a sibling of the chip Row, under showPlace alone", depthAt(rowAt) + 1, depthAt(lineAt))

@@ -7,19 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.ui.common.MonthNavigationHeader
 import ee.nano.ui.common.oieLevelLabel
 import ee.nano.ui.theme.*
 import ee.nano.util.AppStrings
-import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 @Composable
@@ -34,47 +29,22 @@ fun CalendarGrid(
     onDayTap:         (dateStr: String) -> Unit,
     onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
 ) {
-    val lang = LocalAppLanguage.current
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-
-        MonthNavigationHeader(
-            year             = state.year,
-            month            = state.month,
-            monthLabel       = DateUtils.formatMonthLabel(state.year, state.month, lang),
-            onPrev           = onPrev,
-            onNext           = onNext,
-            onMonthSelected  = onMonthSelected ?: { _, _ -> }
+    CalendarMonthLayout(
+        state           = state,
+        onPrev          = onPrev,
+        onNext          = onNext,
+        onMonthSelected = onMonthSelected,
+        modifier        = modifier
+    ) { day, cellModifier, weekdayLabel ->
+        DayCell(
+            day               = day,
+            modifier          = cellModifier,
+            extraHasDiary     = !day.isPadding && day.dateStr in extraDiaryDates,
+            extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
+            extraQuickIcons   = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),
+            weekdayLabel      = weekdayLabel,
+            onClick           = { if (!day.isPadding) onDayTap(day.dateStr) }
         )
-
-        val weekdays = AppStrings.weekdays(lang)
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekdays.forEach { day ->
-                Text(
-                    text      = day,
-                    style     = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                    color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    modifier  = Modifier.weight(1f)
-                )
-            }
-        }
-
-        val rows = state.days.chunked(7)
-        rows.forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { day ->
-                    DayCell(
-                        day             = day,
-                        modifier        = Modifier.weight(1f),
-                        extraHasDiary   = !day.isPadding && day.dateStr in extraDiaryDates,
-                        extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
-                        extraQuickIcons = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),
-                        onClick         = { if (!day.isPadding) onDayTap(day.dateStr) }
-                    )
-                }
-                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
     }
 }
 

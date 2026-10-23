@@ -37,13 +37,11 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ee.nano.domain.enum.DiarySubTab
-import ee.nano.domain.enum.MedicationStatus
-import ee.nano.domain.model.SymptomMark
 import ee.nano.ui.common.AdaptiveTopBar
+import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -64,6 +62,7 @@ fun CalendarSectionView(
     modifier: Modifier = Modifier
 ) {
     val compactHeight = rememberIsCompactHeight()
+    val screenPadding = if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING
     val lang = LocalAppLanguage.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -189,7 +188,7 @@ fun CalendarSectionView(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .verticalScroll(rememberScrollState())
-                                        .padding(if (compactHeight) 8.dp else 16.dp),
+                                        .padding(vertical = screenPadding),
                                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                 ) {
                                     CalendarGrid(
@@ -203,15 +202,20 @@ fun CalendarSectionView(
                                         onMonthSelected  = { y, m -> actions.onNavigateToMonth(y, m) }
                                     )
 
-                                    Spacer(Modifier.height(Spacing.sm))
-                                    CalendarLegend()
-                                    SymptomCatalogSection(
-                                        symptoms = state.allSymptoms,
-                                        onAdd = actions.onAddCustomSymptom,
-                                        onUpdate = actions.onUpdateSymptomRecord,
-                                        onDelete = actions.onDeleteSymptomRecord,
-                                        readOnly = state.isInactive
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = screenPadding),
+                                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                    ) {
+                                        Spacer(Modifier.height(Spacing.sm))
+                                        CalendarLegend()
+                                        SymptomCatalogSection(
+                                            symptoms = state.allSymptoms,
+                                            onAdd = actions.onAddCustomSymptom,
+                                            onUpdate = actions.onUpdateSymptomRecord,
+                                            onDelete = actions.onDeleteSymptomRecord,
+                                            readOnly = state.isInactive
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -234,7 +238,7 @@ fun CalendarSectionView(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .verticalScroll(rememberScrollState())
-                                                    .padding(if (compactHeight) 8.dp else 16.dp),
+                                                    .padding(vertical = screenPadding),
                                                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                             ) {
                                                 MedicationCalendarGrid(
@@ -247,39 +251,44 @@ fun CalendarSectionView(
                                                     onDayTap        = { actions.onDayMedicationsTap(it) },
                                                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                                                 )
-                                                Spacer(Modifier.height(Spacing.sm))
-                                                MedicationCalendarLegend()
-                                                Spacer(Modifier.height(Spacing.sm))
-                                                MedicationListSection(
-                                                    entries        = state.mergedEntries,
-                                                    medications    = state.mergedMedications,
-                                                    onEdit         = { actions.onEditMedicationEntry(it.id, it.targetUid) },
-                                                    onDelete       = { actions.onDeleteMedicationEntry(it) },
-                                                    onAdd          = { actions.onAddMedicationEntry() },
-                                                    today          = state.currentDay,
-                                                    takenToday     = state.mergedTakenIds,
-                                                    onMarkTaken    = { actions.onMarkMedicationTaken(it) },
-                                                    onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
-                                                    onManageTakenLogs = if (state.isInactive) null
-                                                                        else actions.onManageTakenLogsTap,
-                                                    readOnly       = state.isInactive,
-                                                    highlight      = rememberCourseHighlight(
-                                                        focus          = state.courseFocus,
-                                                        focused        = focusedCourse(
-                                                            state.mergedEntries, state.localEntryIds, state.courseFocus, state.activeTargetUid
-                                                        ),
-                                                        shownTargetUid = state.activeTargetUid,
-                                                        onFocusShown   = actions.onCourseFocused
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = screenPadding),
+                                                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                                ) {
+                                                    Spacer(Modifier.height(Spacing.sm))
+                                                    MedicationCalendarLegend()
+                                                    Spacer(Modifier.height(Spacing.sm))
+                                                    MedicationListSection(
+                                                        entries        = state.mergedEntries,
+                                                        medications    = state.mergedMedications,
+                                                        onEdit         = { actions.onEditMedicationEntry(it.id, it.targetUid) },
+                                                        onDelete       = { actions.onDeleteMedicationEntry(it) },
+                                                        onAdd          = { actions.onAddMedicationEntry() },
+                                                        today          = state.currentDay,
+                                                        takenToday     = state.mergedTakenIds,
+                                                        onMarkTaken    = { actions.onMarkMedicationTaken(it) },
+                                                        onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
+                                                        onManageTakenLogs = if (state.isInactive) null
+                                                                            else actions.onManageTakenLogsTap,
+                                                        readOnly       = state.isInactive,
+                                                        highlight      = rememberCourseHighlight(
+                                                            focus          = state.courseFocus,
+                                                            focused        = focusedCourse(
+                                                                state.mergedEntries, state.localEntryIds, state.courseFocus, state.activeTargetUid
+                                                            ),
+                                                            shownTargetUid = state.activeTargetUid,
+                                                            onFocusShown   = actions.onCourseFocused
+                                                        )
                                                     )
-                                                )
-                                                MedicationCatalogSection(
-                                                    medications = state.mergedMedications,
-                                                    onAdd = actions.onAddCustomMedication,
-                                                    onUpdate = actions.onUpdateMedicationRecord,
-                                                    onDelete = actions.onDeleteMedicationRecord,
-                                                    readOnly = state.isInactive
-                                                )
-                                                Spacer(Modifier.height(Spacing.sm))
+                                                    MedicationCatalogSection(
+                                                        medications = state.mergedMedications,
+                                                        onAdd = actions.onAddCustomMedication,
+                                                        onUpdate = actions.onUpdateMedicationRecord,
+                                                        onDelete = actions.onDeleteMedicationRecord,
+                                                        readOnly = state.isInactive
+                                                    )
+                                                    Spacer(Modifier.height(Spacing.sm))
+                                                }
                                             }
                                         }
                                     }
@@ -401,14 +410,7 @@ internal fun DiaryTabRow(activeSubTab: DiarySubTab, onSubTabChanged: (DiarySubTa
             Tab(
                 selected = tab == activeSubTab,
                 onClick  = { onSubTabChanged(tab) },
-                text     = {
-                    Text(
-                        text     = tab.label(lang),
-                        style    = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                text     = { TabLabel(tab.label(lang)) }
             )
         }
     }

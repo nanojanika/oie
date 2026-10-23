@@ -178,17 +178,18 @@ fun SymptomMarkCalendar(
     }
 
     val compactHeight = rememberIsCompactHeight()
+    val screenPadding = if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING),
+            .padding(vertical = screenPadding),
         verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
     ) {
         when (val calendarState = state.calendarState) {
             is CalendarUiState.Loading -> Box(
-                modifier = Modifier.fillMaxWidth().height(SymptomCalendarDefaults.LOADING_BOX_HEIGHT),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = screenPadding).height(SymptomCalendarDefaults.LOADING_BOX_HEIGHT),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
 
@@ -271,24 +272,29 @@ fun SymptomMarkCalendar(
                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                 )
 
-                Spacer(modifier = Modifier.height(SymptomCalendarDefaults.SPACING_NORMAL))
-                SymptomCalendarLegend()
+                Column(
+                    modifier = Modifier.padding(horizontal = screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
+                ) {
+                    Spacer(modifier = Modifier.height(SymptomCalendarDefaults.SPACING_NORMAL))
+                    SymptomCalendarLegend()
 
-                Spacer(Modifier.height(SymptomCalendarDefaults.SPACING_COMPACT))
-                if (state.isSymptomTabReadOnly) {
-                    Text(
-                        text  = AppStrings.get("calendar.monitored_symptom_info", lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
-                        modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
-                    )
-                } else {
-                    Text(
-                        text  = AppStrings.get("symmark.wellbeing_hint", lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
-                        modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
-                    )
+                    Spacer(Modifier.height(SymptomCalendarDefaults.SPACING_COMPACT))
+                    if (state.isSymptomTabReadOnly) {
+                        Text(
+                            text  = AppStrings.get("calendar.monitored_symptom_info", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
+                            modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
+                        )
+                    } else {
+                        Text(
+                            text  = AppStrings.get("symmark.wellbeing_hint", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
+                            modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
+                        )
+                    }
                 }
             }
         }

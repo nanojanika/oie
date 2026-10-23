@@ -24,6 +24,8 @@ internal val DiaryStrings = mapOf(
     ),
     "calendar.prev_month"          to mapOf(AppLanguage.ET to "Eelmine kuu",          AppLanguage.EN to "Previous month"),
     "calendar.next_month"          to mapOf(AppLanguage.ET to "Järgmine kuu",         AppLanguage.EN to "Next month"),
+    "calendar.prev_week"           to mapOf(AppLanguage.ET to "Eelmine nädal",        AppLanguage.EN to "Previous week"),
+    "calendar.next_week"           to mapOf(AppLanguage.ET to "Järgmine nädal",       AppLanguage.EN to "Next week"),
     "calendar.prev_year"           to mapOf(AppLanguage.ET to "Eelmine aasta",        AppLanguage.EN to "Previous year"),
     "calendar.next_year"           to mapOf(AppLanguage.ET to "Järgmine aasta",       AppLanguage.EN to "Next year"),
     "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Päevamärge",             AppLanguage.EN to "Marked day"),

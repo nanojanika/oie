@@ -1,6 +1,10 @@
 package ee.nano.ui.diary
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +39,7 @@ fun DayCell(
     extraHasDiary:   Boolean = false,
     extraSymptomIcons: List<String> = emptyList(),
     extraQuickIcons: List<String> = emptyList(),
+    weekdayLabel:    String? = null,
     onClick:         () -> Unit
 ) {
     val cellLayout     = rememberCalendarCellLayout()
@@ -50,18 +55,21 @@ fun DayCell(
         symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList(),
         quickMarkIcons = day.quickMarkIcons + extraQuickIcons
     )
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .aspectRatio(cellRatio)
-            .padding(if (compactHeight) SymptomCalendarDefaults.CELL_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.CELL_PADDING_REGULAR)
+            .calendarDaySlot(cellRatio, weekRow = weekdayLabel != null)
+            .testTag(allergyDayTag(day))
+            .clickable(interactionSource = interactions, indication = null, enabled = !day.isPadding, onClick = onClick)
+            .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier)
+            .calendarDayInset(compactHeight)
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (day.isToday) Modifier.border(
                     SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
-            .clickable(enabled = !day.isPadding, onClick = onClick)
-            .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
+            .indication(interactions, LocalIndication.current),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {
@@ -70,6 +78,7 @@ fun DayCell(
         if (!day.isPadding) {
             DayCellMarks(day, showsDiary, symptomIcons, day.quickMarkIcons + extraQuickIcons, compactHeight)
         }
+        weekdayLabel?.let { WeekdayLabel(it) }
     }
 }
 
@@ -208,6 +217,8 @@ fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Co
         MedicationCategory.OTHER          -> medicationOtherColor(name)
     }
 }
+
+internal fun allergyDayTag(day: CalendarDay): String = if (day.isPadding) "allergy-padding" else "allergy-day-${day.dateStr}"
 
 internal const val OIE_DOTS_TAG = "pollen-dots"
 
