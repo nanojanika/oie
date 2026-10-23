@@ -42,7 +42,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.collatorComparator
-import ee.nano.util.fixedDecimal
+import ee.nano.util.toNumberFormatText
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.Spacing
@@ -51,10 +51,12 @@ import ee.nano.ui.theme.levelMark
 
 private val MIN_SUB_CARD_WIDTH = 150.dp
 
-internal fun formatPollenAverage(value: Float, lang: AppLanguage): String {
-    val text = fixedDecimal(value, 1).removeSuffix(".0")
-    return if (lang == AppLanguage.ET) text.replace('.', ',') else text
-}
+internal fun formatPollenAverage(value: Float, lang: AppLanguage): String =
+    if (lang == AppLanguage.ET) {
+        value.toNumberFormatText(maxFractionDigits = 1, decimalSeparator = ',', minusSign = "\u2212")
+    } else {
+        value.toNumberFormatText(maxFractionDigits = 1, decimalSeparator = '.', minusSign = "-")
+    }
 
 internal fun pollenValueAccessibilityText(
     symptomName: String,
