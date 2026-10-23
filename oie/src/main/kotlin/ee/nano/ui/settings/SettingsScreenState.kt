@@ -25,7 +25,6 @@ data class SettingsScreenState(
     val dependents: List<DependentPerson> = emptyList(),
     val deletingDependentIds: Set<String> = emptySet(),
     val childrenWithData: Set<String> = emptySet(),
-    val accountDeletionRunning: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.LIGHT
 )
 

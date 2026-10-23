@@ -154,7 +154,6 @@ internal fun SettingsRelationRequests(
     roleChangeRequests: List<RoleChangeRequest>,
     accountDeletionRequests: List<AccountDeletionRequest>,
     lang: AppLanguage,
-    enabled: Boolean,
     onApproveRoleChange: (String) -> Unit,
     onDenyRoleChange: (String) -> Unit,
     onApproveAccountDeletion: (String) -> Unit,
@@ -166,7 +165,6 @@ internal fun SettingsRelationRequests(
             roleChangeRequests.forEach { req ->
                 RoleChangeRequestCard(
                     request = req,
-                    enabled = enabled,
                     onApprove = { onApproveRoleChange(req.uid) },
                     onDeny = { onDenyRoleChange(req.uid) }
                 )
@@ -177,7 +175,6 @@ internal fun SettingsRelationRequests(
             accountDeletionRequests.forEach { req ->
                 AccountDeletionRequestCard(
                     request = req,
-                    enabled = enabled,
                     onApprove = { onApproveAccountDeletion(req.uid) },
                     onDeny = { onDenyAccountDeletion(req.uid) }
                 )
@@ -211,22 +208,6 @@ internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, modifier: 
                     Text(AppStrings.get("action.ok", lang))
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun AccountDeletionBanner(running: Boolean, lang: AppLanguage, modifier: Modifier = Modifier) {
-    val text = AppStrings.get("settings.account.deleting", lang)
-    AccountDeletionAnnouncementEffect(running, text)
-    if (running) {
-        Card(
-            modifier = modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg).fillMaxWidth(),
-            colors   = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
-            )
-        ) {
-            AccountDeletionStatusRow(text, MaterialTheme.colorScheme.onSecondaryContainer, Modifier.padding(Spacing.md))
         }
     }
 }
