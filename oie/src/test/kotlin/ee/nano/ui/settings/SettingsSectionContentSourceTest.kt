@@ -63,12 +63,12 @@ class SettingsSectionContentSourceTest {
         )
 
         assertTrue(
-            "AppRoot must always render AppShell with local setup as the only gate",
+            "AppRoot must always render AppShell, held only by local setup, with no sign-in gate",
             source.contains("AppShell(") && Regex("""forceOieTab\s*=\s*!setupDone""").containsMatchIn(source)
         )
         assertTrue(
-            "MainActivity must document local profile setup as the only user-facing entry gate",
-            source.contains("Local profile setup is the only user-facing entry gate")
+            "MainActivity must name both user-facing entry gates: local profile setup and the account-deletion gate",
+            source.contains("Two user-facing entry gates: local profile setup") && source.contains("`AccountDeletionGate`")
         )
         forbiddenTerms.forEach { term ->
             assertFalse("AppRoot must not expose auth gate term $term", source.contains(term))

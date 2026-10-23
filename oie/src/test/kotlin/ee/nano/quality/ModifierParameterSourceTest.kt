@@ -286,6 +286,7 @@ class ModifierParameterSourceTest {
             "theme/OiePreviewTheme.kt#OiePreviewTheme" to "a preview theme wrapper",
             "common/AdaptiveLayout.kt#ProvideAppWindow" to "provides a composition local",
             "navigation/LaunchNavigation.kt#LaunchNavigationEffect" to "an effect, draws nothing",
+            "navigation/AccountDeletionProgress.kt#AccountDeletionGate" to "a gate: the progress screen or the caller's content",
             "common/SaveableState.kt#ClearWhenTurnedReadOnly" to "an effect, draws nothing",
             "diary/DiaryEntrySheet.kt#FullScreenSheetSystemBars" to "an effect on the sheet's dialog window, draws nothing",
             "diary/CalendarGrid.kt#OieLevelLegendItems" to "emits several items into the caller's FlowRow",
