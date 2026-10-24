@@ -11,6 +11,8 @@ import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSLocale
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIAccessibilityAnnouncementNotification
+import platform.UIKit.UIAccessibilityPostNotification
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -40,7 +42,9 @@ actual fun runOnUiThread(block: () -> Unit) = dispatch_async(dispatch_get_main_q
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
 @Composable
-actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember { { _ -> } }
+actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
+    { message -> UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message) }
+}
 
 @Composable
 actual fun isPlatformImeVisible(): Boolean = false
