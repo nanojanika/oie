@@ -5,6 +5,7 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.CalendarLocale
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.DialogProperties
+import ee.nano.notification.IosReminderNotifications
 import ee.nano.util.AppLanguage
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSLocale
@@ -17,7 +18,7 @@ actual fun monotonicNowMillis(): Long = (NSProcessInfo.processInfo.systemUptime 
 actual fun wallClockNowMillis(): Long =
     (NSDate().timeIntervalSince1970 * 1_000.0).toLong()
 
-actual fun refreshNotificationCategories(language: AppLanguage) = Unit
+actual fun refreshNotificationCategories(language: AppLanguage) = IosReminderNotifications.onLanguageChanged(language)
 
 @Composable
 actual fun PlatformInteractionEffects(content: @Composable () -> Unit) = content()

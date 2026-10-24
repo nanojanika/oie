@@ -1,12 +1,16 @@
 package ee.nano.di
 
 import ee.nano.app.BuildFlags
+import ee.nano.data.local.UserDefaultsStore
 import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
+import ee.nano.notification.IOS_REMINDER_PLAN_PREFS
 import ee.nano.notification.IosDiaryDatabaseOpener
 import ee.nano.notification.IosMedicationReminderScheduler
+import ee.nano.notification.IosReminderNotifications
 import ee.nano.notification.IosReminderSyncInstallState
+import ee.nano.notification.REMINDER_FIRE_LOG_PREFS
 import ee.nano.notification.ReminderSyncInstallState
 import ee.nano.sync.IdentitySwitchTidyUp
 import ee.nano.sync.InstallRecord
@@ -22,11 +26,24 @@ import ee.nano.util.IClock
 import org.koin.core.KoinApplication
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 internal fun iosRuntimeModule() = module {
     single<IDiaryDatabaseOpener> { IosDiaryDatabaseOpener(database = { get() }, io = get(IO_DISPATCHER)) }
-    single<IMedicationReminderScheduler> { IosMedicationReminderScheduler() }
+    single<IMedicationReminderScheduler> {
+        IosMedicationReminderScheduler(
+            medications = get(),
+            personCache = get(),
+            profile = get(),
+            opener = get(),
+            database = { get() },
+            clock = get(),
+            scope = get(),
+            fireLog = get(named(REMINDER_FIRE_LOG_PREFS)),
+            planStore = UserDefaultsStore(IOS_REMINDER_PLAN_PREFS),
+        )
+    }
     single<InstallRecord> { IosInstallRecord() }
     single<SystemNotificationPlatform> { IosSystemNotificationPlatform() }
     single<ReminderSyncInstallState> { IosReminderSyncInstallState(marker = get()) }
@@ -44,6 +61,7 @@ fun startIosRuntime(flags: BuildFlags): KoinApplication {
         koin.get<IdentitySwitchTidyUp>().start(koin.get())
         val clock = koin.get<IClock>()
         koin.get<SyncMedicationStatusesUseCase>().startDaily(scope = koin.get(), today = { DateUtils.today(clock) })
+        IosReminderNotifications.install(koin)
     }
     return application
 }

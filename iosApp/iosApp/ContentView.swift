@@ -2,9 +2,9 @@ import SwiftUI
 import Shared
 
 #if DEBUG
-private let debugBuild = true
+let debugBuild = true
 #else
-private let debugBuild = false
+let debugBuild = false
 #endif
 
 struct ComposeView: UIViewControllerRepresentable {

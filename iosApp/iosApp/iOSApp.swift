@@ -1,5 +1,6 @@
 import SwiftUI
 import FirebaseCore
+import Shared
 
 @main
 struct iOSApp: App {
@@ -7,6 +8,7 @@ struct iOSApp: App {
         if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
         }
+        MainViewControllerKt.startIosApp(debug: debugBuild)
     }
 
     var body: some Scene {

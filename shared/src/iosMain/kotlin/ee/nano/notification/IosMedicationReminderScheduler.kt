@@ -1,29 +1,528 @@
 package ee.nano.notification
 
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.KeyValueStore
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
+import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import platform.Foundation.timeIntervalSince1970
 
-internal class IosMedicationReminderScheduler : IMedicationReminderScheduler {
-    override fun scheduleReminder(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) =
-        log("schedule ${entry.id}")
+internal const val IOS_REMINDER_PLAN_PREFS = "medication_reminder_ios_plan"
 
-    override fun cancelReminder(entryId: Long, targetUid: String?) = log("cancel $entryId")
-    override fun cancelReminder(entry: MedicationEntry) = log("cancel ${entry.id}")
-    override fun cancelDeletedReminder(entryId: Long, targetUid: String?) = log("cancel deleted $entryId")
-    override fun cancelDeletedReminder(entry: MedicationEntry) = log("cancel deleted ${entry.id}")
-    override fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>) = log("cancel person ${entryIds.size}")
-    override suspend fun removePersonWithReminders(targetUid: String, removeRows: suspend () -> Unit) = removeRows()
-    override fun forgetAllReminders() = log("forget all")
-    override fun cancelAndScheduleNext(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) =
-        log("next ${entry.id}")
+@Serializable
+internal data class PlannedCourse(
+    val payload: ReminderPayload,
+    val next: Long? = null,
+    val handed: List<Long> = emptyList(),
+    val snooze: ReminderPayload? = null
+)
 
-    override fun rescheduleAllReminders() = log("reschedule all")
-    override suspend fun replanAllReminders(): Boolean = true
+internal class IosMedicationReminderScheduler(
+    private val medications: IMedicationRepository,
+    private val personCache: IPersonCacheRepository,
+    private val profile: IUserProfileRepository,
+    private val opener: IDiaryDatabaseOpener,
+    private val database: () -> DiaryDatabase,
+    private val clock: IClock,
+    private val scope: CoroutineScope,
+    private val fireLog: KeyValueStore,
+    private val planStore: KeyValueStore
+) : IMedicationReminderScheduler {
 
-    private fun log(what: String) = AppLog.d(TAG) { "not scheduled yet: $what" }
+    private val replanLock = Mutex()
 
-    private companion object {
-        const val TAG = "ReminderScheduler"
+    private val refillLock = Mutex()
+    private val refillRequests = Channel<Unit>(Channel.CONFLATED)
+
+    private val lock = SynchronizedObject()
+    private val courses: MutableMap<String, PlannedCourse> = loadPlan()
+    private val versions = mutableMapOf<String, Long>()
+    private var versionCounter = 0L
+
+    init {
+        scope.launch {
+            while (true) {
+                refillRequests.receive()
+                try {
+                    refillNow()
+                } catch (e: CancellationException) {
+                    ensureActive()
+                    AppLog.w(TAG, "Reminder refill failed", e)
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Reminder refill failed", e)
+                }
+            }
+        }
+    }
+
+    private fun nowMillis(): Long = clock.nowInstant().toEpochMilliseconds()
+
+    override fun scheduleReminder(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) {
+        if (!entry.reminderEnabled) {
+            cancelAlarm(entry)
+            cancelSnooze(entry)
+            requestRefill()
+            return
+        }
+        val alarmId = alarmEntryId(entry)
+        recordDelivered(entry.targetUid, alarmId)
+        val now = nowMillis()
+        val trigger = ReminderPlanning.initialValidOccurrence(entry, now, ReminderFireLog.lastFired(fireLog, entry.targetUid, alarmId))
+        if (trigger == null) {
+            cancelAlarm(entry)
+            requestRefill()
+            return
+        }
+        if (ReminderPlanning.tallinnDate(trigger) == ReminderPlanning.tallinnDate(now)) cancelSnooze(entry)
+        setAlarm(entry, medicationName, trigger, personName, isCustom)
+        requestRefill()
+    }
+
+    fun scheduleNextReminder(
+        entry: MedicationEntry,
+        medicationName: String,
+        prevTriggerMillis: Long = nowMillis(),
+        personName: String? = null,
+        isCustom: Boolean
+    ) {
+        if (!entry.reminderEnabled) return
+        val nextTrigger = ReminderPlanning.nextValidOccurrenceAfterTrigger(entry, prevTriggerMillis, nowMillis()) ?: return
+        setAlarm(entry, medicationName, nextTrigger, personName, isCustom)
+        requestRefill()
+    }
+
+    private fun setAlarm(entry: MedicationEntry, medicationName: String, triggerAtMillis: Long, personName: String?, isCustom: Boolean) {
+        val alarmId = alarmEntryId(entry)
+        if (alarmId != entry.id) cancelAlarmById(entry.id, entry.targetUid)
+
+        if (ReminderPlanning.isPastCourseEnd(entry, triggerAtMillis)) {
+            AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date ${entry.endDate}" }
+            cancelAlarmById(alarmId, entry.targetUid)
+            return
+        }
+        val payload = ReminderPayload.forAlarm(entry, alarmId, medicationName, personName, isCustom, triggerAtMillis)
+        edit(courseKey(entry.targetUid, alarmId)) { old -> (old ?: PlannedCourse(payload)).copy(payload = payload, next = triggerAtMillis) }
+        AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
+    }
+
+    override fun cancelReminder(entryId: Long, targetUid: String?) {
+        recordDelivered(targetUid, entryId)
+        edit(courseKey(targetUid, entryId)) { null }
+        removeCourseNotifications(entryId, targetUid)
+        requestRefill()
+        AppLog.d(TAG) { "Cancelled reminder and dismissed notification for entry $entryId" }
+    }
+
+    override fun cancelReminder(entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelReminder(alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelReminder(entry.id, entry.targetUid)
+    }
+
+    override fun cancelDeletedReminder(entryId: Long, targetUid: String?) {
+        cancelReminder(entryId, targetUid)
+        ReminderFireLog.forget(fireLog, targetUid, entryId)
+    }
+
+    override fun cancelDeletedReminder(entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelDeletedReminder(alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelDeletedReminder(entry.id, entry.targetUid)
+    }
+
+    override fun cancelRemovedPersonReminders(targetUid: String, entryIds: Set<Long>) {
+        entryIds.forEach { cancelReminder(it, targetUid) }
+        ReminderFireLog.forgetPerson(fireLog, targetUid)
+    }
+
+    override fun forgetAllReminders() = ReminderFireLog.clear(fireLog)
+
+    override suspend fun removePersonWithReminders(targetUid: String, removeRows: suspend () -> Unit): Unit = replanLock.withLock {
+        val ids = medications.getAllMedicationEntriesTarget(targetUid).flatMapTo(mutableSetOf()) { listOfNotNull(it.id, it.remoteId) }
+        cancelRemovedPersonReminders(targetUid, ids)
+        removeRows()
+    }
+
+    private fun cancelSnooze(entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelSnoozeReminder(alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelSnoozeReminder(entry.id, entry.targetUid)
+    }
+
+    private fun cancelAlarm(entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelAlarmById(alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelAlarmById(entry.id, entry.targetUid)
+    }
+
+    private fun cancelAlarmById(entryId: Long, targetUid: String?) {
+        recordDelivered(targetUid, entryId)
+        edit(courseKey(targetUid, entryId)) { it?.copy(next = null)?.takeIf { course -> course.snooze != null } }
+    }
+
+    fun cancelSnoozeReminder(entryId: Long, targetUid: String?) {
+        edit(courseKey(targetUid, entryId)) { it?.copy(snooze = null)?.takeIf { course -> course.next != null } }
+        IosNotificationCenter.removePending(listOf(snoozeRequestId(entryId, targetUid)))
+    }
+
+    internal fun snoozeReminder(shown: ReminderPayload): Boolean {
+        val now = nowMillis()
+        val doseDay = shown.doseDay ?: ReminderPlanning.tallinnDate(now)
+        val trigger = ReminderPlanning.snoozeTrigger(now, doseDay, shown.snoozeCount)
+        if (trigger == null) {
+            AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES} on $doseDay" }
+            return false
+        }
+        val snooze = shown.copy(isSnooze = true, triggerMillis = trigger, doseDay = doseDay, snoozeCount = shown.snoozeCount + 1)
+        edit(courseKey(shown.targetUid, shown.entryId)) { old ->
+            (old ?: PlannedCourse(shown.copy(isSnooze = false, doseDay = null, snoozeCount = 0))).copy(snooze = snooze)
+        }
+        AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for ${ReminderPlanning.SNOOZE_MINUTES} mins (${snooze.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES})" }
+        return true
+    }
+
+    internal suspend fun snoozeAndApply(shown: ReminderPayload) {
+        if (snoozeReminder(shown)) refillNow()
+    }
+
+    override fun cancelAndScheduleNext(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) {
+        cancelReminder(entry)
+
+        val reminderTime = MedicationReminderTime.parseOrNull(
+            MedicationReminderTime.normalize(entry.reminderTime)
+        ) ?: DEFAULT_REMINDER_TIME
+
+        val todayTrigger = kotlinx.datetime.LocalDateTime(
+            clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
+            reminderTime,
+        ).toInstant(DateUtils.APP_ZONE).toEpochMilliseconds()
+
+        scheduleNextReminder(entry, medicationName, todayTrigger, personName, isCustom)
+    }
+
+    override fun rescheduleAllReminders() {
+        scope.launch {
+            try {
+                rescheduleAllRemindersGated()
+            } catch (e: CancellationException) {
+                ensureActive()
+                AppLog.w(TAG, "rescheduleAllReminders failed", e)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "rescheduleAllReminders failed", e)
+            }
+        }
+    }
+
+    internal suspend fun rescheduleAllRemindersGated(): Boolean {
+        if (opener.open() != null) return false
+        rescheduleAllRemindersAndAwait()
+        return true
+    }
+
+    override suspend fun replanAllReminders(): Boolean = rescheduleAllRemindersGated()
+
+    suspend fun rescheduleAllRemindersAndAwait() {
+        replanLock.withLock {
+            val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
+            val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+            val enabledEntries = entries.filter { it.reminderEnabled }
+
+            AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
+
+            enabledEntries.forEach { entry ->
+                val record = records[entry.medicationId]
+                val personName = personCache.getPersonName(entry.targetUid)
+                scheduleReminder(entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)
+            }
+            AppLog.i(TAG) { "Re-scheduled ${enabledEntries.size} reminders after Room lookup" }
+        }
+        refillNow()
+    }
+
+    fun requestRefill() {
+        refillRequests.trySend(Unit)
+    }
+
+    fun watchRoomChanges() {
+        scope.launch {
+            try {
+                database().invalidationTracker
+                    .createFlow(TAKEN_LOG_TABLE, COURSES_TABLE, emitInitialState = false)
+                    .collect { requestRefill() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Watching the taken logs failed; the window refills on the other triggers", e)
+            }
+        }
+    }
+
+    suspend fun refillNow(): Unit = refillLock.withLock { refill() }
+
+    private class CourseOutcome(
+        val version: Long,
+        val course: PlannedCourse,
+        val settled: SettledCourse,
+        val snooze: ReminderPayload?
+    )
+
+    private suspend fun refill() {
+        val now = nowMillis()
+        val today = ReminderPlanning.tallinnDate(now)
+        val snapshot = synchronized(lock) { courses.mapValues { (key, course) -> (versions[key] ?: 0L) to course } }
+        val databaseOpen = try {
+            opener.open() == null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Diary database unavailable; delivering the reminder payloads", e)
+            false
+        }
+
+        val outcomes = mutableMapOf<String, CourseOutcome>()
+        val candidates = mutableListOf<WindowCandidate<ReminderPayload>>()
+        for ((key, versioned) in snapshot) {
+            val (version, course) = versioned
+            val payload = course.payload
+            val validator = CourseValidator(payload, databaseOpen)
+            val scheduling = validator.localEntry()?.copy(id = payload.entryId, targetUid = payload.targetUid, remoteId = payload.remoteId)
+                ?: payload.toMedicationEntry(today)
+            val advance = { previous: Long ->
+                ReminderPlanning.nextValidOccurrenceAfterTrigger(scheduling, previous, now)
+                    ?.takeUnless { ReminderPlanning.isPastCourseEnd(scheduling, it) }
+            }
+            val settled = ReminderRolling.settle(course.next, course.handed.toSet(), now, advance) { trigger, firesNow ->
+                val day = if (firesNow) today else ReminderPlanning.tallinnDate(trigger)
+                decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
+            }
+            settled.lastFired?.let { recordFired(payload.targetUid, payload.entryId, it) }
+            val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
+            settled.fireNow?.let { missed ->
+                candidates += WindowCandidate(
+                    now,
+                    ReminderRolling.occurrenceRequestId(alarmIdentity, today),
+                    payload.copy(triggerMillis = missed, isSnooze = false, doseDay = today, snoozeCount = 0)
+                )
+            }
+            if (!settled.stopped) {
+                ReminderRolling.upcoming(settled.next, ReminderRolling.WINDOW_LIMIT, advance) { trigger ->
+                    val day = ReminderPlanning.tallinnDate(trigger)
+                    decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
+                }.forEach { trigger ->
+                    val day = ReminderPlanning.tallinnDate(trigger)
+                    candidates += WindowCandidate(
+                        trigger,
+                        ReminderRolling.occurrenceRequestId(alarmIdentity, day),
+                        payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0)
+                    )
+                }
+            }
+            val snooze = course.snooze?.takeIf { it.triggerMillis > now }?.takeIf { snoozed ->
+                val day = ReminderPlanning.tallinnDate(snoozed.triggerMillis)
+                decideReminderDelivery(validator.validate(day), isSnooze = true, today = day, doseDay = snoozed.doseDay ?: day).displayNotification
+            }
+            snooze?.let { candidates += WindowCandidate(it.triggerMillis, snoozeRequestId(it.entryId, it.targetUid), it) }
+            outcomes[key] = CourseOutcome(version, course, settled, snooze)
+        }
+
+        val window = ReminderRolling.selectWindow(candidates)
+        applyWindow(window, now)
+
+        synchronized(lock) {
+            for ((key, outcome) in outcomes) {
+                if ((versions[key] ?: 0L) != outcome.version) continue
+                val handed = window.filter { !it.value.isSnooze && courseKey(it.value.targetUid, it.value.entryId) == key }
+                    .map { it.value.triggerMillis }
+                val next = outcome.settled.next.takeUnless { outcome.settled.stopped }
+                val updated = if (next == null && outcome.snooze == null) null
+                else outcome.course.copy(next = next, handed = handed, snooze = outcome.snooze)
+                putLocked(key, updated)
+            }
+        }
+        collapseDelivered()
+        AppLog.d(TAG) { "Reminder window: ${window.size} of ${candidates.size} showings across ${outcomes.size} courses" }
+    }
+
+    private suspend fun applyWindow(window: List<WindowCandidate<ReminderPayload>>, now: Long) {
+        val keep = window.mapTo(HashSet()) { it.identifier }
+        val pending = IosNotificationCenter.pendingRequests().filter { ReminderRolling.isReminderRequest(it.identifier) }
+        IosNotificationCenter.removePending(
+            pending.filter { it.identifier !in keep && !IosNotificationCenter.isImmediate(it.trigger) }.map { it.identifier }
+        )
+        val pendingById = pending.associateBy { it.identifier }
+        val lang = profile.getLanguage()
+        window.forEach { candidate ->
+            val (title, body) = showingText(candidate.value, lang)
+            val immediate = candidate.triggerMillis <= now
+            val unchanged = pendingById[candidate.identifier]?.let { request ->
+                !immediate && !IosNotificationCenter.isImmediate(request.trigger) &&
+                    request.content.title == title && request.content.body == body &&
+                    request.content.userInfo[IosNotificationCenter.USER_INFO_PAYLOAD] == candidate.value.encode()
+            } == true
+            if (unchanged) return@forEach
+            val trigger = if (immediate) IosNotificationCenter.immediateTrigger() else IosNotificationCenter.calendarTrigger(candidate.triggerMillis)
+            IosNotificationCenter.add(candidate.identifier, IosNotificationCenter.content(title, body, candidate.value), trigger)
+        }
+    }
+
+    private suspend fun collapseDelivered() {
+        val older = IosNotificationCenter.deliveredNotifications()
+            .mapNotNull { shown -> IosNotificationCenter.payloadOf(shown.request)?.let { courseKey(it.targetUid, it.entryId) to shown } }
+            .groupBy({ it.first }, { it.second })
+            .values
+            .flatMap { shown -> shown.sortedByDescending { it.date.timeIntervalSince1970 }.drop(1) }
+            .map { it.request.identifier }
+        IosNotificationCenter.removeDelivered(older)
+    }
+
+    private fun showingText(payload: ReminderPayload, lang: AppLanguage): Pair<String, String> {
+        val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
+        val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
+        val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
+        val personType = payload.targetUid?.let { personCache.getPersonType(it) }
+        val personName = reminderPersonName(payload.targetUid, payload.targetName, personType, lang)
+        val title = personName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
+        return title to body
+    }
+
+    private inner class CourseValidator(private val payload: ReminderPayload, private val databaseOpen: Boolean) {
+        private var looked = false
+        private var lookupFailed = false
+        private var local: MedicationEntry? = null
+
+        suspend fun localEntry(): MedicationEntry? {
+            if (!looked) {
+                looked = true
+                if (!databaseOpen) {
+                    lookupFailed = true
+                } else try {
+                    local = medications.getMedicationEntryByFlexibleId(payload.remoteId ?: payload.entryId, payload.targetUid)
+                        ?: medications.findCourseByMatch(
+                            ReminderCourseRef(
+                                payload.entryId, payload.remoteId, payload.medicationId, payload.startDate,
+                                medicationName = payload.medicationName, isCustom = payload.isCustom
+                            ),
+                            payload.targetUid
+                        )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
+                    lookupFailed = true
+                }
+            }
+            return local
+        }
+
+        suspend fun validate(day: String): ReminderValidation {
+            val localEntry = localEntry()
+            if (lookupFailed) return ReminderValidation.Unavailable
+            return try {
+                val taken = localEntry?.let { medications.getMedicationTakenLogForDate(it.id, day, payload.targetUid) != null } ?: false
+                val personRemoved = localEntry == null && payload.targetUid != null &&
+                    personCache.getPersonType(payload.targetUid) == null
+                if (personRemoved) ReminderValidation.PersonRemoved else ReminderValidation.Available(localEntry, taken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
+                ReminderValidation.Unavailable
+            }
+        }
+    }
+
+    private fun recordDelivered(targetUid: String?, alarmId: Long) {
+        val course = synchronized(lock) { courses[courseKey(targetUid, alarmId)] } ?: return
+        ReminderRolling.lastDelivered(course.handed, nowMillis())?.let { recordFired(targetUid, alarmId, it) }
+    }
+
+    private fun recordFired(targetUid: String?, alarmId: Long, triggerMillis: Long) {
+        val last = ReminderFireLog.lastFired(fireLog, targetUid, alarmId)
+        if (last == null || triggerMillis > last) ReminderFireLog.record(fireLog, targetUid, alarmId, triggerMillis)
+    }
+
+    private fun edit(key: String, transform: (PlannedCourse?) -> PlannedCourse?) {
+        synchronized(lock) { putLocked(key, transform(courses[key])) }
+    }
+
+    private fun putLocked(key: String, course: PlannedCourse?) {
+        if (course == null) courses.remove(key) else courses[key] = course
+        versions[key] = ++versionCounter
+        try {
+            planStore.edit { if (course == null) remove(key) else putString(key, PLAN_JSON.encodeToString(PlannedCourse.serializer(), course)) }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not store the reminder plan", e)
+        }
+    }
+
+    private fun loadPlan(): MutableMap<String, PlannedCourse> = try {
+        planStore.all().mapNotNullTo(mutableListOf()) { (key, value) ->
+            (value as? String)?.let { text -> runCatching { PLAN_JSON.decodeFromString(PlannedCourse.serializer(), text) }.getOrNull() }
+                ?.let { key to it }
+        }.toMap(mutableMapOf())
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Could not read the reminder plan", e)
+        mutableMapOf()
+    }
+
+    private fun removeCourseNotifications(entryId: Long, targetUid: String?) {
+        val alarmIdentity = ReminderAlarmIdentity.id(targetUid, entryId, ReminderAlarmIdentity.Purpose.ALARM)
+        val snoozeIdentity = ReminderAlarmIdentity.id(targetUid, entryId, ReminderAlarmIdentity.Purpose.SNOOZE)
+        scope.launch {
+            try {
+                IosNotificationCenter.removePending(
+                    IosNotificationCenter.pendingRequests().map { it.identifier }
+                        .filter { ReminderRolling.belongsToCourse(it, alarmIdentity, snoozeIdentity) }
+                )
+                IosNotificationCenter.removeDelivered(
+                    IosNotificationCenter.deliveredNotifications().map { it.request.identifier }
+                        .filter { ReminderRolling.belongsToCourse(it, alarmIdentity, snoozeIdentity) }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Failed to dismiss a notification", e) { "entry $entryId" }
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "MedReminderScheduler"
+
+        private val DEFAULT_REMINDER_TIME = kotlinx.datetime.LocalTime(8, 0)
+
+        private const val TAKEN_LOG_TABLE = "medication_taken_log"
+        private const val COURSES_TABLE = "medication_entries"
+
+        private val PLAN_JSON = Json { ignoreUnknownKeys = true }
+
+        fun alarmEntryId(entry: MedicationEntry): Long = ReminderPlanning.alarmEntryId(entry)
+
+        internal fun courseKey(targetUid: String?, alarmId: Long): String = "${targetUid?.takeIf { it.isNotBlank() } ?: "self"}|$alarmId"
+
+        internal fun snoozeRequestId(alarmId: Long, targetUid: String?): String =
+            ReminderRolling.snoozeRequestId(ReminderAlarmIdentity.id(targetUid, alarmId, ReminderAlarmIdentity.Purpose.SNOOZE))
     }
 }
