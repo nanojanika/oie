@@ -41,6 +41,7 @@ fun App(
         }
     }
 }
+
 @Composable
 fun AppRoot(
     appViewModel: AppViewModel,
@@ -48,8 +49,10 @@ fun AppRoot(
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {},
 ) {
     val profile by appViewModel.profile.collectAsStateWithLifecycle()
+    val setupDone = profile.isSetUp
+
     AppShell(
-        forcePollenTab = !profile.isSetUp,
+        forcePollenTab = !setupDone,
         launchNavigation = launchNavigation,
         onLaunchNavigationHandled = onLaunchNavigationHandled,
     )
