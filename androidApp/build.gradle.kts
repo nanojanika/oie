@@ -37,6 +37,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        testInstrumentationRunner = "ee.nano.PollenTestRunner"
     }
 
     buildTypes {
@@ -63,6 +65,12 @@ android {
         compose = true
         buildConfig = true
     }
+    sourceSets {
+        getByName("androidTest").assets.directories.add(rootProject.layout.projectDirectory.dir("shared/schemas").asFile.path)
+        getByName("androidTest").assets.directories.add(
+            rootProject.layout.projectDirectory.dir("shared/src/androidHostTest/resources/room2-diary-v17").asFile.path
+        )
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -75,6 +83,17 @@ kotlin {
         allWarningsAsErrors.set(true)
     }
 }
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("UnitTest") || name.contains("AndroidTest")) {
+        compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+    }
+}
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("AndroidTest")) {
+        val sharedBuildDir = rootProject.layout.projectDirectory.dir("shared/build").asFile
+        friendPaths.from(libraries.filter { it.startsWith(sharedBuildDir) })
+    }
+}
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
@@ -84,6 +103,46 @@ tasks.withType<Test>().configureEach {
         "--enable-native-access=ALL-UNNAMED",
         "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
     )
+}
+
+val connectedAppIds = (checkNotNull(android.defaultConfig.applicationId) + android.buildTypes.getByName("debug").applicationIdSuffix.orEmpty())
+    .let { listOf(it, "$it.test") }
+val connectedAdb = androidComponents.sdkComponents.adb
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    val results = layout.buildDirectory.dir("outputs/androidTest-results/connected/debug")
+    val adb = connectedAdb
+    val appIds = connectedAppIds
+    doFirst {
+        results.get().asFile.deleteRecursively()
+        val adbPath = adb.get().asFile.absolutePath
+        val onlySerial = System.getenv("ANDROID_SERIAL")?.takeIf { it.isNotBlank() }
+        val serials = ProcessBuilder(adbPath, "devices").redirectErrorStream(true).start().inputStream.bufferedReader()
+            .readLines().drop(1).mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[1] == "device" }?.get(0) }
+            .filter { onlySerial == null || it == onlySerial }
+        for (serial in serials) {
+            for (appId in appIds) {
+                ProcessBuilder(adbPath, "-s", serial, "uninstall", appId).redirectErrorStream(true).start().apply {
+                    inputStream.readBytes()
+                    waitFor()
+                }
+            }
+        }
+    }
+    doLast {
+        val testsAttribute = Regex("""<testsuites?\b[^>]*?\btests="(\d+)"""")
+        val counts = results.get().asFile.walkTopDown()
+            .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
+            .map { testsAttribute.find(it.readText())?.groupValues?.get(1)?.toInt() ?: 0 }
+            .toList()
+        if (counts.isEmpty() || counts.any { it == 0 }) {
+            throw GradleException(
+                "No test ran on at least one device: the instrumentation crashed before the first test, or a test filter " +
+                    "matched nothing. Most often the Firebase emulators are not running: start them with " +
+                    "`firebase emulators:start --only auth,firestore --project demo-pollen` from the repository root. " +
+                    "The cause is in `adb logcat -d AndroidRuntime:E '*:S'`."
+            )
+        }
+    }
 }
 
 dependencies {
@@ -106,6 +165,25 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.kotlinx.serialization.json)
+    androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.room3.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.compose.foundation)
+    androidTestImplementation(libs.compose.material3)
+    androidTestImplementation(libs.compose.ui)
+    androidTestImplementation(libs.compose.material.icons.core.multiplatform)
+    androidTestImplementation(libs.compose.components.resources)
+    androidTestImplementation(libs.androidx.room3.runtime)
+    androidTestImplementation(libs.androidx.sqlite.framework)
+    androidTestImplementation(libs.kotlinx.datetime)
+    androidTestImplementation(libs.firebase.firestore)
+    androidTestImplementation(libs.jetbrains.lifecycle.runtime.compose)
+    androidTestImplementation(libs.gitlive.firebase.firestore)
+    androidTestImplementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

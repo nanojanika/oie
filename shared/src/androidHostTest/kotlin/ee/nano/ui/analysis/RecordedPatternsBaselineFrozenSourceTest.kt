@@ -1,7 +1,6 @@
 package ee.nano.ui.analysis
 
 import ee.nano.testsupport.repoFile
-import ee.nano.testsupport.repoPath
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,11 +32,7 @@ class RecordedPatternsBaselineFrozenSourceTest {
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private companion object {
-        val FROZEN_DIR = listOf(
-            "shared/src/androidDeviceTest/kotlin/ee/nano/ui/analysis/speedupbaseline",
-            "androidApp/src/androidTest/kotlin/ee/nano/ui/analysis/speedupbaseline",
-            "pollen/src/androidTest/kotlin/ee/nano/ui/analysis/speedupbaseline",
-        ).firstOrNull { repoPath(it).isDirectory } ?: "shared/src/androidDeviceTest/kotlin/ee/nano/ui/analysis/speedupbaseline"
+        const val FROZEN_DIR = "androidApp/src/androidTest/kotlin/ee/nano/ui/analysis/speedupbaseline"
 
         val FROZEN_CODE_SHA256 = mapOf(
             "CorrelationContent.kt" to "28fb243c931e2dcd5a0293ff788851fddb045d187ca69230c6b912cae4c2d386",

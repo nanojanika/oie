@@ -142,12 +142,13 @@ class SharedProfileStoreTest {
         listOf("class UserProfileStore(context: Context)", "koinInject<UserProfileStore>()", "lateinit var s: UserProfileStore")
             .forEach { assertFalse("the check flags: $it", construction.containsMatchIn(it)) }
 
-        val main = repoFile("pollen/src/main/kotlin")
-        val constructing = main.walkTopDown().filter { it.isFile && it.extension == "kt" }
-            .filterNot { it.relativeTo(main).invariantSeparatorsPath.startsWith("ee/nano/di/") }
-            .filter { construction.containsMatchIn(kotlinWithoutComments(it.readText())) }
-            .map { it.name }
-            .toList()
+        val constructing = MAIN_SOURCE_ROOTS.map(::repoFile).flatMap { main ->
+            main.walkTopDown().filter { it.isFile && it.extension == "kt" }
+                .filterNot { it.relativeTo(main).invariantSeparatorsPath.startsWith("ee/nano/di/") }
+                .filter { construction.containsMatchIn(kotlinWithoutComments(it.readText())) }
+                .map { it.name }
+                .toList()
+        }
         assertEquals("These build their own UserProfileStore instead of taking the Koin one: $constructing", emptyList<String>(), constructing)
     }
 
@@ -171,5 +172,14 @@ class SharedProfileStoreTest {
         }
         composeRule.waitForIdle()
         assertSame("Compose must resolve this test's Koin, not a stopped one's", store, injected)
+    }
+
+    private companion object {
+        val MAIN_SOURCE_ROOTS = listOf(
+            "shared/src/commonMain/kotlin",
+            "shared/src/androidMain/kotlin",
+            "shared/src/iosMain/kotlin",
+            "androidApp/src/main/kotlin",
+        )
     }
 }
