@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.android.lint)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -30,6 +31,15 @@ kotlin {
         }
         androidResources {
             enable = true
+        }
+        lint {
+            disable += setOf(
+                "GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion",
+                "PlaySdkIndexNonCompliant", "PlaySdkIndexGenericIssues", "OutdatedLibrary", "RiskyLibrary",
+            )
+            warningsAsErrors = true
+            abortOnError = true
+            baseline = file("lint-baseline.xml")
         }
     }
 
@@ -146,19 +156,20 @@ room3 {
     schemaDirectory("$projectDir/schemas")
 }
 
+val pollenSchema17IdentityHash = "dfad2d6c481885a37620962afd7acfc1"
 val checkSchemaParity = tasks.register("checkSchemaParity") {
     group = "verification"
-    description = "Fails when shared/schemas/…/17.json has a different identityHash than pollen/schemas/…/17.json."
+    description = "Fails when shared/schemas/…/17.json has a different identityHash than pollen's released schema 17."
     val sharedSchema = layout.projectDirectory.file("schemas/ee.nano.data.local.DiaryDatabase/17.json")
-    val pollenSchema = rootProject.layout.projectDirectory.file("pollen/schemas/ee.nano.data.local.DiaryDatabase/17.json")
-    inputs.files(sharedSchema, pollenSchema)
+    val pollenHash = pollenSchema17IdentityHash
+    inputs.file(sharedSchema)
+    inputs.property("pollenIdentityHash", pollenHash)
     dependsOn("copyRoomSchemas")
     doLast {
-        fun hashOf(file: File): String = Regex("\"identityHash\"\\s*:\\s*\"([0-9a-f]+)\"").find(file.readText())
+        val file = sharedSchema.asFile
+        val shared = Regex("\"identityHash\"\\s*:\\s*\"([0-9a-f]+)\"").find(file.readText())
             ?.groupValues?.get(1) ?: error("No identityHash in $file")
-        val shared = hashOf(sharedSchema.asFile)
-        val pollen = hashOf(pollenSchema.asFile)
-        check(shared == pollen) { "Room schema 17 differs from pollen's: shared $shared, pollen $pollen" }
+        check(shared == pollenHash) { "Room schema 17 differs from pollen's: shared $shared, pollen $pollenHash" }
         logger.lifecycle("Room schema 17 identityHash $shared matches pollen's")
     }
 }

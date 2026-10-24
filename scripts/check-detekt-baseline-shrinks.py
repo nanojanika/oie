@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that no commit in a range adds a detekt baseline entry.
 
-Every non-merge commit that changes pollen/detekt-baseline.xml is compared with the last earlier
+Every non-merge commit that changes config/detekt/detekt-baseline.xml is compared with the last earlier
 version of the file; a commit that creates it for the first time is skipped, and one that re-creates
 it after a deletion is compared with the version before the deletion. detekt's ID is the whole
 signature, so a class or object that gains a supertype, or a function whose parameters change, gets
@@ -17,6 +17,10 @@ declarations with the same list one ID, so such an ID stands for each of them. T
 up by the ID's file name (and its first containing class when it has one); an ID whose name cannot
 be found, such as a file-level `TooManyFunctions` ID, is compared whole.
 
+The baseline moved from pollen's module (pollen/detekt-baseline.xml) to config/detekt/ when that module was removed, and
+was regenerated there for shared's production source sets and androidApp's main (SOURCE_ROOTS); the commit that
+creates it at the new path is skipped as a first version, and every later one may only lose entries.
+
 Usage: python3 scripts/check-detekt-baseline-shrinks.py BASE_SHA HEAD_SHA   (exit 0 = no new entry)
 Run by .github/workflows/ci.yml; tested by scripts/test_check_detekt_baseline_shrinks.py.
 """
@@ -26,8 +30,13 @@ import sys
 from collections import Counter
 from html import unescape
 
-BASELINE = "pollen/detekt-baseline.xml"
-SOURCE_ROOT = "pollen/src/main/kotlin/"
+BASELINE = "config/detekt/detekt-baseline.xml"
+SOURCE_ROOTS = (
+    "shared/src/commonMain/kotlin/",
+    "shared/src/androidMain/kotlin/",
+    "shared/src/iosMain/kotlin/",
+    "androidApp/src/main/kotlin/",
+)
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _ID = re.compile(r"<ID>(.*?)</ID>", re.S)
@@ -182,7 +191,7 @@ def _exists(rev, path):
 
 
 def _sources(rev):
-    paths = [p for p in _git("ls-tree", "-r", "--name-only", rev, "--", SOURCE_ROOT).splitlines() if p.endswith(".kt")]
+    paths = [p for p in _git("ls-tree", "-r", "--name-only", rev, "--", *SOURCE_ROOTS).splitlines() if p.endswith(".kt")]
     cache = {}
 
     def sources_for(file, containers):

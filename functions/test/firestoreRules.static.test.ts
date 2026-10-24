@@ -88,7 +88,7 @@ test("pairing codes are server-stamped and expire after the pairing screen's ten
 });
 
 test("the rules' pairing-code minutes are the pairing screen's PAIRING_CODE_LIFETIME_MS", () => {
-  const controller = readFileSync(resolve(repoRoot, "pollen/src/main/kotlin/ee/nano/sync/PairingController.kt"), "utf8");
+  const controller = readFileSync(resolve(repoRoot, "shared/src/commonMain/kotlin/ee/nano/sync/PairingController.kt"), "utf8");
   const rulesMinutes = /duration\.value\((\d+), 'm'\)/.exec(blockFor("function isFreshPairingCode(code)"));
   const appMinutes = /PAIRING_CODE_LIFETIME_MS = (\d+) \* 60 \* 1000L/.exec(controller);
   assert.ok(rulesMinutes && appMinutes, "both lifetimes must be written as minutes");

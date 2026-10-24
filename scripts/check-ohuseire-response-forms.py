@@ -10,7 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "pollen/src/main/kotlin/ee/nano"
+SRC = ROOT / "shared/src/commonMain/kotlin/ee/nano"
 API = "https://www.ohuseire.ee/api/monitoring/et"
 
 

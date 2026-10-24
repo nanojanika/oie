@@ -1,4 +1,8 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
 plugins {
     alias(libs.plugins.android.application)
@@ -74,6 +78,15 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    lint {
+        disable += setOf(
+            "GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion",
+            "PlaySdkIndexNonCompliant", "PlaySdkIndexGenericIssues", "OutdatedLibrary", "RiskyLibrary",
+        )
+        warningsAsErrors = true
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 kotlin {
@@ -89,7 +102,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     }
 }
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    if (name.contains("AndroidTest")) {
+    if (name.contains("AndroidTest") || name.contains("UnitTest")) {
         val sharedBuildDir = rootProject.layout.projectDirectory.dir("shared/build").asFile
         friendPaths.from(libraries.filter { it.startsWith(sharedBuildDir) })
     }
@@ -104,6 +117,55 @@ tasks.withType<Test>().configureEach {
         "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
     )
 }
+
+val detektCli = configurations.detachedConfiguration(
+    dependencies.create(libs.detekt.cli.get())
+)
+val detektLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) }
+val detektConfigDir = rootProject.layout.projectDirectory.dir("config/detekt")
+val detektInput = listOf(
+    rootProject.layout.projectDirectory.dir("shared/src/commonMain/kotlin"),
+    rootProject.layout.projectDirectory.dir("shared/src/androidMain/kotlin"),
+    rootProject.layout.projectDirectory.dir("shared/src/iosMain/kotlin"),
+    layout.projectDirectory.dir("src/main/kotlin"),
+).joinToString(",") { it.asFile.path }
+val detektArgs = listOf(
+    "--input", detektInput,
+    "--config", detektConfigDir.file("detekt.yml").asFile.path,
+    "--baseline", detektConfigDir.file("detekt-baseline.xml").asFile.path,
+    "--build-upon-default-config",
+)
+tasks.register<JavaExec>("detekt") {
+    group = "verification"
+    description = "Runs detekt (size, complexity, potential-bugs, style and naming rules) against config/detekt/detekt-baseline.xml."
+    classpath = detektCli
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(detektArgs + listOf("--report", "txt:" + layout.buildDirectory.file("reports/detekt/detekt.txt").get().asFile.path))
+}
+tasks.register<JavaExec>("detektBaseline") {
+    group = "verification"
+    description = "Regenerates config/detekt/detekt-baseline.xml; a regenerated baseline may only lose entries."
+    classpath = detektCli
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(detektArgs + "--create-baseline")
+}
+tasks.register<JavaExec>("detektFormatting") {
+    group = "verification"
+    description = "Reports ktlint formatting findings under .editorconfig; never fails."
+    classpath = detektCli + configurations.detachedConfiguration(dependencies.create(libs.detekt.formatting.get()))
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(
+        "--input", detektInput,
+        "--config", detektConfigDir.file("detekt-formatting.yml").asFile.path,
+        "--build-upon-default-config",
+        "--report", "txt:" + layout.buildDirectory.file("reports/detekt/formatting.txt").get().asFile.path,
+    )
+    isIgnoreExitValue = true
+}
+tasks.named("check") { dependsOn("detekt") }
 
 val connectedAppIds = (checkNotNull(android.defaultConfig.applicationId) + android.buildTypes.getByName("debug").applicationIdSuffix.orEmpty())
     .let { listOf(it, "$it.test") }
@@ -145,6 +207,94 @@ tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
     }
 }
 
+abstract class AppClasspathGuard : DefaultTask() {
+    @get:Input
+    abstract val bannedGroups: ListProperty<String>
+
+    @get:Input
+    abstract val bannedModules: ListProperty<String>
+
+    @get:Internal
+    abstract val root: Property<ResolvedComponentResult>
+
+    @TaskAction
+    fun check() {
+        val groups = bannedGroups.get()
+        val modules = bannedModules.get()
+        fun banned(group: String, module: String) = groups.any { group == it || group.startsWith("$it.") } ||
+            modules.any { pattern ->
+                val coordinates = "$group:$module"
+                if (pattern.endsWith("*")) coordinates.startsWith(pattern.dropLast(1)) else coordinates == pattern
+            }
+        fun isPlatform(component: ResolvedComponentResult) =
+            component.variants.isNotEmpty() && component.variants.all { variant ->
+                variant.attributes.keySet().any { key ->
+                    key.name == "org.gradle.category" &&
+                        variant.attributes.getAttribute(key).toString() in setOf("platform", "enforced-platform")
+                }
+            }
+        val start = root.get()
+        val pathTo = mutableMapOf<ComponentIdentifier, String>(start.id to start.id.displayName)
+        val queue = ArrayDeque(listOf(start))
+        val hits = linkedSetOf<String>()
+        val unresolved = linkedSetOf<String>()
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            for (dependency in component.dependencies) {
+                if (dependency is UnresolvedDependencyResult) {
+                    unresolved += pathTo.getValue(component.id) + " > " + dependency.requested.displayName
+                    continue
+                }
+                if (dependency !is ResolvedDependencyResult || dependency.isConstraint) continue
+                val selected = dependency.selected
+                val path = pathTo.getValue(component.id) + " > " + selected.id.displayName
+                val coordinates = selected.moduleVersion
+                if (coordinates != null && !isPlatform(selected) && banned(coordinates.group, coordinates.name)) hits += path
+                if (selected.id in pathTo) continue
+                pathTo[selected.id] = path
+                queue += selected
+            }
+        }
+        if (unresolved.isNotEmpty()) {
+            throw GradleException("$name: dependencies that did not resolve, so the check would be partial:\n" + unresolved.joinToString("\n"))
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "$name: test libraries or Jackson on an app runtime classpath would ship in the APK. " +
+                    "Exclude them from the dependency that brings them (every path is listed):\n" + hits.joinToString("\n")
+            )
+        }
+    }
+}
+val testLibraryGroups = listOf(
+    "junit", "org.junit", "org.opentest4j", "org.apiguardian", "org.hamcrest", "org.assertj", "org.mockito",
+    "net.bytebuddy", "org.objenesis", "org.ow2.asm", "com.google.truth", "io.mockk", "io.kotest", "app.cash.turbine",
+    "org.robolectric", "androidx.test", "com.fasterxml.jackson", "tools.jackson",
+)
+val testLibraryModules = listOf(
+    "org.jetbrains.kotlin:kotlin-test*", "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+    "androidx.work:work-testing", "androidx.room:room-testing", "androidx.room3:room3-testing*", "androidx.compose.ui:ui-test",
+    "androidx.compose.ui:ui-test-junit4*", "com.google.guava:guava-testlib",
+)
+val guardedPreBuildTasks = mutableListOf<String>()
+androidComponents.onVariants { variant ->
+    val capitalized = variant.name.replaceFirstChar { it.uppercase() }
+    val guard = tasks.register<AppClasspathGuard>("check${capitalized}RuntimeClasspathHasNoTestLibraries") {
+        group = "verification"
+        description = "Fails when the ${variant.name} APK's runtime classpath carries a test library or Jackson."
+        bannedGroups.set(testLibraryGroups)
+        bannedModules.set(testLibraryModules)
+        root.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+    }
+    guardedPreBuildTasks += "pre${capitalized}Build"
+    tasks.matching { it.name == "pre${capitalized}Build" }.configureEach { dependsOn(guard) }
+    tasks.named("check") { dependsOn(guard) }
+}
+gradle.projectsEvaluated {
+    val missing = guardedPreBuildTasks.filterNot { it in tasks.names }
+    check(missing.isEmpty()) { "Classpath guard: no task $missing to hook into; wire the guard to the variant's first task" }
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":shared"))
@@ -165,6 +315,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.androidx.room3.runtime)
     androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.room3.testing)

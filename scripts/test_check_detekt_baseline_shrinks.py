@@ -211,7 +211,7 @@ class CheckRange(unittest.TestCase):
         self.assertIn("LongMethod:B.kt$fun b()", out)
 
     def test_parameter_list_resolved_from_committed_sources(self):
-        src = check.SOURCE_ROOT + "ee/S.kt"
+        src = check.SOURCE_ROOTS[0] + "ee/S.kt"
         self.commit("create", {check.BASELINE: _baseline("LongParameterList:S.kt$(a: Int)"), src: "fun one(a: Int) {}"})
         self.commit("swap", {check.BASELINE: _baseline("LongParameterList:S.kt$(b: Int)"), src: "fun one(b: Int) {}"})
         self.assertEqual(self.run_check()[0], 0)

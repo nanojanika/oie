@@ -4,7 +4,6 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 
 ## Project Structure
 
-- **`:pollen`**: The original Android application module.
 - **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Koin dependency injection, and shared Compose UI for Android and iOS.
 - **`:androidApp`**: Android application shell hosting `:shared`.
 - **`iosApp/`**: Xcode iOS project hosting `:shared`.
@@ -16,7 +15,7 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 - **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.4-tem`).
 - **Android SDK**, with `sdk.dir` in `local.properties`.
 - **Firebase Configuration**:
-  - `pollen/google-services.json` for Android.
+  - `androidApp/google-services.json` for Android.
   - `iosApp/iosApp/GoogleService-Info.plist` for iOS.
 - **Node.js 24** (24.12 or newer, below 25; in `functions/`, `.nvmrc`), required for `functions/` tests and manual sweep scripts (`npm run sweep:manual`).
 
@@ -25,19 +24,15 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 ### Gradle (Android & KMP)
 
 ```bash
-# Build and test the Android app module
-./gradlew :pollen:assembleDebug
-./gradlew :pollen:testDebugUnitTest
-./gradlew :pollen:detekt :pollen:lintDebug
-
-# Build and test the KMP shared module and Android app shell
+# Build and test the KMP shared module and the Android app
 ./gradlew :shared:testAndroidHostTest
 ./gradlew :shared:check
 ./gradlew :androidApp:assembleDebug
 ./gradlew :androidApp:testDebugUnitTest
+./gradlew :androidApp:detekt :androidApp:lintDebug :shared:lint
 ```
 
-Kotlin warnings and new lint findings fail the build; detekt and lint findings from before are tracked against baselines.
+Kotlin warnings and new lint or detekt findings fail the build; findings from before are tracked against baselines that only shrink (`androidApp/lint-baseline.xml`, `shared/lint-baseline.xml`, `config/detekt/detekt-baseline.xml`; detekt covers shared's production source sets and androidApp's main).
 
 Debug builds keep Firebase off (no sign-in, no sync) unless `local.properties` opts in:
 - `firestore.emulator=true` points Firestore and Auth at local Firebase emulators.
