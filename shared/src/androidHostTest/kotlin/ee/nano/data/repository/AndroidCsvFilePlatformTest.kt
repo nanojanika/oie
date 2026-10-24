@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.testsupport.RobolectricSdk
 import kotlinx.io.buffered
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
@@ -20,7 +21,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class AndroidCsvFilePlatformTest {
 
     @get:Rule

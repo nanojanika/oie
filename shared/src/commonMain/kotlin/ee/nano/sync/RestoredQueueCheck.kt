@@ -3,6 +3,7 @@ package ee.nano.sync
 import ee.nano.util.AppLog
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 
 internal const val OUTBOX_CHECKED_MARKER = "outbox_checked_on_this_install"
 internal const val TOMBSTONES_CHECKED_MARKER = "tombstones_checked_on_this_install"
@@ -20,6 +21,8 @@ internal class RestoredQueueCheck(
         if (isOpen() && stamps.none { it < installedAt }) {
             try {
                 writeMarker()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "restore check marker not written", e)
                 return@synchronized

@@ -9,6 +9,7 @@ import androidx.sqlite.driver.SupportSQLiteConnection
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.repoFile
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -21,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class DaoIndexUsageTest {
 
     private lateinit var db: DiaryDatabase

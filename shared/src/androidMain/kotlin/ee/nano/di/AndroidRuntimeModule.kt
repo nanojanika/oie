@@ -29,12 +29,12 @@ import java.io.File
 fun androidRuntimeModule(context: Context) = module {
     val appContext = context.applicationContext
 
-    single<IDiaryDatabaseOpener> { DiaryDatabaseOpenerImpl(appContext, get(IO_DISPATCHER)) }
+    single<IDiaryDatabaseOpener> { DiaryDatabaseOpenerImpl(context = appContext, io = get(IO_DISPATCHER)) }
     singleOf(::MedicationReminderScheduler) { bind<IMedicationReminderScheduler>() }
 
     single<InstallRecord> { NoBackupInstallRecord(appContext) }
     single<SystemNotificationPlatform> { AndroidSystemNotificationPlatform(appContext) }
-    single<ReminderSyncInstallState> { AndroidReminderSyncInstallState(appContext, get()) }
+    single<ReminderSyncInstallState> { AndroidReminderSyncInstallState(context = appContext, marker = get()) }
 
     includes(syncModule { markerName -> restoredQueueCheck(appContext, markerName) })
 
@@ -85,7 +85,7 @@ fun startAndroidRuntime(context: Context, flags: BuildFlags): KoinApplication {
     koin.get<IdentitySwitchTidyUp>().start(koin.get())
     koin.get<SyncBacklogScheduler>().start()
     val clock = koin.get<IClock>()
-    koin.get<SyncMedicationStatusesUseCase>().startDaily(koin.get(), today = { DateUtils.today(clock) })
+    koin.get<SyncMedicationStatusesUseCase>().startDaily(scope = koin.get(), today = { DateUtils.today(clock) })
     NotificationChannels.refresh(appContext, koin.get<IUserProfileRepository>().getLanguage())
     return application
 }
