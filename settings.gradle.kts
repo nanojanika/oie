@@ -13,6 +13,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "oie"
-include(":pollen")
 include(":shared")
 include(":androidApp")

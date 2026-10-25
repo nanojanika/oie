@@ -82,5 +82,5 @@ node_modules/
 .DS_Store
 
 /.artifacts/
-pollen/DefaultIsolatedProject*/
-pollen/google-services_*.json
+/*/DefaultIsolatedProject*/
+androidApp/google-services_*.json
