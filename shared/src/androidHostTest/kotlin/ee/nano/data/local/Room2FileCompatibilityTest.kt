@@ -26,6 +26,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
 import ee.nano.notification.DatabaseUpdateRules
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.RoomSql
 import ee.nano.testsupport.testDatabaseBuilder
 import ee.nano.testsupport.testDatabasePath
@@ -46,7 +47,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class Room2FileCompatibilityTest {
 
     private lateinit var app: Application
@@ -87,7 +88,7 @@ class Room2FileCompatibilityTest {
         )
         assertTrue("dangling foreign keys", sqlite.rows("PRAGMA foreign_key_check").isEmpty())
         assertEquals(listOf(listOf("ok")), sqlite.rows("PRAGMA integrity_check"))
-        assertTrue(File("$path.lck").exists())
+        assertTrue(File(path + ".lck").exists())
     }
 
     @Test

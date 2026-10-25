@@ -3,12 +3,13 @@ package ee.nano.data.local
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.testsupport.RobolectricSdk
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SharedPreferencesStoreContractTest : KeyValueStoreContractTest() {
 
     override fun newStore(): KeyValueStore {

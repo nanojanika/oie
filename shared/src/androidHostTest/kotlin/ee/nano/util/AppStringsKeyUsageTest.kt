@@ -131,7 +131,7 @@ class AppStringsKeyUsageTest {
 
     @Test
     fun `every literal key passed to AppStrings is defined in a string map`() {
-        val repoRoot = checkNotNull(repoFile("settings.gradle.kts").absoluteFile.parentFile)
+        val root = checkNotNull(repoFile("settings.gradle.kts").absoluteFile.parentFile)
         val sources = sources().map { it.first }
         assertTrue("No Kotlin sources found under $mainSourceRoots", sources.isNotEmpty())
 
@@ -144,7 +144,7 @@ class AppStringsKeyUsageTest {
                 .filterNot { it.groupValues[1] in definedKeys }
                 .map { match ->
                     val line = text.substring(0, match.range.first).count { it == '\n' } + 1
-                    "${match.groupValues[1]} at ${file.relativeTo(repoRoot)}:$line"
+                    "${match.groupValues[1]} at ${file.relativeTo(root)}:$line"
                 }
                 .toList()
         }

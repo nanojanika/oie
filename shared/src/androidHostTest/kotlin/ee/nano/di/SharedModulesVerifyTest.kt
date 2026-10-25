@@ -25,6 +25,7 @@ import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.InstallReplanMarker
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.util.IClock
 import io.ktor.client.HttpClient
@@ -56,7 +57,7 @@ import kotlin.test.assertSame
 
 @OptIn(KoinExperimentalAPI::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class SharedModulesVerifyTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()

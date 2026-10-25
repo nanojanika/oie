@@ -10,6 +10,7 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppLanguage
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 class UserProfileStorePrefsParityTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()

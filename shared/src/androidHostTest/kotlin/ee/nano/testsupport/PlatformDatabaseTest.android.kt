@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [37])
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
 actual abstract class PlatformDatabaseTest actual constructor()
 
 actual fun testDatabasePath(name: String): String {

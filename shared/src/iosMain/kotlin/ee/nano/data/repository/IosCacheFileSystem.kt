@@ -58,7 +58,8 @@ class IosCacheFileSystem(private val root: String) : CacheFileSystem {
         val data = NSData.dataWithContentsOfFile(file(path)) ?: throw IOException("cannot read $path")
         val length = data.length.toInt()
         if (length == 0) return ""
-        return data.bytes!!.reinterpret<ByteVar>().readBytes(length).decodeToString()
+        val bytes = data.bytes ?: throw IOException("cannot read $path")
+        return bytes.reinterpret<ByteVar>().readBytes(length).decodeToString()
     }
 
     override fun rename(from: String, to: String): Boolean = platform.posix.rename(file(from), file(to)) == 0

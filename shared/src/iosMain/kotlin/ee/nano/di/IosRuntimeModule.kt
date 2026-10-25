@@ -43,7 +43,7 @@ fun startIosRuntime(flags: BuildFlags): KoinApplication {
         koin.get<PendingRemoteCleanupFlusher>().start()
         koin.get<IdentitySwitchTidyUp>().start(koin.get())
         val clock = koin.get<IClock>()
-        koin.get<SyncMedicationStatusesUseCase>().startDaily(koin.get(), today = { DateUtils.today(clock) })
+        koin.get<SyncMedicationStatusesUseCase>().startDaily(scope = koin.get(), today = { DateUtils.today(clock) })
     }
     return application
 }
