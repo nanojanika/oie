@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 class ReminderAlarmIdentityTest {
 
     @Test
-    fun `the identities are Android's, for the owner, a person, edge ids and every purpose`() {
+    fun `the identities are Android's for the owner and a person with edge ids and every purpose`() {
         assertEquals(-132625306, ReminderAlarmIdentity.id(null, 1, Purpose.ALARM))
         assertEquals(-738607730, ReminderAlarmIdentity.id(null, 1, Purpose.SNOOZE))
         assertEquals(-34123155, ReminderAlarmIdentity.id("kid-uid-1", 1774677600000L, Purpose.ALARM))

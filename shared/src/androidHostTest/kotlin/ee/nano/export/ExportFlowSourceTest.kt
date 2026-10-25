@@ -38,6 +38,7 @@ class ExportFlowSourceTest {
             "commonMain/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt",
             "androidMain/kotlin/ee/nano/ui/analysis/CsvExportPlatform.android.kt",
             "iosMain/kotlin/ee/nano/ui/analysis/CsvExportPlatform.ios.kt",
+            "iosMain/kotlin/ee/nano/ui/analysis/IosShareSheet.kt",
         )
         val writer = sourceFile("commonMain/kotlin/ee/nano/data/repository/CsvFileWriterImpl.kt").readText() +
             "\n" + sourceFile("androidMain/kotlin/ee/nano/data/repository/AndroidCsvFilePlatform.kt").readText()
@@ -51,6 +52,20 @@ class ExportFlowSourceTest {
             assertFalse("$name still builds a File", Regex("""\bFile\s*\(""").containsMatchIn(screen))
         }
         assertTrue(writer.contains("FileProvider.getUriForFile"))
+    }
+
+    @Test
+    fun `ios hands both share and save to an anchored share sheet`() {
+        val iosPlatform = kotlinWithoutComments(sourceFile("iosMain/kotlin/ee/nano/ui/analysis/CsvExportPlatform.ios.kt").readText())
+        val sheet = kotlinWithoutComments(sourceFile("iosMain/kotlin/ee/nano/ui/analysis/IosShareSheet.kt").readText())
+
+        assertTrue(sheet.contains("UIActivityViewController(activityItems = "))
+        assertTrue(sheet.contains("sheet.popoverPresentationController?.let { anchor(it, presenter.view) }"))
+        assertTrue(sheet.contains("popover.sourceView = view"))
+        assertTrue(sheet.contains("popover.sourceRect = "))
+        assertTrue(iosPlatform.contains("IosShareSheet.present(host, contentUri, subject)"))
+        assertTrue(iosPlatform.contains("IosShareSheet.present(host, documentUri, subject = null)"))
+        assertTrue(iosPlatform.contains("saveOutcomeOf(finish)"))
     }
 
     @Test
