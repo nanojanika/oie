@@ -120,7 +120,7 @@ class UndoViewModel : ViewModel() {
 
 @Composable
 fun rememberAppUndoController(): UndoController {
-    val holder: UndoViewModel = viewModel()
+    val holder: UndoViewModel = viewModel { UndoViewModel() }
     val accessibilityManager = LocalAccessibilityManager.current
     DisposableEffect(holder, accessibilityManager) {
         holder.timeoutMillis = { undoTimeoutMillis(accessibilityManager) }
