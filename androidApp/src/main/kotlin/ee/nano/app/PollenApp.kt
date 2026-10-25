@@ -1,6 +1,7 @@
 package ee.nano.app
 
 import android.app.Application
+import androidx.annotation.VisibleForTesting
 import androidx.work.Configuration
 import com.google.firebase.FirebaseApp
 import ee.nano.BuildConfig
@@ -16,6 +17,16 @@ class PollenApp : Application(), Configuration.Provider {
         private set
 
     private var koinApplication: KoinApplication? = null
+
+    var firebaseTarget: FirebaseTarget? = null
+        private set
+
+    private var instrumentedRunHost: String? = null
+
+    @VisibleForTesting
+    fun useInstrumentedRunEmulators(host: String) {
+        if (BuildConfig.DEBUG) instrumentedRunHost = host
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -41,7 +52,7 @@ class PollenApp : Application(), Configuration.Provider {
     private fun resolveFirebaseFlags(requested: BuildFlags): BuildFlags {
         val target = FirebaseTarget.resolve(
             debugBuild = requested.debug,
-            instrumentedRunHost = null,
+            instrumentedRunHost = instrumentedRunHost,
             emulatorDataMarker = requested.debug && FirebaseTarget.hasEmulatorDataMarker(noBackupFilesDir),
             unmarkedFirestoreCache = requested.debug && hasUnmarkedFirestoreCache(),
             optIns = FirebaseTarget.OptIns(
@@ -52,15 +63,21 @@ class PollenApp : Application(), Configuration.Provider {
         )
         return when (target) {
             FirebaseTarget.Production -> {
-                if (requested.debug && !FirebaseTarget.markProductionData(noBackupFilesDir)) requested.offline()
-                else requested.copy(useFirebaseEmulators = false, firebaseDebugProduction = requested.debug)
+                if (requested.debug && !FirebaseTarget.markProductionData(noBackupFilesDir)) markerUnwritable(requested)
+                else requested.copy(useFirebaseEmulators = false, firebaseDebugProduction = requested.debug).also { firebaseTarget = target }
             }
             is FirebaseTarget.Emulators -> {
-                if (!FirebaseTarget.markEmulatorData(noBackupFilesDir)) requested.offline()
+                if (!FirebaseTarget.markEmulatorData(noBackupFilesDir)) markerUnwritable(requested)
                 else requested.copy(useFirebaseEmulators = true, firebaseEmulatorHost = target.host, firebaseDebugProduction = false)
+                    .also { firebaseTarget = target }
             }
-            is FirebaseTarget.Off -> requested.offline()
+            is FirebaseTarget.Off -> requested.offline().also { firebaseTarget = target }
         }
+    }
+
+    private fun markerUnwritable(requested: BuildFlags): BuildFlags {
+        firebaseTarget = FirebaseTarget.Off(FirebaseTarget.Reason.MARKER_UNWRITABLE)
+        return requested.offline()
     }
 
     private fun BuildFlags.offline() = copy(useFirebaseEmulators = false, firebaseDebugProduction = false)

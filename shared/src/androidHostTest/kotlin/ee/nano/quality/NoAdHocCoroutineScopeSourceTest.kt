@@ -31,6 +31,7 @@ class NoAdHocCoroutineScopeSourceTest {
 
     private val testAllowlist = listOf(
         Allowed("shared/src/androidHostTest/kotlin/ee/nano/data/repository/PollenForecastRepositoryTest.kt", REAL_SCOPE, 3),
+        Allowed("androidApp/src/androidTest/kotlin/ee/nano/sync/DependentIdsServerConfirmationTest.kt", REAL_SCOPE, 1),
     )
 
     @Test
