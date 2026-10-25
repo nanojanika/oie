@@ -6,6 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -85,6 +88,35 @@ class ProfileEditorRouteCancelTest {
         composeRule.onNodeWithContentDescription(s("setup.back")).assertDoesNotExist()
         composeRule.onNodeWithText(s("setup.cancel_btn")).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(0, closes) }
+    }
+
+    @Test
+    fun `an editor rebuilt while another's deletion clears the store keeps the edit form, then shows an empty first setup`() {
+        profiles.save(UserProfile(nickname = "Mari"))
+        sync.accountDeletionRunning.value = true
+        val viewModel = show()
+
+        composeRule.runOnUiThread { profiles.save(UserProfile()) }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Muuda profiili"), useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithText("Tere tulemast!").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s("setup.back")).assertDoesNotExist()
+
+        composeRule.runOnUiThread { sync.accountDeletionRunning.value = false }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Tere tulemast!"), useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithContentDescription(s("setup.back")).assertExists()
+        composeRule.onNode(hasSetTextAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        composeRule.onNodeWithText(s("setup.role.child")).performScrollTo().assertIsSelected()
+        composeRule.runOnIdle {
+            assertEquals(0, closes)
+            assertFalse("only the editor that deleted closes", viewModel.uiState.value.accountDeleted)
+        }
     }
 
     private fun assertGuestCancelClosesOnce(cancel: () -> Unit) {
