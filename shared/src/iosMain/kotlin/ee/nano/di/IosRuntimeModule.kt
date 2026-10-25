@@ -9,6 +9,8 @@ import ee.nano.notification.IOS_REMINDER_PLAN_PREFS
 import ee.nano.notification.IosDiaryDatabaseOpener
 import ee.nano.notification.IosMedicationReminderScheduler
 import ee.nano.notification.IosReminderNotifications
+import ee.nano.notification.IosReminderSources
+import ee.nano.notification.IosReminderStores
 import ee.nano.notification.IosReminderSyncInstallState
 import ee.nano.notification.REMINDER_FIRE_LOG_PREFS
 import ee.nano.notification.ReminderSyncInstallState
@@ -36,15 +38,19 @@ internal fun iosRuntimeModule() = module {
     single<IDiaryDatabaseOpener> { IosDiaryDatabaseOpener(database = { get() }, io = get(IO_DISPATCHER)) }
     single<IMedicationReminderScheduler> {
         IosMedicationReminderScheduler(
-            medications = get(),
-            personCache = get(),
-            profile = get(),
+            sources = IosReminderSources(
+                medications = get(),
+                personCache = get(),
+                profile = get(),
+            ),
             opener = get(),
             database = { get() },
             clock = get(),
             scope = get(),
-            fireLog = get(named(REMINDER_FIRE_LOG_PREFS)),
-            planStore = UserDefaultsStore(IOS_REMINDER_PLAN_PREFS),
+            stores = IosReminderStores(
+                fireLog = get(named(REMINDER_FIRE_LOG_PREFS)),
+                planStore = UserDefaultsStore(IOS_REMINDER_PLAN_PREFS),
+            ),
         )
     }
     single<InstallRecord> { IosInstallRecord() }

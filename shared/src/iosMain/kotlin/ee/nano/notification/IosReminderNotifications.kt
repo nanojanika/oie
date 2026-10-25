@@ -187,7 +187,12 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
                         course    = course,
                         targetUid = shown.targetUid,
                         doseDay   = shown.doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
-                        sync      = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)
+                        sync      = TakenActionSync(
+                            ReminderSyncRoles.auth,
+                            ReminderSyncRoles.linkedChildren,
+                            ReminderSyncRoles.medicationWrites,
+                            ReminderSyncRoles.remoteDeletes
+                        )
                     )
                 },
                 onFailure = { AppLog.w(DELEGATE_TAG, "handleTaken failed", it) },

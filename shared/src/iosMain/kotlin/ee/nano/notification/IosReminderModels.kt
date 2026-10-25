@@ -95,13 +95,12 @@ internal data class ReminderPayload(
     companion object {
         fun forAlarm(
             entry: MedicationEntry,
-            alarmId: Long,
             medicationName: String,
             personName: String?,
             isCustom: Boolean,
             triggerMillis: Long
         ) = ReminderPayload(
-            entryId = alarmId,
+            entryId = ReminderPlanning.alarmEntryId(entry),
             medicationId = entry.medicationId,
             medicationName = medicationName,
             notes = entry.notes,

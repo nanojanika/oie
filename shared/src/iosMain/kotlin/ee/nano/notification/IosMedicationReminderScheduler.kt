@@ -39,17 +39,31 @@ internal data class PlannedCourse(
     val snooze: ReminderPayload? = null
 )
 
+internal class IosReminderSources(
+    val medications: IMedicationRepository,
+    val personCache: IPersonCacheRepository,
+    val profile: IUserProfileRepository
+)
+
+internal class IosReminderStores(
+    val fireLog: KeyValueStore,
+    val planStore: KeyValueStore
+)
+
 internal class IosMedicationReminderScheduler(
-    private val medications: IMedicationRepository,
-    private val personCache: IPersonCacheRepository,
-    private val profile: IUserProfileRepository,
+    sources: IosReminderSources,
     private val opener: IDiaryDatabaseOpener,
     private val database: () -> DiaryDatabase,
     private val clock: IClock,
     private val scope: CoroutineScope,
-    private val fireLog: KeyValueStore,
-    private val planStore: KeyValueStore
+    stores: IosReminderStores
 ) : IMedicationReminderScheduler {
+
+    private val medications: IMedicationRepository = sources.medications
+    private val personCache: IPersonCacheRepository = sources.personCache
+    private val profile: IUserProfileRepository = sources.profile
+    private val fireLog: KeyValueStore = stores.fireLog
+    private val planStore: KeyValueStore = stores.planStore
 
     private val replanLock = Mutex()
 
@@ -122,7 +136,7 @@ internal class IosMedicationReminderScheduler(
             cancelAlarmById(alarmId, entry.targetUid)
             return
         }
-        val payload = ReminderPayload.forAlarm(entry, alarmId, medicationName, personName, isCustom, triggerAtMillis)
+        val payload = ReminderPayload.forAlarm(entry, medicationName, personName, isCustom, triggerAtMillis)
         edit(courseKey(entry.targetUid, alarmId)) { old -> (old ?: PlannedCourse(payload)).copy(payload = payload, next = triggerAtMillis) }
         AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
     }
@@ -199,7 +213,10 @@ internal class IosMedicationReminderScheduler(
         edit(courseKey(shown.targetUid, shown.entryId)) { old ->
             (old ?: PlannedCourse(shown.copy(isSnooze = false, doseDay = null, snoozeCount = 0))).copy(snooze = snooze)
         }
-        AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for ${ReminderPlanning.SNOOZE_MINUTES} mins (${snooze.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES})" }
+        AppLog.d(TAG) {
+            "Snoozed reminder for entry ${shown.entryId} for ${ReminderPlanning.SNOOZE_MINUTES} mins " +
+                "(${snooze.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES})"
+        }
         return true
     }
 
@@ -285,71 +302,84 @@ internal class IosMedicationReminderScheduler(
         val version: Long,
         val course: PlannedCourse,
         val settled: SettledCourse,
-        val snooze: ReminderPayload?
+        val snooze: ReminderPayload?,
+        val candidates: List<WindowCandidate<ReminderPayload>>
     )
 
     private suspend fun refill() {
         val now = nowMillis()
         val today = ReminderPlanning.tallinnDate(now)
         val snapshot = synchronized(lock) { courses.mapValues { (key, course) -> (versions[key] ?: 0L) to course } }
-        val databaseOpen = try {
-            opener.open() == null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Diary database unavailable; delivering the reminder payloads", e)
-            false
-        }
+        val databaseOpen = isDatabaseOpen()
 
         val outcomes = mutableMapOf<String, CourseOutcome>()
-        val candidates = mutableListOf<WindowCandidate<ReminderPayload>>()
         for ((key, versioned) in snapshot) {
             val (version, course) = versioned
-            val payload = course.payload
-            val validator = CourseValidator(payload, databaseOpen)
-            val scheduling = validator.localEntry()?.copy(id = payload.entryId, targetUid = payload.targetUid, remoteId = payload.remoteId)
-                ?: payload.toMedicationEntry(today)
-            val advance = { previous: Long ->
-                ReminderPlanning.nextValidOccurrenceAfterTrigger(scheduling, previous, now)
-                    ?.takeUnless { ReminderPlanning.isPastCourseEnd(scheduling, it) }
-            }
-            val settled = ReminderRolling.settle(course.next, course.handed.toSet(), now, advance) { trigger, firesNow ->
-                val day = if (firesNow) today else ReminderPlanning.tallinnDate(trigger)
-                decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
-            }
-            settled.lastFired?.let { recordFired(payload.targetUid, payload.entryId, it) }
-            val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
-            settled.fireNow?.let { missed ->
-                candidates += WindowCandidate(
-                    now,
-                    ReminderRolling.occurrenceRequestId(alarmIdentity, today),
-                    payload.copy(triggerMillis = missed, isSnooze = false, doseDay = today, snoozeCount = 0)
-                )
-            }
-            if (!settled.stopped) {
-                ReminderRolling.upcoming(settled.next, ReminderRolling.WINDOW_LIMIT, advance) { trigger ->
-                    val day = ReminderPlanning.tallinnDate(trigger)
-                    decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
-                }.forEach { trigger ->
-                    val day = ReminderPlanning.tallinnDate(trigger)
-                    candidates += WindowCandidate(
-                        trigger,
-                        ReminderRolling.occurrenceRequestId(alarmIdentity, day),
-                        payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0)
-                    )
-                }
-            }
-            val snooze = course.snooze?.takeIf { it.triggerMillis > now }?.takeIf { snoozed ->
-                val day = ReminderPlanning.tallinnDate(snoozed.triggerMillis)
-                decideReminderDelivery(validator.validate(day), isSnooze = true, today = day, doseDay = snoozed.doseDay ?: day).displayNotification
-            }
-            snooze?.let { candidates += WindowCandidate(it.triggerMillis, snoozeRequestId(it.entryId, it.targetUid), it) }
-            outcomes[key] = CourseOutcome(version, course, settled, snooze)
+            outcomes[key] = refillCourse(version, course, now, today, databaseOpen)
         }
+        val candidates = outcomes.values.flatMap { it.candidates }
 
         val window = ReminderRolling.selectWindow(candidates)
         applyWindow(window, now)
+        commitOutcomes(outcomes, window)
+        collapseDelivered()
+        AppLog.d(TAG) { "Reminder window: ${window.size} of ${candidates.size} showings across ${outcomes.size} courses" }
+    }
 
+    private suspend fun isDatabaseOpen(): Boolean = try {
+        opener.open() == null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Diary database unavailable; delivering the reminder payloads", e)
+        false
+    }
+
+    private suspend fun refillCourse(version: Long, course: PlannedCourse, now: Long, today: String, databaseOpen: Boolean): CourseOutcome {
+        val payload = course.payload
+        val validator = CourseValidator(payload, databaseOpen)
+        val scheduling = validator.localEntry()?.copy(id = payload.entryId, targetUid = payload.targetUid, remoteId = payload.remoteId)
+            ?: payload.toMedicationEntry(today)
+        val advance = { previous: Long ->
+            ReminderPlanning.nextValidOccurrenceAfterTrigger(scheduling, previous, now)
+                ?.takeUnless { ReminderPlanning.isPastCourseEnd(scheduling, it) }
+        }
+        val settled = ReminderRolling.settle(course.next, course.handed.toSet(), now, advance) { trigger, firesNow ->
+            val day = if (firesNow) today else ReminderPlanning.tallinnDate(trigger)
+            decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
+        }
+        settled.lastFired?.let { recordFired(payload.targetUid, payload.entryId, it) }
+        val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
+        val candidates = mutableListOf<WindowCandidate<ReminderPayload>>()
+        settled.fireNow?.let { missed ->
+            candidates += WindowCandidate(
+                now,
+                ReminderRolling.occurrenceRequestId(alarmIdentity, today),
+                payload.copy(triggerMillis = missed, isSnooze = false, doseDay = today, snoozeCount = 0)
+            )
+        }
+        if (!settled.stopped) {
+            ReminderRolling.upcoming(settled.next, ReminderRolling.WINDOW_LIMIT, advance) { trigger ->
+                val day = ReminderPlanning.tallinnDate(trigger)
+                decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
+            }.forEach { trigger ->
+                val day = ReminderPlanning.tallinnDate(trigger)
+                candidates += WindowCandidate(
+                    trigger,
+                    ReminderRolling.occurrenceRequestId(alarmIdentity, day),
+                    payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0)
+                )
+            }
+        }
+        val snooze = course.snooze?.takeIf { it.triggerMillis > now }?.takeIf { snoozed ->
+            val day = ReminderPlanning.tallinnDate(snoozed.triggerMillis)
+            decideReminderDelivery(validator.validate(day), isSnooze = true, today = day, doseDay = snoozed.doseDay ?: day).displayNotification
+        }
+        snooze?.let { candidates += WindowCandidate(it.triggerMillis, snoozeRequestId(it.entryId, it.targetUid), it) }
+        return CourseOutcome(version, course, settled, snooze, candidates)
+    }
+
+    private fun commitOutcomes(outcomes: Map<String, CourseOutcome>, window: List<WindowCandidate<ReminderPayload>>) {
         synchronized(lock) {
             for ((key, outcome) in outcomes) {
                 if ((versions[key] ?: 0L) != outcome.version) continue
@@ -361,15 +391,13 @@ internal class IosMedicationReminderScheduler(
                 putLocked(key, updated)
             }
         }
-        collapseDelivered()
-        AppLog.d(TAG) { "Reminder window: ${window.size} of ${candidates.size} showings across ${outcomes.size} courses" }
     }
 
     private suspend fun applyWindow(window: List<WindowCandidate<ReminderPayload>>, now: Long) {
         val keep = window.mapTo(HashSet()) { it.identifier }
         val pending = IosNotificationCenter.pendingRequests().filter { ReminderRolling.isReminderRequest(it.identifier) }
         IosNotificationCenter.removePending(
-            pending.filter { it.identifier !in keep && !IosNotificationCenter.isImmediate(it.trigger) }.map { it.identifier }
+            pending.filter { it.identifier !in keep && !IosReminderTriggers.isImmediate(it.trigger) }.map { it.identifier }
         )
         val pendingById = pending.associateBy { it.identifier }
         val lang = profile.getLanguage()
@@ -377,12 +405,12 @@ internal class IosMedicationReminderScheduler(
             val (title, body) = showingText(candidate.value, lang)
             val immediate = candidate.triggerMillis <= now
             val unchanged = pendingById[candidate.identifier]?.let { request ->
-                !immediate && !IosNotificationCenter.isImmediate(request.trigger) &&
+                !immediate && !IosReminderTriggers.isImmediate(request.trigger) &&
                     request.content.title == title && request.content.body == body &&
                     request.content.userInfo[IosNotificationCenter.USER_INFO_PAYLOAD] == candidate.value.encode()
             } == true
             if (unchanged) return@forEach
-            val trigger = if (immediate) IosNotificationCenter.immediateTrigger() else IosNotificationCenter.calendarTrigger(candidate.triggerMillis)
+            val trigger = if (immediate) IosReminderTriggers.immediateTrigger() else IosReminderTriggers.calendarTrigger(candidate.triggerMillis)
             IosNotificationCenter.add(candidate.identifier, IosNotificationCenter.content(title, body, candidate.value), trigger)
         }
     }

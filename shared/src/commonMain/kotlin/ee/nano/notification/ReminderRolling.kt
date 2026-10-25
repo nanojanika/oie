@@ -44,11 +44,9 @@ object ReminderRolling {
             lastFired = maxOf(lastFired ?: current, current)
             if (current !in handed) {
                 val firesNow = current >= nowMillis - MISSED_GRACE_MS
-                when (verdict(current, firesNow)) {
-                    OccurrenceVerdict.STOP -> return SettledCourse(null, lastFired, fireNow, stopped = true)
-                    OccurrenceVerdict.SHOW -> if (firesNow) fireNow = current
-                    OccurrenceVerdict.SKIP -> Unit
-                }
+                val judged = verdict(current, firesNow)
+                if (judged == OccurrenceVerdict.STOP) return SettledCourse(null, lastFired, fireNow, stopped = true)
+                if (judged == OccurrenceVerdict.SHOW && firesNow) fireNow = current
             }
             current = advance(current)
         }
@@ -65,14 +63,11 @@ object ReminderRolling {
         var current = next
         var steps = 0
         while (current != null && shown.size < limit && steps++ < MAX_STEPS) {
-            when (verdict(current)) {
-                OccurrenceVerdict.SHOW -> shown += current
-                OccurrenceVerdict.SKIP -> Unit
-                OccurrenceVerdict.STOP -> return shown
-            }
-            val following = advance(current) ?: return shown
-            if (following <= current) return shown
-            current = following
+            val occurrence: Long = current
+            val judged = verdict(occurrence)
+            if (judged == OccurrenceVerdict.SHOW) shown += occurrence
+            val following = if (judged == OccurrenceVerdict.STOP) null else advance(occurrence)
+            current = following?.takeIf { it > occurrence }
         }
         return shown
     }
