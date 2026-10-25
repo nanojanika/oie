@@ -17,6 +17,9 @@ class IosDatabaseBuilderFactory(private val directory: String = documentDirector
     override fun driver(): SQLiteDriver = BundledSQLiteDriver()
 }
 
+internal fun iosDiaryDatabaseExists(directory: String = documentDirectory()): Boolean =
+    NSFileManager.defaultManager.fileExistsAtPath("$directory/${DiaryDatabase.DATABASE_NAME}")
+
 @OptIn(ExperimentalForeignApi::class)
 private fun documentDirectory(): String {
     val documentDirectory = NSFileManager.defaultManager.URLForDirectory(

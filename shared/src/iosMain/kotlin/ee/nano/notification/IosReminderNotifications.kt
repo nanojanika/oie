@@ -119,7 +119,11 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
         willPresentNotification: UNNotification,
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
     ) {
-        if (IosNotificationCenter.payloadOf(willPresentNotification.request) != null) ReminderEntryPoint.scheduler.requestRefill()
+        if (IosNotificationCenter.payloadOf(willPresentNotification.request) == null) {
+            withCompletionHandler(UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
+            return
+        }
+        ReminderEntryPoint.scheduler.requestRefill()
         withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
     }
 
