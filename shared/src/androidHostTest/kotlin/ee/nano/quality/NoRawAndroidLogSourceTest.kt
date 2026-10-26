@@ -15,7 +15,7 @@ class NoRawAndroidLogSourceTest {
         Regex("""(?<![\w.])NSLog\(""")
     )
 
-    private val appLogFiles = setOf("AppLog.kt", "AndroidLogSink.kt")
+    private val appLogFiles = setOf("AppLog.kt", "AndroidLogSink.kt", "IosLogSink.kt")
 
     @Test
     fun `only AppLog writes to android util Log`() {

@@ -20,9 +20,12 @@ import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncService
 import ee.nano.sync.SystemNotificationPlatform
+import ee.nano.sync.installFirestoreErrorCodes
 import ee.nano.sync.iosRestoredQueueCheck
+import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
+import ee.nano.util.IosLogSink
 import org.koin.core.KoinApplication
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -52,6 +55,8 @@ internal fun iosRuntimeModule() = module {
 
 @OptIn(ExperimentalAtomicApi::class)
 fun startIosRuntime(flags: BuildFlags): KoinApplication {
+    AppLog.install(debug = flags.debug, sink = IosLogSink)
+    installFirestoreErrorCodes()
     val application = initKoin(iosPlatformModule(flags), iosRuntimeModule(), viewModelModule)
     if (runtimeStarted.compareAndSet(false, true)) {
         val koin = application.koin

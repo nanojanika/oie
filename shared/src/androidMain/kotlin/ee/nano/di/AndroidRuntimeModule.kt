@@ -73,6 +73,7 @@ fun androidWorkManagerConfiguration(koin: Koin?): Configuration =
 
 fun startAndroidRuntime(context: Context, flags: BuildFlags): KoinApplication {
     val appContext = context.applicationContext
+    installFirestoreErrorCodes()
     val application = initKoin(
         androidPlatformModule(appContext, flags),
         androidRuntimeModule(appContext),
