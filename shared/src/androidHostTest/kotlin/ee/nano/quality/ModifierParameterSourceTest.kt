@@ -292,7 +292,7 @@ class ModifierParameterSourceTest {
             "common/PlatformUi.android.kt#WithPlatformPickerLocale" to "provides the picker's locale to its content, draws nothing",
             "common/PlatformUi.ios.kt#WithPlatformPickerLocale" to "calls its content unchanged, draws nothing",
             "common/PlatformUi.android.kt#PlatformBackHandler" to "a back handler effect, draws nothing",
-            "common/PlatformUi.ios.kt#PlatformBackHandler" to "no system back on iOS, draws nothing",
+            "common/PlatformUi.ios.kt#PlatformBackHandler" to "a back handler effect (edge swipe, Esc), draws nothing",
             "diary/CalendarGrid.kt#PollenLevelLegendItems" to "emits several items into the caller's FlowRow",
             "diary/MedicationPickerSheet.kt#ReminderSection" to "emits several rows into the picker's column",
             "settings/SettingsPickers.kt#ThemePicker" to "emits a label and radio rows into Seaded's column",
