@@ -1,0 +1,183 @@
+package ee.nano.notification
+
+import ee.nano.di.runningApplicationScope
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.uploadsStatusChange
+import ee.nano.domain.repository.IDiaryDatabaseOpener
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.sync.isPermissionDenied
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppLog
+import ee.nano.util.IClock
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+
+internal object ReminderEntryPoint : KoinComponent {
+    val scheduler: IosMedicationReminderScheduler get() = get<IMedicationReminderScheduler>() as IosMedicationReminderScheduler
+    val medications: IMedicationRepository get() = get()
+    val profile: IUserProfileRepository get() = get()
+    val clock: IClock get() = get()
+    val personCache: IPersonCacheRepository get() = get()
+    val opener: IDiaryDatabaseOpener get() = get()
+    val scope: CoroutineScope get() = runningApplicationScope()
+}
+
+internal object ReminderSyncRoles : KoinComponent {
+    val auth: SyncAuthState? get() = resolveOrNull()
+    val linkedChildren: LinkedChildrenData? get() = resolveOrNull()
+    val medicationWrites: MedicationRemoteWrites? get() = resolveOrNull()
+    val remoteDeletes: RemoteDeleteQueue? get() = resolveOrNull()
+    val account: AccountCommands? get() = resolveOrNull()
+
+    private inline fun <reified T : Any> resolveOrNull(): T? =
+        runCatching { getKoin() }.getOrNull()?.getOrNull<T>()
+}
+
+internal suspend fun completeTakenAction(
+    work: suspend () -> Unit,
+    onFailure: (Throwable) -> Unit,
+    finish: () -> Unit
+) {
+    try {
+        work()
+    } catch (cancelled: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        onFailure(cancelled)
+    } catch (error: Throwable) {
+        onFailure(error)
+    } finally {
+        finish()
+    }
+}
+
+internal fun reminderPersonName(targetUid: String?, targetName: String?, personType: String?, lang: AppLanguage): String? {
+    if (targetUid == null || targetName == null) return targetName
+    val kind = when (personType) {
+        IPersonCacheRepository.TYPE_CHILD -> NicknameKind.CHILD
+        IPersonCacheRepository.TYPE_DEPENDENT -> NicknameKind.PERSON
+        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: NicknameKind.PERSON
+    }
+    return displayNickname(targetName, kind, lang)
+}
+
+internal fun reminderLanguage(): AppLanguage = ReminderEntryPoint.profile.getLanguage()
+
+internal suspend fun recordReminderTaken(
+    course: ReminderCourseRef,
+    targetUid: String?,
+    sync: TakenActionSync,
+    doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
+) {
+    val (entryId, remoteId) = course
+    val (syncAuth, linkedChildren, medicationWrites) = sync
+    val profileStore = ReminderEntryPoint.profile
+    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderEntryPoint.personCache))) {
+        AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
+        medicationWrites?.reportWriteRejected()
+        return
+    }
+    if (ReminderEntryPoint.opener.open() != null) return
+    val medications = ReminderEntryPoint.medications
+    val today = doseDay
+
+    val byId = if (remoteId != null) {
+        medications.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+    } else {
+        medications.getMedicationEntryByFlexibleId(entryId, targetUid)
+            ?.takeIf { sameTarget(it.targetUid, targetUid) }
+    }
+    val trustedEntry = byId ?: medications.findCourseByMatch(course, targetUid)
+    val existing = trustedEntry?.let {
+        medications.getMedicationTakenLogForDate(it.id, today, targetUid)
+    }
+    val takenAt = ReminderEntryPoint.clock.nowMillis()
+    if (existing == null && trustedEntry != null) {
+        val log = MedicationTakenLog(
+            medicationEntryId = trustedEntry.id,
+            date = today,
+            takenAt = takenAt,
+            takenByUid = syncAuth?.currentUid?.value
+                ?: profileStore.get().firebaseUid
+        )
+        medications.insertMedicationTakenLog(log)
+        AppLog.d(REMINDER_TAKEN_TAG) { "Marked entry ${trustedEntry.id} as taken for $today (local)" }
+    }
+
+    trustedEntry?.takeIf { it.startDate == it.endDate }?.let { completeSingleDayCourse(medications, it, targetUid, sync) }
+
+    uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, takenAt, targetUid, sync)
+}
+
+private suspend fun completeSingleDayCourse(medications: IMedicationRepository, course: MedicationEntry, targetUid: String?, sync: TakenActionSync) {
+    if (uploadsStatusChange(course, MedicationStatus.COMPLETED)) {
+        val queue = sync.remoteDeletes
+        if (queue == null) {
+            AppLog.d(REMINDER_TAKEN_TAG) { "No sync roles: the completion of ${course.id} reaches Firestore with its next upload" }
+        } else {
+            val person = targetUid?.takeUnless { it.isBlank() || it == sync.auth?.currentUid?.value }
+            queue.queueStatusChange(course.remoteId ?: course.id, MedicationStatus.COMPLETED, course.updatedAt, person)
+        }
+    }
+    medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
+    AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${course.id} marked as COMPLETED" }
+}
+
+private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, takenAt: Long, targetUid: String?, sync: TakenActionSync) {
+    val (syncAuth, _, medicationWrites, remoteDeletes) = sync
+    remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
+    try {
+        if (syncAuth != null && medicationWrites != null) {
+            withTimeout(6_000L) {
+                val currentUid = syncAuth.awaitCurrentUid()
+                    ?: error("Initialized user session unavailable")
+                val log = MedicationTakenLog(
+                    id                = medicationTakenFactId(canonicalEntryId, today),
+                    medicationEntryId = canonicalEntryId,
+                    date              = today,
+                    takenAt           = takenAt,
+                    takenByUid        = currentUid
+                )
+                medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+            }
+        } else {
+            AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
+        }
+    } catch (e: Exception) {
+        AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed", e)
+        if (e.isPermissionDenied()) medicationWrites?.reportWriteRejected()
+    }
+}
+
+private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
+
+internal data class TakenActionSync(
+    val auth: SyncAuthState? = null,
+    val linkedChildren: LinkedChildrenData? = null,
+    val medicationWrites: MedicationRemoteWrites? = null,
+    val remoteDeletes: RemoteDeleteQueue? = null
+)
+
+private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =
+    linkedChildren?.isInactiveLinkedChild(targetUid) ?: personCache.isPersonInactive(targetUid)
+
+private fun sameTarget(first: String?, second: String?): Boolean =
+    first.orEmpty() == second.orEmpty()
