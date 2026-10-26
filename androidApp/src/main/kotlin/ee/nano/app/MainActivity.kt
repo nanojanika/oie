@@ -8,11 +8,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.App
 import ee.nano.R
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.theme.isDark
+import ee.nano.ui.theme.isDarkTheme
 import ee.nano.ui.theme.pollenBackground
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import androidx.compose.ui.graphics.toArgb
@@ -28,6 +32,9 @@ class MainActivity : ComponentActivity() {
         launchNavigation.onCreate(intent, savedInstanceState)
         val flags = (application as PollenApp).flags
         setContent {
+            val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = themeMode.isDarkTheme()
+            LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }
             App(
                 flags = flags,
                 launchNavigation = launchNavigation.pending,
