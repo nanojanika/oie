@@ -319,7 +319,8 @@ private fun AccountDeletionSection(
             waitingForApproval -> "settings.account.delete_pending_approval"
             else -> null
         }
-        if (hint != null) {
+        AccountDeletionStatus(accountDeletionInProgress, lang, color = MaterialTheme.colorScheme.secondary)
+        if (!accountDeletionInProgress && hint != null) {
             Text(
                 text = AppStrings.get(hint, lang),
                 style = MaterialTheme.typography.bodySmall,

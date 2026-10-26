@@ -23,6 +23,7 @@ data class ProfileEditorState(
     val hasOwnRemoteData: Boolean = false,
     val ownDataState: OwnDataState = OwnDataState.LOADING,
     val accountDeletionInProgress: Boolean = false,
+    val ownAccountDeletionInProgress: Boolean = false,
     val accountDeleted: Boolean = false,
     val requestError: String? = null,
 )
@@ -55,7 +56,7 @@ fun ProfileEditorRoute(viewModel: ProfileEditorViewModel, onClose: () -> Unit) {
 
     SetupScreen(
         existingProfile = if (setupComplete) state.profile else null,
-        onCancel = if (!state.accountDeletionInProgress) onClose else null,
+        onCancel = if (!state.ownAccountDeletionInProgress) onClose else null,
         roleChangePending = state.roleChangePending,
         onRequestRoleChange = { viewModel.onEvent(ProfileEditorEvent.RequestRoleChange) },
         onDeleteAccount = { viewModel.onEvent(ProfileEditorEvent.DeleteAccount) },
@@ -82,5 +83,5 @@ fun ProfileEditorRoute(viewModel: ProfileEditorViewModel, onClose: () -> Unit) {
             }
         )
     }
-    PlatformBackHandler(enabled = state.accountDeletionInProgress) { }
+    PlatformBackHandler(enabled = state.ownAccountDeletionInProgress) { }
 }
