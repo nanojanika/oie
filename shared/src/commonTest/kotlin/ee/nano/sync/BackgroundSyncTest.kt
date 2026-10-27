@@ -1,0 +1,187 @@
+package ee.nano.sync
+
+import ee.nano.domain.model.OutboxRow
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
+import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.recordingAppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BackgroundSyncTest {
+
+    private val events = mutableListOf<String>()
+
+    private fun drain(result: DrainResult) = BacklogDrain { events += "drain"; result }
+
+    private suspend fun runDrains(vararg drains: BacklogDrain) = runBacklogDrains(drains.toList()) { events += "ready" }
+
+    @Test
+    fun `a run waits for readiness and then runs every drain`() = runTest {
+        assertEquals(BackgroundSyncOutcome.CLEAR, runDrains(drain(DrainResult.CLEAR), drain(DrainResult.CLEAR)))
+        assertEquals(listOf("ready", "drain", "drain"), events)
+    }
+
+    @Test
+    fun `a retry in any drain asks for a retry`() = runTest {
+        assertEquals(BackgroundSyncOutcome.RETRY, runDrains(drain(DrainResult.CLEAR), drain(DrainResult.RETRY)))
+        assertEquals(BackgroundSyncOutcome.RETRY, runDrains(drain(DrainResult.RETRY), drain(DrainResult.LEFT)))
+    }
+
+    @Test
+    fun `unsendable rows alone end the run as left`() = runTest {
+        assertEquals(BackgroundSyncOutcome.LEFT, runDrains(drain(DrainResult.LEFT), drain(DrainResult.CLEAR)))
+    }
+
+    @Test
+    fun `a drain that throws fails the run after the others still ran`() = runTest {
+        recordingAppLog { lines ->
+            val outcome = runDrains(BacklogDrain { error("boom") }, drain(DrainResult.RETRY))
+
+            assertEquals(BackgroundSyncOutcome.FAILED, outcome)
+            assertEquals(listOf("ready", "drain"), events)
+            assertEquals(1, lines.count { it.tag == "SyncWorker" && it.message == "sync backlog drain failed" })
+        }
+    }
+
+    @Test
+    fun `a cancelled drain cancels the run`() = runTest {
+        assertFailsWith<CancellationException> {
+            runDrains(BacklogDrain { throw CancellationException("expired") }, drain(DrainResult.CLEAR))
+        }
+        assertEquals(listOf("ready"), events)
+    }
+
+    @Test
+    fun `readiness returns at once while signed out`() = runTest {
+        val sync = FakeSyncRoles()
+
+        awaitBackgroundSyncReady(sync, sync, sync)
+
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `readiness waits for the children and the dependents lists`() = runTest {
+        val sync = FakeSyncRoles().apply { currentUid.value = "uid-1" }
+        val ready = async { awaitBackgroundSyncReady(sync, sync, sync) }
+        runCurrent()
+        assertFalse(ready.isCompleted)
+
+        sync.linkedChildrenLoaded.value = true
+        runCurrent()
+        assertFalse(ready.isCompleted)
+
+        sync.dependentsSettled.value = true
+        runCurrent()
+        assertTrue(ready.isCompleted)
+    }
+
+    @Test
+    fun `readiness gives up on the lists after the timeout`() = runTest {
+        val sync = FakeSyncRoles().apply { currentUid.value = "uid-1" }
+        val ready = async { awaitBackgroundSyncReady(sync, sync, sync) }
+
+        advanceTimeBy(BackgroundSyncCadence.READY_TIMEOUT_MILLIS - 1)
+        assertFalse(ready.isCompleted)
+        advanceTimeBy(2)
+        assertTrue(ready.isCompleted)
+    }
+
+    @Test
+    fun `the backlog is undecided while signed out and counts rows and cleanups once signed in`() = runTest {
+        val sync = FakeSyncRoles()
+        val profile = FakeUserProfileRepository()
+        val cleanups = FakePendingCleanupRepository()
+        val pendingRows = MutableStateFlow(2)
+        val backlog = syncBacklog(sync, profile, outbox(pendingRows), cleanups)
+
+        assertNull(backlog.first())
+
+        sync.currentUid.value = "uid-1"
+        assertEquals(2, backlog.first())
+
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
+        assertEquals(3, backlog.first())
+
+        pendingRows.value = 0
+        assertEquals(1, backlog.first())
+    }
+
+    @Test
+    fun `a closed account has no backlog`() = runTest {
+        val sync = FakeSyncRoles().apply { currentUid.value = "uid-1" }
+        val profile = FakeUserProfileRepository().apply { save(get().copy(isInactive = true)) }
+
+        assertEquals(0, syncBacklog(sync, profile, outbox(MutableStateFlow(4)), FakePendingCleanupRepository()).first())
+    }
+
+    @Test
+    fun `going to the background asks for the one-time run with a backlog and the periodic one for reminders`() {
+        assertEquals(BackgroundSyncCadence.FIRST_RUN_DELAY_SECONDS, BackgroundSyncCadence.onBackground(backlog = 1, remindersPlanned = false))
+        assertEquals(BackgroundSyncCadence.FIRST_RUN_DELAY_SECONDS, BackgroundSyncCadence.onBackground(backlog = 1, remindersPlanned = true))
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.onBackground(backlog = 0, remindersPlanned = true))
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.onBackground(backlog = null, remindersPlanned = true))
+    }
+
+    @Test
+    fun `an empty or undecided backlog without reminders never wakes the app`() {
+        assertNull(BackgroundSyncCadence.onBackground(backlog = 0, remindersPlanned = false))
+        assertNull(BackgroundSyncCadence.onBackground(backlog = null, remindersPlanned = false))
+        assertNull(BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.CLEAR, attempt = 0, remindersPlanned = false))
+        assertNull(BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.LEFT, attempt = 3, remindersPlanned = false))
+    }
+
+    @Test
+    fun `a retry backs off exponentially up to the period`() {
+        assertEquals(30L, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.RETRY, attempt = 0, remindersPlanned = false))
+        assertEquals(60L, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.RETRY, attempt = 1, remindersPlanned = false))
+        assertEquals(480L, BackgroundSyncCadence.afterRun(null, attempt = 4, remindersPlanned = false))
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.RETRY, attempt = 5, remindersPlanned = false))
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.RETRY, attempt = 40, remindersPlanned = false))
+    }
+
+    @Test
+    fun `a failed run leaves the periodic run and planned reminders keep it`() {
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.FAILED, attempt = 0, remindersPlanned = false))
+        assertEquals(BackgroundSyncCadence.PERIOD_SECONDS, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.CLEAR, attempt = 0, remindersPlanned = true))
+        assertEquals(30L, BackgroundSyncCadence.afterRun(BackgroundSyncOutcome.RETRY, attempt = 0, remindersPlanned = true))
+    }
+
+    @Test
+    fun `the backoff stops at the five hour cap of WorkManager`() {
+        assertEquals(30L, BackgroundSyncCadence.backoffSeconds(0))
+        assertEquals(30L, BackgroundSyncCadence.backoffSeconds(-1))
+        assertEquals(15_360L, BackgroundSyncCadence.backoffSeconds(9))
+        assertEquals(BackgroundSyncCadence.MAX_BACKOFF_SECONDS, BackgroundSyncCadence.backoffSeconds(10))
+        assertEquals(BackgroundSyncCadence.MAX_BACKOFF_SECONDS, BackgroundSyncCadence.backoffSeconds(Int.MAX_VALUE))
+    }
+
+    private fun outbox(pendingRows: MutableStateFlow<Int>) = object : IOutboxRepository {
+        override suspend fun getPendingRows(): List<OutboxRow> = emptyList()
+        override fun observePendingCount() = pendingRows
+        override suspend fun markSynced(row: OutboxRow) = false
+        override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy) = false
+        override suspend fun isUnchanged(row: OutboxRow) = false
+        override suspend fun confirmSent(sent: SentRecord) = false
+        override suspend fun requeueSyncedRows(targetUid: String?) = Unit
+        override suspend fun rowTargets(): Set<String> = emptySet()
+    }
+}

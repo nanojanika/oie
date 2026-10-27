@@ -296,6 +296,8 @@ internal class IosMedicationReminderScheduler(
         }
     }
 
+    fun hasPlannedReminders(): Boolean = synchronized(lock) { courses.values.any { it.next != null || it.snooze != null } }
+
     suspend fun refillNow(): Unit = refillLock.withLock { refill() }
 
     private class CourseOutcome(

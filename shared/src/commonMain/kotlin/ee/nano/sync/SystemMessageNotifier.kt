@@ -36,6 +36,8 @@ object SystemNotificationContract {
     const val ACTION_OPEN_SETTINGS = "ee.nano.action.OPEN_SETTINGS"
 }
 
+internal fun systemNotificationRequestId(id: Int, tag: String?): String = if (tag == null) "system-$id" else "system-$id.$tag"
+
 internal data class SystemNotificationKind(val id: Int, val titleKey: String, val bodyKey: String)
 
 internal fun systemNotificationKind(type: String): SystemNotificationKind? = when (type) {
