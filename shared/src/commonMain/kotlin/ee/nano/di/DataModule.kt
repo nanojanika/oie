@@ -7,7 +7,7 @@ import ee.nano.data.remote.OpenMeteoRemoteDataSource
 import ee.nano.data.remote.PollenApiService
 import ee.nano.data.remote.PollenForecastApiService
 import ee.nano.data.remote.buildHttpClient
-import ee.nano.util.DefaultClock
+import ee.nano.di.metro.appGraph
 import ee.nano.util.IClock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -16,7 +16,7 @@ import org.koin.dsl.module
 
 val dataModule = module {
 
-    single<IClock> { DefaultClock() }
+    single<IClock> { appGraph.clock }
 
     single<HttpClient> { buildHttpClient(get<HttpClientEngine>(), get<BuildFlags>().debug) }
 
