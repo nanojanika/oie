@@ -6,7 +6,7 @@ import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
-import ee.nano.notification.MedicationChangeSignal
+import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.AllergenEntry

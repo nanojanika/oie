@@ -1,4 +1,4 @@
-package ee.nano.notification
+package ee.nano.domain.repository
 
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow

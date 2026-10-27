@@ -35,7 +35,7 @@ import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
-import ee.nano.notification.MedicationChangeSignal
+import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock

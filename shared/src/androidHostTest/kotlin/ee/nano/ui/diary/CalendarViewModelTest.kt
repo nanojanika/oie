@@ -1,6 +1,6 @@
 package ee.nano.ui.diary
 
-import ee.nano.notification.MedicationChangeSignal
+import ee.nano.domain.repository.MedicationChangeSignal
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 import ee.nano.testsupport.answerTransactionsWithSteps
