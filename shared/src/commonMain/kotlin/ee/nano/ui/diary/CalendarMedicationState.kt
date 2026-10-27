@@ -287,6 +287,11 @@ internal class CalendarMedicationState(
 
     private suspend fun syncMedicationStatusesNow() = syncStatuses(currentDay.value)
 
+    suspend fun reloadAfterExternalTaken() {
+        refreshActiveMedicationEntries()
+        refreshAllMedicationEntries()
+    }
+
     suspend fun refreshMedicationLists() {
         reloadActiveMedicationEntries()
         refreshAllMedicationEntries()

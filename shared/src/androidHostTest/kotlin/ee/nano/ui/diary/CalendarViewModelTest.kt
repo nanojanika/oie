@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.notification.MedicationChangeSignal
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
 import ee.nano.testsupport.answerTransactionsWithSteps
@@ -339,6 +340,23 @@ class CalendarViewModelTest {
         assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
         assertFalse(viewModel.updateCurrentDayIfNeeded())
         coVerify(exactly = 0) { medications.deleteMedicationTakenLog(any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a taken action from the notification reloads today's taken set`() {
+        val log = MedicationTakenLog(id = 91, medicationEntryId = 42, date = "2026-08-14")
+        coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns emptyList() andThen listOf(log)
+        val changes = MedicationChangeSignal()
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, todayProvider = { "2026-08-14" },
+            profileStore = UserProfileStore(profilePrefs), medicationChanges = changes)
+        testDispatcher.scheduler.runCurrent()
+        assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
+
+        changes.notifyChanged()
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(setOf(42L), viewModel.takenEntryIdsToday.value)
     }
 
     @Test(timeout = 30_000)

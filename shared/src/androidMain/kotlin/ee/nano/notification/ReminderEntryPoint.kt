@@ -22,5 +22,7 @@ internal object ReminderEntryPoint : KoinComponent {
 
     val personCache: IPersonCacheRepository get() = get()
 
+    val medicationChanges: MedicationChangeSignal? get() = getKoin().getOrNull()
+
     val scope: CoroutineScope get() = runningApplicationScope()
 }
