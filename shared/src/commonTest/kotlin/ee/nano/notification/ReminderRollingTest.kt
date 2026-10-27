@@ -34,7 +34,7 @@ class ReminderRollingTest {
     }
 
     @Test
-    fun `a missed occurrence within the grace hour fires now, as Android's late alarm`() = runTest {
+    fun `a missed occurrence within the grace hour fires now as Android's late alarm`() = runTest {
         val settled = ReminderRolling.settle(D10_0800, emptySet(), D10_0830, advanceFrom(D10_0830)) { trigger, firesNow ->
             assertEquals(D10_0800, trigger)
             assertTrue(firesNow)
@@ -80,7 +80,7 @@ class ReminderRollingTest {
     }
 
     @Test
-    fun `upcoming lists the showings day by day, skipping silent days and ending at a stop or the course end`() = runTest {
+    fun `upcoming lists the showings day by day skipping silent days and ending at a stop or the course end`() = runTest {
         val now = D10_0700
         val daily = ReminderRolling.upcoming(D10_0800, 3, advanceFrom(now)) { OccurrenceVerdict.SHOW }
         assertEquals(listOf(D10_0800, D11_0800, D12_0800), daily)
@@ -101,7 +101,7 @@ class ReminderRollingTest {
     }
 
     @Test
-    fun `the window keeps the nearest sixty across courses, soonest first, each identifier once`() {
+    fun `the window keeps the nearest sixty across courses soonest first and each identifier once`() {
         val first = (0 until 40).map { WindowCandidate(D10_0800 + it * DAY, "a.$it", "a") }
         val second = (0 until 40).map { WindowCandidate(D10_0800 + it * DAY + MINUTE, "b.$it", "b") }
         val window = ReminderRolling.selectWindow(second + first)

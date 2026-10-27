@@ -267,14 +267,17 @@ internal fun AnalysisExportHost(
 private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
     val lang = LocalAppLanguage.current
     lateinit var platform: CsvExportPlatform
+    fun tell(outcome: SaveOutcome) {
+        val (key, long) = saveOutcomeMessageKey(outcome)
+        platform.showMessage(AppStrings.get(key, lang), long = long)
+    }
     platform = rememberCsvExportPlatform { destination ->
         if (destination == null) {
             viewModel.discardPendingSave()
-            platform.showMessage(AppStrings.get("analysis.export_save_cancelled", lang))
+            tell(SaveOutcome.CANCELLED)
         } else {
             viewModel.savePendingTo(destination) { saved ->
-                val key = if (saved) "analysis.export_save_success" else "analysis.export_save_failed"
-                platform.showMessage(AppStrings.get(key, lang), long = !saved)
+                if (saved) platform.confirmSaved(destination, ::tell) else tell(SaveOutcome.FAILED)
             }
         }
     }
@@ -299,6 +302,12 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
             }
         }
     }
+}
+
+internal fun saveOutcomeMessageKey(outcome: SaveOutcome): Pair<String, Boolean> = when (outcome) {
+    SaveOutcome.SAVED -> "analysis.export_save_success" to false
+    SaveOutcome.CANCELLED -> "analysis.export_save_cancelled" to false
+    SaveOutcome.FAILED -> "analysis.export_save_failed" to true
 }
 
 @Composable

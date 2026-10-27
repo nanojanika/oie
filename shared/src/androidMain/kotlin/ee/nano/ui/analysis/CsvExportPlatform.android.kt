@@ -24,6 +24,8 @@ internal actual fun rememberCsvExportPlatform(
         object : CsvExportPlatform {
             override fun launchSave(fileName: String) = launcher.launch(fileName)
 
+            override fun confirmSaved(documentUri: String, onOutcome: (SaveOutcome) -> Unit) = onOutcome(SaveOutcome.SAVED)
+
             override fun share(contentUri: String, subject: String, chooserTitle: String): Boolean =
                 runCatching {
                     val intent = Intent(Intent.ACTION_SEND).apply {

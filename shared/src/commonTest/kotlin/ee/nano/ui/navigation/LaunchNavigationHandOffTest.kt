@@ -19,7 +19,7 @@ class LaunchNavigationHandOffTest {
     }
 
     @Test
-    fun `a later tap replaces one not yet handled, and handling the old one keeps the new`() {
+    fun `a later tap replaces one not yet handled and handling the old one keeps the new`() {
         val handOff = LaunchNavigationHandOff()
         handOff.offer(course)
         handOff.offer(LaunchNavigation.Settings)
