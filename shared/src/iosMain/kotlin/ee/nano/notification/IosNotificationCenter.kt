@@ -63,29 +63,6 @@ internal object IosNotificationCenter {
             setUserInfo(mapOf<Any?, Any?>(USER_INFO_PAYLOAD to payload.encode()))
         }
 
-    fun calendarTrigger(triggerMillis: Long): UNCalendarNotificationTrigger {
-        val wall = Instant.fromEpochMilliseconds(triggerMillis).toLocalDateTime(DateUtils.APP_ZONE)
-        val zone = NSTimeZone.timeZoneWithName(DateUtils.APP_ZONE.id)
-        val gregorian = NSCalendar.calendarWithIdentifier(NSCalendarIdentifierGregorian)
-        if (gregorian != null && zone != null) gregorian.timeZone = zone
-        val components = NSDateComponents().apply {
-            calendar = gregorian
-            timeZone = zone
-            year = wall.year.toLong()
-            month = wall.month.number.toLong()
-            day = wall.day.toLong()
-            hour = wall.hour.toLong()
-            minute = wall.minute.toLong()
-            second = 0L
-        }
-        return UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = false)
-    }
-
-    fun immediateTrigger(): UNTimeIntervalNotificationTrigger =
-        UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(1.0, repeats = false)
-
-    fun isImmediate(trigger: UNNotificationTrigger?): Boolean = trigger is UNTimeIntervalNotificationTrigger
-
     fun add(identifier: String, content: UNMutableNotificationContent, trigger: UNNotificationTrigger) {
         val request = UNNotificationRequest.requestWithIdentifier(identifier, content, trigger)
         center.addNotificationRequest(request) { error: NSError? ->
@@ -118,4 +95,30 @@ internal object IosNotificationCenter {
         else ReminderPayload.decodeOrNull(request.content.userInfo[USER_INFO_PAYLOAD] as? String)
 
     private const val TAG = "IosNotificationCenter"
+}
+
+internal object IosReminderTriggers {
+
+    fun calendarTrigger(triggerMillis: Long): UNCalendarNotificationTrigger {
+        val wall = Instant.fromEpochMilliseconds(triggerMillis).toLocalDateTime(DateUtils.APP_ZONE)
+        val zone = NSTimeZone.timeZoneWithName(DateUtils.APP_ZONE.id)
+        val gregorian = NSCalendar.calendarWithIdentifier(NSCalendarIdentifierGregorian)
+        if (gregorian != null && zone != null) gregorian.timeZone = zone
+        val components = NSDateComponents().apply {
+            calendar = gregorian
+            timeZone = zone
+            year = wall.year.toLong()
+            month = wall.month.number.toLong()
+            day = wall.day.toLong()
+            hour = wall.hour.toLong()
+            minute = wall.minute.toLong()
+            second = 0L
+        }
+        return UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = false)
+    }
+
+    fun immediateTrigger(): UNTimeIntervalNotificationTrigger =
+        UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(1.0, repeats = false)
+
+    fun isImmediate(trigger: UNNotificationTrigger?): Boolean = trigger is UNTimeIntervalNotificationTrigger
 }
