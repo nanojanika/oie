@@ -51,6 +51,57 @@ import ee.nano.data.repository.CsvFilePlatform
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.notification.InstallReplanMarker
 import ee.nano.notification.REMINDER_FIRE_LOG_PREFS
+import ee.nano.domain.repository.IDiaryDatabaseOpener
+import ee.nano.domain.repository.IEffectivenessEvidenceRepository
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OutboxFlush
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.RemoteStamps
+import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
+import ee.nano.domain.usecase.ChangeQuickMarkUseCase
+import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
+import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
+import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
+import ee.nano.domain.usecase.EditDayMarkUseCase
+import ee.nano.domain.usecase.EditSymptomCatalogUseCase
+import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.domain.usecase.GetMergedPollenDataUseCase
+import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
+import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
+import ee.nano.domain.usecase.MarkMedicationTakenUseCase
+import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.domain.usecase.SaveDiaryEntryUseCase
+import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SaveMedicationRecordUseCase
+import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
+import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
+import ee.nano.notification.ReminderSyncInstallState
+import ee.nano.sync.IFirebaseProvider
+import ee.nano.sync.IdentitySwitchTidyUp
+import ee.nano.sync.InstallRecord
+import ee.nano.sync.OutboxFlusher
+import ee.nano.sync.PendingRemoteCleanupFlusher
+import ee.nano.sync.RemoteWriteOrder
+import ee.nano.sync.SyncReadinessSource
+import ee.nano.sync.SyncService
+import ee.nano.sync.SystemNotificationPlatform
 import ee.nano.util.IClock
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,7 +111,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.reflect.KClass
 
 @DependencyGraph(AppScope::class)
-interface AppGraph : ViewModelGraph {
+internal interface AppGraph : ViewModelGraph, PlatformAccessors {
 
     val clock: IClock
     val buildFlags: BuildFlags
@@ -107,6 +158,59 @@ interface AppGraph : ViewModelGraph {
     val medicationTakenLogs: IMedicationTakenLogs
     val medicationChangeSignal: MedicationChangeSignal
 
+    val firebaseProvider: IFirebaseProvider
+    val remoteWriteOrder: RemoteWriteOrder
+    val syncService: SyncService
+    val syncAuthState: SyncAuthState
+    val ownRemoteData: OwnRemoteData
+    val linkedChildrenData: LinkedChildrenData
+    val dependentsData: DependentsData
+    val linkedParentsData: LinkedParentsData
+    val listenerSettlement: ListenerSettlement
+    val relationsState: RelationsState
+    val relationCommands: RelationCommands
+    val diaryRemoteWrites: DiaryRemoteWrites
+    val medicationRemoteWrites: MedicationRemoteWrites
+    val accountCommands: AccountCommands
+    val remoteStamps: RemoteStamps
+    val personRecordsReader: PersonRecordsReader
+    val syncReadinessSource: SyncReadinessSource
+    val effectivenessEvidenceRepository: IEffectivenessEvidenceRepository
+    val remoteWriteRouter: RemoteWriteRouter
+    val pendingRemoteCleanupFlusher: PendingRemoteCleanupFlusher
+    val remoteCleanupFlush: RemoteCleanupFlush
+    val remoteDeleteQueue: RemoteDeleteQueue
+    val outboxFlusher: OutboxFlusher
+    val outboxFlush: OutboxFlush
+    val identitySwitchTidyUp: IdentitySwitchTidyUp
+    val medicationReminderScheduler: IMedicationReminderScheduler
+    val diaryDatabaseOpener: IDiaryDatabaseOpener
+    val installRecord: InstallRecord
+    val systemNotificationPlatform: SystemNotificationPlatform
+    val reminderSyncInstallState: ReminderSyncInstallState
+    val restoredQueueChecks: RestoredQueueChecks
+    val loadMeasuredPollenUseCase: LoadMeasuredPollenUseCase
+    val saveDiaryEntryUseCase: SaveDiaryEntryUseCase
+    val toggleDayMarkUseCase: ToggleDayMarkUseCase
+    val saveMedicationCourseUseCase: SaveMedicationCourseUseCase
+    val markMedicationTakenUseCase: MarkMedicationTakenUseCase
+    val updateMedicationEntryUseCase: UpdateMedicationEntryUseCase
+    val deleteMedicationCourseUseCase: DeleteMedicationCourseUseCase
+    val saveMedicationRecordUseCase: SaveMedicationRecordUseCase
+    val deleteMedicationRecordUseCase: DeleteMedicationRecordUseCase
+    val deleteTakenLogsInRangeUseCase: DeleteTakenLogsInRangeUseCase
+    val editDayMarkUseCase: EditDayMarkUseCase
+    val changeQuickMarkUseCase: ChangeQuickMarkUseCase
+    val deleteDiaryEntryUseCase: DeleteDiaryEntryUseCase
+    val editSymptomCatalogUseCase: EditSymptomCatalogUseCase
+    val syncMedicationStatusesUseCase: SyncMedicationStatusesUseCase
+    val updateMeasuredDateUseCase: UpdateMeasuredDateUseCase
+    val buildPersonExportBlockUseCase: BuildPersonExportBlockUseCase
+    val getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase
+    val getMergedPollenDataUseCase: GetMergedPollenDataUseCase
+    val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase
+    val exportCsvUseCase: ExportCsvUseCase
+
     @DependencyGraph.Factory
     fun interface Factory {
         fun create(@Provides context: PlatformContext, @Provides flags: BuildFlags): AppGraph
@@ -126,18 +230,18 @@ class AppViewModelFactory(
     override val manualAssistedFactoryProviders: Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
 ) : MetroViewModelFactory()
 
-fun createAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph =
+internal fun createAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph =
     createGraphFactory<AppGraph.Factory>().create(context, flags)
 
 @OptIn(ExperimentalAtomicApi::class)
-fun initAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph {
+internal fun initAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph {
     processGraph.load()?.let { return it }
     val created = createAppGraph(context, flags)
     return if (processGraph.compareAndSet(null, created)) created else checkNotNull(processGraph.load())
 }
 
 @OptIn(ExperimentalAtomicApi::class)
-val appGraph: AppGraph
+internal val appGraph: AppGraph
     get() = checkNotNull(processGraph.load()) { "initAppGraph() has not run" }
 
 @OptIn(ExperimentalAtomicApi::class)

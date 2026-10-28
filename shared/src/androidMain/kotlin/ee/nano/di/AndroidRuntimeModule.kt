@@ -61,7 +61,7 @@ fun androidRuntimeModule(context: Context) = module {
     }
 }
 
-private fun restoredQueueCheck(context: Context, markerName: String): RestoredQueueCheck {
+internal fun restoredQueueCheck(context: Context, markerName: String): RestoredQueueCheck {
     val marker = File(context.noBackupFilesDir, markerName)
     return RestoredQueueCheck(marker::exists, { marker.createNewFile() }, { firstInstallTime(context) })
 }
