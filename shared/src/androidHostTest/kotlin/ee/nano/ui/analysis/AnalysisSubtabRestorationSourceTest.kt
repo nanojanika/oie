@@ -50,7 +50,7 @@ class AnalysisSubtabRestorationSourceTest {
 
         assertFalse(screen.contains("EffectivenessTimeline"))
         assertFalse(screen.contains("DailySummaryBottomSheet"))
-        assertFalse(screen.contains("koinViewModel"))
+        assertFalse(screen.contains("metroViewModel"))
         assertFalse(screen.contains("DailyEffectiveness"))
         assertFalse(screen.contains("onDayClick"))
 

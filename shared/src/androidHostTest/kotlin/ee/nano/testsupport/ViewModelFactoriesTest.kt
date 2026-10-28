@@ -87,7 +87,7 @@ class ViewModelFactoriesTest {
             "SyncService::class.java",
             "class SyncServiceRoleTest {",
             "sourceFile(\"src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt\")",
-            "koin.get<EffectivenessTimelineViewModel>()",
+            "metroViewModel<EffectivenessTimelineViewModel>()",
             "// CalendarViewModel(dao, pollenRepo, application)",
             "val viewModel = calendarViewModel(dao = dao, pollenRepo = pollenRepo, application = application)",
             "val sample = \"CalendarViewModel(dao)\"",

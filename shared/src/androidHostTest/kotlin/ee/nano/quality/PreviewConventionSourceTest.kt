@@ -8,13 +8,13 @@ import org.junit.Test
 class PreviewConventionSourceTest {
 
     @Test
-    fun `every preview is private, drawn in the app theme and free of Koin`() {
+    fun `every preview is private, drawn in the app theme and free of the DI graph`() {
         val sources = productionSources()
         assertTrue("Scanned only ${sources.size} production files", sources.size > 100)
 
         val scans = sources.associate { it.path to scan(it.readText()) }
         val offenders = scans.filterValues { it.problems.isNotEmpty() }.mapValues { it.value.problems }
-        assertTrue("Every preview must be private, have PollenPreviewTheme as its body and use no Koin: $offenders", offenders.isEmpty())
+        assertTrue("Every preview must be private, have PollenPreviewTheme as its body and use no DI: $offenders", offenders.isEmpty())
 
         val previews = scans.values.flatMap { it.previews.entries }.associate { it.key to it.value }
         val missing = REQUIRED_PREVIEWS - previews.keys
@@ -64,8 +64,8 @@ class PreviewConventionSourceTest {
 
             @Preview
             @Composable
-            private fun WithKoin() {
-                PollenPreviewTheme { val vm: X = koinViewModel() }
+            private fun WithGraph() {
+                PollenPreviewTheme { val vm: X = metroViewModel() }
             }
 
             @PreviewLightDark
@@ -92,16 +92,16 @@ class PreviewConventionSourceTest {
                 "PlainTheme: plain MaterialTheme",
                 "PlainTheme: not in PollenPreviewTheme",
                 "NoTheme: not in PollenPreviewTheme",
-                "WithKoin: uses Koin",
+                "WithGraph: uses the DI graph",
                 "ByMultiPreview: not private"
             ),
             scan.problems
         )
         assertEquals(
-            setOf("Good", "GoodExpression", "Public", "Internal", "PlainTheme", "NoTheme", "WithKoin", "ByMultiPreview"),
+            setOf("Good", "GoodExpression", "Public", "Internal", "PlainTheme", "NoTheme", "WithGraph", "ByMultiPreview"),
             scan.previews.keys
         )
-        assertEquals(listOf("imports Koin"), scan("import org.koin.compose.koinInject\n@Preview\n@Composable\nprivate fun A() { PollenPreviewTheme { } }").problems)
+        assertEquals(listOf("imports the DI graph"), scan("import ee.nano.di.metro.appGraph\n@Preview\n@Composable\nprivate fun A() { PollenPreviewTheme { } }").problems)
         assertEquals(listOf("unparsed preview at line 1"), scan("@Preview\nval notAFunction = 1").problems)
     }
 
@@ -131,9 +131,9 @@ class PreviewConventionSourceTest {
             val body = bodyAfterParameters(code, after + declaration.range.last + 1)
             if (PLAIN_MATERIAL_THEME.containsMatchIn(body)) problems += "$name: plain MaterialTheme"
             if (!THEME_BODY.containsMatchIn(body)) problems += "$name: not in PollenPreviewTheme"
-            if (KOIN_CALL.containsMatchIn(body)) problems += "$name: uses Koin"
+            if (DI_CALL.containsMatchIn(body)) problems += "$name: uses the DI graph"
         }
-        if (previews.isNotEmpty() && KOIN_IMPORT.containsMatchIn(code)) problems += "imports Koin"
+        if (previews.isNotEmpty() && DI_IMPORT.containsMatchIn(code)) problems += "imports the DI graph"
         return Scan(previews, problems)
     }
 
@@ -167,8 +167,8 @@ class PreviewConventionSourceTest {
         )
         val THEME_BODY = Regex("""^\)\s*(?::\s*Unit\s*)?(?:=|\{)\s*PollenPreviewTheme\s*[({]""")
         val PLAIN_MATERIAL_THEME = Regex("""(?<![\w.])(?:\w+\.)*MaterialTheme\s*[({]""")
-        val KOIN_CALL = Regex("""\bkoin\w*\s*[(<]|\borg\.koin\b""")
-        val KOIN_IMPORT = Regex("""^\s*import\s+org\.koin\.""", RegexOption.MULTILINE)
+        val DI_CALL = Regex("""\b(?:assistedM|m)etroViewModel\s*[(<]|\bappGraph\w*\b|\bee\.nano\.di\.|\bdev\.zacsweers\.metro""")
+        val DI_IMPORT = Regex("""^\s*import\s+(?:ee\.nano\.di\.|dev\.zacsweers\.metro)""", RegexOption.MULTILINE)
         val RAW_STRING = Regex("\"\"\"[\\s\\S]*?\"\"\"")
         val STRING = Regex(""""(?:\\.|[^"\\\n])*"""")
         val CHAR = Regex("""'(?:\\.|[^'\\\n])'""")

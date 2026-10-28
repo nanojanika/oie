@@ -88,9 +88,6 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.logging)
-            api(libs.koin.core)
-            implementation(libs.koin.compose)
-            implementation(libs.koin.compose.viewmodel)
             implementation(libs.gitlive.firebase.auth)
             implementation(libs.gitlive.firebase.firestore)
         }
@@ -98,7 +95,6 @@ kotlin {
             implementation(libs.androidx.sqlite.framework)
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.koin.android)
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.work.runtime)
@@ -114,7 +110,6 @@ kotlin {
             implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
-            implementation(libs.koin.test)
         }
 
         getByName("androidHostTest").dependencies {

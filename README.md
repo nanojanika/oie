@@ -4,7 +4,7 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 
 ## Project Structure
 
-- **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Koin dependency injection, and shared Compose UI for Android and iOS.
+- **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Metro compile-time dependency injection, and shared Compose UI for Android and iOS.
 - **`:androidApp`**: Android application shell hosting `:shared`.
 - **`iosApp/`**: Xcode iOS project hosting `:shared`.
 - **`functions/`**: Node.js/TypeScript project for manual data sweep scripts and static tests for Firestore rules.

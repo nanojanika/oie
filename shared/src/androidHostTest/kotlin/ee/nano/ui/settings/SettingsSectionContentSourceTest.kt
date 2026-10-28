@@ -77,8 +77,8 @@ class SettingsSectionContentSourceTest {
     }
 
     @Test
-    fun `view model module does not expose google auth view model to ui`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/di/ViewModelModule.kt").readText()
+    fun `the view model bindings do not expose google auth view model to ui`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/di/metro/ViewModelBindings.kt").readText()
 
         assertFalse("User-facing DI must not bind AuthViewModel", source.contains("AuthViewModel"))
     }

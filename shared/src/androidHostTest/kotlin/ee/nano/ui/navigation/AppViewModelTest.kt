@@ -1,5 +1,12 @@
 package ee.nano.ui.navigation
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlin.reflect.KClass
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,12 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.core.module.dsl.viewModel
-import org.koin.dsl.module
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -123,22 +124,28 @@ class AppViewModelTest {
 
     @Test
     fun `the instance made before onCreate is the one the compose content gets`() {
-        stopKoin()
-        startKoin { modules(module { viewModel { appViewModel(store) } }) }
+        val factory = OnlyAppViewModelFactory { appViewModel(store) }
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java)
         try {
-            val controller = Robolectric.buildActivity(ComponentActivity::class.java)
             val activity = controller.get()
-            val early by activity.viewModel<AppViewModel>()
+            val early = ViewModelProvider.create(activity, factory)[AppViewModel::class]
             assertEquals(ThemeMode.DEFAULT, early.themeMode.value)
             controller.create()
             var fromCompose: AppViewModel? = null
-            activity.setContent { fromCompose = koinViewModel() }
+            activity.setContent {
+                CompositionLocalProvider(LocalMetroViewModelFactory provides factory) { fromCompose = metroViewModel() }
+            }
             controller.start().resume().visible()
             ShadowLooper.idleMainLooper()
 
             assertSame(early, fromCompose)
         } finally {
-            stopKoin()
+            controller.destroy()
         }
     }
+
+    private class OnlyAppViewModelFactory(make: () -> AppViewModel) : MetroViewModelFactory() {
+        override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = mapOf(AppViewModel::class to make)
+    }
+
 }
