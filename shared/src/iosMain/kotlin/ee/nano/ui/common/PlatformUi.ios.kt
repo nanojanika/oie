@@ -5,6 +5,9 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.CalendarLocale
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.DialogProperties
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import ee.nano.notification.IosReminderNotifications
 import ee.nano.util.AppLanguage
 import platform.Foundation.NSProcessInfo
@@ -39,7 +42,11 @@ actual fun WithPlatformPickerLocale(locale: CalendarLocale, content: @Composable
 actual fun runOnUiThread(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
 
 @Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = NavigationBackHandler(
+    state = rememberNavigationEventState(NavigationEventInfo.None),
+    isBackEnabled = enabled,
+    onBackCompleted = onBack,
+)
 
 @Composable
 actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
@@ -49,4 +56,5 @@ actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
 @Composable
 actual fun isPlatformImeVisible(): Boolean = false
 
-actual fun fullScreenSheetDialogProperties() = DialogProperties(usePlatformDefaultWidth = false)
+actual fun fullScreenSheetDialogProperties() =
+    DialogProperties(usePlatformDefaultWidth = false, usePlatformInsets = false, useSoftwareKeyboardInset = false)

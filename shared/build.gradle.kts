@@ -100,6 +100,7 @@ kotlin {
             implementation(libs.skiko)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.ktor.client.darwin)
+            implementation(libs.jetbrains.navigationevent.compose)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
