@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -99,6 +100,24 @@ class SetupScreenCancelTest {
     @Test
     fun `a first setup reopened after Cancel starts with an empty name and Laps, in English`() =
         assertReopensEmpty(AppLanguage.EN)
+
+    @Test
+    fun `an edit form that turns into the first setup starts from empty fields, not the deleted account's`() {
+        var existing by mutableStateOf<UserProfile?>(UserProfile(nickname = "Mari", avatar = "🐻", role = UserRole.PARENT))
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MaterialTheme { SetupScreen(existingProfile = existing, onCancel = { cancelled++ }) { completed += it } }
+            }
+        }
+        composeRule.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Mari")))
+
+        composeRule.runOnIdle { existing = null }
+
+        composeRule.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        composeRule.onNodeWithText("Laps").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText("🦊").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText("🐻").performScrollTo().assertIsNotSelected()
+    }
 
     private fun assertReopensEmpty(lang: AppLanguage) {
         var shown by mutableStateOf(true)

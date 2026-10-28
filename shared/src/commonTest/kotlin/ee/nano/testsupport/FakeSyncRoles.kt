@@ -215,9 +215,16 @@ internal class FakeSyncRoles :
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaited("uploadMedicationTakenLogAwait", listOf(uid, log))
     override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) = awaited("deleteMedicationTakenLogRemoteAwait", listOf(uid, logId))
 
+    override val accountDeletionRunning = MutableStateFlow(false)
     override suspend fun deleteAccount(): Boolean {
+        if (accountDeletionRunning.value) return false
         calls += Call("deleteAccount")
-        return deleteAccountAnswer()
+        accountDeletionRunning.value = true
+        try {
+            return deleteAccountAnswer()
+        } finally {
+            accountDeletionRunning.value = false
+        }
     }
     override fun createDependent(parentUid: String, nickname: String, avatar: String) { calls += Call("createDependent", listOf(parentUid, nickname, avatar)) }
     override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) {

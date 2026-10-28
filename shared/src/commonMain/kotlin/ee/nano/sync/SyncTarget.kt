@@ -9,6 +9,10 @@ import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 
@@ -102,6 +106,30 @@ private suspend fun commitGroups(db: FirebaseFirestore, chunk: List<BatchGroup>,
         if (withMessages) group.message?.let { (ref, data) -> batch.set(ref, data) }
     }
     withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { batch.commit().await(); true } ?: throw IOException("Delete batch timed out")
+}
+
+internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {
+    if (!tryLock()) return refused
+    try {
+        return block()
+    } finally {
+        unlock()
+    }
+}
+
+internal class AccountDeletionGuard {
+    @PublishedApi internal val lock = Mutex()
+    @PublishedApi internal val runningState = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = runningState.asStateFlow()
+
+    inline fun <T> runIfFree(refused: T, block: () -> T): T = lock.runIfFree(refused) {
+        runningState.value = true
+        try {
+            block()
+        } finally {
+            runningState.value = false
+        }
+    }
 }
 
 private const val BATCH_TAG = "SyncTarget"

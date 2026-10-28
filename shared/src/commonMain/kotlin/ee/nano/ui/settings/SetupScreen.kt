@@ -85,10 +85,10 @@ fun SetupScreen(
     val hasTopBar = onCancel != null
     val title = AppStrings.get(if (isEditMode) "setup.edit_profile" else "setup.welcome", LocalAppLanguage.current)
 
-    var nickname by rememberSaveable { mutableStateOf(existingProfile?.nickname ?: "") }
-    var avatar by rememberSaveable { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
-    var role by rememberSaveable { mutableStateOf(existingProfile?.role ?: UserRole.CHILD) }
-    var openDialog by rememberSaveable { mutableStateOf<SetupDialog?>(null) }
+    var nickname by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.nickname ?: "") }
+    var avatar by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
+    var role by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.role ?: UserRole.CHILD) }
+    var openDialog by rememberSaveable(isEditMode) { mutableStateOf<SetupDialog?>(null) }
 
     val shownDialog = openDialog.takeIf {
         if (it == SetupDialog.ROLE_CHANGE) !accountDeletionInProgress else ownDataState == OwnDataState.READY
