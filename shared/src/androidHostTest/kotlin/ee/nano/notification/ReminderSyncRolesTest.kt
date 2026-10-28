@@ -1,15 +1,12 @@
 package ee.nano.notification
 
+import ee.nano.testsupport.bindReceiverSyncRoles
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import ee.nano.domain.sync.AccountCommands
-import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.MedicationRemoteWrites
-import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,10 +15,6 @@ import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.loadKoinModules
-import org.koin.core.context.stopKoin
-import org.koin.dsl.binds
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -39,26 +32,26 @@ class ReminderSyncRolesTest {
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
     }
 
     @Test
-    fun `every role is null while koin is not running`() {
-        stopKoin()
+    fun `every role is null while no graph is installed`() {
+        stopReceiverGraph()
 
         assertAllNull()
     }
 
     @Test
-    fun `every role is null when koin binds no sync roles`() {
-        startReceiverKoin(app)
+    fun `every role is null when the receiver graph binds no sync roles`() {
+        startReceiverGraph(app)
 
         assertAllNull()
     }
 
     @Test
-    fun `every role is the bound instance when koin binds them`() {
-        startReceiverKoin(app)
+    fun `every role is the bound instance when they are bound`() {
+        startReceiverGraph(app)
         bindRoles()
 
         assertSame(roles, ReminderSyncRoles.auth)
@@ -69,7 +62,7 @@ class ReminderSyncRolesTest {
 
     @Test
     fun `a boot reschedule also replans the synced reminders when the roles are bound`() {
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         bindRoles()
 
         runBlocking { rescheduleAfterBoot() }
@@ -77,9 +70,7 @@ class ReminderSyncRolesTest {
         assertEquals(listOf("rescheduleSyncedReminders"), roles.callNames())
     }
 
-    private fun bindRoles() = loadKoinModules(module {
-        single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
-    })
+    private fun bindRoles() = bindReceiverSyncRoles(roles)
 
     private fun assertAllNull() {
         assertNull(ReminderSyncRoles.auth)

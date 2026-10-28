@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
-import org.koin.mp.KoinPlatformTools
+import ee.nano.di.metro.appGraphOrNull
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -33,7 +33,7 @@ internal fun applicationScope(dispatcher: CoroutineDispatcher): CoroutineScope =
     )
 
 internal fun runningApplicationScope(): CoroutineScope =
-    KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<CoroutineScope>() ?: standaloneApplicationScope
+    appGraphOrNull?.applicationScope ?: standaloneApplicationScope
 
 private val standaloneApplicationScope: CoroutineScope by lazy { applicationScope(Dispatchers.IO) }
 

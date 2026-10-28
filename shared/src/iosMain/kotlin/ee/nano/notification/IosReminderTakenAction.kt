@@ -29,29 +29,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
+import ee.nano.di.metro.appGraph
+import ee.nano.di.metro.appGraphOrNull
 
-internal object ReminderEntryPoint : KoinComponent {
-    val scheduler: IosMedicationReminderScheduler get() = get<IMedicationReminderScheduler>() as IosMedicationReminderScheduler
-    val medications: IMedicationRepository get() = get()
-    val profile: IUserProfileRepository get() = get()
-    val clock: IClock get() = get()
-    val personCache: IPersonCacheRepository get() = get()
-    val medicationChanges: MedicationChangeSignal? get() = getKoin().getOrNull()
-    val opener: IDiaryDatabaseOpener get() = get()
+internal object ReminderEntryPoint {
+    val scheduler: IosMedicationReminderScheduler get() = appGraph.iosReminderScheduler
+    val medications: IMedicationRepository get() = appGraph.medicationRepository
+    val profile: IUserProfileRepository get() = appGraph.userProfileRepository
+    val clock: IClock get() = appGraph.clock
+    val personCache: IPersonCacheRepository get() = appGraph.personCacheRepository
+    val medicationChanges: MedicationChangeSignal? get() = appGraphOrNull?.medicationChangeSignal
+    val opener: IDiaryDatabaseOpener get() = appGraph.diaryDatabaseOpener
     val scope: CoroutineScope get() = runningApplicationScope()
 }
 
-internal object ReminderSyncRoles : KoinComponent {
-    val auth: SyncAuthState? get() = resolveOrNull()
-    val linkedChildren: LinkedChildrenData? get() = resolveOrNull()
-    val medicationWrites: MedicationRemoteWrites? get() = resolveOrNull()
-    val remoteDeletes: RemoteDeleteQueue? get() = resolveOrNull()
-    val account: AccountCommands? get() = resolveOrNull()
-
-    private inline fun <reified T : Any> resolveOrNull(): T? =
-        runCatching { getKoin() }.getOrNull()?.getOrNull<T>()
+internal object ReminderSyncRoles {
+    val auth: SyncAuthState? get() = appGraphOrNull?.syncAuthState
+    val linkedChildren: LinkedChildrenData? get() = appGraphOrNull?.linkedChildrenData
+    val medicationWrites: MedicationRemoteWrites? get() = appGraphOrNull?.medicationRemoteWrites
+    val remoteDeletes: RemoteDeleteQueue? get() = appGraphOrNull?.remoteDeleteQueue
+    val account: AccountCommands? get() = appGraphOrNull?.accountCommands
 }
 
 internal suspend fun completeTakenAction(

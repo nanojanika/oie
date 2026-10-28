@@ -341,8 +341,8 @@ class AnalysisUiStateTest {
         }
         assertFalse(kattuvused.contains("collectAsState"))
         assertFalse(data.contains("collectAsState"))
-        assertFalse(Regex("""val\s+\w+\s*:\s*(AnalysisDataViewModel|CorrelationViewModel)\s*=\s*koinViewModel""").containsMatchIn(shell))
-        assertTrue(shell.contains("dataViewModel = koinViewModel<AnalysisDataViewModel>()"))
-        assertTrue(shell.contains("timelineViewModel = koinViewModel<EffectivenessTimelineViewModel>()"))
+        assertFalse(Regex("""val\s+\w+\s*:\s*(AnalysisDataViewModel|CorrelationViewModel)\s*=\s*metroViewModel""").containsMatchIn(shell))
+        assertTrue(shell.contains("dataViewModel = metroViewModel<AnalysisDataViewModel>()"))
+        assertTrue(shell.contains("timelineViewModel = metroViewModel<EffectivenessTimelineViewModel>()"))
     }
 }

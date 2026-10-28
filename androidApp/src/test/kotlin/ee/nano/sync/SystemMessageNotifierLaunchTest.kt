@@ -1,5 +1,8 @@
 package ee.nano.sync
 
+import ee.nano.di.metro.installTestAppGraph
+import ee.nano.di.metro.testAppGraphProfileStore
+import ee.nano.di.metro.uninstallTestAppGraph
 import android.Manifest
 import android.app.Application
 import android.app.Notification
@@ -9,11 +12,9 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.app.launchNavigationOf
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.local.keyValueStore
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.repository.ISyncProfileStore
-import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.NotificationChannels
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.navigation.LaunchNavigation
@@ -24,9 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -45,16 +43,15 @@ class SystemMessageNotifierLaunchTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         manager = app.getSystemService(NotificationManager::class.java)
-        store = UserProfileStore(app.keyValueStore("user_profile"))
-        stopKoin()
-        startKoin { modules(module { single<IUserProfileRepository> { store } }) }
+        installTestAppGraph(app)
+        store = testAppGraphProfileStore()
         notifier = Shared.notifier(store, Shared.androidPlatform(app))
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
     fun tearDown() {
-        stopKoin()
+        uninstallTestAppGraph()
     }
 
     private fun posted(): List<Notification> = shadowOf(manager).allNotifications

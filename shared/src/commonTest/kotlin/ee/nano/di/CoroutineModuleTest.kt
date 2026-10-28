@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import org.koin.core.annotation.KoinInternalApi
+import ee.nano.di.metro.replaceAppGraphForTests
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.definition.Kind
@@ -104,15 +105,15 @@ class CoroutineModuleTest {
             assertEquals(List(4) { Kind.Singleton }, coroutineDefinitionKinds())
             val ranOn = koin.get<IAnalysisRunner>().compute { currentCoroutineContext()[ContinuationInterceptor] }
             assertSame(Dispatchers.Default, ranOn)
-            assertSame(appScope, runningApplicationScope(), "the receivers' accessor finds Koin's scope")
         } finally {
             appScope.cancel()
         }
     }
 
     @Test
-    fun `without koin the receivers get one stand-in scope that keeps running`() {
+    fun `without the app graph the receivers get one stand-in scope that keeps running`() {
         stopKoin()
+        replaceAppGraphForTests(null)
 
         val standIn = runningApplicationScope()
 

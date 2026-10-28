@@ -273,8 +273,8 @@ class ForecastUiStateTest {
         assertTrue(Regex("""remember\(viewModel\)\s*\{\s*viewModel\.refreshUiState\(\)\s*}\.collectAsStateWithLifecycle\(\)""").containsMatchIn(route))
         assertTrue(Regex("""LifecycleStartEffect\(viewModel\)\s*\{\s*viewModel\.refreshUiState\(\)\s*viewModel\.onScreenShown\(\)""").containsMatchIn(route))
         assertFalse(Regex("""syncViewModel\.\w+\.collect""").containsMatchIn(route))
-        assertTrue(Regex("""NavSection\.POLLEN_FORECAST\s*->\s*ForecastRoute\(\s*viewModel\s*=\s*koinViewModel<PollenForecastViewModel>\(\)""").containsMatchIn(shell))
-        assertFalse(Regex("""PollenForecastViewModel\s*=\s*koinViewModel\(\)""").containsMatchIn(shell))
+        assertTrue(Regex("""NavSection\.POLLEN_FORECAST\s*->\s*ForecastRoute\(\s*viewModel\s*=\s*metroViewModel<PollenForecastViewModel>\(\)""").containsMatchIn(shell))
+        assertFalse(Regex("""PollenForecastViewModel\s*=\s*metroViewModel\(\)""").containsMatchIn(shell))
         assertFalse(syncVm.contains("forecastHeaderExpanded") || syncVm.contains("loadForecastMarkOverlays"))
     }
 

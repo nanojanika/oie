@@ -54,7 +54,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.DayWriteLocks
-import ee.nano.notification.MedicationChangeSignal
+import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.util.IClock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine

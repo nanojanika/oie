@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.app.BuildFlags
-import ee.nano.di.startIosRuntime
+import ee.nano.di.metro.startIosRuntime
 import ee.nano.notification.IosReminderNotifications
 import platform.UIKit.UIViewController
 

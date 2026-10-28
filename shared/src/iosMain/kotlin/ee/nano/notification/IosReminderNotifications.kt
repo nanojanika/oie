@@ -12,8 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.launch
-import org.koin.core.Koin
-import org.koin.mp.KoinPlatformTools
+import ee.nano.di.metro.appGraphOrNull
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSystemClockDidChangeNotification
@@ -40,7 +39,7 @@ internal object IosReminderNotifications {
     private var delegate: IosReminderNotificationDelegate? = null
     private val observers = mutableListOf<Any>()
 
-    fun install(koin: Koin) {
+    internal fun install(scheduler: IosMedicationReminderScheduler) {
         val newDelegate = synchronized(lock) {
             if (delegate != null) return
             IosReminderNotificationDelegate().also { delegate = it }
@@ -48,7 +47,7 @@ internal object IosReminderNotifications {
         UNUserNotificationCenter.currentNotificationCenter().setDelegate(newDelegate)
         IosNotificationCenter.registerCategories(ReminderEntryPoint.profile.getLanguage())
         IosNotificationAuthorization.refresh()
-        (koin.get<IMedicationReminderScheduler>() as? IosMedicationReminderScheduler)?.watchRoomChanges()
+        scheduler.watchRoomChanges()
 
         observe(UIApplicationWillEnterForegroundNotification, "foreground") { IosNotificationAuthorization.refresh() }
         observe(UIApplicationSignificantTimeChangeNotification, "significant time change")
@@ -59,8 +58,7 @@ internal object IosReminderNotifications {
 
     fun onLanguageChanged(language: AppLanguage) {
         IosNotificationCenter.registerCategories(language)
-        val koin = KoinPlatformTools.defaultContext().getOrNull() ?: return
-        (koin.getOrNull<IMedicationReminderScheduler>() as? IosMedicationReminderScheduler)?.requestRefill()
+        appGraphOrNull?.iosReminderScheduler?.requestRefill()
     }
 
     private fun observe(name: String?, reason: String, alsoRun: () -> Unit = {}) {

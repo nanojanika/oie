@@ -33,7 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import ee.nano.domain.enum.DefaultTab
 import kotlinx.coroutines.delay
 import kotlin.random.Random
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
@@ -74,8 +74,8 @@ fun AppShell(
     launchNavigation: LaunchNavigation? = null,
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
-    val syncVm:         SyncViewModel           = koinViewModel()
-    val appViewModel:   AppViewModel            = koinViewModel()
+    val syncVm:         SyncViewModel           = metroViewModel()
+    val appViewModel:   AppViewModel            = metroViewModel()
 
     val profile         by appViewModel.profile.collectAsStateWithLifecycle()
     val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
@@ -151,7 +151,7 @@ fun AppShell(
 
         if (showEditProfile) {
             PlatformBackHandler { showEditProfile = false }
-            ProfileEditorRoute(viewModel = koinViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
+            ProfileEditorRoute(viewModel = metroViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
         } else AccountDeletionGate(running = accountDeletionRunning) {
             ShellScaffold(
                 navigation    = navigation,
@@ -267,17 +267,17 @@ private fun SectionContent(
 ) {
     when (activeSection) {
         NavSection.POLLEN          -> PollenRoute(
-            viewModel = koinViewModel<PollenViewModel>(),
+            viewModel = metroViewModel<PollenViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged
         )
         NavSection.POLLEN_FORECAST -> ForecastRoute(
-            viewModel = koinViewModel<PollenForecastViewModel>(),
+            viewModel = metroViewModel<PollenForecastViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged
         )
         NavSection.DIARY           -> CalendarRoute(
-            viewModel     = koinViewModel<CalendarViewModel>(),
+            viewModel     = metroViewModel<CalendarViewModel>(),
             selection     = selection,
             activeSubTab  = diarySubTab,
             onSubTabChanged = onDiarySubTabChanged,
@@ -286,15 +286,15 @@ private fun SectionContent(
             onCourseFocused = onCourseFocused
         )
         NavSection.ANALYSIS        -> AnalysisRoute(
-            dataViewModel = koinViewModel<AnalysisDataViewModel>(),
-            correlationViewModel = koinViewModel<CorrelationViewModel>(),
-            timelineViewModel = koinViewModel<EffectivenessTimelineViewModel>(),
+            dataViewModel = metroViewModel<AnalysisDataViewModel>(),
+            correlationViewModel = metroViewModel<CorrelationViewModel>(),
+            timelineViewModel = metroViewModel<EffectivenessTimelineViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged,
             onOpenDiary = onOpenDiary
         )
         NavSection.SETTINGS        -> SettingsRoute(
-            viewModel           = koinViewModel<SettingsViewModel>(),
+            viewModel           = metroViewModel<SettingsViewModel>(),
             themeMode           = themeMode,
             onThemeModeChanged  = onThemeModeChanged,
             onEditProfile       = onEditProfile,

@@ -1,5 +1,8 @@
 package ee.nano.notification
 
+import ee.nano.testsupport.bindReceiverSyncRoles
+import ee.nano.testsupport.receiverDatabase
+import ee.nano.testsupport.receiverProfileStore
 import android.Manifest
 import ee.nano.testsupport.daysAgo
 import ee.nano.testsupport.today
@@ -17,16 +20,12 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.sync.AccountCommands
-import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.MedicationRemoteWrites
-import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.receiverScheduler
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.DateUtils
 import ee.nano.testsupport.pendingIntent
 import kotlinx.coroutines.runBlocking
@@ -41,10 +40,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.loadKoinModules
-import org.koin.dsl.binds
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -83,7 +78,7 @@ class MedicationReminderAlarmTest {
         TimeZone.setDefault(TimeZone.getTimeZone(DEVICE_ZONE))
         app = ApplicationProvider.getApplicationContext()
         clock = TestClock(Clock.System.now())
-        startReceiverKoin(app, clock)
+        startReceiverGraph(app, clock)
         scheduler = receiverScheduler()
         alarmManager = app.getSystemService(AlarmManager::class.java)
         notificationManager = app.getSystemService(NotificationManager::class.java)
@@ -93,7 +88,7 @@ class MedicationReminderAlarmTest {
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
         TimeZone.setDefault(originalZone)
     }
 
@@ -562,11 +557,9 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
-    fun `with the sync roles in koin, the taken action also uploads today's fact through them`() {
+    fun `with the sync roles bound, the taken action also uploads today's fact through them`() {
         val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
-        loadKoinModules(module {
-            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
-        })
+        bindReceiverSyncRoles(roles)
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 905L)
         val entryId = insertEntry(stored)
@@ -608,9 +601,7 @@ class MedicationReminderAlarmTest {
     @Test
     fun `a taken action from a synced alarm logs the course adopted by medication and start and uploads under the synced id`() {
         val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
-        loadKoinModules(module {
-            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
-        })
+        bindReceiverSyncRoles(roles)
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 77L)
         val entryId = insertEntry(stored)
@@ -632,9 +623,7 @@ class MedicationReminderAlarmTest {
     @Test
     fun `a taken action from a synced alarm of a custom medication adopted by name logs the adopted course`() {
         val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
-        loadKoinModules(module {
-            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
-        })
+        bindReceiverSyncRoles(roles)
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Mixed", isCustom = true)) }
         val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
         val synced = entry(id = 907L, medicationId = 5_000_000L).copy(remoteId = 907L)
@@ -940,9 +929,9 @@ class MedicationReminderAlarmTest {
 
     private fun alarms(): List<ShadowAlarmManager.ScheduledAlarm> = shadowOf(alarmManager).scheduledAlarms
 
-    private fun dao() = GlobalContext.get().get<DiaryDatabase>().diaryDao()
+    private fun dao() = receiverDatabase().diaryDao()
 
-    private fun profileStore(): UserProfileStore = GlobalContext.get().get()
+    private fun profileStore(): UserProfileStore = receiverProfileStore()
 
     private fun insertEntry(entry: MedicationEntry): Long = runBlocking { dao().insertMedicationEntry(entry) }
 

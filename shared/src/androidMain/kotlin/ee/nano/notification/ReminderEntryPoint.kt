@@ -8,22 +8,23 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineScope
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
 
-internal object ReminderEntryPoint : KoinComponent {
-    val database: DiaryDatabase get() = get()
-    val scheduler: MedicationReminderScheduler get() = get()
+internal object ReminderEntryPoint {
+    val database: DiaryDatabase get() = roles.database
+    val scheduler: MedicationReminderScheduler get() = roles.scheduler
 
-    val medications: IMedicationRepository get() = get()
+    val medications: IMedicationRepository get() = roles.medications
 
-    val profile: IUserProfileRepository get() = get()
+    val profile: IUserProfileRepository get() = roles.profile
 
-    val clock: IClock get() = get()
+    val clock: IClock get() = roles.clock
 
-    val personCache: IPersonCacheRepository get() = get()
+    val personCache: IPersonCacheRepository get() = roles.personCache
 
-    val medicationChanges: MedicationChangeSignal? get() = getKoin().getOrNull()
+    val medicationChanges: MedicationChangeSignal? get() = ReminderRoleBindings.roles?.medicationChanges
 
     val scope: CoroutineScope get() = runningApplicationScope()
+
+    private val roles: ReminderRoles
+        get() = checkNotNull(ReminderRoleBindings.roles) { "the app's graph has not been created" }
 }

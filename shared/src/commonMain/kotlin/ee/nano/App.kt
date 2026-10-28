@@ -17,15 +17,29 @@ import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.theme.PollenTheme
 import ee.nano.ui.theme.isDarkTheme
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import ee.nano.di.metro.appGraph
 
 @Composable
 fun App(
     flags: BuildFlags,
     launchNavigation: LaunchNavigation? = null,
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {},
-    appViewModel: AppViewModel = koinViewModel(),
-    databaseGate: DatabaseGateViewModel = koinViewModel(),
+    appViewModel: AppViewModel? = null,
+) {
+    CompositionLocalProvider(LocalMetroViewModelFactory provides appGraph.metroViewModelFactory) {
+        AppContent(flags, launchNavigation, onLaunchNavigationHandled, appViewModel ?: metroViewModel())
+    }
+}
+
+@Composable
+private fun AppContent(
+    flags: BuildFlags,
+    launchNavigation: LaunchNavigation?,
+    onLaunchNavigationHandled: (LaunchNavigation) -> Unit,
+    appViewModel: AppViewModel,
+    databaseGate: DatabaseGateViewModel = metroViewModel(),
 ) {
     val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
     val darkTheme = themeMode.isDarkTheme()

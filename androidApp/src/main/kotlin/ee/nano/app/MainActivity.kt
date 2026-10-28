@@ -8,6 +8,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModelProvider
+import ee.nano.di.metro.appViewModelFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,12 +21,14 @@ import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.theme.isDark
 import ee.nano.ui.theme.isDarkTheme
 import ee.nano.ui.theme.pollenBackground
-import org.koin.androidx.viewmodel.ext.android.viewModel
 import androidx.compose.ui.graphics.toArgb
 
 class MainActivity : ComponentActivity() {
     private val launchNavigation = LaunchNavigationInbox()
-    private val appViewModel: AppViewModel by viewModel()
+    private val appViewModel: AppViewModel by viewModels()
+
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+        get() = appViewModelFactory()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val themeMode = appViewModel.themeMode.value

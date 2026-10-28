@@ -42,7 +42,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.DayWriteLocks
-import ee.nano.notification.MedicationChangeSignal
+import ee.nano.domain.repository.MedicationChangeSignal
 import io.ktor.client.HttpClient
 import ee.nano.data.local.KeyValueStore
 import ee.nano.data.local.UserProfileStore
@@ -102,6 +102,7 @@ import ee.nano.sync.RemoteWriteOrder
 import ee.nano.sync.SyncReadinessSource
 import ee.nano.sync.SyncService
 import ee.nano.sync.SystemNotificationPlatform
+import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
@@ -213,7 +214,7 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides context: PlatformContext, @Provides flags: BuildFlags): AppGraph
+        fun create(@Provides context: PlatformContext, @Provides flags: BuildFlags, @Provides clock: IClock): AppGraph
     }
 }
 
@@ -230,8 +231,8 @@ class AppViewModelFactory(
     override val manualAssistedFactoryProviders: Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
 ) : MetroViewModelFactory()
 
-internal fun createAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph =
-    createGraphFactory<AppGraph.Factory>().create(context, flags)
+internal fun createAppGraph(context: PlatformContext, flags: BuildFlags, clock: IClock = DefaultClock()): AppGraph =
+    createGraphFactory<AppGraph.Factory>().create(context, flags, clock)
 
 @OptIn(ExperimentalAtomicApi::class)
 internal fun initAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph {
@@ -243,6 +244,15 @@ internal fun initAppGraph(context: PlatformContext, flags: BuildFlags): AppGraph
 @OptIn(ExperimentalAtomicApi::class)
 internal val appGraph: AppGraph
     get() = checkNotNull(processGraph.load()) { "initAppGraph() has not run" }
+
+@OptIn(ExperimentalAtomicApi::class)
+internal fun replaceAppGraphForTests(graph: AppGraph?) {
+    processGraph.store(graph)
+}
+
+@OptIn(ExperimentalAtomicApi::class)
+internal val appGraphOrNull: AppGraph?
+    get() = processGraph.load()
 
 @OptIn(ExperimentalAtomicApi::class)
 private val processGraph = AtomicReference<AppGraph?>(null)

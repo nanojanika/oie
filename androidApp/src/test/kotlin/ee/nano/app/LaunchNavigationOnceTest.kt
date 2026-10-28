@@ -1,5 +1,9 @@
 package ee.nano.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import ee.nano.di.metro.installTestAppGraph
+import ee.nano.di.metro.uninstallTestAppGraph
 import android.app.Application
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -7,23 +11,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import ee.nano.data.local.DiaryDatabase
-import ee.nano.di.androidPlatformModule
-import ee.nano.di.coroutineModule
-import ee.nano.di.databaseModule
-import ee.nano.di.medicationModule
-import ee.nano.di.profileModule
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.enum.ReminderType
-import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.notification.MedicationReminderReceiver
-import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.notification.ReminderPayload
 import ee.nano.sync.SystemNotificationContract
 import ee.nano.testsupport.RobolectricSdk
@@ -31,26 +26,12 @@ import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.navigation.LaunchNavigationEffect
 import ee.nano.ui.navigation.LaunchTarget
 import ee.nano.ui.navigation.target
-import ee.nano.util.DefaultClock
-import ee.nano.util.IClock
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.android.ext.koin.androidContext
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.core.module.dsl.bind
-import org.koin.core.module.dsl.singleOf
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -166,7 +147,7 @@ class LaunchNavigationOnceTest {
     @Test
     fun `a posted reminder's tap opens the diary's medications for its person`() {
         val app = RuntimeEnvironment.getApplication()
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         try {
             MedicationReminderReceiver().showNotification(app, reminderPayload())
             val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -178,7 +159,7 @@ class LaunchNavigationOnceTest {
             assertEquals(LaunchNavigation.DiaryMedication(targetUid = "child-uid", entryId = 7L), request)
             assertEquals(LaunchTarget(NavSection.DIARY, DiarySubTab.MEDICATION, selectsPerson = true, personUid = "child-uid"), request.target())
         } finally {
-            stopReceiverKoin()
+            stopReceiverGraph()
         }
     }
 
@@ -226,27 +207,7 @@ class LaunchNavigationOnceTest {
         isCustom = false
     )
 
-    private fun startReceiverKoin(app: Application, clock: IClock = DefaultClock()) {
-        stopKoin()
-        startKoin {
-            androidContext(app)
-            modules(
-                coroutineModule, databaseModule, profileModule, medicationModule,
-                module { singleOf(::MedicationReminderScheduler) { bind<IMedicationReminderScheduler>() } },
-                androidPlatformModule(
-                    app,
-                    BuildFlags(debug = true, useFirebaseEmulators = false, firebaseEmulatorHost = "", firebaseDebugProduction = false),
-                ),
-                module { single { clock } },
-            )
-        }
-    }
+    private fun startReceiverGraph(app: Application) = installTestAppGraph(app)
 
-    private fun stopReceiverKoin() {
-        GlobalContext.getOrNull()?.getOrNull<CoroutineScope>()?.let { scope ->
-            runBlocking { withTimeout(10_000) { scope.coroutineContext[Job]?.cancelAndJoin() } }
-        }
-        GlobalContext.getOrNull()?.let { koin -> runCatching { koin.getOrNull<DiaryDatabase>()?.close() } }
-        stopKoin()
-    }
+    private fun stopReceiverGraph() = uninstallTestAppGraph()
 }

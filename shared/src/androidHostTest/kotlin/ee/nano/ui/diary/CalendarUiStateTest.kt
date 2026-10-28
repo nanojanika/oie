@@ -386,7 +386,7 @@ class CalendarUiStateTest {
         assertTrue(shell.contains("fun AppShell(") && shell.contains("private fun SectionContent("))
         val shellBody = shell.substringAfter("fun AppShell(").substringBefore("private fun SectionContent(")
         assertFalse("Päevik's view model must not be made at start-up", shellBody.contains("CalendarViewModel"))
-        assertTrue(Regex("""CalendarRoute\(\s*viewModel\s*=\s*koinViewModel<CalendarViewModel>\(\)""").containsMatchIn(shell))
+        assertTrue(Regex("""CalendarRoute\(\s*viewModel\s*=\s*metroViewModel<CalendarViewModel>\(\)""").containsMatchIn(shell))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.testsupport.bindReceiverMedications
 import android.Manifest
 import android.app.Application
 import android.app.Notification
@@ -20,8 +21,8 @@ import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.closeReceiverDatabase
 import ee.nano.testsupport.receiverProfileStore
 import ee.nano.testsupport.receiverScheduler
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.AppLanguage
 import io.mockk.Called
 import io.mockk.coVerify
@@ -38,8 +39,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.loadKoinModules
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -54,13 +53,13 @@ class DatabaseUpdateNoticeTest {
     @Before
     fun setUp() {
         registerLauncherActivity()
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
     }
 
     private fun registerLauncherActivity() {
@@ -323,7 +322,7 @@ class DatabaseUpdateNoticeTest {
     }
 
     private fun watchedMedications(): IMedicationRepository =
-        mockk<IMedicationRepository>(relaxed = true).also { mock -> loadKoinModules(module { single { mock } }) }
+        mockk<IMedicationRepository>(relaxed = true).also { mock -> bindReceiverMedications(app, mock) }
 
     private fun downgradeDatabaseFile() {
         val file = app.getDatabasePath("pollen_diary.db")
