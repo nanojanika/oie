@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 class ProfileEditorViewModel(
     private val profiles: IUserProfileRepository,
@@ -44,6 +45,8 @@ class ProfileEditorViewModel(
     )
 
     private val deletion = MutableStateFlow(DeletionPhase.IDLE)
+
+    @Volatile private var profileWhileDeleting: UserProfile? = null
 
     private val ownDataLists: List<StateFlow<List<*>>> = listOf(
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnQuickMarks, ownRemoteData.remoteOwnDiaryEntries,
@@ -66,7 +69,7 @@ class ProfileEditorViewModel(
         linkedParentsData.hasLinkedParents.value && ownDataLists.any { it.value.isNotEmpty() }
 
     private fun stateNow() = ProfileEditorState(
-        profile = profiles.profileFlow.value,
+        profile = profileWhileDeleting?.takeIf { deletion.value != DeletionPhase.IDLE } ?: profiles.profileFlow.value,
         roleChangePending = relationsState.roleChangePending.value,
         hasLinkedParents = linkedParentsData.hasLinkedParents.value,
         linkedParentsLoaded = linkedParentsData.linkedParentsLoaded.value,
@@ -93,21 +96,27 @@ class ProfileEditorViewModel(
             ProfileEditorEvent.ReloadOwnData -> accountCommands.reloadOwnData()
             is ProfileEditorEvent.Save -> saveProfile(event.profile)
             ProfileEditorEvent.DeleteAccount -> startDeletion()
-            ProfileEditorEvent.DeletionSeen -> deletion.compareAndSet(DeletionPhase.DONE, DeletionPhase.IDLE)
+            ProfileEditorEvent.DeletionSeen -> deletionSeen()
             ProfileEditorEvent.DismissRequestError -> syncAuth.clearLastError()
         }
     }
 
     private fun startDeletion() {
         if (!deletion.compareAndSet(DeletionPhase.IDLE, DeletionPhase.RUNNING)) return
+        profileWhileDeleting = profiles.profileFlow.value
         viewModelScope.launch {
             var deleted = false
             try {
                 deleted = deleteAccount()
             } finally {
                 deletion.value = if (deleted) DeletionPhase.DONE else DeletionPhase.IDLE
+                if (!deleted) profileWhileDeleting = null
             }
         }
+    }
+
+    private fun deletionSeen() {
+        if (deletion.compareAndSet(DeletionPhase.DONE, DeletionPhase.IDLE)) profileWhileDeleting = null
     }
 
     suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
