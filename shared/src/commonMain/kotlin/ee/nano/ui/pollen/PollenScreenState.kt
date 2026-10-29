@@ -4,6 +4,8 @@ import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
@@ -12,6 +14,7 @@ import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
@@ -71,6 +74,7 @@ internal class PollenSyncedFeed(
     val sources: List<StateFlow<*>> = listOf(
         contextRepo.selectedContext,
         linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenMedicationEntries, linkedChildrenData.childrenMedicationRecords,
+        linkedChildrenData.childrenDiaryDetails,
         dependentsData.dependentSymptomMarks, dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords,
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords
     )
@@ -96,7 +100,8 @@ internal class PollenSyncedFeed(
                 dependentId != null -> dependentsData.dependentMedicationRecords.value[dependentId].orEmpty()
                 ownRemote -> ownRemoteData.remoteOwnMedicationRecords.value
                 else -> emptyList()
-            }
+            },
+            diaryDetails = linkedChildrenData.childrenDiaryDetails.value[childUid].orEmpty()
         )
     }
 }
@@ -105,5 +110,22 @@ internal data class PollenSyncedSnapshot(
     val targetUid: String? = null,
     val marks: List<SymptomMark> = emptyList(),
     val medicationEntries: List<MedicationEntry> = emptyList(),
-    val medicationRecords: List<MedicationRecord> = emptyList()
+    val medicationRecords: List<MedicationRecord> = emptyList(),
+    val diaryDetails: List<DiaryEntryWithDetails> = emptyList()
 )
+
+internal fun pollenSymptomLabels(
+    local: List<Pair<String, DiarySymptom>>,
+    synced: List<DiaryEntryWithDetails>,
+    catalog: List<SymptomRecord>,
+    shows: (Long) -> Boolean
+): Map<String, List<String>> {
+    val catalogue = SyncedSymptomCatalogue(catalog, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+    val syncedPairs = synced.flatMap { detail -> catalogue.symptomsOf(detail).map { detail.entry.date to it } }
+    val records = catalogue.all.associateBy { it.id }
+    return (local + syncedPairs)
+        .filter { (_, symptom) -> shows(symptom.symptomId) }
+        .mapNotNull { (date, symptom) -> records[symptom.symptomId]?.let { date to "${it.icon} ${it.nameEt}" } }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { it.value.distinct() }
+}
