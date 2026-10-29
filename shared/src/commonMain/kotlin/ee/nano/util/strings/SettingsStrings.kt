@@ -193,6 +193,7 @@ internal val SettingsStrings = mapOf(
         AppLanguage.EN to "This will permanently delete all your data and sign you out. This action cannot be undone."
     ),
     "settings.account.delete_confirm" to mapOf(AppLanguage.ET to "Kustuta lõplikult",    AppLanguage.EN to "Delete permanently"),
+    "settings.account.deleting" to mapOf(AppLanguage.ET to "Kontot kustutatakse…",       AppLanguage.EN to "Deleting the account…"),
     "settings.account.delete_loading" to mapOf(
         AppLanguage.ET to "Konto andmed laaditakse…",
         AppLanguage.EN to "Loading the account's data…"

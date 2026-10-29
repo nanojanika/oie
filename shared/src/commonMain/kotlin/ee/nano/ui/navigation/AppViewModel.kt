@@ -36,6 +36,8 @@ class AppViewModel(
 
     fun setDefaultTab(tab: DefaultTab) = profiles.setDefaultTab(tab)
 
+    val accountDeletionRunning: StateFlow<Boolean> = accountCommands.accountDeletionRunning
+
     fun onForeground() = accountCommands.retryGivenUpListeners()
 
     val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages

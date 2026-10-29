@@ -71,8 +71,10 @@ class ProfileEditorViewModel(
     private fun hasOwnRemoteDataNow(): Boolean =
         linkedParentsData.hasLinkedParents.value && ownDataLists.any { it.value.isNotEmpty() }
 
-    private fun deletionRunningNow(): Boolean = accountDeletion.accountDeletionInProgress.value ||
-        deletion.value == DeletionPhase.RUNNING || accountCommands.accountDeletionRunning.value
+    private fun deletionRunningNow(): Boolean = ownDeletionRunning || accountCommands.accountDeletionRunning.value
+
+    private val ownDeletionRunning: Boolean
+        get() = accountDeletion.accountDeletionInProgress.value || deletion.value == DeletionPhase.RUNNING
 
     private fun stateNow() = ProfileEditorState(
         profile = profileWhileDeleting?.takeIf { deletion.value != DeletionPhase.IDLE }
@@ -84,6 +86,7 @@ class ProfileEditorViewModel(
         hasOwnRemoteData = hasOwnRemoteDataNow(),
         ownDataState = ownDataStateNow(),
         accountDeletionInProgress = deletionRunningNow(),
+        ownAccountDeletionInProgress = ownDeletionRunning,
         accountDeleted = deletion.value == DeletionPhase.DONE,
         requestError = syncAuth.lastError.value?.takeIf { it == RelationCommandErrors.REQUEST_FAILED },
     )

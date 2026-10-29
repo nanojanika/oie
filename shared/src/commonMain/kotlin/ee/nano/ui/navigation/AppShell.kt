@@ -80,6 +80,7 @@ fun AppShell(
     val profile         by appViewModel.profile.collectAsStateWithLifecycle()
     val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
     val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
+    val accountDeletionRunning by appViewModel.accountDeletionRunning.collectAsStateWithLifecycle()
 
     LaunchedEffect(currentLanguage) { refreshNotificationCategories(currentLanguage) }
 
@@ -151,7 +152,7 @@ fun AppShell(
         if (showEditProfile) {
             PlatformBackHandler { showEditProfile = false }
             ProfileEditorRoute(viewModel = koinViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
-        } else {
+        } else AccountDeletionGate(running = accountDeletionRunning) {
             ShellScaffold(
                 navigation    = navigation,
                 activeSection = activeSection,

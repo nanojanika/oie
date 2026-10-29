@@ -1,6 +1,7 @@
 package ee.nano.ui.settings
 
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
@@ -25,6 +26,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -264,5 +267,78 @@ class SettingsViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(calls("createDependent").isEmpty() && calls("updateDependent").isEmpty() && calls("deleteDependent").isEmpty())
+    }
+
+    private val accountChanges = listOf(
+        SettingsEvent.ApproveRoleChange("a") to "approveRoleChange",
+        SettingsEvent.DenyRoleChange("b") to "denyRoleChange",
+        SettingsEvent.ApproveAccountDeletion("c") to "approveAccountDeletion",
+        SettingsEvent.DenyAccountDeletion("d") to "denyAccountDeletion",
+        SettingsEvent.GeneratePairingCode to "generatePairingCode",
+        SettingsEvent.UnlinkChild("kid") to "unlinkChild",
+        SettingsEvent.CreateDependent("Vanaisa", "👴") to "createDependent",
+        SettingsEvent.UpdateDependent("dep", "Vanaema", "👵") to "updateDependent",
+        SettingsEvent.DeleteDependent("dep") to "deleteDependent",
+    )
+
+    @Test
+    fun `the state follows a running account deletion`() {
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.accountDeletionRunning)
+
+        sync.accountDeletionRunning.value = true
+        assertTrue(vm.refreshUiState().value.accountDeletionRunning)
+
+        sync.accountDeletionRunning.value = false
+        assertFalse(vm.refreshUiState().value.accountDeletionRunning)
+    }
+
+    @Test
+    fun `while an account deletion runs every account change is ignored, and handled again after`() {
+        sync.pairingCode = "ABC123"
+        val vm = viewModel()
+        sync.accountDeletionRunning.value = true
+
+        accountChanges.forEach { (event, _) -> vm.onEvent(event) }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        accountChanges.forEach { (_, call) -> assertTrue("$call while deleting", calls(call).isEmpty()) }
+        assertTrue(vm.deletingDependentIds.value.isEmpty())
+
+        sync.accountDeletionRunning.value = false
+        accountChanges.forEach { (event, _) -> vm.onEvent(event) }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        accountChanges.forEach { (_, call) -> assertEquals("$call after the deletion", 1, calls(call).size) }
+    }
+
+    @Test
+    fun `while an account deletion runs the error dismissal still works`() {
+        val vm = viewModel()
+        sync.accountDeletionRunning.value = true
+        sync.lastError.value = "boom"
+
+        vm.onEvent(SettingsEvent.ClearLastError)
+
+        assertNull(sync.lastError.value)
+    }
+
+    @Test
+    fun `while an account deletion runs a child link answers null without a call, and calls through after`() = runTest(dispatcher) {
+        sync.childLinkPreview = ChildLinkPreview(code = "ABCD1234", childUid = "kid", nickname = "Jüri", avatar = "🐻", isAlreadyLinked = false)
+        sync.linkedChildResult = kid
+        val vm = viewModel()
+        sync.accountDeletionRunning.value = true
+
+        assertNull(vm.childLinkCalls.preview("ABCD1234"))
+        assertNull(vm.childLinkCalls.linkAndWait("ABCD1234", true))
+        assertTrue(calls("previewChildByCode").isEmpty() && calls("linkChildByCode").isEmpty())
+
+        sync.accountDeletionRunning.value = false
+
+        assertEquals("kid", vm.childLinkCalls.preview("ABCD1234")?.childUid)
+        assertEquals(listOf(listOf("ABCD1234")), calls("previewChildByCode"))
+        assertEquals(kid, vm.childLinkCalls.linkAndWait("ABCD1234", true))
+        assertEquals(listOf(listOf("ABCD1234", true)), calls("linkChildByCode"))
     }
 }

@@ -25,6 +25,7 @@ data class SettingsScreenState(
     val dependents: List<DependentPerson> = emptyList(),
     val deletingDependentIds: Set<String> = emptySet(),
     val childrenWithData: Set<String> = emptySet(),
+    val accountDeletionRunning: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.LIGHT
 )
 
@@ -44,6 +45,15 @@ sealed interface SettingsEvent {
     data class DeleteDependent(val id: String) : SettingsEvent
     data object ClearLastError : SettingsEvent
 }
+
+internal val SettingsEvent.changesAccount: Boolean
+    get() = when (this) {
+        is SettingsEvent.ApproveRoleChange, is SettingsEvent.DenyRoleChange, is SettingsEvent.ApproveAccountDeletion,
+        is SettingsEvent.DenyAccountDeletion, SettingsEvent.GeneratePairingCode, is SettingsEvent.UnlinkChild,
+        is SettingsEvent.CreateDependent, is SettingsEvent.UpdateDependent, is SettingsEvent.DeleteDependent -> true
+        SettingsEvent.EditProfile, is SettingsEvent.DefaultTabChanged, is SettingsEvent.ThemeModeChanged,
+        is SettingsEvent.LanguageChanged, SettingsEvent.ClearLastError -> false
+    }
 
 class ChildLinkCalls(
     val preview: suspend (code: String) -> ChildLinkPreview?,
