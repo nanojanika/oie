@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import ee.nano.R
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.testsupport.RobolectricSdk
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.ui.theme.pollenBackground
 import org.junit.Assert.assertEquals
@@ -68,6 +69,24 @@ class StartingWindowThemeTest {
         } finally {
             attrs.recycle()
         }
+    }
+
+    @Test
+    fun `the activity records the next launch's splash theme with the bars`() {
+        val source = kotlinWithoutComments(
+            repoFile("androidApp/src/main/kotlin/ee/nano/app/MainActivity.kt").readText()
+        )
+        assertTrue(source.contains("private fun applySystemBars("))
+        val body = source.substringAfter("private fun applySystemBars(").substringBefore("\n    }\n")
+        assertTrue(body.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU"))
+        assertTrue(body.contains("splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))"))
+        assertTrue(source.contains("val themeMode = appViewModel.themeMode.value"))
+        assertTrue(source.contains("applySystemBars(themeMode, themeMode.isDark(resources.configuration.isNightMode()))"))
+        assertTrue(source.contains("val darkTheme = themeMode.isDarkTheme()"))
+        assertTrue(source.contains("LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }"))
+        val lightBranch = body.substringAfter("} else {")
+        assertTrue(lightBranch.contains("statusBarStyle = SystemBarStyle.light(transparent, transparent)"))
+        assertTrue(lightBranch.contains("navigationBarStyle = SystemBarStyle.light(transparent, transparent)"))
     }
 
     @Test
