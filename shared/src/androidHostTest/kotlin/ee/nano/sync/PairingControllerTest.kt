@@ -64,6 +64,36 @@ class PairingControllerTest {
     }
 
     @Test
+    fun `after a parent linked, the share card makes a new code that can link another parent`() = runTest {
+        val pairing = controller()
+        pairing.generatePairingCode()
+        runCurrent()
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+        assertTrue(shareTapMakesCode(pairing.pairingCode.value, pairing.pairingStatus.value))
+
+        roles.pairingCode = "XYZ789"
+        pairing.generatePairingCode()
+        runCurrent()
+        assertEquals("XYZ789", pairing.pairingCode.value)
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
+        assertEquals("the first parent re-sent is no success", PairingStatus.GENERATED, pairing.pairingStatus.value)
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊"), LinkedParent("q", "Isa", "🐻")))
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `the share card makes a code only when none is shown or the shown one is used up`() {
+        assertTrue(shareTapMakesCode(null, PairingStatus.IDLE))
+        assertTrue(shareTapMakesCode("ABC123", PairingStatus.SUCCESS))
+        PairingStatus.entries.filter { it != PairingStatus.SUCCESS }.forEach { status ->
+            assertEquals("a $status code is shown again", false, shareTapMakesCode("ABC123", status))
+        }
+    }
+
+    @Test
     fun `a parent appearing succeeds and cancels the expiry`() = runTest {
         val pairing = controller()
         pairing.generatePairingCode()

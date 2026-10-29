@@ -5,6 +5,7 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.PairingStatus
+import ee.nano.sync.shareTapMakesCode
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
@@ -412,7 +413,7 @@ private fun ShareCode(
                 modifier              = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = isFirebase && enabled) {
-                        if (pairingCode == null) {
+                        if (shareTapMakesCode(pairingCode, pairingStatus)) {
                             onGenerateCode()
                         }
                         showCode = true
