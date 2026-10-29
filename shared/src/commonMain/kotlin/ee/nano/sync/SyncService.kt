@@ -77,6 +77,7 @@ class SyncService internal constructor(
         DependentTargetResolver(profileManager.dependents, profileManager.dependentsConfirmedFor, profileManager.linkedChildren, authManager.currentUid)
     private val heldBack = HeldBackWrites(scope, dependentTarget, writeOrder, pendingCleanups) { _writeRejected.value = true }
     private val unlinked = UnlinkedChildren(localDataWipe, profileStore)
+    private val childRetry = ChildRecordListenersRetry(scope, unlinked, profileManager.linkedChildren) { listenToChildMarks(it) }
 
     override val isAvailable: StateFlow<Boolean> = authManager.isAvailable
     override val currentUid: StateFlow<String?> = authManager.currentUid
@@ -390,7 +391,7 @@ class SyncService internal constructor(
     private fun forgetChild(childUid: String) {
         val generation = unlinked.onUnlinked(childUid)
         val syncedEntries = childrenMedicationEntries.value[childUid].orEmpty()
-        listenerManager.removeChildListeners(childUid); personCourses.forget(childUid)
+        listenerManager.removeChildListeners(childUid); personCourses.forget(childUid); childRetry.forget(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
         scope.launch { unlinked.wipeUnlinked(childUid, generation) { cancelPersonReminders(childUid, syncedEntries) } }
@@ -524,13 +525,13 @@ class SyncService internal constructor(
         listenToLinkedParents(uid)
         ownRecords.retry(givenUpOnly = false)
         ownRecords.reattach(uid)
-        profileManager.retryStoppedListeners()
+        profileManager.retryStoppedListeners(); childRetry.retry(givenUpOnly = false)
     }
 
     override fun retryGivenUpListeners() {
         if (!isAvailable.value) return
         profileManager.retryGivenUpListeners()
-        ownRecords.retry(givenUpOnly = true)
+        ownRecords.retry(givenUpOnly = true); childRetry.retry(givenUpOnly = true)
     }
 
     private suspend fun cancelDependentReminders(depId: String) =
@@ -612,9 +613,9 @@ class SyncService internal constructor(
 
     private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
         listenerManager.listenToCollection(dbOrThrow(), currentUid.value, target, collection, mapper,
-            onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err) },
+            onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err); childRetry.failed(target) },
             onUpdate = onUpdate,
-            onSnapshot = { _, _ -> if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection) }
+            onSnapshot = { _, _ -> if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection); childRetry.delivered(target) }
         )
     }
 
@@ -673,7 +674,7 @@ class SyncService internal constructor(
 
     private fun resetListeners() {
         unlinked.reset()
-        ownRecords.reset(); personCourses.clear()
+        ownRecords.reset(); personCourses.clear(); childRetry.reset()
         profileManager.dispose()
         listenerManager.resetAll()
     }
@@ -699,7 +700,8 @@ class SyncService internal constructor(
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
     private fun listenToPersonCourses(target: SyncTarget, uid: String, publish: (List<MedicationEntry>) -> Unit) =
-        personCourses.listen(listenerManager, dbOrThrow(), currentUid.value, target, PersonCourseSource(uid, diaryManager, medicationManager, publish))
+        personCourses.listen(listenerManager, dbOrThrow(), currentUid.value, target,
+            PersonCourseSource(uid, diaryManager, medicationManager, onFailed = { childRetry.failed(target) }, publish = publish))
 
     companion object {
         private const val TAG = "SyncService"

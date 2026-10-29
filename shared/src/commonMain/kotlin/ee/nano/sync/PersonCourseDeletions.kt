@@ -49,6 +49,7 @@ internal class PersonCourseDeletions(
                 synchronized(guard) { if (people[source.uid]?.fail(registration) == true) _courses.update { it - source.uid } }
                 AppLog.w(TAG, "A person's courses listener failed; their deletions wait for its next server list", err)
                 if (target is SyncTarget.Child) source.diary.recordChildEvidenceError(source.uid, COURSES, err)
+                source.onFailed()
             },
             onUpdate = { items ->
                 delivered = items
@@ -255,6 +256,7 @@ internal class PersonCourseSource(
     val uid: String,
     val diary: DiarySyncManager,
     private val medication: MedicationSyncManager,
+    val onFailed: () -> Unit = {},
     val publish: (List<MedicationEntry>) -> Unit
 ) {
     fun records(target: SyncTarget): List<MedicationRecord>? =
