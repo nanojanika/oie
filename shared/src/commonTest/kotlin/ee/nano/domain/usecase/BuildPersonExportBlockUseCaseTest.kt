@@ -7,6 +7,8 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -135,6 +137,16 @@ class BuildPersonExportBlockUseCaseTest {
             ),
             child
         )
+    }
+
+    @Test
+    fun `a listed child or managed person is named with the avatar the sheet shows, as the own profile is`() = runTest {
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Kaja", avatar = "🐱", colorIndex = 0))
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaema", avatar = "🐻", colorIndex = 0))
+
+        assertEquals("🐱 Kaja", block("child:child").displayName)
+        assertEquals("🐻 Vanaema", block("dependent:dep").displayName)
+        assertEquals(listOf("🦊 Ann", "🐱 Kaja"), useCase().displayNames(listOf("self", "child:child"), AppLanguage.ET))
     }
 
     @Test
