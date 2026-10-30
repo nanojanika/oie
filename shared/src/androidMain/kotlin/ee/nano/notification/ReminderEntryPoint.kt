@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.di.runningApplicationScope
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPersonCacheRepository
