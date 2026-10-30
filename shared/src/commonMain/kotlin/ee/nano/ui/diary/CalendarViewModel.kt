@@ -6,6 +6,7 @@ import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
+import ee.nano.notification.MedicationChangeSignal
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.AllergenEntry
@@ -104,7 +105,8 @@ class CalendarViewModel(
     private val listenerSettlement: ListenerSettlement,
     private val diaryWrites: DiaryRemoteWrites,
     private val clock: IClock,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val medicationChanges: MedicationChangeSignal = MedicationChangeSignal()
 ) : ViewModel() {
 
     private val readiness = SyncReadinessSource(syncAuth, linkedChildrenData, dependentsData, listenerSettlement)
@@ -328,6 +330,12 @@ class CalendarViewModel(
     init {
         loadCalendar()
         viewModelScope.launch { medicationState.refreshTakenToday() }
+        viewModelScope.launch {
+            medicationChanges.changes.collect {
+                medicationState.reloadAfterExternalTaken()
+                setTakenLogsShown(takenLogsShown)
+            }
+        }
 
         viewModelScope.launch {
             while (true) {

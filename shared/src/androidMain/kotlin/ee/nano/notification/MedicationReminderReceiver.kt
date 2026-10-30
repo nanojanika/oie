@@ -377,8 +377,13 @@ internal suspend fun recordReminderTaken(
     }
 
     trustedEntry?.takeIf { it.startDate == it.endDate }?.let { completeSingleDayCourse(medications, it, targetUid, sync) }
+    signalOpenDiary(trustedEntry)
 
     uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, takenAt, targetUid, sync)
+}
+
+private fun signalOpenDiary(course: MedicationEntry?) {
+    if (course != null) ReminderEntryPoint.medicationChanges?.notifyChanged()
 }
 
 private suspend fun completeSingleDayCourse(medications: IMedicationRepository, course: MedicationEntry, targetUid: String?, sync: TakenActionSync) {

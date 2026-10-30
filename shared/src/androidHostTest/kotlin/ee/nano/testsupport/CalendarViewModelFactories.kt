@@ -35,6 +35,7 @@ import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
+import ee.nano.notification.MedicationChangeSignal
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
@@ -59,6 +60,7 @@ internal fun calendarViewModel(
     dayLocks: DayWriteLocks = DayWriteLocks(),
     writeClock: IClock = DefaultClock(),
     todayProvider: () -> String = { DateUtils.today(writeClock) },
+    medicationChanges: MedicationChangeSignal = MedicationChangeSignal(),
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -94,4 +96,5 @@ internal fun calendarViewModel(
     diaryWrites = sync,
     clock = writeClock,
     savedState = savedState,
+    medicationChanges = medicationChanges,
 )
