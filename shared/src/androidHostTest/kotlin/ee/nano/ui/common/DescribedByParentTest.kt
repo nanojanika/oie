@@ -18,6 +18,10 @@ import ee.nano.ui.analysis.ExportSaveButton
 import ee.nano.ui.analysis.ExportShareButton
 import ee.nano.ui.diary.CalendarDay
 import ee.nano.ui.diary.DayCell
+import ee.nano.ui.diary.MedicationDayCell
+import ee.nano.ui.diary.MedicationDayInfo
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.ui.pollen.SpeciesLevelChip
 import ee.nano.ui.theme.PollenTheme
 import ee.nano.util.AppLanguage
@@ -49,6 +53,15 @@ class DescribedByParentTest {
         val day = CalendarDay(dateStr = "2026-10-21", dayNum = 21, hasDiaryEntry = true, symptomIcons = listOf("🤧", "🤒"))
         show { Box(Modifier.width(64.dp)) { DayCell(day = day, onClick = {}) } }
         val cell = composeRule.onNodeWithContentDescription("21. oktoober 2026", substring = true).fetchSemanticsNode()
+        assertChildrenDescribedByParent(cell, minTexts = 2)
+    }
+
+    @Test
+    fun `a medication calendar day is read by its description alone`() {
+        val med = MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = MedicationStatus.ACTIVE, name = "Loratadiin", isCustom = false)
+        val day = CalendarDay(dateStr = "2026-10-23", dayNum = 23, activeMedications = listOf(med))
+        show { Box(Modifier.width(64.dp)) { MedicationDayCell(day = day, onClick = {}) } }
+        val cell = composeRule.onNodeWithContentDescription("23. oktoober 2026", substring = true).fetchSemanticsNode()
         assertChildrenDescribedByParent(cell, minTexts = 2)
     }
 
