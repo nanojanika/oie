@@ -1,5 +1,6 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -50,7 +51,7 @@ internal fun SpeciesLevelChip(
     val description = speciesChipDescription(name, value, severity, lang)
     Layout(
         contents = listOf(
-            { Text(text = icon, fontSize = EmojiSize.SpeciesChip) },
+            { Text(text = icon, fontSize = EmojiSize.SpeciesChip, modifier = Modifier.describedByParent()) },
             {
                 Text(
                     text     = name,
@@ -58,7 +59,7 @@ internal fun SpeciesLevelChip(
                     color    = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag(SPECIES_CHIP_NAME_TAG)
+                    modifier = Modifier.testTag(SPECIES_CHIP_NAME_TAG).describedByParent()
                 )
             },
             {
@@ -70,9 +71,9 @@ internal fun SpeciesLevelChip(
                         color      = textColor,
                         maxLines   = 1,
                         softWrap   = false,
-                        modifier   = Modifier.testTag(SPECIES_CHIP_VALUE_TAG)
+                        modifier   = Modifier.testTag(SPECIES_CHIP_VALUE_TAG).describedByParent()
                     )
-                    LevelWord(severity, Modifier.testTag(SPECIES_CHIP_LEVEL_TAG))
+                    LevelWord(severity, Modifier.testTag(SPECIES_CHIP_LEVEL_TAG).describedByParent())
                 }
             }
         ),

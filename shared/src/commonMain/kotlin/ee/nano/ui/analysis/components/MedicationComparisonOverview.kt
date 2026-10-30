@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis.components
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -246,14 +247,16 @@ private fun EmptyState(lang: AppLanguage) {
         Text(
             text = AppStrings.get("analysis.effectiveness.not_ready.title", lang),
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.describedByParent()
         )
         Spacer(modifier = Modifier.height(Spacing.sm))
         Text(
             text = AppStrings.get("analysis.effectiveness.not_ready.body", lang),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            modifier = Modifier.describedByParent()
         )
     }
 }
@@ -500,13 +503,15 @@ private fun CohortHeader(
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.describedByParent()
         )
         Text(
             text = summary,
             style = MaterialTheme.typography.labelTiny,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            modifier = Modifier.describedByParent()
         )
     }
 }

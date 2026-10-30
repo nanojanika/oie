@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
@@ -191,7 +192,8 @@ fun SymptomDayCell(
                         color    = SymptomMarkColor,
                         fontSize = xMarkSize,
                         lineHeight = xMarkSize,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.describedByParent(description != null)
                     )
                 } else {
                     Text(
@@ -199,7 +201,8 @@ fun SymptomDayCell(
                         style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                         fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                         color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurface,
+                        modifier  = Modifier.describedByParent(description != null)
                     )
                 }
                 if (day.pollenMaxSeverity != PollenSeverity.NONE) {

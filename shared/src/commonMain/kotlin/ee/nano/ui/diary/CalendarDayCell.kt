@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,7 +69,7 @@ fun DayCell(
             MedicationLeftStrip(medications = day.activeMedications)
         }
         if (!day.isPadding) {
-            DayCellMarks(day, showsDiary, symptomIcons, day.quickMarkIcons + extraQuickIcons, compactHeight)
+            DayCellMarks(day, showsDiary, symptomIcons, day.quickMarkIcons + extraQuickIcons, compactHeight, describedByCell = description != null)
         }
     }
 }
@@ -79,7 +80,8 @@ private fun DayCellMarks(
     showsDiary: Boolean,
     symptomIcons: List<String>,
     quickIcons: List<String>,
-    compactHeight: Boolean
+    compactHeight: Boolean,
+    describedByCell: Boolean = false
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -90,7 +92,8 @@ private fun DayCellMarks(
             style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
             fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
             color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface,
+            modifier  = Modifier.describedByParent(describedByCell)
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
@@ -100,23 +103,23 @@ private fun DayCellMarks(
                 PollenLevelDots(day.pollenMaxSeverity)
             }
             if (showsDiary) {
-                Text(text = symptomIcons.singleOrNull() ?: "📝", fontSize = EmojiSize.Cell)
+                Text(text = symptomIcons.singleOrNull() ?: "📝", fontSize = EmojiSize.Cell, modifier = Modifier.describedByParent(describedByCell))
             }
         }
         if (symptomIcons.size > 1) {
-            CalendarIconRow(icons = symptomIcons)
+            CalendarIconRow(icons = symptomIcons, describedByCell = describedByCell)
         }
         if (quickIcons.isNotEmpty()) {
-            CalendarIconRow(icons = quickIcons)
+            CalendarIconRow(icons = quickIcons, describedByCell = describedByCell)
         }
         if (day.activeMedications.isNotEmpty()) {
-            Text(text = "💊", fontSize = EmojiSize.CellMedication)
+            Text(text = "💊", fontSize = EmojiSize.CellMedication, modifier = Modifier.describedByParent(describedByCell))
         }
     }
 }
 
 @Composable
-fun CalendarIconRow(icons: List<String>, modifier: Modifier = Modifier) {
+fun CalendarIconRow(icons: List<String>, modifier: Modifier = Modifier, describedByCell: Boolean = false) {
     val distinct = icons.distinct()
     val visible  = distinct.take(2)
     val overflow = distinct.size - visible.size
@@ -130,7 +133,7 @@ fun CalendarIconRow(icons: List<String>, modifier: Modifier = Modifier) {
             Text(
                 text     = emoji,
                 fontSize = EmojiSize.Cell,
-                modifier = Modifier.padding(horizontal = 0.5.dp)
+                modifier = Modifier.padding(horizontal = 0.5.dp).describedByParent(describedByCell)
             )
         }
         if (overflow > 0) {
@@ -138,7 +141,8 @@ fun CalendarIconRow(icons: List<String>, modifier: Modifier = Modifier) {
                 text      = "+$overflow",
                 style     = MaterialTheme.typography.cellCount,
                 color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier  = Modifier.describedByParent(describedByCell)
             )
         }
     }
