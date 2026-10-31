@@ -156,6 +156,7 @@ class SyncService internal constructor(
         scope, ownRecords, localDataWipe, reminders, ownRoomLock,
         identitySwitchPending = { profileStore.pendingIdentitySwitches().isNotEmpty() }
     )
+    internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, diaryManager, pendingCleanups, localDataWipe, ownRoomLock)
 
     init {
         tryInit()

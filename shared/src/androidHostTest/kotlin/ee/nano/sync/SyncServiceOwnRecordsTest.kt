@@ -179,6 +179,20 @@ class SyncServiceOwnRecordsTest {
     }
 
     @Test
+    fun `a mark the parent wrote is kept in Room and is not taken away by the unlink (6_10)`() {
+        withParent()
+        fake.seed("marks/$UID/symptomMarks/7", mapOf("date" to "2026-10-17", "createdAt" to 7L, "updatedAt" to 70L))
+        fake.emit("marks/$UID/symptomMarks")
+        assertEquals(listOf(7L), wipe.adopted.filterIsInstance<SymptomMark>().map { it.id })
+
+        fake.remove("users/$UID/linkedParents/par")
+        fake.emit("users/$UID/linkedParents")
+
+        assertTrue("the mirror is emptied", syncService.remoteOwnSymptomMarks.value.isEmpty())
+        assertTrue("the kept row is not swept", wipe.ownDeletions.isEmpty())
+    }
+
+    @Test
     fun `a mark deleted on the other phone leaves this phone's Room, a record still on the server stays`() {
         withParent()
         fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-05-01", "createdAt" to 1L))

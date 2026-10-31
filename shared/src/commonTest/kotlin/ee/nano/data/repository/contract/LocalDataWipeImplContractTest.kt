@@ -5,6 +5,8 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -166,6 +168,48 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         dao.deleteMedicationEntryById(41)
         dao.insertMedicationEntry(MedicationEntry(id = 21, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, syncState = SyncState.SYNCED))
         assertEquals(false, repository.restoreSweptOwnRecord(again))
+        assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
+    }
+
+    @Test
+    fun `a record the parent wrote is kept as SYNCED - its later edit too - never over an unsent edit or this phone's own day - 6_10`() = runTest {
+        val dao = database.dao
+        val parents = SymptomMark(id = 31, date = "2026-10-17", notes = "ema", createdAt = 300, updatedAt = 310)
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnSymptomMark(parents))
+        assertEquals(OwnAdoption.HELD, repository.adoptOwnSymptomMark(parents), "the same stamp again")
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnSymptomMark(parents.copy(notes = "ema 2", updatedAt = 320)))
+        assertEquals(listOf("31:ema 2:SYNCED:320"), database.firstColumn("SELECT id || ':' || notes || ':' || sync_state || ':' || updated_at FROM symptom_marks"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"), "nothing queued for the server")
+
+        dao.insertSymptomMark(SymptomMark(id = 32, date = "2026-10-18", createdAt = 100, updatedAt = 900, syncState = SyncState.PENDING))
+        assertEquals(OwnAdoption.HELD, repository.adoptOwnSymptomMark(SymptomMark(id = 32, date = "2026-10-18", createdAt = 100, updatedAt = 950)))
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnSymptomMark(SymptomMark(id = 32, date = "2026-10-18", createdAt = 200, updatedAt = 950)))
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnSymptomMark(SymptomMark(id = 33, date = "2026-10-18", createdAt = 300)))
+        assertEquals(listOf("31", "32"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
+
+        dao.insertQuickMark(QuickMark(id = 41, date = "2026-10-17", icon = "🤧", createdAt = 100, syncState = SyncState.SYNCED))
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnQuickMark(QuickMark(id = 42, date = "2026-10-17", icon = "🌧", createdAt = 400, updatedAt = 410)))
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnQuickMark(QuickMark(id = 41, date = "2026-10-17", icon = "🌧", createdAt = 999)))
+        assertEquals(listOf("41:🤧", "42:🌧"), database.firstColumn("SELECT id || ':' || icon FROM quick_marks ORDER BY id"))
+
+        dao.insertSymptom(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
+        val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
+        val entry = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = 51, date = "2026-10-17", createdAt = 500, updatedAt = 510),
+            symptoms = listOf(DiarySymptom(51, 1, 2)),
+            allergens = listOf(AllergenEntry(id = 77, diaryEntryId = 51, name = "Kass", category = AllergenCategory.ANIMAL)),
+            symptomRecords = listOf(sneezing)
+        )
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnDiaryEntry(entry))
+        assertEquals(listOf("51:1:2"), database.firstColumn("SELECT diary_entry_id || ':' || symptom_id || ':' || severity FROM diary_symptoms"))
+        assertEquals(listOf("51:Kass"), database.firstColumn("SELECT diary_entry_id || ':' || name FROM allergen_entries"))
+        val edited = entry.copy(entry = entry.entry.copy(updatedAt = 520), symptoms = listOf(DiarySymptom(51, 1, 3)), allergens = emptyList())
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnDiaryEntry(edited))
+        assertEquals(listOf("51:1:3"), database.firstColumn("SELECT diary_entry_id || ':' || symptom_id || ':' || severity FROM diary_symptoms"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT name FROM allergen_entries"))
+        dao.insertEntry(DiaryEntry(id = 60, date = "2026-10-18", createdAt = 100))
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnDiaryEntry(entry.copy(entry = DiaryEntry(id = 61, date = "2026-10-18", createdAt = 600))))
+        assertEquals(listOf("51:SYNCED", "60:SYNCED"), database.firstColumn("SELECT id || ':' || sync_state FROM diary_entries ORDER BY id"))
         assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
 

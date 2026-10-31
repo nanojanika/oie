@@ -1,0 +1,139 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FieldValue
+import ee.nano.domain.model.OwnAdoption
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.testsupport.AppLogRule
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.FakeLocalDataWipe
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.TestClock
+import ee.nano.util.DefaultClock
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class OwnRecordAdoptionTest {
+
+    @get:Rule
+    val appLog = AppLogRule()
+
+    private val scope = TestScope(UnconfinedTestDispatcher())
+    private val fake = FakeFirestore()
+    private val hasParents = MutableStateFlow(true)
+    private val install = object : InstallRecord {
+        override val installId = "this-phone"
+        private var registered: String? = null
+        override fun registeredOn() = registered
+        override fun markRegistered(value: String) { registered = value }
+    }
+    private val listeners = FirestoreListenerManager()
+    private val diary = DiarySyncManager(scope, {}) {}
+    private val own = OwnRecordsListeners(
+        scope, listeners, { fake.db }, OwnMirror(diary, MedicationSyncManager(scope, DefaultClock(), {}) {}),
+        OwnInstall(install, TestClock("${TODAY}T09:00:00Z")), OwnRecordsListeners.linkedParents(MutableStateFlow(true), hasParents)
+    )
+    private val cleanups = FakePendingCleanupRepository()
+    private val wipe = FakeLocalDataWipe()
+
+    @Before
+    fun setup() {
+        mockkStatic(FieldValue::class)
+        every { FieldValue.serverTimestamp() } returns mockk()
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
+    }
+
+    @After
+    fun tearDown() = unmockkStatic(Log::class, FieldValue::class)
+
+    private fun adoption(wipe: ILocalDataWipe = this.wipe) = OwnRecordAdoption(scope, own, diary, cleanups, wipe, Mutex())
+
+    private fun marks() = wipe.adopted.filterIsInstance<SymptomMark>().map { it.id to it.updatedAt }
+
+    @Test
+    fun `a parent's marks reach Room from the cache list too - each once per stamp`() {
+        adoption()
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.seed("$QUICK/2", mapOf("date" to "2026-10-17", "icon" to "🤧", "createdAt" to 2L, "updatedAt" to 20L))
+
+        fake.emit(MARKS, fromCache = true)
+        fake.emit(MARKS)
+        fake.emit(QUICK)
+        assertEquals(listOf(1L to 10L), marks())
+        assertEquals(listOf(2L), wipe.adopted.filterIsInstance<QuickMark>().map { it.id })
+
+        fake.seed("$MARKS/3", mapOf("date" to "2026-10-18", "createdAt" to 3L, "updatedAt" to 30L))
+        fake.emit(MARKS)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 11L))
+        fake.emit(MARKS)
+        assertEquals(listOf(1L to 10L, 3L to 30L, 1L to 11L), marks())
+    }
+
+    @Test
+    fun `a record deleted here and still queued is not brought back - a skipped one is tried again`() {
+        adoption()
+        runBlocking { cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 1L, null, 50L)) }
+        wipe.adoption = { if ((it as SymptomMark).id == 2L) OwnAdoption.SKIPPED else OwnAdoption.WROTE }
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.seed("$MARKS/2", mapOf("date" to "2026-10-18", "createdAt" to 2L, "updatedAt" to 20L))
+
+        fake.emit(MARKS)
+        assertEquals(listOf(2L to 20L), marks())
+
+        wipe.adoption = { OwnAdoption.WROTE }
+        fake.seed("$MARKS/3", mapOf("date" to "2026-10-19", "createdAt" to 3L, "updatedAt" to 30L))
+        fake.emit(MARKS)
+        assertEquals(listOf(2L to 20L, 2L to 20L, 3L to 30L), marks())
+    }
+
+    @Test
+    fun `nothing is adopted once the listening has ended - and a failed write is tried at the next list`() {
+        var fail = true
+        val failing = object : ILocalDataWipe by wipe {
+            override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption =
+                if (fail) { fail = false; error("database locked") } else wipe.adoptOwnSymptomMark(server)
+        }
+        adoption(failing)
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.emit(MARKS)
+        assertTrue(wipe.adopted.isEmpty())
+        fake.seed("$MARKS/2", mapOf("date" to "2026-10-18", "createdAt" to 2L, "updatedAt" to 20L))
+        fake.emit(MARKS)
+        assertEquals(listOf(1L to 10L, 2L to 20L), marks())
+
+        hasParents.value = false
+        fake.emit("users/$UID/devices")
+        assertEquals(false, own.listened.value)
+        runBlocking { OwnRecordAdoption(scope, own, diary, cleanups, wipe, Mutex()).adopt() }
+        assertEquals("no listening: nothing more", listOf(1L to 10L, 2L to 20L), marks())
+    }
+
+    private companion object {
+        const val UID = "u1"
+        const val TODAY = "2026-10-24"
+        const val MARKS = "marks/$UID/symptomMarks"
+        const val QUICK = "marks/$UID/quickMarks"
+    }
+}

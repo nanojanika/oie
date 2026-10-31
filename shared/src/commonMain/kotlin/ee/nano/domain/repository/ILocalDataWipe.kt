@@ -1,9 +1,13 @@
 package ee.nano.domain.repository
 
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
+import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.model.SweptTargetCourse
+import ee.nano.domain.model.SymptomMark
 
 interface ILocalDataWipe {
     suspend fun clearAllUserData()
@@ -21,6 +25,12 @@ interface ILocalDataWipe {
     suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity>
 
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean
+
+    suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption
+
+    suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption
+
+    suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption
 
     suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse>
 
