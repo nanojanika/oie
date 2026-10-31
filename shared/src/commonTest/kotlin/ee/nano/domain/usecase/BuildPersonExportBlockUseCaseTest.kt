@@ -140,7 +140,7 @@ class BuildPersonExportBlockUseCaseTest {
     }
 
     @Test
-    fun `a listed child or managed person is named with the avatar the sheet shows, as the own profile is`() = runTest {
+    fun `a listed child or managed person is named with the avatar the sheet shows as the own profile is`() = runTest {
         sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Kaja", avatar = "🐱", colorIndex = 0))
         sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaema", avatar = "🐻", colorIndex = 0))
 

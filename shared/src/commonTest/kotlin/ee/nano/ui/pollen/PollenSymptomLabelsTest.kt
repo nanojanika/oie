@@ -28,7 +28,7 @@ class PollenSymptomLabelsTest {
     }
 
     @Test
-    fun `a child's custom symptom unknown here is named from its synced record, and only monitored ones show`() {
+    fun `a child's custom symptom unknown here is named from its synced record and only monitored ones show`() {
         val itch = SymptomRecord(id = 42, nameEt = "Kõrvasügelus", icon = "👂", isCustom = true)
         val all = pollenSymptomLabels(emptyList(), listOf(detail("2026-10-09", itch)), catalog) { true }
         assertEquals(mapOf("2026-10-09" to listOf("👂 Kõrvasügelus")), all)
@@ -38,7 +38,7 @@ class PollenSymptomLabelsTest {
     }
 
     @Test
-    fun `the feed carries the selected linked child's synced diary, and no one else's`() {
+    fun `the feed carries the selected linked child's synced diary and no one else's`() {
         val sync = FakeSyncRoles()
         val context = selectedContextRepository()
         val feed = PollenSyncedFeed(context, sync, sync, sync)
