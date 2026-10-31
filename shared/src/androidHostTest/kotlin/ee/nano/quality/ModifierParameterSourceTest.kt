@@ -283,6 +283,7 @@ class ModifierParameterSourceTest {
             "theme/PollenTheme.kt#PollenTheme" to "a theme wrapper",
             "theme/PollenPreviewTheme.kt#PollenPreviewTheme" to "a preview theme wrapper",
             "common/AdaptiveLayout.kt#ProvideAppWindow" to "provides a composition local",
+            "common/FollowSystemTextSize.kt#FollowSystemTextSize" to "provides the iOS text size as the font scale to its content, draws nothing",
             "navigation/LaunchNavigation.kt#LaunchNavigationEffect" to "an effect, draws nothing",
             "common/SaveableState.kt#ClearWhenTurnedReadOnly" to "an effect, draws nothing",
             "diary/FullScreenSheetPlatform.android.kt#FullScreenSheetSystemBars" to "an effect on the sheet's dialog window, draws nothing",
