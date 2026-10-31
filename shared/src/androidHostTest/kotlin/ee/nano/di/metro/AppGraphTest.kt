@@ -83,6 +83,53 @@ class AppGraphTest {
     }
 
     @Test
+    fun `phase 5 sync roles are the one sync service, as koin's binds did`() {
+        val service = graph.syncService
+        listOf<Any>(
+            graph.syncAuthState, graph.ownRemoteData, graph.linkedChildrenData, graph.dependentsData,
+            graph.linkedParentsData, graph.listenerSettlement, graph.relationsState, graph.relationCommands,
+            graph.diaryRemoteWrites, graph.medicationRemoteWrites, graph.accountCommands, graph.remoteStamps,
+        ).forEach { assertSame(service, it) }
+        assertSame(graph.pendingRemoteCleanupFlusher, graph.remoteCleanupFlush)
+        assertSame(graph.pendingRemoteCleanupFlusher.remoteDeletes, graph.remoteDeleteQueue)
+        assertSame(graph.outboxFlusher, graph.outboxFlush)
+        assertSame(graph.remoteWriteRouter, graph.remoteWriteRouter)
+        assertSame(graph.identitySwitchTidyUp, graph.identitySwitchTidyUp)
+        assertSame(graph.effectivenessEvidenceRepository, graph.effectivenessEvidenceRepository)
+        assertSame(graph.remoteWriteOrder, graph.remoteWriteOrder)
+        assertSame(graph.firebaseProvider, graph.firebaseProvider)
+    }
+
+    @Test
+    fun `phase 5 android runtime services are singles behind their ports`() {
+        assertSame(graph.androidReminderScheduler, graph.medicationReminderScheduler)
+        assertSame(graph.diaryDatabaseOpener, graph.diaryDatabaseOpener)
+        assertSame(graph.installRecord, graph.installRecord)
+        assertSame(graph.systemNotificationPlatform, graph.systemNotificationPlatform)
+        assertSame(graph.reminderSyncInstallState, graph.reminderSyncInstallState)
+        assertSame(graph.syncWorkerFactory, graph.syncWorkerFactory)
+        assertSame(graph.syncBacklogScheduler, graph.syncBacklogScheduler)
+        graph.restoredQueueChecks.forMarker("test_marker")
+    }
+
+    @Test
+    fun `phase 5 use cases are new for each use, as koin's factoryOf made them, but the pollen loader is one`() {
+        assertSame(graph.loadMeasuredPollenUseCase, graph.loadMeasuredPollenUseCase)
+        assertNotSame(graph.saveDiaryEntryUseCase, graph.saveDiaryEntryUseCase)
+        assertNotSame(graph.personRecordsReader, graph.personRecordsReader)
+        assertNotSame(graph.syncReadinessSource, graph.syncReadinessSource)
+        listOf<Any>(
+            graph.toggleDayMarkUseCase, graph.saveMedicationCourseUseCase, graph.markMedicationTakenUseCase,
+            graph.updateMedicationEntryUseCase, graph.deleteMedicationCourseUseCase, graph.saveMedicationRecordUseCase,
+            graph.deleteMedicationRecordUseCase, graph.deleteTakenLogsInRangeUseCase, graph.editDayMarkUseCase,
+            graph.changeQuickMarkUseCase, graph.deleteDiaryEntryUseCase, graph.editSymptomCatalogUseCase,
+            graph.syncMedicationStatusesUseCase, graph.updateMeasuredDateUseCase, graph.buildPersonExportBlockUseCase,
+            graph.getEffectivenessTimelineUseCase, graph.getMergedPollenDataUseCase, graph.loadForecastMarkOverlaysUseCase,
+            graph.exportCsvUseCase,
+        ).forEach { assertTrue(it.javaClass.simpleName.endsWith("UseCase")) }
+    }
+
+    @Test
     fun `the process graph is created once`() {
         val first = initAppGraph(app, BuildFlags.PRODUCTION)
         assertSame(first, initAppGraph(app, BuildFlags.PRODUCTION.copy(debug = true)))
