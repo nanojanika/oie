@@ -13,6 +13,10 @@ plugins {
     alias(libs.plugins.metro)
 }
 
+metro {
+    unusedGraphInputsSeverity.set(dev.zacsweers.metro.gradle.DiagnosticSeverity.NONE)
+}
+
 compose.resources {
     packageOfResClass = "ee.nano.shared.generated.resources"
 }
