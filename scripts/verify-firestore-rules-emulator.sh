@@ -447,25 +447,31 @@ seed 'users/kid9/linkedParents/pb' "{\"fields\":{\"nickname\":$(str Pb)}}"
 seed 'users/pa/linkedChildren/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
 seed 'users/pb/linkedChildren/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
 
-approved_body() {
-  printf '{"fields":{"type":%s,"childUid":%s,"childNickname":%s%s}}' \
-    "$(str child_deletion_approved)" "$(str "$1")" "$(str Kid9)" "${2:-}"
+approved_write() {
+  request_message_write "$1" child_deletion_approved "$2" ",\"childNickname\":$(str Kid9)${3:-}" "${4:-}"
+}
+approved_commit() {
+  printf '{"writes":[%s]}' "$(approved_write "$@")"
 }
 
 expect_commit 200 kid9 "{\"writes\":[$(request_message_write users/pa/messages/delete_request_kid9 delete_request kid9 ",\"childNickname\":$(str Kid9)")]}"
 expect_commit 200 kid9 "{\"writes\":[$(request_message_write users/pb/messages/delete_request_kid9 delete_request kid9 ",\"childNickname\":$(str Kid9)")]}"
 
-expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9)" pa
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9)"
 
 seed 'accountDeletionRequests/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
-expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9)" attacker
-expect_status 403 PATCH 'users/stranger/messages/child_deletion_approved_kid9' "$(approved_body kid9)" pa
-expect_status 403 PATCH 'users/pb/messages/other' "$(approved_body kid9)" pa
-expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_child' "$(approved_body child)" pa
-expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9 ",\"extra\":$(str x)")" pa
-expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' \
-  "{\"fields\":{\"type\":$(str child_deletion_approved),\"childUid\":$(str kid9),\"childNickname\":{\"integerValue\":\"1\"}}}" pa
-expect_status 403 PATCH 'users/pa/messages/child_deletion_approved_kid9' "$(approved_body kid9)" kid9
+expect_commit 403 attacker "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9)"
+expect_commit 403 pa "$(approved_commit users/stranger/messages/child_deletion_approved_kid9 kid9)"
+expect_commit 403 pa "$(approved_commit users/pb/messages/other kid9)"
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_child child)"
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9 ",\"extra\":$(str x)")"
+expect_commit 403 pa "{\"writes\":[$(request_message_write users/pb/messages/child_deletion_approved_kid9 child_deletion_approved kid9 ',"childNickname":{"integerValue":"1"}')]}"
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9 ",\"timestamp\":{\"timestampValue\":\"$(utc_ago 60)\"}" no-server-time)"
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9 ",\"timestamp\":$(str now)" no-server-time)"
+expect_commit 403 pa "$(approved_commit users/pb/messages/child_deletion_approved_kid9 kid9 '' no-server-time)"
+expect_commit 403 kid9 "$(approved_commit users/pa/messages/child_deletion_approved_kid9 kid9)"
+expect_commit 200 pa "{\"writes\":[$(request_message_write users/pb/messages/child_deletion_approved_kid9 child_deletion_approved kid9)]}"
+expect_status 200 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' pa
 seed 'users/stranger/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}"
 expect_status 403 DELETE 'users/pb/messages/delete_request_kid9' '' attacker
 expect_status 403 DELETE 'users/stranger/messages/delete_request_kid9' '' pa
@@ -474,16 +480,21 @@ expect_status 403 DELETE 'users/stranger/messages/delete_request_kid9' '' kid9
 inactive_update() {
   printf '{"update":{"name":%s,"fields":{"isInactive":{"booleanValue":true}}},"updateMask":{"fieldPaths":["isInactive"]},"currentDocument":{"exists":true}}' "$(doc_name "$1")"
 }
-approval="{\"writes\":[
+approval() {
+  printf '%s' "{\"writes\":[
 {\"update\":{\"name\":$(doc_name users/kid9/profile/data),\"fields\":{\"isInactive\":{\"booleanValue\":true},\"pendingDeletion\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"isInactive\",\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
 $(inactive_update users/pa/linkedChildren/kid9),
 $(inactive_update users/pb/linkedChildren/kid9),
 {\"delete\":$(doc_name accountDeletionRequests/kid9)},
 $(child_message_write users/kid9/messages/Approved000000000001 delete_approved),
-{\"update\":{\"name\":$(doc_name users/pb/messages/child_deletion_approved_kid9),\"fields\":{\"type\":$(str child_deletion_approved),\"childUid\":$(str kid9),\"childNickname\":$(str Kid9)}}},
+$1,
 {\"delete\":$(doc_name users/pa/messages/delete_request_kid9)},
 {\"delete\":$(doc_name users/pb/messages/delete_request_kid9)}]}"
-expect_commit 200 pa "$approval"
+}
+expect_commit 403 pa "$(approval "$(approved_write users/pb/messages/child_deletion_approved_kid9 kid9 ",\"timestamp\":{\"timestampValue\":\"$(utc_ago 60)\"}" no-server-time)")"
+expect_commit 403 pa "$(approval "$(approved_write users/pb/messages/child_deletion_approved_kid9 kid9 '' no-server-time)")"
+expect_status 200 GET 'accountDeletionRequests/kid9' '' pa
+expect_commit 200 pa "$(approval "$(approved_write users/pb/messages/child_deletion_approved_kid9 kid9)")"
 expect_status 200 GET 'users/pb/messages/child_deletion_approved_kid9' '' pb
 expect_status 404 GET 'users/pb/messages/delete_request_kid9' '' pb
 

@@ -193,6 +193,24 @@ test("a linked child's request message to a parent is only what the app writes: 
   assert.match(rule, /request\.resource\.data\.timestamp == request\.time/);
 });
 
+test("a co-parent's deletion-approved notice is only what the app writes: fixed id and fields, server time", () => {
+  const messagesBlock = blockFor("match /users/{uid}/messages/{messageId}");
+  const noticeCreates = (messagesBlock.match(/allow create:[^;]*;/g) ?? [])
+    .filter((rule) => /request\.resource\.data\.type\b[^&]*'child_deletion_approved'/.test(rule));
+  assert.equal(noticeCreates.length, 1, "exactly one create for the co-parent's notice");
+  const rule = noticeCreates[0];
+  assert.doesNotMatch(rule, /\|\|/);
+  assert.match(rule, /request\.resource\.data\.type == 'child_deletion_approved'/);
+  assert.match(rule, /messageId == 'child_deletion_approved_' \+ request\.resource\.data\.childUid/);
+  assert.match(rule, /request\.resource\.data\.keys\(\)\.hasOnly\(\['type', 'childUid', 'childNickname', 'timestamp'\]\)/);
+  assert.match(rule, /request\.resource\.data\.timestamp == request\.time/);
+  assert.doesNotMatch(rule, /get\('timestamp'/);
+  assert.match(rule, /request\.resource\.data\.get\('childNickname', ''\)\.size\(\) <= 100/);
+  assert.match(rule, /isLinkedParent\(request\.resource\.data\.childUid\)/);
+  assert.match(rule, /linkedParents\/\$\(uid\)\)/);
+  assert.match(rule, /hasAccountDeletionRequest\(request\.resource\.data\.childUid\)/);
+});
+
 test("rules end with deny-all fallback", () => {
   const fallbackBlock = blockFor("match /{document=**}");
   assert.match(fallbackBlock, /allow read,\s*write:\s*if false;/);
