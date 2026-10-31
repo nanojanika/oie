@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,8 +68,9 @@ fun AnalysisDataTable(
 
     val cellFontSize  = if (largeWindow) MaterialTheme.typography.bodyMedium.fontSize else MaterialTheme.typography.bodySmall.fontSize
     val cellPadding   = if (largeWindow) 6.dp else 4.dp
-    val dateColWidth  = if (largeWindow) 96.dp  else 72.dp
-    val dataCellWidth = if (largeWindow) 100.dp else 80.dp
+    val fontGrowth    = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val dateColWidth  = (if (largeWindow) 96.dp  else 72.dp) * fontGrowth
+    val dataCellWidth = (if (largeWindow) 100.dp else 80.dp) * fontGrowth
     val rowMinHeight  = if (largeWindow) 48.dp  else 0.dp
 
     val sumByDate: Map<String, Float> = sortedDates.associateWith { date ->

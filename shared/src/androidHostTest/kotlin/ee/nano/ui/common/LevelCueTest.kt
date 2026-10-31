@@ -202,14 +202,14 @@ class LevelCueTest {
     }
 
     @Test
-    fun `at font scale 2 a Tabel species cell wraps its mark under the number instead of clipping`() {
+    fun `at font scale 2 a Tabel species cell shows its value and mark whole`() {
         show(AppLanguage.ET, fontScale = 2f) {
             AnalysisDataTable(tableState(value = "1234"), monitoredSymptomIds = emptySet(), allSymptoms = emptyList())
         }
 
         val text = "1234 ●●●"
         val layout = textLayout(composeRule.onNodeWithText(text, useUnmergedTree = true))
-        assertEquals("the mark wraps under the number", 2, layout.lineCount)
+        assertTrue("the value or the mark is split over lines", layout.lineCount <= 2)
         assertTrue("the cell cuts its lines", !layout.didOverflowHeight)
         assertEquals("a line is cut short", text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
         (0 until layout.lineCount).forEach { line ->
