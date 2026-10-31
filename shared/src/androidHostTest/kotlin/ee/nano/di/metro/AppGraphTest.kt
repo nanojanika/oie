@@ -45,6 +45,44 @@ class AppGraphTest {
     }
 
     @Test
+    fun `phase 4 roles share one instance, as koin's binds did`() {
+        assertSame(graph.userProfileStore, graph.userProfileRepository)
+        assertSame(graph.userProfileStore, graph.personCacheRepository)
+        assertSame(graph.userProfileStore, graph.syncProfileStore)
+        assertSame(graph.medicationRepository, graph.medicationCatalog)
+        assertSame(graph.medicationRepository, graph.medicationCourses)
+        assertSame(graph.medicationRepository, graph.medicationTakenLogs)
+        assertSame(graph.pollenForecastRepository, graph.pollenForecastRepositoryRole)
+        assertSame(graph.medicationChangeSignal, graph.medicationChangeSignal)
+        assertSame(graph.dayWriteLocks, graph.dayWriteLocks)
+    }
+
+    @Test
+    fun `phase 4 data layer resolves over one database`() {
+        val database = graph.diaryDatabase
+        try {
+            assertSame(database, graph.diaryDatabase)
+            assertSame(graph.diaryDao, graph.diaryDao)
+            graph.symptomDao
+            graph.medicationDao
+            graph.pollenRepository
+            graph.openMeteoRemoteDataSource
+            graph.diaryEntryRepository
+            graph.symptomCatalogRepository
+            graph.dayMarkRepository
+            graph.pendingCleanupRepository
+            graph.outboxRepository
+            graph.localDataWipe
+            graph.selectedContextRepository
+            graph.pendingExportFileStore
+            graph.csvFileWriter
+        } finally {
+            graph.httpClient.close()
+            database.close()
+        }
+    }
+
+    @Test
     fun `the process graph is created once`() {
         val first = initAppGraph(app, BuildFlags.PRODUCTION)
         assertSame(first, initAppGraph(app, BuildFlags.PRODUCTION.copy(debug = true)))

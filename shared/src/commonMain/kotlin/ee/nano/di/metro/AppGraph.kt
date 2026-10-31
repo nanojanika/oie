@@ -15,6 +15,35 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import ee.nano.app.BuildFlags
 import ee.nano.data.local.DatabaseBuilderFactory
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.MedicationDao
+import ee.nano.data.local.SymptomDao
+import ee.nano.data.remote.OpenMeteoRemoteDataSource
+import ee.nano.data.remote.PollenApiService
+import ee.nano.data.remote.PollenForecastApiService
+import ee.nano.data.repository.PollenForecastRepository
+import ee.nano.domain.repository.ICsvFileWriter
+import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IMedicationCatalog
+import ee.nano.domain.repository.IMedicationCourses
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IMedicationTakenLogs
+import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.repository.IPendingExportFileStore
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IPollenForecastRepository
+import ee.nano.domain.repository.IPollenRepository
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
+import ee.nano.domain.repository.ISyncProfileStore
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.usecase.DayWriteLocks
+import ee.nano.notification.MedicationChangeSignal
+import io.ktor.client.HttpClient
 import ee.nano.data.local.KeyValueStore
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.repository.CacheFileSystem
@@ -46,6 +75,37 @@ interface AppGraph : ViewModelGraph {
     val csvFilePlatform: CsvFilePlatform
     val installReplanMarker: InstallReplanMarker
     val httpClientEngine: HttpClientEngine
+
+    val diaryDatabase: DiaryDatabase
+    val diaryDao: DiaryDao
+    val symptomDao: SymptomDao
+    val medicationDao: MedicationDao
+    val httpClient: HttpClient
+    val pollenApiService: PollenApiService
+    @Named(OPEN_METEO) val forecastApiService: PollenForecastApiService
+    val openMeteoRemoteDataSource: OpenMeteoRemoteDataSource
+    val pollenRepository: IPollenRepository
+    val pollenForecastRepository: PollenForecastRepository
+    val pollenForecastRepositoryRole: IPollenForecastRepository
+    val diaryEntryRepository: IDiaryEntryRepository
+    val symptomCatalogRepository: ISymptomCatalogRepository
+    val dayMarkRepository: IDayMarkRepository
+    val pendingCleanupRepository: IPendingCleanupRepository
+    val outboxRepository: IOutboxRepository
+    val localDataWipe: ILocalDataWipe
+    val selectedContextRepository: ISelectedContextRepository
+    val pendingExportFileStore: IPendingExportFileStore
+    val csvFileWriter: ICsvFileWriter
+    val dayWriteLocks: DayWriteLocks
+    val userProfileStore: UserProfileStore
+    val userProfileRepository: IUserProfileRepository
+    val personCacheRepository: IPersonCacheRepository
+    val syncProfileStore: ISyncProfileStore
+    val medicationRepository: IMedicationRepository
+    val medicationCatalog: IMedicationCatalog
+    val medicationCourses: IMedicationCourses
+    val medicationTakenLogs: IMedicationTakenLogs
+    val medicationChangeSignal: MedicationChangeSignal
 
     @DependencyGraph.Factory
     fun interface Factory {
