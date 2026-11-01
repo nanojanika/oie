@@ -11,6 +11,7 @@ import android.os.Build
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +29,8 @@ class MedicationReminderScheduler(
     private val medications: IMedicationRepository,
     private val personCache: IPersonCacheRepository,
     private val clock: IClock,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val deletionGuard: AccountDeletionGuard = AccountDeletionGuard()
 ) : IMedicationReminderScheduler {
 
     private val context: Context = context.applicationContext
@@ -57,7 +59,7 @@ class MedicationReminderScheduler(
             cancelAlarm(entry)
             return
         }
-        if (tallinnDate(trigger) == tallinnDate(nowMillis())) cancelSnooze(entry)
+        if (tallinnDate(trigger) == tallinnDate(nowMillis()) && !deletionGuard.running.value) cancelSnooze(entry)
         setAlarm(entry, medicationName, trigger, personName, isCustom)
     }
 
@@ -124,8 +126,9 @@ class MedicationReminderScheduler(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setWakeAlarm(alarmManager, triggerAtMillis, pending, entry.id)
-        AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
+        if (setWakeAlarm(alarmManager, triggerAtMillis, pending, entry.id)) {
+            AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
+        }
     }
 
     private fun setWakeAlarm(
@@ -133,7 +136,14 @@ class MedicationReminderScheduler(
         triggerAtMillis: Long,
         pending: PendingIntent,
         entryId: Long
-    ) {
+    ): Boolean {
+        val armed = !deletionGuard.running.value
+        if (armed) armWakeAlarm(alarmManager, triggerAtMillis, pending, entryId)
+        else AppLog.i(TAG) { "Not arming entry $entryId: the account is being deleted" }
+        return armed
+    }
+
+    private fun armWakeAlarm(alarmManager: AlarmManager, triggerAtMillis: Long, pending: PendingIntent, entryId: Long) {
         val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         ExactAlarmGrant.record(context, exactAllowed)
         if (!exactAllowed) {
@@ -272,9 +282,9 @@ class MedicationReminderScheduler(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setWakeAlarm(alarmManager, trigger, pending, shown.entryId)
-        AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for $SNOOZE_MINUTES mins (${snooze.snoozeCount} of $MAX_SNOOZES)" }
-        return true
+        val armed = setWakeAlarm(alarmManager, trigger, pending, shown.entryId)
+        if (armed) AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for $SNOOZE_MINUTES mins (${snooze.snoozeCount} of $MAX_SNOOZES)" }
+        return armed
     }
 
     override fun cancelAndScheduleNext(
@@ -313,14 +323,16 @@ class MedicationReminderScheduler(
     internal suspend fun rescheduleAllRemindersGated(
         open: (Context) -> Any? = { DatabaseUpdateNotice.openOrNotify(it) }
     ): Boolean {
-        if (open(context) == null) return false
+        val deletions = deletionGuard.since()
+        if (!deletions.isClear() || open(context) == null) return false
         rescheduleAllRemindersAndAwait()
-        return true
+        return deletions.isClear()
     }
 
     override suspend fun replanAllReminders(): Boolean = rescheduleAllRemindersGated()
 
     suspend fun rescheduleAllRemindersAndAwait(): Unit = replanLock.withLock {
+        val deletions = deletionGuard.since()
         val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
         val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
@@ -328,6 +340,7 @@ class MedicationReminderScheduler(
         AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
         enabledEntries.forEach { entry ->
+            if (!deletions.isClear()) return@withLock
             val record = records[entry.medicationId]
             val personName = personCache.getPersonName(entry.targetUid)
             scheduleReminder(entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)

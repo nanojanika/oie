@@ -30,6 +30,7 @@ import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.notification.ReminderSyncInstallState
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.InstallRecord
 import ee.nano.sync.RemoteWriteOrder
@@ -61,6 +62,7 @@ internal fun syncService(
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     installRecord: InstallRecord = TestInstallRecord(),
     clock: IClock = DefaultClock(),
+    accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
 ) = SyncService(
     scope = scope,
     profileStore = profileStore,
@@ -81,6 +83,7 @@ internal fun syncService(
     ioDispatcher = ioDispatcher,
     clock = clock,
     writeOrder = writeOrder,
+    accountDeletionGuard = accountDeletionGuard,
 )
 
 internal class TestInstallRecord(

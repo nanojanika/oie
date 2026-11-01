@@ -7,11 +7,10 @@ import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.FirestoreFields as F
+import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
@@ -117,19 +116,21 @@ internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {
     }
 }
 
-internal class AccountDeletionGuard {
-    @PublishedApi internal val lock = Mutex()
-    @PublishedApi internal val runningState = MutableStateFlow(false)
-    val running: StateFlow<Boolean> = runningState.asStateFlow()
-
-    inline fun <T> runIfFree(refused: T, block: () -> T): T = lock.runIfFree(refused) {
-        runningState.value = true
+internal suspend fun ILocalDataWipe.clearAllUserDataRetrying(): Boolean {
+    repeat(LOCAL_WIPE_ATTEMPTS) { attempt ->
+        if (attempt > 0) delay(LOCAL_WIPE_RETRY_DELAY_MS)
         try {
-            block()
-        } finally {
-            runningState.value = false
+            clearAllUserData()
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(BATCH_TAG, "Local wipe after the account deletion failed (attempt ${attempt + 1})", e)
         }
     }
+    return false
 }
 
+private const val LOCAL_WIPE_ATTEMPTS = 2
+private const val LOCAL_WIPE_RETRY_DELAY_MS = 500L
 private const val BATCH_TAG = "SyncTarget"

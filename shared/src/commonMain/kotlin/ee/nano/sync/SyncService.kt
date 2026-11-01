@@ -30,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -60,6 +59,7 @@ class SyncService internal constructor(
     ioDispatcher: CoroutineDispatcher,
     private val clock: IClock,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
+    private val accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
     RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
     private val authManager = AuthSyncManager(scope)
@@ -122,7 +122,6 @@ class SyncService internal constructor(
 
     private val listenerManager = FirestoreListenerManager()
     private val ownRoomLock = Mutex()
-    private val accountDeletionGuard = AccountDeletionGuard()
     override val accountDeletionRunning: StateFlow<Boolean> get() = accountDeletionGuard.running
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
     private val ownMirror = OwnMirror(diaryManager, medicationManager)
@@ -440,10 +439,11 @@ class SyncService internal constructor(
     override fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     override suspend fun deleteAccount(): Boolean {
-        return accountDeletionGuard.runIfFree(refused = false) {
+        return accountDeletionGuard.runIfFree(false, { reminders.rescheduleAllReminders(); rescheduleSyncedReminders() }) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
             try {
+                accountDeletionGuard.awaitWritesBeforeReading { db.waitForPendingWrites() }
                 val userDoc = db.collection("users").document(uid)
                 val ownMarks = db.marksRoot(uid, uid, isDependent = false)
                 val data = mutableListOf<DocumentReference>()
@@ -482,6 +482,7 @@ class SyncService internal constructor(
                 authManager.setLastError("sync.error.account_delete_failed")
                 return false
             }
+            accountDeletionGuard.remoteFinished()
             try {
                 cancelAllReminders()
             } catch (e: CancellationException) {
@@ -489,27 +490,12 @@ class SyncService internal constructor(
             } catch (e: Exception) {
                 AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
             }
-            val wiped = clearLocalUserData()
+            val wiped = localDataWipe.clearAllUserDataRetrying()
             profileStore.clearProfile()
             authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
             if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
             return true
         }
-    }
-
-    private suspend fun clearLocalUserData(): Boolean {
-        repeat(LOCAL_WIPE_ATTEMPTS) { attempt ->
-            if (attempt > 0) delay(LOCAL_WIPE_RETRY_DELAY_MS)
-            try {
-                localDataWipe.clearAllUserData()
-                return true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Local wipe after the account deletion failed (attempt ${attempt + 1})", e)
-            }
-        }
-        return false
     }
 
     override fun createDependent(parentUid: String, nickname: String, avatar: String) = profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
@@ -708,8 +694,6 @@ class SyncService internal constructor(
     companion object {
         private const val TAG = "SyncService"
         internal const val FIRST_CHILDREN_SNAPSHOT_WAIT_MS = 2_000L
-        private const val LOCAL_WIPE_ATTEMPTS = 2
-        private const val LOCAL_WIPE_RETRY_DELAY_MS = 500L
     }
 }
 

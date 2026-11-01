@@ -123,6 +123,10 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
             withCompletionHandler(UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
             return
         }
+        if (droppedForAccountDeletion(ReminderEntryPoint.deletionGuard.since(), DELEGATE_TAG, "Reminder ${willPresentNotification.request.identifier}")) {
+            withCompletionHandler(0UL)
+            return
+        }
         ReminderEntryPoint.scheduler.requestRefill()
         withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
     }
@@ -184,6 +188,12 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
         IosNotificationCenter.removeDelivered(listOf(identifier))
         ReminderEntryPoint.scheduler.cancelSnoozeReminder(shown.entryId, shown.targetUid)
 
+        val deletions = ReminderEntryPoint.deletionGuard.since()
+        if (droppedForAccountDeletion(deletions, DELEGATE_TAG, "Taken action for ${shown.entryId}")) {
+            finish()
+            return
+        }
+
         ReminderEntryPoint.scope.launch(start = CoroutineStart.ATOMIC) {
             completeTakenAction(
                 work = {
@@ -195,7 +205,8 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
                             ReminderSyncRoles.auth,
                             ReminderSyncRoles.linkedChildren,
                             ReminderSyncRoles.medicationWrites,
-                            ReminderSyncRoles.remoteDeletes
+                            ReminderSyncRoles.remoteDeletes,
+                            deletions
                         )
                     )
                 },

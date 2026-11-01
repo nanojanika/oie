@@ -73,6 +73,7 @@ class FakeFirestore {
     init {
         every { nativeDb.collection(any()) } answers { collection(firstArg()) }
         every { nativeDb.batch() } answers { newBatch() }
+        every { nativeDb.waitForPendingWrites() } answers { Tasks.forResult(null) }
     }
 
     fun seed(path: String, data: Map<String, Any?> = emptyMap()) {

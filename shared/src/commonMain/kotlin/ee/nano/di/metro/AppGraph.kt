@@ -93,6 +93,7 @@ import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import ee.nano.notification.ReminderSyncInstallState
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.IdentitySwitchTidyUp
 import ee.nano.sync.InstallRecord
@@ -161,6 +162,7 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
 
     val firebaseProvider: IFirebaseProvider
     val remoteWriteOrder: RemoteWriteOrder
+    val accountDeletionGuard: AccountDeletionGuard
     val syncService: SyncService
     val syncAuthState: SyncAuthState
     val ownRemoteData: OwnRemoteData

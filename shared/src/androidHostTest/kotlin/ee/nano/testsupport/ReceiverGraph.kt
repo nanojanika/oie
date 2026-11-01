@@ -19,6 +19,7 @@ import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.notification.ReminderRoleBindings
 import ee.nano.notification.ReminderRoles
 import ee.nano.notification.ReminderSyncRoleSource
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
 import kotlinx.coroutines.Job
@@ -47,7 +48,7 @@ internal fun bindReceiverSyncRoles(roles: FakeSyncRoles) {
 
 internal fun bindReceiverMedications(app: Application, medications: IMedicationRepository) {
     val graph = receiverGraph
-    val scheduler = MedicationReminderScheduler(app, medications, graph.personCacheRepository, graph.clock, graph.applicationScope)
+    val scheduler = MedicationReminderScheduler(app, medications, graph.personCacheRepository, graph.clock, graph.applicationScope, graph.accountDeletionGuard)
     ReminderRoleBindings.roles = object : GraphReminderRoles(graph) {
         override val medications: IMedicationRepository = medications
         override val scheduler: MedicationReminderScheduler = scheduler
@@ -59,6 +60,8 @@ private val receiverGraph: AppGraph get() = checkNotNull(appGraphOrNull) { "star
 private val receiverRoles: ReminderRoles get() = checkNotNull(ReminderRoleBindings.roles) { "startReceiverGraph() has not run" }
 
 internal fun receiverScheduler(): MedicationReminderScheduler = receiverRoles.scheduler
+
+internal fun receiverDeletionGuard(): AccountDeletionGuard = receiverRoles.deletionGuard
 
 internal fun receiverDatabase(): DiaryDatabase = receiverRoles.database
 

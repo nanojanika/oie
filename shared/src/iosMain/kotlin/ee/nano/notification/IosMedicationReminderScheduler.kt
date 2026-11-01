@@ -9,6 +9,7 @@ import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
 import ee.nano.util.AppStrings
@@ -42,7 +43,8 @@ internal data class PlannedCourse(
 internal class IosReminderSources(
     val medications: IMedicationRepository,
     val personCache: IPersonCacheRepository,
-    val profile: IUserProfileRepository
+    val profile: IUserProfileRepository,
+    val deletionGuard: AccountDeletionGuard = AccountDeletionGuard()
 )
 
 internal class IosReminderStores(
@@ -62,6 +64,7 @@ internal class IosMedicationReminderScheduler(
     private val medications: IMedicationRepository = sources.medications
     private val personCache: IPersonCacheRepository = sources.personCache
     private val profile: IUserProfileRepository = sources.profile
+    private val deletionGuard: AccountDeletionGuard = sources.deletionGuard
     private val fireLog: KeyValueStore = stores.fireLog
     private val planStore: KeyValueStore = stores.planStore
 
@@ -89,6 +92,35 @@ internal class IosMedicationReminderScheduler(
                 }
             }
         }
+        scope.launch {
+            var wasRunning = false
+            deletionGuard.running.collect { running ->
+                if (running) withdrawPendingForDeletion() else if (wasRunning) requestRefill()
+                wasRunning = running
+            }
+        }
+    }
+
+    private suspend fun withdrawPendingForDeletion() {
+        try {
+            refillLock.withLock {
+                val now = nowMillis()
+                synchronized(lock) {
+                    courses.toMap().forEach { (key, course) ->
+                        val delivered = course.handed.filter { it <= now }
+                        if (delivered.size != course.handed.size) putLocked(key, course.copy(handed = delivered))
+                    }
+                }
+                IosNotificationCenter.removePending(
+                    IosNotificationCenter.pendingRequests().map { it.identifier }.filter { ReminderRolling.isReminderRequest(it) }
+                )
+            }
+            AppLog.i(TAG) { "Pending reminders withdrawn: the account is being deleted" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Withdrawing the pending reminders for an account deletion failed", e)
+        }
     }
 
     private fun nowMillis(): Long = clock.nowInstant().toEpochMilliseconds()
@@ -109,7 +141,7 @@ internal class IosMedicationReminderScheduler(
             requestRefill()
             return
         }
-        if (ReminderPlanning.tallinnDate(trigger) == ReminderPlanning.tallinnDate(now)) cancelSnooze(entry)
+        if (ReminderPlanning.tallinnDate(trigger) == ReminderPlanning.tallinnDate(now) && !deletionGuard.running.value) cancelSnooze(entry)
         setAlarm(entry, medicationName, trigger, personName, isCustom)
         requestRefill()
     }
@@ -134,6 +166,10 @@ internal class IosMedicationReminderScheduler(
         if (ReminderPlanning.isPastCourseEnd(entry, triggerAtMillis)) {
             AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date ${entry.endDate}" }
             cancelAlarmById(alarmId, entry.targetUid)
+            return
+        }
+        if (deletionGuard.running.value) {
+            AppLog.i(TAG) { "Not arming entry ${entry.id}: the account is being deleted" }
             return
         }
         val payload = ReminderPayload.forAlarm(entry, medicationName, personName, isCustom, triggerAtMillis)
@@ -205,8 +241,12 @@ internal class IosMedicationReminderScheduler(
         val now = nowMillis()
         val doseDay = shown.doseDay ?: ReminderPlanning.tallinnDate(now)
         val trigger = ReminderPlanning.snoozeTrigger(now, doseDay, shown.snoozeCount)
-        if (trigger == null) {
-            AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES} on $doseDay" }
+        if (trigger == null || deletionGuard.running.value) {
+            if (trigger == null) {
+                AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES} on $doseDay" }
+            } else {
+                AppLog.i(TAG) { "Not arming entry ${shown.entryId}: the account is being deleted" }
+            }
             return false
         }
         val snooze = shown.copy(isSnooze = true, triggerMillis = trigger, doseDay = doseDay, snoozeCount = shown.snoozeCount + 1)
@@ -253,22 +293,25 @@ internal class IosMedicationReminderScheduler(
     }
 
     internal suspend fun rescheduleAllRemindersGated(): Boolean {
-        if (opener.open() != null) return false
+        val deletions = deletionGuard.since()
+        if (!deletions.isClear() || opener.open() != null) return false
         rescheduleAllRemindersAndAwait()
-        return true
+        return deletions.isClear()
     }
 
     override suspend fun replanAllReminders(): Boolean = rescheduleAllRemindersGated()
 
     suspend fun rescheduleAllRemindersAndAwait() {
         replanLock.withLock {
+            val deletions = deletionGuard.since()
             val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
             val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
             val enabledEntries = entries.filter { it.reminderEnabled }
 
             AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
-            enabledEntries.forEach { entry ->
+            for (entry in enabledEntries) {
+                if (!deletions.isClear()) return
                 val record = records[entry.medicationId]
                 val personName = personCache.getPersonName(entry.targetUid)
                 scheduleReminder(entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)
@@ -309,6 +352,8 @@ internal class IosMedicationReminderScheduler(
     )
 
     private suspend fun refill() {
+        val deletions = deletionGuard.since()
+        if (droppedForAccountDeletion(deletions, TAG, "Reminder refill")) return
         val now = nowMillis()
         val today = ReminderPlanning.tallinnDate(now)
         val snapshot = synchronized(lock) { courses.mapValues { (key, course) -> (versions[key] ?: 0L) to course } }
@@ -318,6 +363,10 @@ internal class IosMedicationReminderScheduler(
         for ((key, versioned) in snapshot) {
             val (version, course) = versioned
             outcomes[key] = refillCourse(version, course, now, today, databaseOpen)
+        }
+        if (droppedForAccountDeletion(deletions, TAG, "Reminder refill")) return
+        outcomes.values.forEach { outcome ->
+            outcome.settled.lastFired?.let { recordFired(outcome.course.payload.targetUid, outcome.course.payload.entryId, it) }
         }
         val candidates = outcomes.values.flatMap { it.candidates }
 
@@ -350,7 +399,6 @@ internal class IosMedicationReminderScheduler(
             val day = if (firesNow) today else ReminderPlanning.tallinnDate(trigger)
             decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
         }
-        settled.lastFired?.let { recordFired(payload.targetUid, payload.entryId, it) }
         val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
         val candidates = mutableListOf<WindowCandidate<ReminderPayload>>()
         settled.fireNow?.let { missed ->
