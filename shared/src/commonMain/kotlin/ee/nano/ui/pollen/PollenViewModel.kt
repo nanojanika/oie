@@ -16,6 +16,7 @@ import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.model.PollenDataPoint
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.PollenStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
@@ -142,6 +143,7 @@ class PollenViewModel(
     private val _externalSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+    private val _externalDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
 
     private var shownTargetUid: String? = null
 
@@ -162,8 +164,10 @@ class PollenViewModel(
         _externalSymptomMarks.value = snapshot.marks
         _externalMedicationEntries.value = snapshot.medicationEntries
         _externalMedicationRecords.value = snapshot.medicationRecords
+        _externalDiaryDetails.value = snapshot.diaryDetails
         if (!load) return
-        if (showSymptoms.value && (personChanged || before.marks != snapshot.marks)) loadSymptomMarks()
+        val reloadSymptoms = personChanged || before.marks != snapshot.marks || before.diaryDetails != snapshot.diaryDetails
+        if (showSymptoms.value && reloadSymptoms) loadSymptomMarks()
         val reloadMedications = personChanged ||
             before.medicationEntries != snapshot.medicationEntries ||
             before.medicationRecords != snapshot.medicationRecords
@@ -345,26 +349,16 @@ class PollenViewModel(
                         .toSet()
                 } else emptySet()
 
-                val symptomRecords = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
                 val diarySymptoms = diaryEntries.getDiarySymptomsInRange(startIso, endIso, targetUid)
                 val entries = diaryEntries.getEntriesInRange(startIso, endIso, targetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }
+                val localSymptoms = diarySymptoms.mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds } }
+                val syncedDetails = _externalDiaryDetails.value.filter { it.entry.date in startIso..endIso }
 
-                val specificIds = symptomIds.filter { it > 0 }
-                val filteredDiarySymptoms = when {
-                    monitorsAllSymptoms -> diarySymptoms
-                    specificIds.isNotEmpty() -> diarySymptoms.filter { it.symptomId in specificIds }
-                    else -> emptyList()
+                val specificIds = symptomIds.filter { it > 0 }.toSet()
+                val symptomsMap = pollenSymptomLabels(localSymptoms, syncedDetails, symptomCatalog.getAllSymptomsOnce()) { id ->
+                    monitorsAllSymptoms || id in specificIds
                 }
-
-                val symptomsMap = filteredDiarySymptoms
-                    .mapNotNull { ds ->
-                        val date = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
-                        val record = symptomRecords[ds.symptomId] ?: return@mapNotNull null
-                        date to "${record.icon} ${record.nameEt}"
-                    }
-                    .groupBy({ it.first }, { it.second })
-                    .mapValues { it.value.distinct() }
 
                 ensureActive()
                 _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
