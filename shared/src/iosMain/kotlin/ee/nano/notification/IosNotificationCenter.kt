@@ -36,6 +36,8 @@ internal object IosNotificationCenter {
 
     const val USER_INFO_PAYLOAD = "ee.nano.reminderPayload"
 
+    const val USER_INFO_ACCOUNT = "ee.nano.reminderAccount"
+
     private val center: UNUserNotificationCenter get() = UNUserNotificationCenter.currentNotificationCenter()
 
     fun registerCategories(lang: AppLanguage) {
@@ -54,13 +56,18 @@ internal object IosNotificationCenter {
         center.setNotificationCategories(setOf(category))
     }
 
-    fun content(title: String, body: String, payload: ReminderPayload): UNMutableNotificationContent =
+    fun content(title: String, body: String, payload: ReminderPayload, accountUid: String?): UNMutableNotificationContent =
         UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(body)
             setSound(UNNotificationSound.defaultSound())
             setCategoryIdentifier(CATEGORY_ID)
-            setUserInfo(mapOf<Any?, Any?>(USER_INFO_PAYLOAD to payload.encode()))
+            setUserInfo(
+                buildMap<Any?, Any?> {
+                    put(USER_INFO_PAYLOAD, payload.encode())
+                    accountUid?.let { put(USER_INFO_ACCOUNT, it) }
+                }
+            )
         }
 
     fun add(identifier: String, content: UNMutableNotificationContent, trigger: UNNotificationTrigger) {
@@ -93,6 +100,8 @@ internal object IosNotificationCenter {
     fun payloadOf(request: UNNotificationRequest): ReminderPayload? =
         if (!ReminderRolling.isReminderRequest(request.identifier)) null
         else ReminderPayload.decodeOrNull(request.content.userInfo[USER_INFO_PAYLOAD] as? String)
+
+    fun accountOf(request: UNNotificationRequest): String? = request.content.userInfo[USER_INFO_ACCOUNT] as? String
 
     private const val TAG = "IosNotificationCenter"
 }

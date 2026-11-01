@@ -60,15 +60,17 @@ class MedicationReminderScheduler(
             return
         }
         if (tallinnDate(trigger) == tallinnDate(nowMillis()) && !deletionGuard.running.value) cancelSnooze(entry)
-        setAlarm(entry, medicationName, trigger, personName, isCustom)
+        setAlarm(entry, medicationName, trigger, personName, isCustom, armedFor = null)
     }
 
+    @Suppress("LongParameterList")
     fun scheduleNextReminder(
         entry:             MedicationEntry,
         medicationName:    String,
         prevTriggerMillis: Long = nowMillis(),
         personName:        String? = null,
-        isCustom:          Boolean
+        isCustom:          Boolean,
+        armedFor:          String? = null
     ) {
         if (!entry.reminderEnabled) return
 
@@ -78,15 +80,17 @@ class MedicationReminderScheduler(
             nowMillis()
         )
             ?: return
-        setAlarm(entry, medicationName, nextTrigger, personName, isCustom)
+        setAlarm(entry, medicationName, nextTrigger, personName, isCustom, armedFor)
     }
 
+    @Suppress("LongParameterList")
     private fun setAlarm(
         entry:            MedicationEntry,
         medicationName:   String,
         triggerAtMillis:  Long,
         personName:       String?,
-        isCustom:         Boolean
+        isCustom:         Boolean,
+        armedFor:         String?
     ) {
         cancelLegacyAlarm(entry.id)
         val alarmId = alarmEntryId(entry)
@@ -119,6 +123,7 @@ class MedicationReminderScheduler(
             putExtra(MedicationReminderReceiver.EXTRA_START_DATE, entry.startDate)
             putExtra(MedicationReminderReceiver.EXTRA_END_DATE, entry.endDate)
             entry.remoteId?.let { putExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, it) }
+            (armedFor ?: ReminderSyncRoles.auth?.currentUid?.value)?.let { putExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID, it) }
         }
         val pending = PendingIntent.getBroadcast(
             context,

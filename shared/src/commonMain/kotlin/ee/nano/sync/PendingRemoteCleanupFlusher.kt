@@ -50,7 +50,8 @@ internal class PendingRemoteCleanupFlusher(
     private val stamps: RemoteStamps,
     private val restoreCheck: RestoredQueueCheck,
     clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    writeOrder: RemoteWriteOrder = RemoteWriteOrder()
+    writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
+    private val deletionGuard: AccountDeletionGuard
 ) : RemoteCleanupFlush, BacklogDrain {
 
     private val remoteCleanupLock = Mutex()
@@ -61,6 +62,8 @@ internal class PendingRemoteCleanupFlusher(
 
     private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
     private val retryScheduled = AtomicBoolean(false)
+
+    private val flushAfterDeletion = AtomicBoolean(false)
 
     private val deleteOutbox = RemoteDeleteOutbox(
         scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
@@ -77,26 +80,42 @@ internal class PendingRemoteCleanupFlusher(
                 syncAuth.currentUid,
                 profileStore.profileFlow,
                 linkedChildrenData.linkedChildren,
-                dependentsData.dependents
-            ) { uid, profile, children, dependents ->
+                dependentsData.dependents,
+                deletionGuard.running
+            ) { uid, profile, children, dependents, deleting ->
                 FlushTrigger(
                     uid = uid,
                     active = !profile.isInactive,
                     children = children.filterNot { it.isInactive }.mapTo(HashSet()) { it.uid },
-                    dependents = dependents.mapTo(HashSet()) { it.id }
+                    dependents = dependents.mapTo(HashSet()) { it.id },
+                    deleting = deleting
                 )
             }
                 .distinctUntilChanged()
-                .collect { if (it.uid != null && it.active) flushPendingRemoteCleanups() }
+                .collect { if (it.uid != null && it.active && !it.deleting) flushPendingRemoteCleanups() }
         }
     }
 
-    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
+    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>, val deleting: Boolean)
 
     private fun onSendFailure(e: Exception) {
         when {
             e.isPermissionDenied() -> diaryWrites.reportWriteRejected()
             e.isRetryable() -> scheduleRetry()
+        }
+    }
+
+    private fun leftForDeletion() {
+        if (deletionGuard.localDataLeft) {
+            AppLog.i(SYNC_VIEW_MODEL_LOG_TAG) { "remote cleanups held: a deleted account's rows are still on this device" }
+            return
+        }
+        AppLog.i(SYNC_VIEW_MODEL_LOG_TAG) { "remote cleanups left to the account deletion" }
+        if (flushAfterDeletion.compareAndSet(false, true)) {
+            deletionGuard.flushWhenReleased(scope) {
+                flushAfterDeletion.store(false)
+                flushPendingRemoteCleanups()
+            }
         }
     }
 
@@ -134,8 +153,13 @@ internal class PendingRemoteCleanupFlusher(
     }
 
     private suspend fun runPendingRemoteCleanups(): DrainResult {
+        val deletions = deletionGuard.since()
         val ownUid = syncAuth.currentUid.value ?: return DrainResult.LEFT
         if (profileStore.profileFlow.value.isInactive) return DrainResult.LEFT
+        if (!deletions.queueMaySend()) {
+            leftForDeletion()
+            return DrainResult.LEFT
+        }
         val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
             logCleanupFailure("pending remote cleanups unreadable", e)
             return DrainResult.RETRY
@@ -152,7 +176,9 @@ internal class PendingRemoteCleanupFlusher(
                 continue
             }
             try {
-                if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id) else left = true
+                val sent = deletions.writeIfClear { runRemoteCleanup(cleanup, uid) }
+                if (sent == true) pendingCleanups.deletePendingRemoteCleanup(cleanup.id) else left = true
+                if (sent == null) leftForDeletion()
             } catch (e: SyncService.ChildUnlinkedException) {
                 left = true
             } catch (e: CancellationException) {

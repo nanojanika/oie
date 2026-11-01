@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.AppLog
 
@@ -24,3 +25,12 @@ internal suspend fun sendUnlessDeleting(deletions: AccountDeletionGuard.Since?, 
     if (deletions == null) upload()
     else if (deletions.writeIfClear(upload) == null) AppLog.i(tag) { "Taken fact not sent: the account is being deleted" }
 }
+
+internal fun reminderAccountUid(auth: SyncAuthState?, storedUid: String?): String? = auth?.currentUid?.value ?: storedUid
+
+internal fun takenActionForeign(shownForUid: String?, signedInNow: String?, deletions: AccountDeletionGuard.Since?, hasRoomCourse: Boolean): Boolean =
+    when {
+        deletions?.takenFactMaySend(hasRoomCourse = true) == false -> true
+        shownForUid != null && signedInNow != null -> shownForUid != signedInNow
+        else -> deletions?.takenFactMaySend(hasRoomCourse) == false
+    }

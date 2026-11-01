@@ -115,7 +115,8 @@ private suspend fun recordTakenDose(course: ReminderCourseRef, targetUid: String
         medications.getMedicationEntryByFlexibleId(entryId, targetUid)
             ?.takeIf { sameTarget(it.targetUid, targetUid) }
     }
-    val trustedEntry = byId ?: medications.findCourseByMatch(course, targetUid)
+    val foreign = takenActionForeign(sync.shownForUid, TakenActionSync.signedInAccount(syncAuth), sync.deletions, hasRoomCourse = byId != null)
+    val trustedEntry = byId ?: if (foreign) null else medications.findCourseByMatch(course, targetUid)
     val existing = trustedEntry?.let {
         medications.getMedicationTakenLogForDate(it.id, today, targetUid)
     }
@@ -135,6 +136,10 @@ private suspend fun recordTakenDose(course: ReminderCourseRef, targetUid: String
     trustedEntry?.takeIf { it.startDate == it.endDate }?.let { completeSingleDayCourse(medications, it, targetUid, sync) }
     signalOpenDiary(trustedEntry)
 
+    if (foreign) {
+        AppLog.i(REMINDER_TAKEN_TAG) { "Taken fact not sent: the notification is another account's" }
+        return
+    }
     uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, takenAt, targetUid, sync)
 }
 
@@ -194,8 +199,13 @@ internal data class TakenActionSync(
     val linkedChildren: LinkedChildrenData? = null,
     val medicationWrites: MedicationRemoteWrites? = null,
     val remoteDeletes: RemoteDeleteQueue? = null,
-    val deletions: AccountDeletionGuard.Since? = null
-)
+    val deletions: AccountDeletionGuard.Since? = null,
+    val shownForUid: String? = null
+) {
+    companion object {
+        fun signedInAccount(auth: SyncAuthState?): String? = reminderAccountUid(auth, ReminderEntryPoint.profile.get().firebaseUid)
+    }
+}
 
 private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =
     linkedChildren?.isInactiveLinkedChild(targetUid) ?: personCache.isPersonInactive(targetUid)

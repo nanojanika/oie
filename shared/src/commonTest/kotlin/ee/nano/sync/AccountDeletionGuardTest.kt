@@ -101,4 +101,64 @@ class AccountDeletionGuardTest {
 
         assertTrue(guard.runIfFree(false) { guard.awaitWritesBeforeReading { awaitCancellation() }; guard.remoteFinished(); true })
     }
+
+    @Test
+    fun `writes still in flight after the wait fail the deletion instead of leaving an orphan`() = runTest {
+        val hang = CompletableDeferred<Unit>()
+        val write = async { guard.since().writeIfClear { hang.await() } }
+        runCurrent()
+        var read = false
+
+        val failed = async {
+            runCatching { guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; read = true; true } }.exceptionOrNull()
+        }
+        advanceTimeBy(10_100)
+        assertTrue(failed.await() is AccountDeletionGuard.WritesInFlightException)
+        assertFalse(read, "nothing was read")
+        hang.complete(Unit)
+        write.await()
+    }
+
+    @Test
+    fun `an issued write is counted while it is handed over and refused once a deletion started or left its rows`() = runTest {
+        val since = guard.since()
+        var countedWhileIssued = false
+        assertEquals("issued", since.issueIfClear { countedWhileIssued = true; "issued" })
+        assertTrue(countedWhileIssued)
+        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); guard.localWipeFailed(); true })
+        assertNull(since.issueIfClear { "issued" }, "marked before")
+        assertNull(guard.since().issueIfClear { "issued" }, "rows left")
+    }
+
+    @Test
+    fun `a queue left to a deletion flushes once the guard is released or at once when it is free`() = runTest {
+        var flushes = 0
+        guard.flushWhenReleased(this) { flushes++ }
+        runCurrent()
+        assertEquals(1, flushes, "free: at once")
+
+        val release = CompletableDeferred<Unit>()
+        val deletion = async { guard.runIfFree(false) { release.await(); false } }
+        runCurrent()
+        guard.flushWhenReleased(this) { flushes++ }
+        runCurrent()
+        assertEquals(1, flushes, "held: waits")
+        release.complete(Unit)
+        deletion.await()
+        runCurrent()
+        assertEquals(2, flushes)
+    }
+
+    @Test
+    fun `after a deleted account the queues hold back only when its wipe failed and a taken fact needs its Room course`() = runTest {
+        assertTrue(guard.since().takenFactMaySend(hasRoomCourse = false))
+        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); true })
+        assertTrue(guard.since().queueMaySend(), "wiped: the next account's rows go")
+        assertFalse(guard.since().takenFactMaySend(hasRoomCourse = false), "a surviving notification of the deleted account")
+        assertTrue(guard.since().takenFactMaySend(hasRoomCourse = true), "a course of the next account")
+
+        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); guard.localWipeFailed(); true })
+        assertFalse(guard.since().queueMaySend())
+        assertFalse(guard.since().takenFactMaySend(hasRoomCourse = true))
+    }
 }

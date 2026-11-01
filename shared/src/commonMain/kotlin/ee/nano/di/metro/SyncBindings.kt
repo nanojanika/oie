@@ -206,6 +206,7 @@ internal object SyncBindings {
         stamps: RemoteStamps,
         restoreChecks: RestoredQueueChecks,
         writeOrder: RemoteWriteOrder,
+        deletionGuard: AccountDeletionGuard,
     ): PendingRemoteCleanupFlusher = PendingRemoteCleanupFlusher(
         scope = scope,
         pendingCleanups = pendingCleanups,
@@ -222,6 +223,7 @@ internal object SyncBindings {
         stamps = stamps,
         restoreCheck = restoreChecks.forMarker(TOMBSTONES_CHECKED_MARKER),
         writeOrder = writeOrder,
+        deletionGuard = deletionGuard,
     )
 
     @Provides fun bindRemoteCleanupFlush(flusher: PendingRemoteCleanupFlusher): RemoteCleanupFlush = flusher
@@ -249,6 +251,7 @@ internal object SyncBindings {
         reminders: IMedicationReminderScheduler,
         statusQueue: RemoteDeleteQueue,
         clock: IClock,
+        deletionGuard: AccountDeletionGuard,
     ): OutboxFlusher = OutboxFlusher(
         scope = scope,
         outbox = outbox,
@@ -266,6 +269,7 @@ internal object SyncBindings {
         reminders = reminders,
         statusQueue = statusQueue,
         clock = clock,
+        deletionGuard = deletionGuard,
     )
 
     @Provides fun bindOutboxFlush(flusher: OutboxFlusher): OutboxFlush = flusher

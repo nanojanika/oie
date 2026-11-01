@@ -159,7 +159,7 @@ class ReminderDuringAccountDeletionTest {
 
     @Test
     fun `after a finished deletion a new course's alarm is shown, advanced and its taken tap uploads`() {
-        holdingDeletion { }
+        deletedAccount()
         val (entryId, _) = shownCourse(remoteId = 705L)
         val posted = shadowOf(notificationManager).getNotification(code(705L, MedicationReminderIdentity.Purpose.NOTIFICATION))
         assertNotNull(posted)
@@ -169,6 +169,95 @@ class ReminderDuringAccountDeletionTest {
 
         assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, DateUtils.today(clock), null) })
         assertEquals(1, roles.calls.count { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    @Test
+    fun `after a deletion in this process a taken tap whose course is gone from Room sends no fact`() {
+        val (entryId, _) = shownCourse(remoteId = 706L)
+        val posted = shadowOf(notificationManager).getNotification(code(706L, MedicationReminderIdentity.Purpose.NOTIFICATION))
+        val taken = shadowOf(posted.actions.single().actionIntent).savedIntent
+        deletedAccount()
+        runBlocking { dao().deleteMedicationEntryById(entryId) }
+        roles.currentUid.value = "new-anonymous"
+
+        receive(MedicationReminderReceiver(), taken)
+
+        assertNull("notification cleared", shadowOf(notificationManager).getNotification(code(706L, MedicationReminderIdentity.Purpose.NOTIFICATION)))
+        assertTrue("no fact in the next account", roles.calls.none { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    @Test
+    fun `an alarm that outlived the deletion is shown for the deleted account, so its taken tap sends no fact`() {
+        val (entryId, fired) = shownCourse(remoteId = 711L, show = false)
+        assertEquals("armed for the account signed in", OWN, fired.getStringExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID))
+        deletedAccount()
+        runBlocking { dao().deleteMedicationEntryById(entryId) }
+        roles.currentUid.value = "new-anonymous"
+
+        receive(MedicationReminderReceiver(), fired)
+        val posted = shadowOf(notificationManager).getNotification(code(711L, MedicationReminderIdentity.Purpose.NOTIFICATION))
+        val taken = shadowOf(posted.actions.single().actionIntent).savedIntent
+        assertEquals(OWN, taken.getStringExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID))
+        receive(MedicationReminderReceiver(), taken)
+
+        assertTrue("no fact in the next account", roles.calls.none { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    @Test
+    fun `after a deletion whose local wipe failed a taken tap sends no fact, also with its Room course`() {
+        val (entryId, _) = shownCourse(remoteId = 707L)
+        val posted = shadowOf(notificationManager).getNotification(code(707L, MedicationReminderIdentity.Purpose.NOTIFICATION))
+        val taken = shadowOf(posted.actions.single().actionIntent).savedIntent
+        deletedAccount(wipeFailed = true)
+        roles.currentUid.value = "new-anonymous"
+
+        receive(MedicationReminderReceiver(), taken)
+
+        assertTrue("no fact in the next account", roles.calls.none { it.name == "uploadMedicationTakenLogAwait" })
+        assertNotNull("its own row is marked, held with the queue", runBlocking { dao().getMedicationTakenLogForDate(entryId, DateUtils.today(clock), null) })
+    }
+
+    @Test
+    fun `a tap without the shown-for account, after a deletion in this process and with no Room course, sends no fact`() {
+        deletedAccount()
+
+        runBlocking {
+            recordReminderTaken(app, ReminderCourseRef(708L, 708L), null, sync = TakenActionSync(roles, roles, roles, deletions = guard.since()))
+        }
+
+        assertTrue(roles.calls.none { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    @Test
+    fun `after a deletion in this process a tap shown for the account signed in now still sends its fact without a Room course`() {
+        deletedAccount()
+        roles.currentUid.value = "new-anonymous"
+
+        runBlocking {
+            recordReminderTaken(app, ReminderCourseRef(710L, 710L), null, sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "new-anonymous"))
+        }
+
+        assertEquals("a synced course of the next account not in Room yet", 1, roles.calls.count { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    @Test
+    fun `a tap on a notification shown for another account marks only its own Room row and sends no fact`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val entryId = insertEntry(entry(medId).copy(remoteId = 709L))
+
+        runBlocking {
+            recordReminderTaken(app, ReminderCourseRef(709L, 709L), null, sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "previous-uid"))
+        }
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, DateUtils.today(clock), null) })
+        assertTrue(roles.calls.none { it.name == "uploadMedicationTakenLogAwait" })
+    }
+
+    private fun deletedAccount(wipeFailed: Boolean = false) = runBlocking {
+        guard.runIfFree(Unit) {
+            guard.remoteFinished()
+            if (wipeFailed) guard.localWipeFailed()
+        }
     }
 
     private fun <T> holdingDeletion(block: () -> T): T {
