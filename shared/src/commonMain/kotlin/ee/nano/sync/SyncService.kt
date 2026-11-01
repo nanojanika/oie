@@ -158,38 +158,18 @@ class SyncService internal constructor(
     )
     internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock)
 
+    private val session =
+        SessionStart(profileStore, firebase, authManager, scope, SessionStart.SignIns(::signInAnonymously, ::onSignedIn, ::closeDeletedSession))
+    private val interruptedDeletion = InterruptedAccountDeletion(accountDeletionGuard, localDataWipe, medications, reminders, session)
+
     init {
-        tryInit()
+        if (!accountDeletionGuard.finishInterrupted(scope, ::replanAfterUnfinishedDeletion, interruptedDeletion::finish)) session.startNow()
         reminderSyncManager.start()
     }
 
-    private fun tryInit() {
-        try {
-            profileStore.restoreLegacyGuestBackup()
-            if (!firebase.isAvailable) {
-                authManager.setAvailable(false)
-                return
-            }
-
-            authManager.initialize(firebase.auth, firebase.firestore)
-            val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
-            val currentUser = authManager.auth?.currentUser
-            if (currentUser != null) {
-                scope.launch {
-                    if (hadLegacyGuestSession && !currentUser.isAnonymous) {
-                        authManager.auth?.signOut()
-                        signInAnonymously()
-                    } else {
-                        onSignedIn(currentUser.uid)
-                    }
-                }
-            } else {
-                scope.launch { signInAnonymously() }
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Firebase init failed", e)
-            authManager.setAvailable(false)
-        }
+    private fun replanAfterUnfinishedDeletion() {
+        reminders.rescheduleAllReminders()
+        rescheduleSyncedReminders()
     }
 
     fun signOutAndRestore() {
@@ -445,10 +425,11 @@ class SyncService internal constructor(
     override fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     override suspend fun deleteAccount(): Boolean {
-        return accountDeletionGuard.runIfFree(false, { reminders.rescheduleAllReminders(); rescheduleSyncedReminders() }) {
+        return accountDeletionGuard.runIfFree(false, ::replanAfterUnfinishedDeletion) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
             try {
+                accountDeletionGuard.markers.remoteStarting(uid)
                 accountDeletionGuard.awaitWritesBeforeReading { db.waitForPendingWrites() }
                 val userDoc = db.collection("users").document(uid)
                 val ownMarks = db.marksRoot(uid, uid, isDependent = false)
@@ -497,10 +478,10 @@ class SyncService internal constructor(
                 AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
             }
             val wiped = localDataWipe.clearAllUserDataRetrying()
-            if (!wiped) accountDeletionGuard.localWipeFailed()
-            profileStore.clearProfile()
-            authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
-            if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
+            if (wiped) accountDeletionGuard.localWiped(uid) else accountDeletionGuard.localWipeFailed()
+            closeDeletedSession(uid)
+            if (wiped) accountDeletionGuard.markers.finished()
+            if (!wiped) authManager.setLastError(LOCAL_DATA_LEFT_ERROR)
             return true
         }
     }
@@ -535,6 +516,11 @@ class SyncService internal constructor(
     private suspend fun cancelPersonReminders(targetUid: String, synced: List<MedicationEntry>) {
         val ids = (medications.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
         reminders.cancelRemovedPersonReminders(targetUid, ids.toSet())
+    }
+
+    private suspend fun closeDeletedSession(uid: String) {
+        profileStore.clearProfile()
+        authManager.deleteUserAndRestore(uid, { resetListeners() }, { clearRemoteDataFlows() }) { onSignedIn(it) }
     }
 
     private suspend fun cancelAllReminders() {

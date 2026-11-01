@@ -26,7 +26,9 @@ fun startIosRuntime(flags: BuildFlags) {
         graph.pendingRemoteCleanupFlusher.start()
         graph.identitySwitchTidyUp.start(graph.applicationScope)
         val clock = graph.clock
-        graph.syncMedicationStatusesUseCase.startDaily(scope = graph.applicationScope, today = { DateUtils.today(clock) })
+        graph.accountDeletionGuard.flushWhenReleased(graph.applicationScope) {
+            graph.syncMedicationStatusesUseCase.startDaily(scope = graph.applicationScope, today = { DateUtils.today(clock) })
+        }
         IosReminderNotifications.install(graph.iosReminderScheduler)
         graph.iosBackgroundSync.install()
     }

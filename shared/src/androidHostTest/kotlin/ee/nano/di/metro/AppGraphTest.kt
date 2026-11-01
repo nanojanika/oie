@@ -9,6 +9,7 @@ import ee.nano.data.repository.JvmCacheFileSystem
 import ee.nano.di.runningApplicationScope
 import ee.nano.notification.AndroidInstallReplanMarker
 import ee.nano.testsupport.RobolectricSdk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -31,6 +32,8 @@ class AppGraphTest {
         assertTrue(graph.cacheFileSystem is JvmCacheFileSystem)
         assertTrue(graph.csvFilePlatform is AndroidCsvFilePlatform)
         assertTrue(graph.installReplanMarker is AndroidInstallReplanMarker)
+        assertEquals(app.noBackupFilesDir.absolutePath, graph.noBackupDirectory.path)
+        assertSame(graph.noBackupDirectory, graph.noBackupDirectory)
         graph.httpClientEngine.close()
         graph.analysisRunner
     }

@@ -120,8 +120,17 @@ internal val SettingsStrings = mapOf(
         AppLanguage.EN to "Could not delete the account. Please try again."
     ),
     "sync.error.account_deleted_local_data_left" to mapOf(
-        AppLanguage.ET to "Konto kustutati, kuid osa andmeid jäi sellesse seadmesse. Kustuta need rakenduse andmete tühjendamisega.",
-        AppLanguage.EN to "The account was deleted, but some data was left on this device. Clear the app's data to remove it."
+        AppLanguage.ET to "Konto kustutati, kuid osa andmeid jäi sellesse seadmesse. " +
+            "Rakenduse järgmisel käivitamisel kustutatakse need koos kõigega, mis vahepeal lisad; rakenduse andmete tühjendamine kustutab need kohe.",
+        AppLanguage.EN to "The account was deleted, but some data was left on this device. " +
+            "The app's next start removes it, with anything you add meanwhile; clearing the app's data removes it now."
+    ),
+    "sync.error.account_deleted_local_data_left_ios" to mapOf(
+        AppLanguage.ET to "Konto kustutati, kuid osa andmeid jäi sellesse seadmesse. " +
+            "Rakenduse järgmisel käivitamisel kustutatakse need koos kõigega, mis vahepeal lisad; " +
+            "rakenduse kustutamine ja uuesti paigaldamine kustutab need kohe.",
+        AppLanguage.EN to "The account was deleted, but some data was left on this device. " +
+            "The app's next start removes it, with anything you add meanwhile; deleting the app and installing it again removes it now."
     ),
     "sync.error.dependent_create_failed" to mapOf(
         AppLanguage.ET to "Isiku loomine ebaõnnestus. Proovi uuesti.",

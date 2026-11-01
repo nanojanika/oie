@@ -27,7 +27,9 @@ fun startAndroidRuntime(context: Context, flags: BuildFlags) {
     graph.identitySwitchTidyUp.start(graph.applicationScope)
     graph.syncBacklogScheduler.start()
     val clock = graph.clock
-    graph.syncMedicationStatusesUseCase.startDaily(scope = graph.applicationScope, today = { DateUtils.today(clock) })
+    graph.accountDeletionGuard.flushWhenReleased(graph.applicationScope) {
+        graph.syncMedicationStatusesUseCase.startDaily(scope = graph.applicationScope, today = { DateUtils.today(clock) })
+    }
     NotificationChannels.refresh(appContext, graph.userProfileRepository.getLanguage())
 }
 
