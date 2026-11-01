@@ -5,18 +5,16 @@ import androidx.annotation.VisibleForTesting
 import androidx.work.Configuration
 import com.google.firebase.FirebaseApp
 import ee.nano.BuildConfig
-import ee.nano.di.androidWorkManagerConfiguration
-import ee.nano.di.startAndroidRuntime
+import ee.nano.di.metro.androidWorkManagerConfiguration
+import ee.nano.di.metro.startAndroidRuntime
 import ee.nano.util.AndroidLogSink
 import ee.nano.util.AppLog
-import org.koin.core.KoinApplication
 import java.io.File
 
 class PollenApp : Application(), Configuration.Provider {
     lateinit var flags: BuildFlags
         private set
 
-    private var koinApplication: KoinApplication? = null
 
     var firebaseTarget: FirebaseTarget? = null
         private set
@@ -43,11 +41,11 @@ class PollenApp : Application(), Configuration.Provider {
                 "Firebase is enabled but androidApp/google-services.json did not initialize a default app"
             }
         }
-        koinApplication = startAndroidRuntime(this, flags)
+        startAndroidRuntime(this, flags)
     }
 
     override val workManagerConfiguration: Configuration
-        get() = androidWorkManagerConfiguration(koinApplication?.koin)
+        get() = androidWorkManagerConfiguration()
 
     private fun resolveFirebaseFlags(requested: BuildFlags): BuildFlags {
         val target = FirebaseTarget.resolve(

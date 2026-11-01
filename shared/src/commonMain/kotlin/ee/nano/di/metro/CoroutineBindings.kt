@@ -9,20 +9,10 @@ import dev.zacsweers.metro.SingleIn
 import ee.nano.di.DispatcherAnalysisRunner
 import ee.nano.di.applicationScope
 import ee.nano.domain.repository.IAnalysisRunner
-import ee.nano.util.DefaultClock
-import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-
-@BindingContainer
-@ContributesTo(AppScope::class)
-object ClockBindings {
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideClock(): IClock = DefaultClock()
-}
 
 @BindingContainer
 @ContributesTo(AppScope::class)

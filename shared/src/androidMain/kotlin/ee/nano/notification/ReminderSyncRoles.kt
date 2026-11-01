@@ -5,16 +5,12 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
-import org.koin.core.component.KoinComponent
 
-internal object ReminderSyncRoles : KoinComponent {
-    val auth: SyncAuthState? get() = resolveOrNull()
-    val linkedChildren: LinkedChildrenData? get() = resolveOrNull()
-    val medicationWrites: MedicationRemoteWrites? get() = resolveOrNull()
-    val remoteDeletes: RemoteDeleteQueue? get() = resolveOrNull()
-    val account: AccountCommands? get() = resolveOrNull()
-
-    private inline fun <reified T : Any> resolveOrNull(): T? =
-        runCatching { getKoin() }.getOrNull()?.getOrNull<T>()
+internal object ReminderSyncRoles {
+    val auth: SyncAuthState? get() = ReminderRoleBindings.syncRoles?.auth
+    val linkedChildren: LinkedChildrenData? get() = ReminderRoleBindings.syncRoles?.linkedChildren
+    val medicationWrites: MedicationRemoteWrites? get() = ReminderRoleBindings.syncRoles?.medicationWrites
+    val remoteDeletes: RemoteDeleteQueue? get() = ReminderRoleBindings.syncRoles?.remoteDeletes
+    val account: AccountCommands? get() = ReminderRoleBindings.syncRoles?.account
 }
 

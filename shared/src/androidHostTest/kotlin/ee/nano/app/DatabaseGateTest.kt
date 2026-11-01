@@ -22,8 +22,8 @@ import ee.nano.notification.DiaryDatabaseOpenerImpl
 import ee.nano.testsupport.databaseGateViewModel
 import ee.nano.testsupport.receiverProfileStore
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.AppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -63,7 +63,7 @@ class DatabaseGateTest {
 
     @Before
     fun setUp() {
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         Dispatchers.setMain(main)
     }
@@ -71,7 +71,7 @@ class DatabaseGateTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        stopReceiverKoin()
+        stopReceiverGraph()
         app.deleteDatabase(DB_NAME)
     }
 

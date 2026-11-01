@@ -23,8 +23,8 @@ import ee.nano.testsupport.FakeMedicationRepository
 import kotlinx.coroutines.sync.Mutex
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
 import ee.nano.testsupport.pendingIntent
@@ -62,7 +62,7 @@ class ReminderSyncManagerRolesTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         app.getSharedPreferences(ExactAlarmGrant.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         File(app.noBackupFilesDir, "reminders_planned_on_this_install").delete()
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
@@ -70,7 +70,7 @@ class ReminderSyncManagerRolesTest {
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
     }
 
     @Test

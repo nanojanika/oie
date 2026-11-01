@@ -87,36 +87,3 @@ internal fun iosRuntimeModule() = module {
         )
     }
 }
-
-@OptIn(ExperimentalAtomicApi::class)
-fun startIosRuntime(flags: BuildFlags): KoinApplication {
-    AppLog.install(debug = flags.debug, sink = IosLogSink)
-    installFirestoreErrorCodes()
-    val databaseExisted = iosDiaryDatabaseExists()
-    val application = initKoin(iosPlatformModule(flags), iosRuntimeModule(), viewModelModule)
-    if (runtimeStarted.compareAndSet(false, true)) {
-        val koin = application.koin
-        firstLaunchSignOut(koin, databaseExisted).run()
-        koin.get<SyncService>()
-        koin.get<OutboxFlusher>().start()
-        koin.get<PendingRemoteCleanupFlusher>().start()
-        koin.get<IdentitySwitchTidyUp>().start(koin.get())
-        val clock = koin.get<IClock>()
-        koin.get<SyncMedicationStatusesUseCase>().startDaily(scope = koin.get(), today = { DateUtils.today(clock) })
-        IosReminderNotifications.install(koin)
-        koin.get<IosBackgroundSync>().install()
-    }
-    return application
-}
-
-private fun firstLaunchSignOut(koin: Koin, databaseExisted: Boolean): FirstLaunchSignOut {
-    val firebase = koin.get<IFirebaseProvider>()
-    return FirstLaunchSignOut(
-        databaseExisted = databaseExisted,
-        hasSession = { firebase.isAvailable && firebase.auth.currentUser != null },
-        signOut = { runBlocking { firebase.auth.signOut() } },
-    )
-}
-
-@OptIn(ExperimentalAtomicApi::class)
-private val runtimeStarted = AtomicBoolean(false)

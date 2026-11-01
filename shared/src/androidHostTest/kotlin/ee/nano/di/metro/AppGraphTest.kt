@@ -6,6 +6,7 @@ import ee.nano.app.BuildFlags
 import ee.nano.data.local.AndroidDatabaseBuilderFactory
 import ee.nano.data.repository.AndroidCsvFilePlatform
 import ee.nano.data.repository.JvmCacheFileSystem
+import ee.nano.di.runningApplicationScope
 import ee.nano.notification.AndroidInstallReplanMarker
 import ee.nano.testsupport.RobolectricSdk
 import org.junit.Assert.assertNotSame
@@ -130,9 +131,15 @@ class AppGraphTest {
     }
 
     @Test
-    fun `the process graph is created once`() {
-        val first = initAppGraph(app, BuildFlags.PRODUCTION)
-        assertSame(first, initAppGraph(app, BuildFlags.PRODUCTION.copy(debug = true)))
-        assertSame(first, appGraph)
+    fun `the process graph is created once, and the receivers' scope is its scope`() {
+        replaceAppGraphForTests(null)
+        try {
+            val first = initAppGraph(app, BuildFlags.PRODUCTION)
+            assertSame(first, initAppGraph(app, BuildFlags.PRODUCTION.copy(debug = true)))
+            assertSame(first, appGraph)
+            assertSame(first.applicationScope, runningApplicationScope())
+        } finally {
+            replaceAppGraphForTests(null)
+        }
     }
 }

@@ -12,8 +12,8 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.local.keyValueStore
 import ee.nano.domain.enum.ReminderType
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import org.junit.After
@@ -33,13 +33,13 @@ class ReminderLanguageTest {
 
     @Before
     fun setUp() {
-        startReceiverKoin(app)
+        startReceiverGraph(app)
         registerAppLauncher()
     }
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
     }
 
     private fun registerAppLauncher() {

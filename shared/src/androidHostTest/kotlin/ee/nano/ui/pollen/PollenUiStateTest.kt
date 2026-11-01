@@ -124,8 +124,8 @@ class PollenUiStateTest {
         assertTrue(route.contains("remember(viewModel) { viewModel.refreshUiState() }"))
         assertTrue(route.contains("LifecycleStartEffect(viewModel)"))
         assertFalse(Regex("""\bset(External\w*|ActiveTargetUid)\(|LaunchedEffect\(""").containsMatchIn(route))
-        assertFalse(Regex("""val\s+\w+\s*:\s*PollenViewModel\s*=\s*koinViewModel""").containsMatchIn(shell))
-        assertTrue(shell.contains("viewModel = koinViewModel<PollenViewModel>()"))
+        assertFalse(Regex("""val\s+\w+\s*:\s*PollenViewModel\s*=\s*metroViewModel""").containsMatchIn(shell))
+        assertTrue(shell.contains("viewModel = metroViewModel<PollenViewModel>()"))
     }
 
     @Test

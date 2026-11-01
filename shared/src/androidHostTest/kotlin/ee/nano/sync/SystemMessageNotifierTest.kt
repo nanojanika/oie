@@ -1,15 +1,15 @@
 package ee.nano.sync
 
+import ee.nano.testsupport.receiverProfileStore
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
-import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import ee.nano.data.local.SharedPreferencesStore
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.SystemMessage
-import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppStrings
 import org.junit.After
@@ -19,9 +19,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -39,15 +36,14 @@ class SystemMessageNotifierTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         manager = app.getSystemService(NotificationManager::class.java)
-        store = UserProfileStore(SharedPreferencesStore(app.getSharedPreferences(UserProfileStore.PREFS_NAME, Context.MODE_PRIVATE)))
-        stopKoin()
-        startKoin { modules(module { single<IUserProfileRepository> { store } }) }
+        startReceiverGraph(app)
+        store = receiverProfileStore()
         notifier = SystemMessageNotifier(store, AndroidSystemNotificationPlatform(app))
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
-    fun tearDown() = stopKoin()
+    fun tearDown() = stopReceiverGraph()
 
     private fun posted(): List<Notification> = shadowOf(manager).allNotifications
 

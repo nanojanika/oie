@@ -1,5 +1,7 @@
 package ee.nano.notification
 
+import ee.nano.testsupport.receiverDatabase
+import ee.nano.testsupport.receiverProfileStore
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.daysAgo
 import io.mockk.coVerifyOrder
@@ -19,8 +21,8 @@ import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.TestClock
-import ee.nano.testsupport.startReceiverKoin
-import ee.nano.testsupport.stopReceiverKoin
+import ee.nano.testsupport.startReceiverGraph
+import ee.nano.testsupport.stopReceiverGraph
 import ee.nano.util.DateUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -35,7 +37,6 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.GlobalContext
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.TimeZone
@@ -56,14 +57,14 @@ class MedicationReminderTakenGateTest {
         originalZone = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
         app = ApplicationProvider.getApplicationContext()
-        startReceiverKoin(app, clock)
+        startReceiverGraph(app, clock)
         every { syncAuth.currentUid } returns MutableStateFlow(PARENT)
         coEvery { syncAuth.awaitCurrentUid(any()) } returns PARENT
     }
 
     @After
     fun tearDown() {
-        stopReceiverKoin()
+        stopReceiverGraph()
         TimeZone.setDefault(originalZone)
     }
 
@@ -192,9 +193,9 @@ class MedicationReminderTakenGateTest {
         )
     }
 
-    private fun dao() = GlobalContext.get().get<DiaryDatabase>().diaryDao()
+    private fun dao() = receiverDatabase().diaryDao()
 
-    private fun profileStore(): UserProfileStore = GlobalContext.get().get()
+    private fun profileStore(): UserProfileStore = receiverProfileStore()
 
     private companion object {
         const val CHILD = "child-uid"
