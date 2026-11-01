@@ -10,19 +10,6 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import ee.nano.di.metro.appGraphOrNull
-import org.koin.core.qualifier.named
-import org.koin.dsl.module
-
-val IO_DISPATCHER = named("io")
-
-val DEFAULT_DISPATCHER = named("default")
-
-val coroutineModule = module {
-    single<CoroutineDispatcher>(IO_DISPATCHER) { Dispatchers.IO }
-    single<CoroutineDispatcher>(DEFAULT_DISPATCHER) { Dispatchers.Default }
-    single<IAnalysisRunner> { DispatcherAnalysisRunner(get(DEFAULT_DISPATCHER)) }
-    single { applicationScope(get(IO_DISPATCHER)) }
-}
 
 internal fun applicationScope(dispatcher: CoroutineDispatcher): CoroutineScope =
     CoroutineScope(

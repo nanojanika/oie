@@ -299,19 +299,19 @@ class LayeringSourceTest {
         assertRefs(UI, "import ee.nano.domain.repository.*\n$composable", "L5" to "ee.nano.domain.repository.*")
         assertRefs(UI, "$composable\nval s = ee.nano.domain.repository.IUserProfileRepository::class", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
         assertRefs(
-            UI, "import org.koin.compose.koinInject\n$composable\nval s = koinInject<Store>()",
-            "L5" to "org.koin.compose.koinInject", "L5" to "koinInject()",
+            UI, "import ee.nano.di.metro.appGraph\n$composable\nval s = appGraph.userProfileRepository",
+            "L5" to "ee.nano.di.metro.appGraph",
         )
-        assertRefs(UI, "import org.koin.compose.*\n$composable\nval s = koinInject<Store>()", "L5" to "org.koin.compose.*", "L5" to "koinInject()")
-        assertRefs(UI, "$composable\nval s = org.koin.compose.koinInject<Store>()", "L5" to "org.koin.compose.koinInject", "L5" to "koinInject()")
-        assertRefs(UI, "$composable\nval s = org.koin.core.context.GlobalContext.get()", "L5" to "org.koin.core.context.GlobalContext")
+        assertRefs(UI, "import ee.nano.di.metro.*\n$composable", "L5" to "ee.nano.di.metro.*")
+        assertRefs(UI, "$composable\nval s = ee.nano.di.metro.appGraphOrNull", "L5" to "ee.nano.di.metro.appGraphOrNull")
+        assertRefs(UI, "import dev.zacsweers.metro.createGraph\n$composable", "L5" to "dev.zacsweers.metro.createGraph")
         assertRefs(
             UI, "import ee.nano.data.local.UserProfileStore\n$composable",
             "L1" to "ee.nano.data.local.UserProfileStore", "L5" to "ee.nano.data.local.UserProfileStore",
         )
         assertRefs(
-            "$MAIN/app/A.kt", "import org.koin.android.ext.android.get\nimport ee.nano.domain.repository.IUserProfileRepository\nclass A {\n    fun f() { setContent { } }\n}",
-            "L5" to "org.koin.android.ext.android.get", "L5" to "ee.nano.domain.repository.IUserProfileRepository",
+            "$MAIN/app/A.kt", "import ee.nano.di.metro.appGraph\nimport ee.nano.domain.repository.IUserProfileRepository\nclass A {\n    fun f() { setContent { } }\n}",
+            "L5" to "ee.nano.di.metro.appGraph", "L5" to "ee.nano.domain.repository.IUserProfileRepository",
         )
         assertRefs("$MAIN/app/A.kt", "import ee.nano.domain.repository.IUserProfileRepository\n@androidx.compose.runtime.Composable\nfun R() {}", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
         assertRefs(
@@ -326,13 +326,13 @@ class LayeringSourceTest {
     @Test
     fun `L5 allows view model accessors and spares non-compose files`() {
         val composable = "@Composable\nfun Screen() {\n}"
-        assertRefs(UI, "import org.koin.androidx.compose.koinViewModel\n$composable\nval vm: V = koinViewModel()")
-        assertRefs(UI, "$composable\nval vm: V = org.koin.androidx.compose.koinViewModel()")
-        assertRefs(UI, "import org.koin.androidx.compose.koinViewModel\nimport org.koin.core.parameter.parametersOf\n$composable\nval vm: V = koinViewModel { parametersOf(id) }")
+        assertRefs(UI, "import dev.zacsweers.metrox.viewmodel.metroViewModel\n$composable\nval vm: V = metroViewModel()")
+        assertRefs(UI, "$composable\nval vm: V = dev.zacsweers.metrox.viewmodel.metroViewModel()")
+        assertRefs(UI, "import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel\n$composable\nval vm: V = assistedMetroViewModel()")
         assertRefs("$MAIN/app/W.kt", "import ee.nano.domain.repository.IUserProfileRepository\nclass W {\n    fun f() { builder.setContent(views) }\n}")
-        assertRefs("$MAIN/app/A.kt", "import org.koin.androidx.viewmodel.ext.android.viewModel\nclass A {\n    val vm: V by viewModel()\n    fun f() { setContent { } }\n}")
+        assertRefs("$MAIN/app/A.kt", "import ee.nano.di.metro.appViewModelFactory\nclass A {\n    val f get() = appViewModelFactory()\n    fun f() { setContent { } }\n}")
         assertRefs(UI, "import ee.nano.domain.repository.IDiaryEntryRepository\nclass Grid(val r: IDiaryEntryRepository)")
-        assertRefs("$MAIN/app/App.kt", "import ee.nano.domain.repository.IUserProfileRepository\nimport org.koin.android.ext.android.get\nclass App")
+        assertRefs("$MAIN/app/App.kt", "import ee.nano.domain.repository.IUserProfileRepository\nimport ee.nano.di.metro.appGraph\nclass App")
         assertRefs("$MAIN/notification/N.kt", "import ee.nano.domain.repository.IUserProfileRepository\n$composable")
         assertRefs(UI, "import ee.nano.domain.repository.IUserProfileRepository\n// @Composable\nval s = \"setContent { }\"")
     }
@@ -547,11 +547,10 @@ internal fun violationsIn(
         refs.filter { isForbiddenInCompose(it.ref) }.forEach { violations += Violation(path, it.ref, "L5", it.line) }
         val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
         PREFERENCES_CALL.findAll(body).forEach { violations += Violation(path, it.groupValues[1], "L5", lineOf(code, it.range.first)) }
-        KOIN_QUALIFIED.findAll(body).forEach { m ->
+        DI_QUALIFIED.findAll(body).forEach { m ->
             val ref = normalise(m.groupValues[1])
             if (isForbiddenInCompose(ref)) violations += Violation(path, ref, "L5", lineOf(code, m.range.first))
         }
-        KOIN_INJECT_CALL.find(body)?.let { violations += Violation(path, "koinInject()", "L5", lineOf(code, it.range.first)) }
     }
     if (layer != "data" && layer != "di") {
         refs.filter { classSegment(it.ref) in daos.types || (it.ref.endsWith("()") && it.ref.removeSuffix("()") in daos.accessors) }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
@@ -624,25 +623,19 @@ private fun isComposeFile(code: String): Boolean {
 
 private val PREFERENCES_CALL = Regex("""\b(getSharedPreferences|getDefaultSharedPreferences|PreferenceManager)\b""")
 
-private val KOIN_QUALIFIED = Regex("""(?<![\w.])(org\.koin(?:\.\w+)+)""")
+private val DI_QUALIFIED = Regex("""(?<![\w.])((?:ee\.nano\.di|dev\.zacsweers\.metrox?)(?:\.\w+)+)""")
 
-private val KOIN_INJECT_CALL = Regex("""\bkoinInject\s*[<(]""")
-
-private val KOIN_VIEW_MODEL_ACCESSORS = setOf(
-    "org.koin.androidx.compose.koinViewModel",
-    "org.koin.compose.viewmodel.koinViewModel",
-    "org.koin.compose.viewmodel.koinActivityViewModel",
-    "org.koin.androidx.viewmodel.ext.android.viewModel",
-    "org.koin.androidx.viewmodel.ext.android.activityViewModel",
-    "org.koin.androidx.viewmodel.ext.android.getViewModel",
-    "org.koin.core.parameter.parametersOf",
+private val DI_VIEW_MODEL_ACCESSORS = setOf(
+    "dev.zacsweers.metrox.viewmodel.metroViewModel",
+    "dev.zacsweers.metrox.viewmodel.assistedMetroViewModel",
+    "ee.nano.di.metro.appViewModelFactory",
 )
 
 private fun isForbiddenInCompose(ref: String): Boolean =
     ref.startsWith("ee.nano.domain.repository.") ||
         ref.startsWith("ee.nano.domain.sync.") ||
         ref.startsWith("ee.nano.data.") ||
-        (ref.startsWith("org.koin.") && ref !in KOIN_VIEW_MODEL_ACCESSORS)
+        ((ref.startsWith("ee.nano.di.") || ref.startsWith("dev.zacsweers.metro")) && ref !in DI_VIEW_MODEL_ACCESSORS)
 
 private fun isForbiddenInUi(ref: String): Boolean =
     ref.startsWith("ee.nano.data.") ||

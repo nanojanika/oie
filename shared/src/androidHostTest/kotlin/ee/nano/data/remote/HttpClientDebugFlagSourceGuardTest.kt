@@ -11,10 +11,10 @@ class HttpClientDebugFlagSourceGuardTest {
 
     @Test
     fun `the app's client is built with the build's debug flag`() {
-        val code = kotlinWithoutComments(repoFile("shared/src/commonMain/kotlin/ee/nano/di/DataModule.kt").readText())
+        val code = kotlinWithoutComments(repoFile("shared/src/commonMain/kotlin/ee/nano/di/metro/DataBindings.kt").readText())
 
         val calls = Regex("""buildHttpClient\(((?:[^()]|\([^()]*\))*)\)""").findAll(code).toList()
-        assertEquals(1, calls.size, "buildHttpClient( calls in DataModule.kt")
+        assertEquals(1, calls.size, "buildHttpClient( calls in DataBindings.kt")
         val arguments = calls.single().groupValues[1]
         assertTrue(
             Regex("""(^|,)\s*(debug\s*=\s*)?[^,]*\.debug\s*$""").containsMatchIn(arguments),
@@ -22,6 +22,9 @@ class HttpClientDebugFlagSourceGuardTest {
         )
         assertFalse(Regex("""\b(true|false)\b""").containsMatchIn(arguments), "no literal debug flag: ($arguments)")
         assertTrue("import ee.nano.app.BuildFlags" in code)
-        assertTrue(Regex("""single(<[^>]*>)?\s*\{\s*buildHttpClient\(""").containsMatchIn(code), "a Koin single builds the client")
+        assertTrue(
+            Regex("""@SingleIn\(AppScope::class\)\s*fun\s+\w+\([^)]*\)\s*:\s*HttpClient\s*=\s*buildHttpClient\(""").containsMatchIn(code),
+            "a scoped provider of the graph builds the client"
+        )
     }
 }

@@ -8,7 +8,6 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import ee.nano.di.restoredQueueCheck
 import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
@@ -27,6 +26,8 @@ import ee.nano.notification.ReminderSyncInstallState
 import ee.nano.sync.AndroidSystemNotificationPlatform
 import ee.nano.sync.InstallRecord
 import ee.nano.sync.NoBackupInstallRecord
+import ee.nano.sync.RestoredQueueCheck
+import ee.nano.sync.firstInstallTime
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncBacklogScheduler
@@ -36,6 +37,7 @@ import ee.nano.sync.awaitSyncReady
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import java.io.File
 
 @Suppress("TooManyFunctions", "LongParameterList")
 @BindingContainer
@@ -113,4 +115,9 @@ internal object AndroidRuntimeBindings {
             workManager = { WorkManager.getInstance(appContext) },
         )
     }
+}
+
+private fun restoredQueueCheck(context: Context, markerName: String): RestoredQueueCheck {
+    val marker = File(context.noBackupFilesDir, markerName)
+    return RestoredQueueCheck(marker::exists, { marker.createNewFile() }, { firstInstallTime(context) })
 }

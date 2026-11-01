@@ -28,7 +28,6 @@ class NoSystemClockDateSourceTest {
 
     private val allowlist = listOf(
         Allowed("$COMMON/util/Clock.kt", "system Clock", 1),
-        Allowed("$COMMON/di/DataModule.kt", "DefaultClock(", 1),
         Allowed("$COMMON/di/metro/AppGraph.kt", "DefaultClock(", 1),
         Allowed("$COMMON/ui/common/LocalAppClock.kt", "DefaultClock(", 1),
         Allowed("$COMMON/domain/model/DiaryEntry.kt", TIMESTAMP, 1),

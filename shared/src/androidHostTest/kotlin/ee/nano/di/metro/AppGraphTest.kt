@@ -46,7 +46,7 @@ class AppGraphTest {
     }
 
     @Test
-    fun `phase 4 roles share one instance, as koin's binds did`() {
+    fun `phase 4 roles share one instance`() {
         assertSame(graph.userProfileStore, graph.userProfileRepository)
         assertSame(graph.userProfileStore, graph.personCacheRepository)
         assertSame(graph.userProfileStore, graph.syncProfileStore)
@@ -84,7 +84,7 @@ class AppGraphTest {
     }
 
     @Test
-    fun `phase 5 sync roles are the one sync service, as koin's binds did`() {
+    fun `phase 5 sync roles are the one sync service`() {
         val service = graph.syncService
         listOf<Any>(
             graph.syncAuthState, graph.ownRemoteData, graph.linkedChildrenData, graph.dependentsData,
@@ -114,7 +114,7 @@ class AppGraphTest {
     }
 
     @Test
-    fun `phase 5 use cases are new for each use, as koin's factoryOf made them, but the pollen loader is one`() {
+    fun `phase 5 use cases are new for each use, but the pollen loader is one`() {
         assertSame(graph.loadMeasuredPollenUseCase, graph.loadMeasuredPollenUseCase)
         assertNotSame(graph.saveDiaryEntryUseCase, graph.saveDiaryEntryUseCase)
         assertNotSame(graph.personRecordsReader, graph.personRecordsReader)

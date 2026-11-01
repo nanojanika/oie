@@ -1,11 +1,9 @@
 package ee.nano.di
 
-import ee.nano.domain.repository.IAnalysisRunner
+import ee.nano.di.metro.CoroutineBindings
 import ee.nano.testsupport.AppLogRecorder
 import ee.nano.util.AppLog
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
@@ -18,11 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
-import org.koin.core.annotation.KoinInternalApi
 import ee.nano.di.metro.replaceAppGraphForTests
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.core.definition.Kind
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -34,7 +28,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CoroutineModuleTest {
+class ApplicationScopeTest {
 
     private val appLog = AppLogRecorder()
 
@@ -47,7 +41,6 @@ class CoroutineModuleTest {
     @AfterTest
     fun tearDown() {
         scope.cancel()
-        stopKoin()
         appLog.stop()
     }
 
@@ -92,18 +85,15 @@ class CoroutineModuleTest {
     }
 
     @Test
-    fun `the module binds the io and default dispatchers - the analysis runner and one application scope - all singles`() = runTest {
-        val koin = startKoin { modules(coroutineModule) }.koin
-        val appScope = koin.get<CoroutineScope>()
+    fun `the bindings give the io and default dispatchers - the analysis runner on the default one and a scope on the io one`() = runTest {
+        val io = CoroutineBindings.provideIoDispatcher()
+        val appScope = CoroutineBindings.provideApplicationScope(io)
         try {
-            val dispatcher = koin.get<CoroutineDispatcher>(IO_DISPATCHER)
-
-            assertSame(Dispatchers.IO, dispatcher)
-            assertSame(Dispatchers.Default, koin.get<CoroutineDispatcher>(DEFAULT_DISPATCHER))
-            assertSame(appScope, koin.get<CoroutineScope>())
-            assertSame(dispatcher, appScope.coroutineContext[ContinuationInterceptor])
-            assertEquals(List(4) { Kind.Singleton }, coroutineDefinitionKinds())
-            val ranOn = koin.get<IAnalysisRunner>().compute { currentCoroutineContext()[ContinuationInterceptor] }
+            assertSame(Dispatchers.IO, io)
+            assertSame(Dispatchers.Default, CoroutineBindings.provideDefaultDispatcher())
+            assertSame(io, appScope.coroutineContext[ContinuationInterceptor])
+            val runner = CoroutineBindings.provideAnalysisRunner(CoroutineBindings.provideDefaultDispatcher())
+            val ranOn = runner.compute { currentCoroutineContext()[ContinuationInterceptor] }
             assertSame(Dispatchers.Default, ranOn)
         } finally {
             appScope.cancel()
@@ -112,7 +102,6 @@ class CoroutineModuleTest {
 
     @Test
     fun `without the app graph the receivers get one stand-in scope that keeps running`() {
-        stopKoin()
         replaceAppGraphForTests(null)
 
         val standIn = runningApplicationScope()
@@ -120,10 +109,6 @@ class CoroutineModuleTest {
         assertSame(standIn, runningApplicationScope())
         assertTrue(standIn.coroutineContext[Job]!!.isActive)
     }
-
-    @OptIn(KoinInternalApi::class)
-    private fun coroutineDefinitionKinds(): List<Kind> =
-        coroutineModule.mappings.values.map { it.beanDefinition }.distinct().map { it.kind }
 
     private class FatalError(message: String) : Error(message)
 }
