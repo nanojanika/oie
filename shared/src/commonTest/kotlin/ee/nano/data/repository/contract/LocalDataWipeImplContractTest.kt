@@ -214,6 +214,28 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     }
 
     @Test
+    fun `a course the parent wrote is kept with its record and its dose goes onto that row - once a day - 6_11`() = runTest {
+        val record = MedicationRecord(id = 700, name = "Lapse siirup", isCustom = true)
+        val course = MedicationEntry(id = 9, medicationId = 700, startDate = DATE, createdAt = 900, updatedAt = 910)
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnCourse(course, null), "its medication unknown here")
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnCourse(course, record))
+        assertEquals(OwnAdoption.HELD, repository.adoptOwnCourse(course, record))
+        val row = database.firstColumn("SELECT id || ':' || remote_id || ':' || sync_state || ':' || reminder_enabled FROM medication_entries").single()
+        val rowId = row!!.substringBefore(':')
+        assertEquals("$rowId:9:SYNCED:0", row)
+        assertEquals(listOf("Lapse siirup"), database.firstColumn("SELECT name FROM medication_records WHERE is_custom = 1"))
+
+        val identity = OwnTakenIdentity(medicationTakenFactId(9, DATE), OwnCourseIdentity(9, 900, DATE, "Lapse siirup"), DATE)
+        val dose = MedicationTakenLog(id = identity.docId, medicationEntryId = 9, date = DATE, takenByUid = "ema", updatedAt = 920)
+        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnTakenLog(dose, identity.copy(course = OwnCourseIdentity(9, 1, "2026-01-01", null))), "another course")
+        assertEquals(OwnAdoption.WROTE, repository.adoptOwnTakenLog(dose, identity))
+        assertEquals(OwnAdoption.HELD, repository.adoptOwnTakenLog(dose, identity))
+        assertEquals(listOf("$rowId:ema:SYNCED"), database.firstColumn("SELECT medication_entry_id || ':' || taken_by_uid || ':' || sync_state FROM medication_taken_log"))
+        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"), "nothing queued for the server")
+        assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
+    }
+
+    @Test
     fun `an unlinked child's PENDING rows - symptoms and allergens go unsent - and a record self still uses is handed over as PENDING`() = runTest {
         val dao = database.dao
         val symptomId = dao.insertSymptom(SymptomRecord(nameEt = "Aevastamine", icon = "🤧"))

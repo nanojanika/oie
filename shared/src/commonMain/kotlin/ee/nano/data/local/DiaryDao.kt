@@ -479,6 +479,26 @@ interface DiaryDao : SymptomDao, MedicationDao {
         return OwnAdoption.WROTE
     }
 
+    @Transaction
+    suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption {
+        val adopted = adoptMedicationEntry(server, record, null)
+        return when {
+            adopted == null -> OwnAdoption.SKIPPED
+            adopted.inserted -> OwnAdoption.WROTE
+            else -> OwnAdoption.HELD
+        }
+    }
+
+    @Transaction
+    suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption {
+        val course = ownCourseOf(identity.course)
+        return when {
+            course == null -> OwnAdoption.SKIPPED
+            getMedicationTakenLogForDate(course.id, server.date, null) != null -> OwnAdoption.HELD
+            else -> written { insertMedicationTakenLog(server.copy(id = 0, medicationEntryId = course.id, syncState = SyncState.SYNCED)) }
+        }
+    }
+
     @Query("DELETE FROM symptom_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
     suspend fun deleteSymptomMarkRow(id: Long)
 

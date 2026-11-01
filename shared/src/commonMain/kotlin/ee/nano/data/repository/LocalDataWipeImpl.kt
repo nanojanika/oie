@@ -2,9 +2,13 @@ package ee.nano.data.repository
 
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
+import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.model.SweptTargetCourse
@@ -23,6 +27,8 @@ class LocalDataWipeImpl(private val dao: DiaryDao) : ILocalDataWipe {
     override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption = dao.adoptOwnSymptomMark(server)
     override suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption = dao.adoptOwnQuickMark(server)
     override suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption = dao.adoptOwnDiaryEntry(server)
+    override suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption = dao.adoptOwnCourse(server, record)
+    override suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption = dao.adoptOwnTakenLog(server, identity)
     override suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse> =
         dao.deleteSyncedTargetCourses(targetUid, gone)
     override suspend fun restoreSweptTargetCourse(swept: SweptTargetCourse): Boolean = dao.restoreSweptTargetCourse(swept)

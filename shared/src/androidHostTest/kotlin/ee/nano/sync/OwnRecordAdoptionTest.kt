@@ -2,6 +2,8 @@ package ee.nano.sync
 
 import android.util.Log
 import com.google.firebase.firestore.FieldValue
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
@@ -46,9 +48,9 @@ class OwnRecordAdoptionTest {
         override fun markRegistered(value: String) { registered = value }
     }
     private val listeners = FirestoreListenerManager()
-    private val diary = DiarySyncManager(scope, {}) {}
+    private val mirror = OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {})
     private val own = OwnRecordsListeners(
-        scope, listeners, { fake.db }, OwnMirror(diary, MedicationSyncManager(scope, DefaultClock(), {}) {}),
+        scope, listeners, { fake.db }, mirror,
         OwnInstall(install, TestClock("${TODAY}T09:00:00Z")), OwnRecordsListeners.linkedParents(MutableStateFlow(true), hasParents)
     )
     private val cleanups = FakePendingCleanupRepository()
@@ -65,7 +67,7 @@ class OwnRecordAdoptionTest {
     @After
     fun tearDown() = unmockkStatic(Log::class, FieldValue::class)
 
-    private fun adoption(wipe: ILocalDataWipe = this.wipe) = OwnRecordAdoption(scope, own, diary, cleanups, wipe, Mutex())
+    private fun adoption(wipe: ILocalDataWipe = this.wipe) = OwnRecordAdoption(scope, own, mirror, cleanups, wipe, Mutex())
 
     private fun marks() = wipe.adopted.filterIsInstance<SymptomMark>().map { it.id to it.updatedAt }
 
@@ -126,8 +128,28 @@ class OwnRecordAdoptionTest {
         hasParents.value = false
         fake.emit("users/$UID/devices")
         assertEquals(false, own.listened.value)
-        runBlocking { OwnRecordAdoption(scope, own, diary, cleanups, wipe, Mutex()).adopt() }
+        runBlocking { OwnRecordAdoption(scope, own, mirror, cleanups, wipe, Mutex()).adopt() }
         assertEquals("no listening: nothing more", listOf(1L to 10L, 2L to 20L), marks())
+    }
+
+    @Test
+    fun `a parent's course without a reminder and its taken dose reach Room - the dose once its course is listed - 6_11`() {
+        adoption()
+        own.start(UID, TODAY)
+        fake.seed("$LOGS/77", mapOf("medicationEntryId" to 9L, "date" to "2026-10-20", "updatedAt" to 90L))
+        fake.emit(LOGS)
+        assertTrue("its course not delivered yet", wipe.adopted.isEmpty())
+
+        fake.seed("$COURSES/9", mapOf("medicationId" to 5L, "startDate" to "2026-10-01", "createdAt" to 9L, "updatedAt" to 9L))
+        fake.emit(COURSES)
+
+        assertEquals(listOf("course 9", "dose 77 of 9 on 2026-10-20"), wipe.adopted.map {
+            when (it) {
+                is MedicationEntry -> "course ${it.id}"
+                is MedicationTakenLog -> "dose ${it.id} of ${it.medicationEntryId} on ${it.date}"
+                else -> it.toString()
+            }
+        })
     }
 
     private companion object {
@@ -135,5 +157,7 @@ class OwnRecordAdoptionTest {
         const val TODAY = "2026-10-24"
         const val MARKS = "marks/$UID/symptomMarks"
         const val QUICK = "marks/$UID/quickMarks"
+        const val COURSES = "marks/$UID/medicationEntries"
+        const val LOGS = "marks/$UID/medicationTakenLogs"
     }
 }
