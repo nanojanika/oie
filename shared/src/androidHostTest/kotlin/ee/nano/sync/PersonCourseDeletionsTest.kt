@@ -52,7 +52,8 @@ class PersonCourseDeletionsTest {
             fakeReminders.cancelDeletedReminder(entry)
         }
     }
-    private val deletions = PersonCourseDeletions(scope, wipe, medications, reminders, Mutex())
+    private val accountDeletion = AccountDeletionDocuments()
+    private val deletions = PersonCourseDeletions(scope, wipe, medications, reminders, Mutex(), accountDeletion)
     private var onPublish: () -> Unit = {}
 
     private fun listen() = deletions.listen(
@@ -276,6 +277,47 @@ class PersonCourseDeletionsTest {
         val registration = Any()
         deletions.note(KID, registration, fromServer = true, docs = mapOf(C to null))
         assertEquals(setOf(C), deletions.courses.value[KID]?.ids)
+    }
+
+    @Test
+    fun `a course the account deletion deleted stays in Room with its alarm, another one gone meanwhile goes`() {
+        val deletedByAccount = roomCopy(C)
+        val goneElsewhere = roomCopy(OTHER)
+        serverHas(C, OTHER)
+        listen()
+        fake.emit(PATH)
+        sync()
+
+        accountDeletion.deleting(listOf("marks/$UID/dependents/$KID/medicationEntries/$C"))
+        fake.remove("$PATH/$C")
+        fake.remove("$PATH/$OTHER")
+        fake.emit(PATH)
+        sync()
+
+        assertEquals(listOf(deletedByAccount.id), medications.entries.map { it.id })
+        assertTrue(Call.CancelDeletedEntry(goneElsewhere) in fakeReminders.calls)
+        assertTrue("the kept course keeps its alarm", fakeReminders.calls.none {
+            it == Call.CancelDeletedEntry(deletedByAccount) || it == Call.CancelDeletedId(C, KID)
+        })
+
+        fake.seed("$PATH/$LATER", course())
+        fake.emit(PATH)
+        deletions.retry()
+        sync()
+        assertEquals(listOf(deletedByAccount.id), medications.entries.map { it.id })
+    }
+
+    @Test
+    fun `a registration's first server list keeps the copy of a course the account deletion deleted`() {
+        val deletedByAccount = roomCopy(C)
+        roomCopy(OTHER)
+        accountDeletion.deleting(listOf("marks/$UID/dependents/$KID/medicationEntries/$C"))
+        serverHas(LATER)
+        listen()
+        fake.emit(PATH)
+        sync()
+
+        assertEquals("only the copy of the course the account deletion deleted is left", listOf(deletedByAccount.id), medications.entries.map { it.id })
     }
 
     private fun sync() = scope.testScheduler.runCurrent()

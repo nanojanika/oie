@@ -248,6 +248,21 @@ class ReminderSyncManagerRolesTest {
     }
 
     @Test
+    fun `a kept copy whose document the account deletion deleted keeps its alarm, another stale one is cancelled`() = runTest {
+        roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
+        roles.childrenMedicationEntries.value = mapOf("child" to emptyList())
+        medications.insertMedicationWithFreshId(record(2L, "Aerius"))
+        medications.insertMedicationEntryWithFreshId(course(id = 501L, medicationId = 2L).copy(remoteId = 77L, targetUid = "child"))
+        val stale = medications.insertMedicationEntryWithFreshId(course(id = 502L, medicationId = 2L).copy(remoteId = 78L, targetUid = "child"))
+        val courses = MutableStateFlow(mapOf("child" to OwnCollection(emptySet(), fromServer = true)))
+
+        manager(personCourses = courses, deletedByAccountDeletion = { person, id -> person == "child" && id == 77L }).start()
+        runCurrent()
+
+        assertEquals(listOf(stale.id), cancelled.map { it.id })
+    }
+
+    @Test
     fun `one person's course list syncs only that person again`() = runTest {
         roles.linkedChildren.value = listOf(LinkedChild("a", "A", "🦊", 0), LinkedChild("b", "B", "🐻", 1))
         roles.childrenMedicationRecords.value = mapOf("a" to listOf(record(2L, "Aerius")), "b" to listOf(record(3L, "Telfast")))
@@ -283,7 +298,8 @@ class ReminderSyncManagerRolesTest {
     private fun TestScope.manager(
         ownCollections: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
         personCourses: StateFlow<Map<String, OwnCollection>> = MutableStateFlow(emptyMap()),
-        lock: Mutex = Mutex()
+        lock: Mutex = Mutex(),
+        deletedByAccountDeletion: (String, Long) -> Boolean = { _, _ -> false },
     ) = ReminderSyncManager(
         installState = AndroidReminderSyncInstallState(app, AndroidInstallReplanMarker(app)),
         syncAuth = roles,
@@ -300,6 +316,7 @@ class ReminderSyncManagerRolesTest {
         ownCollections = ownCollections,
         ownRoomLock = lock,
         personCourses = personCourses,
+        deletedByAccountDeletion = deletedByAccountDeletion,
     )
 
     private fun countingReplans(scheduler: MedicationReminderScheduler): IMedicationReminderScheduler =

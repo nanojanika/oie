@@ -111,7 +111,7 @@ internal class OwnRecordsListeners(
     fun retry(givenUpOnly: Boolean) = if (givenUpOnly) retry.restartGivenUp() else retry.retryNow()
 
     inner class SweepAccess {
-        fun session(): Int? = synchronized(lock) { session.takeIf { listening } }
+        fun session(): Pair<Int, String>? = synchronized(lock) { uid?.takeIf { listening }?.let { session to it } }
 
         fun latestServerList(session: Int, collection: String): OwnCollection? = synchronized(lock) {
             snapshots.collections.value[collection]?.takeIf { it.fromServer && listening && this@OwnRecordsListeners.session == session }

@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FieldValue
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
+import ee.nano.domain.model.OwnMarkIdentity
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -12,6 +13,7 @@ import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeLocalDataWipe
+import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.TestClock
 import ee.nano.util.DefaultClock
@@ -150,6 +152,33 @@ class OwnRecordAdoptionTest {
                 else -> it.toString()
             }
         })
+    }
+
+    @Test
+    fun `records kept from a parent stay after a failed account deletion deleted their documents - another install's deletion still goes`() {
+        val accountDeletion = AccountDeletionDocuments()
+        val lock = Mutex()
+        OwnRecordAdoption(scope, own, mirror, cleanups, wipe, lock)
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), lock, OwnSweepHolds(accountDeletion) { false })
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.seed("$MARKS/2", mapOf("date" to "2026-10-18", "createdAt" to 2L, "updatedAt" to 20L))
+        fake.seed("$COURSES/9", mapOf("medicationId" to 5L, "startDate" to "2026-10-01", "createdAt" to 9L, "updatedAt" to 9L))
+        fake.seed("$LOGS/77", mapOf("medicationEntryId" to 9L, "date" to "2026-10-20", "updatedAt" to 90L))
+        fake.emit(MARKS)
+        fake.emit(COURSES)
+        fake.emit(LOGS)
+        val kept = wipe.adopted.toList()
+        assertEquals("the parent's marks, course and dose are in Room", 4, kept.size)
+
+        accountDeletion.deleting(listOf("$MARKS/1", "$COURSES/9", "$LOGS/77"))
+        listOf("$MARKS/1", "$MARKS/2", "$COURSES/9", "$LOGS/77").forEach(fake::remove)
+        fake.emit(MARKS)
+        fake.emit(COURSES)
+        fake.emit(LOGS)
+
+        assertEquals("only the other install's deletion is swept", listOf(listOf(OwnMarkIdentity(2L, "2026-10-18", 2L))), wipe.ownDeletions)
+        assertEquals("nothing adopted again", kept, wipe.adopted)
     }
 
     private companion object {

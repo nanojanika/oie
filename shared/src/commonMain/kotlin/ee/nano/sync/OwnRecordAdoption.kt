@@ -69,7 +69,7 @@ internal class OwnRecordAdoption(
     }
 
     suspend fun adopt() = lock.withLock {
-        val session = listening.session() ?: return@withLock
+        val session = listening.session()?.first ?: return@withLock
         if (heldSession != session) {
             held.clear()
             heldSession = session
