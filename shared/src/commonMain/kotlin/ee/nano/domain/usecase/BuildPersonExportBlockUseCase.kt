@@ -47,13 +47,18 @@ class BuildPersonExportBlockUseCase(
     fun displayName(key: String, lang: AppLanguage): String = when {
         key == "self" -> selfExportName(profileStore.profileFlow.value, lang)
         key.startsWith("child:") -> key.removePrefix("child:").let { uid ->
-            listedOrCachedName(uid, linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }?.nickname, NicknameKind.CHILD, lang)
+            val listed = linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }
+            withAvatar(listed?.avatar, listedOrCachedName(uid, listed?.nickname, NicknameKind.CHILD, lang))
         }
         key.startsWith("dependent:") -> key.removePrefix("dependent:").let { id ->
-            listedOrCachedName(id, dependentsData.dependents.value.firstOrNull { it.id == id }?.nickname, NicknameKind.PERSON, lang)
+            val listed = dependentsData.dependents.value.firstOrNull { it.id == id }
+            withAvatar(listed?.avatar, listedOrCachedName(id, listed?.nickname, NicknameKind.PERSON, lang))
         }
         else -> key
     }
+
+    private fun withAvatar(avatar: String?, name: String): String =
+        listOfNotNull(avatar?.takeIf { it.isNotBlank() }, name).joinToString(" ")
 
     fun displayNames(keys: Collection<String>, lang: AppLanguage): List<String> =
         numberRepeatedNames(keys.map { displayName(it, lang) })
