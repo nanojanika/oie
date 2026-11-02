@@ -1,5 +1,6 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -184,7 +185,7 @@ private fun ThresholdRow(
             text = species,
             style = style,
             fontWeight = if (isHeader) weight else FontWeight.Medium,
-            modifier = Modifier.weight(1.4f)
+            modifier = Modifier.weight(1.4f).describedByParent(!isHeader)
         )
         listOf(low, moderate, high).forEach { cell ->
             Text(
@@ -192,7 +193,7 @@ private fun ThresholdRow(
                 style = style,
                 fontWeight = weight,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).describedByParent(!isHeader)
             )
         }
     }

@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -637,14 +638,16 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
                 .size(10.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(severity.color)
+                .describedByParent()
         )
         Text(
             text = "Σ $total",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = severity.textColor(MaterialTheme.colorScheme)
+            color = severity.textColor(MaterialTheme.colorScheme),
+            modifier = Modifier.describedByParent()
         )
-        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG))
+        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG).describedByParent())
     }
 }
 

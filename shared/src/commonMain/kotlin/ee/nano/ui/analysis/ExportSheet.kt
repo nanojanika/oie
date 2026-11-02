@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -221,7 +222,7 @@ fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
     ) {
         Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
-        Text(AppStrings.get("analysis.export_save", lang))
+        Text(AppStrings.get("analysis.export_save", lang), modifier = Modifier.describedByParent())
     }
 }
 
@@ -237,7 +238,7 @@ fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
     ) {
         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
-        Text(AppStrings.get("analysis.export_share", lang))
+        Text(AppStrings.get("analysis.export_share", lang), modifier = Modifier.describedByParent())
     }
 }
 

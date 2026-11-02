@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.common.describedByParent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -236,6 +237,7 @@ fun AnalysisDataTable(
                 StickyCell(
                     text     = DateUtils.isoToDisplay(date),
                     modifier = Modifier.tableFeelingSemantics(date, symptomFeeling, lang, dateSubText),
+                    describedByParent = tableFeelingOnScale(symptomFeeling) != null,
                     feeling  = symptomFeeling,
                     subText  = dateSubText,
                     width    = dateColWidth,
@@ -268,6 +270,7 @@ fun AnalysisDataTable(
                                 }
                             },
                             width    = dataCellWidth,
+                            describedByParent = true,
                             color    = pollenLevel?.textColor(MaterialTheme.colorScheme),
                             fontSize = cellFontSize,
                             padding  = cellPadding,
@@ -287,6 +290,7 @@ fun AnalysisDataTable(
                                 }
                             },
                             width    = dataCellWidth,
+                            describedByParent = true,
                             isBold   = true,
                             fontSize = cellFontSize,
                             padding  = cellPadding
@@ -412,7 +416,8 @@ fun StickyCell(
     fontSize: TextUnit,
     padding:  Dp,
     feeling:  Int?                               = null,
-    maxLines: Int                                = 1
+    maxLines: Int                                = 1,
+    describedByParent: Boolean                   = false
 ) {
     val textColor = color ?: if (isHeader)
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -432,7 +437,8 @@ fun StickyCell(
             fontWeight = if (isHeader || isBold) FontWeight.SemiBold else FontWeight.Normal,
             color      = textColor,
             maxLines   = maxLines,
-            textAlign  = TextAlign.Center
+            textAlign  = TextAlign.Center,
+            modifier   = Modifier.describedByParent(describedByParent)
         )
         if (subText != null) {
             Text(
@@ -441,7 +447,8 @@ fun StickyCell(
                 fontSize = (fontSize.value * 0.75f).sp,
                 color = textColor.copy(alpha = 0.7f),
                 maxLines = 1,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.describedByParent(describedByParent)
             )
         }
         if (feeling != null) TableFeelingBadge(feeling)

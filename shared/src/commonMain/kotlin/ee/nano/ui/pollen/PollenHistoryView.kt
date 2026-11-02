@@ -1,5 +1,6 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.common.describedByParent
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
@@ -236,14 +237,15 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        OhuseirePollenLevelBadge(severity = severity, sizeDp = 14)
+        OhuseirePollenLevelBadge(severity = severity, sizeDp = 14, modifier = Modifier.describedByParent())
         Text(
             text       = "Σ $total",
             style      = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color      = severity.textColor(MaterialTheme.colorScheme)
+            color      = severity.textColor(MaterialTheme.colorScheme),
+            modifier   = Modifier.describedByParent()
         )
-        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG))
+        LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG).describedByParent())
     }
 }
 
