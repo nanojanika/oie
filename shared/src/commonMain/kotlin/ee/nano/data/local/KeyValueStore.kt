@@ -17,6 +17,8 @@ interface KeyValueStore {
     fun all(): Map<String, Any?>
 
     fun edit(block: KeyValueEditor.() -> Unit)
+
+    fun commitEdit(block: KeyValueEditor.() -> Unit) = edit(block)
 }
 
 interface KeyValueEditor {

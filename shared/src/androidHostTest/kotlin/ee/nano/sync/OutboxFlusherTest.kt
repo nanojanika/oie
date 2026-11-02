@@ -835,6 +835,81 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `the rows a failed account deletion queued again go out once it releases the guard`() = outboxTest {
+        sync.currentUid.value = ME
+        val flusher = flusher()
+        flusher.start()
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        runCurrent()
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+        sync.calls.clear()
+        val release = deletion()
+        runCurrent()
+
+        assertEquals(setOf(id), outbox.requeueSyncedRecords(null, SyncedCollection.QUICK_MARKS, setOf(id)))
+        runCurrent()
+        assertEquals("nothing is sent while the deletion runs", emptyList<FakeSyncRoles.Call>(), sync.calls)
+
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `an upload acknowledged while an account deletion runs leaves its row pending`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        flusher().start()
+        runCurrent()
+        val release = deletion()
+
+        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        runCurrent()
+
+        assertEquals("the deletion may have queued it again before deleting its document", listOf("Quick" to id), pending())
+        release.complete(Unit)
+    }
+
+    @Test
+    fun `a row sent again after a failed deletion is no longer taken for that deletion's delete`() = outboxTest {
+        sync.currentUid.value = ME
+        sync.dependents.value = listOf(DependentPerson(DEP, "Isa", "👴", 0))
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertQuickMark(QuickMark(id = 12, date = "2026-06-16", icon = "🤧", createdAt = 600, targetUid = DEP))
+        guard.deletedDocuments.deleting(
+            listOf("marks/$ME/quickMarks/$id", "marks/$ME/dependents/$DEP/quickMarks/12", "marks/$ME/symptomMarks/$id")
+        )
+
+        assertEquals(DrainResult.CLEAR, flusher().drain())
+
+        assertFalse("its document is on the server again", guard.deletedDocuments.has(ME, "quickMarks", id))
+        assertFalse("a dependent's row by the dependent's id", guard.deletedDocuments.has(DEP, "quickMarks", 12L))
+        assertTrue("another collection's document under the same id stays recorded", guard.deletedDocuments.has(ME, "symptomMarks", id))
+    }
+
+    @Test
+    fun `a confirmed live upload forgets no record - an ack processed late may be of a write the deletion deleted`() = outboxTest {
+        sync.currentUid.value = ME
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        flusher().start()
+        runCurrent()
+        assertEquals("sent and synced", emptyList<Pair<String, Long>>(), pending())
+        guard.deletedDocuments.deleting(listOf("marks/$ME/quickMarks/$id"))
+        val release = deletion()
+        runCurrent()
+        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        runCurrent()
+        assertTrue("while a deletion runs the upload may be of a document it deletes", guard.deletedDocuments.has(ME, "quickMarks", id))
+        release.complete(Unit)
+        runCurrent()
+
+        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        runCurrent()
+
+        assertTrue("only the outbox's own send forgets it", guard.deletedDocuments.has(ME, "quickMarks", id))
+    }
+
+    @Test
     fun `a row left PENDING while a deletion ran, by a live write the guard refused, goes when a deletion that kept the account ends`() = outboxTest {
         sync.currentUid.value = ME
         val flusher = flusher()

@@ -53,6 +53,22 @@ abstract class KeyValueStoreContractTest {
     }
 
     @Test
+    fun `a committed edit applies as an edit does - clear first - then the removals - then the puts`() {
+        store.edit { putString("a", "old").putString("b", "old").putStringSet("set", setOf("x")) }
+
+        store.commitEdit {
+            putStringSet("set", setOf("x", "y"))
+            remove("a")
+            putString("b", "new")
+            clear()
+        }
+
+        assertNull(store.getString("a", null))
+        assertEquals("new", store.getString("b", null))
+        assertEquals(setOf("x", "y"), store.getStringSet("set", null))
+    }
+
+    @Test
     fun `the snapshot is a copy that a later edit does not change`() {
         store.edit { putString("s", "one") }
         val snapshot = store.all()

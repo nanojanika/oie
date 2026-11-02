@@ -6,6 +6,7 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
@@ -242,6 +243,7 @@ class BackgroundSyncTest {
         override suspend fun isUnchanged(row: OutboxRow) = false
         override suspend fun confirmSent(sent: SentRecord) = false
         override suspend fun requeueSyncedRows(targetUid: String?) = Unit
+        override suspend fun requeueSyncedRecords(targetUid: String?, collection: SyncedCollection, docIds: Set<Long>): Set<Long> = emptySet()
         override suspend fun rowTargets(): Set<String> = emptySet()
     }
 }

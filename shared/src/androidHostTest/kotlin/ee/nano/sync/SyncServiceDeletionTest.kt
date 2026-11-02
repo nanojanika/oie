@@ -57,6 +57,8 @@ import java.io.File
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.syncService
 import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.FakeOutboxRepository
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.model.PendingRemoteCleanup
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +87,7 @@ class SyncServiceDeletionTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         every { profileStore.get() } returns UserProfile()
+        every { profileStore.dependentsToAdopt() } returns emptySet()
 
         syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups)
         store = FakeStore(db)
@@ -266,7 +269,13 @@ class SyncServiceDeletionTest {
     fun `the deleted mark documents are recorded before the first batch and stay recorded when a later one fails`() = runTest {
         val guard = AccountDeletionGuard()
         syncService.dispose()
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        val outbox = FakeOutboxRepository().apply {
+            synced += listOf(
+                FakeOutboxRepository.Record(null, SyncedCollection.SYMPTOM_MARKS, 11L),
+                FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L),
+            )
+        }
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard, outbox = outbox)
         seedAccount()
         store.seed("marks/$UID/symptomMarks", "11")
         store.seed("marks/$UID/dependents/$DEP/medicationEntries", "21")
@@ -294,11 +303,144 @@ class SyncServiceDeletionTest {
         setCurrentUid(UID)
         store.seed("marks/$UID/symptomMarks", *Array(MAX_BATCH_WRITES + 1) { "${it + 1}" })
         store.failCommitAt = 1
+        store.beforeCommit = { store.hangCommit = store.commits >= 1 }
 
         assertFalse(syncService.deleteAccount())
 
         assertTrue("a failed commit may still have landed", guard.deletedDocuments.has(UID, "symptomMarks", 1L))
         assertFalse("its batch was never sent", guard.deletedDocuments.has(UID, "symptomMarks", MAX_BATCH_WRITES + 1L))
+    }
+
+    private fun resendAccount(outbox: FakeOutboxRepository, guard: AccountDeletionGuard = AccountDeletionGuard()) {
+        syncService.dispose()
+        syncService = syncService(
+            context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe,
+            reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups,
+            accountDeletionGuard = guard, outbox = outbox,
+        )
+        store = FakeStore(db)
+        seedAccount()
+        store.seed("marks/$UID/symptomMarks", "11")
+        store.seed("marks/$UID/dependents/$DEP/medicationEntries", "21")
+        outbox.synced += listOf(
+            FakeOutboxRepository.Record(null, SyncedCollection.SYMPTOM_MARKS, 11L),
+            FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L),
+        )
+    }
+
+    @Test
+    fun `a failure after any batch queues the deleted records' rows again before their commit and writes back the rest`() = runTest {
+        for (failing in 1..5) {
+            clearMocks(profileStore, answers = false)
+            val outbox = FakeOutboxRepository()
+            resendAccount(outbox)
+            var queuedAtFirstCommit: Set<FakeOutboxRepository.Record>? = null
+            store.beforeCommit = { if (queuedAtFirstCommit == null) queuedAtFirstCommit = outbox.pending.toSet() }
+            store.failCommitAt = failing
+
+            assertFalse(syncService.deleteAccount())
+
+            val rows = setOf(FakeOutboxRepository.Record(null, SyncedCollection.SYMPTOM_MARKS, 11L), FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L))
+            assertEquals("failing at $failing: queued before the marks commit", rows, queuedAtFirstCommit)
+            assertEquals(rows, outbox.pending)
+            val writtenBack = MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } + MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
+            assertEquals("failing at $failing", writtenBack.toSet(), store.sets.filter { it.startsWith("marks/") }.toSet())
+            assertEquals("written back as read", mapOf("doc" to "own-quickMarks"), store.setData["marks/$UID/quickMarks/own-quickMarks"])
+            verify(exactly = if (failing >= 2) 1 else 0) { profileStore.addDependentsToAdopt(setOf(DEP)) }
+            assertLocalDataKept()
+        }
+    }
+
+    @Test
+    fun `a write-back that landed takes its documents out of the record - a refused one leaves them`() = runTest {
+        for (refused in listOf(false, true)) {
+            val guard = AccountDeletionGuard()
+            resendAccount(FakeOutboxRepository(), guard)
+            store.seed("marks/$UID/symptomMarks", "12")
+            if (refused) store.beforeCommit = { if (store.commits >= 1) store.failCommit = true } else store.failCommitAt = 2
+
+            assertFalse(syncService.deleteAccount())
+
+            assertEquals("refused: $refused", refused, guard.deletedDocuments.has(UID, "symptomMarks", 12L))
+            assertTrue("a row this phone re-sends stays recorded until the outbox sends it", guard.deletedDocuments.has(UID, "symptomMarks", 11L))
+            assertFalse(guard.writeBacks.pending())
+        }
+    }
+
+    @Test
+    fun `a dependent flagged for deletion is neither listed again nor sent back, another gets its name cached`() = runTest {
+        val outbox = FakeOutboxRepository()
+        resendAccount(outbox)
+        store.seed("users/$UID/dependents", "flagged")
+        store.flaggedDependents += "flagged"
+        store.seed("marks/$UID/dependents/flagged/quickMarks", "41", "own-of-flagged")
+        outbox.synced += FakeOutboxRepository.Record("flagged", SyncedCollection.QUICK_MARKS, 41L)
+        every { profileStore.getPersonName(DEP) } returns null
+        store.failCommitAt = 3
+
+        assertFalse(syncService.deleteAccount())
+
+        verify { profileStore.addDependentsToAdopt(setOf(DEP)) }
+        verify { profileStore.savePersonName(DEP, "nickname-$DEP") }
+        verify { profileStore.savePersonAvatar(DEP, "avatar-$DEP") }
+        assertTrue("its rows are not queued", outbox.requeueCalls.none { it.first == "flagged" })
+        assertFalse("its marks are not written back", store.sets.any { "/flagged/" in it })
+        assertTrue("its marks were deleted", "marks/$UID/dependents/flagged/quickMarks/own-of-flagged" in store.deleted)
+    }
+
+    @Test
+    fun `a deletion that succeeds writes nothing back and its cleared profile drops the dependents to list`() = runTest {
+        val outbox = FakeOutboxRepository()
+        resendAccount(outbox)
+
+        assertTrue(syncService.deleteAccount())
+
+        assertFalse(store.sets.any { it.startsWith("marks/") })
+        verify { profileStore.addDependentsToAdopt(setOf(DEP)) }
+        verifyOrder {
+            profileStore.addDependentsToAdopt(setOf(DEP))
+            profileStore.clearProfile()
+        }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+    }
+
+    @Test
+    fun `a Room failure before the marks batch leaves it uncommitted and the deletion fails`() = runTest {
+        val outbox = FakeOutboxRepository().apply { requeueFailure = IllegalStateException("disk full") }
+        resendAccount(outbox)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals(0, store.commits)
+        assertTrue(store.deleted.isEmpty())
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a retried deletion also deletes the marks of a dependent still to be listed again`() = runTest {
+        val outbox = FakeOutboxRepository()
+        resendAccount(outbox)
+        every { profileStore.dependentsToAdopt() } returns setOf("relisting")
+        store.seed("marks/$UID/dependents/relisting/quickMarks", "31")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertTrue("marks/$UID/dependents/relisting/quickMarks/31" in store.deleted)
+        assertTrue("its rows are queued too", ("relisting" to SyncedCollection.QUICK_MARKS) in outbox.requeueCalls)
+    }
+
+    @Test
+    fun `a removal of a dependent to be listed again leaves its local data`() = runTest {
+        setCurrentUid(UID)
+        seedDependentState()
+        every { profileStore.dependentsToAdopt() } returns setOf(DEP)
+        val cleanup = getPrivateField(syncService, "dependentCleanup") as DependentLocalCleanup
+
+        cleanup.onDependentRemovedRemotely(UID, DEP)
+        runCurrent()
+
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
+        verify(exactly = 0) { profileStore.clearPerson(DEP) }
     }
 
     @Test
@@ -379,7 +521,7 @@ class SyncServiceDeletionTest {
     @Test
     fun `a cancelled account deletion releases the guard`() = runTest {
         seedAccount()
-        store.hangCommit = true
+        store.beforeCommit = { store.hangCommit = store.commits == 0 }
         val first = launch { syncService.deleteAccount() }
         runCurrent()
         first.cancel()
@@ -387,7 +529,6 @@ class SyncServiceDeletionTest {
         assertTrue(first.isCompleted)
         assertTrue(first.isCancelled)
 
-        store.hangCommit = false
         assertTrue("not refused", syncService.deleteAccount())
         coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
     }
@@ -1028,10 +1169,36 @@ class SyncServiceDeletionTest {
 
     private val marker get() = AccountDeletionMarker(File(tmp.root, AccountDeletionMarker.FILE_NAME).path)
 
-    private fun startWithMarker(firebase: IFirebaseProvider = FakeFirebaseProvider.online(auth, db)): AccountDeletionGuard {
+    private fun startWithMarker(
+        firebase: IFirebaseProvider = FakeFirebaseProvider.online(auth, db),
+        outbox: FakeOutboxRepository = FakeOutboxRepository(),
+    ): AccountDeletionGuard {
         val guard = AccountDeletionGuard(marker)
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = cleanups, accountDeletionGuard = guard)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = cleanups, accountDeletionGuard = guard, outbox = outbox)
         return guard
+    }
+
+    @Test
+    fun `a process dying after the marks batch leaves the rows queued and the dependents recorded for the next start`() = runTest {
+        val outbox = FakeOutboxRepository()
+        val guard = AccountDeletionGuard(marker)
+        resendAccount(outbox, guard)
+        store.beforeCommit = { if (store.commits == 1) store.hangCommit = true }
+        val running = launch { syncService.deleteAccount() }
+        runCurrent()
+        val queued = outbox.pending.toSet()
+        verify(exactly = 1) { profileStore.addDependentsToAdopt(setOf(DEP)) }
+        running.cancel()
+        marker.write(AccountDeletionMarker.Phase.REMOTE, UID)
+        anonymousUser(UID, Tasks.forResult(null))
+
+        startWithMarker(outbox = outbox)
+        runCurrent()
+
+        assertEquals("the rows stay queued for the outbox (Room survives the process)", 2, queued.size)
+        assertEquals(queued, outbox.pending)
+        verify(atLeast = 1) { reminders.rescheduleAllReminders() }
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
     }
 
     @Test
@@ -1494,8 +1661,10 @@ class SyncServiceDeletionTest {
         private val colls = mutableMapOf<String, CollectionReference>()
         private val contents = mutableMapOf<String, List<String>>()
         val failingReads = mutableSetOf<String>()
+        val flaggedDependents = mutableSetOf<String>()
         val deleted = mutableListOf<String>()
         val sets = mutableListOf<String>()
+        val setData = mutableMapOf<String, Any?>()
         val batches = mutableListOf<List<String>>()
         val batchSizes = mutableListOf<Int>()
         val existing = mutableMapOf<String, String>()
@@ -1559,7 +1728,14 @@ class SyncServiceDeletionTest {
                 mockk<DocumentSnapshot> {
                     every { id } returns docId
                     every { reference } returns ref
-                    every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } returns null
+                    every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } answers {
+                        when (val field = firstArg<String>()) {
+                            ProfileSyncManager.DELETING -> if (docId in flaggedDependents) true else null
+                            "nickname", "avatar" -> "$field-$docId"
+                            else -> null
+                        }
+                    }
+                    every { data } returns mapOf("doc" to docId)
                 }
             }
             return mockk { every { documents } returns snapshots }
@@ -1570,14 +1746,17 @@ class SyncServiceDeletionTest {
             val pendingSets = mutableListOf<String>()
             val batch = mockk<WriteBatch>()
             every { batch.delete(any()) } answers { pending += firstArg<DocumentReference>().path; batch }
-            every { batch.set(any(), any()) } answers { pendingSets += firstArg<DocumentReference>().path; batch }
+            val pendingData = mutableMapOf<String, Any?>()
+            every { batch.set(any(), any()) } answers {
+                pendingSets += firstArg<DocumentReference>().path; pendingData[firstArg<DocumentReference>().path] = secondArg(); batch
+            }
             every { batch.commit() } answers {
                 beforeCommit()
                 commits++
                 if (hangCommit) TaskCompletionSource<Void>().task
                 else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))
                 else {
-                    batchSizes += pending.size + pendingSets.size; deleted += pending; sets += pendingSets
+                    batchSizes += pending.size + pendingSets.size; deleted += pending; sets += pendingSets; setData += pendingData
                     batches += listOf(pending + pendingSets)
                     pending.forEach { p ->
                         val parent = p.substringBeforeLast('/')

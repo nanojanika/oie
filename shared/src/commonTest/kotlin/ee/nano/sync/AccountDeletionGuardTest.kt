@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import ee.nano.testsupport.AppLogRecorder
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -117,6 +118,23 @@ class AccountDeletionGuardTest {
         assertFalse(read, "nothing was read")
         hang.complete(Unit)
         write.await()
+    }
+
+    @Test
+    fun `a failed deletion's write-back still on the way holds a retry before its read - and lets it read once landed`() = runTest {
+        val writeBack = Job()
+        guard.writeBacks.track(writeBack)
+        var read = false
+
+        val failed = async {
+            runCatching { guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; read = true; true } }.exceptionOrNull()
+        }
+        advanceTimeBy(10_100)
+        assertTrue(failed.await() is AccountDeletionGuard.WritesInFlightException)
+        assertFalse(read, "nothing was read")
+
+        writeBack.complete()
+        assertTrue(guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; true })
     }
 
     @Test

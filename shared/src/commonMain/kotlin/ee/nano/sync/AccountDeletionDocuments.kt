@@ -22,6 +22,28 @@ internal class AccountDeletionDocuments {
         }
     }
 
+    fun marksOf(paths: Iterable<String>): Map<Pair<String, String>, Set<Long>> = synchronized(lock) {
+        val marks = HashMap<Pair<String, String>, MutableSet<Long>>()
+        paths.forEach { path ->
+            val (person, collection, docId) = keyOfPath(path)?.split('/') ?: return@forEach
+            val id = docId.toLongOrNull() ?: canonical[path] ?: return@forEach
+            marks.getOrPut(person to collection) { HashSet() }.add(id)
+        }
+        marks
+    }
+
+    fun sent(person: String, collection: String, docId: Long) {
+        synchronized(lock) { keys.remove(keyOf(person, collection, docId.toString())) }
+    }
+
+    fun forget(paths: Iterable<String>) = synchronized(lock) {
+        paths.forEach { path ->
+            val key = keyOfPath(path) ?: return@forEach
+            keys.remove(key)
+            canonical[path]?.let { keys.remove(key.substringBeforeLast('/') + "/" + it) }
+        }
+    }
+
     fun has(person: String, collection: String, docId: Long): Boolean =
         synchronized(lock) { keyOf(person, collection, docId.toString()) in keys }
 

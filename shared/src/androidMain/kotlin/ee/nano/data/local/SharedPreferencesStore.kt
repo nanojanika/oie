@@ -26,6 +26,12 @@ class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueSto
         editor.apply()
     }
 
+    override fun commitEdit(block: KeyValueEditor.() -> Unit) {
+        val editor = prefs.edit()
+        Editor(editor).block()
+        check(editor.commit()) { "Prefs not written to disk" }
+    }
+
     private class Editor(private val editor: SharedPreferences.Editor) : KeyValueEditor {
         override fun putString(key: String, value: String?) = also { editor.putString(key, value) }
         override fun putInt(key: String, value: Int) = also { editor.putInt(key, value) }

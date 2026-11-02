@@ -27,6 +27,7 @@ import ee.nano.testsupport.RobolectricSdk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -84,11 +85,11 @@ class IdentitySwitchTidyUpTest {
         adoptAnswer(depId)
     }
 
-    private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao)) =
-        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, {
+    private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao), guard: AccountDeletionGuard = AccountDeletionGuard()) =
+        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, TidyUpQueues({
             if (++flushes == 2) secondFlush.complete(Unit)
             Job()
-        })
+        }, guard))
 
     private suspend fun restoredPhoneSwitchedToB() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
@@ -157,6 +158,51 @@ class IdentitySwitchTidyUpTest {
 
         assertEquals(listOf(1L to null, 2L to "dep"), pending())
         assertEquals(emptySet<String>(), store.pendingIdentitySwitches())
+    }
+
+    private fun dependentDeletedByAnAccountDeletion() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
+        sync.currentUid.value = "uid-a"
+        store.savePersonName("dep", "Vanaema"); store.savePersonType("dep", TYPE_DEPENDENT); store.savePersonAvatar("dep", "👵")
+        store.addDependentsToAdopt(setOf("dep"))
+    }
+
+    @Test
+    fun `a failed account deletion's dependent is listed again once the guard is released, never while it runs`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        val guard = AccountDeletionGuard()
+        val release = CompletableDeferred<Unit>()
+        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        runCurrent()
+        tidyUp(guard = guard).start(backgroundScope)
+        runCurrent()
+
+        assertTrue("nothing is listed while the deletion runs", adopted.isEmpty())
+        assertEquals(setOf("dep"), store.dependentsToAdopt())
+
+        release.complete(Unit)
+        deletion.join()
+        runCurrent()
+
+        assertEquals(listOf(listOf("uid-a", "dep", "Vanaema", "👵")), adopted)
+        assertEquals(emptySet<String>(), store.dependentsToAdopt())
+        assertEquals("its queued rows go once it is listed", 1, flushes)
+    }
+
+    @Test
+    fun `an adoption a deletion overtakes writes nothing and stays recorded for the next release`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        val guard = AccountDeletionGuard()
+        val release = CompletableDeferred<Unit>()
+        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        runCurrent()
+
+        tidyUp(guard = guard).run("uid-a")
+
+        assertTrue(adopted.isEmpty())
+        assertEquals(setOf("dep"), store.dependentsToAdopt())
+        release.complete(Unit)
+        deletion.join()
     }
 
     @Test
