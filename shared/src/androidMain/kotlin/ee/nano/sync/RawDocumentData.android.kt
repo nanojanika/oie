@@ -21,22 +21,28 @@ internal actual fun Transaction.setRaw(ref: DocumentReference, data: RawDocument
 
 internal actual fun RawDocumentData.kept(): Map<String, Any?> {
     val data = native as? Map<*, *> ?: throw IllegalArgumentException("Not a document's data")
-    return keptMap(data)
+    return keptMap(data, strict = true)
 }
 
-private fun keptMap(data: Map<*, *>): Map<String, Any?> =
-    data.entries.associate { (k, v) -> (k as? String ?: throw IllegalArgumentException("A map key that is no string")) to keptValue(v) }
+internal actual fun RawDocumentData.readable(): Map<String, Any?> = (native as? Map<*, *>)?.let { keptMap(it, strict = false) }.orEmpty()
 
-private fun keptValue(value: Any?): Any? = when (value) {
+private fun keptMap(data: Map<*, *>, strict: Boolean): Map<String, Any?> = buildMap {
+    data.forEach { (k, v) ->
+        val key = k as? String ?: if (strict) throw IllegalArgumentException("A map key that is no string") else return@forEach
+        put(key, keptValue(v, strict))
+    }
+}
+
+private fun keptValue(value: Any?, strict: Boolean): Any? = when (value) {
     null, is String, is Boolean -> value
     is Long, is Int, is Short, is Byte -> (value as Number).toLong()
     is Double, is Float -> (value as Number).toDouble()
     is Timestamp -> KeptTimestamp(value.seconds, value.nanoseconds)
     is GeoPoint -> KeptGeoPoint(value.latitude, value.longitude)
     is Blob -> KeptBlob(value.toBytes())
-    is List<*> -> value.map(::keptValue)
-    is Map<*, *> -> keptMap(value)
-    else -> throw IllegalArgumentException("A value of type ${value.javaClass.simpleName} is not kept")
+    is List<*> -> value.map { keptValue(it, strict) }
+    is Map<*, *> -> keptMap(value, strict)
+    else -> if (strict) throw IllegalArgumentException("A value of type ${value.javaClass.simpleName} is not kept") else null
 }
 
 internal actual fun rawDocumentDataOf(kept: Map<String, Any?>): RawDocumentData = RawDocumentData(nativeMap(kept))

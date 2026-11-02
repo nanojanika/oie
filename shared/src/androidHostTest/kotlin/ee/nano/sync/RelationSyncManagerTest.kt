@@ -17,7 +17,9 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -335,6 +337,72 @@ class RelationSyncManagerTest {
         val started = currentTime
         assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
         assertEquals(RelationSyncManager.WRITE_TIMEOUT_MS, currentTime - started)
+    }
+
+    @Test
+    fun `offline, each parent message is issued, delete then set, before a request returns`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻")
+        seedChildWithParents()
+        fake.hang("users/$KID/profile/data", on = FakeFirestore.On.UPDATE)
+        fake.hang("roleChangeRequests/$KID", on = FakeFirestore.On.SET)
+        fake.hang("users/$PARENT/messages/*")
+        fake.hang("users/$OTHER_PARENT/messages/*")
+
+        fun messageWrites(type: String) = fake.issued
+            .filter { it.path.endsWith("/messages/${type}_$KID") && !it.batched }
+            .map { it.op to it.path.substringBefore("/messages") }
+
+        assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
+        assertEquals(
+            listOf(Op.DELETE to "users/$PARENT", Op.SET to "users/$PARENT", Op.DELETE to "users/$OTHER_PARENT", Op.SET to "users/$OTHER_PARENT"),
+            messageWrites(RelationSyncManager.DELETE_REQUEST)
+        )
+
+        assertEquals(CommandOutcome.QUEUED, manager.requestRoleChange(db, KID))
+        assertEquals(
+            listOf(Op.DELETE to "users/$PARENT", Op.SET to "users/$PARENT", Op.DELETE to "users/$OTHER_PARENT", Op.SET to "users/$OTHER_PARENT"),
+            messageWrites("role_request")
+        )
+        assertTrue("nothing lands while offline", fake.writes.none { "/messages/" in it.path })
+    }
+
+    @Test
+    fun `a write started without waiting is issued at once when it calls the SDK before suspending, and dropped otherwise`() = runTest {
+        val issued = mutableListOf<String>()
+        val never = CompletableDeferred<Unit>()
+
+        issueWithoutWaiting { issued += "first"; never.await() }
+        issueWithoutWaiting { issued += "second"; never.await() }
+        assertEquals("issued in call order, before the caller goes on", listOf("first", "second"), issued)
+
+        issueWithoutWaiting { yield(); issued += "late" }
+        advanceUntilIdle()
+        assertEquals(listOf("first", "second"), issued)
+    }
+
+    @Test
+    fun `a write that fails before it suspends throws to the caller, one that fails later is not seen`() = runTest {
+        val refused = IllegalArgumentException("not encodable")
+        val thrown = runCatching { issueWithoutWaiting { throw refused } }.exceptionOrNull()
+        assertEquals(refused, thrown)
+
+        val later = CompletableDeferred<Unit>()
+        issueWithoutWaiting { later.await() }
+        later.completeExceptionally(IllegalStateException("refused by the server"))
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a message the SDK refuses at once is logged by its caller and the other parent's still issued`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻")
+        seedChildWithParents()
+        fake.hang("users/$KID/profile/data", on = FakeFirestore.On.UPDATE)
+        fake.fail("users/$PARENT/messages/*", FakeFirestore.permissionDenied())
+        fake.hang("users/$OTHER_PARENT/messages/*")
+
+        assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
+        assertTrue(fake.issued.any { it.op == Op.SET && it.path == "users/$OTHER_PARENT/messages/${RelationSyncManager.DELETE_REQUEST}_$KID" })
+        assertEquals(1, appLog.count("RelationSyncManager") { it.startsWith("Account deletion request message failed") })
     }
 
     @Test

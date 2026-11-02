@@ -23,9 +23,11 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.statusOn
+import ee.nano.sync.KeptTimestamp
+import ee.nano.sync.rawData
+import ee.nano.sync.readable
 import ee.nano.util.enumOrNull
 import kotlin.time.Clock
-import kotlinx.serialization.Serializable
 
 private fun stationIdOrDefault(raw: Long?): Int =
     PollenStation.fromIdOrDefault(raw?.toInt() ?: PollenStation.DEFAULT.id).id
@@ -278,54 +280,8 @@ fun diaryEntryWithDetailsFromFirestore(
     return DiaryEntryWithDetails(entry, symptoms, allergens, symptomRecords)
 }
 
-@Serializable
-private data class DiarySymptomWire(
-    val symptomId: Long,
-    val severity: Long? = null,
-    val nameEt: String? = null,
-    val icon: String = "",
-    val isCustom: Boolean = false,
-)
-
-@Serializable
-private data class DiaryAllergenWire(
-    val name: String,
-    val category: String = AllergenCategory.OTHER.name,
-    val severity: Long = 3,
-)
-
-fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails? {
-    val entryId = id.toLongOrNull() ?: getLong(F.ID) ?: return null
-    val date = getString(F.DATE) ?: return null
-    val timeSlot = enumOrNull<TimeSlot>(getString(F.TIME_SLOT) ?: TimeSlot.FULL_DAY.name) ?: TimeSlot.FULL_DAY
-    val symptoms = runCatching { get<List<DiarySymptomWire>?>(F.SYMPTOMS) }.getOrNull().orEmpty()
-    val allergens = runCatching { get<List<DiaryAllergenWire>?>(F.ALLERGENS) }.getOrNull().orEmpty()
-    return DiaryEntryWithDetails(
-        entry = DiaryEntry(
-            id = entryId,
-            date = date,
-            timeSlot = timeSlot,
-            hour = getLong(F.HOUR)?.toInt(),
-            overallSeverity = getLong(F.OVERALL_SEVERITY)?.toInt() ?: 5,
-            notes = getString(F.NOTES) ?: "",
-            createdAt = getSafeTimestamp(F.CREATED_AT),
-            stationId = stationIdOrDefault(getLong(F.STATION)),
-            updatedAt = updatedAtOf(),
-        ),
-        symptoms = symptoms.map { DiarySymptom(entryId, it.symptomId, it.severity?.takeIf { value -> value in 1L..5L }?.toInt()) },
-        allergens = allergens.map {
-            AllergenEntry(
-                diaryEntryId = entryId,
-                name = it.name,
-                category = enumOrNull<AllergenCategory>(it.category) ?: AllergenCategory.OTHER,
-                severity = it.severity.toInt(),
-            )
-        },
-        symptomRecords = symptoms.mapNotNull {
-            it.nameEt?.let { name -> SymptomRecord(it.symptomId, name, it.icon, it.isCustom) }
-        }.distinctBy { it.id },
-    )
-}
+fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails? =
+    diaryEntryWithDetailsFromFirestore(id, rawData()?.readable().orEmpty())
 
 internal fun firestoreTimestampOf(millis: Long): Timestamp =
     if (millis >= 0 || millis % 1_000L == 0L) {
@@ -350,6 +306,7 @@ private fun DocumentSnapshot.getTimestampOrLong(field: String): Long? =
 
 private fun Any?.asLongOrNull(): Long? = when (this) {
     is Timestamp -> seconds * 1_000L + nanoseconds / 1_000_000L
+    is KeptTimestamp -> seconds * 1_000L + nanoseconds / 1_000_000L
     is Long -> this
     is Int -> toLong()
     is Double -> toLong()

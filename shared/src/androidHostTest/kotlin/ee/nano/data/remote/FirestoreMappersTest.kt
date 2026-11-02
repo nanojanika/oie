@@ -7,6 +7,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -82,8 +83,8 @@ class FirestoreMappersTest {
     }
 
     @Test
-    fun `diaryEntryWithDetailsFromFirestore restores full diary details`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+    fun `the diary reader restores full diary details`() {
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf(
                 "date" to "2026-06-21",
@@ -127,8 +128,40 @@ class FirestoreMappersTest {
     }
 
     @Test
+    fun `one malformed symptom or allergen is skipped and the rest of the list kept`() {
+        val parsed = readDiary(
+            documentId = "42",
+            data = mapOf(
+                "date" to "2026-06-21",
+                "symptoms" to listOf(
+                    mapOf("symptomId" to 11L, "severity" to 2L, "nameEt" to "Oma", "isCustom" to true),
+                    "not a symptom",
+                    mapOf("symptomId" to "abc", "severity" to 3L),
+                    mapOf("symptomId" to 12L, "severity" to 4L, "nameEt" to 5L)
+                ),
+                "allergens" to listOf(
+                    mapOf("name" to 1L, "category" to AllergenCategory.FOOD.name),
+                    mapOf("name" to "Milk", "category" to "NOT_A_CATEGORY", "severity" to 3L)
+                )
+            )
+        )!!
+
+        assertEquals(listOf(DiarySymptom(42L, 11L, 2), DiarySymptom(42L, 12L, 4)), parsed.symptoms)
+        assertEquals(listOf(SymptomRecord(11L, "Oma", "", true)), parsed.symptomRecords)
+        assertEquals(listOf(AllergenEntry(diaryEntryId = 42L, name = "Milk", category = AllergenCategory.OTHER, severity = 3)), parsed.allergens)
+    }
+
+    @Test
+    fun `a diary list that is no list reads as empty and keeps the entry`() {
+        val parsed = readDiary("42", mapOf("date" to "2026-06-21", "notes" to "kevad", "symptoms" to "x", "allergens" to 3L))!!
+
+        assertEquals("kevad", parsed.entry.notes)
+        assertTrue(parsed.symptoms.isEmpty() && parsed.allergens.isEmpty())
+    }
+
+    @Test
     fun `legacy diary symptom without metadata remains readable`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf(
                 "date" to "2026-06-21",
@@ -149,13 +182,13 @@ class FirestoreMappersTest {
         val symptomMap = (data["symptoms"] as List<Map<String, Any?>>).single()
         assertFalse("no severity key for an unrated symptom", "severity" in symptomMap)
 
-        val parsed = diaryEntryWithDetailsFromFirestore("42", data)!!
+        val parsed = readDiary("42", data)!!
         assertEquals(listOf(DiarySymptom(42L, 11L, null)), parsed.symptoms)
     }
 
     @Test
     fun `a synced severity off the 1 to 5 scale reads as not rated`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf(
                 "date" to "2026-06-21",
@@ -178,8 +211,12 @@ class FirestoreMappersTest {
         every { snap.id } returns docId
         every { snap.get(any<String>()) } answers { stored[firstArg<String>()] }
         every { snap.get(any<String>(), any<NativeDocumentSnapshot.ServerTimestampBehavior>()) } answers { stored[firstArg<String>()] }
+        every { snap.data } returns stored
         return DocumentSnapshot.invoke(snap)
     }
+
+    private fun readDiary(documentId: String, data: Map<String, Any?>): DiaryEntryWithDetails? =
+        snapshot(documentId, data).toDiaryEntryWithDetails()
 
     @Test
     fun `diary entry carries its station through a write and read round trip`() {
@@ -191,13 +228,13 @@ class FirestoreMappersTest {
         val wire = diaryEntryToFirestore(entry, emptyList(), emptyList())
         assertEquals(29, wire["stationId"])
 
-        val parsed = diaryEntryWithDetailsFromFirestore("42", wire + mapOf("createdAt" to 1234L))!!
+        val parsed = readDiary("42", wire + mapOf("createdAt" to 1234L))!!
         assertEquals(29, parsed.entry.stationId)
     }
 
     @Test
     fun `diary entry reads a station delivered as Long`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf("date" to "2026-06-21", "stationId" to 29L)
         )!!
@@ -207,7 +244,7 @@ class FirestoreMappersTest {
 
     @Test
     fun `diary entry without a station reads as Tallinn`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf("date" to "2026-06-21")
         )!!
@@ -217,7 +254,7 @@ class FirestoreMappersTest {
 
     @Test
     fun `diary entry with an unrecognised station reads as Tallinn`() {
-        val parsed = diaryEntryWithDetailsFromFirestore(
+        val parsed = readDiary(
             documentId = "42",
             data = mapOf("date" to "2026-06-21", "stationId" to 99L)
         )!!
@@ -376,7 +413,7 @@ class FirestoreMappersTest {
         val recordedAt = 1_750_489_261_789L
         val entry = DiaryEntry(id = 42L, date = "2026-06-21", createdAt = recordedAt)
 
-        val parsed = diaryEntryWithDetailsFromFirestore("42", diaryEntryToFirestore(entry, emptyList(), emptyList()))!!
+        val parsed = readDiary("42", diaryEntryToFirestore(entry, emptyList(), emptyList()))!!
 
         assertEquals(recordedAt, parsed.entry.createdAt)
     }
@@ -393,7 +430,7 @@ class FirestoreMappersTest {
         )
 
         assertEquals(diaryEntryToFirestore(original, emptyList(), emptyList())["createdAt"], editedWire["createdAt"])
-        assertEquals(recordedAt, diaryEntryWithDetailsFromFirestore("42", editedWire)!!.entry.createdAt)
+        assertEquals(recordedAt, readDiary("42", editedWire)!!.entry.createdAt)
     }
 
     @Test

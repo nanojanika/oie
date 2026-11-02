@@ -83,4 +83,24 @@ class DeletedMarksBackupPlatformTest {
         assertEquals(1, backup.pending().size)
         assertEquals(1, appLog.count("DeletedMarksBackup") { it.startsWith("A deleted records file could not be read now; kept") })
     }
+
+    @Test
+    fun `a readable copy turns a value of no kept type into null and leaves out a key that is no string`() {
+        val data = mapOf<Any?, Any?>(
+            "createdAt" to Timestamp(1_761_000_000L, 123_000_000),
+            "symptoms" to listOf(mapOf("symptomId" to 11L, "ref" to mockk<DocumentReference>()), mockk<DocumentReference>()),
+            7L to "no string key",
+            "dose" to 0.5,
+        )
+
+        assertEquals(
+            mapOf(
+                "createdAt" to KeptTimestamp(1_761_000_000L, 123_000_000),
+                "symptoms" to listOf(mapOf("symptomId" to 11L, "ref" to null), null),
+                "dose" to 0.5,
+            ),
+            RawDocumentData(data).readable(),
+        )
+        assertTrue(runCatching { RawDocumentData(data).kept() }.exceptionOrNull() is IllegalArgumentException)
+    }
 }

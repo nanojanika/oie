@@ -15,6 +15,8 @@ internal expect fun Transaction.setRaw(ref: DocumentReference, data: RawDocument
 
 internal expect fun RawDocumentData.kept(): Map<String, Any?>
 
+internal expect fun RawDocumentData.readable(): Map<String, Any?>
+
 internal expect fun rawDocumentDataOf(kept: Map<String, Any?>): RawDocumentData
 
 internal data class KeptTimestamp(val seconds: Long, val nanoseconds: Int)
