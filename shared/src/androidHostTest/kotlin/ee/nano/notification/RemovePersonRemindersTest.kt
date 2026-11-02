@@ -71,6 +71,22 @@ class RemovePersonRemindersTest {
         coVerify(exactly = 1) { medications.getActiveMedicationEntries(any()) }
     }
 
+    @Test
+    fun `a replan from room arms no course of a dependent held after a remote removal`() = runTest {
+        val cache = ee.nano.testsupport.FakePersonCacheRepository().apply { holdRemovedDependent("held", 1L) }
+        val replanning = MedicationReminderScheduler(context, medications, cache, TestClock("2026-10-10T08:00:00Z"), virtualTimeAppScope())
+        coEvery { medications.getActiveMedicationEntries(any()) } returns listOf(
+            MedicationEntry(id = 5, medicationId = 1, startDate = DAY, targetUid = "held", reminderEnabled = true, reminderTime = "20:00"),
+            MedicationEntry(id = 6, medicationId = 1, startDate = DAY, targetUid = "dep", reminderEnabled = true, reminderTime = "20:00"),
+        )
+        coEvery { medications.getAllMedicationsUnfilteredOnce() } returns emptyList()
+
+        replanning.rescheduleAllRemindersAndAwait()
+
+        val alarms = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+        assertEquals("only the listed dependent's course", 1, alarms.size)
+    }
+
     private companion object {
         const val DAY = "2026-10-10"
     }

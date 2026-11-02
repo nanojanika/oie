@@ -24,17 +24,20 @@ import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+@Suppress("LongParameterList")
 internal class OwnRecordAdoption(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     own: OwnRecordsListeners,
     mirror: OwnMirror,
     private val pendingCleanups: IPendingCleanupRepository,
     wipe: ILocalDataWipe,
-    private val lock: Mutex
+    private val lock: Mutex,
+    private val deletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
 ) {
     private val listening = own.forSweep
     private val diary = mirror.diary
@@ -70,6 +73,8 @@ internal class OwnRecordAdoption(
 
     suspend fun adopt() = lock.withLock {
         val session = listening.session()?.first ?: return@withLock
+        val deletions = deletionGuard.since()
+        if (!deletions.isClear()) return@withLock retryOnRelease()
         if (heldSession != session) {
             held.clear()
             heldSession = session
@@ -82,26 +87,39 @@ internal class OwnRecordAdoption(
             AppLog.w(TAG, "Reading the queued deletes failed; records are kept at the next list", e)
             return@withLock
         }
-        val wrote = kinds.sumOf { it.adoptListed(session, tombstones) }
+        val wrote = kinds.sumOf { it.adoptListed(session, tombstones, deletions) }
+        if (!deletions.isClear()) retryOnRelease()
         if (wrote > 0) AppLog.i(TAG) { "Kept $wrote records another writer made for this account" }
     }
 
-    private suspend fun <T> AdoptedKind<T>.adoptListed(session: Int, tombstones: Map<Tombstone, Long>): Int {
+    private var retryPending = false
+
+    private fun retryOnRelease() {
+        if (retryPending) return
+        retryPending = true
+        scope.launch {
+            deletionGuard.running.first { !it }
+            lock.withLock { retryPending = false }
+            adopt()
+        }
+    }
+
+    private suspend fun <T> AdoptedKind<T>.adoptListed(session: Int, tombstones: Map<Tombstone, Long>, deletions: AccountDeletionGuard.Since): Int {
         val list = listening.latestList(session, collection) ?: return 0
         val due = records().withoutTombstoned(tombstones, tombstoneKind, null, stamp).filter { heldKey(it) !in held }
             .mapNotNull { record -> listedAs(record, list)?.let { record to it } }
         var wrote = 0
         for ((record, identity) in due) {
-            if (listening.latestList(session, collection) == null) break
-            val result = tryAdopt(record, identity)
+            if (listening.latestList(session, collection) == null || !deletions.isClear()) break
+            val result = tryAdopt(record, identity, deletions)
             if (result == OwnAdoption.WROTE || result == OwnAdoption.HELD) held += heldKey(record)
             if (result == OwnAdoption.WROTE) wrote++
         }
         return wrote
     }
 
-    private suspend fun <T> AdoptedKind<T>.tryAdopt(record: T, identity: OwnDocIdentity): OwnAdoption? = try {
-        adopt(record, identity)
+    private suspend fun <T> AdoptedKind<T>.tryAdopt(record: T, identity: OwnDocIdentity, deletions: AccountDeletionGuard.Since): OwnAdoption? = try {
+        deletions.writeIfClear { adopt(record, identity) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

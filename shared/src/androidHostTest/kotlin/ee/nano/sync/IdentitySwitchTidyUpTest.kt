@@ -85,11 +85,25 @@ class IdentitySwitchTidyUpTest {
         adoptAnswer(depId)
     }
 
-    private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao), guard: AccountDeletionGuard = AccountDeletionGuard()) =
+    @get:Rule
+    val tmp = org.junit.rules.TemporaryFolder()
+
+    private val backup by lazy { DeletedMarksBackup(java.io.File(tmp.root, DeletedMarksBackup.DIR_NAME).path) }
+
+    private val writtenBack = mutableListOf<Map<String, Map<String, Any?>>>()
+    private var writeAnswer: suspend () -> Unit = {}
+    private var outcome: (Map<String, Map<String, Any?>>) -> WriteBackOutcome = { WriteBackOutcome(it.size) }
+    private val writer = MissingMarksWriter { _, docs ->
+        writeAnswer()
+        writtenBack += docs
+        outcome(docs)
+    }
+
+    private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao), guard: AccountDeletionGuard = AccountDeletionGuard(deletedMarks = backup)) =
         IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, TidyUpQueues({
             if (++flushes == 2) secondFlush.complete(Unit)
             Job()
-        }, guard))
+        }, guard, DeletedMarksWriteBack(guard.deletedMarks, guard, writer, store::dependentsToAdopt)))
 
     private suspend fun restoredPhoneSwitchedToB() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
@@ -187,6 +201,96 @@ class IdentitySwitchTidyUpTest {
         assertEquals(listOf(listOf("uid-a", "dep", "Vanaema", "👵")), adopted)
         assertEquals(emptySet<String>(), store.dependentsToAdopt())
         assertEquals("its queued rows go once it is listed", 1, flushes)
+    }
+
+    @Test
+    fun `the marks a failed deletion kept are written back after the adoption, only for the stored uid`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        val own = mapOf("marks/uid-a/quickMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
+        val dependents = mapOf("marks/uid-a/dependents/dep/quickMarks/8" to mapOf<String, Any?>("icon" to "🌼"))
+        backup.save("uid-a", own)
+        backup.save("uid-a", dependents)
+        backup.save("uid-other", mapOf("marks/uid-other/quickMarks/9" to mapOf<String, Any?>("icon" to "x")))
+        writeAnswer = { assertEquals("listed first", 1, adopted.size) }
+
+        tidyUp().run("uid-a")
+
+        assertEquals(listOf(own, dependents), writtenBack)
+        assertTrue("written back, then dropped; another account's dropped unwritten", backup.pending().isEmpty())
+    }
+
+    @Test
+    fun `a write-back that fails stays kept for the next run, and none runs while a deletion holds the guard`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        val docs = mapOf("marks/uid-a/quickMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
+        backup.save("uid-a", docs)
+        writeAnswer = { throw IOException("offline") }
+
+        tidyUp().run("uid-a")
+
+        assertEquals(listOf(docs), backup.pending().map { it.second.docs })
+        assertEquals(1, appLog.count("DeletedMarksWriteBack") { it.startsWith("Writing back the deleted records failed") })
+
+        writeAnswer = {}
+        val guard = AccountDeletionGuard(deletedMarks = backup)
+        val release = CompletableDeferred<Unit>()
+        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        runCurrent()
+        tidyUp(guard = guard).start(backgroundScope)
+        runCurrent()
+        assertTrue("nothing written while it runs", writtenBack.isEmpty())
+
+        release.complete(Unit)
+        deletion.join()
+        runCurrent()
+        assertEquals(listOf(docs), writtenBack)
+        assertTrue(backup.pending().isEmpty())
+    }
+
+    @Test
+    fun `a dependent's mark waits while the dependent waits for its listing, and goes when it was deleted since`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        val waiting = "marks/uid-a/dependents/dep/quickMarks/8"
+        val deletedSince = "marks/uid-a/dependents/gone/quickMarks/9"
+        val own = "marks/uid-a/quickMarks/7"
+        backup.save("uid-a", listOf(own, waiting, deletedSince).associateWith { emptyMap() })
+        adoptAnswer = { throw IOException("offline") }
+        outcome = { docs -> WriteBackOutcome(1, docs.keys - own) }
+
+        tidyUp().run("uid-a")
+
+        assertEquals(listOf(setOf(waiting)), backup.pending().map { it.second.docs.keys })
+    }
+
+    @Test
+    fun `nothing is written back once the account's profile is gone, and the copy stays`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        backup.save("uid-a", mapOf("marks/uid-a/quickMarks/7" to emptyMap()))
+        outcome = { WriteBackOutcome(0, accountGone = true) }
+
+        tidyUp().run("uid-a")
+
+        assertEquals(1, backup.pending().size)
+    }
+
+    @Test
+    fun `a deletion starting during a write-back waits for it before it reads`() = runTest {
+        dependentDeletedByAnAccountDeletion()
+        backup.save("uid-a", mapOf("marks/uid-a/quickMarks/7" to emptyMap()))
+        val guard = AccountDeletionGuard(deletedMarks = backup)
+        val landed = CompletableDeferred<Unit>()
+        writeAnswer = { landed.await() }
+        val writing = launch { tidyUp(guard = guard).run("uid-a") }
+        runCurrent()
+
+        var readAfterWrite: Boolean? = null
+        val deletion = launch { guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; readAfterWrite = landed.isCompleted; false } }
+        runCurrent()
+        assertNull("still waiting for the write-back", readAfterWrite)
+        landed.complete(Unit)
+        writing.join()
+        deletion.join()
+        assertEquals(true, readAfterWrite)
     }
 
     @Test

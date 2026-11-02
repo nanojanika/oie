@@ -13,6 +13,10 @@ interface IPersonCacheRepository {
     fun savePersonInactive(uid: String, inactive: Boolean)
     fun isPersonInactive(uid: String): Boolean
 
+    fun removedDependentHeldSince(uid: String): Long?
+    fun holdRemovedDependent(uid: String, sinceMillis: Long)
+    fun releaseRemovedDependent(uid: String)
+
     companion object {
         const val TYPE_CHILD     = "child"
         const val TYPE_DEPENDENT = "dependent"

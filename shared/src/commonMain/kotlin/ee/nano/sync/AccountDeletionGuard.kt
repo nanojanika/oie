@@ -21,6 +21,7 @@ import kotlin.concurrent.atomics.AtomicInt
 @Suppress("TooManyFunctions")
 class AccountDeletionGuard(
     marker: AccountDeletionMarker? = null,
+    internal val deletedMarks: DeletedMarksBackup? = null,
 ) {
     @PublishedApi internal val markers = DeletionMarkerRun(marker)
 
@@ -77,6 +78,7 @@ class AccountDeletionGuard(
         remoteUnfinished = remote
         if (!remote) {
             accountDeleted = true
+            deletedMarks?.clear()
             if (state.phase == AccountDeletionMarker.Phase.LOCAL) localDataLeft = true
         }
         if (!state.readable) {
@@ -154,6 +156,7 @@ class AccountDeletionGuard(
         remoteUnfinished = false
         accountDeleted = true
         markers.remoteFinished()
+        deletedMarks?.clear()
     }
 
     internal fun interruptedPastRemote(uid: String) {
@@ -161,6 +164,7 @@ class AccountDeletionGuard(
         accountDeleted = true
         localDataLeft = true
         markers.write(AccountDeletionMarker.Phase.LOCAL, uid)
+        deletedMarks?.clear()
     }
 
     @PublishedApi

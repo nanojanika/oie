@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.AppLog
@@ -7,6 +8,12 @@ import ee.nano.util.AppLog
 internal fun droppedForAccountDeletion(deletions: AccountDeletionGuard.Since, tag: String, what: String): Boolean {
     if (deletions.isClear()) return false
     AppLog.i(tag) { "$what dropped: the account is being deleted" }
+    return true
+}
+
+internal fun heldAfterRemoval(personCache: IPersonCacheRepository, targetUid: String?, tag: String, what: String? = null): Boolean {
+    if (targetUid?.let(personCache::removedDependentHeldSince) == null) return false
+    if (what != null) AppLog.i(tag) { "$what dropped: its dependent is held after a removal" }
     return true
 }
 

@@ -41,6 +41,15 @@ class DependentLocalCleanupTest {
     private var cancelReminders: suspend (String) -> Unit = {}
     private var deleteFailure: Exception? = null
     private val toListAgain = mutableSetOf<String>()
+    private val personCache = ee.nano.testsupport.FakePersonCacheRepository()
+    private var now = 1_000L
+    private var holds: RemovedDependentHolds? = null
+
+    private fun holding() {
+        holds = RemovedDependentHolds(personCache, object : ee.nano.util.IClock {
+            override fun nowInstant(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(now)
+        }, replanReminders = { hookCalls += "replan" })
+    }
 
     private lateinit var manager: ProfileSyncManager
     private lateinit var cleanup: DependentLocalCleanup
@@ -75,6 +84,7 @@ class DependentLocalCleanupTest {
                 setLastError = { errors += it },
                 toListAgain = { it in toListAgain },
             ),
+            holds,
         )
         body()
     }
@@ -111,6 +121,76 @@ class DependentLocalCleanupTest {
         cleanup.onDependentRemovedRemotely(PARENT, DEP)
         runCurrent()
         assertEquals("forgetSyncedData:$DEP", hookCalls.last())
+    }
+
+    @Test
+    fun `a dependent removed unflagged with unsent rows here is held, its rows kept, until it is listed again`() {
+        holding()
+        wipe.unsentTargets += DEP
+        runCleanupTest {
+            knownDependentIds[PARENT] = setOf(DEP)
+
+            cleanup.onDependentRemovedRemotely(PARENT, DEP)
+            runCurrent()
+
+            assertEquals(listOf("removeListeners:$DEP", "cancelReminders:$DEP", "forgetSyncedData:$DEP"), hookCalls)
+            assertEquals("its rows stay", 2, wipe.rows.size)
+            assertEquals("it stays known, so the next server snapshot asks again", setOf(DEP), knownDependentIds[PARENT])
+            assertEquals(1_000L, personCache.held[DEP])
+
+            now += RemovedDependentHolds.HOLD_MILLIS - 1
+            cleanup.onDependentRemovedRemotely(PARENT, DEP)
+            runCurrent()
+            assertEquals(2, wipe.rows.size)
+            assertEquals(1_000L, personCache.held[DEP])
+
+            cleanup.onDependentListed(DEP)
+            assertTrue("listed again: the hold ends and the outbox sends its rows", personCache.held.isEmpty())
+            assertEquals("its own courses get their alarms back", "replan", hookCalls.last())
+            cleanup.onDependentListed(DEP)
+            assertEquals("no hold, no replan", 1, hookCalls.count { it == "replan" })
+        }
+    }
+
+    @Test
+    fun `a held removal still gone after the hold is cleaned up as before`() {
+        holding()
+        wipe.unsentTargets += DEP
+        runCleanupTest {
+            knownDependentIds[PARENT] = setOf(DEP)
+            cleanup.onDependentRemovedRemotely(PARENT, DEP)
+            runCurrent()
+
+            now += RemovedDependentHolds.HOLD_MILLIS
+            cleanup.onDependentRemovedRemotely(PARENT, DEP)
+            runCurrent()
+
+            assertEquals(listOf(LocalRow(LocalTable.DIARY_ENTRIES, "other")), wipe.rows)
+            assertEquals(emptySet<String>(), knownDependentIds[PARENT])
+            assertTrue(personCache.held.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a removal with nothing unsent, or of a dependent seen flagged, is cleaned up at once`() {
+        holding()
+        runCleanupTest {
+            knownDependentIds[PARENT] = setOf(DEP)
+            cleanup.onDependentRemovedRemotely(PARENT, DEP)
+            runCurrent()
+            assertEquals(listOf(LocalRow(LocalTable.DIARY_ENTRIES, "other")), wipe.rows)
+            assertTrue(personCache.held.isEmpty())
+
+            wipe.seed(listOf(LocalRow(LocalTable.DIARY_ENTRIES, "dep2")))
+            wipe.unsentTargets += "dep2"
+            fake.seed("users/$PARENT/dependents/dep2", mapOf("nickname" to "Vanaisa", "deleting" to true))
+            manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+            fake.emit("users/$PARENT/dependents")
+            cleanup.onDependentRemovedRemotely(PARENT, "dep2")
+            runCurrent()
+            assertTrue(wipe.rows.none { it.targetUid == "dep2" })
+            assertTrue(personCache.held.isEmpty())
+        }
     }
 
     @Test

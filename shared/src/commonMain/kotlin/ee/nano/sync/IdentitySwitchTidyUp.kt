@@ -29,6 +29,7 @@ class IdentitySwitchTidyUp(
 ) {
     private val outboxFlush = queues.outboxFlush
     private val deletionGuard = queues.deletionGuard
+    private val deletedMarks = queues.deletedMarks
 
     private val lock = Mutex()
 
@@ -43,7 +44,9 @@ class IdentitySwitchTidyUp(
     }
 
     internal suspend fun run(uid: String) = lock.withLock {
-        if (tidiedUpLocally(uid)) adoptDependents(uid)
+        if (!tidiedUpLocally(uid)) return@withLock
+        adoptDependents(uid)
+        deletedMarks.run(uid) { syncAuth.currentUid.value == uid && profileStore.get().firebaseUid == uid }
     }
 
     private suspend fun tidiedUpLocally(uid: String): Boolean {
@@ -137,6 +140,7 @@ class IdentitySwitchTidyUp(
 class TidyUpQueues(
     val outboxFlush: OutboxFlush,
     val deletionGuard: AccountDeletionGuard,
+    val deletedMarks: DeletedMarksWriteBack = DeletedMarksWriteBack(null, deletionGuard, { _, _ -> WriteBackOutcome(0) }) { emptySet() },
 )
 
 fun interface PersonCopyRemoval {

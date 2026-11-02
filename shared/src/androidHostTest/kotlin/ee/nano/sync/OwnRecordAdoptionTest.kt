@@ -23,6 +23,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
@@ -69,7 +70,8 @@ class OwnRecordAdoptionTest {
     @After
     fun tearDown() = unmockkStatic(Log::class, FieldValue::class)
 
-    private fun adoption(wipe: ILocalDataWipe = this.wipe) = OwnRecordAdoption(scope, own, mirror, cleanups, wipe, Mutex())
+    private fun adoption(wipe: ILocalDataWipe = this.wipe, guard: AccountDeletionGuard = AccountDeletionGuard()) =
+        OwnRecordAdoption(scope, own, mirror, cleanups, wipe, Mutex(), guard)
 
     private fun marks() = wipe.adopted.filterIsInstance<SymptomMark>().map { it.id to it.updatedAt }
 
@@ -91,6 +93,70 @@ class OwnRecordAdoptionTest {
         fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 11L))
         fake.emit(MARKS)
         assertEquals(listOf(1L to 10L, 3L to 30L, 1L to 11L), marks())
+    }
+
+    @Test
+    fun `nothing is adopted while an account deletion runs - all of it once the guard is released`() {
+        val guard = AccountDeletionGuard()
+        adoption(guard = guard)
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val deletion = scope.launch { guard.runIfFree(false) { release.await(); false } }
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+
+        fake.emit(MARKS)
+        assertTrue("a row adopted now would be neither re-queued nor kept by the deletion", wipe.adopted.isEmpty())
+
+        release.complete(Unit)
+        scope.testScheduler.runCurrent()
+        assertTrue(deletion.isCompleted)
+        assertEquals("adopted once the guard is released", listOf(1L to 10L), marks())
+    }
+
+    @Test
+    fun `an adoption pass a deletion overtakes stops before its next write`() {
+        val guard = AccountDeletionGuard()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var deletion: kotlinx.coroutines.Job? = null
+        wipe.adoption = {
+            if (deletion == null) {
+                deletion = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { guard.runIfFree(false) { release.await(); false } }
+            }
+            OwnAdoption.WROTE
+        }
+        adoption(guard = guard)
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.seed("$MARKS/2", mapOf("date" to "2026-10-18", "createdAt" to 2L, "updatedAt" to 20L))
+
+        fake.emit(MARKS)
+        assertEquals(listOf(1L to 10L), marks())
+
+        release.complete(Unit)
+        scope.testScheduler.runCurrent()
+        assertEquals(listOf(1L to 10L, 2L to 20L), marks())
+    }
+
+    @Test
+    fun `a pass stopped by a deletion that already ended runs again`() {
+        val guard = AccountDeletionGuard()
+        var deleted = false
+        wipe.adoption = {
+            if (!deleted) {
+                deleted = true
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { guard.runIfFree(false) { false } }
+            }
+            OwnAdoption.WROTE
+        }
+        adoption(guard = guard)
+        own.start(UID, TODAY)
+        fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
+        fake.seed("$MARKS/2", mapOf("date" to "2026-10-18", "createdAt" to 2L, "updatedAt" to 20L))
+
+        fake.emit(MARKS)
+        scope.testScheduler.runCurrent()
+
+        assertEquals(listOf(1L to 10L, 2L to 20L), marks())
     }
 
     @Test

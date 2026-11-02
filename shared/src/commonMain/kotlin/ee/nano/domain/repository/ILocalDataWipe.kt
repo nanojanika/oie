@@ -22,6 +22,8 @@ interface ILocalDataWipe {
 
     suspend fun rowTargets(): Set<String>
 
+    suspend fun hasUnsentForTarget(targetUid: String): Boolean
+
     suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord>
 
     suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord?
