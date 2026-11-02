@@ -167,6 +167,9 @@ fun PairingCodeCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
+                    TextButton(onClick = { refresh?.invoke() }, enabled = refresh != null) {
+                        Text(AppStrings.get("settings.pairing_generate_new", lang))
+                    }
                 }
                 PairingStatus.FAILED -> PairingCodeEnded("⚠️", "settings.pairing_failed", lang, refresh, failed = true)
                 PairingStatus.EXPIRED -> PairingCodeEnded("⏰", "settings.pairing_expired", lang, refresh, failed = false)

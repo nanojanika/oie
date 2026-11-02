@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 
 enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
 
+internal fun shareTapMakesCode(code: String?, status: PairingStatus): Boolean = code == null || status == PairingStatus.SUCCESS
+
 internal class PairingController(
     private val scope: CoroutineScope,
     private val relationCommands: RelationCommands,
@@ -32,6 +34,7 @@ internal class PairingController(
     private var parentsAtCode: Set<String> = emptySet()
 
     fun generatePairingCode() {
+        if (_pairingStatus.value == PairingStatus.SUCCESS) reset()
         scope.launch {
             val generated = relationCommands.generatePairingCode()
             val code = generated?.code
