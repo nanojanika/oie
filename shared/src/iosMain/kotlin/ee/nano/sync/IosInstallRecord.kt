@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import ee.nano.util.AppLog
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSCachesDirectory
@@ -16,35 +15,15 @@ import platform.Foundation.create
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, ExperimentalUuidApi::class)
-internal class IosInstallRecord(private val directory: String = iosNoBackupDirectory()) : InstallRecord {
-
-    override val installId: String by lazy {
-        read(ID_FILE)?.takeIf { it.isNotEmpty() }
-            ?: Uuid.random().toString().also { if (!write(ID_FILE, it)) AppLog.w(TAG, "The install id could not be stored") }
-    }
-
-    override fun registeredOn(): String? = read(REGISTERED_FILE)
-
-    override fun markRegistered(value: String) {
-        if (!write(REGISTERED_FILE, value)) AppLog.w(TAG, "The install registration could not be stored")
-    }
-
-    private fun read(name: String): String? =
-        NSString.stringWithContentsOfFile("$directory/$name", NSUTF8StringEncoding, null)?.trim()
-
-    private fun write(name: String, text: String): Boolean =
-        NSString.create(string = text).writeToFile("$directory/$name", atomically = true, encoding = NSUTF8StringEncoding, error = null)
-
-    private companion object {
-        const val TAG = "InstallRecord"
-        const val ID_FILE = "install_id"
-        const val REGISTERED_FILE = "install_registered_on"
-    }
-}
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+internal class IosInstallRecord(directory: String = iosNoBackupDirectory()) :
+    InstallRecord by StoredInstallRecord(
+        read = { name -> NSString.stringWithContentsOfFile("$directory/$name", NSUTF8StringEncoding, null) },
+        write = { name, text ->
+            NSString.create(string = text).writeToFile("$directory/$name", atomically = true, encoding = NSUTF8StringEncoding, error = null)
+        },
+    )
 
 internal fun iosNoBackupDirectory(): String =
     NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String
