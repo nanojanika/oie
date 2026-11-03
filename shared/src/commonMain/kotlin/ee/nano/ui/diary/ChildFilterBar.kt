@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.describedByParent
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
@@ -60,7 +61,7 @@ fun ChildFilterBar(
                 selected = showOwnData,
                 border = outlinedFilterChipBorder(selected = showOwnData),
                 onClick  = { onSelectPerson(null) },
-                label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
+                label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.describedByParent()) },
                 modifier = Modifier.semantics {
                     contentDescription = personChipContentDescription(ownLabel, showOwnData, "diary.person_chip.self", lang)
                 },
@@ -111,7 +112,8 @@ private fun ChildChip(
         label    = {
             Text(
                 "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}",
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.describedByParent()
             )
         },
         colors = FilterChipDefaults.filterChipColors(
@@ -141,7 +143,8 @@ private fun DependentChip(
         label    = {
             Text(
                 "${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}",
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.describedByParent()
             )
         },
         colors = FilterChipDefaults.filterChipColors(
