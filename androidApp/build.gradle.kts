@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.kover)
 }
 
 val localProperties = Properties().apply {
@@ -116,6 +117,25 @@ tasks.withType<Test>().configureEach {
         "--enable-native-access=ALL-UNNAMED",
         "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
     )
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes(
+                    "*_Impl", "*_Impl\$*", "*.BuildConfig", "*ComposableSingletons*", "ee.nano.data.local.DiaryDatabaseConstructor*",
+                    "*MetroFactory*", "*MetroContribution*", "ee.nano.di.metro.AppGraph\$Impl*", "ee.nano.di.metro.AppGraph\$Factory\$Impl*",
+                )
+                packages("ee.nano.shared.generated.resources")
+            }
+        }
+        verify {
+            rule {
+                minBound(75)
+            }
+        }
+    }
 }
 
 val detektCli = configurations.detachedConfiguration(
@@ -296,9 +316,11 @@ gradle.projectsEvaluated {
 }
 
 dependencies {
+    kover(project(":shared"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)

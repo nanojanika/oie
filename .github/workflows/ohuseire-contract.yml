@@ -1,0 +1,27 @@
+name: Ohuseire contract
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/check-ohuseire-response-forms.py
+      - shared/src/commonMain/kotlin/ee/nano/data/remote/PollenRepository.kt
+      - .github/workflows/ohuseire-contract.yml
+
+permissions:
+  contents: read
+
+jobs:
+  response-forms:
+    name: Ohuseire live/archive response forms
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/check-ohuseire-response-forms.py

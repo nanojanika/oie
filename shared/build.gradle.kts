@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room3)
     alias(libs.plugins.metro)
+    alias(libs.plugins.kover)
 }
 
 metro {
