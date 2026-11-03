@@ -10,7 +10,7 @@ object IosLogSink : AppLog.Sink {
             AppLog.PRIORITY_WARN -> "W"
             else -> "E"
         }
-        NSLog("%@", "$level/$tag: $message")
-        if (error != null) NSLog("%@", error.stackTraceToString())
+        NSLog(nsLogFormatLiteral("$level/$tag: $message"))
+        if (error != null) NSLog(nsLogFormatLiteral(error.stackTraceToString()))
     }
 }
