@@ -7,6 +7,7 @@ data class BuildFlags(
     val useFirebaseEmulators: Boolean,
     val firebaseEmulatorHost: String,
     val firebaseDebugProduction: Boolean,
+    val firebaseConfigured: Boolean = true,
 ) {
     companion object {
         val PRODUCTION = BuildFlags(

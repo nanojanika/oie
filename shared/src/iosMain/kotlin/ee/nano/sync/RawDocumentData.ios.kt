@@ -45,7 +45,11 @@ internal actual fun RawDocumentData.readable(): Map<String, Any?> = (native as? 
 
 private fun keptMap(data: Map<*, *>, strict: Boolean): Map<String, Any?> = buildMap {
     data.forEach { (k, v) ->
-        val key = k as? String ?: if (strict) throw IllegalArgumentException("A map key that is no string") else return@forEach
+        val key = k as? String
+        if (key == null) {
+            require(!strict) { "A map key that is no string" }
+            return@forEach
+        }
         put(key, keptValue(v, strict))
     }
 }
@@ -63,7 +67,10 @@ private fun keptValue(value: Any?, strict: Boolean): Any? = when (value) {
     is NSData -> KeptBlob(value.toByteArray())
     is List<*> -> value.map { keptValue(it, strict) }
     is Map<*, *> -> keptMap(value, strict)
-    else -> if (strict) throw IllegalArgumentException("A value of type ${value::class.simpleName} is not kept") else null
+    else -> {
+        require(!strict) { "A value of type ${value::class.simpleName} is not kept" }
+        null
+    }
 }
 
 private fun NSNumber.typeCode(): String? {

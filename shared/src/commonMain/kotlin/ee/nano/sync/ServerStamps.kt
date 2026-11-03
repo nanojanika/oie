@@ -48,8 +48,11 @@ internal suspend fun readServerCopy(root: DocumentReference, collection: SyncedC
     return copy ?: ServerCopy.Unreadable(doc.updatedAtOf())
 }
 
-private fun DocumentSnapshot.hasTakenAtTime(): Boolean =
-    rawData()?.readable()?.get(FirestoreFields.TAKEN_AT).let { it is KeptTimestamp || it is Long || it is Double }
+private fun DocumentSnapshot.hasTakenAtTime(): Boolean {
+    val fields: Map<String, Any?> = rawData()?.readable().orEmpty()
+    val takenAt = fields[FirestoreFields.TAKEN_AT]
+    return takenAt is KeptTimestamp || takenAt is Long || takenAt is Double
+}
 
 private suspend fun serverDocument(root: DocumentReference, collection: SyncedCollection, id: Long): DocumentSnapshot =
     root.collection(collection.firestoreName).document(id.toString()).get(Source.SERVER).await()

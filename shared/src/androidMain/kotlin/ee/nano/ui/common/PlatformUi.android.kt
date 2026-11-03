@@ -8,6 +8,7 @@ import android.view.ContextThemeWrapper
 import androidx.compose.material3.CalendarLocale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -19,12 +20,17 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
+import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppLanguage
 
 actual fun monotonicNowMillis(): Long = SystemClock.elapsedRealtime()
 actual fun wallClockNowMillis(): Long = System.currentTimeMillis()
 
-actual fun refreshNotificationCategories(language: AppLanguage) = Unit
+@Composable
+actual fun NotificationCategoriesLanguageEffect(language: AppLanguage) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(context, language) { NotificationChannels.refresh(context, language) }
+}
 
 @Composable
 actual fun PlatformInteractionEffects(content: @Composable () -> Unit) {

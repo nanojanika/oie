@@ -37,7 +37,7 @@ class IosRawDocumentDataTest {
         )
         @Suppress("UNCHECKED_CAST")
         val native = rawDocumentDataOf(kept).native as Map<Any?, Any?>
-        val withUnknown = RawDocumentData(native + ("ref" to platform.Foundation.NSObject()))
+        val withUnknown = RawDocumentData(native + ("ref" to platform.darwin.NSObject()))
 
         assertEquals(kept + ("ref" to null), withUnknown.readable())
         assertTrue(runCatching { withUnknown.kept() }.exceptionOrNull() is IllegalArgumentException)

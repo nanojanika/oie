@@ -20,6 +20,9 @@ fun startIosRuntime(flags: BuildFlags) {
     val databaseExisted = iosDiaryDatabaseExists()
     val graph = initAppGraph(IosPlatformContext, flags)
     if (runtimeStarted.compareAndSet(false, true)) {
+        if (!flags.firebaseConfigured) {
+            AppLog.i(TAG) { "Firebase target: none (no default Firebase app: GoogleService-Info.plist missing); the app runs offline" }
+        }
         firstLaunchSignOut(graph.firebaseProvider, databaseExisted).run()
         graph.syncService
         graph.outboxFlusher.start()
@@ -43,3 +46,5 @@ private fun firstLaunchSignOut(firebase: IFirebaseProvider, databaseExisted: Boo
 
 @OptIn(ExperimentalAtomicApi::class)
 private val runtimeStarted = AtomicBoolean(false)
+
+private const val TAG = "IosRuntime"
