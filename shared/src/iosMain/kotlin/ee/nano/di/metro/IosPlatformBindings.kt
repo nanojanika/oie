@@ -15,9 +15,6 @@ import ee.nano.data.repository.CacheFileSystem
 import ee.nano.data.repository.CsvFilePlatform
 import ee.nano.data.repository.IosCacheFileSystem
 import ee.nano.data.repository.IosCsvFilePlatform
-import ee.nano.notification.InstallReplanMarker
-import ee.nano.notification.IosInstallReplanMarker
-import ee.nano.notification.REMINDER_FIRE_LOG_PREFS
 import ee.nano.util.temporaryDirectoryPath
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
@@ -36,20 +33,11 @@ object IosPlatformBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    @Named(REMINDER_FIRE_LOG_PREFS)
-    fun provideReminderFireLogPrefs(): KeyValueStore = UserDefaultsStore(REMINDER_FIRE_LOG_PREFS)
-
-    @Provides
-    @SingleIn(AppScope::class)
     fun provideCacheFileSystem(): CacheFileSystem = IosCacheFileSystem(temporaryDirectoryPath())
 
     @Provides
     @SingleIn(AppScope::class)
     fun provideCsvFilePlatform(): CsvFilePlatform = IosCsvFilePlatform()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideInstallReplanMarker(): InstallReplanMarker = IosInstallReplanMarker()
 
     @Provides
     @SingleIn(AppScope::class)
