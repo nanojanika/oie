@@ -34,12 +34,11 @@ import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
+import ee.nano.sync.SyncService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-
-internal const val FIRST_CHILDREN_SNAPSHOT_WAIT_MS = 2_000L
 
 internal class FakeSyncRoles :
     SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
@@ -100,7 +99,7 @@ internal class FakeSyncRoles :
     override suspend fun isInactiveLinkedChild(uid: String): Boolean? {
         calls += Call("isInactiveLinkedChild", listOf(uid))
         if (!linkedChildrenLoaded.value && isAvailable.value) {
-            withTimeoutOrNull(FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
+            withTimeoutOrNull(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
         }
         if (!linkedChildrenLoaded.value) return null
         return linkedChildren.value.any { it.uid == uid && it.isInactive }

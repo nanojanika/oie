@@ -1,5 +1,8 @@
 package ee.nano.testsupport
 
+import ee.nano.quality.prepare
+import ee.nano.quality.viewModelBases
+import ee.nano.quality.viewModelClasses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,122 +134,4 @@ class ViewModelFactoriesTest {
     }
 
     private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset).count { it == '\n' } + 1
-
-    private companion object {
-
-        data class ViewModelClass(val name: String, val parameters: String)
-
-        fun prepare(text: String): String = blankStrings(kotlinWithoutComments(text))
-
-        val VIEW_MODEL_ROOTS = setOf("ViewModel", "AndroidViewModel")
-
-        data class ClassHeader(val name: String, val parameters: String, val superCalls: List<String>, val supertypes: List<String>)
-
-        val NEXT_DECLARATION = Regex(
-            """\n[ \t]*(?:@|(?:(?:public|internal|private|protected|abstract|open|data|sealed|enum|inline|value|annotation)\s+)*(?:class|interface|object|fun|val|var|typealias)\b)""",
-        )
-
-        val CLASS_KEYWORD = Regex("""\bclass\s+(\w+)""")
-        val CONSTRUCTOR_PREFIX = Regex("""(\s*(@[\w.:]+(\s*\([^)]*\))?|(private|internal|public|protected|constructor)\b))*\s*""")
-
-        fun classHeaders(code: String): List<ClassHeader> = CLASS_KEYWORD.findAll(code).mapNotNull { m ->
-            var i = m.range.last + 1
-            while (i < code.length && code[i].isWhitespace()) i++
-            if (code.getOrNull(i) == '<') i = (matchingAngle(code, i) ?: return@mapNotNull null) + 1
-            i = CONSTRUCTOR_PREFIX.matchAt(code, i)?.let { it.range.last + 1 } ?: i
-            val parameters = if (code.getOrNull(i) == '(') {
-                val close = matchingClose(code, i) ?: return@mapNotNull null
-                code.substring(i + 1, close).also { i = close + 1 }
-            } else {
-                ""
-            }
-            val supertypes = code.substring(i).substringBefore('{').substringBefore("\n\n")
-                .let { text -> NEXT_DECLARATION.find(text)?.let { text.substring(0, it.range.first) } ?: text }
-                .trimStart()
-            val supertypeNames = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').map { entry ->
-                entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
-            }.filter { it.isNotEmpty() }
-            val superCalls = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').mapNotNull { entry ->
-                val name = entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
-                val afterName = entry.trim().substring(entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.length).trimStart()
-                val call = afterName.startsWith("(") || (afterName.startsWith("<") && matchingAngle(afterName, 0)?.let { afterName.substring(it + 1).trimStart().startsWith("(") } == true)
-                name.takeIf { call && it.isNotEmpty() }
-            }
-            ClassHeader(m.groupValues[1], parameters, superCalls, supertypeNames)
-        }.toList()
-
-        fun viewModelBases(preparedSources: List<String>): Set<String> {
-            val headers = preparedSources.flatMap(::classHeaders)
-            val bases = VIEW_MODEL_ROOTS.toMutableSet()
-            do {
-                val grew = bases.addAll(headers.filter { h -> h.superCalls.any { it in bases } }.map { it.name })
-            } while (grew)
-            return bases
-        }
-
-        fun viewModelClasses(code: String, bases: Set<String> = VIEW_MODEL_ROOTS): List<ViewModelClass> =
-            classHeaders(code).filter { h -> h.superCalls.any { it in bases } }.map { ViewModelClass(it.name, it.parameters) }
-
-        fun matchingAngle(code: String, open: Int): Int? {
-            var depth = 0
-            for (i in open until code.length) {
-                when {
-                    code[i] == '<' -> depth++
-                    code[i] == '>' && code.getOrNull(i - 1) != '-' -> { depth--; if (depth == 0) return i }
-                    code[i] == '{' || code[i] == ';' -> return null
-                }
-            }
-            return null
-        }
-
-        fun matchingClose(code: String, open: Int): Int? {
-            var depth = 0
-            for (i in open until code.length) {
-                when (code[i]) {
-                    '(', '[', '{' -> depth++
-                    ')', ']', '}' -> { depth--; if (depth == 0) return i }
-                }
-            }
-            return null
-        }
-
-        fun splitTopLevel(text: String, separator: Char): List<String> {
-            val parts = mutableListOf<String>()
-            var depth = 0
-            var start = 0
-            text.forEachIndexed { i, c ->
-                when {
-                    c in "([{<" -> depth++
-                    c in ")]}" || (c == '>' && text.getOrNull(i - 1) != '-') -> depth--
-                    c == separator && depth == 0 -> { parts += text.substring(start, i); start = i + 1 }
-                }
-            }
-            parts += text.substring(start)
-            return parts
-        }
-
-        fun blankStrings(code: String): String {
-            val out = StringBuilder(code)
-            var i = 0
-            fun blank(from: Int, to: Int) { for (j in from until to) if (out[j] != '\n') out[j] = ' ' }
-            while (i < code.length) {
-                when {
-                    code.startsWith("\"\"\"", i) -> {
-                        val end = code.indexOf("\"\"\"", i + 3).let { if (it < 0) code.length else it }
-                        blank(i + 3, end)
-                        i = minOf(end + 3, code.length)
-                    }
-                    code[i] == '"' || code[i] == '\'' -> {
-                        val quote = code[i]
-                        var j = i + 1
-                        while (j < code.length && code[j] != quote && code[j] != '\n') j += if (code[j] == '\\') 2 else 1
-                        blank(i + 1, minOf(j, code.length))
-                        i = j + 1
-                    }
-                    else -> i++
-                }
-            }
-            return out.toString()
-        }
-    }
 }

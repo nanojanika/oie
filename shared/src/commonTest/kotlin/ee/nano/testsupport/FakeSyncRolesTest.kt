@@ -2,6 +2,7 @@ package ee.nano.testsupport
 
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.sync.SyncService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,12 +58,12 @@ class FakeSyncRolesTest {
             linkedChildren.value = listOf(LinkedChild("u2", "Laps", "🦊", 0, isInactive = true))
         }
         launch {
-            delay(FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1)
+            delay(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1)
             roles.linkedChildrenLoaded.value = true
         }
 
         assertEquals(true, roles.isInactiveLinkedChild("u2"))
-        assertEquals(FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1, currentTime)
     }
 
     @Test
@@ -70,11 +71,11 @@ class FakeSyncRolesTest {
         val roles = FakeSyncRoles().apply { isAvailable.value = true }
 
         assertNull(roles.isInactiveLinkedChild("u2"))
-        assertEquals(FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
 
         roles.isAvailable.value = false
         assertNull(roles.isInactiveLinkedChild("u2"))
-        assertEquals(FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
     }
 
     @Test
