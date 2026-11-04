@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.describedByParent
 import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,10 +137,11 @@ fun MedicationDayCell(
                     style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurface,
+                    modifier  = Modifier.describedByParent()
                 )
                 if (day.activeMedications.isNotEmpty()) {
-                    Text(text = "💊", fontSize = EmojiSize.CellLarge)
+                    Text(text = "💊", fontSize = EmojiSize.CellLarge, modifier = Modifier.describedByParent())
                 }
                 if (day.pollenMaxSeverity != PollenSeverity.NONE) {
                     PollenLevelDots(day.pollenMaxSeverity)
