@@ -22,11 +22,13 @@ import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.remoteCleanupFlusher
 import ee.nano.testsupport.syncService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -62,6 +64,7 @@ class SyncServiceDependentRoutingTest {
     private val order = RemoteWriteOrder()
     private lateinit var service: SyncService
     private val guard = AccountDeletionGuard()
+    private val clock = TestClock("2026-10-16T09:00:00Z")
     private lateinit var marks: CollectionReference
     private lateinit var dependentRoot: DocumentReference
     private lateinit var ownRoot: DocumentReference
@@ -75,7 +78,7 @@ class SyncServiceDependentRoutingTest {
         service = syncService(
             context = mockk<Context>(relaxed = true), scope = scope, profileStore = mockk<UserProfileStore>(relaxed = true),
             medications = FakeMedicationRepository(), firebase = FakeFirebaseProvider.online(mockk<FirebaseAuth>(relaxed = true), db),
-            pendingCleanups = queue, writeOrder = order, accountDeletionGuard = guard
+            pendingCleanups = queue, writeOrder = order, accountDeletionGuard = guard, clock = clock
         )
         scope.runCurrent()
         currentUid().value = ME
@@ -239,6 +242,17 @@ class SyncServiceDependentRoutingTest {
         scope.runCurrent()
 
         assertEquals(listOf("held", "later"), payloads)
+    }
+
+    @Test
+    fun `a live write carries the graph clock's send time`() {
+        val doc = document(ownRoot, "quickMarks", 77L)
+        val sent = slot<Map<String, Any?>>()
+        every { doc.set(capture(sent)) } returns Tasks.forResult(null)
+
+        service.uploadQuickMark(ME, QuickMark(id = 77L, date = DAY, icon = "🤧", updatedAt = 5L))
+
+        assertEquals(clock.nowMillis(), sent.captured["updatedAt"])
     }
 
     @Test

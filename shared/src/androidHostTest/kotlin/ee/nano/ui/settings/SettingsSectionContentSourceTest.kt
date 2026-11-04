@@ -57,6 +57,10 @@ class SettingsSectionContentSourceTest {
         val gateCall = "AccountDeletionGate(running = accountDeletionRunning) {"
         assertEquals("one gate call", 1, Regex(Regex.escape("AccountDeletionGate(")).findAll(source).count())
         assertTrue("the gate call", source.contains(gateCall))
+        val restart = Regex("""SectionRestartOnDeletionEffect\(running = accountDeletionRunning\)\s*\{\s*sectionGenerations = sectionStates\.restartSections\(NavSection\.entries, sectionGenerations\)""")
+        val restartAt = restart.find(source)?.range?.first ?: -1
+        assertTrue("the shell restarts every section on a deletion", restartAt >= 0)
+        assertTrue("before the editor branch", restartAt < source.indexOf("if (showEditProfile) {"))
         val gateBody = bracedBody(source, source.indexOf(gateCall) + gateCall.length - 1)
         assertEquals("SectionContent is called once", 1, Regex("""(?<!fun )\bSectionContent\(""").findAll(source).count())
         assertTrue("SectionContent is called inside the gate", gateBody.contains("SectionContent("))

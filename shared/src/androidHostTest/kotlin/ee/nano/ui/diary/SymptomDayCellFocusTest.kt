@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import android.app.Application
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +11,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import ee.nano.testsupport.RobolectricSdk
@@ -141,6 +144,24 @@ class SymptomDayCellFocusTest {
             assertEquals(3, taps.size)
         }
     }
+
+    @Test
+    fun `a held key's repeat on a day that turned editable starts no press`() {
+        show()
+        composeRule.runOnIdle { firstRequester.requestFocus() }
+        composeRule.runOnIdle { readOnly.value = true }
+        day(0).performKeyInput { keyDown(Key.Enter) }
+        composeRule.runOnIdle { readOnly.value = false }
+        day(0).performKeyPress(enter(AndroidKeyEvent.ACTION_DOWN, repeat = 1))
+        day(0).performKeyPress(enter(AndroidKeyEvent.ACTION_UP, repeat = 0))
+        composeRule.runOnIdle {
+            assertEquals(emptyList<String>(), taps)
+            assertEquals(emptyList<String>(), longPresses)
+        }
+    }
+
+    private fun enter(action: Int, repeat: Int) =
+        KeyEvent(AndroidKeyEvent(0L, 0L, action, AndroidKeyEvent.KEYCODE_ENTER, repeat))
 
     @Test
     fun `focus moves back day to day in one step`() {

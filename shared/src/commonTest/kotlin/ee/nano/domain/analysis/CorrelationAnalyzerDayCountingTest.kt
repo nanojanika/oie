@@ -236,6 +236,42 @@ class CorrelationAnalyzerDayCountingTest {
     }
 
     @Test
+    fun `a date-time entry is the app day it falls on in the symptom cards as in the allergy days`() {
+        val once = MedicationPeriodDisplay(
+            medicationName = "Once",
+            category = MedicationCategory.ANTIHISTAMINE,
+            startDate = day,
+            endDate = day,
+            status = MedicationStatus.ACTIVE,
+            isCustom = false
+        )
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(
+                DiaryEntry(id = 1, date = "2026-05-31T21:30:00Z", stationId = PollenStation.TALLINN.id),
+                DiaryEntry(id = 2, date = day, stationId = PollenStation.TALLINN.id)
+            ),
+            allDiarySymptoms = listOf(
+                DiarySymptom(diaryEntryId = 1, symptomId = SNEEZING, severity = 3),
+                DiarySymptom(diaryEntryId = 2, symptomId = SNEEZING, severity = 2)
+            ),
+            symptoms = listOf(sneezing),
+            allergens = emptyList(),
+            pollenByStation = mapOf(PollenStation.TALLINN to listOf(reading(day, "80", birch, PollenStation.TALLINN))),
+            medicationPeriods = listOf(once),
+            startIso = "2026-05-31",
+            endIso = day
+        )
+
+        val card = result.allergySymptomPollenValues.single { it.symptom.id == SNEEZING }
+        assertEquals(1, card.totalCount, "one symptom day")
+        assertEquals(1, card.medicatedCount, "on the medicated day")
+        assertEquals(1, card.pollenValues.single { it.indicator == PollenIndicator.BIRCH }.totalCount, "scored against that day's air")
+        val frequency = result.symptomFrequency.single { it.symptom.id == SNEEZING }
+        assertEquals(1, frequency.totalCount, "one frequency day")
+        assertEquals(1, frequency.medicatedCount, "frequency on the medicated day")
+    }
+
+    @Test
     fun `total medication days follow the schedule - like the medicated days`() {
         val weekly = MedicationPeriodDisplay(
             medicationName = "Weekly",

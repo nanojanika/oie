@@ -150,9 +150,9 @@ object CorrelationAnalyzer {
                 )
             }.sortedWith(PollenValueOrdering)
 
-        val entryDatesById = entries.associate { it.id to it.date }
+        val entryDatesById = entries.associate { it.id to DateUtils.dayKey(it.date) }
         val entryRecordsById = entries.associate {
-            it.id to DatedStation(it.date, PollenStation.fromIdOrDefault(it.stationId))
+            it.id to DatedStation(DateUtils.dayKey(it.date), PollenStation.fromIdOrDefault(it.stationId))
         }
         val symptomDates = allDiarySymptoms.mapNotNull { diarySymptom ->
             val record = entryRecordsById[diarySymptom.diaryEntryId] ?: return@mapNotNull null

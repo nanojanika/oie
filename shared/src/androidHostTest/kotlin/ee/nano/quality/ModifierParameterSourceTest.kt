@@ -286,6 +286,7 @@ class ModifierParameterSourceTest {
             "common/FollowSystemTextSize.kt#FollowSystemTextSize" to "provides the iOS text size as the font scale to its content, draws nothing",
             "navigation/LaunchNavigation.kt#LaunchNavigationEffect" to "an effect, draws nothing",
             "navigation/AccountDeletionProgress.kt#AccountDeletionGate" to "a gate: the progress screen or the caller's content",
+            "navigation/AccountDeletionProgress.kt#SectionRestartOnDeletionEffect" to "an effect, draws nothing",
             "common/SaveableState.kt#ClearWhenTurnedReadOnly" to "an effect, draws nothing",
             "navigation/AppForegroundEffect.kt#AppForegroundEffect" to "a lifecycle effect, draws nothing",
             "common/PlatformUi.android.kt#NotificationCategoriesLanguageEffect" to "an effect, draws nothing",
