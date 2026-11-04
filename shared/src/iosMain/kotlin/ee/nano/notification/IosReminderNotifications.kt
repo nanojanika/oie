@@ -30,6 +30,8 @@ import platform.UserNotifications.UNNotificationResponse
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 
 internal object IosReminderNotifications {
 
@@ -165,7 +167,7 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
             } catch (e: Exception) {
                 AppLog.w(DELEGATE_TAG, "Snooze failed", e)
             } finally {
-                finish()
+                onMainThread(finish)
             }
         }
     }
@@ -198,10 +200,14 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
                     )
                 },
                 onFailure = { AppLog.w(DELEGATE_TAG, "handleTaken failed", it) },
-                finish = finish
+                finish = { onMainThread(finish) }
             )
         }
     }
+}
+
+private fun onMainThread(block: () -> Unit) {
+    dispatch_async(dispatch_get_main_queue()) { block() }
 }
 
 private const val DELEGATE_TAG = "MedReminderReceiver"
