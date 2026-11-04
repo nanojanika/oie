@@ -42,7 +42,7 @@ internal fun inBetweenSymptomDays(
             val span   = daysBetween(allDates[leftIndex], allDates[rightIndex]) ?: return@mapNotNull null
             val offset = daysBetween(allDates[leftIndex], date) ?: return@mapNotNull null
             if (span <= 0 || offset <= 0 || offset >= span) return@mapNotNull null
-            val isMarkedDay = healthEventsByDate[date]?.hasQuickMark == true
+            val isMarkedDay = healthEventsByDate[date]?.hasMarkedDay == true
             InBetweenSymptomDay(
                 date         = date,
                 leftIndex    = leftIndex,
@@ -55,7 +55,7 @@ internal fun inBetweenSymptomDays(
 }
 
 internal fun trendLegendShowsMarkedDay(healthEventsByDate: Map<String, HealthEvent>): Boolean =
-    healthEventsByDate.values.any { it.hasQuickMark }
+    healthEventsByDate.values.any { it.hasMarkedDay }
 
 private fun AllergenEvent.displayName(): String = name.trim()
 private fun String.nameKey(): String = lowercase()

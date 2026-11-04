@@ -246,7 +246,7 @@ class AnalysisDataViewModelTest {
         assertEquals(mapOf(D3 to listOf(1L, 2L)), state.symptomIdsByDate)
         assertEquals(
             mapOf(
-                D2 to HealthEvent(D2, hasQuickMark = true),
+                D2 to HealthEvent(D2, hasMarkedDay = true),
                 D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L, 2L), allergens = listOf(AllergenEvent("Kask", 3)))
             ),
             state.healthEventsByDate
@@ -661,9 +661,9 @@ class AnalysisDataViewModelTest {
         assertEquals(setOf(D2, D5), restored.symptomMarkedDates)
         assertEquals(
             mapOf(
-                D2 to HealthEvent(D2, hasQuickMark = true),
+                D2 to HealthEvent(D2, hasMarkedDay = true),
                 D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L), allergens = listOf(AllergenEvent("Kask", 3))),
-                D5 to HealthEvent(D5, hasQuickMark = true)
+                D5 to HealthEvent(D5, hasMarkedDay = true)
             ),
             restored.healthEventsByDate
         )

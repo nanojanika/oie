@@ -264,7 +264,7 @@ fun AnalysisLineChart(
                         fun dayTopHalfWidth(date: String): Float {
                             if (!showSymptoms || date !in markedDates) return 0f
                             val event       = healthEventsByDate[date]
-                            val isMarkedDay = event?.hasQuickMark == true
+                            val isMarkedDay = event?.hasMarkedDay == true
                             val badge       = symptomDayBadgeFeeling(symptomSeverityByDate[date], isMarkedDay)
                             val icons       = healthEventIcons(event, allSymptoms)
                             return if (badge != null || isMarkedDay) {
@@ -487,7 +487,7 @@ fun AnalysisLineChart(
                                         with(marker) { draw(x, yOf(v)) }
                                     }
 
-                                    val isMarkedDay = event?.hasQuickMark == true
+                                    val isMarkedDay = event?.hasMarkedDay == true
                                     drawSymptomDayTop(
                                         x            = x,
                                         isMarkedDay  = isMarkedDay,

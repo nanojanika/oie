@@ -39,7 +39,7 @@ class HealthEventSourceTest {
 
         assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
         assertTrue(chart.contains("val icons = healthEventIcons(event, allSymptoms)"))
-        assertTrue(chart.contains("val isMarkedDay = event?.hasQuickMark == true"))
+        assertTrue(chart.contains("val isMarkedDay = event?.hasMarkedDay == true"))
         assertTrue(chart.contains("?: MARKED_DAY_ICON"))
         assertTrue(chart.contains("drawChartText(drawContext.canvas, markedDayIcon, x"))
     }

@@ -52,6 +52,43 @@ class SettingsSectionContentSourceTest {
     }
 
     @Test
+    fun `seaded is drawn only inside the account deletion gate, which is why it has no deletion state of its own`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        val gateCall = "AccountDeletionGate(running = accountDeletionRunning) {"
+        assertEquals("one gate call", 1, Regex(Regex.escape("AccountDeletionGate(")).findAll(source).count())
+        assertTrue("the gate call", source.contains(gateCall))
+        val gateBody = bracedBody(source, source.indexOf(gateCall) + gateCall.length - 1)
+        assertEquals("SectionContent is called once", 1, Regex("""(?<!fun )\bSectionContent\(""").findAll(source).count())
+        assertTrue("SectionContent is called inside the gate", gateBody.contains("SectionContent("))
+
+        val sectionStart = source.indexOf("private fun SectionContent(")
+        assertTrue("SectionContent is defined in AppShell", sectionStart >= 0)
+        val sectionBody = bracedBody(source, source.indexOf(") {", sectionStart) + 2)
+        assertEquals("SettingsRoute is called once in AppShell", 1, Regex("""\bSettingsRoute\(""").findAll(source).count())
+        assertTrue("SettingsRoute is called from SectionContent", sectionBody.contains("SettingsRoute("))
+
+        val mainSets = listOf("commonMain", "androidMain", "iosMain")
+        val hosts = mainSets.flatMap { set -> repoFile("shared/src/$set/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+            .plus(repoFile("androidApp/src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" })
+            .filter { it.name != "SettingsPreviews.kt" }
+            .filter { Regex("""(?<!fun )\b(SettingsRoute|SettingsScreen)\(""").containsMatchIn(it.readText()) }
+            .map { it.name }.sorted()
+        assertEquals("only AppShell hosts Seaded (its route draws the screen)", listOf("AppShell.kt", "SettingsSectionContent.kt"), hosts)
+    }
+
+    private fun bracedBody(source: String, open: Int): String {
+        assertEquals('{', source[open])
+        var depth = 0
+        for (i in open until source.length) {
+            when (source[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return source.substring(open + 1, i)
+            }
+        }
+        error("unbalanced braces after $open")
+    }
+
+    @Test
     fun `app root always enters app shell without google auth gate`() {
         val source = sourceFile("src/main/kotlin/ee/nano/App.kt").readText() + "\n" +
             sourceFile("src/main/kotlin/ee/nano/app/MainActivity.kt").readText()
@@ -64,12 +101,12 @@ class SettingsSectionContentSourceTest {
         )
 
         assertTrue(
-            "AppRoot must always render AppShell with local setup as the only gate",
+            "AppRoot must always render AppShell, held only by local setup, with no sign-in gate",
             source.contains("AppShell(") && Regex("""forcePollenTab\s*=\s*!setupDone""").containsMatchIn(source)
         )
         assertTrue(
-            "MainActivity must document local profile setup as the only user-facing entry gate",
-            source.contains("Local profile setup is the only user-facing entry gate")
+            "AppRoot must name both user-facing entry gates: local profile setup and the account-deletion gate",
+            source.contains("Two user-facing entry gates: local profile setup") && source.contains("`AccountDeletionGate`")
         )
         forbiddenTerms.forEach { term ->
             assertFalse("AppRoot must not expose auth gate term $term", source.contains(term))

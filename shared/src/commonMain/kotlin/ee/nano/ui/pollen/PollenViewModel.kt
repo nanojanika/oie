@@ -337,12 +337,12 @@ class PollenViewModel(
                 val targetUid = shownTargetUid
 
                 val monitorsAllSymptoms = symptomIds.isEmpty()
-                val showQuickMarks = monitorsAllSymptoms || MARKED_DAY_SYMPTOM_ID in symptomIds
-                val localMarkedDates = if (showQuickMarks) {
+                val showMarkedDays = monitorsAllSymptoms || MARKED_DAY_SYMPTOM_ID in symptomIds
+                val localMarkedDates = if (showMarkedDays) {
                     dayMarks.getMarkedDatesInRange(startIso, endIso, targetUid).toSet()
                 } else emptySet()
 
-                val externalMarkedDates = if (showQuickMarks) {
+                val externalMarkedDates = if (showMarkedDays) {
                     _externalSymptomMarks.value
                         .filter { it.date in startIso..endIso }
                         .map { it.date }
