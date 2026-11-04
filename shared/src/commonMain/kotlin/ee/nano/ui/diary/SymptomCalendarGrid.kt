@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.calendarDayDescription

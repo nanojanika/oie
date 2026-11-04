@@ -15,5 +15,3 @@ class AndroidInstallReplanMarker(context: Context) : InstallReplanMarker {
 }
 
 fun InstallReplanMarker.Companion.isDone(context: Context): Boolean = AndroidInstallReplanMarker(context).isDone()
-
-fun InstallReplanMarker.Companion.markDone(context: Context) = AndroidInstallReplanMarker(context).markDone()

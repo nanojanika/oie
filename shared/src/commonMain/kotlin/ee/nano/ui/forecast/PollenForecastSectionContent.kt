@@ -74,7 +74,6 @@ import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenForecastDay
-import ee.nano.domain.model.PollenForecastSnapshot
 import ee.nano.domain.model.dayTotalOf
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.AdaptiveTopBar
@@ -136,8 +135,6 @@ fun ForecastRoute(
             is ForecastEvent.HeaderExpanded -> viewModel.setHeaderExpanded(event.expanded)
             is ForecastEvent.TabSelected -> viewModel.setTab(event.tab)
             is ForecastEvent.PersonSelected -> selection.selectPerson(event.uid)
-            is ForecastEvent.PresetSelected -> selection.selectPreset(event.preset)
-            is ForecastEvent.SharedRangeChanged -> selection.setRange(event.start, event.end, event.useCustom)
             is ForecastEvent.StationSelected -> selection.selectStation(event.station)
             ForecastEvent.ShowSymptomsToggled -> selection.toggleShowSymptoms()
             is ForecastEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
@@ -267,8 +264,8 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
             linkedChildren = state.linkedChildren,
             dependents = state.dependents,
             onPersonTargetChanged = { onEvent(ForecastEvent.PersonSelected(it)) },
-            onDateRangePresetChanged = { onEvent(ForecastEvent.PresetSelected(it)) },
-            onSharedDateRangeChanged = { s, e, u -> onEvent(ForecastEvent.SharedRangeChanged(s, e, u)) },
+            onDateRangePresetChanged = {},
+            onSharedDateRangeChanged = { _, _, _ -> },
             onSelectedStationChanged = { onEvent(ForecastEvent.StationSelected(it)) },
             showPlace = true,
             showPerson = true,

@@ -22,7 +22,6 @@ import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
-import ee.nano.ui.theme.SeverityVeryHigh
 import ee.nano.ui.theme.SymptomFeelingColors
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.symptomFeelingColor

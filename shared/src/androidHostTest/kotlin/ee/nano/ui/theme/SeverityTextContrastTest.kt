@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.testsupport.contrastRatio
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs

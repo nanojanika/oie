@@ -6,14 +6,12 @@ import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.WriteBatch
 import dev.gitlive.firebase.firestore.code
+import ee.nano.data.remote.getString
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.sync.GeneratedPairingCode
-import ee.nano.util.AppStrings
-import ee.nano.util.AppLanguage
 import ee.nano.data.remote.childMessageToFirestore
-import ee.nano.data.remote.getSafeTimestamp
 import ee.nano.data.remote.pairingCodeToFirestore
 import ee.nano.data.remote.parentMessageToFirestore
 import ee.nano.data.remote.profileCardToFirestore
@@ -31,7 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.absoluteValue
 import kotlin.time.TimeSource
 import ee.nano.util.AppLog
 
@@ -527,7 +524,6 @@ class RelationSyncManager(
 
     companion object {
         private const val TAG = "RelationSyncManager"
-        private const val NANOS_PER_MILLI = 1_000_000L
         internal const val WRITE_TIMEOUT_MS = 15_000L
 
         fun roleRequestMessageId(childUid: String) = childMessageId("role_request", childUid)

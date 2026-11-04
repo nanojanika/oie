@@ -8,7 +8,6 @@ import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenDataPoint
-import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.sparklineDescription
 import ee.nano.ui.theme.SymptomMarkColor
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.ChartTextSize

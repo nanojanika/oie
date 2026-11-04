@@ -45,7 +45,6 @@ import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.pollen.PollenUiState
 import ee.nano.ui.pollen.PollenViewModel
 import ee.nano.testsupport.FakeSyncRoles
-import ee.nano.sync.SyncViewModel
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk

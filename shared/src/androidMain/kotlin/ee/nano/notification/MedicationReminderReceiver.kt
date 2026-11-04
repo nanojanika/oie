@@ -2,7 +2,6 @@ package ee.nano.notification
 
 import ee.nano.shared.R
 import ee.nano.domain.enum.MedicationStatus
-import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup

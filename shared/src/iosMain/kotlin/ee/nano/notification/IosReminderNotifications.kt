@@ -1,6 +1,5 @@
 package ee.nano.notification
 
-import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.navigation.LaunchNavigationHandOff
 import ee.nano.util.AppLanguage

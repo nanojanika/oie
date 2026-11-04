@@ -171,10 +171,7 @@ class FirestoreListenerManagerTest {
 
         manager.removeRoleChangeRequestListener("u1")
         assertEquals(listOf("roleChangeRequests/u1", "roleChangeRequests/child1"), fake.activeListenerPaths)
-        manager.removeOwnRoleChangeRequestListener("u1")
-        assertEquals(listOf("roleChangeRequests/child1"), fake.activeListenerPaths)
 
-        manager.listenToOwnRoleChangeRequest(fake.db, "u1") { _, _ -> }
         manager.resetAll()
         assertTrue(fake.activeListenerPaths.isEmpty())
         manager.listenToOwnRoleChangeRequest(fake.db, "u1") { _, _ -> }

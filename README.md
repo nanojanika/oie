@@ -45,8 +45,9 @@ Debug builds keep Firebase off (no sign-in, no sync) unless `local.properties` o
 cd functions && npm ci && npm test
 ```
 
-Validation scripts for Firestore rules can also be executed directly:
+Validation scripts for Firestore rules can also be executed directly. The static check runs on its own; the emulator
+check needs the Firestore emulator, which `emulators:exec` starts (it sets `FIRESTORE_EMULATOR_HOST`), as CI runs it:
 ```bash
 ./scripts/validate-firestore-rules.sh
-./scripts/verify-firestore-rules-emulator.sh
+firebase emulators:exec --only firestore --project demo-pollen "sh scripts/verify-firestore-rules-emulator.sh"
 ```

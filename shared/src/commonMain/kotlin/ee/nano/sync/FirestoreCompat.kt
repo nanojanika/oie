@@ -7,6 +7,7 @@ import dev.gitlive.firebase.firestore.Query
 import dev.gitlive.firebase.firestore.QuerySnapshot
 import dev.gitlive.firebase.firestore.Timestamp
 import dev.gitlive.firebase.firestore.WriteBatch
+import ee.nano.data.remote.getLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -77,13 +78,6 @@ internal fun DocumentReference.addSnapshotListener(
 ): ListenerRegistration = addSnapshotListener(metadataChanges == MetadataChanges.INCLUDE, listener)
 
 internal suspend fun <T> T.await(): T = this
-
-internal fun DocumentSnapshot.getString(field: String): String? = get<String?>(field)
-internal fun DocumentSnapshot.getLong(field: String): Long? =
-    runCatching { get<Long?>(field) }.getOrNull()
-        ?: runCatching { get<Int?>(field)?.toLong() }.getOrNull()
-        ?: runCatching { get<Double?>(field)?.toLong() }.getOrNull()
-internal fun DocumentSnapshot.getBoolean(field: String): Boolean? = get<Boolean?>(field)
 
 internal fun DocumentSnapshot.getTimestampMillis(field: String): Long? =
     runCatching { get<Timestamp?>(field)?.toEpochMilliseconds() }.getOrNull() ?: getLong(field)

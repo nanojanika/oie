@@ -6,14 +6,7 @@ import ee.nano.domain.sync.RemoteCleanupFlush
 import kotlinx.coroutines.Job
 import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
-import ee.nano.testsupport.medicationEntriesDeleted
-import ee.nano.testsupport.medicationEntriesUploaded
-import ee.nano.testsupport.medicationRecordsUploaded
-import ee.nano.testsupport.quickMarksCorrected
-import ee.nano.testsupport.quickMarksDeleted
-import ee.nano.testsupport.quickMarksUploaded
 import ee.nano.testsupport.symptomMarksToggled
-import ee.nano.testsupport.targetsOf
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository

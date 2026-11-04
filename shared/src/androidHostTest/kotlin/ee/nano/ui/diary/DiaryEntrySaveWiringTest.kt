@@ -2,15 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
-import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
-import ee.nano.testsupport.medicationEntriesDeleted
-import ee.nano.testsupport.medicationEntriesUploaded
-import ee.nano.testsupport.medicationRecordsUploaded
-import ee.nano.testsupport.quickMarksCorrected
-import ee.nano.testsupport.quickMarksDeleted
-import ee.nano.testsupport.quickMarksUploaded
-import ee.nano.testsupport.symptomMarksToggled
 import ee.nano.testsupport.targetsOf
 import ee.nano.data.local.KeyValueStore
 import ee.nano.data.local.UserProfileStore
@@ -18,7 +10,6 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
-import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.repository.IDayMarkRepository

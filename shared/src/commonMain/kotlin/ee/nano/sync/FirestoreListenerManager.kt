@@ -116,10 +116,6 @@ internal class FirestoreListenerManager {
             db.collection("roleChangeRequests").document(ownUid), listener)
     }
 
-    fun removeOwnRoleChangeRequestListener(ownUid: String) {
-        synchronized(lock) { ownRoleChangeRequestListeners.remove(ownUid)?.remove() }
-    }
-
     private fun listenToDocumentOnce(
         listeners: MutableMap<String, ListenerRegistration>,
         key: String,
