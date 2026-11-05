@@ -90,6 +90,19 @@ for check in "&& request.resource.data.keys().hasOnly(['type', 'childUid', 'chil
     exit 1
   fi
 done
+if [ "$(grep -Ec "request\.resource\.data\.type .*'child_deletion_approved'" "$rules_file")" -ne 1 ]; then
+  echo "Need exactly one rule for a co-parent's deletion-approved notice" >&2
+  exit 1
+fi
+notice_rule="$(awk "/request\.resource\.data\.type == 'child_deletion_approved'/ { on = 1 } on { print } on && /;\$/ { exit }" "$rules_file")"
+for check in "&& request.resource.data.keys().hasOnly(['type', 'childUid', 'childNickname', 'timestamp'])" \
+  "&& request.resource.data.timestamp == request.time"; do
+  if ! printf '%s\n' "$notice_rule" | grep -Fq "$check"; then
+    echo "Missing: a co-parent's deletion-approved notice checks $check" >&2
+    exit 1
+  fi
+done
+forbid_text "request.resource.data.get('timestamp', request.time) is timestamp" "a co-parent's notice with a client time or none"
 require_text 'match /{document=**}' 'final deny-all rule'
 
 echo "Firestore rules static validation passed."
