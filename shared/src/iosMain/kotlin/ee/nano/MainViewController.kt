@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.app.BuildFlags
 import ee.nano.di.metro.startIosRuntime
 import ee.nano.notification.IosReminderNotifications
+import ee.nano.ui.common.FollowSystemTextSize
 import platform.UIKit.UIViewController
 
 fun MainViewController(debug: Boolean): UIViewController {
@@ -14,11 +15,13 @@ fun MainViewController(debug: Boolean): UIViewController {
     val launchNavigation = IosReminderNotifications.launchNavigation
     return ComposeUIViewController {
         val pending by launchNavigation.pending.collectAsStateWithLifecycle()
-        App(
-            flags = flags,
-            launchNavigation = pending,
-            onLaunchNavigationHandled = launchNavigation::consume,
-        )
+        FollowSystemTextSize {
+            App(
+                flags = flags,
+                launchNavigation = pending,
+                onLaunchNavigationHandled = launchNavigation::consume,
+            )
+        }
     }
 }
 
