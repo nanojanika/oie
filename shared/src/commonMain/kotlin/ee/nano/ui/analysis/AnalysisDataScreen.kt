@@ -251,7 +251,14 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
             tell(SaveOutcome.CANCELLED)
         } else {
             viewModel.savePendingTo(destination) { saved ->
-                if (saved) platform.confirmSaved(destination, ::tell) else tell(SaveOutcome.FAILED)
+                if (!saved) {
+                    tell(SaveOutcome.FAILED)
+                } else {
+                    platform.confirmSaved(destination) { outcome ->
+                        viewModel.settleSave(destination, outcome)
+                        tell(outcome)
+                    }
+                }
             }
         }
     }

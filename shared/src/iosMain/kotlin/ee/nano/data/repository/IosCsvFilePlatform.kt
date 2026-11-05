@@ -1,14 +1,16 @@
 package ee.nano.data.repository
 
+import ee.nano.util.iosShareRootPath
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.io.RawSink
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
+import platform.posix.rmdir
 
 @OptIn(ExperimentalForeignApi::class)
-class IosCsvFilePlatform : CsvFilePlatform {
+class IosCsvFilePlatform(private val shareRoot: String = iosShareRootPath()) : CsvFilePlatform {
 
     private val manager: NSFileManager get() = NSFileManager.defaultManager
 
@@ -25,7 +27,14 @@ class IosCsvFilePlatform : CsvFilePlatform {
 
     override fun deleteDocument(documentUri: String): Boolean {
         val path = filePath(documentUri) ?: return false
-        return manager.removeItemAtPath(path, error = null)
+        val deleted = !manager.fileExistsAtPath(path) || manager.removeItemAtPath(path, error = null)
+        if (deleted) removeEmptyShareFolder(path.substringBeforeLast('/'))
+        return deleted
+    }
+
+    private fun removeEmptyShareFolder(folder: String) {
+        if (folder.substringBeforeLast('/') != shareRoot) return
+        rmdir(folder)
     }
 
     private fun filePath(documentUri: String): String? =
