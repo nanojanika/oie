@@ -30,7 +30,8 @@ class DecimalTextTest {
         wholes.forEach { (value, expected) -> assertEquals(expected, value.toPlainDecimalHalfUp(0), "$value at scale 0") }
         val hundredths = listOf(
             0.505f to "0.51", 0.509f to "0.51", 0.005f to "0.01", 0.004f to "0.00", 0.995f to "1.00", 2.675f to "2.68",
-            1.005f to "1.01", 0.1f to "0.10", -0.04f to "-0.04", 1.0E-7f to "0.00", 1.5E10f to "15000000000.00"
+            1.005f to "1.01", 0.1f to "0.10", -0.04f to "-0.04", 1.0E-7f to "0.00", 1.5E10f to "15000000000.00", 359427.125f to "359427.12",
+            1.5474251E26f to "154742510000000000000000000.00", 1.2379401E27f to "1237940100000000000000000000.00"
         )
         hundredths.forEach { (value, expected) -> assertEquals(expected, value.toPlainDecimalHalfUp(2), "$value at scale 2") }
         val thousandths = listOf(0.449f to "0.449", 0.1f to "0.100", 0.0025f to "0.003", 9.9999E-4f to "0.001", 0.0f to "0.000")
