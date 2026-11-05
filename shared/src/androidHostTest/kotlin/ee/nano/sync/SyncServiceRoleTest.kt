@@ -182,7 +182,7 @@ class SyncServiceRoleTest {
         assertEquals(listOf("kid1"), syncService.roleChangeRequests.value.map { it.uid })
         assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed: ") })
 
-        callPrivate(syncService, "listenToRoleChangeRequest", "kid1")
+        callPrivate(getPrivateField(syncService, "childRequests"), "listenToRoleChangeRequest", "kid1")
         verify(exactly = 2) { roleRequestDoc.addSnapshotListener(any<Executor>(), any<MetadataChanges>(), any<EventListener<DocumentSnapshot>>()) }
     }
 
@@ -323,6 +323,7 @@ class SyncServiceRoleTest {
     fun `account deletion request listener notifies once for a new request, not for a replacement or removal`() {
         val notifier = mockk<SystemMessageNotifier>(relaxed = true)
         setPrivateField(syncService, "systemNotifier", notifier)
+        setPrivateField(getPrivateField(syncService, "childRequests"), "systemNotifier", notifier)
         val requestColl = mockk<CollectionReference>(relaxed = true)
         val requestDoc = mockk<DocumentReference>(relaxed = true)
         val listener = slot<EventListener<DocumentSnapshot>>()
@@ -330,7 +331,7 @@ class SyncServiceRoleTest {
         every { requestColl.document("kid1") } returns requestDoc
         every { requestDoc.firestore } returns db
         every { requestDoc.addSnapshotListener(any<Executor>(), any<MetadataChanges>(), capture(listener)) } returns mockk(relaxed = true)
-        callPrivate(syncService, "listenToAccountDeletionRequest", "kid1")
+        callPrivate(getPrivateField(syncService, "childRequests"), "listenToAccountDeletionRequest", "kid1")
 
         listener.captured.onEvent(requestSnapshot("kid1", exists = true, nickname = "Mari"), null)
         listener.captured.onEvent(requestSnapshot("kid1", exists = true, nickname = "Mari-Liis"), null)
@@ -364,7 +365,7 @@ class SyncServiceRoleTest {
         every { roleRequestDoc.firestore } returns db
         every { roleRequestDoc.addSnapshotListener(any<Executor>(), any<MetadataChanges>(), capture(listener)) } returns mockk(relaxed = true)
 
-        callPrivate(syncService, "listenToRoleChangeRequest", childUid)
+        callPrivate(getPrivateField(syncService, "childRequests"), "listenToRoleChangeRequest", childUid)
         return listener.captured
     }
 

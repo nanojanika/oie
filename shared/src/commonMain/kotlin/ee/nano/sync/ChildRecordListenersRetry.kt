@@ -8,6 +8,7 @@ internal class ChildRecordListenersRetry(
     scope: CoroutineScope,
     private val unlinked: UnlinkedChildren,
     private val linkedChildren: StateFlow<List<LinkedChild>>,
+    private val keyPrefix: String = "child-records",
     private val register: (String) -> Unit
 ) {
     private val retry = ListenerRetry(scope)
@@ -31,5 +32,5 @@ internal class ChildRecordListenersRetry(
 
     fun retry(givenUpOnly: Boolean) = if (givenUpOnly) retry.restartGivenUp() else retry.retryNow()
 
-    private fun key(childUid: String) = "child-records:$childUid"
+    private fun key(childUid: String) = "$keyPrefix:$childUid"
 }
