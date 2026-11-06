@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.data.remote.FirestoreFields
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppStrings
@@ -50,7 +51,7 @@ internal fun systemNotificationKind(type: String): SystemNotificationKind? = whe
     else -> null
 }
 
-internal val SystemMessage.notificationTag: String? get() = payload["childUid"] as? String
+internal val SystemMessage.notificationTag: String? get() = payload[FirestoreFields.CHILD_UID] as? String
 internal val SystemMessage.shownKey: String get() = "$id@${timestamp ?: 0L}"
 
 internal fun nextShownMessageIds(
@@ -68,7 +69,7 @@ internal fun newMessageNotifications(
     seenKeys: Set<String>,
 ): List<Pair<SystemMessage, String>> = messages.filter { it.shownKey !in seenKeys }.map { message ->
     message to when (message.type) {
-        "delete_request", "child_deletion_approved", "role_request" -> message.payload["childNickname"] as? String ?: ""
+        "delete_request", "child_deletion_approved", "role_request" -> message.payload[FirestoreFields.CHILD_NICKNAME] as? String ?: ""
         else -> ""
     }
 }

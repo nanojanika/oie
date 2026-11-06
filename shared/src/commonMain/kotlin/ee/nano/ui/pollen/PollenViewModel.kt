@@ -74,7 +74,6 @@ sealed class PollenUiState {
         val sortedIndicatorIds: List<Int>,
         val station: PollenStation,
         val lastMeasuredDate: String?,
-        val symptomsByDate: Map<String, List<String>> = emptyMap(),
         val latestKnown: Boolean = true
     ) : PollenUiState()
     data class Error(val kind: RemoteErrorKind) : PollenUiState()
