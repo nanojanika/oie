@@ -11,7 +11,7 @@ only when the commit removes one with the same rule, file and declaration name.
 
 The declaration name is kind-tagged and includes the containing classes: the `fun` name with its
 receiver for a function, the class or object name (without type parameters or supertypes) for a
-class-level ID. A `LongParameterList` ID holds only the parameter list, so its names are the
+class-level ID, the property name for a property ID (whatever KDoc detekt kept in front of it). A `LongParameterList` ID holds only the parameter list, so its names are the
 functions or constructors whose source carries that list at that side of the commit; detekt gives
 declarations with the same list one ID, so such an ID stands for each of them. The source is looked
 up by the ID's file name (and its first containing class when it has one); an ID whose name cannot
@@ -44,6 +44,8 @@ _CONTAINER = re.compile(r"([A-Za-z_]\w*)\$")
 _IDENT = r"(?:`[^`]+`|[A-Za-z_]\w*)"
 _CLASS_LEVEL = re.compile(rf"({_IDENT})\s*(?:<.*?>)?(?:\s*:\s*.*)?", re.S)
 _FUN = re.compile(r"(?:^|\s)fun\s+")
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_PROPERTY = re.compile(rf"^(?:(?:@[\w.]+(?:\([^()]*\))?|private|internal|protected|public|const|override|lateinit)\s+)*(?:val|var)\s+({_IDENT})")
 _TAIL_CLASS = re.compile(
     rf"\b(?:class|object)\s+({_IDENT})\s*(?:<[^()]*>)?\s*"
     r"(?:(?:@[\w.]+(?:\([^()]*\))?\s*|(?:private|internal|protected|public)\s+)*constructor\s*)?$"
@@ -153,6 +155,8 @@ def declaration_keys(baseline_id, sources_for=lambda file, containers: []):
         names = names_from_source(sig, sources_for(file, containers))
     elif _FUN.search(sig):
         names = [_function_name(sig)]
+    elif _PROPERTY.match(_BLOCK_COMMENT.sub("", sig).strip()):
+        names = [("val", _PROPERTY.match(_BLOCK_COMMENT.sub("", sig).strip()).group(1))]
     else:
         m = _CLASS_LEVEL.fullmatch(sig)
         names = [("class", m.group(1))] if m else None
