@@ -1,5 +1,6 @@
 package ee.nano.di.metro
 
+import ee.nano.sync.AccountDeletionGuard
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -63,8 +64,9 @@ internal object IosRuntimeBindings {
         clock: IClock,
         scope: CoroutineScope,
         @Named(REMINDER_FIRE_LOG_PREFS) fireLog: KeyValueStore,
+        deletionGuard: AccountDeletionGuard,
     ): IosMedicationReminderScheduler = IosMedicationReminderScheduler(
-        sources = IosReminderSources(medications = medications, personCache = personCache, profile = profile),
+        sources = IosReminderSources(medications = medications, personCache = personCache, profile = profile, deletionGuard = deletionGuard),
         opener = opener,
         database = database,
         clock = clock,

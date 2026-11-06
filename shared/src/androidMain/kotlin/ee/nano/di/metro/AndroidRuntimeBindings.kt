@@ -23,6 +23,7 @@ import ee.nano.notification.DiaryDatabaseOpenerImpl
 import ee.nano.notification.InstallReplanMarker
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.notification.ReminderSyncInstallState
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.AndroidSystemNotificationPlatform
 import ee.nano.sync.InstallRecord
 import ee.nano.sync.NoBackupInstallRecord
@@ -56,7 +57,11 @@ internal object AndroidRuntimeBindings {
         personCache: IPersonCacheRepository,
         clock: IClock,
         scope: CoroutineScope,
-    ): MedicationReminderScheduler = MedicationReminderScheduler(context.applicationContext, medications, personCache, clock, scope)
+        deletionGuard: AccountDeletionGuard,
+    ): MedicationReminderScheduler = MedicationReminderScheduler(
+        context = context.applicationContext, medications = medications, personCache = personCache, clock = clock, scope = scope,
+        deletionGuard = deletionGuard
+    )
 
     @Provides
     fun bindMedicationReminderScheduler(scheduler: MedicationReminderScheduler): IMedicationReminderScheduler = scheduler

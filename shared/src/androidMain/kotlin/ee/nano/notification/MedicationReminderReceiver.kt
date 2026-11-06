@@ -16,6 +16,7 @@ import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.isPermissionDenied
 
 import android.app.NotificationManager
@@ -48,6 +49,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
     private fun handleAlarm(context: Context, intent: Intent) {
         val payload = ReminderPayload.from(intent, ReminderEntryPoint.clock.nowMillis()) ?: return
+        val deletions = ReminderEntryPoint.deletionGuard.since()
+        if (droppedForAccountDeletion(deletions, TAG, "Reminder ${payload.entryId}")) return
 
         val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
@@ -55,10 +58,11 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             try {
                 val today = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
                 val doseDay = payload.doseDay ?: today
+                val validation = validateLocally(context, payload, today)
+                if (droppedForAccountDeletion(deletions, TAG, "Reminder ${payload.entryId}")) return@launch
                 if (!payload.isSnooze) {
                     ReminderFireLog.record(context, payload.targetUid, payload.entryId, payload.triggerMillis)
                 }
-                val validation = validateLocally(context, payload, today)
                 val decision = decideReminderDelivery(validation, payload.isSnooze, today, doseDay)
 
                 if (decision.advanceRecurrence) {
@@ -247,6 +251,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         ReminderEntryPoint.scheduler.cancelSnoozeReminder(entryId, targetUid)
 
+        val deletions = ReminderEntryPoint.deletionGuard.since()
+        if (droppedForAccountDeletion(deletions, TAG, "Taken action for $entryId")) return
+
         val scope = ReminderEntryPoint.scope
         val pendingResult = goAsync()
         scope.launch(start = CoroutineStart.ATOMIC) {
@@ -257,7 +264,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         course      = course,
                         targetUid   = targetUid,
                         doseDay     = doseDay ?: ee.nano.util.DateUtils.today(ReminderEntryPoint.clock),
-                        sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)
+                        sync        = TakenActionSync(
+                            ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites,
+                            ReminderSyncRoles.remoteDeletes, deletions
+                        )
                     )
                 },
                 onFailure = { AppLog.w(TAG, "handleTaken failed", it) },
@@ -341,14 +351,23 @@ internal suspend fun recordReminderTaken(
     sync: TakenActionSync,
     doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
 ) {
-    val (entryId, remoteId) = course
-    val (syncAuth, linkedChildren, medicationWrites) = sync
-    val profileStore = ReminderEntryPoint.profile
-    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderEntryPoint.personCache))) {
-        AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
-        medicationWrites?.reportWriteRejected()
-        return
+    val refused = when {
+        ReminderEntryPoint.profile.get().isInactive ||
+            (targetUid != null && isClosedChild(targetUid, sync.linkedChildren, ReminderEntryPoint.personCache)) -> {
+            AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
+            sync.medicationWrites?.reportWriteRejected()
+            true
+        }
+        else -> deletionStartedSince(sync.deletions, REMINDER_TAKEN_TAG)
     }
+    if (refused) return
+    runTakenUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { recordTakenDose(context, course, targetUid, sync, doseDay) }
+}
+
+private suspend fun recordTakenDose(context: Context, course: ReminderCourseRef, targetUid: String?, sync: TakenActionSync, doseDay: String) {
+    val (entryId, remoteId) = course
+    val syncAuth = sync.auth
+    val profileStore = ReminderEntryPoint.profile
     DatabaseUpdateNotice.openOrNotify(context) ?: return
     val medications = ReminderEntryPoint.medications
     val today = doseDay
@@ -402,6 +421,7 @@ private suspend fun completeSingleDayCourse(medications: IMedicationRepository, 
 
 private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, takenAt: Long, targetUid: String?, sync: TakenActionSync) {
     val (syncAuth, _, medicationWrites, remoteDeletes) = sync
+    if (deletionStartedSince(sync.deletions, REMINDER_TAKEN_TAG)) return
     remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
         if (syncAuth != null && medicationWrites != null) {
@@ -415,7 +435,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
                     takenAt           = takenAt,
                     takenByUid        = currentUid
                 )
-                medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+                sendUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log) }
             }
         } else {
             AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
@@ -432,7 +452,8 @@ internal data class TakenActionSync(
     val auth: SyncAuthState? = null,
     val linkedChildren: LinkedChildrenData? = null,
     val medicationWrites: MedicationRemoteWrites? = null,
-    val remoteDeletes: RemoteDeleteQueue? = null
+    val remoteDeletes: RemoteDeleteQueue? = null,
+    val deletions: AccountDeletionGuard.Since? = null
 )
 
 private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =

@@ -11,6 +11,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.util.IClock
 import kotlin.concurrent.Volatile
 
@@ -22,6 +23,7 @@ internal interface ReminderRoles {
     val clock: IClock
     val personCache: IPersonCacheRepository
     val medicationChanges: MedicationChangeSignal?
+    val deletionGuard: AccountDeletionGuard
 }
 
 internal interface ReminderSyncRoleSource {
@@ -40,6 +42,7 @@ internal open class GraphReminderRoles(private val graph: AppGraph) : ReminderRo
     override val clock: IClock get() = graph.clock
     override val personCache: IPersonCacheRepository get() = graph.personCacheRepository
     override val medicationChanges: MedicationChangeSignal? get() = graph.medicationChangeSignal
+    override val deletionGuard: AccountDeletionGuard get() = graph.accountDeletionGuard
 }
 
 internal class GraphReminderSyncRoles(private val graph: AppGraph) : ReminderSyncRoleSource {

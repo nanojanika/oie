@@ -80,13 +80,13 @@ class TableFontScaleTest {
                 LocalAppLanguage provides AppLanguage.ET,
                 LocalDensity provides Density(density.density, fontScale)
             ) {
-                PollenTheme { table() }
+                PollenTheme { TableUnderTest() }
             }
         }
     }
 
     @Composable
-    private fun table() = AnalysisDataTable(
+    private fun TableUnderTest() = AnalysisDataTable(
         AnalysisDataUiState(
             measurements = listOf(PollenMeasurement(measured = "2026-05-15 00:00:00", value = "85", station = 23, indicator = PollenIndicator.BIRCH.id)),
             selectedIndicatorIds = setOf(PollenIndicator.BIRCH.id, PollenIndicator.ALTERNARIA.id),

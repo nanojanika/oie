@@ -38,6 +38,7 @@ import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.FirestoreDependentAdoption
 import ee.nano.sync.IFirebaseProvider
@@ -76,6 +77,10 @@ internal object SyncBindings {
 
     @Provides
     @SingleIn(AppScope::class)
+    fun provideAccountDeletionGuard(): AccountDeletionGuard = AccountDeletionGuard()
+
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideSyncService(
         scope: CoroutineScope,
         profileStore: ISyncProfileStore,
@@ -90,6 +95,7 @@ internal object SyncBindings {
         @Named(IO_DISPATCHER) io: CoroutineDispatcher,
         clock: IClock,
         writeOrder: RemoteWriteOrder,
+        accountDeletionGuard: AccountDeletionGuard,
     ): SyncService = SyncService(
         scope = scope,
         profileStore = profileStore,
@@ -104,6 +110,7 @@ internal object SyncBindings {
         ioDispatcher = io,
         clock = clock,
         writeOrder = writeOrder,
+        accountDeletionGuard = accountDeletionGuard,
     )
 
     @Provides fun bindSyncAuthState(service: SyncService): SyncAuthState = service

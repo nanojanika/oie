@@ -18,6 +18,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.isPermissionDenied
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
@@ -37,6 +38,7 @@ internal object ReminderEntryPoint {
     val medications: IMedicationRepository get() = appGraph.medicationRepository
     val profile: IUserProfileRepository get() = appGraph.userProfileRepository
     val clock: IClock get() = appGraph.clock
+    val deletionGuard: AccountDeletionGuard get() = appGraph.accountDeletionGuard
     val personCache: IPersonCacheRepository get() = appGraph.personCacheRepository
     val medicationChanges: MedicationChangeSignal? get() = appGraphOrNull?.medicationChangeSignal
     val opener: IDiaryDatabaseOpener get() = appGraph.diaryDatabaseOpener
@@ -86,14 +88,23 @@ internal suspend fun recordReminderTaken(
     sync: TakenActionSync,
     doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
 ) {
-    val (entryId, remoteId) = course
-    val (syncAuth, linkedChildren, medicationWrites) = sync
-    val profileStore = ReminderEntryPoint.profile
-    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderEntryPoint.personCache))) {
-        AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
-        medicationWrites?.reportWriteRejected()
-        return
+    val refused = when {
+        ReminderEntryPoint.profile.get().isInactive ||
+            (targetUid != null && isClosedChild(targetUid, sync.linkedChildren, ReminderEntryPoint.personCache)) -> {
+            AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
+            sync.medicationWrites?.reportWriteRejected()
+            true
+        }
+        else -> deletionStartedSince(sync.deletions, REMINDER_TAKEN_TAG)
     }
+    if (refused) return
+    runTakenUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { recordTakenDose(course, targetUid, sync, doseDay) }
+}
+
+private suspend fun recordTakenDose(course: ReminderCourseRef, targetUid: String?, sync: TakenActionSync, doseDay: String) {
+    val (entryId, remoteId) = course
+    val syncAuth = sync.auth
+    val profileStore = ReminderEntryPoint.profile
     if (ReminderEntryPoint.opener.open() != null) return
     val medications = ReminderEntryPoint.medications
     val today = doseDay
@@ -149,6 +160,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
     val syncAuth = sync.auth
     val medicationWrites = sync.medicationWrites
     val remoteDeletes = sync.remoteDeletes
+    if (deletionStartedSince(sync.deletions, REMINDER_TAKEN_TAG)) return
     remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
         if (syncAuth != null && medicationWrites != null) {
@@ -162,7 +174,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
                     takenAt           = takenAt,
                     takenByUid        = currentUid
                 )
-                medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+                sendUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log) }
             }
         } else {
             AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
@@ -181,7 +193,8 @@ internal data class TakenActionSync(
     val auth: SyncAuthState? = null,
     val linkedChildren: LinkedChildrenData? = null,
     val medicationWrites: MedicationRemoteWrites? = null,
-    val remoteDeletes: RemoteDeleteQueue? = null
+    val remoteDeletes: RemoteDeleteQueue? = null,
+    val deletions: AccountDeletionGuard.Since? = null
 )
 
 private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =

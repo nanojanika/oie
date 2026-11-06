@@ -497,7 +497,6 @@
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.date = :date AND (e.target_uid IS :targetUid)")</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid) ORDER BY l.date ASC")</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND l.date = :date AND (e.target_uid IS :targetUid) LIMIT 1")</ID>
-    <ID>MaxLineLength:MedicationReminderReceiver.kt$MedicationReminderReceiver$sync = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)</ID>
     <ID>MaxLineLength:MedicationRemoteWrites.kt$MedicationRemoteWrites$*</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String)</ID>
