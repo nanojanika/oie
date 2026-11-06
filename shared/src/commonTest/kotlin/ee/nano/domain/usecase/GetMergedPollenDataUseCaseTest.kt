@@ -46,15 +46,15 @@ class GetMergedPollenDataUseCaseTest {
     @Test
     fun `precedence measured value wins over forecast for same date and indicator`() = runTest {
         val date = "2026-07-20"
-        val indicatorId = 48
+        val birchIndicatorId = 48
         
         mockPollenRepo.data = listOf(
-            PollenMeasurement(measured = "$date 12:00:00", value = "10.0", station = 23, indicator = indicatorId)
+            PollenMeasurement(measured = "$date 12:00:00", value = "10.0", station = 23, indicator = birchIndicatorId)
         )
         
-        mockForecastRepo.snapshot = createSnapshot(date, indicatorId, 20.0)
+        mockForecastRepo.snapshot = createSnapshot(date, birchIndicatorId, 20.0)
 
-        val result = useCase(setOf(indicatorId), date, date, PollenStation.TALLINN)
+        val result = useCase(setOf(birchIndicatorId), date, date, PollenStation.TALLINN)
 
         assertEquals(1, result.size)
         assertEquals("10.0", result[0].value)

@@ -69,7 +69,7 @@ object ReminderPlanning {
         val endDate = entry.endDate ?: return false
         return try {
             val endOfLastDay = LocalDate.parse(endDate)
-                .atTime(LocalTime(23, 59, 59, 999_999_999))
+                .atTime(LAST_NANOSECOND_OF_DAY)
                 .toInstant(DateUtils.APP_ZONE)
             triggerAtMillis > endOfLastDay.toEpochMilliseconds()
         } catch (_: IllegalArgumentException) {
@@ -92,5 +92,6 @@ object ReminderPlanning {
         Instant.fromEpochMilliseconds(millis).toLocalDateTime(DateUtils.APP_ZONE).date.toString()
 
     private const val SCHEDULE_BUFFER_MS = 60_000L
+    private val LAST_NANOSECOND_OF_DAY = LocalTime(23, 59, 59, 999_999_999)
     private val MISSED_REMINDER_GRACE_MS = 1.hours.inWholeMilliseconds
 }

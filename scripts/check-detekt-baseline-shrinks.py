@@ -145,7 +145,6 @@ def names_from_source(sig, sources):
 
 
 def declaration_keys(baseline_id, sources_for=lambda file, containers: []):
-
     parts = split_id(baseline_id)
     if parts is None:
         return [baseline_id]

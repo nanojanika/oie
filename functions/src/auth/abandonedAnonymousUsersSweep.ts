@@ -28,7 +28,7 @@ export interface AnonymousSweepResult {
   failed: number;
 }
 
-function before(time: string | null | undefined, cutoff: number): boolean {
+function isMissingOrBefore(time: string | null | undefined, cutoff: number): boolean {
   if (!time) return true;
   const at = Date.parse(time);
   return Number.isNaN(at) ? false : at < cutoff;
@@ -37,7 +37,7 @@ function before(time: string | null | undefined, cutoff: number): boolean {
 function isAbandonedCandidate(user: SweepAuthUser, cutoff: number): boolean {
   const lastActive = user.metadata.lastRefreshTime ?? user.metadata.lastSignInTime;
   return user.providerData.length === 0 && !!user.metadata.creationTime
-    && before(user.metadata.creationTime, cutoff) && before(lastActive, cutoff);
+    && isMissingOrBefore(user.metadata.creationTime, cutoff) && isMissingOrBefore(lastActive, cutoff);
 }
 
 async function hasNoData(firestore: SweepProfiles, uid: string): Promise<boolean> {

@@ -234,9 +234,10 @@ class FirestoreMappersTest {
 
     @Test
     fun `diary entry reads a station delivered as Long`() {
+        val tartuIdAsFirestoreDeliversIt: Long = 29L
         val parsed = readDiary(
             documentId = "42",
-            data = mapOf("date" to "2026-06-21", "stationId" to 29L)
+            data = mapOf("date" to "2026-06-21", "stationId" to tartuIdAsFirestoreDeliversIt)
         )!!
 
         assertEquals(29, parsed.entry.stationId)

@@ -12,7 +12,6 @@ class CorrelationAnalyzerReproTest {
 
     @Test
     fun `prefer higher overlapCount when overlapRatio is tied`() {
-        
         val entries = mutableListOf<DiaryEntry>()
         val pollen = mutableListOf<PollenMeasurement>()
         

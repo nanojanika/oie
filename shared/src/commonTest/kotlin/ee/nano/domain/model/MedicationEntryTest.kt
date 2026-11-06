@@ -50,16 +50,20 @@ class MedicationEntryTest {
 
     @Test
     fun `isActiveOnDate - weekdays Mon - Wed - Fri`() {
+        val wednesday = "2026-07-01"
+        val thursday = "2026-07-02"
+        val friday = "2026-07-03"
+        val nextMonday = "2026-07-06"
         val entry = MedicationEntry(
             medicationId = 1,
-            startDate = "2026-07-01",
+            startDate = wednesday,
             reminderType = ReminderType.WEEKDAYS,
             reminderWeekdays = "1,3,5"
         )
-        assertTrue(entry.isActiveOnDate("2026-07-01"))
-        assertFalse(entry.isActiveOnDate("2026-07-02"))
-        assertTrue(entry.isActiveOnDate("2026-07-03"))
-        assertTrue(entry.isActiveOnDate("2026-07-06"))
+        assertTrue(entry.isActiveOnDate(wednesday))
+        assertFalse(entry.isActiveOnDate(thursday))
+        assertTrue(entry.isActiveOnDate(friday))
+        assertTrue(entry.isActiveOnDate(nextMonday))
     }
 
     @Test

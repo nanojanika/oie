@@ -48,7 +48,7 @@ import kotlin.test.fail
 @OptIn(ExperimentalCoroutinesApi::class)
 class PollenRepositorySharingTest {
 
-    private val clock = TestClock(Instant.parse("2026-10-07T05:00:00Z"))
+    private val clock = TestClock(Instant.parse("2026-10-07T08:00:00+03:00"))
 
     private val historical = "01.06.2026,02.06.2026"
     private val all = measuredIndicatorIds()

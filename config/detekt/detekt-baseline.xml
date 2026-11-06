@@ -222,7 +222,6 @@
     <ID>MagicNumber:FirestoreMappers.kt$5L</ID>
     <ID>MagicNumber:ForecastPreviews.kt$0.6</ID>
     <ID>MagicNumber:ForecastPreviews.kt$2.4</ID>
-    <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$10</ID>
     <ID>MagicNumber:GetEffectivenessTimelineUseCase.kt$GetEffectivenessTimelineUseCase$3</ID>
     <ID>MagicNumber:IosCacheFileSystem.kt$IosCacheFileSystem$1000</ID>
     <ID>MagicNumber:IosInstallRecord.kt$1000</ID>
@@ -233,7 +232,6 @@
     <ID>MagicNumber:MedicationEntry.kt$7</ID>
     <ID>MagicNumber:MedicationPickerSheet.kt$3</ID>
     <ID>MagicNumber:MedicationPickerSheet.kt$7</ID>
-    <ID>MagicNumber:MedicationReminderReceiver.kt$6_000L</ID>
     <ID>MagicNumber:MedicationReminderTime.kt$MedicationReminderTime$3</ID>
     <ID>MagicNumber:MedicationReminderTime.kt$MedicationReminderTime$5</ID>
     <ID>MagicNumber:MedicationTakenLog.kt$0xFFL</ID>
@@ -474,7 +472,6 @@
     <ID>MaxLineLength:ChildFilterBar.kt$contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)</ID>
     <ID>MaxLineLength:CommonStrings.kt$AppLanguage.EN to "The selected location sets which city's pollen values are shown and which city new records are saved with. Changing it never hides a record."</ID>
     <ID>MaxLineLength:CommonStrings.kt$AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet."</ID>
-    <ID>MaxLineLength:CsvFileWriterImpl.kt$CsvFileWriterImpl$private val newShareFolderName: () -&gt; String = { Uuid.random().toString() }</ID>
     <ID>MaxLineLength:DiaryDao.kt$DiaryDao$@Query("SELECT * FROM quick_marks WHERE date &gt;= :yearMonth || '-' AND date &lt; :yearMonth || '.' AND target_uid IS :targetUid ORDER BY date ASC, created_at ASC")</ID>
     <ID>MaxLineLength:DiaryDatabase.kt$DiaryDatabase.Companion$.</ID>
     <ID>MaxLineLength:DiaryStrings.kt$"entry.quick_marks_hint" to mapOf(AppLanguage.ET to "Vali kellaaeg või kogu päev; salvestub kohe.", AppLanguage.EN to "Choose a time of day or the whole day; saves immediately.")</ID>
@@ -485,14 +482,12 @@
     <ID>MaxLineLength:ForecastStrings.kt$"forecast.unavailable.no_days_to_show" to mapOf(AppLanguage.ET to "Prognoosis pole kuvatavaid päevi.", AppLanguage.EN to "The forecast has no days to show.")</ID>
     <ID>MaxLineLength:ForecastStrings.kt$AppLanguage.EN to "The CAMS model forecasts pollen up to 4 days ahead (today and the next 3 days), so later dates aren't available yet. The forecast moves forward by one day each day."</ID>
     <ID>MaxLineLength:ForecastStrings.kt$AppLanguage.ET to "CAMS-i mudel prognoosib õietolmu kuni 4 päeva ette (täna ja järgmised 3 päeva), seega hilisemaid kuupäevi veel pole. Prognoos liigub iga päevaga ühe päeva võrra edasi."</ID>
-    <ID>MaxLineLength:LocalMirrorMerge.kt$mirror.forEach { val key = id(it); if (key !in mirrorById) mirrorById[key] = it }</ID>
     <ID>MaxLineLength:MedicationComparisonOverview.kt$contentDescription = "${AppStrings.get("analysis.effectiveness.not_ready.title", lang)}. ${AppStrings.get("analysis.effectiveness.not_ready.body", lang)}"</ID>
     <ID>MaxLineLength:MedicationComparisonOverview.kt$val nonMedDayLabel = AppStrings.getPlural("analysis.day_count", nonMedStats.denominator, lang).replace("{count}", nonMedStats.denominator.toString())</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid)")</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.date = :date AND (e.target_uid IS :targetUid)")</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid) ORDER BY l.date ASC")</ID>
     <ID>MaxLineLength:MedicationDao.kt$MedicationDao$@Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND l.date = :date AND (e.target_uid IS :targetUid) LIMIT 1")</ID>
-    <ID>MaxLineLength:MedicationRemoteWrites.kt$MedicationRemoteWrites$*</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String)</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?)</ID>
@@ -501,7 +496,6 @@
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?)</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?)</ID>
     <ID>MaxLineLength:MedicationRepositoryImpl.kt$MedicationRepositoryImpl$override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?)</ID>
-    <ID>MaxLineLength:MedicationTakenLog.kt$MedicationTakenLog$@ColumnInfo(name = "taken_at") val takenAt: Long = Clock.System.now().toEpochMilliseconds()</ID>
     <ID>MaxLineLength:MonitoredSymptomSelector.kt$else -&gt; AppStrings.getPlural("pollen.symptoms_selected_count", monitoredSymptomIds.size, lang).replace("{count}", monitoredSymptomIds.size.toString())</ID>
     <ID>MaxLineLength:MonitoredSymptomSelector.kt$monitoredSymptomIds.size == 1 &amp;&amp; monitoredSymptomIds.contains(MARKED_DAY_SYMPTOM_ID) -&gt; AppStrings.get("pollen.marked_day_default", lang)</ID>
     <ID>MaxLineLength:NotificationStrings.kt$"notif.child_deletion_body" to mapOf(AppLanguage.ET to "{name} konto kustutamine on kinnitatud.", AppLanguage.EN to "{name}'s account deletion has been approved.")</ID>
@@ -643,11 +637,11 @@
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>TooManyFunctions:UserDefaultsStore.kt$UserDefaultsStore : KeyValueStore</ID>
     <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : ISyncProfileStore</ID>
-    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val SubtleDividerAlpha = 0.5f</ID>
-    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationRowAlpha = 0.06f</ID>
-    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationBandAlpha = 0.08f</ID>
-    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationStripAlpha = 0.30f</ID>
     <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MarkedDayBadgeTintAlpha = 0.12f</ID>
+    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationBandAlpha = 0.08f</ID>
+    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationRowAlpha = 0.06f</ID>
+    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val MedicationStripAlpha = 0.30f</ID>
+    <ID>TopLevelPropertyNaming:PollenTheme.kt$const val SubtleDividerAlpha = 0.5f</ID>
     <ID>UnusedParameter:MedicationDayBottomSheet.kt$localEntryIds: Set&lt;Long&gt;</ID>
     <ID>UnusedParameter:MedicationDayBottomSheet.kt$selectedChildUid: String?</ID>
     <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$activeTargetUid: String?</ID>

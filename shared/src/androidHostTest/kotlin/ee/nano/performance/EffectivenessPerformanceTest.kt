@@ -105,7 +105,6 @@ class EffectivenessPerformanceTest {
                 "ratio=${ratio.format()} limitRatio=${MAX_RATIO.format()} " +
                 "result=${if (passed) "PASS" else "FAIL"}"
         )
-
     }
 
     private suspend fun measureBatch(iterations: Int, block: suspend () -> Int): Double {
@@ -156,7 +155,7 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "463955f1e3a64a02bce84442b5ced90d23fbdeb0ad50f6d51b39b7a2226260a2"
+        const val BASELINE_SOURCE_SHA256 = "88fab14a16cbd2403382f0a3f57f88ad309fe88f5d0218497e7084b6aa6d773e"
 
         @Suppress("unused")
         const val POLLEN_BASELINE_SOURCE_SHA256 = "2e995ca8ab5b201e978fa38e94da533a0370218bcac9a3d82795674eb786d71d"

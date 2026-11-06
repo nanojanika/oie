@@ -141,7 +141,7 @@ internal fun AppNavigationRail(
 
 @Composable
 private fun NavLabel(text: String, targetColor: Color) {
-    val color by animateColorAsState(targetColor, tween(NAV_LABEL_COLOR_MILLIS), label = "navLabelColor")
+    val color by animateColorAsState(targetColor, tween(M3_NAV_ITEM_COLOR_ANIMATION_MILLIS), label = "navLabelColor")
     val base = MaterialTheme.typography.navLabel
     BasicText(
         text = text,
@@ -160,4 +160,4 @@ private fun NavLabel(text: String, targetColor: Color) {
     )
 }
 
-private const val NAV_LABEL_COLOR_MILLIS = 100
+private const val M3_NAV_ITEM_COLOR_ANIMATION_MILLIS = 100

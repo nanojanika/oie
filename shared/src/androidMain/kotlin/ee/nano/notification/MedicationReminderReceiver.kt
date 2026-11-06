@@ -434,7 +434,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
     remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
         if (syncAuth != null && medicationWrites != null) {
-            withTimeout(6_000L) {
+            withTimeout(TAKEN_FACT_UPLOAD_TIMEOUT_MS) {
                 val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
                 val log = MedicationTakenLog(
@@ -456,6 +456,8 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
 }
 
 private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
+
+private const val TAKEN_FACT_UPLOAD_TIMEOUT_MS = 6_000L
 
 internal data class TakenActionSync(
     val auth: SyncAuthState? = null,

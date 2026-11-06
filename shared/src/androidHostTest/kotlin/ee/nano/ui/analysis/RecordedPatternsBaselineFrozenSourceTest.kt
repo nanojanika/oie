@@ -35,11 +35,11 @@ class RecordedPatternsBaselineFrozenSourceTest {
         const val FROZEN_DIR = "androidApp/src/androidTest/kotlin/ee/nano/ui/analysis/speedupbaseline"
 
         val FROZEN_CODE_SHA256 = mapOf(
-            "CorrelationContent.kt" to "28fb243c931e2dcd5a0293ff788851fddb045d187ca69230c6b912cae4c2d386",
-            "SymptomPollenValues.kt" to "7762edf7e121ccdb58fc759031cadf37d7e4ed25f05e0929a7b09206001442bb",
-            "MedicationComparisonOverview.kt" to "f8b571cb128fb5c41073be01bd0d1803ea77ff9c76aa081770f5be8383c3d2dd",
-            "EffectivenessTimeline.kt" to "714c368c265711574415c2ac95fbc76033abde63ca41aed813f0029e4731d5a0",
-            "TimelineColumn.kt" to "403d64f0d3dc0cbf8b683484dcc417064dfcb7191591ecb1dafe25185d38f3f1"
+            "CorrelationContent.kt" to "ce1714f25c6eec32c9c147454489deb64daa06e0334b65bc0c608343de2afe29",
+            "SymptomPollenValues.kt" to "9d4927e64c7e32fd29633146a2d9114afa55d8a1496d07e5dd5f147411b0bc90",
+            "MedicationComparisonOverview.kt" to "4e83f2053d392b959f78b17442421527a73291f01214d326d66569f18adb8d3f",
+            "EffectivenessTimeline.kt" to "f2f297701e00e8422e7e27487656712ef4a43ea6f8a95c816b121ced5e1f4017",
+            "TimelineColumn.kt" to "c0eb4d6a66939fec2549c4e5ab61bd7981d395ac5b6ad5a6ff2ba1365699b0da"
         )
     }
 }

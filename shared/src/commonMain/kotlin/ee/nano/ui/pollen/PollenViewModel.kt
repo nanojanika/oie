@@ -64,6 +64,8 @@ private const val TREND_UP_FACTOR = 1.15
 
 private const val TREND_DOWN_FACTOR = 0.85
 
+private const val MIN_READINGS_FOR_TREND = 2
+
 sealed class PollenUiState {
     object Loading : PollenUiState()
     data class Success(
@@ -452,7 +454,7 @@ class PollenViewModel(
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
                 val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
                 val trend = when {
-                    floatValues.size < 2 -> PollenTrend.STABLE
+                    floatValues.size < MIN_READINGS_FOR_TREND -> PollenTrend.STABLE
                     secondAvg > firstAvg * TREND_UP_FACTOR -> PollenTrend.UP
                     secondAvg < firstAvg * TREND_DOWN_FACTOR -> PollenTrend.DOWN
                     else                         -> PollenTrend.STABLE

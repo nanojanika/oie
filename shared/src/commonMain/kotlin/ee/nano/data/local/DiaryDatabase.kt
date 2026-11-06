@@ -38,7 +38,6 @@ abstract class DiaryDatabase : RoomDatabase() {
     abstract fun medicationDao(): MedicationDao
 
     companion object {
-
         const val DATABASE_NAME = "pollen_diary.db"
 
         fun buildDatabase(
