@@ -117,6 +117,10 @@ internal class OwnRecordsListeners(
             snapshots.collections.value[collection]?.takeIf { it.fromServer && listening && this@OwnRecordsListeners.session == session }
         }
 
+        fun latestList(session: Int, collection: String): OwnCollection? = synchronized(lock) {
+            snapshots.collections.value[collection]?.takeIf { listening && this@OwnRecordsListeners.session == session }
+        }
+
         fun roomCheckDue(): Boolean = synchronized(lock) { listening && snapshots.roomCheckDue() }
 
         fun takeRoomCheck(session: Int): OwnCollection? = synchronized(lock) {

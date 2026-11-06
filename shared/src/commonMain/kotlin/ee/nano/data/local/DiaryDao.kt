@@ -436,6 +436,49 @@ interface DiaryDao : SymptomDao, MedicationDao {
             rows.allergens.forEach { insertAllergen(it) }
         }
 
+    @Transaction
+    suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption {
+        val local = getSymptomMarkById(server.id)
+        val copy = server.copy(targetUid = null, syncState = SyncState.SYNCED)
+        return when {
+            local == null -> if (getSymptomMarkForDate(server.date, null) != null) OwnAdoption.SKIPPED else written { insertSymptomMark(copy) }
+            local.targetUid != null || local.createdAt != server.createdAt -> OwnAdoption.SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> OwnAdoption.HELD
+            else -> written { updateSymptomMark(copy.copy(date = local.date)) }
+        }
+    }
+
+    @Transaction
+    suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption {
+        val local = getQuickMarkById(server.id)
+        val copy = server.copy(targetUid = null, syncState = SyncState.SYNCED)
+        return when {
+            local == null -> written { insertQuickMark(copy) }
+            local.targetUid != null || local.createdAt != server.createdAt || local.date != server.date -> OwnAdoption.SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> OwnAdoption.HELD
+            else -> written { updateQuickMark(copy) }
+        }
+    }
+
+    @Transaction
+    suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption {
+        val entry = server.entry
+        val local = getEntryById(entry.id)
+        val refusal = when {
+            local == null -> OwnAdoption.SKIPPED.takeIf { getEntriesForDate(entry.date, null).isNotEmpty() }
+            local.targetUid != null || !isSameRecord(local, entry) -> OwnAdoption.SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, entry.updatedAt) -> OwnAdoption.HELD
+            else -> null
+        }
+        val symptomIds = if (refusal == null) localSymptomIds(server) else null
+        if (symptomIds == null) return refusal ?: OwnAdoption.SKIPPED
+        val copy = entry.copy(date = local?.date ?: entry.date, targetUid = null, syncState = SyncState.SYNCED)
+        val symptoms = server.symptoms.distinctBy { it.symptomId }.map { it.copy(diaryEntryId = entry.id, symptomId = symptomIds.getValue(it.symptomId)) }
+        val allergens = server.allergens.map { it.copy(id = 0, diaryEntryId = entry.id) }
+        if (local == null) insertEntryWithRows(copy, symptoms, allergens) else replaceEntryRows(copy, symptoms, allergens)
+        return OwnAdoption.WROTE
+    }
+
     @Query("DELETE FROM symptom_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
     suspend fun deleteSymptomMarkRow(id: Long)
 
@@ -531,3 +574,11 @@ private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SyncStat
 
 private fun QuickMark.sameAs(identity: OwnQuickMarkIdentity) =
     date == identity.date && icon == identity.icon && timeSlot == identity.timeSlot && hour == identity.hour
+
+private fun takesServerEdit(state: SyncState, localStamp: Long, serverStamp: Long): Boolean =
+    state == SyncState.SYNCED && serverStamp > localStamp
+
+private inline fun written(write: () -> Unit): OwnAdoption {
+    write()
+    return OwnAdoption.WROTE
+}

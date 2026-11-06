@@ -1,9 +1,13 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SweptTargetCourse
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.SweptOwnRecord
@@ -78,6 +82,14 @@ internal class FakeLocalDataWipe(
         val name = identity.medicationName ?: repo.getMedicationRecord(course.medicationId)?.name
         return SweptOwnRecord(identity.copy(medicationName = name), course = course, takenLogs = logs)
     }
+
+    val adopted = mutableListOf<Any>()
+
+    var adoption: (Any) -> OwnAdoption = { OwnAdoption.WROTE }
+
+    override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption = adoption(server).also { adopted += server }
+    override suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption = adoption(server).also { adopted += server }
+    override suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption = adoption(server).also { adopted += server }
 
     override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean {
         restored += record
