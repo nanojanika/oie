@@ -2,9 +2,12 @@ package ee.nano.testsupport
 
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
+import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -90,6 +93,8 @@ internal class FakeLocalDataWipe(
     override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption = adoption(server).also { adopted += server }
     override suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption = adoption(server).also { adopted += server }
     override suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption = adoption(server).also { adopted += server }
+    override suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption = adoption(server).also { adopted += server }
+    override suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption = adoption(server).also { adopted += server }
 
     override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean {
         restored += record

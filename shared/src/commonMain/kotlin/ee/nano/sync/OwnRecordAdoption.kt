@@ -1,15 +1,25 @@
 package ee.nano.sync
 
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
+import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnEntryIdentity
 import ee.nano.domain.model.OwnMarkIdentity
 import ee.nano.domain.model.OwnQuickMarkIdentity
+import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_DIARY_ENTRY
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_ENTRY
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_TAKEN_LOG
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.sync.OwnCollection
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -21,27 +31,40 @@ import kotlinx.coroutines.sync.withLock
 internal class OwnRecordAdoption(
     scope: CoroutineScope,
     own: OwnRecordsListeners,
-    mirror: DiarySyncManager,
+    mirror: OwnMirror,
     private val pendingCleanups: IPendingCleanupRepository,
     wipe: ILocalDataWipe,
     private val lock: Mutex
 ) {
     private val listening = own.forSweep
+    private val diary = mirror.diary
+    private val medication = mirror.medication
     private val kinds = listOf(
-        AdoptedKind("symptomMarks", KIND_DELETE_SYMPTOM_MARK, { mirror.remoteOwnSymptomMarks.value }, wipe::adoptOwnSymptomMark,
-            { it.id to it.updatedAt }) { OwnMarkIdentity(it.id, it.date, it.createdAt) },
-        AdoptedKind("quickMarks", KIND_DELETE_QUICK_MARK, { mirror.remoteOwnQuickMarks.value }, wipe::adoptOwnQuickMark,
-            { it.id to it.updatedAt }) { OwnQuickMarkIdentity(it.id, it.date, it.icon, it.timeSlot, it.hour) },
-        AdoptedKind("diaryEntries", KIND_DELETE_DIARY_ENTRY, { mirror.remoteOwnDiaryDetails.value }, wipe::adoptOwnDiaryEntry,
-            { it.entry.id to it.entry.updatedAt }) { OwnEntryIdentity(it.entry.id, it.entry.date, it.entry.createdAt) },
+        AdoptedKind("symptomMarks", KIND_DELETE_SYMPTOM_MARK, { diary.remoteOwnSymptomMarks.value }, { it.id to it.updatedAt },
+            listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }) { mark, _ -> wipe.adoptOwnSymptomMark(mark) },
+        AdoptedKind("quickMarks", KIND_DELETE_QUICK_MARK, { diary.remoteOwnQuickMarks.value }, { it.id to it.updatedAt },
+            listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }) { mark, _ -> wipe.adoptOwnQuickMark(mark) },
+        AdoptedKind("diaryEntries", KIND_DELETE_DIARY_ENTRY, { diary.remoteOwnDiaryDetails.value }, { it.entry.id to it.entry.updatedAt },
+            listedAs = { entry, list -> entry.identity().takeIf { it in list.identities } }) { entry, _ -> wipe.adoptOwnDiaryEntry(entry) },
+        AdoptedKind(OWN_COURSE_COLLECTION, KIND_DELETE_MEDICATION_ENTRY, { medication.remoteOwnMedicationEntries.value }, { it.canonicalId to it.updatedAt },
+            listedAs = { course, list -> list.courseIdentityOf(course) }) { course, _ ->
+            wipe.adoptOwnCourse(course, medication.remoteOwnMedicationRecords.value.firstOrNull { it.id == course.medicationId })
+        },
+        AdoptedKind("medicationTakenLogs", KIND_DELETE_MEDICATION_TAKEN_LOG, { medication.remoteOwnMedicationTakenLogs.value }, { it.id to it.updatedAt },
+            listedAs = { log, list -> takenIdentityOf(log, list) }) { log, identity -> wipe.adoptOwnTakenLog(log, identity as OwnTakenIdentity) },
     )
+
+    private fun takenIdentityOf(log: MedicationTakenLog, list: OwnCollection): OwnTakenIdentity? =
+        listening.deliveredCourses()[log.medicationEntryId]?.takeIf { log.id in list.ids }?.let { OwnTakenIdentity(log.id, it, log.date) }
     private var heldSession: Int? = null
     private val held = HashSet<HeldRecord>()
 
     init {
         scope.launch {
-            combine(own.collections, mirror.remoteOwnSymptomMarks, mirror.remoteOwnQuickMarks, mirror.remoteOwnDiaryDetails) { _, _, _, _ -> }
-                .collect { adopt() }
+            combine(
+                own.collections, diary.remoteOwnSymptomMarks, diary.remoteOwnQuickMarks, diary.remoteOwnDiaryDetails,
+                medication.remoteOwnMedicationEntries, medication.remoteOwnMedicationRecords, medication.remoteOwnMedicationTakenLogs
+            ) { }.collect { adopt() }
         }
     }
 
@@ -64,20 +87,21 @@ internal class OwnRecordAdoption(
     }
 
     private suspend fun <T> AdoptedKind<T>.adoptListed(session: Int, tombstones: Map<Tombstone, Long>): Int {
-        val listed = listening.latestList(session, collection)?.identities ?: return 0
-        val due = records().withoutTombstoned(tombstones, tombstoneKind, null, stamp).filter { heldKey(it) !in held && identity(it) in listed }
+        val list = listening.latestList(session, collection) ?: return 0
+        val due = records().withoutTombstoned(tombstones, tombstoneKind, null, stamp).filter { heldKey(it) !in held }
+            .mapNotNull { record -> listedAs(record, list)?.let { record to it } }
         var wrote = 0
-        for (record in due) {
+        for ((record, identity) in due) {
             if (listening.latestList(session, collection) == null) break
-            val result = tryAdopt(record)
+            val result = tryAdopt(record, identity)
             if (result == OwnAdoption.WROTE || result == OwnAdoption.HELD) held += heldKey(record)
             if (result == OwnAdoption.WROTE) wrote++
         }
         return wrote
     }
 
-    private suspend fun <T> AdoptedKind<T>.tryAdopt(record: T): OwnAdoption? = try {
-        adopt(record)
+    private suspend fun <T> AdoptedKind<T>.tryAdopt(record: T, identity: OwnDocIdentity): OwnAdoption? = try {
+        adopt(record, identity)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -94,12 +118,19 @@ private class AdoptedKind<T>(
     val collection: String,
     val tombstoneKind: String,
     val records: () -> List<T>,
-    val adopt: suspend (T) -> OwnAdoption,
     val stamp: (T) -> Pair<Long, Long>,
-    val identity: (T) -> OwnDocIdentity
+    val listedAs: (T, OwnCollection) -> OwnDocIdentity?,
+    val adopt: suspend (T, OwnDocIdentity) -> OwnAdoption
 ) {
     fun heldKey(record: T): HeldRecord = stamp(record).let { (id, updatedAt) -> HeldRecord(collection, id, updatedAt) }
 }
+
+private fun SymptomMark.identity() = OwnMarkIdentity(id, date, createdAt)
+private fun QuickMark.identity() = OwnQuickMarkIdentity(id, date, icon, timeSlot, hour)
+private fun DiaryEntryWithDetails.identity() = OwnEntryIdentity(entry.id, entry.date, entry.createdAt)
+
+private fun OwnCollection.courseIdentityOf(course: MedicationEntry): OwnDocIdentity? =
+    identities.firstOrNull { it is OwnCourseIdentity && it.docId == course.canonicalId && it.createdAt == course.createdAt }
 
 private data class HeldRecord(val collection: String, val id: Long, val updatedAt: Long)
 

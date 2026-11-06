@@ -125,8 +125,9 @@ class SyncService internal constructor(
     private val accountDeletionGuard = AccountDeletionGuard()
     override val accountDeletionRunning: StateFlow<Boolean> get() = accountDeletionGuard.running
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
+    private val ownMirror = OwnMirror(diaryManager, medicationManager)
     private val ownRecords = OwnRecordsListeners(
-        scope, listenerManager, ::dbOrThrow, OwnMirror(diaryManager, medicationManager), OwnInstall(installRecord, clock),
+        scope, listenerManager, ::dbOrThrow, ownMirror, OwnInstall(installRecord, clock),
         OwnRecordsListeners.linkedParents(profileManager.linkedParentsSettled, profileManager.hasLinkedParents)
     )
 
@@ -156,7 +157,7 @@ class SyncService internal constructor(
         scope, ownRecords, localDataWipe, reminders, ownRoomLock,
         identitySwitchPending = { profileStore.pendingIdentitySwitches().isNotEmpty() }
     )
-    internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, diaryManager, pendingCleanups, localDataWipe, ownRoomLock)
+    internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock)
 
     init {
         tryInit()
