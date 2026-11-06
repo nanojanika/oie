@@ -5,7 +5,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PollenMeasurement
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 import ee.nano.testsupport.analyzeAtTallinn
 
 class CorrelationAnalyzerReproTest {
@@ -26,10 +26,10 @@ class CorrelationAnalyzerReproTest {
             }
         }
         
-        val nonSymptomDate = "2026-06-06"
-        entries.add(DiaryEntry(id = 5, date = nonSymptomDate))
-        pollen.add(measured(nonSymptomDate + "T10:00:00Z", "1", PollenIndicator.GRASS.id))
-        pollen.add(measured(nonSymptomDate + "T10:00:00Z", "1", PollenIndicator.MUGWORT.id))
+        val diaryDayWithoutSymptoms = "2026-06-06"
+        entries.add(DiaryEntry(id = 5, date = diaryDayWithoutSymptoms))
+        pollen.add(measured(diaryDayWithoutSymptoms + "T10:00:00Z", "1", PollenIndicator.GRASS.id))
+        pollen.add(measured(diaryDayWithoutSymptoms + "T10:00:00Z", "1", PollenIndicator.MUGWORT.id))
 
         val result = analyzeAtTallinn(
             entries = entries,
@@ -41,14 +41,17 @@ class CorrelationAnalyzerReproTest {
             endIso = "2026-06-06"
         )
         
+        assertEquals(listOf(PollenIndicator.GRASS), result.dominantTriggers, "Grass alone should be the dominant trigger")
+        assertEquals(6, result.dominantCount)
+
         val grass = result.allergyImpacts.first { it.indicator == PollenIndicator.GRASS }
         val puju = result.allergyImpacts.first { it.indicator == PollenIndicator.MUGWORT }
         
-        println("Grass: ratio=${grass.ratio}, overlapCount=${grass.overlapCount}, overlapRatio=${grass.overlapCount.toFloat()/5}")
-        println("Puju: ratio=${puju.ratio}, overlapCount=${puju.overlapCount}, overlapRatio=${puju.overlapCount.toFloat()/3}")
-
-        assertTrue(result.dominantTriggers.contains(PollenIndicator.GRASS),
-            "Grass should be dominant trigger, but got ${result.dominantTriggers}")
+        assertEquals(1f, grass.overlapRatio, absoluteTolerance = 0.001f, message = "grass: all 6 of its measured days are diary days")
+        assertEquals(1f, puju.overlapRatio, absoluteTolerance = 0.001f, message = "mugwort: all 4 of its measured days are diary days")
+        assertEquals(6, grass.overlapCount)
+        assertEquals(4, puju.overlapCount)
+        assertEquals(listOf(PollenIndicator.GRASS, PollenIndicator.MUGWORT), result.allergyImpacts.map { it.indicator })
     }
 
     private fun measured(dateTime: String, value: String, indicatorId: Int): PollenMeasurement =
