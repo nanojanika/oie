@@ -113,7 +113,7 @@ class MarkMedicationTakenUseCaseTest {
     }
 
     @Test
-    fun `a course id with no stored course is logged and uploaded under that id and completes nothing`() {
+    fun `a course id with no stored course marks nothing, uploads nothing and completes nothing`() {
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)))
         val missing = object : ee.nano.domain.repository.IMedicationRepository by medications {
             override suspend fun getMedicationEntry(id: Long): MedicationEntry? = null
@@ -123,8 +123,8 @@ class MarkMedicationTakenUseCaseTest {
             MarkMedicationTakenUseCase(missing, router, clock)(9L, DAY, null, { "me" }, onCourseCompleted = { completions++ })
         }
 
-        assertEquals(medicationTakenFactId(9L, DAY) to 9L, uploaded.single().id to uploaded.single().medicationEntryId)
-        assertEquals(9L, medications.takenLogs.single().medicationEntryId)
+        assertTrue(uploaded.isEmpty())
+        assertTrue(medications.takenLogs.isEmpty())
         assertEquals(0, completions)
         assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
     }
