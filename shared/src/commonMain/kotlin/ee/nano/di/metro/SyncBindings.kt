@@ -38,7 +38,9 @@ import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.data.local.NoBackupDirectory
 import ee.nano.sync.AccountDeletionGuard
+import ee.nano.sync.AccountDeletionMarker
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.FirestoreDependentAdoption
 import ee.nano.sync.IFirebaseProvider
@@ -77,7 +79,8 @@ internal object SyncBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAccountDeletionGuard(): AccountDeletionGuard = AccountDeletionGuard()
+    fun provideAccountDeletionGuard(directory: NoBackupDirectory): AccountDeletionGuard =
+        AccountDeletionGuard(marker = AccountDeletionMarker(directory))
 
     @Provides
     @SingleIn(AppScope::class)

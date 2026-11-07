@@ -37,6 +37,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -51,6 +52,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.syncService
 import ee.nano.testsupport.FakePendingCleanupRepository
@@ -979,6 +982,314 @@ class SyncServiceDeletionTest {
         assertTrue(syncService.dependentQuickMarks.value.isEmpty())
         assertTrue(syncService.dependentDiaryDetails.value.isEmpty())
         assertTrue(syncService.dependentMedicationEntries.value.isEmpty())
+    }
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val marker get() = AccountDeletionMarker(File(tmp.root, AccountDeletionMarker.FILE_NAME).path)
+
+    private fun startWithMarker(firebase: IFirebaseProvider = FakeFirebaseProvider.online(auth, db)): AccountDeletionGuard {
+        val guard = AccountDeletionGuard(marker)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = cleanups, accountDeletionGuard = guard)
+        return guard
+    }
+
+    @Test
+    fun `a deletion marks itself before its first read and a process dying in the remote part leaves the marker`() = runTest {
+        startWithMarker()
+        store = FakeStore(db)
+        seedAccount()
+        store.hangCommit = true
+        val running = launch { syncService.deleteAccount() }
+        runCurrent()
+
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.REMOTE, UID), marker.read())
+        running.cancel()
+        running.join()
+        assertNull(marker.read())
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+    }
+
+    @Test
+    fun `the marker says the remote part is done before the wipe, only the session after it, and goes once finished`() = runTest {
+        startWithMarker()
+        store = FakeStore(db)
+        seedAccount()
+        anonymousUser(UID, Tasks.forResult(null))
+        var atWipe: AccountDeletionMarker.State? = null
+        var atSignOut: AccountDeletionMarker.State? = null
+        coEvery { localDataWipe.clearAllUserData() } answers { atWipe = marker.read() }
+        every { profileStore.clearProfile() } answers { atSignOut = marker.read() }
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(AccountDeletionMarker.Phase.LOCAL, atWipe?.phase)
+        assertEquals(AccountDeletionMarker.Phase.AUTH, atSignOut?.phase)
+        assertNull(marker.read())
+    }
+
+    @Test
+    fun `a marker that cannot be written fails the deletion before anything is read or deleted`() = runTest {
+        startWithMarker()
+        store = FakeStore(db)
+        seedAccount()
+        File(tmp.root, "${AccountDeletionMarker.FILE_NAME}/x").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        assertFalse(syncService.deleteAccount())
+
+        assertEquals(0, store.commits)
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a wipe that fails twice keeps the marker for the next start`() = runTest {
+        val guard = startWithMarker()
+        store = FakeStore(db)
+        seedAccount()
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.LOCAL, UID), marker.read())
+        assertFalse(guard.since().queueMaySend())
+    }
+
+    @Test
+    fun `a process dying in the wipe leaves a marker the next start finishes without sending anything first`() = runTest {
+        startWithMarker()
+        store = FakeStore(db)
+        seedAccount()
+        anonymousUser(UID, Tasks.forResult(null))
+        coEvery { localDataWipe.clearAllUserData() } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        launch { syncService.deleteAccount() }
+        runCurrent()
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.LOCAL, UID), marker.read())
+
+        val user = anonymousUser(UID, Tasks.forResult(null))
+        clearMocks(localDataWipe, answers = true)
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { user.delete() }
+        assertTrue(guard.since().queueMaySend())
+        assertNull(marker.read())
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `a start after a death in the remote part signs in as usual, replans every reminder and clears the marker`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.REMOTE, UID)
+        anonymousUser(UID, Tasks.forResult(null))
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+        assertNull(marker.read())
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verify(exactly = 0) { profileStore.clearProfile() }
+        assertEquals("the account was kept", UID, syncService.currentUid.value)
+        assertTrue(guard.since().queueMaySend())
+    }
+
+    @Test
+    fun `a start after the remote part wipes before any queue may send, then closes the deleted session instead of signing it in`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.LOCAL, UID)
+        val user = anonymousUser(UID, Tasks.forResult(null))
+        val course = MedicationEntry(id = 7, medicationId = 1, startDate = "2026-10-01")
+        coEvery { medications.getUncompletedMedicationEntries() } returns listOf(course)
+        val wipe = CompletableDeferred<Unit>()
+        coEvery { localDataWipe.clearAllUserData() } coAnswers { wipe.await() }
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        assertTrue("held while the wipe runs", guard.running.value)
+        assertFalse(guard.since().queueMaySend())
+        assertNull("the deleted uid is not signed in again", syncService.currentUid.value)
+        verify(exactly = 0) { user.delete() }
+        verify { reminders.cancelReminder(course) }
+        verify { reminders.forgetAllReminders() }
+
+        wipe.complete(Unit)
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        assertTrue("wiped: the next account's rows go", guard.since().queueMaySend())
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verifyOrder {
+            user.delete()
+            auth.signInAnonymously()
+        }
+        verify(exactly = 0) { reminders.rescheduleAllReminders() }
+        assertNull(marker.read())
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a start whose wipe fails again keeps the marker and the queues closed, and a later start finishes it`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.LOCAL, UID)
+        val user = anonymousUser(UID, Tasks.forResult(null))
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
+
+        val guard = startWithMarker()
+        testScope.advanceTimeBy(5_000)
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        assertFalse(guard.since().queueMaySend())
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.LOCAL, UID), marker.read())
+        assertEquals("sync.error.account_deleted_local_data_left", syncService.lastError.value)
+        verify(exactly = 1) { user.delete() }
+
+        val next = anonymousUser("new-anon", Tasks.forResult(null))
+        clearMocks(localDataWipe, profileStore, answers = false)
+        coEvery { localDataWipe.clearAllUserData() } returns Unit
+        val restarted = startWithMarker()
+        testScope.runCurrent()
+
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        verify(exactly = 0) { profileStore.clearProfile() }
+        verify(exactly = 0) { next.delete() }
+        assertEquals("new-anon", syncService.currentUid.value)
+        assertTrue(restarted.since().queueMaySend())
+        assertNull(marker.read())
+    }
+
+    @Test
+    fun `a wipe that never ends at the start releases the guard after its wait and keeps the queues closed`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.LOCAL, UID)
+        anonymousUser(UID, Tasks.forResult(null))
+        coEvery { localDataWipe.clearAllUserData() } coAnswers { kotlinx.coroutines.awaitCancellation() }
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+        assertTrue(guard.running.value)
+
+        testScope.advanceTimeBy(InterruptedAccountDeletion.WIPE_TIMEOUT_MS + 1)
+        testScope.runCurrent()
+
+        assertFalse("never stuck on the deletion screen", guard.running.value)
+        assertFalse(guard.since().queueMaySend())
+        assertEquals(AccountDeletionMarker.Phase.LOCAL, marker.read()?.phase)
+    }
+
+    @Test
+    fun `a start after the wipe only closes the session, and without Firebase keeps the marker for a start with it`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.AUTH, UID)
+        val offline = startWithMarker(firebase = FakeFirebaseProvider())
+        testScope.runCurrent()
+
+        assertFalse(offline.running.value)
+        assertTrue(offline.since().queueMaySend())
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.AUTH, UID), marker.read())
+
+        val user = anonymousUser(UID, Tasks.forResult(null))
+        startWithMarker()
+        testScope.runCurrent()
+
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify(exactly = 1) { user.delete() }
+        assertNull(marker.read())
+    }
+
+    @Test
+    fun `a REMOTE marker while Auth already holds another uid is finished as a deletion past its remote part`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.REMOTE, UID)
+        anonymousUser("new-anon", Tasks.forResult(null))
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        verify(exactly = 0) { reminders.rescheduleAllReminders() }
+        assertTrue(guard.accountDeleted)
+        assertTrue(guard.since().queueMaySend())
+        assertEquals("new-anon", syncService.currentUid.value)
+        assertNull(marker.read())
+    }
+
+    @Test
+    fun `an unreadable marker only replans and signs in`() = runTest {
+        File(tmp.root, AccountDeletionMarker.FILE_NAME).writeText("garbage")
+        anonymousUser(UID, Tasks.forResult(null))
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        assertFalse(guard.accountDeleted)
+        assertEquals(UID, syncService.currentUid.value)
+        assertNull(marker.read())
+    }
+
+    @Test
+    fun `a start past the remote part without Firebase wipes and keeps only the session step for later`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.LOCAL, UID)
+
+        val guard = startWithMarker(firebase = FakeFirebaseProvider())
+        testScope.runCurrent()
+
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
+        assertFalse(guard.running.value)
+        assertTrue(guard.since().queueMaySend())
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.AUTH, UID), marker.read())
+    }
+
+    @Test
+    fun `a marker that cannot be read is kept for a later start, and the queues hold meanwhile`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.LOCAL, UID)
+        val file = File(tmp.root, AccountDeletionMarker.FILE_NAME)
+        assertTrue(file.setReadable(false))
+        anonymousUser(UID, Tasks.forResult(null))
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+        assertFalse("it may say LOCAL: nothing is sent", guard.since().queueMaySend())
+        assertTrue(file.exists())
+        file.setReadable(true)
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.LOCAL, UID), marker.read())
+    }
+
+    @Test
+    fun `a REMOTE marker without Firebase is kept for a start with it`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.REMOTE, UID)
+
+        val guard = startWithMarker(firebase = FakeFirebaseProvider())
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        verify(exactly = 1) { reminders.rescheduleAllReminders() }
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        assertEquals(AccountDeletionMarker.State(AccountDeletionMarker.Phase.REMOTE, UID), marker.read())
+    }
+
+    @Test
+    fun `a start past the remote part with no Auth session clears the deleted profile before the new sign-in`() = runTest {
+        marker.write(AccountDeletionMarker.Phase.AUTH, UID)
+        clearMocks(auth, answers = false)
+        every { auth.currentUser } returns null
+
+        val guard = startWithMarker()
+        testScope.runCurrent()
+
+        assertFalse(guard.running.value)
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
+        verifyOrder {
+            profileStore.clearProfile()
+            auth.signInAnonymously()
+        }
+        assertNull(marker.read())
     }
 
     private fun assertLocalDataKept() {

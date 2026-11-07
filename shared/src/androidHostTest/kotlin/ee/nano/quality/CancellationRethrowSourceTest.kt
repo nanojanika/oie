@@ -113,7 +113,8 @@ class CancellationRethrowSourceTest {
             "sync/FirestoreCompat.kt#getTimestampMillis" to 1,
             "sync/ServerStamps.kt#readServerCopy" to 1,
             "sync/RelationSyncManager.kt#generatePairingCode" to 2,
-            "sync/SyncService.kt#tryInit" to 1,
+            "sync/SessionStart.kt#initFirebase" to 1,
+            "sync/SessionStart.kt#start" to 1,
         )
     }
 }

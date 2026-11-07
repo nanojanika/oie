@@ -12,6 +12,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.KeyValueStore
 import ee.nano.data.local.MedicationDao
+import ee.nano.data.local.NoBackupDirectory
 import ee.nano.data.local.SqlLoggingDriver
 import ee.nano.data.local.SymptomDao
 import ee.nano.data.local.UserProfileStore
@@ -66,6 +67,10 @@ const val OPEN_METEO = "openMeteo"
 @BindingContainer
 @ContributesTo(AppScope::class)
 object DatabaseBindings {
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideNoBackupDirectory(context: PlatformContext): NoBackupDirectory = platformNoBackupDirectory(context)
+
     @Provides
     @SingleIn(AppScope::class)
     fun provideDiaryDatabase(factory: DatabaseBuilderFactory, flags: BuildFlags): DiaryDatabase =

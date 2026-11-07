@@ -15,6 +15,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import ee.nano.app.BuildFlags
 import ee.nano.data.local.DatabaseBuilderFactory
+import ee.nano.data.local.NoBackupDirectory
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.MedicationDao
@@ -163,6 +164,7 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
     val firebaseProvider: IFirebaseProvider
     val remoteWriteOrder: RemoteWriteOrder
     val accountDeletionGuard: AccountDeletionGuard
+    val noBackupDirectory: NoBackupDirectory
     val syncService: SyncService
     val syncAuthState: SyncAuthState
     val ownRemoteData: OwnRemoteData

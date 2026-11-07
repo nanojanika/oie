@@ -436,7 +436,8 @@ class AppStringsTest {
             "sync.error.code_self", "sync.error.code_check_failed", "sync.error.code_expired", "sync.error.account_delete_failed",
             "sync.error.dependent_create_failed", "sync.error.dependent_update_failed",
             "sync.error.dependent_delete_failed", "sync.error.dependent_local_delete_failed",
-            "sync.error.unlink_failed", "sync.error.account_deleted_local_data_left"
+            "sync.error.unlink_failed", "sync.error.account_deleted_local_data_left",
+            "sync.error.account_deleted_local_data_left_ios"
         )
         keys.forEach { key ->
             val et = AppStrings.get(key, AppLanguage.ET)
@@ -446,6 +447,22 @@ class AppStringsTest {
             assertFalse(et.endsWith(":") || en.endsWith(":"))
         }
         assertEquals("Could not delete the person. Please try again.", AppStrings.get("sync.error.dependent_delete_failed", AppLanguage.EN))
+    }
+
+    @Test
+    fun `the local data left text says the next start removes it and iOS's says to reinstall - not to clear app data`() {
+        val android = "sync.error.account_deleted_local_data_left"
+        val ios = "sync.error.account_deleted_local_data_left_ios"
+        assertTrue(AppStrings.get(android, AppLanguage.EN).contains("The app's next start removes it"))
+        assertTrue(AppStrings.get(android, AppLanguage.EN).contains("clearing the app's data"))
+        assertTrue(AppStrings.get(android, AppLanguage.ET).contains("rakenduse andmete tühjendamine"))
+        assertTrue(AppStrings.get(ios, AppLanguage.EN).contains("The app's next start removes it"))
+        assertTrue(AppStrings.get(ios, AppLanguage.EN).contains("deleting the app and installing it again"))
+        assertTrue(AppStrings.get(ios, AppLanguage.ET).contains("rakenduse kustutamine ja uuesti paigaldamine"))
+        AppLanguage.entries.forEach { lang ->
+            val text = AppStrings.get(ios, lang)
+            assertFalse(text.contains("andmete tühjendamine") || text.contains("clearing"), "$lang")
+        }
     }
 
     @Test
