@@ -123,7 +123,7 @@ class SyncService internal constructor(
     private val listenerManager = FirestoreListenerManager()
     private val ownRoomLock = Mutex()
     override val accountDeletionRunning: StateFlow<Boolean> get() = accountDeletionGuard.running
-    internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock)
+    internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock, accountDeletionGuard.deletedDocuments)
     private val ownMirror = OwnMirror(diaryManager, medicationManager)
     private val ownRecords = OwnRecordsListeners(
         scope, listenerManager, ::dbOrThrow, ownMirror, OwnInstall(installRecord, clock),
@@ -150,11 +150,12 @@ class SyncService internal constructor(
     private val reminderSyncManager = ReminderSyncManager(
         reminderInstallState, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
         reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock, personCourses = personCourses.courses,
-        onReplan = personCourses::retry, todayProvider = { DateUtils.today(clock) }
+        onReplan = personCourses::retry, todayProvider = { DateUtils.today(clock) },
+        deletedByAccountDeletion = { person, id -> accountDeletionGuard.deletedDocuments.has(person, OWN_COURSE_COLLECTION, id) }
     )
     internal val ownDeletionSweep = OwnDeletionSweep(
         scope, ownRecords, localDataWipe, reminders, ownRoomLock,
-        identitySwitchPending = { profileStore.pendingIdentitySwitches().isNotEmpty() }
+        OwnSweepHolds(accountDeletionGuard.deletedDocuments) { profileStore.pendingIdentitySwitches().isNotEmpty() }
     )
     internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock)
 
@@ -434,11 +435,11 @@ class SyncService internal constructor(
                 val userDoc = db.collection("users").document(uid)
                 val ownMarks = db.marksRoot(uid, uid, isDependent = false)
                 val data = mutableListOf<DocumentReference>()
-                MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(it.reference) } }
+                MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(markRead(it)) } }
                 val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
                 dependentDocs.forEach { dep ->
                     MARK_COLLECTIONS.forEach { coll ->
-                        db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(it.reference) }
+                        db.marksRoot(uid, dep.id, isDependent = true).collection(coll).serverDocs().forEach { data.add(markRead(it)) }
                     }
                 }
                 listOf("messages", OwnRecordsListeners.DEVICES).forEach { userDoc.collection(it).serverDocs().mapTo(data) { doc -> doc.reference } }
@@ -458,7 +459,7 @@ class SyncService internal constructor(
                 }
 
                 ownRecords.forgetRegistration()
-                deleteInBatches(db, data)
+                deleteInBatches(db, data, ::recordDeletedMarks)
                 deleteInBatches(db, dependentDocs)
                 deleteGroupsInBatches(db, links)
                 deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
@@ -517,6 +518,11 @@ class SyncService internal constructor(
         val ids = (medications.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
         reminders.cancelRemovedPersonReminders(targetUid, ids.toSet())
     }
+
+    private fun recordDeletedMarks(batch: List<DocumentReference>) = accountDeletionGuard.deletedDocuments.deleting(batch.map { it.path })
+
+    private fun markRead(doc: DocumentSnapshot): DocumentReference =
+        doc.reference.also { ref -> accountDeletionGuard.deletedDocuments.read(ref.path) { doc.getLong(FirestoreFields.ID) } }
 
     private suspend fun closeDeletedSession(uid: String) {
         profileStore.clearProfile()

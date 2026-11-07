@@ -30,7 +30,8 @@ internal class PersonCourseDeletions(
     private val wipe: ILocalDataWipe,
     private val medications: IMedicationRepository,
     private val reminders: IMedicationReminderScheduler,
-    private val lock: Mutex
+    private val lock: Mutex,
+    private val accountDeletion: AccountDeletionDocuments = AccountDeletionDocuments()
 ) {
     private val guard = SynchronizedObject()
     private var generation = 0
@@ -128,6 +129,7 @@ internal class PersonCourseDeletions(
             val person = people[targetUid] ?: return
             copies.forEach { row ->
                 val remoteId = requireNotNull(row.remoteId)
+                if (accountDeletion.has(targetUid, COURSES, remoteId)) return@forEach
                 if (gen == generation && person.goneFrom(_courses.value[targetUid], remoteId) == true) {
                     if (remoteId !in person.removed) {
                         person.removed[remoteId] = OwnCourseIdentity(remoteId, row.createdAt, row.startDate, null)
@@ -138,7 +140,9 @@ internal class PersonCourseDeletions(
     }
 
     private suspend fun delete(gen: Int, targetUid: String, identity: OwnCourseIdentity) {
-        when (synchronized(guard) { people[targetUid]?.takeIf { gen == generation }?.goneFrom(_courses.value[targetUid], identity.docId) }) {
+        val gone = if (accountDeletion.has(targetUid, COURSES, identity.docId)) false
+        else synchronized(guard) { people[targetUid]?.takeIf { gen == generation }?.goneFrom(_courses.value[targetUid], identity.docId) }
+        when (gone) {
             null -> return
             false -> { synchronized(guard) { people[targetUid]?.removed?.remove(identity.docId) }; return }
             true -> Unit

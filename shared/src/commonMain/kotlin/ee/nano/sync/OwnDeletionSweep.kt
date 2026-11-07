@@ -24,8 +24,10 @@ internal class OwnDeletionSweep(
     private val wipe: ILocalDataWipe,
     private val reminders: IMedicationReminderScheduler,
     private val lock: Mutex,
-    private val identitySwitchPending: () -> Boolean
+    holds: OwnSweepHolds
 ) {
+    private val accountDeletion = holds.accountDeletion
+    private val identitySwitchPending = holds.identitySwitchPending
     private val sweepable = own.forSweep
     private val swept = LinkedHashMap<OwnDocIdentity, SweptOwnRecord>()
 
@@ -40,10 +42,10 @@ internal class OwnDeletionSweep(
     }
 
     suspend fun sweep() = lock.withLock {
-        val session = sweepable.session() ?: return@withLock
+        val (session, ownUid) = sweepable.session() ?: return@withLock
         val latest = own.collections.value
         val gone = own.takeRemoved { latest[it.collection]?.fromServer == true }.filter { identity ->
-            latest[identity.collection]?.let { identity.docId !in it.ids } == true
+            latest[identity.collection]?.let { identity.docId !in it.ids } == true && !deletedByAccountDeletion(ownUid, identity)
         }
         if (gone.isNotEmpty()) {
             try {
@@ -55,11 +57,11 @@ internal class OwnDeletionSweep(
                 AppLog.w(TAG, "Removing records deleted on another device failed", e)
             }
         }
-        val removedAny = adoptedCoursesGone(session).count { deleteAdoptedCourse(session, it) } > 0
+        val removedAny = adoptedCoursesGone(session, ownUid).count { deleteAdoptedCourse(session, it) } > 0
         if (removedAny) restoreReturned(own.collections.value)
     }
 
-    private suspend fun adoptedCoursesGone(session: Int): List<OwnCourseIdentity> {
+    private suspend fun adoptedCoursesGone(session: Int, ownUid: String): List<OwnCourseIdentity> {
         val ready = sweepable.roomCheckDue() && sweepable.latestServerList(session, OWN_COURSE_COLLECTION) != null && !identitySwitchPending()
         val copies = if (!ready) null else try {
             wipe.syncedAdoptedOwnCourses()
@@ -70,8 +72,11 @@ internal class OwnDeletionSweep(
             null
         }
         val list = copies?.let { sweepable.takeRoomCheck(session) } ?: return emptyList()
-        return copies.filter { list.lacks(it.docId) && !isDelivered(it) }
+        return copies.filter { list.lacks(it.docId) && !isDelivered(it) && !deletedByAccountDeletion(ownUid, it) }
     }
+
+    private fun deletedByAccountDeletion(ownUid: String, identity: OwnDocIdentity): Boolean =
+        accountDeletion.has(ownUid, identity.collection, identity.docId)
 
     private suspend fun deleteAdoptedCourse(session: Int, identity: OwnCourseIdentity): Boolean {
         yield()
@@ -129,6 +134,11 @@ internal class OwnDeletionSweep(
         const val KEPT = 200
     }
 }
+
+internal class OwnSweepHolds(
+    val accountDeletion: AccountDeletionDocuments = AccountDeletionDocuments(),
+    val identitySwitchPending: () -> Boolean,
+)
 
 private fun OwnCollection.lacks(docId: Long): Boolean = docId !in ids && identities.none { it.docId == docId }
 

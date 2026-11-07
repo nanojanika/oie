@@ -24,6 +24,8 @@ class AccountDeletionGuard(
 ) {
     @PublishedApi internal val markers = DeletionMarkerRun(marker)
 
+    internal val deletedDocuments = AccountDeletionDocuments()
+
     @PublishedApi internal val lock = Mutex()
     @PublishedApi internal val runningState = MutableStateFlow(false)
     @PublishedApi internal val started = AtomicInt(0)
