@@ -30,10 +30,13 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -58,6 +61,7 @@ class SyncServiceDependentRoutingTest {
     private val queue = FakePendingCleanupRepository()
     private val order = RemoteWriteOrder()
     private lateinit var service: SyncService
+    private val guard = AccountDeletionGuard()
     private lateinit var marks: CollectionReference
     private lateinit var dependentRoot: DocumentReference
     private lateinit var ownRoot: DocumentReference
@@ -71,7 +75,7 @@ class SyncServiceDependentRoutingTest {
         service = syncService(
             context = mockk<Context>(relaxed = true), scope = scope, profileStore = mockk<UserProfileStore>(relaxed = true),
             medications = FakeMedicationRepository(), firebase = FakeFirebaseProvider.online(mockk<FirebaseAuth>(relaxed = true), db),
-            pendingCleanups = queue, writeOrder = order
+            pendingCleanups = queue, writeOrder = order, accountDeletionGuard = guard
         )
         scope.runCurrent()
         currentUid().value = ME
@@ -300,6 +304,50 @@ class SyncServiceDependentRoutingTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> stateField(target: Any, name: String): MutableStateFlow<T> = field(target, name) as MutableStateFlow<T>
+
+    @Test
+    fun `a held write is not sent while an account deletion that started during its wait runs, and is sent once it kept the account`() {
+        val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
+        service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
+        scope.runCurrent()
+        val release = CompletableDeferred<Unit>()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { guard.runIfFree(Unit) { release.await() } }
+
+        serverListsDependent()
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+        release.complete(Unit)
+        scope.runCurrent()
+        verify(exactly = 1) { fact.set(any<Map<String, Any?>>()) }
+    }
+
+    @Test
+    fun `a remote-only write made during a deletion that deleted the account is not sent to the next one`() {
+        val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
+        serverListsDependent()
+        val release = CompletableDeferred<Unit>()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { guard.runIfFree(Unit) { release.await(); guard.remoteFinished() } }
+
+        service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
+        currentUid().value = "new-anonymous"
+        release.complete(Unit)
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+    }
+
+    @Test
+    fun `after a deletion that left its rows on the device no live write is sent`() {
+        val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
+        serverListsDependent()
+        runBlocking { guard.runIfFree(Unit) { guard.remoteFinished(); guard.localWipeFailed() } }
+
+        service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
+        scope.runCurrent()
+
+        verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }
+    }
 
     private companion object {
         const val ME = "parent-123"

@@ -142,7 +142,7 @@ class SyncWorkerTest {
         queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
         val flusher = PendingRemoteCleanupFlusher(
             backgroundScope, queue, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
-            FakeUserProfileRepository(), sync, sync, sync, sync, closedRestoreCheck(), clock = { 1L }
+            FakeUserProfileRepository(), sync, sync, sync, sync, closedRestoreCheck(), clock = { 1L }, deletionGuard = AccountDeletionGuard()
         )
 
         sync.awaitFailure = IllegalStateException("offline")
@@ -201,5 +201,5 @@ class SyncWorkerTest {
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles,
         scope: CoroutineScope
-    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true), DefaultClock())
+    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true), DefaultClock(), AccountDeletionGuard())
 }

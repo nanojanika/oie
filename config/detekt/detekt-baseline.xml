@@ -24,7 +24,7 @@
     <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@Composable private fun PeriodSection( state: MedicationPickerState, startRequester: BringIntoViewRequester, endRequester: BringIntoViewRequester )</ID>
     <ID>CyclomaticComplexMethod:MedicationPickerSheet.kt$@Composable private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoViewRequester)</ID>
     <ID>CyclomaticComplexMethod:MedicationTakenLogManagementOverlay.kt$@Composable fun MedicationTakenLogManagementOverlay( entries: List&lt;MedicationEntry&gt;, medications: List&lt;MedicationRecord&gt;, calendarState: CalendarUiState, localEntryIds: Set&lt;Long&gt;, activeTargetUid: String?, selectedChildUid: String?, activeRemoteMedicationTakenLogs: List&lt;MedicationTakenLog&gt;, onMarkTaken: (Long, String) -&gt; Unit, onUnmarkTaken: (Long, Long, String) -&gt; Unit, onEntryDelete: (MedicationEntry) -&gt; Unit, onDismiss: () -&gt; Unit, onDeleteAllLogsInRange: (Long, String, String) -&gt; Unit, modifier: Modifier = Modifier, onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -&gt; List&lt;MedicationTakenLog&gt; )</ID>
-    <ID>CyclomaticComplexMethod:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
+    <ID>CyclomaticComplexMethod:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String, deletions: AccountDeletionGuard.Since): SendOutcome</ID>
     <ID>CyclomaticComplexMethod:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runPendingRemoteCleanups(): DrainResult</ID>
     <ID>CyclomaticComplexMethod:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean</ID>
     <ID>CyclomaticComplexMethod:PollenCard.kt$@Composable fun PollenCard( measurement: PollenMeasurement, modifier: Modifier = Modifier, stats: PollenStats? = null, markedDates: Set&lt;String&gt; = emptySet(), medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), symptomsByDate: Map&lt;String, List&lt;String&gt;&gt; = emptyMap(), timeLabelOverride: String? = null )</ID>
@@ -599,7 +599,7 @@
     <ID>ReturnCount:MedicationEntry.kt$fun isMedicationScheduledOn( startDate: String, endDate: String?, reminderType: ReminderType, intervalDays: Int, weekdays: String, dateIso: String ): Boolean</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$override suspend fun drain(): DrainResult</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun prepare(row: OutboxRow, uid: String, ownUid: String): suspend () -&gt; Unit</ID>
-    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome</ID>
+    <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun send(row: OutboxRow, ownUid: String, deletions: AccountDeletionGuard.Since): SendOutcome</ID>
     <ID>ReturnCount:OutboxFlusher.kt$OutboxFlusher$private suspend fun startPass(skip: Set&lt;Pair&lt;KClass&lt;out OutboxRow&gt;, Long&gt;&gt;): List&lt;Pair&lt;OutboxRow, Deferred&lt;SendOutcome&gt;&gt;&gt;?</ID>
     <ID>ReturnCount:OutboxRepositoryImpl.kt$OutboxRepositoryImpl$private suspend fun confirmDiaryEntry(sent: SentRecord.Diary): Boolean</ID>
     <ID>ReturnCount:PendingRemoteCleanupFlusher.kt$PendingRemoteCleanupFlusher$private suspend fun runPendingRemoteCleanups(): DrainResult</ID>

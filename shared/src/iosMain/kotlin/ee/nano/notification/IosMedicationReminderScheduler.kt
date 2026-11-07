@@ -451,17 +451,19 @@ internal class IosMedicationReminderScheduler(
         )
         val pendingById = pending.associateBy { it.identifier }
         val lang = profile.getLanguage()
+        val account = reminderAccountUid(ReminderSyncRoles.auth, profile.get().firebaseUid)
         window.forEach { candidate ->
             val (title, body) = showingText(candidate.value, lang)
             val immediate = candidate.triggerMillis <= now
             val unchanged = pendingById[candidate.identifier]?.let { request ->
                 !immediate && !IosReminderTriggers.isImmediate(request.trigger) &&
                     request.content.title == title && request.content.body == body &&
-                    request.content.userInfo[IosNotificationCenter.USER_INFO_PAYLOAD] == candidate.value.encode()
+                    request.content.userInfo[IosNotificationCenter.USER_INFO_PAYLOAD] == candidate.value.encode() &&
+                    IosNotificationCenter.accountOf(request) == account
             } == true
             if (unchanged) return@forEach
             val trigger = if (immediate) IosReminderTriggers.immediateTrigger() else IosReminderTriggers.calendarTrigger(candidate.triggerMillis)
-            IosNotificationCenter.add(candidate.identifier, IosNotificationCenter.content(title, body, candidate.value), trigger)
+            IosNotificationCenter.add(candidate.identifier, IosNotificationCenter.content(title, body, candidate.value, account), trigger)
         }
     }
 

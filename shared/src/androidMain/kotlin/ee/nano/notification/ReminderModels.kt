@@ -65,7 +65,8 @@ internal data class ReminderPayload(
     val remoteId: Long?,
     val isCustom: Boolean = false,
     val doseDay: String? = null,
-    val snoozeCount: Int = 0
+    val snoozeCount: Int = 0,
+    val accountUid: String? = null
 ) {
     fun toMedicationEntry(fallbackStartDate: String) = MedicationEntry(
         id = entryId,
@@ -109,7 +110,8 @@ internal data class ReminderPayload(
                     ?.takeIf { it >= 0L },
                 isCustom = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false),
                 doseDay = intent.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY),
-                snoozeCount = intent.getIntExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, 0)
+                snoozeCount = intent.getIntExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, 0),
+                accountUid = intent.getStringExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID)
             )
         }
     }
@@ -134,5 +136,6 @@ internal fun Intent.putReminderPayload(payload: ReminderPayload): Intent = apply
     payload.remoteId?.let { putExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, it) }
     payload.doseDay?.let { putExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY, it) }
     putExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, payload.snoozeCount)
+    payload.accountUid?.let { putExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID, it) }
 }
 

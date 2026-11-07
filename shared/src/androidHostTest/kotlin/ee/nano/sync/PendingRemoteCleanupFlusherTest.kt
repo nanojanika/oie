@@ -23,7 +23,9 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -46,8 +48,73 @@ class PendingRemoteCleanupFlusherTest {
 
     private fun TestScope.flusher(pending: IPendingCleanupRepository = queue, scope: CoroutineScope = this) = PendingRemoteCleanupFlusher(
         scope, pending, diaryEntries, FakeSymptomCatalogRepository(), dayMarks, sync, sync, sync,
-        profile, sync, sync, sync, sync, restoreCheck, clock = { NOW }
+        profile, sync, sync, sync, sync, restoreCheck, clock = { NOW }, deletionGuard = guard
     )
+
+    private val guard = AccountDeletionGuard()
+
+    private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
+        val release = CompletableDeferred<Unit>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            guard.runIfFree(Unit) {
+                release.await()
+                if (finish) guard.remoteFinished()
+                if (wipeFailed) guard.localWipeFailed()
+            }
+        }
+        return release
+    }
+
+    @Test
+    fun `a flush while an account deletion runs sends nothing, and the end of a deletion that kept the account sends the rows`() = runTest {
+        diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04", notes = "merged"))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        val flusher = flusher()
+        val release = deletion()
+
+        flusher.flushPendingRemoteCleanups().join()
+        assertEquals("the worker leaves the rows", DrainResult.LEFT, flusher.drain())
+        assertTrue(sync.calls.isEmpty())
+        assertEquals(1, queue.cleanups.size)
+
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("uploadDiaryEntryFullAwait", "deleteDiaryEntryRemoteAwait"), sync.calls.map { it.name })
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a deletion that starts during a run stops the rows the run had not sent yet`() = runTest {
+        queue.insertPendingRemoteCleanup(statusChange(1L, MedicationStatus.ACTIVE, 10L))
+        queue.insertPendingRemoteCleanup(statusChange(2L, MedicationStatus.ACTIVE, 20L))
+        val flusher = flusher()
+        var release: CompletableDeferred<Unit>? = null
+        sync.duringAwait = { if (release == null) release = deletion() }
+
+        flusher.drain()
+        assertEquals("the first status went before the deletion started", listOf(1L), sync.calls.map { it.args[1] })
+        assertEquals(listOf(2L), queue.cleanups.map { it.loserId })
+
+        release!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L, 2L), sync.calls.map { it.args[1] })
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `after a deletion whose local wipe failed no cleanup goes to the next account in this process`() = runTest {
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        deletion(finish = true, wipeFailed = true).complete(Unit)
+        runCurrent()
+        sync.currentUid.value = "new-anonymous"
+        val flusher = flusher()
+
+        flusher.flushPendingRemoteCleanups().join()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        runCurrent()
+        assertTrue(sync.calls.isEmpty())
+        assertEquals(1, queue.cleanups.size)
+    }
 
     @Test
     fun `two concurrent flushes never run the cleanup body at the same time`() = runTest {

@@ -27,6 +27,26 @@ class ReminderDeletionGateTest {
     fun stopLogs() = logs.stop()
 
     @Test
+    fun `a tap shown for another account is foreign and one naming no account only after a deletion without its Room course`() = runTest {
+        assertFalse(takenActionForeign(shownForUid = "me", signedInNow = "me", deletions = guard.since(), hasRoomCourse = false))
+        assertTrue(takenActionForeign(shownForUid = "previous-uid", signedInNow = "me", deletions = guard.since(), hasRoomCourse = true))
+        assertFalse(takenActionForeign(shownForUid = "me", signedInNow = null, deletions = guard.since(), hasRoomCourse = false), "nobody signed in: unknown")
+        assertFalse(takenActionForeign(shownForUid = null, signedInNow = "me", deletions = guard.since(), hasRoomCourse = false), "no deletion yet")
+        assertEquals("stored", reminderAccountUid(null, "stored"))
+
+        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); true })
+        assertTrue(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = false), "a surviving notification")
+        assertFalse(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = true))
+        assertFalse(takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = false), "the next account's synced course")
+        assertFalse(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = null, hasRoomCourse = false), "no guard never refuses")
+        assertTrue(takenActionForeign(shownForUid = "old", signedInNow = null, deletions = guard.since(), hasRoomCourse = false), "nobody signed in yet after it")
+
+        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); guard.localWipeFailed(); true })
+        assertTrue(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = true), "its wipe failed")
+        assertTrue(takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = true), "also one shown for the next account")
+    }
+
+    @Test
     fun `work marked with no deletion goes on and is dropped once one runs or has run since`() = runTest {
         val before = guard.since()
         assertFalse(droppedForAccountDeletion(before, TAG, "Reminder 1"))

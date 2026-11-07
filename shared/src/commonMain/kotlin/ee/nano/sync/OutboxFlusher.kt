@@ -66,7 +66,8 @@ internal class OutboxFlusher(
     private val restoreCheck: RestoredQueueCheck,
     private val reminders: IMedicationReminderScheduler,
     private val statusQueue: RemoteDeleteQueue,
-    private val clock: IClock
+    private val clock: IClock,
+    private val deletionGuard: AccountDeletionGuard
 ) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
@@ -79,6 +80,8 @@ internal class OutboxFlusher(
     private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
     private val retryScheduled = AtomicBoolean(false)
 
+    private val flushAfterDeletion = AtomicBoolean(false)
+
     private val OutboxRow.key get() = this::class to id
 
     fun start() {
@@ -89,17 +92,19 @@ internal class OutboxFlusher(
                 syncAuth.currentUid,
                 profileStore.profileFlow,
                 linkedChildrenData.linkedChildren,
-                dependentsData.dependents
-            ) { uid, profile, children, dependents ->
+                dependentsData.dependents,
+                deletionGuard.running
+            ) { uid, profile, children, dependents, deleting ->
                 FlushTrigger(
                     uid = uid,
                     active = !profile.isInactive,
                     children = children.filterNot { it.isInactive }.mapTo(HashSet()) { it.uid },
-                    dependents = dependents.mapTo(HashSet()) { it.id }
+                    dependents = dependents.mapTo(HashSet()) { it.id },
+                    deleting = deleting
                 )
             }
                 .distinctUntilChanged()
-                .collect { if (it.uid != null && it.active) flushOutbox() }
+                .collect { if (it.uid != null && it.active && !it.deleting) flushOutbox() }
         }
     }
 
@@ -116,7 +121,7 @@ internal class OutboxFlusher(
         }
     }
 
-    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
+    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>, val deleting: Boolean)
 
     override fun flushOutbox(): Job = scope.launch {
         try {
@@ -153,8 +158,13 @@ internal class OutboxFlusher(
     }
 
     private suspend fun startPass(skip: Set<Pair<KClass<out OutboxRow>, Long>>): List<Pair<OutboxRow, Deferred<SendOutcome>>>? {
+        val deletions = deletionGuard.since()
         val ownUid = syncAuth.currentUid.value ?: return null
         if (profileStore.profileFlow.value.isInactive) return null
+        if (!deletions.queueMaySend()) {
+            leftForDeletion()
+            return null
+        }
         return lock.withLock {
             val pending = try {
                 outbox.getPendingRows()
@@ -167,12 +177,12 @@ internal class OutboxFlusher(
             restoreCheck.onQueueRead(pending.map { it.updatedAt })
             pending.filterNot { it.key in skip }.map { row ->
                 val running = inFlight[row.key]?.takeUnless { it.isCompleted }
-                row to (running ?: scope.async { sends.withPermit { send(row, ownUid) } }.also { inFlight[row.key] = it })
+                row to (running ?: scope.async { sends.withPermit { send(row, ownUid, deletions) } }.also { inFlight[row.key] = it })
             }
         }
     }
 
-    private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome {
+    private suspend fun send(row: OutboxRow, ownUid: String, deletions: AccountDeletionGuard.Since): SendOutcome {
         var outcome = SendOutcome.SKIPPED
         try {
             val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return outcome
@@ -188,10 +198,7 @@ internal class OutboxFlusher(
                 outcome = SendOutcome.CHANGED
                 return outcome
             }
-            write()
-            outcome = if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED
-            if (outcome == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
-            retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
+            outcome = writeAndMark(row, write, deletions)
         } catch (e: SyncService.ChildUnlinkedException) {
             AppLog.d(TAG) { "outbox row skipped: its child was unlinked" }
         } catch (e: CancellationException) {
@@ -212,12 +219,38 @@ internal class OutboxFlusher(
         return outcome
     }
 
+    private suspend fun writeAndMark(row: OutboxRow, write: suspend () -> Unit, deletions: AccountDeletionGuard.Since): SendOutcome {
+        val outcome = deletions.writeIfClear {
+            write()
+            retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
+            (if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED).also {
+                if (it == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
+            }
+        }
+        if (outcome == null) leftForDeletion()
+        return outcome ?: SendOutcome.SKIPPED
+    }
+
     private suspend fun queueStatusAheadOfSent(row: OutboxRow.Course) {
         val today = DateUtils.today(clock)
         val now = medications.getMedicationEntry(row.id) ?: return
         val status = now.statusOn(today)
         if (!uploadsStatusChange(now.copy(status = row.entry.statusOn(today)), status)) return
         statusQueue.queueStatusChange(row.entry.canonicalId, status, row.updatedAt, row.entry.targetUid)
+    }
+
+    private fun leftForDeletion() {
+        if (deletionGuard.localDataLeft) {
+            AppLog.i(TAG) { "outbox held: a deleted account's rows are still on this device" }
+            return
+        }
+        AppLog.i(TAG) { "outbox left to the account deletion" }
+        if (flushAfterDeletion.compareAndSet(false, true)) {
+            deletionGuard.flushWhenReleased(scope) {
+                flushAfterDeletion.store(false)
+                flushOutbox()
+            }
+        }
     }
 
     private fun scheduleRetry() {

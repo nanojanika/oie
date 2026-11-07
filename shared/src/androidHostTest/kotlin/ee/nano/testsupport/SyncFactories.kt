@@ -138,6 +138,7 @@ internal fun <R> remoteCleanupFlusher(
         restoreCheck = closedRestoreCheck(),
         clock = clock,
         writeOrder = writeOrder,
+        deletionGuard = AccountDeletionGuard(),
     )
 
 private object NoServerReads : RemoteStamps {

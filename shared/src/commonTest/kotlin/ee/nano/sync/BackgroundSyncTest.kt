@@ -2,19 +2,28 @@ package ee.nano.sync
 
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.testsupport.FakeDayMarkRepository
+import ee.nano.testsupport.FakeDiaryEntryRepository
+import ee.nano.testsupport.FakeMedicationReminderScheduler
+import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.recordingAppLog
+import ee.nano.util.DefaultClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -103,6 +112,57 @@ class BackgroundSyncTest {
         assertFalse(ready.isCompleted)
         advanceTimeBy(2)
         assertTrue(ready.isCompleted)
+    }
+
+    @Test
+    fun `a run during an account deletion sends no row of either queue and the end of a deletion that kept the account sends them`() = runTest {
+        val sync = FakeSyncRoles().apply { currentUid.value = "uid-1" }
+        val profile = FakeUserProfileRepository()
+        val guard = AccountDeletionGuard()
+        val cleanups = FakePendingCleanupRepository()
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
+        val rows = mutableListOf<OutboxRow>(OutboxRow.Quick(QuickMark(id = 11L, date = "2026-06-15", icon = "🤧", updatedAt = 500L)))
+        val (outboxFlusher, cleanupFlusher) = realFlushers(sync, profile, guard, cleanups, rows)
+        val release = CompletableDeferred<Unit>()
+        val deletion = async { guard.runIfFree(false) { release.await(); false } }
+        runCurrent()
+
+        assertEquals(BackgroundSyncOutcome.LEFT, runBacklogDrains(listOf(outboxFlusher, cleanupFlusher)) {})
+        runCurrent()
+        assertEquals(emptyList(), sync.calls, "nothing written into the account being deleted")
+        assertEquals(1, rows.size)
+        assertEquals(1, cleanups.cleanups.size)
+
+        release.complete(Unit)
+        deletion.await()
+        runCurrent()
+        assertEquals(setOf("uploadQuickMarkAwait", "deleteQuickMarkRemoteAwait"), sync.calls.mapTo(HashSet()) { it.name })
+        assertTrue(rows.isEmpty())
+        assertTrue(cleanups.cleanups.isEmpty())
+    }
+
+    private fun TestScope.realFlushers(
+        sync: FakeSyncRoles,
+        profile: FakeUserProfileRepository,
+        guard: AccountDeletionGuard,
+        cleanups: FakePendingCleanupRepository,
+        rows: MutableList<OutboxRow>,
+    ): Pair<OutboxFlusher, PendingRemoteCleanupFlusher> {
+        val closedCheck = RestoredQueueCheck({ true }, {}, { Long.MAX_VALUE })
+        val cleanupFlusher = PendingRemoteCleanupFlusher(
+            backgroundScope, cleanups, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
+            profile, sync, sync, sync, sync, closedCheck, clock = { 1L }, deletionGuard = guard
+        )
+        val outbox = object : IOutboxRepository by outbox(MutableStateFlow(0)) {
+            override suspend fun getPendingRows(): List<OutboxRow> = rows.toList()
+            override suspend fun isUnchanged(row: OutboxRow) = row in rows
+            override suspend fun markSynced(row: OutboxRow) = rows.remove(row)
+        }
+        val outboxFlusher = OutboxFlusher(
+            backgroundScope, outbox, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeMedicationRepository(), sync, sync, sync,
+            profile, sync, sync, sync, closedCheck, FakeMedicationReminderScheduler(), cleanupFlusher.remoteDeletes, DefaultClock(), guard
+        )
+        return outboxFlusher to cleanupFlusher
     }
 
     @Test

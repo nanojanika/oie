@@ -26,6 +26,7 @@ import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
 import platform.UserNotifications.UNNotificationPresentationOptions
+import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationResponse
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
@@ -145,7 +146,7 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
             return
         }
         when (action) {
-            IosNotificationCenter.ACTION_TAKEN -> handleTaken(payload, request.identifier, withCompletionHandler)
+            IosNotificationCenter.ACTION_TAKEN -> handleTaken(payload, request, withCompletionHandler)
             UNNotificationDismissActionIdentifier -> handleDismissed(payload, withCompletionHandler)
             UNNotificationDefaultActionIdentifier -> {
                 AppLog.d(DELEGATE_TAG) { "Reminder tapped: targetUid=${payload.targetUid}, entryId=${payload.entryId}" }
@@ -176,7 +177,8 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
         }
     }
 
-    private fun handleTaken(shown: ReminderPayload, identifier: String, finish: () -> Unit) {
+    private fun handleTaken(shown: ReminderPayload, request: UNNotificationRequest, finish: () -> Unit) {
+        val identifier = request.identifier
         val course = ReminderCourseRef(
             shown.entryId,
             shown.remoteId,
@@ -206,7 +208,8 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
                             ReminderSyncRoles.linkedChildren,
                             ReminderSyncRoles.medicationWrites,
                             ReminderSyncRoles.remoteDeletes,
-                            deletions
+                            deletions,
+                            shownForUid = IosNotificationCenter.accountOf(request)
                         )
                     )
                 },
