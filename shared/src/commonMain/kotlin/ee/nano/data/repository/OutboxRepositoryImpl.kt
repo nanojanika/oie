@@ -13,6 +13,7 @@ import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.domain.sync.SyncedCollection
 import kotlinx.coroutines.flow.Flow
 
 class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
@@ -74,6 +75,9 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
     } ?: false
 
     override suspend fun requeueSyncedRows(targetUid: String?) = dao.requeueSyncedRows(targetUid)
+
+    override suspend fun requeueSyncedRecords(targetUid: String?, collection: SyncedCollection, docIds: Set<Long>): Set<Long> =
+        if (docIds.isEmpty()) emptySet() else dao.requeueSyncedRecords(targetUid, collection, docIds)
 
     override suspend fun rowTargets(): Set<String> = dao.getRowTargets().toSet()
 

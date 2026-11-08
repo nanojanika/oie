@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -46,6 +47,57 @@ class AccountDeletionDocumentsTest {
         docs.deleting(listOf("marks/u1/medicationEntries/7"))
 
         assertTrue(docs.has("u1", "medicationEntries", 7L))
+    }
+
+    @Test
+    fun `a batch's mark documents are grouped by person and collection - a non-numeric id under its canonical one`() {
+        docs.read("marks/u1/medicationEntries/legacy") { 42L }
+
+        val marks = docs.marksOf(
+            listOf(
+                "marks/u1/symptomMarks/1", "marks/u1/symptomMarks/2", "marks/u1/medicationEntries/legacy",
+                "marks/u1/dependents/dep/symptomMarks/1", "marks/u1/quickMarks/no-canonical", "users/u1/messages/3",
+            )
+        )
+
+        assertEquals(
+            mapOf(("u1" to "symptomMarks") to setOf(1L, 2L), ("u1" to "medicationEntries") to setOf(42L), ("dep" to "symptomMarks") to setOf(1L)),
+            marks
+        )
+    }
+
+    @Test
+    fun `a document sent again is forgotten for its person only`() {
+        docs.deleting(
+            listOf(
+                "marks/u1/quickMarks/1", "marks/u1/dependents/dep/quickMarks/1", "marks/u1/symptomMarks/1",
+                "marks/u1/medicationTakenLogs/9", "marks/u1/dependents/dep/medicationTakenLogs/9",
+            )
+        )
+
+        docs.sent("u1", "quickMarks", 1L)
+        docs.sent("u1", "medicationTakenLogs", 9L)
+
+        assertFalse(docs.has("u1", "quickMarks", 1L))
+        assertTrue(docs.has("dep", "quickMarks", 1L), "another person's document under the same id")
+        assertTrue(docs.has("u1", "symptomMarks", 1L), "another collection")
+        assertFalse(docs.has("u1", "medicationTakenLogs", 9L))
+        assertTrue(docs.has("dep", "medicationTakenLogs", 9L), "a dependent's fact under the same id")
+
+        docs.deleting(listOf("marks/u1/quickMarks/1"))
+        assertTrue(docs.has("u1", "quickMarks", 1L), "a later deletion records it again")
+    }
+
+    @Test
+    fun `a written-back document is forgotten under its path and its canonical id`() {
+        docs.read("marks/u1/medicationEntries/legacy") { 42L }
+        docs.deleting(listOf("marks/u1/medicationEntries/legacy", "marks/u1/symptomMarks/5", "marks/u1/symptomMarks/6"))
+
+        docs.forget(listOf("marks/u1/medicationEntries/legacy", "marks/u1/symptomMarks/5", "users/u1/messages/3"))
+
+        assertFalse(docs.has("u1", "medicationEntries", 42L))
+        assertFalse(docs.has("u1", "symptomMarks", 5L))
+        assertTrue(docs.has("u1", "symptomMarks", 6L))
     }
 
     @Test

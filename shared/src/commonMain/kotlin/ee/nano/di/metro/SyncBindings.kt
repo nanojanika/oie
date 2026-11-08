@@ -45,6 +45,7 @@ import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.FirestoreDependentAdoption
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.IdentitySwitchTidyUp
+import ee.nano.sync.TidyUpQueues
 import ee.nano.sync.InstallRecord
 import ee.nano.sync.LocalPersonCopyRemoval
 import ee.nano.sync.OUTBOX_CHECKED_MARKER
@@ -99,6 +100,7 @@ internal object SyncBindings {
         clock: IClock,
         writeOrder: RemoteWriteOrder,
         accountDeletionGuard: AccountDeletionGuard,
+        outbox: IOutboxRepository,
     ): SyncService = SyncService(
         scope = scope,
         profileStore = profileStore,
@@ -114,6 +116,7 @@ internal object SyncBindings {
         clock = clock,
         writeOrder = writeOrder,
         accountDeletionGuard = accountDeletionGuard,
+        outbox = outbox,
     )
 
     @Provides fun bindSyncAuthState(service: SyncService): SyncAuthState = service
@@ -287,12 +290,13 @@ internal object SyncBindings {
         localDataWipe: ILocalDataWipe,
         firebase: IFirebaseProvider,
         outboxFlush: OutboxFlush,
+        accountDeletionGuard: AccountDeletionGuard,
     ): IdentitySwitchTidyUp = IdentitySwitchTidyUp(
         syncAuth = syncAuth,
         profileStore = profileStore,
         outbox = outbox,
         childCopies = LocalPersonCopyRemoval(reminders = reminders, localDataWipe = localDataWipe),
         adoption = FirestoreDependentAdoption(firebase = firebase),
-        outboxFlush = outboxFlush,
+        queues = TidyUpQueues(outboxFlush = outboxFlush, deletionGuard = accountDeletionGuard),
     )
 }

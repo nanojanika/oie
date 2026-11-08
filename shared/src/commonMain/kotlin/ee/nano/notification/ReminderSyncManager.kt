@@ -314,7 +314,8 @@ class ReminderSyncManager(
                 medications.getActiveMedicationEntriesTarget(targetUid, today)
             }
             val staleLocalEntries = localEntries.filter { localEntry ->
-                localEntry.reminderEnabled &&
+                localEntry.syncState == SyncState.SYNCED &&
+                    localEntry.reminderEnabled &&
                     localEntry.statusOn(today) != MedicationStatus.COMPLETED &&
                     localEntry.remoteId != null &&
                     localEntry.remoteId !in activeRemoteIds

@@ -38,6 +38,7 @@ import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.sync.SystemNotificationPlatform
+import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
@@ -63,6 +64,7 @@ internal fun syncService(
     installRecord: InstallRecord = TestInstallRecord(),
     clock: IClock = DefaultClock(),
     accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
+    outbox: IOutboxRepository = FakeOutboxRepository(),
 ) = SyncService(
     scope = scope,
     profileStore = profileStore,
@@ -84,6 +86,7 @@ internal fun syncService(
     clock = clock,
     writeOrder = writeOrder,
     accountDeletionGuard = accountDeletionGuard,
+    outbox = outbox,
 )
 
 internal class TestInstallRecord(

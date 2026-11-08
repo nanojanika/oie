@@ -158,6 +158,22 @@ class OwnRecordsListenersTest {
     }
 
     @Test
+    fun `a removal of a document sent again after the failed deletion is swept as another install's`() {
+        val wipe = FakeLocalDataWipe()
+        val accountDeletion = AccountDeletionDocuments()
+        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds(accountDeletion) { false })
+        own.start(UID, TODAY)
+        accountDeletion.deleting(listOf("marks/$UID/symptomMarks/1"))
+        fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-10-01", "createdAt" to 1L))
+        fake.emit("marks/$UID/symptomMarks")
+        accountDeletion.sent(UID, "symptomMarks", 1L)
+        fake.remove("marks/$UID/symptomMarks/1")
+        fake.emit("marks/$UID/symptomMarks")
+
+        assertEquals(listOf(listOf(OwnMarkIdentity(1L, "2026-10-01", 1L))), wipe.ownDeletions)
+    }
+
+    @Test
     fun `the Room check keeps an adopted course the account deletion deleted`() {
         val repo = FakeMedicationRepository()
         val accountDeletion = AccountDeletionDocuments()

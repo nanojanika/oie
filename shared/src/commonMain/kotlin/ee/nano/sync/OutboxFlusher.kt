@@ -109,8 +109,11 @@ internal class OutboxFlusher(
     }
 
     private suspend fun confirm(sent: SentRecord) {
+        val deletions = deletionGuard.since()
+        if (!deletions.isClear()) return
         try {
             lock.withLock {
+                if (!deletions.isClear()) return@withLock
                 if (sent is SentRecord.Course && inFlight[OutboxRow.Course::class to sent.entry.id]?.isCompleted == false) return@withLock
                 outbox.confirmSent(sent)
             }
@@ -198,7 +201,7 @@ internal class OutboxFlusher(
                 outcome = SendOutcome.CHANGED
                 return outcome
             }
-            outcome = writeAndMark(row, write, deletions)
+            outcome = writeAndMark(row, write, deletions, ownUid)
         } catch (e: SyncService.ChildUnlinkedException) {
             AppLog.d(TAG) { "outbox row skipped: its child was unlinked" }
         } catch (e: CancellationException) {
@@ -219,9 +222,10 @@ internal class OutboxFlusher(
         return outcome
     }
 
-    private suspend fun writeAndMark(row: OutboxRow, write: suspend () -> Unit, deletions: AccountDeletionGuard.Since): SendOutcome {
+    private suspend fun writeAndMark(row: OutboxRow, write: suspend () -> Unit, deletions: AccountDeletionGuard.Since, ownUid: String): SendOutcome {
         val outcome = deletions.writeIfClear {
             write()
+            row.markDocument().let { (collection, docId) -> deletionGuard.deletedDocuments.sent(row.targetUid ?: ownUid, collection, docId) }
             retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
             (if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED).also {
                 if (it == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
@@ -326,3 +330,13 @@ internal class OutboxFlusher(
         val PROGRESS = setOf(SendOutcome.SENT, SendOutcome.SUPERSEDED, SendOutcome.CHANGED)
     }
 }
+
+private fun OutboxRow.markDocument(): Pair<String, Long> = when (this) {
+    is OutboxRow.Diary -> "diaryEntries" to entry.id
+    is OutboxRow.Quick -> "quickMarks" to mark.id
+    is OutboxRow.Symptom -> "symptomMarks" to mark.id
+    is OutboxRow.Record -> "medicationRecords" to record.id
+    is OutboxRow.Course -> OWN_COURSE_COLLECTION to entry.canonicalId
+    is OutboxRow.Taken -> "medicationTakenLogs" to medicationTakenFactId(course.canonicalId, log.date)
+}
+

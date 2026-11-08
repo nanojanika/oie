@@ -22,7 +22,8 @@ internal class DependentLocalCleanup(
         val cancelReminders: suspend (String) -> Unit,
         val forgetSyncedData: (String) -> Unit,
         val db: () -> FirebaseFirestore,
-        val setLastError: (String) -> Unit
+        val setLastError: (String) -> Unit,
+        val toListAgain: (String) -> Boolean = { false },
     )
 
     private val resumedDependentDeletions = mutableSetOf<String>()
@@ -62,6 +63,10 @@ internal class DependentLocalCleanup(
     }
 
     fun onDependentRemovedRemotely(parentUid: String, depId: String) {
+        if (hooks.toListAgain(depId)) {
+            AppLog.i(TAG) { "Dependent local cleanup held: it is listed again after a failed account deletion" }
+            return
+        }
         if (!synchronized(cleanupsLock) { dependentCleanupsRunning.add(depId) }) return
         scope.launch {
             try {
