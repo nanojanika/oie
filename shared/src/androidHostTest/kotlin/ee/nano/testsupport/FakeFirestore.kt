@@ -63,6 +63,9 @@ class FakeFirestore {
 
     val writes: List<Write> get() = applied.toList()
 
+    val issued: List<Write> get() = issuedWrites.toList()
+    private val issuedWrites = mutableListOf<Write>()
+
     val batches: List<List<String>> get() = committedBatches.toList()
     private val committedBatches = mutableListOf<List<String>>()
 
@@ -195,6 +198,7 @@ class FakeFirestore {
     }
 
     private fun commit(ws: List<Write>): Task<Void> {
+        issuedWrites += ws
         val staged = HashMap(store)
         for (w in ws) {
             faultAt(w.path)?.takeIf { it.on.matches(accessOf(w.op)) && it.appliesTo(w.data) }?.let { return it.task() }

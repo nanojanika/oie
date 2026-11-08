@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class IosRawDocumentDataTest {
 
@@ -22,5 +23,23 @@ class IosRawDocumentDataTest {
         )
 
         assertEquals(kept, rawDocumentDataOf(kept).kept())
+    }
+
+    @Test
+    fun `a readable copy reads the SDK's own objects and turns an unknown one into null`() {
+        val kept = mapOf<String, Any?>(
+            "flag" to true,
+            "count" to 7L,
+            "dose" to 0.5,
+            "createdAt" to KeptTimestamp(1_761_000_000L, 123_000_000),
+            "none" to null,
+            "symptoms" to listOf(mapOf("symptomId" to 11L, "isCustom" to true)),
+        )
+        @Suppress("UNCHECKED_CAST")
+        val native = rawDocumentDataOf(kept).native as Map<Any?, Any?>
+        val withUnknown = RawDocumentData(native + ("ref" to platform.Foundation.NSObject()))
+
+        assertEquals(kept + ("ref" to null), withUnknown.readable())
+        assertTrue(runCatching { withUnknown.kept() }.exceptionOrNull() is IllegalArgumentException)
     }
 }

@@ -81,6 +81,16 @@ class ServerStampsTest {
     }
 
     @Test
+    fun `a taken fact whose takenAt is null reads as unreadable, as pollen requires a value`() = runTest {
+        fake.seed("marks/me/medicationTakenLogs/5", mapOf("medicationEntryId" to 3L, "date" to "2026-06-15", "takenAt" to null, "updatedAt" to 50L))
+        val root = fake.db.marksRoot("me", "me", isDependent = false)
+
+        assertEquals(ServerCopy.Unreadable(50L), readServerCopy(root, SyncedCollection.MEDICATION_TAKEN_LOGS, 5L))
+        fake.seed("marks/me/medicationTakenLogs/6", mapOf("medicationEntryId" to 3L, "date" to "2026-06-15", "takenAt" to "eile", "updatedAt" to 60L))
+        assertEquals("a takenAt that is no time", ServerCopy.Unreadable(60L), readServerCopy(root, SyncedCollection.MEDICATION_TAKEN_LOGS, 6L))
+    }
+
+    @Test
     fun `an unreadable server throws`() = runTest {
         fake.fail("marks/me/symptomMarks/1")
         try {

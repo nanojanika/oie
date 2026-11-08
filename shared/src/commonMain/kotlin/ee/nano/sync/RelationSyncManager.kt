@@ -503,7 +503,7 @@ class RelationSyncManager(
 
     private suspend fun sentOrQueued(wait: Boolean = true, write: suspend () -> Unit): Boolean {
         if (!wait) {
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { write() }.cancel()
+            scope.issueWithoutWaiting(write)
             return false
         }
         return withTimeoutOrNull(WRITE_TIMEOUT_MS) { write(); true } ?: false
@@ -539,4 +539,18 @@ class RelationSyncManager(
 
         fun childMessageId(type: String, childUid: String) = "${type}_$childUid"
     }
+}
+
+internal fun CoroutineScope.issueWithoutWaiting(write: suspend () -> Unit) {
+    var failure: Exception? = null
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            write()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = e
+        }
+    }.cancel()
+    failure?.let { throw it }
 }

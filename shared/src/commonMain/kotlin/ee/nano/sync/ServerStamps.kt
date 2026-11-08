@@ -42,11 +42,14 @@ internal suspend fun readServerCopy(root: DocumentReference, collection: SyncedC
             SyncedCollection.DIARY_ENTRIES -> doc.toDiaryEntryWithDetails()?.let(ServerCopy::Diary)
             SyncedCollection.MEDICATION_RECORDS -> doc.toMedicationRecord()?.let(ServerCopy::Record)
             SyncedCollection.MEDICATION_ENTRIES -> doc.toMedicationEntry()?.let(ServerCopy::Course)
-            SyncedCollection.MEDICATION_TAKEN_LOGS -> doc.takeIf { it.contains(FirestoreFields.TAKEN_AT) }?.toMedicationTakenLog()?.let(ServerCopy::Taken)
+            SyncedCollection.MEDICATION_TAKEN_LOGS -> doc.takeIf { it.hasTakenAtTime() }?.toMedicationTakenLog()?.let(ServerCopy::Taken)
         }
     }.onFailure { AppLog.w(SERVER_STAMPS_TAG, "Server copy could not be read", it) }.getOrNull()
     return copy ?: ServerCopy.Unreadable(doc.updatedAtOf())
 }
+
+private fun DocumentSnapshot.hasTakenAtTime(): Boolean =
+    rawData()?.readable()?.get(FirestoreFields.TAKEN_AT).let { it is KeptTimestamp || it is Long || it is Double }
 
 private suspend fun serverDocument(root: DocumentReference, collection: SyncedCollection, id: Long): DocumentSnapshot =
     root.collection(collection.firestoreName).document(id.toString()).get(Source.SERVER).await()
