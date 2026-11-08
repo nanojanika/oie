@@ -126,7 +126,7 @@ class StudyVariantSwitchTest {
         show()
 
         composeRule.onNodeWithTag(UNIFIED_CALENDAR_TAG).assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithText("Allergia").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Sümptom").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

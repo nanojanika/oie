@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +34,6 @@ import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -86,6 +86,7 @@ fun SymptomDayCell(
     onClick:     () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     val cellLayout     = rememberCalendarCellLayout()
     val compactHeight  = cellLayout.compactHeight
     val cellRatio      = cellLayout.ratio
@@ -114,7 +115,7 @@ fun SymptomDayCell(
             )
             .calendarDayInset(compactHeight)
             .clip(RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS))
-            .background(if (isMarked) SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
+            .background(if (isMarked) markColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
             .then(
                 if (day.isToday) Modifier.border(
                     SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
@@ -182,6 +183,7 @@ private class SymptomDayInput(
 
 @Composable
 private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, compactHeight: Boolean, describedByCell: Boolean) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -193,7 +195,7 @@ private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, compactHeight: 
             }
             Text(
                 text     = MARKED_DAY_ICON,
-                color    = SymptomMarkColor,
+                color    = markColor,
                 fontSize = xMarkSize,
                 lineHeight = xMarkSize,
                 fontWeight = FontWeight.Bold,
@@ -225,6 +227,7 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
 
 @Composable
 fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     val lang = LocalAppLanguage.current
     FlowRow(
         modifier              = modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
@@ -237,7 +240,7 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
         ) {
             Text(
                 text     = MARKED_DAY_ICON,
-                color    = SymptomMarkColor,
+                color    = markColor,
                 fontSize = EmojiSize.Body,
                 fontWeight = FontWeight.Black
             )

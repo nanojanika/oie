@@ -60,7 +60,7 @@ class SymptomDayLegendTest {
         }
     }
 
-    private fun swatchRedReach(): Int {
+    private fun swatchMarkReach(): Int {
         composeRule.waitForIdle()
         val box = composeRule.onNodeWithTag("symptom-day-legend-marker", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInWindow
@@ -75,7 +75,7 @@ class SymptomDayLegendTest {
         var reach = 0
         for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
             val c = pixels[x, y]
-            if (c.red > 0.7f && c.green < 0.5f && c.blue < 0.5f) reach = maxOf(reach, kotlin.math.abs(y - middle))
+            if (c.blue > c.red + 0.2f && c.blue > c.green + 0.15f && c.red < 0.5f) reach = maxOf(reach, kotlin.math.abs(y - middle))
         }
         return reach
     }
@@ -86,9 +86,9 @@ class SymptomDayLegendTest {
 
         composeRule.onNodeWithText("Sümptomipäev").assertExists()
         composeRule.onNodeWithText("Päevamärge", substring = true).assertDoesNotExist()
-        val reach = swatchRedReach()
+        val reach = swatchMarkReach()
         val threeDp = (3 * composeRule.density.density).roundToInt()
-        assertTrue("the legend swatch shows no diamond: red reaches only $reach px from its middle", reach >= threeDp)
+        assertTrue("the legend swatch shows no diamond: the marked-day blue reaches only $reach px from its middle", reach >= threeDp)
     }
 
     @Test

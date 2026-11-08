@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.ChartTextAlign
 import ee.nano.ui.common.ChartTextPaint
 import ee.nano.ui.common.drawChartText
@@ -23,7 +24,6 @@ import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SymptomFeelingColors
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.symptomFeelingColor
 import ee.nano.ui.theme.symptomFeelingTextColor
 import ee.nano.ui.theme.color
@@ -88,11 +88,9 @@ import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.chartGridLine
 import ee.nano.ui.theme.forecastLineLegend
 
-private val SymptomVerticalColor = SymptomMarkColor
-
 private val SymptomDayMarkerRadius = 4.5.dp
 
-private class SymptomDayMarkerPainter(scope: DrawScope, private val haloColor: Color) {
+private class SymptomDayMarkerPainter(scope: DrawScope, private val haloColor: Color, private val markColor: Color) {
     private val path    = Path()
     private val radius  = with(scope) { SymptomDayMarkerRadius.toPx() }
     private val outline = Stroke(width = with(scope) { 1.5.dp.toPx() }, join = StrokeJoin.Miter)
@@ -105,7 +103,7 @@ private class SymptomDayMarkerPainter(scope: DrawScope, private val haloColor: C
         }
         path.close()
         drawPath(path = path, color = haloColor, style = halo)
-        drawPath(path = path, color = SymptomVerticalColor.copy(alpha = 0.80f), style = outline)
+        drawPath(path = path, color = markColor.copy(alpha = 0.80f), style = outline)
     }
 }
 
@@ -135,6 +133,8 @@ fun AnalysisLineChart(
     chartHeight:            Dp                         = 220.dp,
     onZoomChange:           ((Float) -> Unit)?         = null
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
+    val markArgb = markColor.toArgb()
     val activeSeries = series.filter { it.points.size >= 2 }
     if (activeSeries.isEmpty()) {
         EmptyChartPlaceholder(modifier.fillMaxWidth())
@@ -235,6 +235,7 @@ fun AnalysisLineChart(
                         val count = allDates.size
 
                         fun iconPaint(size: TextUnit) = ChartTextPaint().apply {
+                            color       = markArgb
                             textSize    = with(density) { size.toPx() }
                             textAlign   = ChartTextAlign.CENTER
                             isAntiAlias = true
@@ -347,7 +348,7 @@ fun AnalysisLineChart(
                                     if (severity != null && severity > 0) {
                                         val stripOpacity = 0.08f + (severity.coerceIn(1, 5) / 5f) * 0.22f
                                         val stripH       = 8.dp.toPx()
-                                        drawDayBand(i, h - stripH, stripH, SymptomMarkColor.copy(alpha = stripOpacity))
+                                        drawDayBand(i, h - stripH, stripH, markColor.copy(alpha = stripOpacity))
                                     }
                                 }
                             }
@@ -369,7 +370,7 @@ fun AnalysisLineChart(
                                         strokeWidthPx = 1.dp.toPx()
                                     }
                                     drawLine(
-                                        color       = SymptomVerticalColor.copy(alpha = opacity),
+                                        color       = markColor.copy(alpha = opacity),
                                         start       = Offset(x, 0f),
                                         end         = Offset(x, h),
                                         strokeWidth = strokeWidthPx
@@ -472,7 +473,7 @@ fun AnalysisLineChart(
                         }
 
                         if (showSymptoms && markedDates.isNotEmpty()) {
-                            val marker = SymptomDayMarkerPainter(this, chartSurface)
+                            val marker = SymptomDayMarkerPainter(this, chartSurface, markColor)
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
                                     val x        = xOf(i)
@@ -502,7 +503,7 @@ fun AnalysisLineChart(
                             inBetweenSymptomDays(markedDates, allDates, symptomSeverityByDate, healthEventsByDate).forEach { day ->
                                 val x = xOf(day.leftIndex) + (xOf(day.rightIndex) - xOf(day.leftIndex)) * day.fraction
                                 drawLine(
-                                    color       = SymptomMarkColor.copy(alpha = 0.60f),
+                                    color       = markColor.copy(alpha = 0.60f),
                                     start       = Offset(x, 0f),
                                     end         = Offset(x, h),
                                     strokeWidth = 1.dp.toPx(),
@@ -576,6 +577,7 @@ private fun ChartLegend(
     monitoredSymptomIds: Set<Long> = emptySet(),
     allSymptoms:       List<SymptomRecord> = emptyList()
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     val lang = LocalAppLanguage.current
     val healthLegendItems = trendLegendHealthEntries(healthEventsByDate, allSymptoms, lang)
 
@@ -629,7 +631,7 @@ private fun ChartLegend(
             SeverityInfoButton()
             if (showSymptoms) {
                 LegendItem(
-                    color           = SymptomVerticalColor,
+                    color           = markColor,
                     label           = AppStrings.get("chart.symptom_day", lang),
                     lineThicknessDp = 1.5f,
                     symptomDayMarker = true
@@ -637,7 +639,7 @@ private fun ChartLegend(
                 SymptomFeelingLegendItem(label = AppStrings.get("chart.feeling_scale", lang))
                 if (trendLegendShowsMarkedDay(healthEventsByDate)) {
                     LegendItem(
-                        color = SymptomMarkColor,
+                        color = markColor,
                         label = monitoredLabel,
                         icon  = monitoredIcon
                     )
@@ -768,7 +770,7 @@ private fun LegendLineSwatch(color: Color, thicknessDp: Float, dashed: Boolean, 
             cap         = StrokeCap.Round,
             pathEffect  = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
         )
-        if (symptomDayMarker) with(SymptomDayMarkerPainter(this, haloColor)) { draw(size.width / 2f, size.height / 2f) }
+        if (symptomDayMarker) with(SymptomDayMarkerPainter(this, haloColor, color)) { draw(size.width / 2f, size.height / 2f) }
     }
 }
 

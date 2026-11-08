@@ -221,11 +221,18 @@ private fun MarkedDaySwitch(checked: Boolean, enabled: Boolean, onChange: (Boole
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text  = AppStrings.get("diary.unified.marked_day", lang),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column(modifier = Modifier.weight(1f).padding(end = Spacing.md)) {
+            Text(
+                text  = AppStrings.get("diary.unified.marked_day", lang),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text  = AppStrings.get("diary.unified.marked_day_hint", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

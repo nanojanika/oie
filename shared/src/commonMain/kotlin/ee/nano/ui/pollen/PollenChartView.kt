@@ -1,5 +1,8 @@
 package ee.nano.ui.pollen
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material3.MaterialTheme
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.ChartTextAlign
 import ee.nano.ui.common.ChartTextPaint
 import ee.nano.ui.common.drawChartText
@@ -10,7 +13,6 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenDataPoint
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.sparklineDescription
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.diary.medicationCategoryColor
@@ -43,6 +45,8 @@ fun PollenSparkline(
     useSeverityColoring: Boolean                    = true,
     symptomsByDate:      Map<String, List<String>>  = emptyMap()
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
+    val markArgb = markColor.toArgb()
     if (dataPoints.size < 2) return
 
     val maxValue = dataPoints.maxOf { it.value }.coerceAtLeast(1f)
@@ -73,6 +77,7 @@ fun PollenSparkline(
             isAntiAlias = true
         }
         val markPaint = ChartTextPaint().apply {
+            color = markArgb
             textSize = 10.dp.toPx()
             textAlign = ChartTextAlign.CENTER
             isAntiAlias = true
@@ -126,7 +131,7 @@ fun PollenSparkline(
 
                 if (isMarked || symptoms.isNotEmpty()) {
                     drawLine(
-                        color       = SymptomMarkColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
+                        color       = markColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
                         start       = Offset(x, 0f),
                         end         = Offset(x, h),
                         strokeWidth = 1.5.dp.toPx(),
@@ -160,7 +165,7 @@ fun PollenSparkline(
                         val symptoms = symptomsByDate[md] ?: emptyList()
 
                         drawLine(
-                            color       = SymptomMarkColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
+                            color       = markColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
                             start       = Offset(x, 0f),
                             end         = Offset(x, h),
                             strokeWidth = 1.5.dp.toPx(),

@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.theme.symptomMark
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +46,6 @@ import ee.nano.ui.common.describedByParent
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.bodyExtraSmall
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -118,6 +118,7 @@ internal fun UnifiedDayCell(
     weekdayLabel: String? = null,
     onClick: () -> Unit
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     val cellLayout = rememberCalendarCellLayout()
     val lang = LocalAppLanguage.current
     val showsDiary = day.hasDiaryEntry || extraDiary
@@ -146,7 +147,7 @@ internal fun UnifiedDayCell(
             .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier)
             .calendarDayInset(cellLayout.compactHeight)
             .clip(RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS))
-            .background(if (isMarked) SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
+            .background(if (isMarked) markColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
             .then(
                 if (day.isToday) Modifier.border(
                     SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary,
@@ -174,13 +175,14 @@ private fun UnifiedDayMarks(
     compactHeight: Boolean,
     describedByCell: Boolean
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (isMarked) {
             val markSize = with(LocalDensity.current) {
                 (if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR).toSp()
             }
             Text(
-                text = MARKED_DAY_ICON, color = SymptomMarkColor, fontSize = markSize, lineHeight = markSize,
+                text = MARKED_DAY_ICON, color = markColor, fontSize = markSize, lineHeight = markSize,
                 fontWeight = FontWeight.Bold, modifier = Modifier.describedByParent(describedByCell)
             )
         } else {

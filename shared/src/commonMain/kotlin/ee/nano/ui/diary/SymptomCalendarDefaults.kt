@@ -19,8 +19,8 @@ internal object SymptomCalendarDefaults {
     const val RATIO_COMPACT_HEIGHT = 1.8f
     const val RATIO_REGULAR = 0.85f
 
-    val MARKED_DAY_SIZE_COMPACT_HEIGHT = 11.dp
-    val MARKED_DAY_SIZE_REGULAR = 14.dp
+    val MARKED_DAY_SIZE_COMPACT_HEIGHT = 16.dp
+    val MARKED_DAY_SIZE_REGULAR = 20.dp
     val POLLEN_DOT_SIZE = 5.dp
     val LEGEND_ICON_SIZE = 24.dp
     val MED_STRIP_WIDTH = 3.dp

@@ -245,7 +245,8 @@ class UnifiedEntrySheetTest {
         composeRule.onNodeWithText("Päeva sisestus").assertIsDisplayed()
         composeRule.onNodeWithText("Sisestus: Mari").assertIsDisplayed()
         composeRule.onNodeWithText("04.05.2026").assertIsDisplayed()
-        composeRule.onNodeWithText("Päevamärge").assertIsDisplayed()
+        composeRule.onNodeWithText("Märgi päev kalendrisse").assertIsDisplayed()
+        composeRule.onNodeWithText("Kalendrisse tuleb märk, et sel päeval oli nähte.").assertIsDisplayed()
         val minPx = with(composeRule.density) { MIN_TOUCH_TARGET.toPx() } - 0.5f
         listOf(UNIFIED_MARKED_DAY_TAG, UNIFIED_SAVE_TAG).forEach { tag ->
             val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()

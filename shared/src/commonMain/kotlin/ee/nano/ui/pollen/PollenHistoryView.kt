@@ -1,5 +1,6 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenIndicator
@@ -13,7 +14,6 @@ import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
 import ee.nano.ui.theme.MedicationGrey
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.textColor
 import ee.nano.util.AppStrings
@@ -289,16 +289,17 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>, modi
 
 @Composable
 internal fun MarkedDayBadge(modifier: Modifier = Modifier) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(4.dp),
-        color = SymptomMarkColor.copy(alpha = MarkedDayBadgeTintAlpha)
+        color = markColor.copy(alpha = MarkedDayBadgeTintAlpha)
     ) {
         Text(
             text     = MARKED_DAY_ICON,
             style    = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
-            color    = SymptomMarkColor,
+            color    = markColor,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = Spacing.xxs)
         )
     }

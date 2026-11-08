@@ -1,5 +1,6 @@
 package ee.nano.ui.common
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -11,12 +12,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
-import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.symptomMark
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
 
-const val MARKED_DAY_ICON = "❌"
+const val MARKED_DAY_ICON = "⬤"
+
+@Composable
+fun iconTint(icon: String): Color =
+    if (icon == MARKED_DAY_ICON) MaterialTheme.colorScheme.symptomMark else Color.Unspecified
 
 @Composable
 fun MarkedDayMark(
@@ -26,7 +31,7 @@ fun MarkedDayMark(
     Text(
         text       = MARKED_DAY_ICON,
         style      = MaterialTheme.typography.titleMedium,
-        color      = SymptomMarkColor,
+        color      = MaterialTheme.colorScheme.symptomMark,
         fontWeight = FontWeight.ExtraBold,
         fontSize   = fontSize,
         modifier   = modifier

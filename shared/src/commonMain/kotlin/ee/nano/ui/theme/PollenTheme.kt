@@ -89,7 +89,11 @@ val SeverityModerate = Color(0xFFF9A825)
 val SeverityHigh     = Color(0xFFE65100)
 val SeverityVeryHigh = Color(0xFFC62828)
 
-val SymptomMarkColor = Color(0xFFE53935)
+val SymptomMarkLight = Color(color = 0xFF1E3A8A)
+val SymptomMarkDark  = Color(color = 0xFFA3BFFA)
+
+val ColorScheme.symptomMark: Color
+    get() = if (isDark) SymptomMarkDark else SymptomMarkLight
 
 const val MarkedDayBadgeTintAlpha = 0.12f
 

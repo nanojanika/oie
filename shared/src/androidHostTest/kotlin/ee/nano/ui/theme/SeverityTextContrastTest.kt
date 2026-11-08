@@ -29,7 +29,7 @@ class SeverityTextContrastTest {
             put("plain", Color.Transparent)
             put("forecast", surfaceVariant.copy(alpha = SeverityTints.ForecastRow))
             put("even", surfaceVariant.copy(alpha = SeverityTints.EvenRow))
-            put("marked", SymptomMarkColor.copy(alpha = SeverityTints.MarkedRow))
+            put("marked", symptomMark.copy(alpha = SeverityTints.MarkedRow))
             put("medication", MedicationBlue.copy(alpha = MedicationRowAlpha))
             SymptomFeelingColors.forEachIndexed { i, c -> put("feeling ${i + 1}", c.copy(alpha = SeverityTints.FeelingRow)) }
         }
