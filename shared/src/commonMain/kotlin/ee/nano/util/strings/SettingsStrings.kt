@@ -272,5 +272,12 @@ internal val SettingsStrings = mapOf(
     "catalog.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.",       AppLanguage.EN to "No medications added."),
     "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added."),
     "settings.lang.et_name" to mapOf(AppLanguage.ET to "Eesti",   AppLanguage.EN to "Eesti"),
-    "settings.lang.en_name" to mapOf(AppLanguage.ET to "English", AppLanguage.EN to "English")
+    "settings.lang.en_name" to mapOf(AppLanguage.ET to "English", AppLanguage.EN to "English"),
+    "settings.study_variant"      to mapOf(AppLanguage.ET to "Uuringu variant",             AppLanguage.EN to "Study variant"),
+    "settings.study_variant.a"    to mapOf(AppLanguage.ET to "A – praegune päevik",         AppLanguage.EN to "A – current diary"),
+    "settings.study_variant.b"    to mapOf(AppLanguage.ET to "B – ühtne sisestusvorm",      AppLanguage.EN to "B – unified entry form"),
+    "settings.study_variant.hint" to mapOf(
+        AppLanguage.ET to "Ainult silumisehitises. Vahetus sulgeb avatud päevikuvormid salvestamata.",
+        AppLanguage.EN to "Debug builds only. Switching closes open diary forms without saving."
+    )
 )

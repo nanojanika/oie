@@ -1,6 +1,7 @@
 package ee.nano.ui.settings
 
 import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.ChildLinkPreview
@@ -25,7 +26,8 @@ data class SettingsScreenState(
     val dependents: List<DependentPerson> = emptyList(),
     val deletingDependentIds: Set<String> = emptySet(),
     val childrenWithData: Set<String> = emptySet(),
-    val themeMode: ThemeMode = ThemeMode.LIGHT
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val studyVariant: StudyVariant = StudyVariant.A
 )
 
 sealed interface SettingsEvent {
@@ -43,6 +45,7 @@ sealed interface SettingsEvent {
     data class UpdateDependent(val id: String, val nickname: String, val avatar: String) : SettingsEvent
     data class DeleteDependent(val id: String) : SettingsEvent
     data object ClearLastError : SettingsEvent
+    data class StudyVariantChanged(val variant: StudyVariant) : SettingsEvent
 }
 
 internal val SettingsEvent.changesAccount: Boolean
@@ -51,7 +54,7 @@ internal val SettingsEvent.changesAccount: Boolean
         is SettingsEvent.DenyAccountDeletion, SettingsEvent.GeneratePairingCode, is SettingsEvent.UnlinkChild,
         is SettingsEvent.CreateDependent, is SettingsEvent.UpdateDependent, is SettingsEvent.DeleteDependent -> true
         SettingsEvent.EditProfile, is SettingsEvent.DefaultTabChanged, is SettingsEvent.ThemeModeChanged,
-        is SettingsEvent.LanguageChanged, SettingsEvent.ClearLastError -> false
+        is SettingsEvent.LanguageChanged, SettingsEvent.ClearLastError, is SettingsEvent.StudyVariantChanged -> false
     }
 
 class ChildLinkCalls(

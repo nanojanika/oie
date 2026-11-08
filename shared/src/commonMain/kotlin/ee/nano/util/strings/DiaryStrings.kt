@@ -133,5 +133,12 @@ internal val DiaryStrings = mapOf(
     "calendar.day.note_action"   to mapOf(AppLanguage.ET to "Lisa või muuda märkust",        AppLanguage.EN to "Add or edit note"),
     "calendar.day.mark_action"   to mapOf(AppLanguage.ET to "Märgi päev",                    AppLanguage.EN to "Mark day"),
     "calendar.day.unmark_action" to mapOf(AppLanguage.ET to "Eemalda märge",                 AppLanguage.EN to "Remove mark"),
-    "symptom.strength_heading"   to mapOf(AppLanguage.ET to "Sümptomi tugevus",              AppLanguage.EN to "Symptom strength")
+    "symptom.strength_heading"   to mapOf(AppLanguage.ET to "Sümptomi tugevus",              AppLanguage.EN to "Symptom strength"),
+    "diary.unified.title"        to mapOf(AppLanguage.ET to "Päeva sisestus",                AppLanguage.EN to "Day entry"),
+    "diary.unified.marked_day"   to mapOf(AppLanguage.ET to "Päevamärge",                    AppLanguage.EN to "Marked day"),
+    "diary.unified.open_day"     to mapOf(AppLanguage.ET to "Ava päeva sisestus",            AppLanguage.EN to "Open day entry"),
+    "diary.unified.course_hint"  to mapOf(
+        AppLanguage.ET to "Vali ravim ainult siis, kui lisad ravikuuri.",
+        AppLanguage.EN to "Pick a medication only to add a course."
+    )
 )

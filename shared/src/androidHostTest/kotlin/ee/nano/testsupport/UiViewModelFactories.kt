@@ -1,6 +1,8 @@
 package ee.nano.testsupport
 
+import ee.nano.data.repository.StudyVariantRepositoryImpl
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.DependentsData
@@ -18,18 +20,21 @@ internal fun appViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
     sync: FakeSyncRoles = FakeSyncRoles(),
     clock: IClock = DefaultClock(),
+    studyVariants: IStudyVariantRepository = StudyVariantRepositoryImpl(FakeKeyValueStore(), switchable = true),
 ) = AppViewModel(
     profiles = profiles,
     relationsState = sync,
     relationCommands = sync,
     accountCommands = sync,
     clock = clock,
+    studyVariants = studyVariants,
 )
 
 internal fun <R> settingsViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
     contextRepo: ISelectedContextRepository = selectedContextRepository(profiles),
     sync: R,
+    studyVariants: IStudyVariantRepository = StudyVariantRepositoryImpl(FakeKeyValueStore(), switchable = true),
 ) where R : SyncAuthState, R : LinkedChildrenData, R : LinkedParentsData, R : DependentsData,
         R : RelationsState, R : RelationCommands, R : AccountCommands = SettingsViewModel(
     profiles = profiles,
@@ -41,4 +46,5 @@ internal fun <R> settingsViewModel(
     relationsState = sync,
     relationCommands = sync,
     accountCommands = sync,
+    studyVariants = studyVariants,
 )

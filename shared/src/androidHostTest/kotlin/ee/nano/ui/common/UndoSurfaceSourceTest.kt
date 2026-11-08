@@ -24,6 +24,43 @@ class UndoSurfaceSourceTest {
     }
 
     @Test
+    fun `the unified entry form never raises an undo request`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/UnifiedEntrySheet.kt").readText()
+        val save = sourceFile("src/main/kotlin/ee/nano/ui/diary/UnifiedEntrySave.kt").readText()
+
+        listOf(source, save).forEach { text ->
+            assertFalse("Form B must not request undo: the removal is offered after it closes.", text.contains(".request"))
+            assertFalse("Form B must not reach for the controller directly.", text.contains("LocalUndoController"))
+            assertFalse("Form B must not build the offer itself.", text.contains("offerDayMarkRestore"))
+        }
+    }
+
+    @Test
+    fun `form B's removal is offered by its host only once no form is open`() {
+        val host = sourceFile("src/main/kotlin/ee/nano/ui/diary/UnifiedDiaryCalendar.kt").readText()
+            .substringAfter("fun UnifiedDiaryEntryHost(")
+
+        assertTrue(host.containsCode("if (formOpen) return@LaunchedEffect"))
+        assertTrue(host.containsCode("offerDayMarkRestore(undoController, removed, lang, currentActions.currentPersonKey, currentActions.onRestoreDayMark)"))
+        val gate = host.indexOf("if (formOpen) return@LaunchedEffect")
+        assertTrue(gate >= 0 && gate < host.indexOf("offerDayMarkRestore("))
+        assertTrue(host.containsCode("onMarkRemoved   = { pendingRemoval = it }"))
+    }
+
+    @Test
+    fun `form B saves the marked day through A's tap actions`() {
+        val save = sourceFile("src/main/kotlin/ee/nano/ui/diary/UnifiedEntrySave.kt").readText()
+
+        assertTrue(save.containsCode("SymptomDayTapAction.DELEGATE -> actions.onSymptomDayTap(date, onMarkRemoved)"))
+        assertTrue(save.containsCode("SymptomDayTapAction.TOGGLE_LOCAL -> actions.onToggleSymptomMark(date, null, onMarkRemoved)"))
+        assertTrue(save.containsCode("actions.onSaveDiaryEntry("))
+        assertTrue(save.containsCode("?.let(actions.onSaveMedicationEntry)"))
+        val check = save.indexOf("if (errors.isNotEmpty()) return UnifiedSaveResult.Invalid(errors)")
+        val firstWrite = save.indexOf("applyMarkedDay(request, wanted, actions, onMarkRemoved)")
+        assertTrue("The course is checked before the first write.", check >= 0 && firstWrite >= 0 && check < firstWrite)
+    }
+
+    @Test
     fun `the diary entry form hosts an undo bar for the cards inside it`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
 
