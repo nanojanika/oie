@@ -21,16 +21,25 @@ const val UNDO_TIMEOUT_MS = 4_000L
 
 const val UNDO_MAX_TIMEOUT_MS = 120_000L
 
-fun undoTimeoutMillis(accessibilityManager: AccessibilityManager?): Long =
-    accessibilityManager
-        ?.calculateRecommendedTimeoutMillis(
-            UNDO_TIMEOUT_MS,
-            containsIcons = false,
-            containsText = true,
-            containsControls = true
-        )
-        ?.coerceIn(UNDO_TIMEOUT_MS, UNDO_MAX_TIMEOUT_MS)
-        ?: UNDO_TIMEOUT_MS
+const val SCREEN_READER_UNDO_TIMEOUT_MS = 10_000L
+
+fun undoTimeoutMillis(
+    accessibilityManager: AccessibilityManager?,
+    screenReaderMillis: Long? = screenReaderUndoTimeoutMillis()
+): Long {
+    val recommended = accessibilityManager?.calculateRecommendedTimeoutMillis(
+        UNDO_TIMEOUT_MS,
+        containsIcons = false,
+        containsText = true,
+        containsControls = true
+    ) ?: UNDO_TIMEOUT_MS
+    return maxOf(recommended, screenReaderMillis ?: UNDO_TIMEOUT_MS).coerceIn(UNDO_TIMEOUT_MS, UNDO_MAX_TIMEOUT_MS)
+}
+
+data class UndoOutcomeMessages(
+    val nothingRestored: String,
+    val restored: String? = null
+)
 
 data class UndoRequest(
     val id: Long,
@@ -42,6 +51,7 @@ data class UndoRequest(
 
 class UndoController(
     private val scope: CoroutineScope,
+    private val announce: (String) -> Unit = {},
     private val timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
 ) {
 
@@ -60,7 +70,7 @@ class UndoController(
     fun requestReported(
         message: String,
         actionLabel: String,
-        nothingRestoredMessage: String,
+        outcome: UndoOutcomeMessages,
         guard: () -> Boolean = { true },
         onUndo: suspend (report: (applied: Boolean) -> Unit) -> Unit
     ): Unit = raise(message, actionLabel, guard) {
@@ -68,7 +78,10 @@ class UndoController(
         onUndo { applied ->
             if (reported) return@onUndo
             reported = true
-            if (!applied && _pending.value == null) notify(nothingRestoredMessage)
+            when {
+                applied -> outcome.restored?.let(announce)
+                _pending.value == null -> notify(outcome.nothingRestored)
+            }
         }
     }
 
@@ -89,6 +102,7 @@ class UndoController(
             guard = guard,
             onUndo = onUndo
         )
+        announce(listOfNotNull(message, actionLabel).joinToString(", "))
         timeout?.cancel()
         timeout = scope.launch {
             delay(millis)
@@ -115,16 +129,23 @@ class UndoViewModel : ViewModel() {
 
     var timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
 
-    val controller = UndoController(viewModelScope) { timeoutMillis() }
+    var announce: (String) -> Unit = {}
+
+    val controller = UndoController(viewModelScope, { announce(it) }) { timeoutMillis() }
 }
 
 @Composable
 fun rememberAppUndoController(): UndoController {
     val holder: UndoViewModel = viewModel { UndoViewModel() }
     val accessibilityManager = LocalAccessibilityManager.current
-    DisposableEffect(holder, accessibilityManager) {
+    val announcer = rememberAccessibilityAnnouncer()
+    DisposableEffect(holder, accessibilityManager, announcer) {
         holder.timeoutMillis = { undoTimeoutMillis(accessibilityManager) }
-        onDispose { holder.timeoutMillis = { UNDO_TIMEOUT_MS } }
+        holder.announce = announcer
+        onDispose {
+            holder.timeoutMillis = { UNDO_TIMEOUT_MS }
+            holder.announce = {}
+        }
     }
     return holder.controller
 }

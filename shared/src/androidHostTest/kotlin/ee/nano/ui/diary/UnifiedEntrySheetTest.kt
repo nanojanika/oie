@@ -275,6 +275,29 @@ class UnifiedEntrySheetTest {
     }
 
     @Test
+    fun `the switch says sees or väljas so VoiceOver reads its state`() {
+        showHost({ baseState.copy(localMarkedDates = emptySet()) }, UndoController(TestScope()))
+        val switch = composeRule.onNodeWithTag(UNIFIED_MARKED_DAY_TAG)
+
+        switch.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "väljas"))
+        switch.performClick()
+        switch.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "sees"))
+    }
+
+    @Test
+    fun `the form title, person and date are one heading read before the close button`() {
+        showHost({ baseState }, UndoController(TestScope()))
+        val title = composeRule.onNodeWithTag(UNIFIED_TITLE_TAG).fetchSemanticsNode()
+
+        assertTrue(title.config.contains(SemanticsProperties.Heading))
+        assertEquals(-1f, title.config[SemanticsProperties.TraversalIndex])
+        assertEquals(
+            listOf("Päeva sisestus", "Sisestus: Mari", "04.05.2026"),
+            title.config[SemanticsProperties.Text].map { it.text }
+        )
+    }
+
+    @Test
     fun `the switch is off limits for a day outside the loaded month`() {
         showHost({ baseState.copy(calendarState = CalendarUiState.Loading) }, UndoController(TestScope()))
 

@@ -51,6 +51,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -72,6 +75,8 @@ import ee.nano.util.LocalAppLanguage
 internal const val UNIFIED_ENTRY_SHEET_TAG = "unified-entry-sheet"
 internal const val UNIFIED_MARKED_DAY_TAG = "unified-marked-day"
 internal const val UNIFIED_SAVE_TAG = "unified-entry-save"
+
+internal const val UNIFIED_TITLE_TAG = "unified-entry-title"
 internal const val UNIFIED_START_FIELD_TAG = "unified-course-start"
 internal const val UNIFIED_END_FIELD_TAG = "unified-course-end"
 
@@ -182,8 +187,9 @@ private fun ColumnScope.UnifiedEntryBody(
 private fun UnifiedEntryTopBar(displayDate: String, personLabel: String, onClose: () -> Unit) {
     val lang = LocalAppLanguage.current
     TopAppBar(
+        modifier = Modifier.semantics { isTraversalGroup = true },
         title = {
-            Column {
+            Column(modifier = Modifier.testTag(UNIFIED_TITLE_TAG).semantics(mergeDescendants = true) { heading(); traversalIndex = -1f }) {
                 Text(text = AppStrings.get("diary.unified.title", lang), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     text  = "${AppStrings.get("diary.entry_for", lang)} $personLabel",
@@ -210,7 +216,8 @@ private fun MarkedDaySwitch(checked: Boolean, enabled: Boolean, onChange: (Boole
             .fillMaxWidth()
             .heightIn(min = MIN_TOUCH_TARGET)
             .testTag(UNIFIED_MARKED_DAY_TAG)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .semantics { stateDescription = AppStrings.get(if (checked) "a11y.switch_on" else "a11y.switch_off", lang) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

@@ -5,7 +5,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.uikit.LocalUIViewController
 import ee.nano.ui.common.LocalUndoController
-import ee.nano.ui.common.rememberAccessibilityAnnouncer
 import ee.nano.util.iosShareRootPath
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
@@ -17,8 +16,7 @@ internal actual fun rememberCsvExportPlatform(
     val currentOnSaveResult = rememberUpdatedState(onSaveResult)
     val host = LocalUIViewController.current
     val undo = LocalUndoController.current
-    val announce = rememberAccessibilityAnnouncer()
-    return remember(host, undo, announce) {
+    return remember(host, undo) {
         object : CsvExportPlatform {
             override fun launchSave(fileName: String) = currentOnSaveResult.value(saveFileUrl(fileName))
 
@@ -39,7 +37,6 @@ internal actual fun rememberCsvExportPlatform(
 
             override fun showMessage(message: String, long: Boolean) {
                 undo.notify(message)
-                announce(message)
             }
         }
     }

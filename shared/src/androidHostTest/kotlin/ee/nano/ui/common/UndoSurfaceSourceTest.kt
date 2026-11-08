@@ -90,7 +90,7 @@ class UndoSurfaceSourceTest {
 
         val declaration = mainSources.single { it.name == "UndoController.kt" }.readText()
         assertEquals(2, construction.findAll(declaration.replace("class UndoController(", "")).count())
-        assertTrue(declaration.containsCode("val controller = UndoController(viewModelScope)"))
+        assertTrue(declaration.containsCode("val controller = UndoController(viewModelScope, { announce(it) }) { timeoutMillis() }"))
 
         val shell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
         assertTrue(shell.containsCode("val undoController = rememberAppUndoController()"))

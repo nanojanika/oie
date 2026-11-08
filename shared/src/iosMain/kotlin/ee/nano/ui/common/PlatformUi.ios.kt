@@ -16,6 +16,8 @@ import platform.Foundation.NSLocale
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIAccessibilityAnnouncementNotification
+import platform.UIKit.UIAccessibilityIsSwitchControlRunning
+import platform.UIKit.UIAccessibilityIsVoiceOverRunning
 import platform.UIKit.UIAccessibilityPostNotification
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -56,6 +58,9 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Navigatio
 actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
     { message -> UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message) }
 }
+
+actual fun screenReaderUndoTimeoutMillis(): Long? =
+    if (UIAccessibilityIsVoiceOverRunning() || UIAccessibilityIsSwitchControlRunning()) SCREEN_READER_UNDO_TIMEOUT_MS else null
 
 @Composable
 actual fun isPlatformImeVisible(): Boolean = false

@@ -35,6 +35,18 @@ class DayMarkRestoreOfferTest {
     }
 
     @Test
+    fun `the offer is read with its action and a restore is confirmed by voice`() = runTest {
+        val spoken = mutableListOf<String>()
+        val undo = UndoController(backgroundScope, spoken::add)
+
+        undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Local(null)))
+        undo.undo()
+
+        assertEquals(listOf("Päevamärge eemaldatud, Võta tagasi", "Päevamärge taastatud"), spoken)
+        assertNull("the confirmation is spoken, not shown", undo.pending.value)
+    }
+
+    @Test
     fun `undo restores the mark for the owner, a child and a dependent while each is shown`() = runTest {
         val undo = UndoController(backgroundScope)
         val removals = listOf(
