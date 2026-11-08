@@ -99,6 +99,11 @@ internal class FakePersonCacheRepository(
     override fun savePersonAvatar(uid: String, avatar: String) { avatars[uid] = avatar }
     override fun savePersonInactive(uid: String, inactive: Boolean) { this.inactive[uid] = inactive }
     override fun isPersonInactive(uid: String): Boolean = inactive[uid] ?: false
+
+    val held = mutableMapOf<String, Long>()
+    override fun removedDependentHeldSince(uid: String): Long? = held[uid]
+    override fun holdRemovedDependent(uid: String, sinceMillis: Long) { held[uid] = sinceMillis }
+    override fun releaseRemovedDependent(uid: String) { held.remove(uid) }
 }
 
 

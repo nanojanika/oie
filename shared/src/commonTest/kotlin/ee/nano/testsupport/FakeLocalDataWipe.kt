@@ -52,6 +52,11 @@ internal class FakeLocalDataWipe(
         stored.filter { it.table in PERSON_TABLES }.mapNotNull { it.targetUid }.toSet() +
             pendingCleanups?.cleanups.orEmpty().mapNotNull { it.targetUid }
 
+    val unsentTargets = mutableSetOf<String>()
+
+    override suspend fun hasUnsentForTarget(targetUid: String): Boolean =
+        targetUid in unsentTargets || pendingCleanups?.cleanups.orEmpty().any { it.targetUid == targetUid }
+
     val ownDeletions = mutableListOf<List<OwnDocIdentity>>()
 
     var swept: (OwnDocIdentity) -> SweptOwnRecord? = { null }

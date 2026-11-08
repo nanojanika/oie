@@ -57,8 +57,8 @@ class SyncService internal constructor(
     private val installRecord: InstallRecord,
     private val systemNotifications: SystemNotificationPlatform,
     private val reminderInstallState: ReminderSyncInstallState,
-    pendingCleanups: IPendingCleanupRepository,
-    ioDispatcher: CoroutineDispatcher,
+    private val pendingCleanups: IPendingCleanupRepository,
+    private val ioDispatcher: CoroutineDispatcher,
     private val clock: IClock,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     private val accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
@@ -148,7 +148,10 @@ class SyncService internal constructor(
             db = ::dbOrThrow,
             setLastError = { authManager.setLastError(it) },
             toListAgain = { it in profileStore.dependentsToAdopt() },
-        )
+        ),
+        RemovedDependentHolds(profileStore, clock, { reminders.rescheduleAllReminders() }) { depId ->
+            currentUid.value?.let { listenerManager.removeDependentListeners(depId); listenToDependentMarks(it, depId) }
+        },
     )
 
     private val reminderSyncManager = ReminderSyncManager(
@@ -161,7 +164,7 @@ class SyncService internal constructor(
         scope, ownRecords, localDataWipe, reminders, ownRoomLock,
         OwnSweepHolds(accountDeletionGuard.deletedDocuments) { profileStore.pendingIdentitySwitches().isNotEmpty() }
     )
-    internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock)
+    internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock, accountDeletionGuard)
 
     private val session =
         SessionStart(profileStore, firebase, authManager, scope, SessionStart.SignIns(::signInAnonymously, ::onSignedIn, ::closeDeletedSession))
@@ -433,7 +436,7 @@ class SyncService internal constructor(
         return accountDeletionGuard.runIfFree(false, ::replanAfterUnfinishedDeletion) {
             val uid = currentUid.value ?: return false
             val db = dbOrThrow()
-            val resend = FailedDeletionResend(uid, accountDeletionGuard, outbox, profileStore, scope)
+            val resend = FailedDeletionResend(uid, accountDeletionGuard, outbox, profileStore, scope, pendingCleanups, ioDispatcher)
             var remoteDone = false
             try {
                 accountDeletionGuard.markers.remoteStarting(uid)
@@ -572,7 +575,7 @@ class SyncService internal constructor(
             listenerManager.removeDependentListeners(depId); personCourses.forget(depId)
             dependentCleanup.resumeDependentDeletion(parentUid, depId)
         }
-    ) { p, d -> listenToDependentMarks(p, d) }
+    ) { p, d -> dependentCleanup.onDependentListed(d); listenToDependentMarks(p, d) }
 
     private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
         onHasParents = { reattachOwnListeners(ownUid) },

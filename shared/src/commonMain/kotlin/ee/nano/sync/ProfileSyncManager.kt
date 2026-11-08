@@ -77,6 +77,7 @@ class ProfileSyncManager(
     private var flaggedDependentIds: Set<String> = emptySet()
     private val deletionsInProgress = mutableSetOf<String>()
     private val sessionDependentIds = mutableSetOf<String>()
+    private val seenFlaggedIds = mutableSetOf<String>()
 
     private val _linkedChildrenConfirmedFor = MutableStateFlow<String?>(null)
     val linkedChildrenConfirmedFor: StateFlow<String?> = _linkedChildrenConfirmedFor.asStateFlow()
@@ -472,6 +473,8 @@ class ProfileSyncManager(
         }
     }
 
+    fun wasSeenDeleting(id: String): Boolean = synchronized(listenerLock) { id in seenFlaggedIds || id in deletionsInProgress }
+
     fun isDeletingHere(id: String): Boolean = synchronized(listenerLock) { id in deletionsInProgress }
 
     private suspend fun markRefs(depMarks: DocumentReference): List<DocumentReference> =
@@ -519,7 +522,10 @@ class ProfileSyncManager(
                     if (previousFromCache != null && !confirmsCache && snap.documentChanges.isEmpty()) return@addSnapshotListener
                     val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
                     val deps = snap.documents.filter { it.id !in flagged }.map { it.toDependentPerson() }
-                    synchronized(listenerLock) { flaggedDependentIds = flagged }
+                    synchronized(listenerLock) {
+                        flaggedDependentIds = flagged
+                        seenFlaggedIds += flagged
+                    }
                     publishDeletingIds()
                     _dependents.value = deps
                     if (!fromCache) _dependentsConfirmedFor.value = parentUid

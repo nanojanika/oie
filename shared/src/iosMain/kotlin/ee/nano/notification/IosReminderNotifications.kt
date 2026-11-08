@@ -120,16 +120,20 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
         willPresentNotification: UNNotification,
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
     ) {
-        if (IosNotificationCenter.payloadOf(willPresentNotification.request) == null) {
+        val payload = IosNotificationCenter.payloadOf(willPresentNotification.request)
+        if (payload == null) {
             withCompletionHandler(UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
             return
         }
-        if (droppedForAccountDeletion(ReminderEntryPoint.deletionGuard.since(), DELEGATE_TAG, "Reminder ${willPresentNotification.request.identifier}")) {
+        val what = "Reminder ${willPresentNotification.request.identifier}"
+        if (droppedForAccountDeletion(ReminderEntryPoint.deletionGuard.since(), DELEGATE_TAG, what) ||
+            heldAfterRemoval(ReminderEntryPoint.personCache, payload.targetUid, DELEGATE_TAG, what)
+        ) {
             withCompletionHandler(0UL)
-            return
+        } else {
+            ReminderEntryPoint.scheduler.requestRefill()
+            withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
         }
-        ReminderEntryPoint.scheduler.requestRefill()
-        withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList)
     }
 
     override fun userNotificationCenter(

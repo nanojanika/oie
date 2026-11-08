@@ -215,6 +215,34 @@ class AccountDeletionMarkerTest {
         assertEquals(State(Phase.AUTH, "me"), marker.read(), "finish did not clear it")
     }
 
+    @Test
+    fun `the kept deleted records stay while the account may survive and go once its remote part finished`() = runTest {
+        val backup = DeletedMarksBackup(directory)
+        fun keep() = backup.save("me", mapOf("marks/me/quickMarks/1" to emptyMap()))
+        val guard = AccountDeletionGuard(marker, backup)
+        keep()
+        assertFalse(guard.runIfFree(false) { guard.markers.remoteStarting("me"); false })
+        assertEquals(1, backup.pending().size, "a failed remote part keeps them")
+
+        assertTrue(guard.runIfFree(false) { guard.markers.remoteStarting("me"); guard.remoteFinished(); guard.localWiped("me"); true })
+        assertTrue(backup.pending().isEmpty(), "the account is gone")
+
+        keep()
+        marker.write(Phase.REMOTE, "me")
+        AccountDeletionGuard(marker, backup).finishInterrupted(backgroundScope, {}) {}
+        runCurrent()
+        assertEquals(1, backup.pending().size)
+        marker.write(Phase.LOCAL, "me")
+        AccountDeletionGuard(marker, backup).finishInterrupted(backgroundScope, {}) {}
+        runCurrent()
+        assertTrue(backup.pending().isEmpty())
+        keep()
+        marker.write(Phase.AUTH, "me")
+        AccountDeletionGuard(marker, backup).finishInterrupted(backgroundScope, {}) {}
+        runCurrent()
+        assertTrue(backup.pending().isEmpty(), "past the wipe too")
+    }
+
     private fun writeText(path: Path, text: String) {
         SystemFileSystem.sink(path).buffered().use { it.writeString(text) }
     }

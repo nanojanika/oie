@@ -40,6 +40,9 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.data.local.NoBackupDirectory
 import ee.nano.sync.AccountDeletionGuard
+import ee.nano.sync.DeletedMarksBackup
+import ee.nano.sync.DeletedMarksWriteBack
+import ee.nano.sync.FirestoreMissingMarksWriter
 import ee.nano.sync.AccountDeletionMarker
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.FirestoreDependentAdoption
@@ -81,7 +84,7 @@ internal object SyncBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideAccountDeletionGuard(directory: NoBackupDirectory): AccountDeletionGuard =
-        AccountDeletionGuard(marker = AccountDeletionMarker(directory))
+        AccountDeletionGuard(marker = AccountDeletionMarker(directory), deletedMarks = DeletedMarksBackup(directory))
 
     @Provides
     @SingleIn(AppScope::class)
@@ -297,6 +300,11 @@ internal object SyncBindings {
         outbox = outbox,
         childCopies = LocalPersonCopyRemoval(reminders = reminders, localDataWipe = localDataWipe),
         adoption = FirestoreDependentAdoption(firebase = firebase),
-        queues = TidyUpQueues(outboxFlush = outboxFlush, deletionGuard = accountDeletionGuard),
+        queues = TidyUpQueues(
+            outboxFlush = outboxFlush, deletionGuard = accountDeletionGuard,
+            deletedMarks = DeletedMarksWriteBack(
+                accountDeletionGuard.deletedMarks, accountDeletionGuard, FirestoreMissingMarksWriter(firebase = firebase), profileStore::dependentsToAdopt,
+            ),
+        ),
     )
 }

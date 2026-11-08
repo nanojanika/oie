@@ -4,7 +4,9 @@ import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import ee.nano.data.remote.FirestoreFields
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.sync.SyncedCollection
@@ -12,23 +14,32 @@ import ee.nano.util.AppLog
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 
+@Suppress("LongParameterList", "TooManyFunctions")
 internal class FailedDeletionResend(
     private val uid: String,
     private val guard: AccountDeletionGuard,
     private val outbox: IOutboxRepository,
     private val profileStore: ISyncProfileStore,
     private val scope: CoroutineScope,
+    private val pendingCleanups: IPendingCleanupRepository,
+    private val disk: CoroutineDispatcher,
 ) {
     private val documents = guard.deletedDocuments
 
     private val read = HashMap<String, Pair<DocumentReference, RawDocumentData>>()
 
     private val deleted = LinkedHashSet<String>()
+
+    private val keptFiles = mutableListOf<Path>()
+    private val keptLock = SynchronizedObject()
 
     private val queued = HashSet<String>()
 
@@ -54,8 +65,22 @@ internal class FailedDeletionResend(
             if (person in skipped) return@forEach
             outbox.requeueSyncedRecords(if (person == uid) null else person, collection, ids).forEach { queued += "$person/$name/$it" }
         }
+        val sent = paths.filter { it in read && personOf(it) !in skipped }
+        guard.deletedMarks?.let { backup ->
+            val deletedHere = tombstoned()
+            val keep = sent.filterNot { requeued(it) || keysOf(it).any { key -> key in deletedHere } }
+            backup.save(uid, keep.mapNotNull { path -> keptOrNull(path)?.let { path to it } }.toMap())
+                ?.let { file -> synchronized(keptLock) { keptFiles += file } }
+        }
         documents.deleting(paths)
-        paths.filterTo(deleted) { it in read && personOf(it) !in skipped }
+        deleted += sent
+    }
+
+    private fun keptOrNull(path: String): Map<String, Any?>? = try {
+        read.getValue(path).second.kept()
+    } catch (e: IllegalArgumentException) {
+        AppLog.w(TAG, "A deleted record holds a value that is not kept; left out", e)
+        null
     }
 
     fun beforeDependentsCommit(batch: List<DocumentReference>) {
@@ -81,6 +106,25 @@ internal class FailedDeletionResend(
         }
     }
 
+    private fun removeKept(paths: Set<String>) {
+        val backup = guard.deletedMarks ?: return
+        try {
+            synchronized(keptLock) { keptFiles.toList() }.forEach { backup.remove(it, paths) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Dropping the written-back records from the kept copy failed", e)
+        }
+    }
+
+    private suspend fun tombstoned(): Set<String> =
+        pendingCleanups.getPendingRemoteCleanups().mapNotNullTo(HashSet()) { cleanup ->
+            TOMBSTONE_COLLECTIONS[cleanup.kind]?.let { "${cleanup.targetUid ?: uid}/$it/${cleanup.loserId}" }
+        }
+
+    private fun keysOf(path: String): List<String> =
+        documents.marksOf(listOf(path)).flatMap { (key, ids) -> ids.map { "${key.first}/${key.second}/$it" } }
+
     private fun requeued(path: String): Boolean =
         documents.marksOf(listOf(path)).any { (key, ids) -> ids.any { "${key.first}/${key.second}/$it" in queued } }
 
@@ -91,6 +135,7 @@ internal class FailedDeletionResend(
             try {
                 batch.commit()
                 documents.forget(paths)
+                withContext(disk) { removeKept(paths.toSet()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -106,6 +151,15 @@ internal class FailedDeletionResend(
         const val TAG = "SyncService"
         const val DEPENDENT_PARTS = 6
         const val DEPENDENT_ID = 3
+
+        val TOMBSTONE_COLLECTIONS = mapOf(
+            PendingRemoteCleanup.KIND_DELETE_QUICK_MARK to "quickMarks",
+            PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK to "symptomMarks",
+            PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY to "diaryEntries",
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY to "medicationEntries",
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD to "medicationRecords",
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG to "medicationTakenLogs",
+        )
 
         val COLLECTIONS = mapOf(
             "quickMarks" to SyncedCollection.QUICK_MARKS,

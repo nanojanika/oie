@@ -53,6 +53,7 @@ class UserProfileStorePrefsParityTest {
         store.savePersonType("kid", IPersonCacheRepository.TYPE_CHILD)
         store.savePersonAvatar("kid", "🐸")
         store.savePersonInactive("kid", true)
+        store.holdRemovedDependent("dep-7", 1_761_000_000_000L)
         store.restoreLegacyGuestBackup()
 
         val expected = mapOf(
@@ -79,11 +80,15 @@ class UserProfileStorePrefsParityTest {
             "person_type_kid" to "child",
             "person_avatar_kid" to "🐸",
             "person_inactive_kid" to true,
+            "person_removal_held_dep-7" to 1_761_000_000_000L,
             "prefs_schema_version" to 1,
         )
         assertEquals(expected.keys, prefs.all.keys)
         assertEquals<Map<String, Any?>>(expected, prefs.all)
-        assertTrue(prefs.all.values.none { it is Long || it is Float }, "only String, Int, Boolean and Set values: ${prefs.all}")
+        assertTrue(
+            prefs.all.filterKeys { !it.startsWith("person_removal_held_") }.values.none { it is Long || it is Float },
+            "only String, Int, Boolean and Set values besides the holds: ${prefs.all}"
+        )
 
         val restarted = UserProfileStore(SharedPreferencesStore(prefs()))
         assertEquals(
@@ -104,6 +109,7 @@ class UserProfileStorePrefsParityTest {
         store.setLanguage(AppLanguage.EN)
         store.setThemeMode(ThemeMode.SYSTEM)
         store.savePersonName("kid", "Kai")
+        store.holdRemovedDependent("dep-7", 1L)
 
         store.clearProfile()
 
@@ -141,6 +147,8 @@ class UserProfileStorePrefsParityTest {
         assertEquals(IPersonCacheRepository.TYPE_CHILD, store.getPersonType("kid"))
         assertEquals("🐸", store.getPersonAvatar("kid"))
         assertTrue(store.isPersonInactive("kid"))
+        assertEquals(1_761_000_000_000L, store.removedDependentHeldSince("dep-7"))
+        assertEquals(null, store.removedDependentHeldSince("kid"))
         store.restoreLegacyGuestBackup()
         assertEquals("Mari", store.get().nickname)
         assertEquals(1, prefs().getInt("prefs_schema_version", 0))
@@ -183,6 +191,7 @@ class UserProfileStorePrefsParityTest {
                 <string name="person_type_kid">child</string>
                 <string name="person_avatar_kid">🐸</string>
                 <boolean name="person_inactive_kid" value="true" />
+                <long name="person_removal_held_dep-7" value="1761000000000" />
                 <int name="prefs_schema_version" value="1" />
             </map>
         """.trimIndent()

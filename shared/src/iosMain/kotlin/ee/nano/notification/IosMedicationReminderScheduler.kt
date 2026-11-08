@@ -306,12 +306,13 @@ internal class IosMedicationReminderScheduler(
             val deletions = deletionGuard.since()
             val entries = medications.getActiveMedicationEntries(DateUtils.today(clock))
             val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
-            val enabledEntries = entries.filter { it.reminderEnabled }
+            val enabledEntries = entries.filter { it.reminderEnabled && !heldAfterRemoval(personCache, it.targetUid, TAG) }
 
             AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
             for (entry in enabledEntries) {
                 if (!deletions.isClear()) return
+                if (heldAfterRemoval(personCache, entry.targetUid, TAG)) continue
                 val record = records[entry.medicationId]
                 val personName = personCache.getPersonName(entry.targetUid)
                 scheduleReminder(entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)
@@ -357,6 +358,7 @@ internal class IosMedicationReminderScheduler(
         val now = nowMillis()
         val today = ReminderPlanning.tallinnDate(now)
         val snapshot = synchronized(lock) { courses.mapValues { (key, course) -> (versions[key] ?: 0L) to course } }
+            .filterValues { (_, course) -> !heldAfterRemoval(personCache, course.payload.targetUid, TAG) }
         val databaseOpen = isDatabaseOpen()
 
         val outcomes = mutableMapOf<String, CourseOutcome>()
