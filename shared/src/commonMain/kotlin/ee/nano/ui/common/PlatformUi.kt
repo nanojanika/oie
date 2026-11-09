@@ -10,7 +10,8 @@ expect fun monotonicNowMillis(): Long
 
 expect fun wallClockNowMillis(): Long
 
-expect fun refreshNotificationCategories(language: AppLanguage)
+@Composable
+expect fun NotificationCategoriesLanguageEffect(language: AppLanguage)
 
 @Composable
 expect fun PlatformInteractionEffects(content: @Composable () -> Unit)

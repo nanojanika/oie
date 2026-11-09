@@ -155,7 +155,7 @@ class FirebaseTargetTest {
             "debug = BuildConfig.DEBUG",
             "useFirebaseEmulators = BuildConfig.USE_FIREBASE_EMULATORS",
             "firebaseDebugProduction = BuildConfig.FIREBASE_DEBUG_PRODUCTION",
-            "flags = resolveFirebaseFlags(requested)",
+            "flags = startFlags(requested, firebaseUp = checkFirebase()) { resolveFirebaseFlags(it) }",
             "debugBuild = requested.debug",
             "emulators = requested.useFirebaseEmulators",
             "unmarkedFirestoreCache = requested.debug && hasUnmarkedFirestoreCache()",
@@ -163,6 +163,50 @@ class FirebaseTargetTest {
             "FirebaseTarget.markEmulatorData(noBackupFilesDir)",
             "production = requested.firebaseDebugProduction",
         ).forEach { assertTrue("PollenApp no longer resolves with $it", app.contains(it)) }
+        assertFalse("a missing default Firebase app must not fail the start", app.contains("checkNotNull(FirebaseApp"))
+        assertTrue(
+            "the flags are chosen, with Firebase checked, before the runtime starts",
+            app.indexOf("firebaseUp = checkFirebase()") in 0 until app.indexOf("startAndroidRuntime(this, flags)"),
+        )
+    }
+
+    @Test
+    fun `only a loopback emulator host escapes android 17's local network block`() {
+        listOf("localhost", " LOCALHOST ", "127.0.0.1", "127.0.0.2", "::1", "[::1]").forEach {
+            assertEquals(it, true, PollenApp.isLoopback(it))
+        }
+        listOf("10.0.2.2", "192.168.1.5", "host.example", "1270.0.0.1x").forEach {
+            assertEquals(it, false, PollenApp.isLoopback(it))
+        }
+    }
+
+    @Test
+    fun `firebase is up with the auto-initialised app, or with one a manual init makes`() {
+        val none = { throw IllegalStateException("Default FirebaseApp is not initialized in this process") }
+        assertTrue(PollenApp.firebaseUp(existing = { Any() }, initialize = { error("not asked") }))
+        assertTrue(PollenApp.firebaseUp(existing = none, initialize = { Any() }))
+        assertFalse("no google-services values: initializeApp returns null", PollenApp.firebaseUp(existing = none, initialize = { null }))
+        assertFalse(PollenApp.firebaseUp(existing = none, initialize = { throw IllegalArgumentException("bad config") }))
+    }
+
+    @Test
+    fun `without firebase the app starts offline and resolves no target, so no marker is written`() {
+        var resolved = 0
+        val resolve = { flags: BuildFlags -> resolved++; flags }
+        listOf(
+            BuildFlags.PRODUCTION,
+            BuildFlags(debug = true, useFirebaseEmulators = true, firebaseEmulatorHost = "10.0.2.2", firebaseDebugProduction = true),
+        ).forEach { requested ->
+            val flags = PollenApp.startFlags(requested, firebaseUp = false, resolve = resolve)
+            assertFalse(flags.firebaseConfigured)
+            assertFalse(flags.useFirebaseEmulators)
+            assertFalse(flags.firebaseDebugProduction)
+            assertEquals(requested.debug, flags.debug)
+        }
+        assertEquals(0, resolved)
+
+        assertEquals(BuildFlags.PRODUCTION, PollenApp.startFlags(BuildFlags.PRODUCTION, firebaseUp = true, resolve = resolve))
+        assertEquals(1, resolved)
     }
 
     @Test

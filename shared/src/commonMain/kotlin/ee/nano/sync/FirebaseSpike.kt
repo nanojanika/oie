@@ -6,6 +6,7 @@ import kotlin.coroutines.cancellation.CancellationException
 object FirebaseSpike {
     @Suppress("TooGenericExceptionCaught")
     suspend fun run(flags: BuildFlags): String {
+        if (!flags.firebaseConfigured) return "Firebase off (no default Firebase app)"
         if (flags.debug && !flags.useFirebaseEmulators && !flags.firebaseDebugProduction) {
             return "Firebase off (debug build without opt-in, as pollen)"
         }

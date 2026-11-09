@@ -52,7 +52,7 @@ import ee.nano.ui.common.rememberAppUndoController
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.rememberWindowSizeClass
 import ee.nano.ui.common.monotonicNowMillis
-import ee.nano.ui.common.refreshNotificationCategories
+import ee.nano.ui.common.NotificationCategoriesLanguageEffect
 import ee.nano.ui.diary.COURSE_FOCUS_WAIT_MS
 import ee.nano.ui.diary.CalendarRoute
 import ee.nano.ui.diary.CourseFocus
@@ -82,7 +82,7 @@ fun AppShell(
     val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
     val accountDeletionRunning by appViewModel.accountDeletionRunning.collectAsStateWithLifecycle()
 
-    LaunchedEffect(currentLanguage) { refreshNotificationCategories(currentLanguage) }
+    NotificationCategoriesLanguageEffect(currentLanguage)
 
     val (initialSectionName, initialSubTabName) = remember {
         startSection(forcePollenTab, profile.resolvedDefaultTab).name to

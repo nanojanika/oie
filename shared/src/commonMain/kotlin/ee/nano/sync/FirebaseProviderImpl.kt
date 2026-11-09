@@ -11,7 +11,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 class FirebaseProviderImpl(private val flags: BuildFlags) : IFirebaseProvider {
     override val isAvailable: Boolean
-        get() = !flags.debug || flags.useFirebaseEmulators || flags.firebaseDebugProduction
+        get() = flags.firebaseConfigured && (!flags.debug || flags.useFirebaseEmulators || flags.firebaseDebugProduction)
 
     override val auth: FirebaseAuth
         get() = Firebase.auth.also { configureEmulators(it, Firebase.firestore) }
