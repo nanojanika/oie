@@ -144,10 +144,51 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
     }
 }
 
-tasks.matching {
-    it.name == "linkDebugTestIosSimulatorArm64" || it.name == "iosSimulatorArm64Test"
-}.configureEach {
-    enabled = false
+val iosTestFirebase = providers.gradleProperty("oie.iosTestFirebase").orNull?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+val iosTestRun = providers.gradleProperty("oie.iosTestRun").orNull == "true"
+tasks.matching { it.name == "linkDebugTestIosSimulatorArm64" }.configureEach { enabled = iosTestFirebase != null }
+tasks.matching { it.name == "iosSimulatorArm64Test" }.configureEach { enabled = iosTestFirebase != null && iosTestRun }
+if (iosTestFirebase != null) {
+    val products = iosTestFirebase.resolve("DerivedData/Build/Products/Debug-iphonesimulator")
+    val stubs = iosTestFirebase.resolve("stubs")
+    val stubbed = listOf("FirebaseCore", "FirebaseAuth", "FirebaseFirestore")
+    val objects = products.listFiles { file -> file.name.endsWith(".o") && file.nameWithoutExtension !in stubbed }.orEmpty()
+        .sortedBy { it.name }
+    val developerDir = providers.exec {
+        commandLine("xcode-select", "-p")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    val swiftCompatibility = file("$developerDir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator")
+    val frameworks = listOf(
+        "FirebaseFirestoreInternal", "absl", "grpc", "grpcpp", "openssl_grpc",
+        "SystemConfiguration", "Security", "UIKit", "Network", "AuthenticationServices", "SafariServices",
+        "LocalAuthentication", "CoreTelephony",
+    ).flatMap { listOf("-framework", it) }
+    kotlin.targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>()
+        .matching { it.name == "iosSimulatorArm64" }
+        .configureEach {
+            binaries.getTest("DEBUG").linkerOpts(
+                listOf(
+                    "-F", products.absolutePath, "-F", stubs.absolutePath, "-ObjC",
+                    "-L", swiftCompatibility.absolutePath, "-L", "/usr/lib/swift", "-lc++", "-lz", "-lsqlite3",
+                ) + frameworks + objects.map { it.absolutePath }
+            )
+        }
+    tasks.matching { it.name == "linkDebugTestIosSimulatorArm64" }.configureEach {
+        val stubFiles = stubbed.associateWith { stubs.resolve("$it.framework/$it") }
+        inputs.files(objects + stubFiles.values.filter { it.isFile }).withPropertyName("iosTestFirebase")
+        val missing = stubFiles.filterValues { !it.isFile }.keys.toList()
+        val toolchainFound = swiftCompatibility.isDirectory
+        val objectsFound = objects.isNotEmpty()
+        val folder = iosTestFirebase.path
+        doFirst {
+            check(missing.isEmpty() && objectsFound) {
+                "No complete simulator Firebase build in $folder (missing: ${missing.ifEmpty { listOf("objects") }}): " +
+                    "run scripts/ios-test-firebase.sh"
+            }
+            check(toolchainFound) { "No Xcode toolchain at $developerDir: select Xcode with `sudo xcode-select -s`" }
+        }
+    }
 }
 
 dependencies {

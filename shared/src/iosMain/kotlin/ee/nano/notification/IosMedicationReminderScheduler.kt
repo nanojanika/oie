@@ -402,27 +402,11 @@ internal class IosMedicationReminderScheduler(
             decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
         }
         val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
-        val candidates = mutableListOf<WindowCandidate<ReminderPayload>>()
-        settled.fireNow?.let { missed ->
-            candidates += WindowCandidate(
-                now,
-                ReminderRolling.occurrenceRequestId(alarmIdentity, today),
-                payload.copy(triggerMillis = missed, isSnooze = false, doseDay = today, snoozeCount = 0)
-            )
-        }
-        if (!settled.stopped) {
-            ReminderRolling.upcoming(settled.next, ReminderRolling.WINDOW_LIMIT, advance) { trigger ->
-                val day = ReminderPlanning.tallinnDate(trigger)
-                decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict()
-            }.forEach { trigger ->
-                val day = ReminderPlanning.tallinnDate(trigger)
-                candidates += WindowCandidate(
-                    trigger,
-                    ReminderRolling.occurrenceRequestId(alarmIdentity, day),
-                    payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0)
-                )
-            }
-        }
+        val candidates = settled.windowShowings(
+            now, alarmIdentity, advance,
+            verdict = { _, day -> decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict() },
+            showing = { trigger, day -> payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0) },
+        ).toMutableList()
         val snooze = course.snooze?.takeIf { it.triggerMillis > now }?.takeIf { snoozed ->
             val day = ReminderPlanning.tallinnDate(snoozed.triggerMillis)
             decideReminderDelivery(validator.validate(day), isSnooze = true, today = day, doseDay = snoozed.doseDay ?: day).displayNotification
@@ -449,7 +433,10 @@ internal class IosMedicationReminderScheduler(
         val keep = window.mapTo(HashSet()) { it.identifier }
         val pending = IosNotificationCenter.pendingRequests().filter { ReminderRolling.isReminderRequest(it.identifier) }
         IosNotificationCenter.removePending(
-            pending.filter { it.identifier !in keep && !IosReminderTriggers.isImmediate(it.trigger) }.map { it.identifier }
+            ReminderRefill.withdrawnRequests(
+                pending.map { PendingReminder(it.identifier, IosReminderTriggers.isImmediate(it.trigger)) },
+                keep,
+            )
         )
         val pendingById = pending.associateBy { it.identifier }
         val lang = profile.getLanguage()
@@ -470,13 +457,12 @@ internal class IosMedicationReminderScheduler(
     }
 
     private suspend fun collapseDelivered() {
-        val older = IosNotificationCenter.deliveredNotifications()
-            .mapNotNull { shown -> IosNotificationCenter.payloadOf(shown.request)?.let { courseKey(it.targetUid, it.entryId) to shown } }
-            .groupBy({ it.first }, { it.second })
-            .values
-            .flatMap { shown -> shown.sortedByDescending { it.date.timeIntervalSince1970 }.drop(1) }
-            .map { it.request.identifier }
-        IosNotificationCenter.removeDelivered(older)
+        val shown = IosNotificationCenter.deliveredNotifications().mapNotNull { shown ->
+            IosNotificationCenter.payloadOf(shown.request)?.let {
+                DeliveredShowing(shown.request.identifier, courseKey(it.targetUid, it.entryId), shown.date.timeIntervalSince1970)
+            }
+        }
+        IosNotificationCenter.removeDelivered(ReminderRefill.supersededShowings(shown))
     }
 
     private fun showingText(payload: ReminderPayload, lang: AppLanguage): Pair<String, String> {
