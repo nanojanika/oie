@@ -39,7 +39,7 @@ class TrendChartModelTest {
     @Test
     fun `a marked in-between day shows its icon and no number`() {
         val day = inBetweenSymptomDays(
-            setOf(d3), grid, mapOf(d3 to 5), mapOf(d3 to HealthEvent(d3, hasQuickMark = true, symptomSeverity = 5))
+            setOf(d3), grid, mapOf(d3 to 5), mapOf(d3 to HealthEvent(d3, hasMarkedDay = true, symptomSeverity = 5))
         ).single()
         assertTrue(day.isMarkedDay)
         assertEquals(null, day.badgeFeeling)
@@ -134,7 +134,7 @@ class TrendChartModelTest {
     fun `one day mark in the range puts the marked-day item in the legend`() {
         val withMark = mapOf(
             d1 to HealthEvent(d1, symptomSeverity = 5),
-            d3 to HealthEvent(d3, hasQuickMark = true)
+            d3 to HealthEvent(d3, hasMarkedDay = true)
         )
         assertTrue(trendLegendShowsMarkedDay(withMark))
     }

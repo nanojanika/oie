@@ -96,7 +96,7 @@ class SymptomDayLegendTest {
         showChart(
             mapOf(
                 d2 to HealthEvent(d2, symptomSeverity = 3, symptomIds = listOf(1L)),
-                d3 to HealthEvent(d3, hasQuickMark = true, symptomIds = listOf(2L))
+                d3 to HealthEvent(d3, hasMarkedDay = true, symptomIds = listOf(2L))
             )
         )
 

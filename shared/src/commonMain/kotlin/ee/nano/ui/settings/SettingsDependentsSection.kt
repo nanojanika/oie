@@ -74,7 +74,6 @@ internal fun SettingsDependentDialogs(
     dependents: List<DependentPerson>,
     deletingDependentIds: Set<String>,
     lang: AppLanguage,
-    enabled: Boolean = true,
     onCreateDependent: (String, String) -> Unit,
     onUpdateDependent: (String, String, String) -> Unit,
     onDeleteDependent: (String) -> Unit
@@ -82,14 +81,14 @@ internal fun SettingsDependentDialogs(
     val dependentToDelete = state.dependentToDeleteId?.let { id -> dependents.find { it.id == id } }
     dependentToDelete?.let { dep ->
         DeleteDependentDialog(
-            dep, deletingDependentIds, lang, enabled,
+            dep, deletingDependentIds, lang,
             isPending = { state.dependentToDeleteId == dep.id }, onClose = { state.dependentToDeleteId = null }, onDeleteDependent
         )
     }
-    if (state.showAddDependentDialog) AddDependentDialog(state, lang, enabled, onCreateDependent)
+    if (state.showAddDependentDialog) AddDependentDialog(state, lang, onCreateDependent)
     val editingDependent = state.editingDependentId?.let { id -> dependents.find { it.id == id } }
     editingDependent?.let { dependent ->
-        key(dependent.id) { EditDependentDialog(state, dependent, lang, enabled, onUpdateDependent) }
+        key(dependent.id) { EditDependentDialog(state, dependent, lang, onUpdateDependent) }
     }
 }
 
@@ -99,10 +98,9 @@ internal fun SettingsDependentsSection(
     dependents: List<DependentPerson>,
     deletingDependentIds: Set<String>,
     isFirebase: Boolean,
-    lang: AppLanguage,
-    enabled: Boolean = true
+    lang: AppLanguage
 ) {
-    DependentsList(state, dependents, deletingDependentIds, isFirebase && enabled, lang, enabled, onDelete = { state.dependentToDeleteId = it })
+    DependentsList(state, dependents, deletingDependentIds, isFirebase, lang, onDelete = { state.dependentToDeleteId = it })
 }
 
 @Composable
@@ -110,7 +108,6 @@ private fun DeleteDependentDialog(
     dep: DependentPerson,
     deletingDependentIds: Set<String>,
     lang: AppLanguage,
-    enabled: Boolean,
     isPending: () -> Boolean,
     onClose: () -> Unit,
     onDeleteDependent: (String) -> Unit
@@ -132,7 +129,6 @@ private fun DeleteDependentDialog(
                         onDeleteDependent(dep.id)
                     }
                 },
-                enabled = enabled,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) { Text(AppStrings.get("action.delete", lang)) }
         },
@@ -145,7 +141,7 @@ private fun DeleteDependentDialog(
 }
 
 @Composable
-private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, enabled: Boolean, onCreateDependent: (String, String) -> Unit) {
+private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, onCreateDependent: (String, String) -> Unit) {
     AlertDialog(
         onDismissRequest = {
             state.showAddDependentDialog = false
@@ -179,7 +175,7 @@ private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, e
                     state.depNicknameInput = ""
                     state.depAvatarInput   = AVATAR_OPTIONS.first()
                 },
-                enabled  = state.depNicknameInput.isNotBlank() && enabled
+                enabled  = state.depNicknameInput.isNotBlank()
             ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
@@ -197,7 +193,6 @@ private fun EditDependentDialog(
     state: DependentDialogState,
     dependent: DependentPerson,
     lang: AppLanguage,
-    enabled: Boolean,
     onUpdateDependent: (String, String, String) -> Unit
 ) {
     var editNicknameInput by rememberSaveable { mutableStateOf(if (isMissingNickname(dependent.nickname, NicknameKind.PERSON)) "" else dependent.nickname) }
@@ -229,7 +224,7 @@ private fun EditDependentDialog(
                     onUpdateDependent(dependent.id, editNicknameInput.trim(), editAvatarInput)
                     state.editingDependentId = null
                 },
-                enabled = editNicknameInput.isNotBlank() && enabled
+                enabled = editNicknameInput.isNotBlank()
             ) { Text(AppStrings.get("action.save", lang)) }
         },
         dismissButton = {
@@ -245,9 +240,8 @@ private fun DependentsList(
     state: DependentDialogState,
     dependents: List<DependentPerson>,
     deletingDependentIds: Set<String>,
-    addEnabled: Boolean,
+    isFirebase: Boolean,
     lang: AppLanguage,
-    enabled: Boolean,
     onDelete: (String) -> Unit
 ) {
     HorizontalDivider()
@@ -263,7 +257,7 @@ private fun DependentsList(
     OutlinedButton(
         onClick  = { state.showAddDependentDialog = true },
         modifier = Modifier.fillMaxWidth(),
-        enabled  = addEnabled
+        enabled  = isFirebase
     ) {
         Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -283,8 +277,7 @@ private fun DependentsList(
                 person    = dep,
                 onEdit    = { state.editingDependentId = dep.id },
                 onDelete  = { onDelete(dep.id) },
-                deleteEnabled = enabled && dep.id !in deletingDependentIds,
-                editEnabled = enabled
+                deleteEnabled = dep.id !in deletingDependentIds
             )
         }
     }

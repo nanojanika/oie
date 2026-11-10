@@ -21,8 +21,8 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 @Composable
-internal fun AccountDeletionGate(running: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    if (running) AccountDeletionProgressScreen(modifier) else content()
+internal fun AccountDeletionGate(running: Boolean, content: @Composable () -> Unit) {
+    if (running) AccountDeletionProgressScreen() else content()
 }
 
 @Composable

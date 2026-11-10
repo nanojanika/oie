@@ -62,7 +62,6 @@ fun LinkedParentRow(
 fun LinkedChildRow(
     child:    LinkedChild,
     modifier: Modifier = Modifier,
-    unlinkEnabled: Boolean = true,
     onUnlink: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -93,12 +92,11 @@ fun LinkedChildRow(
                 }
             }
         }
-        IconButton(onClick = onUnlink, enabled = unlinkEnabled) {
+        IconButton(onClick = onUnlink) {
             Icon(
                 Icons.Default.Delete,
                 contentDescription = AppStrings.get("settings.remove", lang),
-                tint = if (unlinkEnabled) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                tint = MaterialTheme.colorScheme.error
             )
         }
     }
@@ -110,8 +108,7 @@ fun DependentPersonRow(
     onEdit:     () -> Unit,
     onDelete:  () -> Unit,
     modifier:  Modifier = Modifier,
-    deleteEnabled: Boolean = true,
-    editEnabled: Boolean = true
+    deleteEnabled: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -139,12 +136,11 @@ fun DependentPersonRow(
             }
         }
         Row {
-            IconButton(onClick = onEdit, enabled = editEnabled) {
+            IconButton(onClick = onEdit) {
                 Icon(
                     Icons.Default.Edit,
                     contentDescription = AppStrings.get("action.edit", lang),
-                    tint = if (editEnabled) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
             IconButton(onClick = onDelete, enabled = deleteEnabled) {

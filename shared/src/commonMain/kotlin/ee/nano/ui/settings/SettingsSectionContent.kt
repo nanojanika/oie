@@ -105,7 +105,7 @@ fun SettingsScreen(
 
     val dependentDialogs = rememberDependentDialogState()
     SettingsDependentDialogs(
-        dependentDialogs, state.dependents, state.deletingDependentIds, lang, enabled = !state.accountDeletionRunning,
+        dependentDialogs, state.dependents, state.deletingDependentIds, lang,
         onCreateDependent = { nickname, avatar -> onEvent(SettingsEvent.CreateDependent(nickname, avatar)) },
         onUpdateDependent = { id, nickname, avatar -> onEvent(SettingsEvent.UpdateDependent(id, nickname, avatar)) },
         onDeleteDependent = { onEvent(SettingsEvent.DeleteDependent(it)) }
@@ -118,8 +118,6 @@ fun SettingsScreen(
             compactHeight = compactHeight,
             onLanguageChanged = onLanguageChanged
         )
-
-        AccountDeletionBanner(state.accountDeletionRunning, lang, Modifier.widthIn(max = 640.dp).align(Alignment.CenterHorizontally))
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -161,10 +159,9 @@ private fun SettingsPeopleSections(
     val copyToClipboard = rememberClipboardWriter()
     val profile = state.profile
     val isFirebase = state.isFirebaseAvailable
-    val enabled = !state.accountDeletionRunning
     if (profile.isParent) {
         SettingsRelationRequests(
-            state.roleChangeRequests, state.accountDeletionRequests, lang, enabled,
+            state.roleChangeRequests, state.accountDeletionRequests, lang,
             onApproveRoleChange = { onEvent(SettingsEvent.ApproveRoleChange(it)) },
             onDenyRoleChange = { onEvent(SettingsEvent.DenyRoleChange(it)) },
             onApproveAccountDeletion = { onEvent(SettingsEvent.ApproveAccountDeletion(it)) },
@@ -181,12 +178,11 @@ private fun SettingsPeopleSections(
         linkChildAndWait = linkCalls.linkAndWait,
         onClearError = { onEvent(SettingsEvent.ClearLastError) },
         hasChildData = { it in state.childrenWithData },
-        enabled = enabled,
         onUnlinkChild = { onEvent(SettingsEvent.UnlinkChild(it)) }
     )
 
     if (profile.isParent) {
-        SettingsDependentsSection(dependentDialogs, state.dependents, state.deletingDependentIds, isFirebase, lang, enabled)
+        SettingsDependentsSection(dependentDialogs, state.dependents, state.deletingDependentIds, isFirebase, lang)
     }
 }
 

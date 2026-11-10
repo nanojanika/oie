@@ -26,7 +26,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -280,18 +279,6 @@ class SettingsViewModelTest {
         SettingsEvent.UpdateDependent("dep", "Vanaema", "👵") to "updateDependent",
         SettingsEvent.DeleteDependent("dep") to "deleteDependent",
     )
-
-    @Test
-    fun `the state follows a running account deletion`() {
-        val vm = viewModel()
-        assertFalse(vm.uiState.value.accountDeletionRunning)
-
-        sync.accountDeletionRunning.value = true
-        assertTrue(vm.refreshUiState().value.accountDeletionRunning)
-
-        sync.accountDeletionRunning.value = false
-        assertFalse(vm.refreshUiState().value.accountDeletionRunning)
-    }
 
     @Test
     fun `while an account deletion runs every account change is ignored, and handled again after`() {

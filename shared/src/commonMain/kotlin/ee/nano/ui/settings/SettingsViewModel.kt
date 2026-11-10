@@ -59,7 +59,6 @@ class SettingsViewModel(
         linkedChildrenData.linkedChildren, linkedParentsData.linkedParentsList, dependentsData.dependents, _deletingDependentIds,
         linkedChildrenData.childrenDiaryEntries, linkedChildrenData.childrenSymptomMarks,
         linkedChildrenData.childrenQuickMarks, linkedChildrenData.childrenMedicationEntries,
-        accountCommands.accountDeletionRunning,
     )
 
     private fun stateNow() = SettingsScreenState(
@@ -75,7 +74,6 @@ class SettingsViewModel(
         dependents = dependentsData.dependents.value,
         deletingDependentIds = _deletingDependentIds.value,
         childrenWithData = childrenWithData(),
-        accountDeletionRunning = accountCommands.accountDeletionRunning.value,
     )
 
     private fun childrenWithData(): Set<String> = listOf(
