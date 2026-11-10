@@ -216,6 +216,7 @@ internal object SyncBindings {
         restoreChecks: RestoredQueueChecks,
         writeOrder: RemoteWriteOrder,
         deletionGuard: AccountDeletionGuard,
+        clock: IClock,
     ): PendingRemoteCleanupFlusher = PendingRemoteCleanupFlusher(
         scope = scope,
         pendingCleanups = pendingCleanups,
@@ -231,6 +232,7 @@ internal object SyncBindings {
         dependentsData = dependentsData,
         stamps = stamps,
         restoreCheck = restoreChecks.forMarker(TOMBSTONES_CHECKED_MARKER),
+        clock = clock::nowMillis,
         writeOrder = writeOrder,
         deletionGuard = deletionGuard,
     )

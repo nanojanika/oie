@@ -40,8 +40,6 @@ class NoSystemClockDateSourceTest {
         Allowed("$COMMON/data/remote/FirestoreMappers.kt", TIMESTAMP, 2),
         Allowed("$COMMON/data/repository/RowStamp.kt", TIMESTAMP, 1),
         Allowed("$COMMON/data/repository/CsvFileWriterImpl.kt", TIMESTAMP, 1),
-        Allowed("$COMMON/sync/PendingRemoteCleanupFlusher.kt", TIMESTAMP, 1),
-        Allowed("$COMMON/sync/SyncService.kt", TIMESTAMP, 1),
         Allowed("$ANDROID/ui/common/PlatformUi.android.kt", TIMESTAMP, 1),
         Allowed("$IOS/ui/common/PlatformUi.ios.kt", "Calendar or Date", 1),
         Allowed("$IOS/sync/IosInstallRecord.kt", "Calendar or Date", 1),

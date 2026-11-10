@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Clock
 import kotlin.math.absoluteValue
 import ee.nano.util.AppLog
 
@@ -699,6 +698,8 @@ class SyncService internal constructor(
     }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
+    private fun sendTime(): Long = clock.nowMillis()
+
     private fun listenToPersonCourses(target: SyncTarget, uid: String, publish: (List<MedicationEntry>) -> Unit) =
         personCourses.listen(listenerManager, dbOrThrow(), currentUid.value, target,
             PersonCourseSource(uid, diaryManager, medicationManager, onFailed = { childRetry.failed(target) }, publish = publish))
@@ -740,7 +741,5 @@ private fun DocumentSnapshot.toSystemMessage() = SystemMessage(
     },
     getTimestampMillis("timestamp")
 )
-
-private fun sendTime(): Long = Clock.System.now().toEpochMilliseconds()
 
 private const val UPLOADED_BUFFER = 64

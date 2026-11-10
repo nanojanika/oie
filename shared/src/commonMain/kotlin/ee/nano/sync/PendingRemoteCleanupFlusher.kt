@@ -32,7 +32,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.fetchAndUpdate
-import kotlin.time.Clock
 
 internal class PendingRemoteCleanupFlusher(
     private val scope: CoroutineScope,
@@ -49,7 +48,7 @@ internal class PendingRemoteCleanupFlusher(
     private val dependentsData: DependentsData,
     private val stamps: RemoteStamps,
     private val restoreCheck: RestoredQueueCheck,
-    clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    clock: () -> Long,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     private val deletionGuard: AccountDeletionGuard
 ) : RemoteCleanupFlush, BacklogDrain {

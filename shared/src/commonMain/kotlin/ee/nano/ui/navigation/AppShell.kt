@@ -103,12 +103,13 @@ fun AppShell(
     val sectionStates = rememberSaveableStateHolder()
     var sectionGenerations by rememberSaveable { mutableStateOf(IntArray(NavSection.entries.size)) }
 
+    SectionRestartOnDeletionEffect(running = accountDeletionRunning) {
+        sectionGenerations = sectionStates.restartSections(NavSection.entries, sectionGenerations)
+    }
+
     LaunchNavigationEffect(launchNavigation.takeUnless { showEditProfile }, onLaunchNavigationHandled) { request ->
         val target = request.target()
-        setOf(NavSection.valueOf(activeSectionName), target.section).forEach { section ->
-            sectionStates.removeState(sectionStateKey(section, sectionGenerations))
-            sectionGenerations = sectionGenerations.copyOf().also { it[section.ordinal]++ }
-        }
+        sectionGenerations = sectionStates.restartSections(setOf(NavSection.valueOf(activeSectionName), target.section), sectionGenerations)
         activeSectionName = target.section.name
         target.diarySubTab?.let { diarySubTabName = it.name }
         if (target.selectsPerson) syncVm.selectExclusivePerson(target.personUid)
@@ -203,6 +204,11 @@ internal fun startSection(setupPending: Boolean, resolvedDefaultTab: DefaultTab)
 
 internal fun sectionStateKey(section: NavSection, generations: IntArray): String =
     "${section.name}#${generations[section.ordinal]}"
+
+internal fun SaveableStateHolder.restartSections(sections: Collection<NavSection>, generations: IntArray): IntArray {
+    sections.forEach { removeState(sectionStateKey(it, generations)) }
+    return generations.copyOf().also { next -> sections.forEach { next[it.ordinal]++ } }
+}
 
 internal fun homeDiarySubTab(resolvedDefaultTab: DefaultTab?): DiarySubTab =
     if (resolvedDefaultTab == DefaultTab.ALLERGY) DiarySubTab.ALLERGY else DiarySubTab.SYMPTOM

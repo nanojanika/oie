@@ -107,7 +107,7 @@ private class DayKeyboardNode(
     override fun onKeyEvent(event: KeyEvent): Boolean = when {
         !clickable || !event.key.isDayClickKey -> false
         event.type == KeyEventType.KeyDown -> {
-            if (press == null && !event.isChord) startPress(event.key)
+            if (press == null && !event.isKeyRepeat && !event.isChord) startPress(event.key)
             press != null || !event.isChord
         }
         event.type == KeyEventType.KeyUp && event.key == pressedKey -> release()
@@ -191,3 +191,5 @@ private val Key.isDayClickKey: Boolean
 
 private val KeyEvent.isChord: Boolean
     get() = isCtrlPressed || isAltPressed || isMetaPressed
+
+internal expect val KeyEvent.isKeyRepeat: Boolean
