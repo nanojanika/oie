@@ -77,7 +77,7 @@ internal fun isExcludedFromBackup(path: String): Boolean =
         ?.get(NSURLIsExcludedFromBackupKey) as? NSNumber)?.boolValue == true
 
 @OptIn(ExperimentalForeignApi::class)
-private fun applicationSupportDirectory(): String {
+internal fun applicationSupportDirectory(): String {
     val directory = NSFileManager.defaultManager.URLForDirectory(
         directory = NSApplicationSupportDirectory,
         inDomain = NSUserDomainMask,
