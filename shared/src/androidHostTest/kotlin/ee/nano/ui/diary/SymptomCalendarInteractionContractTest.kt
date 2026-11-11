@@ -15,19 +15,21 @@ class SymptomCalendarInteractionContractTest {
     fun `selected person uses symptom marks and ignores diary dates`() {
         val symptomOnlyDate = "2026-09-03"
         val unrelatedDiaryDate = "2026-09-04"
+        val unrelatedRemoteDate = "2026-09-05"
 
-        val markedDates = resolveSymptomMarkedDates(
-            activeTargetUid = "child",
-            showOwnData = false,
-            activeChildSymptomMarks = listOf(
-                SymptomMark(id = 1, date = symptomOnlyDate, targetUid = "child")
-            ),
-            localMarkedDates = emptySet(),
-            remoteOwnSymptomDates = emptySet()
-        )
+        listOf(false, true).forEach { showOwnData ->
+            val markedDates = resolveSymptomMarkedDates(
+                activeTargetUid = "child",
+                showOwnData = showOwnData,
+                activeChildSymptomMarks = listOf(
+                    SymptomMark(id = 1, date = symptomOnlyDate, targetUid = "child")
+                ),
+                localMarkedDates = setOf(unrelatedDiaryDate),
+                remoteOwnSymptomDates = setOf(unrelatedRemoteDate)
+            )
 
-        assertEquals(setOf(symptomOnlyDate), markedDates)
-        assertEquals(false, unrelatedDiaryDate in markedDates)
+            assertEquals("showOwnData = $showOwnData", setOf(symptomOnlyDate), markedDates)
+        }
     }
 
     @Test

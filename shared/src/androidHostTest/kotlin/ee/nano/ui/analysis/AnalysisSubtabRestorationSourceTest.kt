@@ -1,6 +1,8 @@
 package ee.nano.ui.analysis
 
+import ee.nano.testsupport.kotlinWithoutCommentsAndLiterals
 import ee.nano.testsupport.repoFile
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,10 +56,38 @@ class AnalysisSubtabRestorationSourceTest {
         assertFalse(screen.contains("DailyEffectiveness"))
         assertFalse(screen.contains("onDayClick"))
 
-        val table = screen.substringAfter("private fun AnalysisDataTable")
-        assertFalse(table.contains(".clickable"))
+        val table = TABLE_FILES.joinToString("\n") { kotlinWithoutCommentsAndLiterals(sourceFile(it).readText()) }
+        assertTrue(table.contains("fun AnalysisDataTable("))
+        assertEquals(emptyList<String>(), TAP_HANDLER.findAll(table).map { it.value }.toList())
+        val tableCall = callArguments(kotlinWithoutCommentsAndLiterals(screen), "AnalysisDataTable(")
+        assertEquals(emptyList<String>(), TAP_HANDLER.findAll(tableCall).map { it.value }.toList())
+    }
+
+    private fun callArguments(code: String, opening: String): String {
+        val start = code.indexOf(opening)
+        assertTrue("no call $opening", start >= 0)
+        var depth = 0
+        for (i in start + opening.length - 1 until code.length) {
+            when (code[i]) {
+                '(' -> depth++
+                ')' -> if (--depth == 0) return code.substring(start + opening.length, i)
+            }
+        }
+        error("unclosed call $opening")
     }
 
     private fun sourceFile(relativePath: String): File =
         repoFile("shared/" + relativePath.replaceFirst("src/main/kotlin/", "src/commonMain/kotlin/"))
+
+    private companion object {
+        val TAP_HANDLER = Regex(
+            """\b(?:clickable|combinedClickable|selectable|toggleable|triStateToggleable|pointerInput|draggable|""" +
+                """onClick|onLongClick|onDoubleClick|onCheckedChange|onValueChange)\b"""
+        )
+
+        val TABLE_FILES = listOf(
+            "src/main/kotlin/ee/nano/ui/analysis/AnalysisTableView.kt",
+            "src/main/kotlin/ee/nano/ui/analysis/TableFeelingCell.kt",
+        )
+    }
 }

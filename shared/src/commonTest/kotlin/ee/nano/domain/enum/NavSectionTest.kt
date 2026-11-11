@@ -13,12 +13,11 @@ class NavSectionTest {
     }
 
     @Test
-    fun `forecast section appears last`() {
-        val sections = NavSection.values().toList()
-
-        assertEquals(NavSection.POLLEN, sections[0])
-        assertEquals(NavSection.SETTINGS, sections[4])
-        assertEquals(NavSection.POLLEN_FORECAST, sections[3])
+    fun `sections keep their order with forecast just before settings`() {
+        assertEquals(
+            listOf(NavSection.POLLEN, NavSection.DIARY, NavSection.ANALYSIS, NavSection.POLLEN_FORECAST, NavSection.SETTINGS),
+            NavSection.entries.toList(),
+        )
     }
 
     @Test
