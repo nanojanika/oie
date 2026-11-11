@@ -169,6 +169,34 @@ class AnalysisDataViewModelSavedStateTest {
     }
 
     @Test
+    fun `a save the sheet did not complete deletes its file, a completed one keeps it`() = runTest {
+        val vm = viewModel(SavedStateHandle())
+
+        vm.settleSave(DOC, SaveOutcome.SAVED)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), files.deletedDocuments)
+
+        vm.settleSave(DOC, SaveOutcome.CANCELLED)
+        advanceUntilIdle()
+        assertEquals(listOf(DOC), files.deletedDocuments)
+
+        vm.settleSave(DOC, SaveOutcome.FAILED)
+        advanceUntilIdle()
+        assertEquals(listOf(DOC, DOC), files.deletedDocuments)
+    }
+
+    @Test
+    fun `a sheet dismissed as the view model is cleared still deletes the file`() = runTest {
+        val vm = viewModel(SavedStateHandle())
+
+        vm.viewModelScope.cancel()
+        vm.settleSave(DOC, SaveOutcome.CANCELLED)
+        advanceUntilIdle()
+
+        assertEquals(listOf(DOC), files.deletedDocuments)
+    }
+
+    @Test
     fun `a save already started runs to the end when the view model is cleared`() = runTest {
         val vm = viewModel(SavedStateHandle())
         export(vm, CsvExportAction.SAVE)

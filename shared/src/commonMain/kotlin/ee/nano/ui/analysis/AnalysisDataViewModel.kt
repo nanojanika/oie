@@ -211,6 +211,14 @@ class AnalysisDataViewModel(
         }
     }
 
+    @OptIn(DelicateCoroutinesApi::class)
+    internal fun settleSave(documentUri: String, outcome: SaveOutcome) {
+        if (outcome == SaveOutcome.SAVED) return
+        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { csvFiles.deleteDocument(documentUri) }
+        }
+    }
+
     internal suspend fun takePendingSaveCsv(): String? {
         val fileName = pendingSaveFileName ?: return null
         pendingSaveFileName = null

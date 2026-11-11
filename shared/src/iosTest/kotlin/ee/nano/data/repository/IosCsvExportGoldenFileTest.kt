@@ -71,6 +71,28 @@ class IosCsvExportGoldenFileTest {
     }
 
     @Test
+    fun `a deleted save takes its own empty folder with it and only that folder`() = runTest(io) {
+        val shareRoot = "$root/${CsvFileWriterImpl.SHARE_DIR}"
+        val staging = IosCsvFilePlatform(shareRoot)
+        val alone = assertNotNull(NSURL.fileURLWithPath("$shareRoot/save-a/pollen-export-Kai.csv").absoluteString)
+        val shared = assertNotNull(NSURL.fileURLWithPath("$shareRoot/save-b/pollen-export-Kai.csv").absoluteString)
+        val outside = assertNotNull(NSURL.fileURLWithPath("$root/elsewhere/pollen-export-Kai.csv").absoluteString)
+        val csv = ExpectedExports.text("pollen_baseline_single.csv")
+        val writing = CsvFileWriterImpl(IosCacheFileSystem(root), staging, io)
+        for (uri in listOf(alone, shared, outside)) assertTrue(writing.writeDocument(uri, csv), uri)
+        assertTrue(writing.writeDocument(assertNotNull(NSURL.fileURLWithPath("$shareRoot/save-b/other.csv").absoluteString), csv))
+
+        for (uri in listOf(alone, shared, outside)) assertTrue(staging.deleteDocument(uri), uri)
+
+        val manager = NSFileManager.defaultManager
+        assertFalse(manager.fileExistsAtPath("$shareRoot/save-a"), "the save's own folder goes")
+        assertTrue(manager.fileExistsAtPath("$shareRoot/save-b/other.csv"), "a folder that still holds a file stays")
+        assertTrue(manager.fileExistsAtPath("$root/elsewhere"), "a folder outside the share folder stays")
+        assertTrue(manager.fileExistsAtPath(shareRoot), "the share folder itself stays")
+        assertTrue(staging.deleteDocument(alone), "a file already gone counts as deleted")
+    }
+
+    @Test
     fun `a uri that is not a file url has no output and is not deleted`() = runTest(io) {
         assertNull(platform.openDocument("content://docs/document/42"))
         assertFalse(platform.deleteDocument("content://docs/document/42"))
