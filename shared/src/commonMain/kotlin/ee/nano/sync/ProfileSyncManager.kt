@@ -9,6 +9,8 @@ import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
+import ee.nano.data.remote.getBoolean
+import ee.nano.data.remote.getString
 import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.data.remote.ownProfileToFirestore
 import ee.nano.data.remote.profileCardToFirestore

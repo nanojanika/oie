@@ -275,7 +275,7 @@ class MedicationReminderScheduler(
         val doseDay = shown.doseDay ?: tallinnDate(now)
         val trigger = snoozeTrigger(now, doseDay, shown.snoozeCount)
         if (trigger == null) {
-            AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of $MAX_SNOOZES on $doseDay" }
+            AppLog.d(TAG) { "Not snoozing entry ${shown.entryId}: snooze ${shown.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES} on $doseDay" }
             return false
         }
         val snooze = shown.copy(isSnooze = true, triggerMillis = trigger, doseDay = doseDay, snoozeCount = shown.snoozeCount + 1)
@@ -288,7 +288,12 @@ class MedicationReminderScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val armed = setWakeAlarm(alarmManager, trigger, pending, shown.entryId)
-        if (armed) AppLog.d(TAG) { "Snoozed reminder for entry ${shown.entryId} for $SNOOZE_MINUTES mins (${snooze.snoozeCount} of $MAX_SNOOZES)" }
+        if (armed) {
+            AppLog.d(TAG) {
+                "Snoozed reminder for entry ${shown.entryId} for ${ReminderPlanning.SNOOZE_MINUTES} mins " +
+                    "(${snooze.snoozeCount} of ${ReminderPlanning.MAX_SNOOZES})"
+            }
+        }
         return armed
     }
 
@@ -302,7 +307,7 @@ class MedicationReminderScheduler(
 
         val reminderTime = MedicationReminderTime.parseOrNull(
             MedicationReminderTime.normalize(entry.reminderTime)
-        ) ?: DEFAULT_REMINDER_TIME
+        ) ?: ReminderPlanning.DEFAULT_REMINDER_TIME
 
         val todayTrigger = kotlinx.datetime.LocalDateTime(
             clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
@@ -357,8 +362,6 @@ class MedicationReminderScheduler(
     companion object {
         private const val TAG = "MedReminderScheduler"
 
-        private val DEFAULT_REMINDER_TIME = kotlinx.datetime.LocalTime(8, 0)
-
         fun alarmEntryId(entry: MedicationEntry): Long = ReminderPlanning.alarmEntryId(entry)
 
         internal fun initialValidOccurrence(
@@ -381,9 +384,6 @@ class MedicationReminderScheduler(
 
         private fun isPastCourseEnd(entry: MedicationEntry, triggerAtMillis: Long): Boolean =
             ReminderPlanning.isPastCourseEnd(entry, triggerAtMillis)
-
-        const val MAX_SNOOZES = 3
-        const val SNOOZE_MINUTES = 20L
 
         internal fun snoozeTrigger(nowMillis: Long, doseDay: String, snoozesSoFar: Int): Long? {
             return ReminderPlanning.snoozeTrigger(nowMillis, doseDay, snoozesSoFar)

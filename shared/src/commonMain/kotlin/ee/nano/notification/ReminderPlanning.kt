@@ -19,7 +19,7 @@ import kotlin.time.Instant
 
 object ReminderPlanning {
 
-    private val DEFAULT_REMINDER_TIME: LocalTime = LocalTime(8, 0)
+    internal val DEFAULT_REMINDER_TIME: LocalTime = LocalTime(8, 0)
 
     fun alarmEntryId(entry: MedicationEntry): Long = entry.remoteId ?: entry.id
 

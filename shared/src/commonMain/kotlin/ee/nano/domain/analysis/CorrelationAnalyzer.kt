@@ -4,7 +4,6 @@ import ee.nano.util.DateUtils
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom

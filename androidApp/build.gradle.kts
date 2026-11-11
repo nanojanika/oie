@@ -322,6 +322,11 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime)
+    constraints {
+        implementation(libs.androidx.room2.runtime) {
+            because("WorkManager keeps the Room 2.8.5 it has run on since the start")
+        }
+    }
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
 

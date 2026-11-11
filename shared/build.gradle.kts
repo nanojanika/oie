@@ -195,6 +195,11 @@ dependencies {
     add("kspAndroid", libs.androidx.room3.compiler)
     add("kspIosArm64", libs.androidx.room3.compiler)
     add("kspIosSimulatorArm64", libs.androidx.room3.compiler)
+    constraints {
+        add("androidMainImplementation", libs.androidx.room2.runtime) {
+            because("WorkManager keeps the Room 2.8.5 it has run on since the start")
+        }
+    }
 }
 
 room3 {

@@ -9,7 +9,6 @@ import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
 import ee.nano.domain.model.CustomIcon
-import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
 import kotlinx.coroutines.flow.Flow

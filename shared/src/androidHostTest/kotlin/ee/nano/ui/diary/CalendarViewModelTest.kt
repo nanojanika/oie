@@ -6,7 +6,6 @@ import kotlinx.coroutines.cancel
 import ee.nano.testsupport.answerTransactionsWithSteps
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.TestClock
-import ee.nano.testsupport.diaryEntriesDeleted
 import ee.nano.testsupport.diaryEntriesUploaded
 import ee.nano.testsupport.medicationEntriesDeleted
 import ee.nano.testsupport.medicationEntriesUploaded
@@ -26,12 +25,9 @@ import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPollenRepository
-import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
@@ -49,7 +45,6 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.util.DateUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.clearMocks

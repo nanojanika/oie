@@ -2,7 +2,6 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
-import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationTakenFact

@@ -2,23 +2,10 @@ package ee.nano.performance
 
 import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
-import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.model.DiaryEntry
-import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.EffectivenessEvidence
-import ee.nano.domain.model.MedicationEntry
-import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.Result
-import ee.nano.domain.model.SymptomMark
-import ee.nano.domain.model.SymptomRecord
-import ee.nano.domain.repository.IEffectivenessEvidenceRepository
-import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.testsupport.FixedEvidenceRepository
 import ee.nano.testsupport.FixedPollenRepository
@@ -26,7 +13,6 @@ import ee.nano.testsupport.SEASON_END_DATE
 import ee.nano.testsupport.SEASON_START_DATE
 import ee.nano.testsupport.SeasonFixture
 import ee.nano.testsupport.repoFile
-import java.time.LocalDate
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -170,7 +156,7 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "76a289ae94c4be3d8cb5f305918a74225dd62910602920deb88a05926a57d124"
+        const val BASELINE_SOURCE_SHA256 = "463955f1e3a64a02bce84442b5ced90d23fbdeb0ad50f6d51b39b7a2226260a2"
 
         @Suppress("unused")
         const val POLLEN_BASELINE_SOURCE_SHA256 = "2e995ca8ab5b201e978fa38e94da533a0370218bcac9a3d82795674eb786d71d"

@@ -3,6 +3,9 @@ package ee.nano.sync
 import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FirebaseFirestore
+import ee.nano.data.remote.getBoolean
+import ee.nano.data.remote.getLong
+import ee.nano.data.remote.getString
 import ee.nano.data.remote.FirestoreFields
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.repository.IOutboxRepository

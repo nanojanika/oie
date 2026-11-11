@@ -32,8 +32,7 @@
     <ID>CyclomaticComplexMethod:PollenForecastSectionContent.kt$@Composable internal fun ForecastDayValueCard( day: PollenForecastDay, modifier: Modifier = Modifier, isMarked: Boolean = false, medicationPeriods: List&lt;MedicationPeriodDisplay&gt; = emptyList(), symptoms: List&lt;String&gt; = emptyList() )</ID>
     <ID>CyclomaticComplexMethod:ProfileSyncManager.kt$ProfileSyncManager$fun listenToOwnProfile(db: FirebaseFirestore, uid: String, onRoleChange: (Boolean) -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:ReminderSyncManager.kt$ReminderSyncManager$private fun syncReminders(reminderContext: ReminderContext)</ID>
-    <ID>CyclomaticComplexMethod:SeasonBanner.kt$@Composable fun SeasonBanner( modifier: Modifier = Modifier, station: PollenStation = PollenStation.DEFAULT, showForecastLegend: Boolean = false, lastMeasuredDate: String? = null, dateRange: DateRange? = null, measurements: List&lt;PollenMeasurement&gt; = emptyList(), showLegend: Boolean = true )</ID>
-    <ID>CyclomaticComplexMethod:SetupScreen.kt$@Composable fun SetupScreen( modifier: Modifier = Modifier, existingProfile: UserProfile? = null, onCancel: (() -&gt; Unit)? = null, roleChangePending: Boolean = false, onRequestRoleChange: (() -&gt; Unit)? = null, onDeleteAccount: (() -&gt; Unit)? = null, onRequestAccountDeletion: (() -&gt; Unit)? = null, hasLinkedParents: Boolean = false, linkedParentsLoaded: Boolean = true, hasOwnRemoteData: Boolean = false, ownDataState: OwnDataState = OwnDataState.READY, onReloadOwnData: () -&gt; Unit = {}, accountDeletionInProgress: Boolean = false, onComplete: (UserProfile) -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:SeasonBanner.kt$@Composable fun SeasonBanner( modifier: Modifier = Modifier, station: PollenStation = PollenStation.DEFAULT, lastMeasuredDate: String? = null, dateRange: DateRange? = null, measurements: List&lt;PollenMeasurement&gt; = emptyList(), showLegend: Boolean = true )</ID>
     <ID>CyclomaticComplexMethod:SetupScreen.kt$@Composable private fun AccountDeletionSection( profile: UserProfile, hasLinkedParents: Boolean, hasOwnRemoteData: Boolean, ownDataState: OwnDataState, onReloadOwnData: () -&gt; Unit, accountDeletionInProgress: Boolean, onRequestDeletion: () -&gt; Unit, onDelete: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:SharedContextExpandedControls.kt$@Composable fun SharedContextExpandedControls( selectedContext: SelectedAppContext, profile: UserProfile, linkedChildren: List&lt;LinkedChild&gt;, dependents: List&lt;DependentPerson&gt;, onPersonTargetChanged: (String?) -&gt; Unit, onDateRangePresetChanged: (DateRangePreset) -&gt; Unit, onSharedDateRangeChanged: (String, String, Boolean) -&gt; Unit, onSelectedStationChanged: (PollenStation) -&gt; Unit, modifier: Modifier = Modifier, showPlace: Boolean = true, showDateRange: Boolean = true, showPerson: Boolean = true, shownPeriod: ShownPeriod? = null )</ID>
     <ID>CyclomaticComplexMethod:SymptomCalendarGrid.kt$@Composable fun SymptomDayCell( day: CalendarDay, isMarked: Boolean, modifier: Modifier = Modifier, isReadOnly: Boolean = false, focusRequester: FocusRequester? = null, onClick: () -&gt; Unit, onLongClick: () -&gt; Unit )</ID>
@@ -91,7 +90,7 @@
     <ID>LongMethod:PollenStatsCard.kt$@Composable fun PeriodStatsCard( stats: Map&lt;Int, PollenStats&gt;, preset: DateRangePreset, modifier: Modifier = Modifier, useCustomRange: Boolean = false, customStart: String? = null, customEnd: String? = null )</ID>
     <ID>LongMethod:ReminderSyncManager.kt$ReminderSyncManager$fun start()</ID>
     <ID>LongMethod:ReminderSyncManager.kt$ReminderSyncManager$private fun syncReminders(reminderContext: ReminderContext)</ID>
-    <ID>LongMethod:SeasonBanner.kt$@Composable fun SeasonBanner( modifier: Modifier = Modifier, station: PollenStation = PollenStation.DEFAULT, showForecastLegend: Boolean = false, lastMeasuredDate: String? = null, dateRange: DateRange? = null, measurements: List&lt;PollenMeasurement&gt; = emptyList(), showLegend: Boolean = true )</ID>
+    <ID>LongMethod:SeasonBanner.kt$@Composable fun SeasonBanner( modifier: Modifier = Modifier, station: PollenStation = PollenStation.DEFAULT, lastMeasuredDate: String? = null, dateRange: DateRange? = null, measurements: List&lt;PollenMeasurement&gt; = emptyList(), showLegend: Boolean = true )</ID>
     <ID>LongMethod:SeverityLegend.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SeverityThresholdsSheet(onDismiss: () -&gt; Unit)</ID>
     <ID>LongMethod:SharedContextExpandedControls.kt$@Composable fun SharedContextExpandedControls( selectedContext: SelectedAppContext, profile: UserProfile, linkedChildren: List&lt;LinkedChild&gt;, dependents: List&lt;DependentPerson&gt;, onPersonTargetChanged: (String?) -&gt; Unit, onDateRangePresetChanged: (DateRangePreset) -&gt; Unit, onSharedDateRangeChanged: (String, String, Boolean) -&gt; Unit, onSelectedStationChanged: (PollenStation) -&gt; Unit, modifier: Modifier = Modifier, showPlace: Boolean = true, showDateRange: Boolean = true, showPerson: Boolean = true, shownPeriod: ShownPeriod? = null )</ID>
     <ID>LongMethod:SymptomCalendarGrid.kt$@Composable fun SymptomDayCell( day: CalendarDay, isMarked: Boolean, modifier: Modifier = Modifier, isReadOnly: Boolean = false, focusRequester: FocusRequester? = null, onClick: () -&gt; Unit, onLongClick: () -&gt; Unit )</ID>
@@ -102,7 +101,6 @@
     <ID>LongMethod:SymptomPollenValues.kt$@Composable internal fun SymptomPollenValueSections( markedDayPollenValues: List&lt;PollenValueSummary&gt;, markedDayTotalCount: Int, markedDayMedicatedCount: Int, markedDayNonMedicatedCount: Int, allergySymptomPollenValues: List&lt;SymptomPollenSummary&gt;, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:SymptomPollenValues.kt$@Composable private fun PollenValueItem( symptomName: String, pollenValue: PollenValueSummary, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:SymptomPollenValues.kt$@Composable private fun SymptomPollenValueSection( sectionKey: String, icon: String, symptomName: String, pollenValues: List&lt;PollenValueSummary&gt;, totalCount: Int, medicatedCount: Int, nonMedicatedCount: Int, modifier: Modifier = Modifier )</ID>
-    <ID>LongMethod:SyncModule.kt$internal fun syncModule(restoredQueueCheck: (markerName: String) -&gt; RestoredQueueCheck): Module</ID>
     <ID>LongMethod:TimelineColumn.kt$@Composable fun TimelineColumn( dayData: DailyEffectiveness, onClick: () -&gt; Unit, modifier: Modifier = Modifier, selectedEvidence: SelectedComparisonEvidence? = null, )</ID>
     <ID>LongParameterList:A11yDescriptions.kt$( day: CalendarDay, lang: AppLanguage, isMarked: Boolean = false, hasDiaryEntry: Boolean = false, symptomIcons: List&lt;String&gt; = emptyList(), quickMarkIcons: List&lt;String&gt; = emptyList() )</ID>
     <ID>LongParameterList:A11yDescriptions.kt$( series: List&lt;ChartSeries&gt;, dates: List&lt;String&gt;, markedDates: Set&lt;String&gt;, symptomSeverityByDate: Map&lt;String, Int&gt;, showSymptoms: Boolean, lang: AppLanguage )</ID>
@@ -440,7 +438,6 @@
     <ID>MagicNumber:SeasonBanner.kt$10</ID>
     <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$5_000</ID>
     <ID>MagicNumber:SymptomFeeling.kt$5</ID>
-    <ID>MagicNumber:SyncTarget.kt$500</ID>
     <ID>MagicNumber:SyncViewModel.kt$SyncViewModel$5000</ID>
     <ID>MagicNumber:SystemMessageNotifier.kt$1001</ID>
     <ID>MagicNumber:SystemMessageNotifier.kt$1002</ID>
@@ -530,7 +527,6 @@
     <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$AppLog.i(tag) { if (revoked) "Exact alarms were revoked; replanning the Room reminders" else "First start on this install; planning the Room reminders" }</ID>
     <ID>MaxLineLength:ReminderSyncManager.kt$ReminderSyncManager$adopted == null -&gt; AppLog.w(tag, "Auto-adoption skipped: unknown medication") { "entry ${remoteEntry.id}, medication ${remoteEntry.medicationId}" }</ID>
     <ID>MaxLineLength:SettingsPairingSection.kt$ChildLinkDialogState$if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }</ID>
-    <ID>MaxLineLength:SettingsPairingSection.kt$LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid })</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.pairing_failed" to mapOf(AppLanguage.ET to "Ühendamine ebaõnnestus. Kas soovid uut koodi?", AppLanguage.EN to "Connecting failed. Do you want a new code?")</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.change_body" to mapOf(AppLanguage.ET to "Sinu vanemale saadetakse kinnitamiseks päring. Kui see kinnitatakse, saad hallata oma peregruppi.", AppLanguage.EN to "A request will be sent to your parent for approval. If approved, you will be able to manage your own family group.")</ID>
     <ID>MaxLineLength:SettingsStrings.kt$"settings.role.denied_body" to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi. Võid hiljem uuesti taotleda.", AppLanguage.EN to "A parent denied your request to become a parent. You can ask again later.")</ID>
@@ -568,7 +564,6 @@
     <ID>NestedBlockDepth:GetMergedPollenDataUseCase.kt$GetMergedPollenDataUseCase$private suspend fun mergeWithForecast( indicatorIds: Set&lt;Int&gt;, startIso: String, endIso: String, station: PollenStation, rawMeasured: List&lt;PollenMeasurement&gt;, today: String ): List&lt;PollenMeasurement&gt;</ID>
     <ID>NestedBlockDepth:MedicationMerge.kt$fun mergeMedicationLayers(local: MedicationLayer, vararg synced: MedicationLayer): MedicationLayer</ID>
     <ID>NestedBlockDepth:ProfileSyncManager.kt$ProfileSyncManager$private suspend fun runDependentDeletion( db: FirebaseFirestore, parentUid: String, id: String, onLastError: (String) -&gt; Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -&gt; Unit ): Boolean</ID>
-    <ID>NestedBlockDepth:SyncService.kt$SyncService$override suspend fun deleteAccount(): Boolean</ID>
     <ID>ReturnCount:AccountDeletionController.kt$AccountDeletionController$suspend fun deleteAccount(): Boolean</ID>
     <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateMedicationName(name: String, lang: AppLanguage, isCustom: Boolean = false): String</ID>
     <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateSymptomName(estonianName: String, lang: AppLanguage): String</ID>
@@ -585,8 +580,6 @@
     <ID>ReturnCount:DiaryDao.kt$DiaryDao$@Transaction suspend fun hasAnyDiaryData(targetUid: String?): Boolean</ID>
     <ID>ReturnCount:EffectivenessEvidenceRepositoryImpl.kt$EffectivenessEvidenceRepositoryImpl$private suspend fun fetchRemoteEvidence( start: String, end: String, uid: String ): Result&lt;EffectivenessEvidence&gt;</ID>
     <ID>ReturnCount:EffectivenessTimelineViewModel.kt$EffectivenessTimelineViewModel$fun selectEvidence(indicator: PollenIndicator, cohort: MedicationCohort)</ID>
-    <ID>ReturnCount:FirebaseSpike.kt$FirebaseSpike$@Suppress("TooGenericExceptionCaught") suspend fun run(flags: BuildFlags): String</ID>
-    <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails?</ID>
     <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationEntry(): MedicationEntry?</ID>
     <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationRecord(): MedicationRecord?</ID>
     <ID>ReturnCount:FirestoreMappers.kt$fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog?</ID>
@@ -661,11 +654,8 @@
     <ID>UnusedParameter:MedicationDayBottomSheet.kt$selectedChildUid: String?</ID>
     <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$activeTargetUid: String?</ID>
     <ID>UnusedParameter:MedicationTakenLogManagementOverlay.kt$selectedChildUid: String?</ID>
-    <ID>UnusedParameter:PollenSectionContent.kt$allSymptoms: List&lt;ee.nano.domain.model.SymptomRecord&gt; = emptyList()</ID>
-    <ID>UnusedParameter:PollenSectionContent.kt$monitoredSymptomIds: Set&lt;Long&gt; = emptySet()</ID>
     <ID>UnusedParameter:SymptomMarkNoteDialog.kt$isChildContext: Boolean</ID>
     <ID>UnusedParameter:SyncService.kt$SyncService$parentUid: String</ID>
-    <ID>UnusedPrivateProperty:RelationSyncManager.kt$RelationSyncManager.Companion$private const val NANOS_PER_MILLI = 1_000_000L</ID>
     <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.material3.*</ID>
     <ID>WildcardImport:AddCustomMedicationDialog.kt$import androidx.compose.runtime.*</ID>
@@ -675,8 +665,6 @@
     <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.foundation.*</ID>
     <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:AnalysisTableView.kt$import androidx.compose.material3.*</ID>
-    <ID>WildcardImport:AndroidRuntimeModule.kt$import ee.nano.domain.sync.*</ID>
-    <ID>WildcardImport:AndroidRuntimeModule.kt$import ee.nano.sync.*</ID>
     <ID>WildcardImport:AppIcons.kt$import ee.nano.shared.generated.resources.*</ID>
     <ID>WildcardImport:CalendarDayCell.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:CalendarDayCell.kt$import ee.nano.ui.theme.*</ID>
@@ -717,7 +705,6 @@
     <ID>WildcardImport:MedicationTakenLogManagementOverlay.kt$import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:ProfileSyncManager.kt$import ee.nano.domain.model.*</ID>
     <ID>WildcardImport:RelationSyncManager.kt$import ee.nano.domain.model.*</ID>
-    <ID>WildcardImport:RepositoryModule.kt$import ee.nano.domain.repository.*</ID>
     <ID>WildcardImport:SymptomCalendarGrid.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:SymptomMarkCalendar.kt$import androidx.compose.material3.*</ID>

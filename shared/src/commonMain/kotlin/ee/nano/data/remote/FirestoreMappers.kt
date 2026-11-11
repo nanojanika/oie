@@ -1,7 +1,6 @@
 package ee.nano.data.remote
 
 import dev.gitlive.firebase.firestore.Timestamp
-import dev.gitlive.firebase.firestore.fromMilliseconds
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FieldValue
 import ee.nano.data.remote.FirestoreFields as F

@@ -5,9 +5,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
-import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.ISyncProfileStore
-import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLanguage
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized

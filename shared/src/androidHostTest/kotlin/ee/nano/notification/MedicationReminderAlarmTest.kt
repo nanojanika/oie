@@ -716,7 +716,7 @@ class MedicationReminderAlarmTest {
         val notificationCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
         val snoozeCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.SNOOZE)
 
-        repeat(MedicationReminderScheduler.MAX_SNOOZES) { done ->
+        repeat(ReminderPlanning.MAX_SNOOZES) { done ->
             val posted = shadowOf(notificationManager).getNotification(notificationCode)
             assertNotNull("showing ${done + 1}", posted)
             MedicationReminderReceiver().onReceive(app, shadowOf(posted.deleteIntent).savedIntent)

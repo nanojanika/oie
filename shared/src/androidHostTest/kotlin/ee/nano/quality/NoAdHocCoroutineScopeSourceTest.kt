@@ -104,7 +104,7 @@ class NoAdHocCoroutineScopeSourceTest {
 
         val offenders = found.filter { (key, count) -> count > (allowed[key] ?: 0) }
         assertTrue(
-            "Use the application scope and inject the dispatcher (coroutineModule) instead of: $offenders",
+            "Use the application scope and inject the dispatcher (CoroutineBindings) instead of: $offenders",
             offenders.isEmpty(),
         )
         val stale = allowed.filter { (key, count) -> (found[key] ?: 0) < count }

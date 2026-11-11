@@ -4,7 +4,6 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.theme.color
-import ee.nano.ui.theme.textColor
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction
@@ -65,7 +64,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar

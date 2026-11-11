@@ -269,7 +269,7 @@ internal class IosMedicationReminderScheduler(
 
         val reminderTime = MedicationReminderTime.parseOrNull(
             MedicationReminderTime.normalize(entry.reminderTime)
-        ) ?: DEFAULT_REMINDER_TIME
+        ) ?: ReminderPlanning.DEFAULT_REMINDER_TIME
 
         val todayTrigger = kotlinx.datetime.LocalDateTime(
             clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
@@ -578,8 +578,6 @@ internal class IosMedicationReminderScheduler(
 
     companion object {
         private const val TAG = "MedReminderScheduler"
-
-        private val DEFAULT_REMINDER_TIME = kotlinx.datetime.LocalTime(8, 0)
 
         private const val TAKEN_LOG_TABLE = "medication_taken_log"
         private const val COURSES_TABLE = "medication_entries"

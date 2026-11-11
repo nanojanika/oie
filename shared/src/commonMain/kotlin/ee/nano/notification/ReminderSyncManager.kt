@@ -12,7 +12,6 @@ import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.SyncAuthState
-import ee.nano.util.DateUtils
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException

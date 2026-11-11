@@ -1,6 +1,5 @@
 package ee.nano.ui.pollen
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -21,10 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -44,14 +38,12 @@ import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.bodyFinePrint
 import ee.nano.ui.theme.Spacing
-import ee.nano.ui.theme.forecastLineLegend
 import ee.nano.ui.theme.SeverityTints
 
 @Composable
 fun SeasonBanner(
     modifier: Modifier = Modifier,
     station: PollenStation = PollenStation.DEFAULT,
-    showForecastLegend: Boolean = false,
     lastMeasuredDate: String? = null,
     dateRange: DateRange? = null,
     measurements: List<PollenMeasurement> = emptyList(),
@@ -138,10 +130,6 @@ fun SeasonBanner(
                         TrendLegendItem(PollenTrend.UP, AppStrings.get("legend.trend.up", lang))
                         TrendLegendItem(PollenTrend.DOWN, AppStrings.get("legend.trend.down", lang))
                         TrendLegendItem(PollenTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
-
-                        if (showForecastLegend) {
-                            ForecastLineLegendItem()
-                        }
                     }
                 }
             }
@@ -270,30 +258,3 @@ internal fun TrendLegendItem(trend: PollenTrend, label: String, modifier: Modifi
     }
 }
 
-@Composable
-internal fun ForecastLineLegendItem(modifier: Modifier = Modifier) {
-    val lang = LocalAppLanguage.current
-    val lineColor = MaterialTheme.colorScheme.forecastLineLegend
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-            drawLine(
-                color = lineColor,
-                start = Offset(0f, size.height / 2f),
-                end = Offset(size.width, size.height / 2f),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-                pathEffect = dashEffect
-            )
-        }
-        Text(
-            text = AppStrings.get("forecast.label.forecasted", lang),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
-        )
-    }
-}

@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.data.remote.getBoolean
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.files.Path

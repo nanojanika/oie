@@ -1,7 +1,6 @@
 package ee.nano.ui.forecast
 
 import ee.nano.domain.enum.ActiveTab
-import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
@@ -30,8 +29,6 @@ sealed interface ForecastEvent {
     data class HeaderExpanded(val expanded: Boolean) : ForecastEvent
     data class TabSelected(val tab: ActiveTab) : ForecastEvent
     data class PersonSelected(val uid: String?) : ForecastEvent
-    data class PresetSelected(val preset: DateRangePreset) : ForecastEvent
-    data class SharedRangeChanged(val start: String, val end: String, val useCustom: Boolean) : ForecastEvent
     data class StationSelected(val station: PollenStation) : ForecastEvent
     data object ShowSymptomsToggled : ForecastEvent
     data class MonitoredSymptomToggled(val symptomId: Long) : ForecastEvent

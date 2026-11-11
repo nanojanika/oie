@@ -41,7 +41,6 @@ import ee.nano.domain.enum.PollenTrend
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.PollenStats
-import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.textColor
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage

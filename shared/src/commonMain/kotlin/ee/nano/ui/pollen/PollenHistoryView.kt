@@ -179,14 +179,6 @@ private fun DayCard(
                         fontWeight = FontWeight.Bold,
                         color      = MaterialTheme.colorScheme.onSurface
                     )
-                    if (readings.any { it.isForecast }) {
-                        Text(
-                            text = "(${AppStrings.get("forecast.label.forecasted", lang)})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                     if (isMarked) {
                         MarkedDayBadge()
                     }

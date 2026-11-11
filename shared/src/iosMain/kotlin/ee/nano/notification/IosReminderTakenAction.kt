@@ -9,7 +9,6 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.uploadsStatusChange
 import ee.nano.domain.repository.IDiaryDatabaseOpener
-import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
