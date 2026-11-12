@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.isAnalysisRangeTooLong
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -30,6 +32,12 @@ private fun evidenceTarget(person: PersonTarget): PersonTarget? = when {
     person == PersonTarget.Self -> null
     else -> person
 }
+
+private data class TimelineInputs(
+    val bounds: Pair<String, String>?,
+    val person: PersonTarget,
+    val station: PollenStation,
+)
 
 data class TimelineScreenState(
     val timeline: EffectivenessTimelineUiState = EffectivenessTimelineUiState.Loading,
@@ -68,52 +76,55 @@ class EffectivenessTimelineViewModel(
     private fun observeDateRange() {
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
-            contextRepo.selectedContext.collectLatest { context ->
-                val bounds = context.dateRange.bounds
-                if (bounds == null) {
-                    _selectedDay.value = null
-                    _selectedEvidence.value = null
-                    _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
-                    return@collectLatest
-                }
-
-                val (startDate, endDate) = bounds
-                if (isAnalysisRangeTooLong(startDate, endDate)) {
-                    _selectedDay.value = null
-                    _selectedEvidence.value = null
-                    _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
-                    return@collectLatest
-                }
-                val target = evidenceTarget(context.activePerson)
-                if (target == null) {
-                    _selectedDay.value = null
-                    _selectedEvidence.value = null
-                    _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
-                    return@collectLatest
-                }
-                var initialLoad = true
-                getEffectivenessTimelineUseCase.observeEvidenceChanges(target)
-                    .onStart { emit(Unit) }
-                    .collectLatest {
-                        val keepShown = !initialLoad && _timelineState.value is EffectivenessTimelineUiState.Success
-                        initialLoad = false
-                        if (!keepShown) {
-                            _selectedDay.value = null
-                            _selectedEvidence.value = null
-                            _timelineState.value = EffectivenessTimelineUiState.Loading
-                        }
-
-                        val result = analysisRunner.compute {
-                            getEffectivenessTimelineUseCase(
-                                startDate = startDate,
-                                endDate = endDate,
-                                target = target,
-                                station = context.station
-                            )
-                        }
-
-                        show(result, keepShown)
+            contextRepo.selectedContext
+                .map { TimelineInputs(it.dateRange.bounds, it.activePerson, it.station) }
+                .distinctUntilChanged()
+                .collectLatest { inputs ->
+                    val bounds = inputs.bounds
+                    if (bounds == null) {
+                        _selectedDay.value = null
+                        _selectedEvidence.value = null
+                        _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                        return@collectLatest
                     }
+
+                    val (startDate, endDate) = bounds
+                    if (isAnalysisRangeTooLong(startDate, endDate)) {
+                        _selectedDay.value = null
+                        _selectedEvidence.value = null
+                        _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
+                        return@collectLatest
+                    }
+                    val target = evidenceTarget(inputs.person)
+                    if (target == null) {
+                        _selectedDay.value = null
+                        _selectedEvidence.value = null
+                        _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                        return@collectLatest
+                    }
+                    var initialLoad = true
+                    getEffectivenessTimelineUseCase.observeEvidenceChanges(target)
+                        .onStart { emit(Unit) }
+                        .collectLatest {
+                            val keepShown = !initialLoad && _timelineState.value is EffectivenessTimelineUiState.Success
+                            initialLoad = false
+                            if (!keepShown) {
+                                _selectedDay.value = null
+                                _selectedEvidence.value = null
+                                _timelineState.value = EffectivenessTimelineUiState.Loading
+                            }
+
+                            val result = analysisRunner.compute {
+                                getEffectivenessTimelineUseCase(
+                                    startDate = startDate,
+                                    endDate = endDate,
+                                    target = target,
+                                    station = inputs.station
+                                )
+                            }
+
+                            show(result, keepShown)
+                        }
                 }
         }
     }

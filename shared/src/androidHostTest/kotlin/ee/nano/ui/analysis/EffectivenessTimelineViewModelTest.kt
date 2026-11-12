@@ -169,6 +169,26 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
+    fun `a change of the monitored symptoms or the last measured day does not reload or clear the open day`() = runTest {
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+        advanceUntilIdle()
+        val day = mockk<DailyEffectiveness>()
+        viewModel.selectDay(day)
+
+        selectedContextFlow.value = selectedContextFlow.value.copy(monitoredSymptomIds = setOf(3L))
+        runCurrent()
+        assertEquals(day, viewModel.selectedDay.value)
+        selectedContextFlow.value = selectedContextFlow.value.copy(lastMeasuredDate = "2026-06-02")
+        runCurrent()
+        assertEquals(day, viewModel.selectedDay.value)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.Success)
+        assertEquals(day, viewModel.selectedDay.value)
+        coVerify(exactly = 1) { useCase(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `selects replaces and toggles comparison evidence without reloading`() = runTest {
         val birchMedication = MedicationCohortStats(
             MedicationCohort.MEDICATION,

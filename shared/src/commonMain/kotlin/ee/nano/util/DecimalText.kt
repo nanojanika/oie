@@ -6,8 +6,20 @@ private const val HALF = '5'
 
 internal fun Float.toPlainDecimalHalfUp(scale: Int): String {
     if (!isFinite()) throw NumberFormatException("Not a finite number: $this")
-    return DecimalText.parse(toString()).setScaleHalfUp(scale).toPlainString()
+    return shortestDecimal().setScaleHalfUp(scale).toPlainString()
 }
+
+private fun Float.shortestDecimal(): DecimalText {
+    val widened = DecimalText.parse(toDouble().toString())
+    if (widened.unscaled == ZERO) return widened
+    val integerDigits = widened.unscaled.length - widened.scale
+    return (2..FLOAT_MAX_DIGITS).firstNotNullOfOrNull { significant ->
+        val nearest = widened.setScaleHalfEven(significant - integerDigits)
+        listOf(nearest, nearest.nextAwayFromZero()).firstOrNull { it.toPlainString().toFloat() == this }
+    } ?: widened
+}
+
+private const val FLOAT_MAX_DIGITS = 9
 
 fun fixedDecimal(value: Double, scale: Int): String {
     if (!value.isFinite()) return value.toString()
@@ -219,6 +231,8 @@ private data class DecimalText(val negative: Boolean, val unscaled: String, val 
         }
         return if (negative && unscaled != ZERO) "-$magnitude" else magnitude
     }
+
+    fun nextAwayFromZero(): DecimalText = copy(unscaled = increment(unscaled))
 
     private fun increment(digits: String): String {
         val chars = digits.toCharArray()
