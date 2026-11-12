@@ -133,6 +133,9 @@ class SyncService internal constructor(
     )
 
     private val systemNotifier = SystemMessageNotifier(profileStore, systemNotifications)
+    private val childRequests = ChildRequestListeners(listenerManager, relationManager, systemNotifier, { dbOrThrow() }) { register ->
+        ChildRecordListenersRetry(scope, unlinked, profileManager.linkedChildren, keyPrefix = "child-requests", register = register)
+    }
 
     private val dependentCleanup = DependentLocalCleanup(
         scope, profileManager, localDataWipe,
@@ -394,8 +397,7 @@ class SyncService internal constructor(
     private fun onChildListed(childUid: String) {
         unlinked.onListed(childUid)
         listenToChildMarks(childUid)
-        listenToAccountDeletionRequest(childUid)
-        listenToRoleChangeRequest(childUid)
+        childRequests.listen(childUid)
     }
 
     private fun sweepUnlinkedChildren(parentUid: String) {
@@ -506,13 +508,13 @@ class SyncService internal constructor(
         listenToLinkedParents(uid)
         ownRecords.retry(givenUpOnly = false)
         ownRecords.reattach(uid)
-        profileManager.retryStoppedListeners(); childRetry.retry(givenUpOnly = false)
+        profileManager.retryStoppedListeners(); childRetry.retry(givenUpOnly = false); childRequests.retry(givenUpOnly = false)
     }
 
     override fun retryGivenUpListeners() {
         if (!isAvailable.value) return
         profileManager.retryGivenUpListeners()
-        ownRecords.retry(givenUpOnly = true); childRetry.retry(givenUpOnly = true)
+        ownRecords.retry(givenUpOnly = true); childRetry.retry(givenUpOnly = true); childRequests.retry(givenUpOnly = true)
     }
 
     private suspend fun cancelDependentReminders(depId: String) =
@@ -556,17 +558,12 @@ class SyncService internal constructor(
 
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
         onChildAdded = { unlinked.onListed(it); listenToChildMarks(it) },
-        onChildRequestsListen = { listenToAccountDeletionRequest(it); listenToRoleChangeRequest(it) },
+        onChildRequestsListen = { childRequests.listen(it) },
         onChildRequestsListenerRemove = { removeChildRequestListeners(it); forgetChild(it) },
         onSnapshot = { reattachOwnListeners(parentUid) }
     )
 
-    private fun removeChildRequestListeners(childUid: String) {
-        listenerManager.removeAccountDeletionListener(childUid)
-        listenerManager.removeRoleChangeRequestListener(childUid)
-        relationManager.updateRoleChangeRequests { list -> list.filter { it.uid != childUid } }
-        relationManager.updateAccountDeletionRequests { list -> list.filter { it.uid != childUid } }
-    }
+    private fun removeChildRequestListeners(childUid: String) = childRequests.remove(childUid)
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
         onDependentRemoved = { depId -> dependentCleanup.onDependentRemovedRemotely(parentUid, depId) },
@@ -618,28 +615,6 @@ class SyncService internal constructor(
         )
     }
 
-    private fun listenToRoleChangeRequest(childUid: String) {
-        listenerManager.listenToRoleChangeRequest(dbOrThrow(), childUid) { doc, err ->
-            if (err != null) {
-                AppLog.w(TAG, "roleChangeRequests listener failed", err) { childUid }
-                return@listenToRoleChangeRequest
-            }
-            if (doc == null) return@listenToRoleChangeRequest
-            val req = if (doc.exists) doc.toRoleChangeRequest() else null
-            relationManager.updateRoleChangeRequests { upsertRoleChangeRequest(it, childUid, req) }
-        }
-    }
-
-    private fun listenToAccountDeletionRequest(childUid: String) {
-        listenerManager.listenToAccountDeletionRequest(dbOrThrow(), childUid) { doc, err ->
-            if (err != null) { AppLog.w(TAG, "accountDeletionRequests listener failed", err) { childUid }; return@listenToAccountDeletionRequest }
-            if (doc == null) return@listenToAccountDeletionRequest
-            val req = if (doc.exists) doc.toAccountDeletionRequest() else null
-            val before = relationManager.updateAccountDeletionRequests { upsertAccountDeletionRequest(it, childUid, req) }
-            if (req != null && before.none { it.uid == childUid }) systemNotifier.showSystemNotification("delete_request", req.nickname, childUid)
-        }
-    }
-
     private fun listenToOwnRoleChangeRequest(uid: String) {
         listenerManager.listenToOwnRoleChangeRequest(dbOrThrow(), uid) { doc, err ->
             if (err != null) {
@@ -673,7 +648,7 @@ class SyncService internal constructor(
 
     private fun resetListeners() {
         unlinked.reset()
-        ownRecords.reset(); personCourses.clear(); childRetry.reset()
+        ownRecords.reset(); personCourses.clear(); childRetry.reset(); childRequests.reset()
         profileManager.dispose()
         listenerManager.resetAll()
     }
