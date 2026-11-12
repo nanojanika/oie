@@ -106,6 +106,65 @@ class TouchTargetSourceTest {
         assertEquals(listOf(1, 2, 3, 6, 7, 8, 9), smallButtons(sample))
     }
 
+    @Test
+    fun `calendar days take their click before their visual padding`() {
+        val offenders = sources.filter { (path, _) -> isCalendarDayFile(path) }
+            .flatMap { (path, text) -> paddedClicks(text).map { "$path:$it" } }
+        assertTrue("Calendar day clicks behind a padding (click first, then pad the drawing): $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun `the calendar click guard sees what it guards`() {
+        val sample = """
+            Box(modifier = modifier.aspectRatio(r).clickable(onClick = c).padding(2.dp).clip(shape))
+            Box(modifier.padding(horizontal = 8.dp))
+            Box(Modifier.combinedClickable(onClick = c, onLongClick = l).then(if (a) Modifier.padding(1.dp) else Modifier))
+            Box(modifier = modifier.aspectRatio(r).padding(2.dp).clip(shape).clickable(onClick = c))
+            Box(modifier
+                .padding(if (a) 1.dp else 2.dp)
+                .then(if (b) Modifier else Click.combinedClickable(onClick = c, onLongClick = l)))
+            Box(Modifier.padding(4.dp).selectable(selected = s, onClick = c))
+        """.trimIndent()
+        assertEquals(listOf(4, 7, 8), paddedClicks(sample))
+        assertTrue(sources.count { (path, _) -> isCalendarDayFile(path) } >= 5)
+    }
+
+    private fun isCalendarDayFile(path: String): Boolean {
+        val name = path.substringAfterLast('/')
+        return "/ui/diary/" in path && ("Calendar" in name || "DayCell" in name)
+    }
+
+    private fun paddedClicks(text: String): List<Int> {
+        val code = mask(text)
+        return Regex("""\.(clickable|combinedClickable|selectable|toggleable)\(""").findAll(code).filter { match ->
+            Regex("""\.padding\(""").containsMatchIn(chainBefore(code, match.range.first))
+        }.map { match -> code.substring(0, match.range.first).count { it == '\n' } + 1 }.toList()
+    }
+
+    private fun chainBefore(code: String, at: Int): String {
+        val out = StringBuilder()
+        var i = at - 1
+        var depth = 0
+        while (i >= 0) {
+            val c = code[i]
+            when {
+                c in ")}]" -> { if (depth == 0) out.append(c); depth++ }
+                c in "({[" && depth > 0 -> { depth--; if (depth == 0) out.append(c) }
+                c == '(' -> {
+                    val before = code.substring(0, i).trimEnd()
+                    if (!before.endsWith(".then")) break
+                    i = before.length - ".then".length
+                    continue
+                }
+                c in "{[" -> break
+                depth == 0 && c in "=,;" -> break
+                depth == 0 -> out.append(c)
+            }
+            i--
+        }
+        return out.reverse().toString()
+    }
+
     private fun keylessItems(text: String): List<Int> {
         val code = mask(text)
         if ("androidx.compose.foundation.lazy" !in code) return emptyList()

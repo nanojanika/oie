@@ -72,7 +72,7 @@ private fun CalendarSectionViewPreview() {
     }
 }
 
-private val previewCalendarActions = CalendarSectionActions(
+internal val previewCalendarActions = CalendarSectionActions(
     onNavigateMonth = {},
     onNavigateToMonth = { _, _ -> },
     onDayTap = {},
