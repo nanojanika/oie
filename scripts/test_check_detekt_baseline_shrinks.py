@@ -141,6 +141,16 @@ class AdditionsFail(unittest.TestCase):
                  {"S.kt": ["fun one(a: Int) {}"]}, {"S.kt": ["fun two(b: Int) {}"]}),
             ["LongParameterList:S.kt$(b: Int)"])
 
+    def test_property_losing_its_kdoc_is_a_swap(self):
+        self.assertEqual(
+            debt(["TopLevelPropertyNaming:T.kt$/** Alpha of a band. */ const val BandAlpha = 0.08f"],
+                 ["TopLevelPropertyNaming:T.kt$const val BandAlpha = 0.08f"]),
+            [])
+
+    def test_property_swap_across_names(self):
+        added = "TopLevelPropertyNaming:T.kt$const val RowAlpha = 0.06f"
+        self.assertEqual(debt(["TopLevelPropertyNaming:T.kt$const val BandAlpha = 0.08f"], [added]), [added])
+
     def test_file_level_entry_is_compared_whole(self):
         added = "TooManyFunctions:B.kt$ee.nano.B.kt"
         self.assertEqual(debt(["TooManyFunctions:A.kt$ee.nano.A.kt"], [added]), [added])
