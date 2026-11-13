@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -330,6 +331,12 @@ class CalendarViewModel(
     init {
         loadCalendar()
         viewModelScope.launch { medicationState.refreshTakenToday() }
+        viewModelScope.launch {
+            syncAuth.currentUid.drop(1).distinctUntilChanged().collect {
+                loadCalendar()
+                medicationState.refreshTakenToday()
+            }
+        }
         viewModelScope.launch {
             medicationChanges.changes.collect {
                 medicationState.reloadAfterExternalTaken()

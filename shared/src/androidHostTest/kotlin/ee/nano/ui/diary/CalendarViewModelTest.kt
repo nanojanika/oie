@@ -397,6 +397,22 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
+    fun `another account reloads the own courses even when its profile has the deleted one's name`() {
+        val old = MedicationEntry(id = 42L, medicationId = 3L, startDate = TEST_DATE)
+        coEvery { medications.getAllMedicationEntriesOwn() } returns listOf(old)
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf(42L), viewModel.allMedicationEntries.value.map { it.id })
+
+        coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
+        sync.currentUid.value = null
+        sync.currentUid.value = "new-me"
+        testDispatcher.scheduler.runCurrent()
+
+        assertTrue(viewModel.allMedicationEntries.value.isEmpty())
+    }
+
+    @Test(timeout = 30_000)
     fun `a day change first seen by a taken toggle still redraws the grid with the new today`() {
         var day = "2026-08-14"
         coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null
