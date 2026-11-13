@@ -22,7 +22,7 @@ import kotlin.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class PollenRepositoryTest {
 
-    private val clock = TestClock(Instant.parse("2026-10-07T05:00:00Z"))
+    private val clock = TestClock(Instant.parse("2026-10-07T08:00:00+03:00"))
 
     @Test
     fun `default measured fetch uses ohuseire measured pollen indicators only`() = runTest {

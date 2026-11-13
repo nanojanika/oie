@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.Spacing
@@ -133,7 +134,7 @@ internal fun TimePickerButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = MIN_TOUCH_TARGET)
             .clip(ButtonDefaults.outlinedShape)
             .border(ButtonDefaults.outlinedButtonBorder(enabled = true), ButtonDefaults.outlinedShape)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)

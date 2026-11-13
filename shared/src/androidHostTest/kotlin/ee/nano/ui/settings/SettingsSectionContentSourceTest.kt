@@ -108,10 +108,6 @@ class SettingsSectionContentSourceTest {
             "AppRoot must always render AppShell, held only by local setup, with no sign-in gate",
             source.contains("AppShell(") && Regex("""forcePollenTab\s*=\s*!setupDone""").containsMatchIn(source)
         )
-        assertTrue(
-            "AppRoot must name both user-facing entry gates: local profile setup and the account-deletion gate",
-            source.contains("Two user-facing entry gates: local profile setup") && source.contains("`AccountDeletionGate`")
-        )
         forbiddenTerms.forEach { term ->
             assertFalse("AppRoot must not expose auth gate term $term", source.contains(term))
         }

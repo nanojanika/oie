@@ -18,6 +18,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 
+private const val ISO_DATE_LENGTH = 10
+
 class GetEffectivenessTimelineUseCase(
     private val pollenRepository:   IPollenRepository,
     private val evidenceRepository: IEffectivenessEvidenceRepository
@@ -33,8 +35,8 @@ class GetEffectivenessTimelineUseCase(
         station:   PollenStation = PollenStation.DEFAULT
     ): Result<EffectivenessAnalysis> {
         return try {
-            val start = startDate.take(10)
-            val end = endDate.take(10)
+            val start = startDate.take(ISO_DATE_LENGTH)
+            val end = endDate.take(ISO_DATE_LENGTH)
 
             if (start > end) {
                 return Result.Error("Invalid date range")

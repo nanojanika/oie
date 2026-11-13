@@ -79,11 +79,13 @@ class PollenForecastRepositoryTest {
 
     @Test
     fun `a snapshot never outlives its Tallinn day`() = runBlocking {
-        val clock = TestClock(Instant.parse("2026-07-20T20:50:00Z"))
+        val tallinn2350 = Instant.parse("2026-07-20T20:50:00Z")
+        val tallinn0005NextDay = Instant.parse("2026-07-20T21:05:00Z")
+        val clock = TestClock(tallinn2350)
         val repo = repository(clock)
 
         repo.getLatestForecast("tallinn")
-        clock.now = Instant.parse("2026-07-20T21:05:00Z")
+        clock.now = tallinn0005NextDay
         repo.getLatestForecast("tallinn")
 
         assertEquals(2, calls["tallinn"])

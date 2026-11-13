@@ -127,7 +127,9 @@ internal object IosReminderTriggers {
     }
 
     fun immediateTrigger(): UNTimeIntervalNotificationTrigger =
-        UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(1.0, repeats = false)
+        UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(SHORTEST_POSITIVE_INTERVAL_SECONDS, repeats = false)
 
     fun isImmediate(trigger: UNNotificationTrigger?): Boolean = trigger is UNTimeIntervalNotificationTrigger
+
+    private const val SHORTEST_POSITIVE_INTERVAL_SECONDS = 1.0
 }

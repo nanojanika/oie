@@ -61,7 +61,7 @@ fun MedicationPickerSheet(
     val announceForAccessibility = rememberAccessibilityAnnouncer()
     LaunchedEffect(failedSaves) {
         if (failedSaves == 0) return@LaunchedEffect
-        withFrameNanos { }
+        awaitErrorTextsMeasured()
         firstErrorArea(state.visibleErrors)?.let { errorRequesters.getValue(it).bringIntoView() }
     }
     LaunchedEffect(failedSaves, errorLine) {
@@ -800,6 +800,10 @@ internal fun NotificationRationaleDialog(onContinue: () -> Unit, onDismiss: () -
 private val DAYS_INTERVAL_CHOICES = listOf(1, 2, 3, 7)
 
 private const val ERROR_EDIT_ANNOUNCE_DELAY_MS = 700L
+
+private suspend fun awaitErrorTextsMeasured() {
+    withFrameNanos { }
+}
 
 @Composable
 private fun FieldError(state: MedicationPickerState, error: MedicationCourseError) {

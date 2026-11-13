@@ -23,10 +23,10 @@ class OpenMeteoRemoteDataSourceTest {
             response = OpenMeteoResponse(
                 hourly = OpenMeteoHourlyData(
                     time = listOf(
-                        epoch("2026-07-06T21:00:00Z"),
-                        epoch("2026-07-06T22:00:00Z"),
-                        epoch("2026-07-07T21:00:00Z"),
-                        epoch("2026-07-07T22:00:00Z")
+                        epoch("2026-07-07T00:00:00+03:00"),
+                        epoch("2026-07-07T01:00:00+03:00"),
+                        epoch("2026-07-08T00:00:00+03:00"),
+                        epoch("2026-07-08T01:00:00+03:00")
                     ),
                     alderPollen = listOf(null, 2.0, null, null),
                     birchPollen = listOf(4.0, 12.0, 1.0, null),
@@ -95,7 +95,7 @@ class OpenMeteoRemoteDataSourceTest {
         val service = FakePollenForecastApiService(
             OpenMeteoResponse(
                 hourly = OpenMeteoHourlyData(
-                    time = listOf(epoch("2026-06-21T20:00:00Z"), epoch("2026-06-21T21:00:00Z")),
+                    time = listOf(epoch("2026-06-21T23:00:00+03:00"), epoch("2026-06-22T00:00:00+03:00")),
                     birchPollen = listOf(3.0, 4.0)
                 )
             )

@@ -29,7 +29,7 @@ import platform.posix.write
 internal actual fun writeFileAtomically(path: String, bytes: ByteArray) {
     val tmp = "$path.tmp"
     try {
-        val fd = open(tmp, O_WRONLY or O_CREAT or O_TRUNC, FILE_MODE)
+        val fd = open(tmp, O_WRONLY or O_CREAT or O_TRUNC, OWNER_READ_WRITE_FILE_MODE)
         ensure(fd >= 0) { "cannot open $tmp" }
         try {
             var written = 0
@@ -92,4 +92,4 @@ private const val TAG = "NoBackupDirectory"
 
 private const val NO_BACKUP_FOLDER = "no_backup"
 
-private const val FILE_MODE = 0x180
+private const val OWNER_READ_WRITE_FILE_MODE = 0x180

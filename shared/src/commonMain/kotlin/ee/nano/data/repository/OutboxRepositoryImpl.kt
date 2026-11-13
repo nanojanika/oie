@@ -22,7 +22,7 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
         dao.getPendingMedicationRecords().mapTo(this) { OutboxRow.Record(it) }
         dao.getPendingMedicationEntries().mapTo(this) { OutboxRow.Course(it) }
         dao.getPendingMedicationTakenLogs().forEach { log ->
-            dao.getMedicationEntry(log.medicationEntryId)?.let { add(OutboxRow.Taken(log, it)) }
+            dao.getMedicationEntry(log.medicationEntryId)?.let { course -> add(OutboxRow.Taken(log, course)) }
         }
         dao.getPendingDiaryEntries().mapTo(this) { OutboxRow.Diary(it) }
         dao.getPendingQuickMarks().mapTo(this) { OutboxRow.Quick(it) }

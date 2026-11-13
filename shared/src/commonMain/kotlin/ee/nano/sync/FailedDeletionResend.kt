@@ -48,7 +48,7 @@ internal class FailedDeletionResend(
 
     private val dependents = HashMap<String, DocumentSnapshot>()
 
-    private val flagged get() = dependents.filterValues { it.getBoolean(ProfileSyncManager.DELETING) == true }.keys
+    private val dependentsBeingDeleted get() = dependents.filterValues { it.getBoolean(ProfileSyncManager.DELETING) == true }.keys
 
     fun dependentsRead(docs: List<DocumentSnapshot>) = docs.forEach { dependents[it.id] = it }
 
@@ -61,7 +61,7 @@ internal class FailedDeletionResend(
 
     suspend fun beforeMarksCommit(batch: List<DocumentReference>) {
         val paths = batch.map { it.path }
-        val skipped = flagged
+        val skipped = dependentsBeingDeleted
         documents.marksOf(paths).forEach { (key, ids) ->
             val (person, name) = key
             val collection = COLLECTIONS[name] ?: return@forEach
@@ -87,7 +87,7 @@ internal class FailedDeletionResend(
     }
 
     fun beforeDependentsCommit(batch: List<DocumentReference>) {
-        val ids = batch.mapTo(HashSet()) { it.id } - flagged
+        val ids = batch.mapTo(HashSet()) { it.id } - dependentsBeingDeleted
         ids.forEach { id ->
             val doc = dependents[id] ?: return@forEach
             if (profileStore.getPersonName(id) != null) return@forEach
