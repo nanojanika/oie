@@ -104,7 +104,7 @@ class PollenPaletteTest {
             .map { it.first }
 
         assertTrue(
-            "Use SymptomMarkColor / colorScheme.subtleDivider instead, in:\n" + offenders.joinToString("\n"),
+            "Use colorScheme.symptomMark / colorScheme.subtleDivider instead, in:\n" + offenders.joinToString("\n"),
             offenders.isEmpty()
         )
     }

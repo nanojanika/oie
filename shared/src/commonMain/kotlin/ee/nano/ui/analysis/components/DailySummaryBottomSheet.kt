@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis.components
 
+import androidx.compose.material3.MaterialTheme
+import ee.nano.ui.theme.symptomMark
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -174,6 +176,7 @@ private fun DailySummaryContent(
                 iconProvider = {
                     Text(
                         text = MARKED_DAY_ICON,
+                        color = MaterialTheme.colorScheme.symptomMark,
                         fontSize = EmojiSize.Row,
                         modifier = Modifier.padding(top = Spacing.xxs)
                     )

@@ -71,14 +71,25 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun `the marked-day red clears 3 to 1 on its own cell and badge tints`() {
+    fun `the marked-day colour clears 3 to 1 on its own cell and badge tints in both themes`() {
         val tints = mapOf(
             "calendar cell tint" to SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND,
             "day card badge tint" to MarkedDayBadgeTintAlpha,
         )
-        tints.forEach { (name, alpha) ->
-            val bg = SymptomMarkColor.copy(alpha = alpha).compositeOver(scheme.surface)
-            assertAtLeast(3f, SymptomMarkColor, bg, "mark on the $name")
+        mapOf("light" to LightColors, "dark" to DarkColors).forEach { (theme, s) ->
+            tints.forEach { (name, alpha) ->
+                val bg = s.symptomMark.copy(alpha = alpha).compositeOver(s.surface)
+                assertAtLeast(3f, s.symptomMark, bg, "mark on the $name ($theme)")
+            }
+        }
+    }
+
+    @Test
+    fun `the marked-day colour is not one of the medication colours`() {
+        listOf(LightColors, DarkColors).forEach { s ->
+            (MedicationDistinctColors + MedicationBlue).forEach { med ->
+                assertNotEquals(med, s.symptomMark)
+            }
         }
     }
 

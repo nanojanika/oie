@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.common.iconTint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -266,7 +267,7 @@ private fun SymptomPollenValueSection(
                                 .replace("{nonMedicated}", nonMedicatedCount.toString())
                     }
             ) {
-                Text(text = icon, fontSize = EmojiSize.Control)
+                Text(text = icon, color = iconTint(icon), fontSize = EmojiSize.Control)
                 Spacer(Modifier.width(Spacing.sm))
                 Text(
                     text = symptomName,

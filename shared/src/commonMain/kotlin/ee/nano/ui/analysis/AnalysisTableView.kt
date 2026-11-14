@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import androidx.compose.material3.MaterialTheme
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -24,7 +26,6 @@ import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.symptomFeelingColor
 import ee.nano.ui.common.MarkedDayMark
 import ee.nano.ui.diary.medicationCategoryColor
@@ -49,6 +50,7 @@ fun AnalysisDataTable(
     modifier: Modifier = Modifier,
     largeWindow: Boolean = false
 ) {
+    val markColor = MaterialTheme.colorScheme.symptomMark
     val lang = LocalAppLanguage.current
     val selectedIndicators = PollenIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
@@ -219,7 +221,7 @@ fun AnalysisDataTable(
             val rowBg = when {
                 isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.ForecastRow)
                 symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = SeverityTints.FeelingRow)
-                hasSym                 -> SymptomMarkColor.copy(alpha = SeverityTints.MarkedRow)
+                hasSym                 -> markColor.copy(alpha = SeverityTints.MarkedRow)
                 hasMed          -> MedicationBlue.copy(alpha = MedicationRowAlpha)
                 rowIdx % 2 == 0 -> evenRowBg
                 else            -> Color.Transparent
@@ -340,7 +342,7 @@ fun AnalysisDataTable(
                         StickyCell(
                             text     = symptomText,
                             width    = dataCellWidth,
-                            color    = if (isMarked) SymptomMarkColor else null,
+                            color    = if (isMarked) markColor else null,
                             isBold   = isMarked,
                             fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
                             padding  = cellPadding
@@ -365,7 +367,7 @@ fun AnalysisDataTable(
                                 StickyCell(
                                     text     = symptomText,
                                     width    = dataCellWidth,
-                                    color    = if (isMarked) SymptomMarkColor else null,
+                                    color    = if (isMarked) markColor else null,
                                     isBold   = isMarked,
                                     fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
                                     padding  = cellPadding

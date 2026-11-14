@@ -11,7 +11,7 @@ class MarkedDayIconSourceTest {
 
     @Test
     fun `the marked-day icon is the red cross emoji`() {
-        assertEquals("❌", MARKED_DAY_ICON)
+        assertEquals("⬤", MARKED_DAY_ICON)
     }
 
     @Test

@@ -43,7 +43,7 @@ class TabLabelTest {
     @Test
     fun `the Paevik tabs show their whole names at 309 dp`() {
         composeRule.setContent { PollenPreviewTheme { DiaryTabRow(DiarySubTab.SYMPTOM, {}) } }
-        listOf("Päevamärge", "Allergia", "Ravim").forEach(::assertWhole)
+        listOf("Päevamärge", "Sümptom", "Ravim").forEach(::assertWhole)
     }
 
     @Test

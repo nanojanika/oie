@@ -98,7 +98,7 @@ class MarkedDayCellRenderTest {
         return if (r < 0) null else Box(l, t, r, b)
     }
 
-    private fun isMarkRed(c: Color) = c.red > 0.7f && c.green < 0.45f && c.blue < 0.45f
+    private fun isMarkBlue(c: Color) = c.blue > 0.4f && c.red < 0.25f && c.green < 0.35f
 
     private fun isDotGreen(c: Color) = c.green > 0.5f && c.red < 0.45f && c.blue < 0.45f
 
@@ -108,18 +108,18 @@ class MarkedDayCellRenderTest {
         val pixels = captureCell()
         val cellHeight = pixels.height
 
-        val mark = pixels.boxOf(::isMarkRed)
-        assertNotNull("the ❌ drew no red pixels (${pixels.width}x$cellHeight)", mark)
+        val mark = pixels.boxOf(::isMarkBlue)
+        assertNotNull("the ⬤ drew no dark-blue pixels (${pixels.width}x$cellHeight)", mark)
         val dot = pixels.boxOf(::isDotGreen)
         assertNotNull("the pollen dot drew no pixels", dot)
         mark!!; dot!!
 
         val where = "width $rowWidth dp, font scale $fontScale, cell ${pixels.width}x$cellHeight px"
-        assertTrue("❌ touches the cell's left or right edge (clipped?) at $where: $mark", mark.left > 0 && mark.right < pixels.width - 1)
-        assertTrue("❌ touches the cell's top edge (clipped?) at $where: $mark", mark.top > 0)
-        assertTrue("❌ touches the cell's bottom edge (clipped?) at $where: $mark", mark.bottom < cellHeight - 1)
-        assertTrue("❌ overlaps the pollen dot at $where: $mark / $dot", mark.bottom < dot.top)
-        assertTrue("❌ looks cut ($mark) at $where", mark.height * 10 >= (mark.right - mark.left + 1) * 7)
+        assertTrue("⬤ touches the cell's left or right edge (clipped?) at $where: $mark", mark.left > 0 && mark.right < pixels.width - 1)
+        assertTrue("⬤ touches the cell's top edge (clipped?) at $where: $mark", mark.top > 0)
+        assertTrue("⬤ touches the cell's bottom edge (clipped?) at $where: $mark", mark.bottom < cellHeight - 1)
+        assertTrue("⬤ overlaps the pollen dot at $where: $mark / $dot", mark.bottom < dot.top)
+        assertTrue("⬤ looks cut ($mark) at $where", mark.height * 10 >= (mark.right - mark.left + 1) * 7)
     }
 
     @Test
