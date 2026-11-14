@@ -709,12 +709,12 @@ internal fun expiredNotificationMessageIds(messages: List<SystemMessage>, nowMil
 
 private fun DocumentSnapshot.toSystemMessage() = SystemMessage(
     id,
-    getString("type") ?: "unknown",
+    getString(FirestoreFields.TYPE) ?: "unknown",
     buildMap {
-        getString("childUid")?.let { put("childUid", it) }
-        getString("childNickname")?.let { put("childNickname", it) }
+        getString(FirestoreFields.CHILD_UID)?.let { put(FirestoreFields.CHILD_UID, it) }
+        getString(FirestoreFields.CHILD_NICKNAME)?.let { put(FirestoreFields.CHILD_NICKNAME, it) }
     },
-    getTimestampMillis("timestamp")
+    getTimestampMillis(FirestoreFields.TIMESTAMP)
 )
 
 private const val UPLOADED_BUFFER = 64

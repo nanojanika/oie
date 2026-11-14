@@ -32,13 +32,12 @@ class MarkedDayIconSourceTest {
     }
 
     @Test
-    fun `no main source draws a thin cross glyph except the quick-mark delete note`() {
-        val allowed = setOf("ee/nano/ui/diary/QuickMarkLocationDialog.kt")
+    fun `no main source draws a thin cross glyph`() {
         val crosses = Regex("""[✕✖✗✘]|\\u271[5-8]""")
 
         val offenders = mainSources()
             .map { (path, file) -> path to file.readText() }
-            .filter { (path, text) -> path !in allowed && crosses.containsMatchIn(text) }
+            .filter { (_, text) -> crosses.containsMatchIn(text) }
             .map { it.first }
             .toList()
 
