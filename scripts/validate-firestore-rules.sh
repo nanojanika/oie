@@ -60,7 +60,11 @@ require_text 'match /marks/{childUid}/medicationEntries/{entryId}' 'linked paren
 require_text 'match /marks/{childUid}/medicationRecords/{recordId}' 'linked parent medication record write rules'
 require_text 'match /marks/{childUid}/medicationTakenLogs/{logId}' 'linked parent medication taken log write rules'
 require_text 'function isValidDiaryEntry(d, ks)' 'shape check of parent writes into a child diary'
-require_text 'allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy();' 'no stale automatic course status change by the owner'
+require_text 'allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy() && namesNoOtherAuthor();' 'no stale automatic course status change by the owner'
+require_text 'allow create: if isSignedIn() && isOwner(uid) && namesNoOtherAuthor();' "an owner's new record names no other user as its author"
+require_text "return unsetOrNull(d, ks, key) || (d[key] is string && d[key] == request.auth.uid);" 'a written author is the signed-in user'
+require_text "&& writtenByRequester(d, ks, 'authorUid')" "a parent's write names no other user as the author"
+require_text "&& writtenByRequester(d, ks, 'takenByUid')" "a parent's dose log names no other user as the taker"
 require_text 'function keepsNewerCourseCopy()' 'the stale status-change guard'
 require_text "optionalInt(d, ks, 'statusBase'" 'the status-change marker allowed in a parent course write'
 forbid_text 'allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);' 'an unchecked parent write into child marks'

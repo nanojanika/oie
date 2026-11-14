@@ -27,8 +27,9 @@ test("owner and linked-parent rules keep their private semantics", () => {
 
   assert.match(usersBlock, /allow read:\s*if isSignedIn\(\) && isOwner\(uid\);/);
   assert.match(usersBlock, /allow write:\s*if isSignedIn\(\) && isOwner\(uid\) && !isOwnProfileDoc\(uid\);/);
-  assert.match(marksBlock, /allow read,\s*create,\s*delete:\s*if isSignedIn\(\) && isOwner\(uid\);/);
-  assert.match(marksBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && keepsNewerCourseCopy\(\);/);
+  assert.match(marksBlock, /allow read,\s*delete:\s*if isSignedIn\(\) && isOwner\(uid\);/);
+  assert.match(marksBlock, /allow create:\s*if isSignedIn\(\) && isOwner\(uid\) && namesNoOtherAuthor\(\);/);
+  assert.match(marksBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && keepsNewerCourseCopy\(\) && namesNoOtherAuthor\(\);/);
   assert.match(marksBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(uid\);/);
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
   assert.match(
@@ -153,6 +154,34 @@ test("every parent write into a child's six mark collections is shape-checked, d
     assert.doesNotMatch(body, /allow write/, `${collection}: no unchecked write`);
     assert.match(rules, new RegExp(`function ${check}\\(d, ks\\) \\{\\s*return ks\\.hasOnly\\(`), `${check} starts with an allowlist`);
   }
+});
+
+test("a written author or dose taker is always the signed-in user, for the owner and for a linked parent", () => {
+  const requester = blockFor("function writtenByRequester(d, ks, key)");
+  const owner = blockFor("function namesNoOtherAuthor()");
+
+  assert.match(requester, /return unsetOrNull\(d, ks, key\) \|\| \(d\[key\] is string && d\[key\] == request\.auth\.uid\);/);
+  assert.match(owner, /writtenByRequester\(request\.resource\.data, writtenKeys\(\), 'authorUid'\)/);
+  assert.match(owner, /writtenByRequester\(request\.resource\.data, writtenKeys\(\), 'takenByUid'\)/);
+  for (const check of ["isValidSymptomMark", "isValidDiaryEntry", "isValidMedicationEntry"]) {
+    const body = blockFor(`function ${check}(d, ks)`);
+    assert.match(body, /hasOnly\(\[[^\]]*'authorUid'\]\)/, `${check} allows the author field`);
+    assert.match(body, /&& writtenByRequester\(d, ks, 'authorUid'\)/, `${check} binds the author to the requester`);
+  }
+  for (const check of ["isValidQuickMark", "isValidMedicationRecord", "isValidMedicationTakenLog"]) {
+    assert.doesNotMatch(blockFor(`function ${check}(d, ks)`), /authorUid/, `${check} has no author field`);
+  }
+  const taken = blockFor("function isValidMedicationTakenLog(d, ks)");
+  assert.match(taken, /&& writtenByRequester\(d, ks, 'takenByUid'\)/);
+  assert.doesNotMatch(taken, /optionalText\(d, ks, 'takenByUid'/);
+});
+
+test("a child's list of parents, with their names, is read only by the child and by its linked parents", () => {
+  const block = blockFor("match /users/{childUid}/linkedParents/{parentUid}");
+  const reads = block.match(/allow (?:read|get|list)[^;]*;/g) ?? [];
+
+  assert.deepEqual(reads, ["allow read: if isSignedIn() && isLinkedParent(childUid);"]);
+  assert.match(blockFor("match /users/{uid}/{document=**}"), /allow read:\s*if isSignedIn\(\) && isOwner\(uid\);/);
 });
 
 test("an update justifies only the keys it adds or changes, a create all of them", () => {

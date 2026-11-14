@@ -41,7 +41,8 @@ data class MedicationEntry(
     @ColumnInfo(name = "reminder_weekdays")      override val reminderWeekdays: String = "",
     @ColumnInfo(name = "remote_id")              val remoteId: Long? = null,
     @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
-    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L,
+    @ColumnInfo(name = "author_uid")             val authorUid: String? = null
 ) : MedicationSchedule
 
 interface MedicationSchedule {

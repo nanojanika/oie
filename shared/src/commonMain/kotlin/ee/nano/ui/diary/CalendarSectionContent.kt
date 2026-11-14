@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,10 +71,12 @@ fun CalendarRoute(
         viewModel.dismissDay()
     }
 
-    CalendarSectionView(
-        state = if (sheetsStale) state.withoutSheets() else state,
-        actions = actions
-    )
+    CompositionLocalProvider(LocalEntryAuthors provides state.entryAuthors, LocalDoseTakers provides state.doseTakers) {
+        CalendarSectionView(
+            state = if (sheetsStale) state.withoutSheets() else state,
+            actions = actions
+        )
+    }
 }
 
 @Composable

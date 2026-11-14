@@ -118,7 +118,9 @@ class SaveDiaryEntryUseCase(
 
     private fun newEntry(form: EntryForm): EntryRows {
         val base = form.existingEntry
-            ?: DiaryEntry(id = newRecordId(), date = form.dateStr, createdAt = clock.nowMillis(), stationId = form.stationId)
+            ?: DiaryEntry(
+                id = newRecordId(), date = form.dateStr, createdAt = clock.nowMillis(), stationId = form.stationId, authorUid = remoteWrites.authorUid()
+            )
         val newEntry = base.copy(
             date            = form.dateStr,
             timeSlot        = form.timeSlot,

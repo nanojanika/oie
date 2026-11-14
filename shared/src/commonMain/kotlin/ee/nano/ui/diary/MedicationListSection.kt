@@ -270,6 +270,12 @@ fun MedicationListSection(
                                 }
                             }
                         }
+                        if (isTaken) {
+                            EntryAuthorLine(
+                                LocalDoseTakers.current.takerOf(entry.id, today),
+                                Modifier.padding(start = 42.dp, bottom = Spacing.xs)
+                            )
+                        }
                     }
                 }
             }

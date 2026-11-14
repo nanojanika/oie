@@ -68,7 +68,9 @@ data class CalendarSectionState(
     val selectedContext: SelectedAppContext = SelectedAppContext(),
     val readOnlyReason: DiaryReadOnlyReason = DiaryReadOnlyReason.None,
     val writeRejected: Boolean = false,
-    val courseFocus: CourseFocus? = null
+    val courseFocus: CourseFocus? = null,
+    val entryAuthors: EntryAuthors = EntryAuthors(),
+    val doseTakers: DoseTakers = DoseTakers()
 )
 
 sealed interface DiaryReadOnlyReason {

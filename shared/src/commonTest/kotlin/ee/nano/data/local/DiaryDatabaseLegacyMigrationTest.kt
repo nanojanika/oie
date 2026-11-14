@@ -36,19 +36,19 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 17`() = runTest {
-        assertEquals((1..16).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..17).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 18`() = runTest {
+        assertEquals((1..17).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..18).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, RoomSql(openProductionDatabase()).version())
     }
 
     @Test
-    fun `a version 1 diary opens at 17 through the production builder with every row intact`() = runTest {
+    fun `a version 1 diary opens at 18 through the production builder with every row intact`() = runTest {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(17, db.version())
+        assertEquals(18, db.version())
 
         assertEquals(
             listOf(
@@ -401,6 +401,52 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
+    fun `17 to 18 adds an empty author to marks - entries and courses and keeps every row`() = runTest {
+        legacyDatabase(version = 17) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 17) {
+                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500)")
+                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (8, '2026-05-03', '', 4000, 'child-a', 6, 'SYNCED', 4000)")
+                execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)")
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
+                        "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays, target_uid) VALUES (6, 50, '2026-05-01', 'ACTIVE', 'hommikul', 6000, 0, 1, '08:00', 'DAYS', '', 'child-a')"
+                )
+                execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (9, 6, '2026-05-02', 7000, 'parent-uid')")
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(18, db.version())
+        assertEquals(
+            listOf(listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null), listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)),
+            db.rows("SELECT id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid FROM symptom_marks ORDER BY id")
+        )
+        assertEquals(
+            listOf(listOf(1L, "2026-05-01", "kevad", null), listOf(2L, "2026-05-02", "", null)),
+            db.rows("SELECT id, date, notes, author_uid FROM diary_entries ORDER BY id")
+        )
+        assertEquals(
+            listOf(listOf(6L, 50L, "2026-05-01", "hommikul", "child-a", null)),
+            db.rows("SELECT id, medication_id, start_date, notes, target_uid, author_uid FROM medication_entries")
+        )
+        assertEquals(listOf(listOf(9L, "parent-uid")), db.rows("SELECT id, taken_by_uid FROM medication_taken_log"))
+        listOf("symptom_marks", "diary_entries", "medication_entries").forEach { table ->
+            assertEquals(
+                listOf(listOf("TEXT", 0L, null)),
+                db.rows("SELECT type, \"notnull\", dflt_value FROM pragma_table_info('$table') WHERE name = 'author_uid'"),
+                table
+            )
+        }
+        listOf("quick_marks", "medication_records", "medication_taken_log").forEach { table ->
+            assertEquals(emptyList(), db.rows("SELECT name FROM pragma_table_info('$table') WHERE name = 'author_uid'"), table)
+        }
+        db.execSQL("UPDATE symptom_marks SET author_uid = 'parent-uid' WHERE id = 8")
+        assertEquals(listOf(listOf("parent-uid")), db.rows("SELECT author_uid FROM symptom_marks WHERE id = 8"))
+    }
+
+    @Test
     fun `7 to 8 merges a misspelled predefined medication into the user's correctly spelled one`() = runTest {
         legacyDatabase(version = 7) { v ->
             if (v == 1) seedVersion1()
@@ -535,7 +581,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
             DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
             DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16,
-            DiaryDatabase.MIGRATION_16_17
+            DiaryDatabase.MIGRATION_16_17, DiaryDatabase.MIGRATION_17_18
         )
 
         val V1_SCHEMA = listOf(

@@ -87,6 +87,7 @@ internal class FakeSyncRoles :
 
     override val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     override val linkedChildrenLoaded = MutableStateFlow(false)
+    override val childrenLinkedParents = MutableStateFlow<Map<String, List<LinkedParent>>>(emptyMap())
     override val childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
     override val childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
     override val childrenDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())

@@ -74,11 +74,11 @@ class Room2FileCompatibilityTest {
         opened ?: DiaryDatabase.buildDatabase(testDatabaseBuilder(DiaryDatabase.DATABASE_NAME), SqlLoggingDriver(testDriver())).also { opened = it }
 
     @Test
-    fun `the Room 2 file opens at 17 with its identity, its triggers and no migration`() = runBlocking {
+    fun `the Room 2 file at 17 opens at 18 with the new identity, its triggers and every table intact`() = runBlocking {
         val sqlite = RoomSql(database())
 
-        assertEquals(17, sqlite.version())
-        assertEquals(listOf(listOf(42L, ROOM2_IDENTITY_17)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
+        assertEquals(18, sqlite.version())
+        assertEquals(listOf(listOf(42L, IDENTITY_18)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
         assertEquals(
             setOf(
                 "diary_entries_one_self_entry_per_date_insert", "diary_entries_one_self_entry_per_date_update",
@@ -161,8 +161,8 @@ class Room2FileCompatibilityTest {
             val dao = db.diaryDao()
             assertEquals("kevad '26", dao.getEntryById(1)?.notes)
             assertEquals(4, dao.observePendingOutboxCount().first())
-            assertEquals(17, RoomSql(db).version())
-            assertEquals(listOf(listOf(ROOM2_IDENTITY_17)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(18, RoomSql(db).version())
+            assertEquals(listOf(listOf(IDENTITY_18)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
         } finally {
             db.close()
         }
@@ -179,6 +179,9 @@ class Room2FileCompatibilityTest {
 
     @Test
     fun `a file with a foreign identity hash is refused as needing an update and keeps its rows`() {
+        runBlocking { RoomSql(database()).version() }
+        opened?.close()
+        opened = null
         onFixture { execSQL("UPDATE room_master_table SET identity_hash = 'not-this-schema'") }
 
         val thrown = assertThrows(IllegalStateException::class.java) { runBlocking { RoomSql(database()).version() } }
@@ -206,7 +209,7 @@ class Room2FileCompatibilityTest {
         }
         val broken = testDatabaseBuilder(DiaryDatabase.DATABASE_NAME)
             .setDriver(AndroidSQLiteDriver())
-            .addMigrations(failing)
+            .addMigrations(failing, DiaryDatabase.MIGRATION_17_18)
             .build()
         assertThrows(IllegalStateException::class.java) { runBlocking { RoomSql(broken).version() } }
         broken.close()
@@ -216,7 +219,7 @@ class Room2FileCompatibilityTest {
             assertEquals(2, count("SELECT id FROM diary_entries"))
             assertEquals(0, count("SELECT name FROM sqlite_master WHERE name = 'index_quick_marks_date_target_uid'"))
         }
-        assertEquals(17, runBlocking { RoomSql(database()).version() })
+        assertEquals(18, runBlocking { RoomSql(database()).version() })
         assertEquals("kevad '26", runBlocking { database().diaryDao().getEntryById(1)?.notes })
     }
 
@@ -228,7 +231,7 @@ class Room2FileCompatibilityTest {
 
     private companion object {
         const val FIXTURE = "/room2-diary-v17/pollen_diary.db"
-        const val ROOM2_IDENTITY_17 = "dfad2d6c481885a37620962afd7acfc1"
+        const val IDENTITY_18 = "36c3d7e9c408a122fbc8ff8da610e000"
         const val OWN_RECORD = 1_000_000_000_001L
     }
 }

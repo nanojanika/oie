@@ -48,6 +48,7 @@ fun SymptomMarkCalendar(
     var noteDialogDayMarkIds     by rememberSaveable { mutableStateOf(longArrayOf()) }
     var noteDialogMarkCreatedAt  by rememberSaveable { mutableLongStateOf(0L) }
     var noteDialogMarkStationId  by rememberSaveable { mutableIntStateOf(PollenStation.DEFAULT.id) }
+    var noteDialogAuthorUid      by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogOriginalStationId by rememberSaveable { mutableIntStateOf(PollenStation.DEFAULT.id) }
     var focusDateToRestore       by remember { mutableStateOf<String?>(null) }
     val undoController = LocalUndoController.current
@@ -63,6 +64,7 @@ fun SymptomMarkCalendar(
         noteDialogMarkCreatedAt  = 0L
         noteDialogMarkStationId  = PollenStation.DEFAULT.id
         noteDialogOriginalStationId = PollenStation.DEFAULT.id
+        noteDialogAuthorUid      = null
     }
 
     fun closeNoteDialog() {
@@ -98,7 +100,8 @@ fun SymptomMarkCalendar(
                 notes = noteDialogText,
                 createdAt = noteDialogMarkCreatedAt,
                 stationId = noteDialogMarkStationId,
-                targetUid = noteDialogTargetUid
+                targetUid = noteDialogTargetUid,
+                authorUid = noteDialogAuthorUid
             )
         } else {
             null
@@ -259,6 +262,7 @@ fun SymptomMarkCalendar(
                                 draft.origin, date, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks
                             ).toLongArray()
                             noteDialogMarkCreatedAt  = draft.markCreatedAt
+                            noteDialogAuthorUid      = draft.authorUid
                             noteDialogMarkStationId  = draft.markStationId
                             noteDialogOriginalStationId = draft.markStationId
                         }
@@ -356,7 +360,8 @@ internal data class SymptomNoteDraft(
     val targetUid: String?,
     val markId: Long,
     val markCreatedAt: Long,
-    val markStationId: Int
+    val markStationId: Int,
+    val authorUid: String? = null
 )
 
 internal fun createSymptomNoteDraft(
@@ -392,7 +397,8 @@ internal fun createSymptomNoteDraft(
         markCreatedAt = existingMark?.createdAt ?: 0L,
         markStationId = existingMark
             ?.let { PollenStation.fromIdOrDefault(it.stationId).id }
-            ?: PollenStation.DEFAULT.id
+            ?: PollenStation.DEFAULT.id,
+        authorUid = existingMark?.authorUid
     )
 }
 

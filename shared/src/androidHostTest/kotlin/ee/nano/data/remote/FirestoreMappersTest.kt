@@ -25,6 +25,7 @@ import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -534,6 +535,46 @@ class FirestoreMappersTest {
     fun `a medication course carries the status on the upload day as its enum name`() {
         assertEquals(MedicationStatus.COMPLETED.name, medicationEntryToFirestore(course, today = "2026-06-01")["status"])
         assertEquals(MedicationStatus.PLANNED.name, medicationEntryToFirestore(course, today = "2026-04-01")["status"])
+    }
+
+    @Test
+    fun `a day mark - a diary entry and a course carry their author on the wire and read it back`() {
+        val mark = SymptomMark(id = 5L, date = "2026-06-21", createdAt = 1234L, authorUid = "parent-uid")
+        val entry = DiaryEntry(id = 42L, date = "2026-06-21", createdAt = 1234L, authorUid = "parent-uid")
+        val course = MedicationEntry(id = 51L, medicationId = 7L, startDate = "2026-05-01", createdAt = 1234L, authorUid = "parent-uid")
+
+        val markWire = symptomMarkToFirestore(mark)
+        val entryWire = diaryEntryToFirestore(entry, emptyList(), emptyList())
+        val courseWire = medicationEntryToFirestore(course, today = "2026-05-10")
+
+        assertEquals(listOf("parent-uid", "parent-uid", "parent-uid"), listOf(markWire, entryWire, courseWire).map { it["authorUid"] })
+        assertEquals("parent-uid", snapshot("5", markWire + mapOf("createdAt" to 1234L)).toSymptomMark()!!.authorUid)
+        assertEquals("parent-uid", readDiary("42", entryWire + mapOf("createdAt" to 1234L))!!.entry.authorUid)
+        assertEquals("parent-uid", snapshot("51", courseWire + mapOf("createdAt" to 1234L)).toMedicationEntry()!!.authorUid)
+    }
+
+    @Test
+    fun `a record without an author has no author key and an older document reads as no author`() {
+        val markWire = symptomMarkToFirestore(SymptomMark(id = 5L, date = "2026-06-21", createdAt = 1234L))
+        val entryWire = diaryEntryToFirestore(DiaryEntry(id = 42L, date = "2026-06-21", createdAt = 1234L), emptyList(), emptyList())
+        val courseWire = medicationEntryToFirestore(MedicationEntry(id = 51L, medicationId = 7L, startDate = "2026-05-01", createdAt = 1234L), "2026-05-10")
+
+        listOf(markWire, entryWire, courseWire).forEach { assertFalse("authorUid" in it.keys) }
+        assertNull(snapshot("5", mapOf("date" to "2026-06-21", "createdAt" to 1234L)).toSymptomMark()!!.authorUid)
+        assertNull(readDiary("42", mapOf("date" to "2026-06-21", "createdAt" to 1234L))!!.entry.authorUid)
+        assertNull(
+            snapshot("51", mapOf("medicationId" to 7L, "startDate" to "2026-05-01", "createdAt" to 1234L)).toMedicationEntry()!!.authorUid
+        )
+        assertNull(readDiary("42", mapOf("date" to "2026-06-21", "createdAt" to 1234L, "authorUid" to ""))!!.entry.authorUid)
+    }
+
+    @Test
+    fun `quick marks - medication records and dose logs get no author key`() {
+        assertFalse("authorUid" in quickMarkOutboxToFirestore(QuickMark(id = 1L, date = "2026-06-21", icon = "x", createdAt = 1234L)).keys)
+        assertFalse("authorUid" in medicationRecordToFirestore(MedicationRecord(id = 7L, name = "Oma", createdAt = 1234L)).keys)
+        val log = medicationTakenLogToFirestore(MedicationTakenLog(medicationEntryId = 51L, date = "2026-05-02", takenByUid = "parent-uid"))
+        assertFalse("authorUid" in log.keys)
+        assertEquals("parent-uid", log["takenByUid"])
     }
 
     private companion object {

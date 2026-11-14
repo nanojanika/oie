@@ -62,6 +62,9 @@ internal class CalendarMedicationState(
     private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
     val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday.asStateFlow()
 
+    private val _takenTodayBy = MutableStateFlow<Map<Long, String?>>(emptyMap())
+    val takenTodayBy: StateFlow<Map<Long, String?>> = _takenTodayBy.asStateFlow()
+
     private val _currentDay = MutableStateFlow(todayProvider())
     val currentDay: StateFlow<String> = _currentDay.asStateFlow()
 
@@ -225,6 +228,7 @@ internal class CalendarMedicationState(
         remoteWrites.uploadTakenFactOnce(markTaken.stampedFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
         if (date == currentDay.value) {
             _takenEntryIdsToday.update { it + remoteEntryId }
+            _takenTodayBy.update { it + (remoteEntryId to takenByUid) }
         }
     }
 
@@ -236,6 +240,7 @@ internal class CalendarMedicationState(
         remoteWrites.deleteMedicationTakenLogRemote(remoteLogId, session.activeTargetUid)
         if (date == currentDay.value) {
             _takenEntryIdsToday.update { it - remoteEntryId }
+            _takenTodayBy.update { it - remoteEntryId }
         }
     }
 
@@ -243,6 +248,7 @@ internal class CalendarMedicationState(
         updateCurrentDayIfNeeded()
         val logs = medications.getMedicationTakenLogsForDate(currentDay.value, session.activeTargetUid)
         _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
+        _takenTodayBy.value = logs.associate { it.medicationEntryId to it.takenByUid }
     }
 
     fun updateCurrentDayIfNeeded(): Boolean {
@@ -250,6 +256,7 @@ internal class CalendarMedicationState(
         val previous = _currentDay.value
         if (today == previous) return false
         _takenEntryIdsToday.value = emptySet()
+        _takenTodayBy.value = emptyMap()
         _currentDay.value = today
         onDayChanged(previous, today)
         return true

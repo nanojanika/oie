@@ -168,8 +168,7 @@ class MedicationSyncManager(
     private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?) {
         val targetPath = to.db.marksRoot(to.currentUid, to.uid, to.isDependent)
         targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
-            .set(medicationEntryToFirestore(entry, DateUtils.today(clock)))
-            .await()
+            .setKeepingForeignAuthor(medicationEntryToFirestore(entry, DateUtils.today(clock)), to.currentUid)
         if (record != null) {
             try {
                 val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())

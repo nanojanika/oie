@@ -83,6 +83,7 @@ internal fun calendarViewModel(
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,
+    linkedParentsData = sync,
     listenerSettlement = sync,
     diaryWrites = sync,
     clock = writeClock,

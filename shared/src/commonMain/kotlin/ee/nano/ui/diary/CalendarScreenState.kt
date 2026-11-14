@@ -5,6 +5,7 @@ import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationRecord
@@ -45,7 +46,9 @@ internal data class CalendarSyncedInputs(
     val own: OwnSyncedRows = OwnSyncedRows(),
     val children: SyncedPersonMaps = SyncedPersonMaps(),
     val dependentRows: SyncedPersonMaps = SyncedPersonMaps(),
-    val writeRejected: Boolean = false
+    val writeRejected: Boolean = false,
+    val linkedParents: List<LinkedParent> = emptyList(),
+    val childrenLinkedParents: Map<String, List<LinkedParent>> = emptyMap()
 )
 
 internal data class CalendarLocalInputs(
@@ -61,7 +64,8 @@ internal data class CalendarLocalInputs(
     val localMarkedDates: Set<String> = emptySet(),
     val localMarks: List<SymptomMark> = emptyList(),
     val headerExpanded: Boolean = false,
-    val medicationTakenLogs: List<MedicationTakenLog> = emptyList()
+    val medicationTakenLogs: List<MedicationTakenLog> = emptyList(),
+    val takenTodayBy: Map<Long, String?> = emptyMap()
 )
 
 internal data class ShownPerson(val childUid: String?, val dependentId: String?) {
@@ -129,7 +133,11 @@ internal fun buildCalendarSectionState(
         activeProfile = synced.profile,
         selectedContext = synced.context,
         readOnlyReason = readOnlyReason,
-        writeRejected = synced.writeRejected
+        writeRejected = synced.writeRejected,
+        entryAuthors = EntryAuthors.of(
+            synced.profile.firebaseUid, synced.profile.nickname, synced.linkedChildren,
+            synced.linkedParents + person.childUid?.let { synced.childrenLinkedParents[it] }.orEmpty()
+        )
     )
         .withActiveRemote(person, useRemoteOwnData, synced, local)
         .withMedication(person, useRemoteOwnData, synced, local, caches)
@@ -190,7 +198,8 @@ private fun CalendarSectionState.withMedication(
         localEntryIds = caches.localEntryIds(local.allMedicationEntries),
         mergedTakenIds = local.takenEntryIdsToday +
             resolveTakenEntryIds(logs = remote.takenLogs, entries = merged.entries, date = local.currentDay),
-        allMedicationDates = caches.medicationDates(merged.entries to local.currentDay)
+        allMedicationDates = caches.medicationDates(merged.entries to local.currentDay),
+        doseTakers = DoseTakers(local.currentDay, local.takenTodayBy, local.medicationTakenLogs, remote.takenLogs, merged.entries)
     )
 }
 

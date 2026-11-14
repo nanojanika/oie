@@ -167,6 +167,7 @@ fun MedicationPickerSheet(
                 compactHeight    = compactHeight,
                 isEdit           = initialEntry != null,
                 targetPersonName = targetPersonName,
+                authorUid        = initialEntry?.authorUid,
                 onDismiss        = onDismiss
             )
 
@@ -248,6 +249,7 @@ private fun MedicationPickerTopBar(
     compactHeight:    Boolean,
     isEdit:           Boolean,
     targetPersonName: String?,
+    authorUid:        String?,
     onDismiss:        () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -275,6 +277,7 @@ private fun MedicationPickerTopBar(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
                 }
+                EntryAuthorLine(authorUid)
             }
         }
     } else {
@@ -290,6 +293,7 @@ private fun MedicationPickerTopBar(
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
                     }
+                    EntryAuthorLine(authorUid)
                 }
             },
             navigationIcon = {

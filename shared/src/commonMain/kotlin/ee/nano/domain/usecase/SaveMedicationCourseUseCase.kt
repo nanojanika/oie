@@ -27,7 +27,7 @@ class SaveMedicationCourseUseCase(
             ?.takeIf { medications.getMedicationRecord(it.id) == null }
             ?.let { medications.adoptMedicationRecord(it, targetUid()) }
             ?: requested.medicationId
-        val stamped = if (requested.id == 0L) requested.copy(createdAt = clock.nowMillis()) else requested
+        val stamped = if (requested.id == 0L) requested.copy(createdAt = clock.nowMillis(), authorUid = remoteWrites.authorUid()) else requested
         val saved = medications.saveMedicationEntryByMatch(stamped.copy(medicationId = medicationId))
         val entryWithId = saved.entry
         saved.replaced?.takeIf { it.reminderEnabled }?.let { reminderScheduler.cancelReminder(it) }

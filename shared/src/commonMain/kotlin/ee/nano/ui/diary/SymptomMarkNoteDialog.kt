@@ -51,6 +51,7 @@ fun SymptomMarkNoteDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
                 )
+                EntryAuthorLine(existingMark?.authorUid)
                 OutlinedTextField(
                     value         = text,
                     onValueChange = { onTextChange(it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH)) },

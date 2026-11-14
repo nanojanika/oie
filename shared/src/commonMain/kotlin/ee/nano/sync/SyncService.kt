@@ -85,6 +85,8 @@ class SyncService internal constructor(
     override val currentUid: StateFlow<String?> = authManager.currentUid
     override val linkedChildren: StateFlow<List<LinkedChild>> = profileManager.linkedChildren
     override val linkedChildrenLoaded: StateFlow<Boolean> = profileManager.linkedChildrenLoaded
+    private val coParents = CoParentListeners()
+    override val childrenLinkedParents: StateFlow<Map<String, List<LinkedParent>>> = coParents.parentsOfChildren
     override val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
     override val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.childrenDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
@@ -175,6 +177,7 @@ class SyncService internal constructor(
     init {
         if (!accountDeletionGuard.finishInterrupted(scope, ::replanAfterUnfinishedDeletion, interruptedDeletion::finish)) session.startNow()
         reminderSyncManager.start()
+        scope.launch { profileManager.linkedChildren.collect { children -> coParents.keepOnly(authManager.db, children.mapTo(HashSet()) { it.uid }) } }
     }
 
     private fun replanAfterUnfinishedDeletion() {
@@ -650,6 +653,7 @@ class SyncService internal constructor(
         unlinked.reset()
         ownRecords.reset(); personCourses.clear(); childRetry.reset(); childRequests.reset()
         profileManager.dispose()
+        coParents.clear()
         listenerManager.resetAll()
     }
 

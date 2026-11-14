@@ -438,6 +438,53 @@ class DiarySyncManagerTest {
         assertTrue(manager.remoteOwnDiaryDetails.value.isEmpty())
     }
 
+    @Test
+    fun `the writer's own author and a record without one are written whole as before`() = runManagerTest {
+        manager.uploadSymptomMarkAwait(db, ME, CHILD, symptomMark.copy(authorUid = ME), isDependent = false)
+        manager.uploadSymptomMarkAwait(db, ME, DEP, symptomMark, isDependent = true)
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$CHILD/symptomMarks/21", symptomMarkPayload + ("authorUid" to ME)),
+                Write(Op.SET, "marks/$ME/dependents/$DEP/symptomMarks/21", symptomMarkPayload)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `another person's author is never sent - the write merges so the stored author stays`() = runManagerTest {
+        fake.seed("marks/$CHILD/symptomMarks/21", symptomMarkPayload + ("authorUid" to CHILD))
+
+        manager.uploadSymptomMarkAwait(db, ME, CHILD, symptomMark.copy(notes = "edited by the parent", authorUid = CHILD), isDependent = false)
+        manager.uploadSymptomMark(db, ME, CHILD, symptomMark.copy(id = 22L, authorUid = CHILD), isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$CHILD/symptomMarks/21", symptomMarkPayload + ("notes" to "edited by the parent"), merge = true),
+                Write(Op.SET, "marks/$CHILD/symptomMarks/22", symptomMarkPayload, merge = true)
+            ),
+            fake.writes
+        )
+        assertEquals(CHILD, fake.data("marks/$CHILD/symptomMarks/21")?.get("authorUid"))
+        assertEquals("edited by the parent", fake.data("marks/$CHILD/symptomMarks/21")?.get("notes"))
+        assertEquals(false, fake.data("marks/$CHILD/symptomMarks/22")?.containsKey("authorUid"))
+    }
+
+    @Test
+    fun `a diary entry made by someone else keeps its author when another person saves it`() = runManagerTest {
+        val entry = DiaryEntry(id = 31L, date = "2026-05-02", createdAt = CREATED_AT, authorUid = CHILD)
+        fake.seed("marks/$CHILD/diaryEntries/31", mapOf("date" to "2026-05-02", "authorUid" to CHILD))
+
+        manager.uploadDiaryEntryFullAwait(db, ME, CHILD, entry.copy(notes = "lisatud"), emptyList(), emptyList(), emptyList(), isDependent = false)
+        manager.uploadDiaryEntryFullAwait(db, CHILD, CHILD, entry.copy(notes = "oma"), emptyList(), emptyList(), emptyList(), isDependent = false)
+
+        assertEquals(listOf(true, false), fake.writes.map { it.merge })
+        assertEquals(listOf(false, true), fake.writes.map { "authorUid" in it.data.orEmpty().keys })
+        assertEquals(CHILD, fake.data("marks/$CHILD/diaryEntries/31")?.get("authorUid"))
+    }
+
     private companion object {
         const val ME = "me"
         const val CHILD = "kid"

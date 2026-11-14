@@ -45,5 +45,8 @@ data class DiaryEntry(
     val syncState: SyncState = SyncState.SYNCED,
 
     @ColumnInfo(name = "updated_at", defaultValue = "0")
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+
+    @ColumnInfo(name = "author_uid")
+    val authorUid: String? = null
 )

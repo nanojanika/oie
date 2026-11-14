@@ -206,6 +206,7 @@ fun DiaryEntrySheet(
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                                 )
                             }
+                            EntryAuthorLine(initialData.existingEntry?.authorUid)
                             Text(
                                 text  = initialData.displayDate,
                                 style = MaterialTheme.typography.bodySmall,

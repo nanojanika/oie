@@ -89,7 +89,7 @@ interface MedicationDao {
     suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry {
         val existing = getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
         if (existing != null) {
-            val updated = entry.copy(id = existing.id, remoteId = existing.remoteId)
+            val updated = entry.copy(id = existing.id, remoteId = existing.remoteId, authorUid = existing.authorUid)
             updateMedicationEntry(updated)
             return SavedMedicationEntry(updated, existing)
         }

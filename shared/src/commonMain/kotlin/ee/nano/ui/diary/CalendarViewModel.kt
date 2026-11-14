@@ -32,6 +32,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
@@ -103,6 +104,7 @@ class CalendarViewModel(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val linkedParentsData: LinkedParentsData,
     private val listenerSettlement: ListenerSettlement,
     private val diaryWrites: DiaryRemoteWrites,
     private val clock: IClock,
@@ -198,7 +200,7 @@ class CalendarViewModel(
     private val stateSources: List<StateFlow<*>> = listOf(
         contextRepo.selectedContext, profileStore.profileFlow, diaryWrites.writeRejected,
         linkedChildrenData.linkedChildren, linkedChildrenData.linkedChildrenLoaded, dependentsData.dependents,
-        dependentsData.dependentsSettled,
+        dependentsData.dependentsSettled, linkedParentsData.linkedParentsList, linkedChildrenData.childrenLinkedParents,
         syncAuth.currentUid, listenerSettlement.settledListenerKeys,
         ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnQuickMarks,
         ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
@@ -207,7 +209,7 @@ class CalendarViewModel(
         dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails, dependentsData.dependentQuickMarks,
         dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords, dependentsData.dependentMedicationTakenLogs,
         calendarState, selectedDay, allSymptoms, allCustomIcons, allMedications, allMedicationEntries, takenEntryIdsToday,
-        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, headerExpanded, takenLogs
+        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, headerExpanded, takenLogs, medicationState.takenTodayBy
     )
 
     private fun syncedNow() = CalendarSyncedInputs(
@@ -234,7 +236,9 @@ class CalendarViewModel(
                 dependentMedicationEntries.value, dependentMedicationRecords.value, dependentMedicationTakenLogs.value
             )
         },
-        writeRejected = diaryWrites.writeRejected.value
+        writeRejected = diaryWrites.writeRejected.value,
+        linkedParents = linkedParentsData.linkedParentsList.value,
+        childrenLinkedParents = linkedChildrenData.childrenLinkedParents.value
     )
 
     private fun localNow() = CalendarLocalInputs(
@@ -250,7 +254,8 @@ class CalendarViewModel(
         localMarkedDates = symptomMarkedDates.value,
         localMarks = localSymptomMarks.value,
         headerExpanded = headerExpanded.value,
-        medicationTakenLogs = takenLogs.value
+        medicationTakenLogs = takenLogs.value,
+        takenTodayBy = medicationState.takenTodayBy.value
     )
 
     private fun stateNow(): CalendarSectionState = buildCalendarSectionState(syncedNow(), localNow(), stateCaches)
@@ -606,15 +611,22 @@ class CalendarViewModel(
         SymptomMarkRoute.CHILD -> {
             val uid = requireNotNull(childUid)
             val live = linkedChildrenData.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
-            remoteWrites.updateChildSymptomMark(uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now))
+            remoteWrites.updateChildSymptomMark(
+                uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now).authoredIfNew(openedMark ?: live)
+            )
         }
         SymptomMarkRoute.DEPENDENT -> {
             val id = requireNotNull(dependentId)
             val live = dependentsData.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
-            remoteWrites.uploadDependentSymptomMark(id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now))
+            remoteWrites.uploadDependentSymptomMark(
+                id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now).authoredIfNew(openedMark ?: live)
+            )
         }
         SymptomMarkRoute.NONE -> false
     }
+
+    private fun SymptomMark.authoredIfNew(existing: SymptomMark?): SymptomMark =
+        if (existing == null) copy(authorUid = remoteWrites.authorUid()) else this
 
     fun updateOwnRemoteMark(mark: SymptomMark): Boolean =
         currentUid() != null && remoteWrites.onSymptomMarkToggled("", mark, null)

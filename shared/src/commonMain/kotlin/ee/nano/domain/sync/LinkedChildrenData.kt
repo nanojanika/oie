@@ -3,6 +3,7 @@ package ee.nano.domain.sync
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface LinkedChildrenData {
     val linkedChildren: StateFlow<List<LinkedChild>>
     val linkedChildrenLoaded: StateFlow<Boolean>
+    val childrenLinkedParents: StateFlow<Map<String, List<LinkedParent>>>
     val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>>
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>>

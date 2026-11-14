@@ -36,6 +36,7 @@ object FirestoreFields {
     const val MEDICATION_ENTRY_ID = "medicationEntryId"
     const val TAKEN_AT = "takenAt"
     const val TAKEN_BY_UID = "takenByUid"
+    const val AUTHOR_UID = "authorUid"
 
     const val UID = "uid"
     const val NICKNAME = "nickname"

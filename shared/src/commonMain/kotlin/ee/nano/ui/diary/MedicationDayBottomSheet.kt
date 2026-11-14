@@ -329,6 +329,12 @@ fun MedicationDayContent(
                             }
                         }
                     }
+                    if (isTaken) {
+                        EntryAuthorLine(
+                            LocalDoseTakers.current.takerOf(entry.id, dateStr),
+                            Modifier.padding(start = 42.dp, bottom = Spacing.sm)
+                        )
+                    }
                 }
             }
         }

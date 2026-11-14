@@ -172,8 +172,7 @@ class DiarySyncManager(
             try {
                 db.marksRoot(currentUid, uid, isDependent)
                     .collection("symptomMarks").document(mark.id.toString())
-                    .set(symptomMarkToFirestore(mark))
-                    .await()
+                    .setKeepingForeignAuthor(symptomMarkToFirestore(mark), currentUid)
                 onSent(SentRecord.Symptom(mark))
             } catch (e: CancellationException) {
                 throw e
@@ -188,7 +187,7 @@ class DiarySyncManager(
         allergens: List<AllergenEntry>, symptomRecords: List<SymptomRecord>, isDependent: Boolean
     ) {
         db.marksRoot(currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
-            .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords)).await()
+            .setKeepingForeignAuthor(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords), currentUid)
     }
 
     suspend fun deleteDiaryEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
@@ -196,12 +195,11 @@ class DiarySyncManager(
     }
 
     suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) =
-        if (isDependent) uploadDependentSymptomMarkAwait(db, currentUid, uid, mark) else uploadSymptomMarkAwait(db, uid, mark)
+        db.marksRoot(currentUid, uid, isDependent).collection("symptomMarks").document(mark.id.toString())
+            .setKeepingForeignAuthor(symptomMarkToFirestore(mark), currentUid)
 
-    suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
-        db.marksRoot(uid, uid, isDependent = false).collection("symptomMarks").document(mark.id.toString())
-            .set(symptomMarkToFirestore(mark)).await()
-    }
+    suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, uid: String, mark: SymptomMark) =
+        uploadSymptomMarkAwait(db, uid, uid, mark, isDependent = false)
 
     suspend fun deleteSymptomMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
         db.marksRoot(currentUid, uid, isDependent).collection("symptomMarks").document(markId.toString()).delete().await()
@@ -233,8 +231,7 @@ class DiarySyncManager(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 root.collection("diaryEntries").document(entry.id.toString())
-                    .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
-                    .await()
+                    .setKeepingForeignAuthor(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords), currentUid)
                 onSent(SentRecord.Diary(entry, symptoms, allergens))
             } catch (e: CancellationException) {
                 throw e
@@ -242,12 +239,6 @@ class DiarySyncManager(
                 logWriteFailure("DiaryEntry upload failed", e)
             }
         }
-    }
-
-    suspend fun uploadDependentSymptomMarkAwait(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
-        db.marksRoot(parentUid, dependentId, isDependent = true)
-            .collection("symptomMarks").document(mark.id.toString())
-            .set(symptomMarkToFirestore(mark)).await()
     }
 
     fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) =

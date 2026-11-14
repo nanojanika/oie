@@ -23,5 +23,6 @@ data class SymptomMark(
     @ColumnInfo(name = "station_id", defaultValue = "23")
     val stationId: Int = PollenStation.DEFAULT.id,
     @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
-    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L,
+    @ColumnInfo(name = "author_uid") val authorUid: String? = null
 )

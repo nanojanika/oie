@@ -189,8 +189,9 @@ service cloud.firestore {
     }
 
     match /marks/{uid}/{document=**} {
-      allow read, create, delete: if isSignedIn() && isOwner(uid);
-      allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy();
+      allow read, delete: if isSignedIn() && isOwner(uid);
+      allow create: if isSignedIn() && isOwner(uid) && namesNoOtherAuthor();
+      allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy() && namesNoOtherAuthor();
 
       allow read: if isSignedIn() && isLinkedParent(uid);
     }
@@ -262,6 +263,15 @@ service cloud.firestore {
       return unsetOrNull(d, ks, key) || (d[key] is list && d[key].size() <= maxSize);
     }
 
+    function writtenByRequester(d, ks, key) {
+      return unsetOrNull(d, ks, key) || (d[key] is string && d[key] == request.auth.uid);
+    }
+
+    function namesNoOtherAuthor() {
+      return writtenByRequester(request.resource.data, writtenKeys(), 'authorUid')
+        && writtenByRequester(request.resource.data, writtenKeys(), 'takenByUid');
+    }
+
     function commonMarkFields(d, ks) {
       return optionalInt(d, ks, 'stationId', 0, 100000)
         && optionalMoment(d, ks, 'createdAt')
@@ -269,10 +279,11 @@ service cloud.firestore {
     }
 
     function isValidSymptomMark(d, ks) {
-      return ks.hasOnly(['date', 'notes', 'stationId', 'createdAt', 'updatedAt'])
+      return ks.hasOnly(['date', 'notes', 'stationId', 'createdAt', 'updatedAt', 'authorUid'])
         && d.keys().hasAll(['date'])
         && requiredDate(d, ks, 'date')
         && optionalText(d, ks, 'notes', 50000)
+        && writtenByRequester(d, ks, 'authorUid')
         && commonMarkFields(d, ks);
     }
 
@@ -288,7 +299,7 @@ service cloud.firestore {
 
     function isValidDiaryEntry(d, ks) {
       return ks.hasOnly(['date', 'timeSlot', 'hour', 'overallSeverity', 'notes', 'stationId', 'createdAt',
-          'symptoms', 'allergens', 'updatedAt'])
+          'symptoms', 'allergens', 'updatedAt', 'authorUid'])
         && d.keys().hasAll(['date'])
         && requiredDate(d, ks, 'date')
         && optionalText(d, ks, 'timeSlot', 32)
@@ -297,13 +308,14 @@ service cloud.firestore {
         && optionalText(d, ks, 'notes', 50000)
         && optionalList(d, ks, 'symptoms', 500)
         && optionalList(d, ks, 'allergens', 500)
+        && writtenByRequester(d, ks, 'authorUid')
         && commonMarkFields(d, ks);
     }
 
     function isValidMedicationEntry(d, ks) {
       return ks.hasOnly(['medicationId', 'startDate', 'endDate', 'status', 'notes', 'createdAt',
           'reminderEnabled', 'reminderIntervalDays', 'reminderTime', 'targetUid', 'reminderType',
-          'reminderWeekdays', 'updatedAt', 'statusBase'])
+          'reminderWeekdays', 'updatedAt', 'statusBase', 'authorUid'])
         && d.keys().hasAll(['medicationId', 'startDate'])
         && requiredInt(d, ks, 'medicationId')
         && requiredDate(d, ks, 'startDate')
@@ -318,6 +330,7 @@ service cloud.firestore {
         && optionalText(d, ks, 'targetUid', 128)
         && optionalText(d, ks, 'reminderType', 32)
         && optionalText(d, ks, 'reminderWeekdays', 32)
+        && writtenByRequester(d, ks, 'authorUid')
         && commonMarkFields(d, ks);
     }
 
@@ -339,7 +352,7 @@ service cloud.firestore {
         && requiredInt(d, ks, 'medicationEntryId')
         && requiredDate(d, ks, 'date')
         && optionalMoment(d, ks, 'takenAt')
-        && optionalText(d, ks, 'takenByUid', 128)
+        && writtenByRequester(d, ks, 'takenByUid')
         && optionalInt(d, ks, 'updatedAt', 0, 9223372036854775807);
     }
 

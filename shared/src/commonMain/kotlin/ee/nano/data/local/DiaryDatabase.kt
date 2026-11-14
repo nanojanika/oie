@@ -26,7 +26,7 @@ import kotlin.time.Clock
         MedicationTakenLog::class,
         PendingRemoteCleanup::class
     ],
-    version   = 17,
+    version   = 18,
     exportSchema = true
 )
 @ColumnTypeConverters(DiaryConverters::class)
@@ -45,10 +45,19 @@ abstract class DiaryDatabase : RoomDatabase() {
             driver: SQLiteDriver,
         ): DiaryDatabase =
             builder
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
             .addCallback(PrepopulateCallback())
             .setDriver(driver)
             .build()
+
+        @Suppress("MagicNumber")
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                AUTHORED_TABLES.forEach { table -> connection.execSQL("ALTER TABLE `$table` ADD COLUMN `author_uid` TEXT") }
+            }
+        }
+
+        private val AUTHORED_TABLES = listOf("symptom_marks", "diary_entries", "medication_entries")
 
         val MIGRATION_16_17 = object : Migration(16, 17) {
             override suspend fun migrate(connection: SQLiteConnection) {

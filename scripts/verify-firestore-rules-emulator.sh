@@ -189,6 +189,15 @@ seed 'users/parent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}
 seed 'users/coparent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'users/child/linkedParents/coparent' "$(link_body)"
 
+expect_status 200 GET 'users/child/linkedParents/coparent' '' parent
+expect_status 200 GET 'users/child/linkedParents' '' parent
+expect_status 200 GET 'users/child/linkedParents/parent' '' coparent
+expect_status 200 GET 'users/child/linkedParents' '' child
+expect_status 403 GET 'users/child/linkedParents/coparent' '' attacker
+expect_status 403 GET 'users/child/linkedParents' '' attacker
+expect_status 403 GET 'users/child/linkedParents/coparent'
+expect_status 403 GET 'users/child/linkedParents'
+
 expect_status 403 DELETE 'users/parent/linkedChildren/child' '' attacker
 expect_status 403 DELETE 'users/child/linkedParents/coparent' '' attacker
 
@@ -244,7 +253,8 @@ for collection in $mark_collections; do
   expect_status 200 PATCH "marks/child/$collection/by-child" "$(valid_mark "$collection")" parent
   with_extra="$(valid_mark "$collection" | sed 's/}}$/,"extra":{"stringValue":"x"}}}/')"
   expect_status 403 PATCH "marks/child/$collection/by-parent" "$with_extra" parent
-  expect_status 200 PATCH "marks/child/$collection/own-extra" "$with_extra" child
+  own_extra="$(printf '%s' "$with_extra" | sed "s/\"takenByUid\":$(str parent)/\"takenByUid\":$(str child)/")"
+  expect_status 200 PATCH "marks/child/$collection/own-extra" "$own_extra" child
   expect_status 200 DELETE "marks/child/$collection/by-parent" '' parent
   expect_status 403 GET "marks/child/$collection/by-child" '' attacker
   expect_status 403 PATCH "marks/child/$collection/by-attacker" "$mark_body" attacker
@@ -323,6 +333,36 @@ expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=dat
 expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=icon' '{"fields":{}}' parent
 expect_status 200 PATCH 'marks/child/quickMarks/legacy' "$(valid_mark quickMarks)" parent
 expect_status 200 PATCH 'marks/child/symptomMarks/own-free' "{\"fields\":{\"date\":$(str banana)}}" child
+
+authored() {
+  printf '{"fields":{"date":%s,"notes":%s,"authorUid":%s}}' "$(str 2026-10-08)" "$(str "$2")" "$(str "$1")"
+}
+authored_course() {
+  printf '{"fields":{"medicationId":%s,"startDate":%s,"authorUid":%s}}' "$(int 42)" "$(str 2026-10-01)" "$(str "$1")"
+}
+for collection in symptomMarks diaryEntries; do
+  expect_status 200 PATCH "marks/child/$collection/author-parent" "$(authored parent first)" parent
+  expect_status 403 PATCH "marks/child/$collection/author-forged" "$(authored child first)" parent
+  expect_status 403 PATCH "marks/child/$collection/author-forged" "$(authored attacker first)" parent
+  expect_status 200 PATCH "marks/child/$collection/author-child" "$(authored child first)" child
+  expect_status 403 PATCH "marks/child/$collection/author-own-forged" "$(authored parent first)" child
+  expect_status 200 PATCH "marks/child/$collection/author-child" "$(authored child edited)" parent
+  expect_status 403 PATCH "marks/child/$collection/author-child" "$(authored parent edited)" child
+  expect_status 200 PATCH "marks/child/$collection/author-parent" "$(authored parent edited)" child
+  expect_status 403 PATCH "marks/child/$collection/author-parent" "$(authored attacker edited)" child
+  expect_status 200 PATCH "marks/child/$collection/author-parent" "{\"fields\":{\"date\":$(str 2026-10-08),\"notes\":$(str legacy)}}" child
+  expect_status 403 PATCH "marks/child/$collection/author-number" "{\"fields\":{\"date\":$(str 2026-10-08),\"authorUid\":$(int 7)}}" parent
+done
+expect_status 200 PATCH 'marks/child/medicationEntries/author-parent' "$(authored_course parent)" parent
+expect_status 403 PATCH 'marks/child/medicationEntries/author-forged' "$(authored_course child)" parent
+expect_status 200 PATCH 'marks/child/medicationEntries/author-child' "$(authored_course child)" child
+expect_status 403 PATCH 'marks/child/medicationEntries/author-own-forged' "$(authored_course parent)" child
+expect_status 403 PATCH 'marks/child/quickMarks/author-extra' "{\"fields\":{\"date\":$(str 2026-10-08),\"icon\":$(str sneeze),\"authorUid\":$(str parent)}}" parent
+expect_status 200 PATCH 'marks/parent/dependents/dep1/symptomMarks/author-parent' "$(authored parent first)" parent
+expect_status 403 PATCH 'marks/parent/dependents/dep1/symptomMarks/author-forged' "$(authored child first)" parent
+expect_status 403 PATCH 'marks/child/medicationTakenLogs/taker-forged' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str 2026-10-08),\"takenByUid\":$(str child)}}" parent
+expect_status 403 PATCH 'marks/child/medicationTakenLogs/taker-own-forged' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str 2026-10-08),\"takenByUid\":$(str parent)}}" child
+expect_status 200 PATCH 'marks/child/medicationTakenLogs/taker-child' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str 2026-10-08),\"takenByUid\":$(str child)}}" child
 
 marker_mask='?updateMask.fieldPaths=status&updateMask.fieldPaths=statusBase'
 course() {

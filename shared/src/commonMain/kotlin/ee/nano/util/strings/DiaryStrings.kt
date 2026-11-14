@@ -123,6 +123,8 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "Only the whole hour is saved; minutes are dropped."
     ),
     "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
+    "entry.author"          to mapOf(AppLanguage.ET to "Sisestas:",                               AppLanguage.EN to "Entered by:"),
+    "entry.author.unknown"  to mapOf(AppLanguage.ET to "teadmata",                                AppLanguage.EN to "unknown"),
     "diary.person_chip.self"         to mapOf(AppLanguage.ET to "sinu andmed",   AppLanguage.EN to "your data"),
     "diary.person_chip.linked_child" to mapOf(AppLanguage.ET to "seotud laps",   AppLanguage.EN to "linked child"),
     "diary.person_chip.managed"      to mapOf(AppLanguage.ET to "hallatav isik", AppLanguage.EN to "managed person"),

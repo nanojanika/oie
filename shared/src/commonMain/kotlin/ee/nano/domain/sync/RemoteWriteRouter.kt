@@ -242,11 +242,14 @@ class RemoteWriteRouter(
     suspend fun dropSymptomMarkDelete(markId: Long, targetUid: String?): Unit =
         remoteDeletes.dropRemoteDelete(KIND_SYMPTOM, markId, person(targetUid))
 
+    fun authorUid(): String? = syncAuth.currentUid.value ?: profileStore.profileFlow.value.firebaseUid
+
     private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
         id = newRecordId(),
         date = dateStr,
         createdAt = clock.nowMillis(),
-        stationId = currentStationId()
+        stationId = currentStationId(),
+        authorUid = authorUid()
     )
 
     private fun deleteRemote(kind: String, remoteId: Long, targetUid: String?): Boolean {

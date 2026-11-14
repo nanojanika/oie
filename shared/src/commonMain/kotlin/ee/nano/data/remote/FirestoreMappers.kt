@@ -37,7 +37,10 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val notes     = getString(F.NOTES) ?: ""
     val createdAt = getSafeTimestamp(F.CREATED_AT)
     val stationId = stationIdOrDefault(getLong(F.STATION))
-    return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())
+    return SymptomMark(
+        id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf(),
+        authorUid = getString(F.AUTHOR_UID)
+    )
 }
 
 fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
@@ -71,7 +74,8 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
         reminderType        = reminderType,
         reminderWeekdays    = reminderWeekdays,
         remoteId            = id,
-        updatedAt           = updatedAtOf()
+        updatedAt           = updatedAtOf(),
+        authorUid           = getString(F.AUTHOR_UID)
     )
 }
 
@@ -127,7 +131,7 @@ fun medicationEntryToFirestore(entry: MedicationEntry, today: String): Map<Strin
     F.TARGET_UID             to entry.targetUid,
     F.REMINDER_TYPE          to entry.reminderType.name,
     F.REMINDER_WEEKDAYS      to entry.reminderWeekdays
-) + updatedAtField(entry.updatedAt)
+) + updatedAtField(entry.updatedAt) + authorField(entry.authorUid)
 
 fun medicationRecordToFirestore(record: MedicationRecord): Map<String, Any?> = mapOf(
     F.NAME       to record.name,
@@ -175,6 +179,9 @@ private fun quickMarkFields(mark: QuickMark): Map<String, Any?> = mapOf(
     F.STATION    to mark.stationId
 ) + updatedAtField(mark.updatedAt)
 
+internal fun authorField(authorUid: String?): Map<String, Any?> =
+    if (authorUid.isNullOrBlank()) emptyMap() else mapOf(F.AUTHOR_UID to authorUid)
+
 internal fun updatedAtField(updatedAt: Long): Map<String, Any?> =
     if (updatedAt > 0) mapOf(F.UPDATED_AT to updatedAt) else emptyMap()
 
@@ -185,7 +192,7 @@ fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
     F.NOTES      to mark.notes,
     F.STATION    to mark.stationId,
     F.CREATED_AT to createdAtForUpload(mark.createdAt)
-) + updatedAtField(mark.updatedAt)
+) + updatedAtField(mark.updatedAt) + authorField(mark.authorUid)
 
 fun diaryEntryToFirestore(
     entry: DiaryEntry,
@@ -219,7 +226,7 @@ fun diaryEntryToFirestore(
             F.SEVERITY to allergen.severity
         )
     }
-) + updatedAtField(entry.updatedAt)
+) + updatedAtField(entry.updatedAt) + authorField(entry.authorUid)
 
 fun diaryEntryWithDetailsFromFirestore(
     documentId: String,
@@ -243,7 +250,8 @@ fun diaryEntryWithDetailsFromFirestore(
         notes           = notes,
         createdAt       = createdAt,
         stationId       = stationId,
-        updatedAt       = data[F.UPDATED_AT].asLongOrNull()?.takeIf { it > 0 } ?: 0L
+        updatedAt       = data[F.UPDATED_AT].asLongOrNull()?.takeIf { it > 0 } ?: 0L,
+        authorUid       = (data[F.AUTHOR_UID] as? String)?.takeIf { it.isNotBlank() }
     )
     val symptoms = (data[F.SYMPTOMS] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null
