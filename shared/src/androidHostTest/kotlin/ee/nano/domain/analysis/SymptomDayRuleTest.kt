@@ -45,19 +45,19 @@ class SymptomDayRuleTest {
     private val pollen = days.map(::birchAt)
 
     @Test
-    fun `the shared rule keeps every entry and only entries`() {
-        val byDay = symptomDayEntries(entries) { it.date }
+    fun `the shared rule keeps only entries with a selected symptom`() {
+        val byDay = symptomDayEntries(entries, diarySymptoms) { it.date }
 
-        assertEquals(setOf(allergenOnly, feelingOnly, empty, withSymptom), byDay.keys)
-        assertEquals(listOf(entries[2]), byDay[empty])
+        assertEquals(setOf(withSymptom), byDay.keys)
+        assertEquals(listOf(entries[3]), byDay[withSymptom])
     }
 
     @Test
-    fun `the overlap card counts every entry as an allergy day and a day mark alone as none`() {
+    fun `the overlap card counts only an entry with a symptom as an allergy day and a day mark alone as none`() {
         val result = analyze(entries, pollen, marks = listOf(DatedStation(markOnly, PollenStation.TALLINN)))
 
-        assertEquals(5, result.totalSymptomDays, "four entry days and one marked day")
-        assertEquals(4, result.allergyImpacts.single { it.indicatorId == birch }.overlapCount)
+        assertEquals(2, result.totalSymptomDays, "one entry day with a symptom and one marked day")
+        assertEquals(1, result.allergyImpacts.single { it.indicatorId == birch }.overlapCount)
         assertEquals(1, result.markedDayCount)
     }
 
@@ -68,19 +68,19 @@ class SymptomDayRuleTest {
         )
 
         val symptomDays = analysis.timeline.filter { it.hasSymptoms }.map { it.date }
-        assertEquals(listOf(allergenOnly, feelingOnly, empty, withSymptom), symptomDays)
+        assertEquals(listOf(withSymptom), symptomDays)
         val markDay = analysis.timeline.single { it.date == markOnly }
         assertFalse(markDay.hasSymptoms)
         assertTrue(markDay.hasMarkedDay)
         val stats = analysis.pollenComparisons.single { it.indicator == PollenIndicator.BIRCH }.evidence.nonMedicationStats
-        assertEquals(4, stats.numerator)
+        assertEquals(1, stats.numerator)
         assertEquals(5, stats.denominator)
         assertTrue(markOnly !in stats.overlapDates)
     }
 
     @Test
     fun `a timestamped entry lands on the same Tallinn day on both cards`() = runTest {
-        val timestamped = listOf(DiaryEntry(id = 1, date = "2026-06-01T21:30:00Z", stationId = PollenStation.TALLINN.id))
+        val timestamped = listOf(DiaryEntry(id = 5, date = "2026-06-01T21:30:00Z", stationId = PollenStation.TALLINN.id))
         val onlySecondDay = listOf(birchAt(feelingOnly))
 
         val overlaps = analyze(timestamped, onlySecondDay, end = feelingOnly)

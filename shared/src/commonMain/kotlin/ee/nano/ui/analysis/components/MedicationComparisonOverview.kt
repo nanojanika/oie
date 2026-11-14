@@ -179,6 +179,15 @@ fun MedicationComparisonOverview(
                                 .fillMaxWidth(),
                             textAlign = TextAlign.Center
                         )
+                        Text(
+                            text = AppStrings.get("analysis.no_entry_note", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .padding(start = Spacing.xl, end = Spacing.xl, bottom = Spacing.md)
+                                .fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }

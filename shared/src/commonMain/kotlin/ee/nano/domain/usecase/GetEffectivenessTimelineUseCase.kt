@@ -96,7 +96,7 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
             }
-            val diaryByDate = symptomDayEntries(evidence.diaryEntries) { DateUtils.dayKey(it.date) }
+            val diaryByDate = symptomDayEntries(evidence.diaryEntries, evidence.diarySymptoms) { DateUtils.dayKey(it.date) }
             val markedDates = evidence.symptomMarks.mapTo(HashSet()) { DateUtils.dayKey(it.date) }
             val allSymptoms = evidence.symptomRecords.associateBy { it.id }
             val allMedications = evidence.medicationRecords.associateBy { it.id }

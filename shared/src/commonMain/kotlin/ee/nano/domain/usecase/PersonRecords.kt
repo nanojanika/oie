@@ -52,11 +52,12 @@ internal data class PersonRecords(
     ): PersonExportBlock {
         val shown = inPeriod(period)
         val counted = countedSymptomsByDate(shown.diaryDetails, catalogue, monitoredSymptomIds)
+        val recorded = catalogue.symptomsByDate(shown.diaryDetails).filterValues { it.isNotEmpty() }
         val (medicationPeriods, medicationTaken) = medicationExport(shown.medication, shown.takenLogs, period, today)
         return PersonExportBlock(
             displayName = displayName,
-            symptomDates = counted.keys.toSet(),
-            symptomSeverityByDate = symptomFeelingByDate(listOf(counted), monitoredIds = emptySet()),
+            symptomDates = recorded.keys.toSet(),
+            symptomSeverityByDate = symptomFeelingByDate(listOf(recorded), monitoredIds = emptySet()),
             markedDayDates = shown.symptomMarks.map { it.date }.toSet(),
             symptomsByDate = symptomLabelsByDate(counted, catalogue, lang),
             allergensByDate = allergensByDate(shown.diaryDetails),

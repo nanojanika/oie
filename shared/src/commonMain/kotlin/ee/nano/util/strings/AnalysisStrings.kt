@@ -115,6 +115,10 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Ravimikuur käib ({names}), sel päeval annust ette nähtud pole",
         AppLanguage.EN to "Medication course running ({names}), no dose scheduled this day"
     ),
+    "analysis.no_entry_note" to mapOf(
+        AppLanguage.ET to "Päevad ilma päevamärke ja sümptomita on arvestatud nähuta päevadena.",
+        AppLanguage.EN to "Days without a day mark and without a symptom are counted as days without the symptom."
+    ),
     "analysis.disclaimer" to mapOf(
         AppLanguage.ET to "Tulemused on personaalseks jälgimiseks",
         AppLanguage.EN to "Results are for personal tracking"

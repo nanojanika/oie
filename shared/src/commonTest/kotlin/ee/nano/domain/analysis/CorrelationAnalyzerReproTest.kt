@@ -42,15 +42,15 @@ class CorrelationAnalyzerReproTest {
         )
         
         assertEquals(listOf(PollenIndicator.GRASS), result.dominantTriggers, "Grass alone should be the dominant trigger")
-        assertEquals(6, result.dominantCount)
+        assertEquals(5, result.dominantCount)
 
         val grass = result.allergyImpacts.first { it.indicator == PollenIndicator.GRASS }
         val puju = result.allergyImpacts.first { it.indicator == PollenIndicator.MUGWORT }
         
-        assertEquals(1f, grass.overlapRatio, absoluteTolerance = 0.001f, message = "grass: all 6 of its measured days are diary days")
-        assertEquals(1f, puju.overlapRatio, absoluteTolerance = 0.001f, message = "mugwort: all 4 of its measured days are diary days")
-        assertEquals(6, grass.overlapCount)
-        assertEquals(4, puju.overlapCount)
+        assertEquals(1f, grass.overlapRatio, absoluteTolerance = 0.001f, message = "grass: all 5 symptom days have grass")
+        assertEquals(1f, puju.overlapRatio, absoluteTolerance = 0.001f, message = "mugwort: all 3 symptom days with a mugwort reading have mugwort")
+        assertEquals(5, grass.overlapCount)
+        assertEquals(3, puju.overlapCount)
         assertEquals(listOf(PollenIndicator.GRASS, PollenIndicator.MUGWORT), result.allergyImpacts.map { it.indicator })
     }
 

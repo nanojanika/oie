@@ -125,14 +125,14 @@ class PersonRecordsTest {
         assertTrue(all.symptomDates.containsAll(all.symptomSeverityByDate.keys), "a feeling day is a symptom day")
 
         val sneezeOnly = block(setOf(1L))
-        assertEquals(setOf("2026-05-02", "2026-05-03"), sneezeOnly.symptomDates)
-        assertEquals(sneezeOnly.symptomsByDate.keys, sneezeOnly.symptomDates)
-        assertEquals(mapOf("2026-05-02" to 4), sneezeOnly.symptomSeverityByDate)
+        assertEquals(all.symptomDates, sneezeOnly.symptomDates, "a day with only an unmonitored symptom is a symptom day as in the analysis")
+        assertEquals(setOf("2026-05-02", "2026-05-03"), sneezeOnly.symptomsByDate.keys)
+        assertEquals(all.symptomSeverityByDate, sneezeOnly.symptomSeverityByDate)
         assertEquals(setOf("2026-05-04"), sneezeOnly.markedDayDates)
     }
 
     @Test
-    fun `an unknown symptom counts as Tundmatu only without a monitored set - and an unnamed one never`() {
+    fun `an unknown or unnamed symptom makes a symptom day - and is listed as Tundmatu only without a monitored set`() {
         val unknown = PersonRecords(
             diaryDetails = listOf(DiaryEntryWithDetails(DiaryEntry(id = 2L, date = "2026-05-02"), listOf(DiarySymptom(2L, 99L, 4)), emptyList()))
         )
@@ -146,15 +146,15 @@ class PersonRecordsTest {
         assertEquals(mapOf("2026-05-02" to listOf("❔ Tundmatu sümptom")), all.symptomsByDate)
 
         val monitored = block(unknown, loaded(), setOf(1L))
-        assertEquals(emptySet<String>(), monitored.symptomDates)
-        assertEquals(emptyMap<String, Int>(), monitored.symptomSeverityByDate)
+        assertEquals(setOf("2026-05-02"), monitored.symptomDates)
+        assertEquals(mapOf("2026-05-02" to 4), monitored.symptomSeverityByDate)
         assertEquals(emptyMap<String, List<String>>(), monitored.symptomsByDate)
 
         val notLoaded = SyncedSymptomCatalogue(emptyList(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
         for (set in listOf(emptySet(), setOf(99L))) {
             val unnamed = block(unknown, notLoaded, set)
-            assertEquals(emptySet<String>(), unnamed.symptomDates)
-            assertEquals(emptyMap<String, Int>(), unnamed.symptomSeverityByDate)
+            assertEquals(setOf("2026-05-02"), unnamed.symptomDates)
+            assertEquals(mapOf("2026-05-02" to 4), unnamed.symptomSeverityByDate)
             assertEquals(emptyMap<String, List<String>>(), unnamed.symptomsByDate)
         }
     }

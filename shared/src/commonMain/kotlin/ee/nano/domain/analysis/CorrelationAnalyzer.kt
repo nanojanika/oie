@@ -52,7 +52,7 @@ object CorrelationAnalyzer {
         }
 
         val diarySymptomsByEntry = allDiarySymptoms.groupBy { it.diaryEntryId }
-        val allergyEntriesByRecord: Map<DatedStation, List<DiaryEntry>> = symptomDayEntries(entries) { entry ->
+        val allergyEntriesByRecord: Map<DatedStation, List<DiaryEntry>> = symptomDayEntries(entries, allDiarySymptoms) { entry ->
             DatedStation(DateUtils.dayKey(entry.date), PollenStation.fromIdOrDefault(entry.stationId))
         }
 

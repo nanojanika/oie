@@ -39,7 +39,7 @@ class GetEffectivenessTimelineUseCaseTest {
             EffectivenessEvidence(
                 diaryEntries = entries,
                 symptomMarks = marks,
-                diarySymptoms = emptyList(),
+                diarySymptoms = entries.map { DiarySymptom(diaryEntryId = it.id, symptomId = 1, severity = 3) },
                 medicationEntries = courses,
                 symptomRecords = emptyList(),
                 medicationRecords = if (courses.isEmpty()) emptyList() else listOf(ZYRTEC)
@@ -204,7 +204,7 @@ class GetEffectivenessTimelineUseCaseTest {
         val analysis = (useCase(start, end, PersonTarget.Self) as Result.Success).data
         val birch = analysis.pollenComparisons.first { it.indicator == PollenIndicator.BIRCH }.evidence.nonMedicationStats
         
-        assertEquals(3, birch.numerator)
+        assertEquals(2, birch.numerator, "the entry without a symptom on 1 June is not a symptom day")
         assertEquals(2, birch.markedDayCount)
         assertEquals(2, birch.symptomCount)
         assertEquals(10f, birch.pollenAvg, absoluteTolerance = 0.001f)

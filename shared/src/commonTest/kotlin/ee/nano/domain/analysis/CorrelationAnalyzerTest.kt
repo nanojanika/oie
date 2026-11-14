@@ -126,7 +126,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `an entry with no symptoms and no allergens is a symptom day whatever its overallSeverity`() {
+    fun `an entry with no symptoms and no allergens is not a symptom day whatever its overallSeverity`() {
         val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 0),
@@ -140,14 +140,15 @@ class CorrelationAnalyzerTest {
                 measured("2026-06-02T10:00:00Z", "55", PollenIndicator.BIRCH.id)
             )
         )
-        assertEquals(2, result.totalSymptomDays)
+        assertEquals(0, result.totalSymptomDays)
+        assertEquals(2, result.totalEntries, "the entries stay in the analysed records")
         val birch = result.allergyImpacts.first { it.indicatorId == PollenIndicator.BIRCH.id }
-        assertEquals(2, birch.overlapCount)
+        assertEquals(0, birch.overlapCount)
         assertTrue(birch.symptomFrequencies.isEmpty(), "no symptom, so no frequency")
     }
 
     @Test
-    fun `day with allergen entry is counted as a symptom day`() {
+    fun `a day with an allergen entry and no symptom is not a symptom day`() {
         val entry = DiaryEntry(id = 1, date = "2026-06-01")
         val result = analyzeAtTallinn(
             entries = listOf(entry),
@@ -156,9 +157,10 @@ class CorrelationAnalyzerTest {
             allergens = listOf(ee.nano.domain.model.AllergenEntry(id = 1, diaryEntryId = 1, name = "Peanut", category = ee.nano.domain.enum.AllergenCategory.FOOD)),
             pollenMeasurements = listOf(measured("2026-06-01T10:00:00Z", "30", PollenIndicator.BIRCH.id))
         )
-        assertEquals(1, result.totalSymptomDays)
+        assertEquals(0, result.totalSymptomDays)
         val birch = result.allergyImpacts.first { it.indicator == PollenIndicator.BIRCH }
-        assertEquals(30f, birch.markedDayAvg, absoluteTolerance = 0.001f)
+        assertEquals(0, birch.overlapCount)
+        assertEquals(listOf("Peanut"), result.allergenFrequency.map { it.name }, "the allergen itself is still counted")
     }
 
     @Test

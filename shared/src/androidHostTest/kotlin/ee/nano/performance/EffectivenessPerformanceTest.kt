@@ -42,8 +42,8 @@ class EffectivenessPerformanceTest {
         verificationAnalysis.pollenComparisons.forEach { comparison ->
             assertEquals(45, comparison.evidence.medicationStats.denominator)
             assertEquals(45, comparison.evidence.nonMedicationStats.denominator)
-            assertEquals(45, comparison.evidence.medicationStats.numerator)
-            assertEquals(45, comparison.evidence.nonMedicationStats.numerator)
+            assertEquals(23, comparison.evidence.medicationStats.numerator)
+            assertEquals(0, comparison.evidence.nonMedicationStats.numerator)
         }
         val benchmarkDispatcher = Executors.newFixedThreadPool(2).asCoroutineDispatcher()
 
@@ -155,7 +155,7 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "88fab14a16cbd2403382f0a3f57f88ad309fe88f5d0218497e7084b6aa6d773e"
+        const val BASELINE_SOURCE_SHA256 = "1c2ad2b68bdf9976588bf7422ada61240bde48965b1f2d9809afbf4d7aca62ef"
 
         @Suppress("unused")
         const val POLLEN_BASELINE_SOURCE_SHA256 = "2e995ca8ab5b201e978fa38e94da533a0370218bcac9a3d82795674eb786d71d"

@@ -409,7 +409,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `a child's parent-written entry and course make a symptom day and a medication day on the timeline`() = runTest {
-        sync.remoteOwnDiaryDetails.value = listOf(synced(6L, "2026-06-04"))
+        sync.remoteOwnDiaryDetails.value = listOf(synced(6L, "2026-06-04", 42L to itch))
         sync.remoteOwnMedicationEntries.value = listOf(MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-01", reminderIntervalDays = 3))
         sync.remoteOwnMedicationRecords.value = listOf(MedicationRecord(id = 77L, name = "Nina sprei", isCustom = true))
         val pollen = mockk<IPollenRepository>()
@@ -419,7 +419,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         val timeline = (result as Result.Success).data.timeline
         val day = timeline.single { it.date == "2026-06-04" }
-        assertTrue("the parent's entry is a symptom day", day.hasSymptoms)
+        assertTrue("the parent's entry with a symptom is a symptom day", day.hasSymptoms)
         assertTrue("the parent's course schedules a dose that day, a medication day", day.isMedicationDay)
         assertEquals(listOf("Nina sprei"), day.medications.map { it.name })
         assertEquals(listOf("2026-06-01", "2026-06-04", "2026-06-07", "2026-06-10"), timeline.filter { it.isMedicationDay }.map { it.date })
