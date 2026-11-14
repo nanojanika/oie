@@ -283,7 +283,13 @@ class CorrelationAnalyzerTest {
         assertEquals(birch.strength, grass.strength)
         assertEquals(2.0f, birch.ratio, absoluteTolerance = 0.001f)
         assertEquals(2.5f, grass.ratio, absoluteTolerance = 0.001f)
-        assertTrue(result.dominantTriggers.contains(PollenIndicator.GRASS))
+        assertEquals(listOf(PollenIndicator.GRASS, PollenIndicator.BIRCH), result.allergyImpacts.map { it.indicator }, "the higher ratio leads the tied impacts")
+        assertEquals(
+            listOf(PollenIndicator.BIRCH, PollenIndicator.GRASS),
+            result.dominantTriggers,
+            "both tied triggers stay dominant in PollenValueOrdering - birch moderate before grass high"
+        )
+        assertEquals(1, result.dominantCount)
     }
 
     @Test

@@ -257,20 +257,52 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `cancels previous load when context changes rapidly`() = runTest {
+        val oldContext = SelectedAppContext(
+            activePerson = PersonTarget.ManagedDependent("dep_1"),
+            station = PollenStation.TARTU,
+            dateRange = DateRange.of("2026-06-01", "2026-06-10")
+        )
+        val newContext = SelectedAppContext(
+            activePerson = PersonTarget.LinkedChild("child_1"),
+            station = PollenStation.PARNU,
+            dateRange = DateRange.of("2026-07-01", "2026-07-05")
+        )
+        val oldAnalysis = EffectivenessAnalysis(listOf(mockk<DailyEffectiveness>()), emptyList())
+        val newAnalysis = EffectivenessAnalysis(listOf(mockk<DailyEffectiveness>()), emptyList())
+        val calls = mutableListOf<TimelineCall>()
+        var oldLoadFinished = false
         coEvery { useCase(any(), any(), any(), any()) } coAnswers {
-            delay(1000)
-            Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+            val call = TimelineCall(firstArg(), secondArg(), thirdArg(), arg(3))
+            calls += call
+            if (call.target == oldContext.activePerson) {
+                delay(1000)
+                oldLoadFinished = true
+                Result.Success(oldAnalysis)
+            } else {
+                delay(100)
+                Result.Success(newAnalysis)
+            }
         }
+        selectedContextFlow.value = oldContext
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
-        
-        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
+        val shown = mutableListOf<EffectivenessTimelineUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.timelineState.collect { shown += it } }
         advanceTimeBy(500)
-        
-        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
+
+        selectedContextFlow.value = newContext
         advanceUntilIdle()
 
-        coVerify(atLeast = 2) { useCase(any(), any(), any(), any()) }
+        assertEquals(
+            listOf(
+                TimelineCall("2026-06-01", "2026-06-10", PersonTarget.ManagedDependent("dep_1"), PollenStation.TARTU),
+                TimelineCall("2026-07-01", "2026-07-05", PersonTarget.LinkedChild("child_1"), PollenStation.PARNU)
+            ),
+            calls
+        )
+        assertEquals(EffectivenessTimelineUiState.Success(newAnalysis), viewModel.timelineState.value)
+        assertTrue("the superseded load's result was shown: $shown", EffectivenessTimelineUiState.Success(oldAnalysis) !in shown)
+        assertTrue("the superseded load ran to its end instead of being cancelled", !oldLoadFinished)
     }
 
     @Test
@@ -419,4 +451,6 @@ class EffectivenessTimelineViewModelTest {
     private companion object {
         const val PERSON_TARGET_IDS = "ee.nano.ui.common.PersonTargetIdsKt"
     }
+
+    private data class TimelineCall(val startDate: String, val endDate: String, val target: PersonTarget, val station: PollenStation)
 }
