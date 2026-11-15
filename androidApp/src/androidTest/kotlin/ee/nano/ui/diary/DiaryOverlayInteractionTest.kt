@@ -132,7 +132,6 @@ class DiaryOverlayInteractionTest {
                             activeRemoteMedicationTakenLogs = emptyList(),
                             onMarkTaken = { id, date -> marked += id to date },
                             onUnmarkTaken = { _, _, _ -> },
-                            onEntryDelete = {},
                             onDismiss = {},
                             onDeleteAllLogsInRange = { _, _, _ -> },
                             onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
@@ -153,7 +152,7 @@ class DiaryOverlayInteractionTest {
 
         composeRule.onNodeWithTag("medication-log-day-2026-09-09").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(3, marked.size) }
-        composeRule.onNodeWithText("Manage doses").assertIsDisplayed()
+        composeRule.onNodeWithText("Taken days").assertIsDisplayed()
     }
 
     @Test
@@ -165,7 +164,7 @@ class DiaryOverlayInteractionTest {
             endDate = "2026-09-12"
         )
         val medication = MedicationRecord(id = 70, name = "Course")
-        val manageLabel = AppStrings.get("med.manage_doses", AppLanguage.EN)
+        val manageLabel = AppStrings.get("med.taken_days", AppLanguage.EN)
         val medicationState = symptomCalendarState("2026-09-03", SymptomMark(id = 1, date = "2026-09-03")).copy(
             activeSubTab = DiarySubTab.MEDICATION,
             mergedEntries = listOf(entry),

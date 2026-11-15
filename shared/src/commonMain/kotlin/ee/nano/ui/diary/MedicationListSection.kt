@@ -117,7 +117,7 @@ fun MedicationListSection(
             FlowRow(modifier = Modifier.align(Alignment.CenterVertically)) {
                 if (onManageTakenLogs != null && sorted.isNotEmpty()) {
                     TextButton(onClick = onManageTakenLogs) {
-                        Text(AppStrings.get("med.manage_doses", lang), style = MaterialTheme.typography.labelMedium)
+                        Text(AppStrings.get("med.taken_days", lang), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (!readOnly) {

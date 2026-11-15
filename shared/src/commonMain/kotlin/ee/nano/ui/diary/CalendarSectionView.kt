@@ -298,7 +298,6 @@ fun CalendarSectionView(
                                         activeRemoteMedicationTakenLogs = state.activeRemoteMedicationTakenLogs,
                                         onMarkTaken                  = actions.onMarkMedicationTakenOnDate,
                                         onUnmarkTaken                = actions.onUnmarkMedicationTakenOnDate,
-                                        onEntryDelete                = { actions.onDeleteMedicationEntry(it) },
                                         onDismiss                    = { actions.onDismissManageTakenLogs() },
                                         onDeleteAllLogsInRange       = actions.onDeleteAllTakenLogsInRange,
                                         onLoadTakenLogsForEntryInRange = actions.onLoadTakenLogsForEntryInRange

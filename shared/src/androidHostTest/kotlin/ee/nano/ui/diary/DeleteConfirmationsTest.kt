@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -299,9 +300,8 @@ class DeleteConfirmationsTest {
             activeRemoteMedicationTakenLogs = emptyList(),
             onMarkTaken                     = { _, _ -> },
             onUnmarkTaken                   = { _, _, date -> unmarked += date },
-            onEntryDelete                   = {},
             onDismiss                       = {},
-            onDeleteAllLogsInRange          = { _, _, _ -> },
+            onDeleteAllLogsInRange          = { _, start, end -> unmarked += logDates.filter { it in start..end } },
             onLoadTakenLogsForEntryInRange  = { entryId, _, _ ->
                 CompletableDeferred<Unit>().also { loads += it }.await()
                 logDates.map { MedicationTakenLog(id = it.takeLast(2).toLong(), medicationEntryId = entryId, date = it) }
@@ -310,7 +310,7 @@ class DeleteConfirmationsTest {
     }
 
     @Test
-    fun `a restored Eemalda koik question waits for the month's logs before it can act`() {
+    fun `a restored Tuhjenda kuu question waits for the month's logs before it can act`() {
         val month = DateUtils.today().take(8)
         val logDates = listOf("${month}01", "${month}02")
         val tester = StateRestorationTester(composeRule)
@@ -330,7 +330,18 @@ class DeleteConfirmationsTest {
     }
 
     @Test
-    fun `Eemalda koik removes nothing until confirmed and nothing when cancelled`() {
+    fun `the taken days screen says what a tap does and offers no clearing in a month without taken days`() {
+        composeRule.setContent { DoseManager(emptyList()) }
+        composeRule.runOnIdle { loads.last().complete(Unit) }
+
+        composeRule.onNodeWithText(s("med.taken_days_hint")).assertExists()
+        composeRule.onNodeWithText(s("med.legend_taken")).assertExists()
+        composeRule.onNodeWithText(s("med.legend_not_taken")).assertExists()
+        composeRule.onNodeWithTag("medication-log-deselect-all").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Tuhjenda kuu removes nothing until confirmed and nothing when cancelled`() {
         val month = DateUtils.today().take(8)
         composeRule.setContent { DoseManager(listOf("${month}01")) }
         composeRule.runOnIdle { loads.last().complete(Unit) }

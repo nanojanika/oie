@@ -37,7 +37,6 @@ class MedicationTakenLogOverlayBackTest {
                     activeRemoteMedicationTakenLogs = emptyList(),
                     onMarkTaken = { _, _ -> },
                     onUnmarkTaken = { _, _, _ -> },
-                    onEntryDelete = {},
                     onDismiss = { dismissed++ },
                     onDeleteAllLogsInRange = { _, _, _ -> },
                     onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }

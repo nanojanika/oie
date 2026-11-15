@@ -47,6 +47,12 @@ class MedicationTakenLogManagementOverlayTest {
         assertNull(reconciledMedicationEntryId(10L, emptyList()))
     }
 
+    @Test
+    fun `the course period shows both ends or an open end`() {
+        assertEquals("10.09.2026 – 20.09.2026", coursePeriodLabel(entry("2026-09-10", "2026-09-20")))
+        assertEquals("25.09.2026 –", coursePeriodLabel(entry("2026-09-25", null)))
+    }
+
     private fun entry(start: String, end: String?, id: Long = 1) = MedicationEntry(
         id = id,
         medicationId = id,

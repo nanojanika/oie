@@ -150,14 +150,14 @@ class UndoSurfaceSourceTest {
         val overlay = sourceFile("src/main/kotlin/ee/nano/ui/diary/MedicationTakenLogManagementOverlay.kt").readText()
         assertTrue(overlay.contains("\"med.unmark_all_month_doses\""))
         assertTrue(
-            "Eemalda kõik must open the confirmation, not remove.",
+            "Tühjenda kuu must open the confirmation, not remove.",
             overlay.containsCode("pendingLogUnmark = PendingLogDeletion(entry.id, range, monthLabel)")
         )
         val deselectAllClick = overlay.substringAfter("\"medication-log-select-all\"")
             .substringBefore("\"medication-log-deselect-all\"")
         assertFalse(
-            "Eemalda kõik removes only from its confirmation.",
-            deselectAllClick.contains("onUnmarkTaken(")
+            "Tühjenda kuu removes only from its confirmation.",
+            deselectAllClick.contains("onUnmarkTaken(") || deselectAllClick.contains("onDeleteAllLogsInRange(")
         )
     }
 
