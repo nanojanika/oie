@@ -144,6 +144,27 @@ class SharedContextSourceTest {
     }
 
     @Test
+    fun `the context chips are the only header toggle and carry no pencil`() {
+        val summary = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextSummary.kt").readText()
+        val screens = listOf(
+            "src/main/kotlin/ee/nano/ui/pollen/PollenSectionContent.kt",
+            "src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt",
+            "src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt",
+            "src/main/kotlin/ee/nano/ui/forecast/PollenForecastSectionContent.kt"
+        ).associateWith { sourceFile(it).readText() }
+
+        assertFalse(summary.contains("Icons.Default.Edit"))
+        assertFalse(summary.contains("filled.Edit"))
+        assertTrue(summary.contains("AppIcons.ExpandLess else AppIcons.ExpandMore"))
+        screens.forEach { (path, source) ->
+            assertTrue(path, source.contains("onToggleExpanded = {"))
+            assertFalse(path, source.contains("expand_header"))
+            assertFalse(path, source.contains("collapse_header"))
+            assertFalse(path, source.contains("AppIcons.ExpandMore"))
+        }
+    }
+
+    @Test
     fun `place and period propagate through shared context`() {
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText()
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/PollenForecastSectionContent.kt").readText()

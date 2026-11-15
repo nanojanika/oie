@@ -15,8 +15,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.start_date"    to mapOf(AppLanguage.ET to "Alguskuupäev",       AppLanguage.EN to "Start date"),
     "analysis.end_date"      to mapOf(AppLanguage.ET to "Lõppkuupäev",        AppLanguage.EN to "End date"),
     "analysis.no_data"       to mapOf(AppLanguage.ET to "Andmeid pole",       AppLanguage.EN to "No data"),
-    "analysis.collapse_header" to mapOf(AppLanguage.ET to "Ahenda päis",      AppLanguage.EN to "Collapse header"),
-    "analysis.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",     AppLanguage.EN to "Expand header"),
     "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Forecast"),
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),

@@ -5,9 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,14 +14,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -32,6 +36,8 @@ import ee.nano.util.displayNickname
 @Composable
 fun CompactSharedContextSummary(
     selectedContext: SelectedAppContext,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier,
     profile: UserProfile? = null,
     linkedChildren: List<LinkedChild> = emptyList(),
@@ -39,57 +45,52 @@ fun CompactSharedContextSummary(
     showPlace: Boolean,
     showPerson: Boolean = true,
     showPeriod: Boolean = true,
-    shownPeriod: ShownPeriod? = null,
-    onExpandControls: () -> Unit
+    shownPeriod: ShownPeriod? = null
 ) {
     val lang = LocalAppLanguage.current
     val labels = contextSummaryLabels(
         selectedContext = shownPeriod?.range?.takeIf { it.isComplete }
             ?.let { selectedContext.copy(dateRange = it) } ?: selectedContext,
-        profile = profile,
-        linkedChildren = linkedChildren,
-        dependents = dependents,
-        showPlace = showPlace,
+        person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang),
+        shown = ShownChips(person = showPerson, period = showPeriod, place = showPlace),
         lang = lang
     )
+    val state = AppStrings.get(if (expanded) "a11y.expanded" else "a11y.collapsed", lang)
+    val actionLabel = AppStrings.get(if (expanded) "context.close_options" else "context.open_options", lang)
 
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = labels.announcement },
+            .clearAndSetSemantics {
+                contentDescription = labels.announcement
+                stateDescription = state
+                role = Role.Button
+                onClick(label = actionLabel) { onToggleExpanded(); true }
+            },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (showPerson) {
-            AssistChip(
-                onClick = onExpandControls,
-                border = outlinedAssistChipBorder(),
-                label = { CompactChipText(labels.personValue) },
-                trailingIcon = {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(10.dp),
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                    )
-                }
-            )
-        }
-        if (showPeriod) {
-            AssistChip(
-                onClick = onExpandControls,
-                border = outlinedAssistChipBorder(),
-                label = { CompactChipText(labels.periodValue) }
-            )
-        }
-        if (showPlace) {
-            AssistChip(
-                onClick = onExpandControls,
-                border = outlinedAssistChipBorder(),
-                label = { CompactChipText(labels.placeValue) }
-            )
-        }
+        if (showPerson) ContextChip(labels.personValue, expanded, onToggleExpanded)
+        if (showPeriod) ContextChip(labels.periodValue, expanded, onToggleExpanded)
+        if (showPlace) ContextChip(labels.placeValue, expanded, onToggleExpanded)
     }
+}
+
+@Composable
+private fun ContextChip(text: String, expanded: Boolean, onToggleExpanded: () -> Unit) {
+    AssistChip(
+        onClick = onToggleExpanded,
+        border = outlinedAssistChipBorder(),
+        label = { CompactChipText(text) },
+        trailingIcon = {
+            Icon(
+                imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    )
 }
 
 @Composable
@@ -109,15 +110,14 @@ private data class ContextSummaryLabels(
     val announcement: String
 )
 
+private data class ShownChips(val person: Boolean, val period: Boolean, val place: Boolean)
+
 private fun contextSummaryLabels(
     selectedContext: SelectedAppContext,
-    profile: UserProfile?,
-    linkedChildren: List<LinkedChild>,
-    dependents: List<DependentPerson>,
-    showPlace: Boolean,
+    person: String,
+    shown: ShownChips,
     lang: AppLanguage
 ): ContextSummaryLabels {
-    val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang)
     val selectedPeriod = if (!selectedContext.useCustomRange) {
         selectedContext.dateRangePreset.label(lang)
     } else {
@@ -127,12 +127,12 @@ private fun contextSummaryLabels(
     val period = selectedPeriod ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
 
-    val announcement = buildString {
-        append("${AppStrings.get("context.summary_cd", lang)}: ")
-        append("${AppStrings.get("context.person", lang)} $person, ")
-        append("${AppStrings.get("context.period", lang)} $period")
-        if (showPlace) append(", ${AppStrings.get("context.place", lang)} $place")
+    val parts = buildList {
+        if (shown.person) add("${AppStrings.get("context.person", lang)} $person")
+        if (shown.period) add("${AppStrings.get("context.period", lang)} $period")
+        if (shown.place) add("${AppStrings.get("context.place", lang)} $place")
     }
+    val announcement = "${AppStrings.get("context.summary_cd", lang)}: ${parts.joinToString(", ")}"
 
     return ContextSummaryLabels(
         personValue = person,

@@ -8,8 +8,6 @@ internal val PollenStrings = mapOf(
     "pollen.all_symptoms"    to mapOf(AppLanguage.ET to "Kõik",               AppLanguage.EN to "All"),
     "pollen.marked_day_default" to mapOf(AppLanguage.ET to "Päevamärge",      AppLanguage.EN to "Marked day"),
     "pollen.refresh"         to mapOf(AppLanguage.ET to "Uuenda andmeid",    AppLanguage.EN to "Refresh data"),
-    "pollen.collapse_header" to mapOf(AppLanguage.ET to "Ahenda päis",       AppLanguage.EN to "Collapse header"),
-    "pollen.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",      AppLanguage.EN to "Expand header"),
     "pollen.start_date"      to mapOf(AppLanguage.ET to "Alguskuupäev",      AppLanguage.EN to "Start date"),
     "pollen.end_date"        to mapOf(AppLanguage.ET to "Lõppkuupäev",       AppLanguage.EN to "End date"),
     "pollen.symptoms"        to mapOf(AppLanguage.ET to "Sümptomid",         AppLanguage.EN to "Symptoms"),

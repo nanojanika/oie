@@ -58,7 +58,6 @@ import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.SharedSelectionActions
-import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -153,19 +152,13 @@ private fun PollenTopBar(
                 dependents = state.dependents,
                 showPlace = true,
                 shownPeriod = state.shownPeriod,
-                onExpandControls = { onEvent(PollenEvent.HeaderExpanded(true)) }
+                expanded = headerExpanded,
+                onToggleExpanded = { onEvent(PollenEvent.HeaderExpanded(!headerExpanded)) }
             )
         },
         actions     = {
             IconButton(onClick = { onEvent(PollenEvent.Refresh) }) {
                 Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("pollen.refresh", lang))
-            }
-            IconButton(onClick = { onEvent(PollenEvent.HeaderExpanded(!headerExpanded)) }) {
-                Icon(
-                    imageVector        = if (headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = if (headerExpanded) AppStrings.get("pollen.collapse_header", lang)
-                                         else AppStrings.get("pollen.expand_header", lang)
-                )
             }
         },
         scrollBehavior = scrollBehavior,

@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -86,6 +87,9 @@ class OietolmPeriodControlsTest {
 
     private fun shown(text: String) = composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
+    private fun described(text: String) =
+        composeRule.onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
     private fun okButton() = composeRule.onNode(hasText(AppStrings.get("datepicker.ok", AppLanguage.ET)) and hasClickAction())
 
     private fun type(digits: String) {
@@ -164,15 +168,15 @@ class OietolmPeriodControlsTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
                     CompactSharedContextSummary(
-                        selectedContext = custom, showPlace = false, showPerson = false,
-                        shownPeriod = ShownPeriod(DateRange("2026-10-01", today), today), onExpandControls = {}
+                        selectedContext = custom, expanded = false, onToggleExpanded = {}, showPlace = false, showPerson = false,
+                        shownPeriod = ShownPeriod(DateRange("2026-10-01", today), today)
                     )
                 }
             }
         }
 
-        assertTrue(shown("${DateUtils.isoToShortDisplay("2026-10-01")}-${DateUtils.isoToShortDisplay(today)}"))
-        assertFalse(shown("${DateUtils.isoToShortDisplay("2026-10-01")}-${DateUtils.isoToShortDisplay("2026-10-20")}"))
+        assertTrue(described("${DateUtils.isoToShortDisplay("2026-10-01")}-${DateUtils.isoToShortDisplay(today)}"))
+        assertFalse(described("${DateUtils.isoToShortDisplay("2026-10-01")}-${DateUtils.isoToShortDisplay("2026-10-20")}"))
     }
 
     @Test

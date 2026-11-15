@@ -96,7 +96,6 @@ import ee.nano.ui.pollen.severityRangeLabel
 import ee.nano.ui.pollen.SpeciesLevelChip
 import ee.nano.ui.pollen.LevelWord
 import ee.nano.ui.pollen.TOTAL_CHIP_LEVEL_TAG
-import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.textColor
@@ -207,19 +206,13 @@ private fun ForecastTopBar(
                 showPlace = true,
                 showPerson = true,
                 showPeriod = false,
-                onExpandControls = { onEvent(ForecastEvent.HeaderExpanded(true)) }
+                expanded = headerExpanded,
+                onToggleExpanded = { onEvent(ForecastEvent.HeaderExpanded(!headerExpanded)) }
             )
         },
         actions = {
             IconButton(onClick = { onEvent(ForecastEvent.Refresh) }) {
                 Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("pollen.refresh", lang))
-            }
-            IconButton(onClick = { onEvent(ForecastEvent.HeaderExpanded(!headerExpanded)) }) {
-                Icon(
-                    imageVector = if (headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = if (headerExpanded) AppStrings.get("pollen.collapse_header", lang)
-                    else AppStrings.get("pollen.expand_header", lang)
-                )
             }
         },
         scrollBehavior = scrollBehavior,

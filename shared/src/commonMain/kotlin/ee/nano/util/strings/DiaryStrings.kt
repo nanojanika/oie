@@ -4,8 +4,6 @@ import ee.nano.util.AppLanguage
 
 internal val DiaryStrings = mapOf(
     "calendar.title"               to mapOf(AppLanguage.ET to "Päevik",               AppLanguage.EN to "Diary"),
-    "calendar.collapse_header"     to mapOf(AppLanguage.ET to "Ahenda päis",          AppLanguage.EN to "Collapse header"),
-    "calendar.expand_header"       to mapOf(AppLanguage.ET to "Laienda päis",         AppLanguage.EN to "Expand header"),
     "calendar.child_inactive_msg" to mapOf(
         AppLanguage.ET to "Kasutaja {name} konto on suletud, seega tema päevikut ei saa muuta.",
         AppLanguage.EN to "The account of {name} is closed, so their diary can't be changed."

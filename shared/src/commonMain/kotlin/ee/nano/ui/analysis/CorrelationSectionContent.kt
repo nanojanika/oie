@@ -8,7 +8,6 @@ import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.setStateSaver
-import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -193,17 +190,9 @@ private fun AnalysisTopBar(
                 linkedChildren = state.linkedChildren,
                 dependents = state.dependents,
                 showPlace = true,
-                onExpandControls = { onEvent(AnalysisEvent.HeaderExpanded(true)) }
+                expanded = headerExpanded,
+                onToggleExpanded = { onEvent(AnalysisEvent.HeaderExpanded(!headerExpanded)) }
             )
-        },
-        actions = {
-            IconButton(onClick = { onEvent(AnalysisEvent.HeaderExpanded(!headerExpanded)) }) {
-                Icon(
-                    imageVector        = if (headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
-                                         else AppStrings.get("analysis.expand_header", lang)
-                )
-            }
         },
         scrollBehavior = scrollBehavior,
         onLanguageChanged = { onEvent(AnalysisEvent.LanguageChanged(it)) }

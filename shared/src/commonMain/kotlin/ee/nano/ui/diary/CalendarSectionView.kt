@@ -80,17 +80,9 @@ fun CalendarSectionView(
                     dependents = state.dependents,
                     showPlace = true,
                     showPeriod = false,
-                    onExpandControls = { actions.onUpdateHeader(true) }
+                    expanded = state.headerExpanded,
+                    onToggleExpanded = { actions.onUpdateHeader(!state.headerExpanded) }
                 )
-            },
-            actions = {
-                IconButton(onClick = { actions.onUpdateHeader(!state.headerExpanded) }) {
-                    Icon(
-                        imageVector = if (state.headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                        contentDescription = if (state.headerExpanded) AppStrings.get("calendar.collapse_header", lang)
-                        else AppStrings.get("calendar.expand_header", lang)
-                    )
-                }
             },
             scrollBehavior = scrollBehavior,
             onLanguageChanged = actions.onLanguageChanged
