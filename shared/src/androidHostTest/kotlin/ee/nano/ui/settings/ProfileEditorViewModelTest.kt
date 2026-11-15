@@ -151,6 +151,17 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
+    fun `the first setup of a signed-in guest keeps the stored account id, so own records still carry the own name`() {
+        profiles.save(UserProfile(firebaseUid = "uid-guest"))
+        val vm = viewModel()
+
+        vm.onEvent(ProfileEditorEvent.Save(UserProfile(nickname = "Ema", role = UserRole.PARENT)))
+
+        assertEquals("uid-guest", profiles.get().firebaseUid)
+        assertEquals("Ema", profiles.get().nickname)
+    }
+
+    @Test
     fun `a saved name is trimmed and capped, and a blank one is not saved or uploaded`() {
         profiles.save(UserProfile(nickname = "Mari"))
         val vm = viewModel()

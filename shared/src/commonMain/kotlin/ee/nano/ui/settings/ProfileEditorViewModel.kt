@@ -138,7 +138,12 @@ class ProfileEditorViewModel(
         val name = Nickname.normalize(profile.nickname) ?: return
         val stored = profiles.get()
         val role = if (profiles.isSetupComplete()) stored.role else profile.role
-        profiles.save(profile.copy(nickname = name, role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
+        profiles.save(
+            profile.copy(
+                nickname = name, role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion,
+                firebaseUid = profile.firebaseUid ?: stored.firebaseUid
+            )
+        )
         accountCommands.uploadCurrentProfile()
     }
 

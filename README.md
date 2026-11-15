@@ -10,6 +10,11 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 - **`functions/`**: Node.js/TypeScript project for manual data sweep scripts and static tests for Firestore rules.
 - **`scripts/`**: Verification and helper scripts.
 
+## Branches
+
+- **`main`**: the current app (Kotlin Multiplatform, Android and iOS). All development happens here.
+- **`android-only`**: the Android-only predecessor with a single `oie/` module. It is frozen at its last commit of 25 October 2026 (`55377ea`) and receives no further changes; features added to `main` after that date are not ported to it.
+
 ## Prerequisites
 
 - **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.4-tem`).

@@ -78,6 +78,25 @@ class CoParentListenersTest {
     }
 
     @Test
+    fun `a read refused right after linking is reported, so the names arrive on the retry without a restart`() {
+        val failed = mutableListOf<String>()
+        val delivered = mutableListOf<String>()
+        val reporting = CoParentListeners(onFailed = { failed += it }, onDelivered = { delivered += it })
+        reporting.listen(fake.db, "kid")
+
+        fake.emitError("users/kid/linkedParents")
+
+        assertEquals(listOf("kid"), failed)
+        assertEquals(null, reporting.parentsOfChildren.value["kid"])
+
+        reporting.listen(fake.db, failed.single())
+        fake.emit("users/kid/linkedParents")
+
+        assertEquals(listOf("kid"), delivered)
+        assertEquals(2, reporting.parentsOfChildren.value["kid"]?.size)
+    }
+
+    @Test
     fun `the listeners follow the list of linked children and stop without a database`() {
         fake.seed("users/kid2/linkedParents/pa", mapOf("nickname" to "Ema"))
 

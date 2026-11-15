@@ -85,7 +85,14 @@ class SyncService internal constructor(
     override val currentUid: StateFlow<String?> = authManager.currentUid
     override val linkedChildren: StateFlow<List<LinkedChild>> = profileManager.linkedChildren
     override val linkedChildrenLoaded: StateFlow<Boolean> = profileManager.linkedChildrenLoaded
-    private val coParents = CoParentListeners()
+    private val coParents: CoParentListeners = CoParentListeners(
+        onFailed = { coParentRetry.failed(SyncTarget.Child(it)) },
+        onDelivered = { coParentRetry.delivered(SyncTarget.Child(it)) }
+    )
+    private val coParentRetry: ChildRecordListenersRetry =
+        ChildRecordListenersRetry(scope, unlinked, profileManager.linkedChildren, keyPrefix = "co-parents") { childUid ->
+            authManager.db?.let { coParents.listen(it, childUid) }
+        }
     override val childrenLinkedParents: StateFlow<Map<String, List<LinkedParent>>> = coParents.parentsOfChildren
     override val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
@@ -512,12 +519,14 @@ class SyncService internal constructor(
         ownRecords.retry(givenUpOnly = false)
         ownRecords.reattach(uid)
         profileManager.retryStoppedListeners(); childRetry.retry(givenUpOnly = false); childRequests.retry(givenUpOnly = false)
+        coParentRetry.retry(givenUpOnly = false)
     }
 
     override fun retryGivenUpListeners() {
         if (!isAvailable.value) return
         profileManager.retryGivenUpListeners()
         ownRecords.retry(givenUpOnly = true); childRetry.retry(givenUpOnly = true); childRequests.retry(givenUpOnly = true)
+        coParentRetry.retry(givenUpOnly = true)
     }
 
     private suspend fun cancelDependentReminders(depId: String) =
@@ -653,6 +662,7 @@ class SyncService internal constructor(
         unlinked.reset()
         ownRecords.reset(); personCourses.clear(); childRetry.reset(); childRequests.reset()
         profileManager.dispose()
+        coParentRetry.reset()
         coParents.clear()
         listenerManager.resetAll()
     }

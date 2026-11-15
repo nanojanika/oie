@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-internal class CoParentListeners {
+internal class CoParentListeners(
+    private val onFailed: (childUid: String) -> Unit = {},
+    private val onDelivered: (childUid: String) -> Unit = {}
+) {
     private val lock = SynchronizedObject()
     private val listeners = mutableMapOf<String, ListenerRegistration>()
 
@@ -27,9 +30,11 @@ internal class CoParentListeners {
                 AppLog.w(TAG, "a child's linkedParents listener failed", err) { childUid }
                 synchronized(lock) { if (listeners[childUid] === thisReg[0]) listeners.remove(childUid) }
                 _parentsOfChildren.update { it - childUid }
+                onFailed(childUid)
                 return@addSnapshotListener
             }
             if (snap == null) return@addSnapshotListener
+            onDelivered(childUid)
             val parents = snap.documents.map { doc ->
                 LinkedParent(uid = doc.id, nickname = doc.getString(F.NICKNAME).orEmpty(), avatar = doc.getString(F.AVATAR) ?: DEFAULT_PARENT_AVATAR)
             }
