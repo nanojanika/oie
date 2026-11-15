@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -125,6 +126,15 @@ fun DateInputDialog(
         if (impossibleTypedDate) datePickerState.selectedDateMillis = null
     }
 
+    val currentOnConfirm by rememberUpdatedState(onConfirm)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val dayTapAppliesState = remember(datePickerState) {
+        DayTapAppliesState(datePickerState) { millis ->
+            currentOnConfirm(DateUtils.utcMillisToIso(millis))
+            currentOnDismiss()
+        }
+    }
+
     val selectedMillis = datePickerState.selectedDateMillis
     val canConfirmSelection = selectedMillis != null && !impossibleTypedDate
     DatePickerFrame(
@@ -132,21 +142,23 @@ fun DateInputDialog(
         locale           = pickerLocale,
         onDismissRequest = onDismiss,
         confirmButton    = {
-            TextButton(
-                enabled = canConfirmSelection,
-                onClick = {
-                    if (rejectsTypedDate(typedDigits.value)) return@TextButton
-                    datePickerState.selectedDateMillis?.let { millis -> onConfirm(DateUtils.utcMillisToIso(millis)) }
-                    onDismiss()
-                }
-            ) { Text(AppStrings.get("datepicker.ok", lang)) }
+            if (datePickerState.displayMode == DisplayMode.Input) {
+                TextButton(
+                    enabled = canConfirmSelection,
+                    onClick = {
+                        if (rejectsTypedDate(typedDigits.value)) return@TextButton
+                        datePickerState.selectedDateMillis?.let { millis -> onConfirm(DateUtils.utcMillisToIso(millis)) }
+                        onDismiss()
+                    }
+                ) { Text(AppStrings.get("datepicker.ok", lang)) }
+            }
         },
         dismissButton    = {
             TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
         DatePicker(
-            state          = datePickerState,
+            state          = dayTapAppliesState,
             focusRequester = null,
             title          = {
                 Text(
@@ -188,6 +200,19 @@ fun DateInputDialog(
             dateFormatter    = formatter
         )
     }
+}
+
+private class DayTapAppliesState(
+    private val state: DatePickerState,
+    private val onDayChosen: (Long) -> Unit
+) : DatePickerState by state {
+    override var selectedDateMillis: Long?
+        get() = state.selectedDateMillis
+        set(value) {
+            state.selectedDateMillis = value
+            val chosen = state.selectedDateMillis
+            if (state.displayMode == DisplayMode.Picker && value != null && chosen != null) onDayChosen(chosen)
+        }
 }
 
 internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {

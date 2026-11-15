@@ -150,6 +150,41 @@ class OietolmPeriodControlsTest {
         okButton().assertIsEnabled()
     }
 
+    private fun tapDay(text: String) {
+        composeRule.onNode(hasText(", $text", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun pickerOpen() = shown(AppStrings.get("datepicker.cancel", AppLanguage.ET))
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    fun `a start day tapped in the calendar applies at once and keeps the shown end`() {
+        showOietolm()
+        composeRule.onNodeWithText(DateUtils.isoToShortDisplay("2026-10-06")).performClick()
+        assertFalse(shown(AppStrings.get("datepicker.ok", AppLanguage.ET)))
+        composeRule.onNode(hasText(", 13. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+
+        tapDay("1. oktoober 2026")
+
+        assertEquals(listOf(Triple("2026-10-01", "2026-10-12", true)), changes)
+        assertFalse(pickerOpen())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    fun `an end day tapped in the calendar applies at once and days after today cannot be tapped`() {
+        showOietolm()
+        composeRule.onNodeWithText(DateUtils.isoToShortDisplay("2026-10-12")).performClick()
+        composeRule.onNode(hasText(", 17. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+        composeRule.onNode(hasText(", 5. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+
+        tapDay("14. oktoober 2026")
+
+        assertEquals(listOf(Triple("2026-10-06", "2026-10-14", true)), changes)
+        assertFalse(pickerOpen())
+    }
+
     @Test
     fun `editing the start of a range shown clamped keeps its stored end`() {
         val stored = SelectedAppContext(useCustomRange = true, dateRange = DateRange("2026-10-01", "2026-10-20"))
