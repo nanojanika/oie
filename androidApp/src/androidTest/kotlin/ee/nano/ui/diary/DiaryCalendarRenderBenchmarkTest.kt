@@ -47,8 +47,8 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.ProvideAppWindow
-import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.color
+import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -170,7 +170,7 @@ class DiaryCalendarRenderBenchmarkTest {
                     .aspectRatio(0.85f)
                     .padding(2.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (marked) SymptomMarkColor.copy(alpha = 0.15f) else Color.Transparent)
+                    .background(if (marked) MaterialTheme.colorScheme.symptomMark.copy(alpha = 0.15f) else Color.Transparent)
                     .testTag("baseline-day-${day.dateStr}")
                     .then(if (day.isToday) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
                     .then(
@@ -201,7 +201,7 @@ class DiaryCalendarRenderBenchmarkTest {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (marked) {
                             val size = with(LocalDensity.current) { 14.dp.toSp() }
-                            Text(text = MARKED_DAY_ICON, color = SymptomMarkColor, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold)
+                            Text(text = MARKED_DAY_ICON, color = MaterialTheme.colorScheme.symptomMark, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold)
                         } else {
                             Text(
                                 text = day.dayNum.toString(),

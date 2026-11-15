@@ -361,6 +361,7 @@ dependencies {
     androidTestImplementation(libs.jetbrains.lifecycle.runtime.compose)
     androidTestImplementation(libs.gitlive.firebase.firestore)
     androidTestImplementation(libs.androidx.compose.ui.tooling.preview)
+    androidTestImplementation(libs.metrox.viewmodel)
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

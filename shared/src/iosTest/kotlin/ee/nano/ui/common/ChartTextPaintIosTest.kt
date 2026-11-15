@@ -11,11 +11,12 @@ import kotlin.test.assertTrue
 
 class ChartTextPaintIosTest {
 
-    private fun ink(text: String, bold: Boolean = false): Pair<Int, Int> {
+    private fun ink(text: String, bold: Boolean = false, color: Int? = null): Pair<Int, Int> {
         val surface = Surface.makeRasterN32Premul(160, 48)
         val paint = ChartTextPaint().also {
             it.textSize = 24f
             it.isBold = bold
+            if (color != null) it.color = color
         }
         drawChartText(surface.canvas.asComposeCanvas(), text, 8f, 36f, paint)
         val bytes = (surface.makeImageSnapshot().peekPixels() ?: error("no raster pixels")).buffer.bytes
@@ -43,8 +44,14 @@ class ChartTextPaintIosTest {
 
     @Test
     fun `an emoji is drawn in colour and a digit is not`() {
-        for (text in listOf(MARKED_DAY_ICON, "🤧")) assertTrue(ink(text).second > 0, "'$text' not drawn in colour")
+        for (text in listOf("🤧", "❤️")) assertTrue(ink(text).second > 0, "'$text' not drawn in colour")
         assertEquals(0, ink("12").second, "a digit drawn in colour")
+    }
+
+    @Test
+    fun `the marked day circle is drawn in the colour of the paint`() {
+        assertEquals(0, ink(MARKED_DAY_ICON).second, "the circle drawn in a colour of its own")
+        assertTrue(ink(MARKED_DAY_ICON, color = 0xFF1E3A8A.toInt()).second > 0, "the circle not drawn in the paint colour")
     }
 
     @Test
