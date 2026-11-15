@@ -255,10 +255,10 @@ internal fun buildCalendarSectionActions(
                 viewModel.deleteMedicationEntryLocal(entry.id)
             }
         },
-        onAddMedicationEntry = {
+        onAddMedicationEntry = { startDate ->
             if (state.isInactive) return@CalendarSectionActions
             setEditingEntryId(null)
-            setSelectedDateForEntry(null)
+            setSelectedDateForEntry(startDate)
             setShowMedicationPicker(true)
         },
         onSaveMedicationEntry = save@{ entry ->

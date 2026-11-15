@@ -146,7 +146,7 @@ class CalendarSectionActionsGateTest {
         actions.onUpdateSymptomRecord(record)
         actions.onDeleteSymptomRecord(record)
         actions.onToggleSymptomMark(DATE, null) {}
-        actions.onAddMedicationEntry()
+        actions.onAddMedicationEntry(DATE)
         actions.onManageTakenLogsTap()
 
         verify { viewModel.addCustomSymptom("Köha", "😷") }
@@ -155,6 +155,7 @@ class CalendarSectionActionsGateTest {
         verify { viewModel.deleteSymptomRecord(record) }
         verify { viewModel.toggleSymptomMark(DATE, "", any()) }
         assertTrue("picker=true" in opened)
+        assertTrue("the form opens on the tapped day: $opened", "date=$DATE" in opened)
         assertTrue("manageTakenLogs=true" in opened)
     }
 
@@ -252,7 +253,8 @@ class CalendarSectionActionsGateTest {
         actions.onUnmarkMedicationTakenOnDate(4L, 7L, DATE)
         actions.onEditMedicationEntry(4L, CHILD)
         actions.onDeleteMedicationEntry(entry)
-        actions.onAddMedicationEntry()
+        actions.onAddMedicationEntry(null)
+        actions.onAddMedicationEntry(DATE)
         actions.onSaveMedicationEntry(entry)
         actions.onAddCustomMedication(record)
         actions.onManageTakenLogsTap()

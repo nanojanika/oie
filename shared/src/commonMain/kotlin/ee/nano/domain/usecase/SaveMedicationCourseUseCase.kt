@@ -4,6 +4,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationCourseProblem
 import ee.nano.domain.model.courseProblems
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
@@ -27,10 +28,12 @@ class SaveMedicationCourseUseCase(
             ?.takeIf { medications.getMedicationRecord(it.id) == null }
             ?.let { medications.adoptMedicationRecord(it, targetUid()) }
             ?: requested.medicationId
-        val stamped = if (requested.id == 0L) requested.copy(createdAt = clock.nowMillis(), authorUid = remoteWrites.authorUid()) else requested
-        val saved = medications.saveMedicationEntryByMatch(stamped.copy(medicationId = medicationId))
-        val entryWithId = saved.entry
-        saved.replaced?.takeIf { it.reminderEnabled }?.let { reminderScheduler.cancelReminder(it) }
+        val stamped = if (requested.id == 0L) {
+            requested.copy(id = newRecordId(), createdAt = clock.nowMillis(), authorUid = remoteWrites.authorUid())
+        } else {
+            requested
+        }
+        val entryWithId = medications.insertMedicationEntryWithFreshId(stamped.copy(medicationId = medicationId))
         val medication = medications.getMedicationRecord(entryWithId.medicationId)
         remoteWrites.uploadMedicationEntry(entryWithId, entryWithId.targetUid, medication)
 

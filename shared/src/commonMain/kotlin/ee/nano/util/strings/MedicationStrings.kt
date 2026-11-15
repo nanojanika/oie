@@ -6,6 +6,8 @@ internal val MedicationStrings = mapOf(
     "med.title"               to mapOf(AppLanguage.ET to "Ravimid",             AppLanguage.EN to "Medications"),
     "med.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.", AppLanguage.EN to "No medications added."),
     "med.add_course"             to mapOf(AppLanguage.ET to "+ Lisa ravimikuur",   AppLanguage.EN to "+ Add medication course"),
+    "med.add_for_day"            to mapOf(AppLanguage.ET to "+ Lisa ravim sellele päevale", AppLanguage.EN to "+ Add medication for this day"),
+    "med.add_for_day.a11y"       to mapOf(AppLanguage.ET to "Lisa ravim, {date}", AppLanguage.EN to "Add medication, {date}"),
     "med.unknown"                to mapOf(AppLanguage.ET to "Tundmatu ravim",      AppLanguage.EN to "Unknown medication"),
     "med.unknown_short"          to mapOf(AppLanguage.ET to "Tundmatu",            AppLanguage.EN to "Unknown"),
     "med.reminder_active"        to mapOf(AppLanguage.ET to "Meeldetuletus aktiivne", AppLanguage.EN to "Reminder active"),

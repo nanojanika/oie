@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
@@ -24,6 +26,8 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.LanguageSwitcher
+import ee.nano.ui.common.MIN_TOUCH_TARGET
+import ee.nano.ui.common.describedByParent
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.util.AppLanguage
@@ -53,7 +57,8 @@ fun MedicationDayBottomSheet(
     onLanguageChanged: (AppLanguage) -> Unit,
     onDismiss:      () -> Unit,
     today:          String,
-    readOnly:       Boolean = false
+    readOnly:       Boolean = false,
+    onAddMedication: ((String) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState()
@@ -129,7 +134,8 @@ fun MedicationDayBottomSheet(
                     onDelete = onDelete,
                     lang     = lang,
                     today    = today,
-                    readOnly = readOnly
+                    readOnly = readOnly,
+                    onAdd    = onAddMedication?.let { add -> { add(dateStr) } }
                 )
             }
             Spacer(modifier = Modifier.height(Spacing.xxl))
@@ -151,7 +157,8 @@ fun MedicationDayContent(
     lang:          AppLanguage,
     today:         String,
     modifier:      Modifier = Modifier,
-    readOnly:      Boolean = false
+    readOnly:      Boolean = false,
+    onAdd:         (() -> Unit)? = null
 ) {
     var confirmDeleteEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     val confirmDeleteEntry = confirmDeleteEntryId?.let { id -> entries.firstOrNull { it.id == id } }
@@ -338,5 +345,26 @@ fun MedicationDayContent(
                 }
             }
         }
+
+        if (!readOnly && onAdd != null) {
+            AddMedicationForDayButton(dateStr = dateStr, lang = lang, onClick = onAdd)
+        }
+    }
+}
+
+@Composable
+private fun AddMedicationForDayButton(dateStr: String, lang: AppLanguage, onClick: () -> Unit) {
+    val spokenLabel = AppStrings.get("med.add_for_day.a11y", lang).replace("{date}", DateUtils.formatFullDate(dateStr, lang))
+    TextButton(
+        onClick  = onClick,
+        modifier = Modifier
+            .heightIn(min = MIN_TOUCH_TARGET)
+            .semantics { contentDescription = spokenLabel }
+    ) {
+        Text(
+            text     = AppStrings.get("med.add_for_day", lang),
+            style    = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.describedByParent()
+        )
     }
 }

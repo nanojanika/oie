@@ -20,7 +20,8 @@ import ee.nano.util.DateUtils
 fun rememberMedicationPickerState(
     medications:  List<MedicationRecord>,
     initialEntry: MedicationEntry? = null,
-    initialDate:  String?          = null
+    initialDate:  String?          = null,
+    initialSingleDay: Boolean      = false
 ): MedicationPickerState {
     val clock = LocalAppClock.current
     val today = remember { DateUtils.today(clock) }
@@ -32,7 +33,7 @@ fun rememberMedicationPickerState(
         mutableStateOf(DateUtils.isoToDisplay(initialEntry?.startDate ?: initialDate ?: today))
     }
     val endDate = rememberSaveable {
-        mutableStateOf(initialEntry?.endDate?.let { DateUtils.isoToDisplay(it) })
+        mutableStateOf(openingEndDisplay(initialEntry, startDate.value, initialSingleDay))
     }
     val status = rememberSaveable(
         saver = Saver(
@@ -45,11 +46,7 @@ fun rememberMedicationPickerState(
     val showCustomMedicationDialog = rememberSaveable { mutableStateOf(false) }
     val showConfirmDelete = rememberSaveable { mutableStateOf(false) }
     val isSingleDay = rememberSaveable {
-        mutableStateOf(
-            initialEntry != null &&
-            initialEntry.endDate != null &&
-            initialEntry.startDate == initialEntry.endDate
-        )
+        mutableStateOf(opensAsSingleDay(initialEntry, initialSingleDay))
     }
     val showStartDatePicker = rememberSaveable { mutableStateOf(false) }
     val showEndDatePicker = rememberSaveable { mutableStateOf(false) }
@@ -137,6 +134,15 @@ class MedicationPickerState(
         medicationStatusOn(isoStart, isoEnd, today, explicitlyCompleted = status.value == MedicationStatus.COMPLETED)
 
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
+}
+
+private fun opensAsSingleDay(initialEntry: MedicationEntry?, initialSingleDay: Boolean): Boolean =
+    if (initialEntry == null) initialSingleDay else initialEntry.endDate != null && initialEntry.startDate == initialEntry.endDate
+
+private fun openingEndDisplay(initialEntry: MedicationEntry?, startDisplay: String, initialSingleDay: Boolean): String? = when {
+    initialEntry != null -> initialEntry.endDate?.let { DateUtils.isoToDisplay(it) }
+    initialSingleDay -> startDisplay
+    else -> null
 }
 
 internal fun isPastCourseEnd(isoEnd: String?, today: String): Boolean = isoEnd != null && isoEnd < today

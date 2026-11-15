@@ -35,8 +35,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.SavedMedicationEntry
-import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -102,18 +100,7 @@ class CalendarViewModelTest {
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-        coEvery { medications.saveMedicationEntryByMatch(any()) } coAnswers {
-            val entry = firstArg<MedicationEntry>()
-            val existing = medications.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-            if (existing != null) {
-                val updated = entry.copy(id = existing.id, remoteId = existing.remoteId)
-                medications.updateMedicationEntry(updated)
-                SavedMedicationEntry(updated, existing)
-            } else {
-                val fresh = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
-                SavedMedicationEntry(medications.insertMedicationEntryWithFreshId(fresh), replaced = null)
-            }
-        }
+        coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
         coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
         coEvery { medications.updateMedicationStatus(any(), any()) } returns Unit
 
@@ -1236,7 +1223,6 @@ class CalendarViewModelTest {
         coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
             firstArg<MedicationEntry>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
         }
-        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1256,7 +1242,6 @@ class CalendarViewModelTest {
         coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
             firstArg<MedicationEntry>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
         }
-        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1275,7 +1260,6 @@ class CalendarViewModelTest {
     @Test
     fun `a new course is scheduled with its record's name, the owner's nickname and the custom flag`() {
         coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg<MedicationEntry>().copy(id = 7L) }
-        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         coEvery { medications.getMedicationRecord(3L) } returns MedicationRecord(id = 3L, name = "Minu rohi", isCustom = true)
         every { profileStore.get() } returns UserProfile(nickname = "Mari")
         val viewModel = createViewModel()
@@ -1291,12 +1275,10 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `a matching or explicitly keyed medication course keeps its id`() {
+    fun `a course of the same medication and start day as a stored one is inserted as a new course and a keyed one keeps its id`() {
         coEvery { medications.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns
             MedicationEntry(id = 11L, medicationId = 3L, startDate = TEST_DATE)
-        coEvery { medications.getMedicationEntryByMatch(4L, TEST_DATE, null) } returns null
         coEvery { medications.updateMedicationEntry(any()) } returns Unit
-        coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1304,8 +1286,12 @@ class CalendarViewModelTest {
         viewModel.insertMedicationEntry(MedicationEntry(id = 22L, medicationId = 4L, startDate = TEST_DATE))
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals("the matched course and the new one are both uploaded", setOf(11L, 22L), sync.medicationEntriesUploaded.map { it.id }.toSet())
-        coVerify(exactly = 1) { medications.insertMedicationEntryWithFreshId(match { it.id == 22L }) }
+        val uploadedIds = sync.medicationEntriesUploaded.map { it.id }
+        assertEquals(2, uploadedIds.size)
+        assertTrue("the stored course is not written: $uploadedIds", 11L !in uploadedIds && 0L !in uploadedIds)
+        assertEquals(22L, uploadedIds.last())
+        coVerify(exactly = 0) { medications.updateMedicationEntry(any()) }
+        coVerify(exactly = 2) { medications.insertMedicationEntryWithFreshId(any()) }
     }
 
     @Test
@@ -1352,7 +1338,6 @@ class CalendarViewModelTest {
             val remoteRecord = MedicationRecord(id = 700L, name = "Nasonex", isCustom = true)
             coEvery { medications.getMedicationRecord(700L) } returns null
             coEvery { medications.adoptMedicationRecord(remoteRecord, null) } returns 12L
-            coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
             val inserted = mutableListOf<MedicationEntry>()
             coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers { firstArg() } andThenThrows
                 IllegalStateException("boom")
@@ -1521,7 +1506,7 @@ class CalendarViewModelTest {
             viewModel.uploadMedicationEntry(broken, null, MedicationRecord(id = 3L, name = "Zyrtec"))
             testDispatcher.scheduler.runCurrent()
 
-            coVerify(exactly = 0) { medications.saveMedicationEntryByMatch(any()) }
+            coVerify(exactly = 0) { medications.insertMedicationEntryWithFreshId(any()) }
             coVerify(exactly = 0) { medications.updateMedicationEntry(any()) }
             assertTrue(reminderScheduler.calls.isEmpty())
             assertTrue(sync.medicationEntriesUploaded.isEmpty())
@@ -1533,7 +1518,7 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `saving over a matching course replaces that course's alarm`() {
+    fun `a new course beside a matching one with an alarm plans only its own alarm and cancels none`() {
         coEvery { medications.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns MedicationEntry(
             id = 11L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true, remoteId = 910L
         )
@@ -1546,12 +1531,13 @@ class CalendarViewModelTest {
         )
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(Call.CancelEntry::class, Call.Schedule::class), reminderScheduler.calls.map { it::class })
-        assertEquals(listOf(910L to null, 11L to null), reminderScheduler.cancelledKeys)
+        assertEquals(listOf(Call.Schedule::class), reminderScheduler.calls.map { it::class })
+        assertTrue(reminderScheduler.cancelledKeys.isEmpty())
         val scheduled = reminderScheduler.scheduled.single().entry
-        assertEquals(11L, scheduled.id)
-        assertEquals(910L, scheduled.remoteId)
+        assertNotEquals(11L, scheduled.id)
+        assertEquals(null, scheduled.remoteId)
         assertEquals("10:00", scheduled.reminderTime)
+        coVerify(exactly = 0) { medications.updateMedicationEntry(any()) }
     }
 
     @Test

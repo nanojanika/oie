@@ -92,7 +92,7 @@ class EntryAuthorSavedTest : PlatformDatabaseTest() {
 
         records.editDayMark.updateNote(DAY, "lisatud", 23, null, CHILD)
         records.saveEntry(DAY, CHILD, notes = "muudetud", existing = records.diaryEntries.getEntryWithRowsForDate(DAY, CHILD)?.entry)
-        records.saveCourse(DAY, CHILD, endDate = LATER)
+        records.editCourse(course.copy(endDate = LATER))
 
         assertEquals(ME, records.dayMarks.getSymptomMarkForDate(DAY, CHILD)?.authorUid)
         assertEquals(ME, records.diaryEntries.getEntryWithRowsForDate(DAY, CHILD)?.entry?.authorUid)

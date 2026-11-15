@@ -42,6 +42,7 @@ fun MedicationPickerSheet(
     medications:          List<MedicationRecord>,
     initialEntry:         MedicationEntry?  = null,
     initialDate:          String?           = null,
+    initialSingleDay:     Boolean           = false,
     targetPersonName:     String?           = null,
     onSave:               (MedicationEntry) -> Unit,
     onDelete:             ((MedicationEntry) -> Unit)? = null,
@@ -49,7 +50,7 @@ fun MedicationPickerSheet(
     onDismiss:            () -> Unit
 ) {
     val lang  = LocalAppLanguage.current
-    val state = rememberMedicationPickerState(medications, initialEntry, initialDate)
+    val state = rememberMedicationPickerState(medications, initialEntry, initialDate, initialSingleDay)
     val compactHeight = rememberIsCompactHeight()
 
     val errorRequesters = remember { MedicationEditorArea.entries.associateWith { BringIntoViewRequester() } }

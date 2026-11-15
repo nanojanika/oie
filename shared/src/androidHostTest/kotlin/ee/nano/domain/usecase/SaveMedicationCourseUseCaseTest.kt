@@ -4,7 +4,6 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationCourseProblem
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
@@ -42,10 +41,10 @@ class SaveMedicationCourseUseCaseTest {
     }
 
     private fun recording(medications: FakeMedicationRepository) = object : IMedicationRepository by medications {
-        override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry =
-            medications.saveMedicationEntryByMatch(entry).also {
+        override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry =
+            medications.insertMedicationEntryWithFreshId(entry).also {
                 noteUploads()
-                events += if (it.replaced != null) "update ${it.entry.id}" else "insert ${it.entry.id}"
+                events += "insert ${it.id}"
             }
     }
 
@@ -142,38 +141,42 @@ class SaveMedicationCourseUseCaseTest {
     }
 
     @Test
-    fun `a course matching a stored one by medication, start date and person updates it and keeps its remote id`() {
+    fun `a course with the same medication, start date and person as a stored one is a second course and the stored one is unchanged`() {
         val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, reminderEnabled = true, remoteId = 900L, notes = "old")
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
 
-        save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, notes = "new", reminderEnabled = false))
+        save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, endDate = DAY, notes = "new", reminderEnabled = false))
 
-        val updated = medications.entries.single()
-        assertEquals(9L to 900L, updated.id to updated.remoteId)
-        assertEquals("new", updated.notes)
-        assertEquals("the old alarm is dropped after the update and none is planned", listOf("update 9", "cancel 9", "uploaded 9 to me"), events)
-        assertEquals(listOf<Call>(Call.CancelEntry(stored)), reminders.calls)
+        assertEquals(2, medications.entries.size)
+        assertEquals(stored, medications.entries.single { it.id == 9L })
+        val added = medications.entries.single { it.id != 9L }
+        assertEquals(listOf(DAY, DAY, "new", null), listOf(added.startDate, added.endDate, added.notes, added.remoteId))
+        assertEquals("nothing is cancelled and only the new course is uploaded", listOf("insert ${added.id}", "uploaded ${added.id} to me"), events)
+        assertTrue(reminders.calls.isEmpty())
     }
 
     @Test
-    fun `an update with reminders on before and after cancels the old alarm, then plans the new one`() {
+    fun `a second course with reminders on plans its own alarm and leaves the stored course's alarm`() {
         val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, reminderEnabled = true, reminderTime = "08:00")
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
 
         save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, reminderEnabled = true, reminderTime = "20:00"))
 
-        assertEquals(listOf("update 9", "cancel 9", "uploaded 9 to me", "schedule 9"), events)
-        assertEquals("20:00", (reminders.calls.last() as Call.Schedule).entry.reminderTime)
+        val added = medications.entries.single { it.id != 9L }
+        assertEquals(listOf("insert ${added.id}", "uploaded ${added.id} to me", "schedule ${added.id}"), events)
+        assertEquals(listOf<Call>(Call.Schedule(added, "Tsetirisiin", "Mari", isCustom = false)), reminders.calls)
+        assertEquals("08:00", medications.entries.single { it.id == 9L }.reminderTime)
     }
 
     @Test
-    fun `an update of a course whose reminder was off cancels nothing and plans the new reminder`() {
-        val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY)
+    fun `a requested id that is already stored gets a fresh id instead of overwriting the stored course`() {
+        val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01", notes = "old")
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
 
-        save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, reminderEnabled = true))
+        save(medications, MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, notes = "new"))
 
-        assertEquals(listOf(Call.Schedule(medications.entries.single(), "Tsetirisiin", "Mari", isCustom = false)), reminders.calls)
+        assertEquals(stored, medications.entries.single { it.id == 9L })
+        assertEquals("new", medications.entries.single { it.id != 9L }.notes)
     }
 
     @Test

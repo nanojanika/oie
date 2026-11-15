@@ -256,7 +256,7 @@ fun CalendarSectionView(
                                                         medications    = state.mergedMedications,
                                                         onEdit         = { actions.onEditMedicationEntry(it.id, it.targetUid) },
                                                         onDelete       = { actions.onDeleteMedicationEntry(it) },
-                                                        onAdd          = { actions.onAddMedicationEntry() },
+                                                        onAdd          = { actions.onAddMedicationEntry(null) },
                                                         today          = state.currentDay,
                                                         takenToday     = state.mergedTakenIds,
                                                         onMarkTaken    = { actions.onMarkMedicationTaken(it) },
@@ -314,6 +314,7 @@ fun CalendarSectionView(
                                             medications    = state.mergedMedications,
                                             initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
                                             initialDate    = state.selectedDateForEntry,
+                                            initialSingleDay = state.selectedDateForEntry != null,
                                             targetPersonName = medicationPickerPersonLabel(state, lang),
                                             onSave         = { actions.onSaveMedicationEntry(it) },
                                             onDelete       = { actions.onDeleteMedicationEntry(it) },
@@ -340,7 +341,8 @@ fun CalendarSectionView(
                                             onLanguageChanged = actions.onLanguageChanged,
                                             onDismiss = { actions.onDismissDayMedications() },
                                             today = state.currentDay,
-                                            readOnly = state.isInactive
+                                            readOnly = state.isInactive,
+                                            onAddMedication = { date -> actions.onAddMedicationEntry(date) }
                                         )
                                 }
                             }

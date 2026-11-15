@@ -99,7 +99,7 @@ data class CalendarSectionActions(
     val onUnmarkMedicationTakenOnDate: (Long, Long, String) -> Unit,
     val onEditMedicationEntry: (Long?, String?) -> Unit,
     val onDeleteMedicationEntry: (MedicationEntry) -> Unit,
-    val onAddMedicationEntry: () -> Unit,
+    val onAddMedicationEntry: (startDate: String?) -> Unit,
     val onSaveMedicationEntry: (MedicationEntry) -> Unit,
     val onAddCustomMedication: (MedicationRecord) -> Unit,
     val onDismissMedicationPicker: () -> Unit,

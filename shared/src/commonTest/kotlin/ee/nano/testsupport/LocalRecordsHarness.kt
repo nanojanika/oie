@@ -21,6 +21,7 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMedicationEntryUseCase
 import kotlinx.coroutines.Job
 
 internal class LocalRecordsHarness(
@@ -53,6 +54,7 @@ internal class LocalRecordsHarness(
     val saveDiaryEntry get() =
         SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, router, RemoteCleanupFlush { Job().apply { complete() } }, dayLocks, clock)
     val saveMedicationCourse get() = SaveMedicationCourseUseCase(medications, reminders, router, clock)
+    val updateMedicationCourse get() = UpdateMedicationEntryUseCase(medications, reminders, router)
     val markTaken get() = MarkMedicationTakenUseCase(medications, router, clock)
 
     fun open() {
@@ -106,6 +108,10 @@ internal class LocalRecordsHarness(
         )
         check(saveMedicationCourse(requested, null, targetUid = { targetUid }, personName = { "" }).isEmpty())
         return courses(targetUid).single { it.startDate == startDate }
+    }
+
+    suspend fun editCourse(edited: MedicationEntry, targetUid: String? = edited.targetUid) {
+        check(updateMedicationCourse(edited, targetUid, personName = { "" }).isEmpty())
     }
 
     suspend fun courses(targetUid: String?): List<MedicationEntry> =
