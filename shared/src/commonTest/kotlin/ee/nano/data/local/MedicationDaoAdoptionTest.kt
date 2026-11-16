@@ -178,6 +178,65 @@ class MedicationDaoAdoptionTest : PlatformDatabaseTest() {
         assertEquals(2, afterAdoption.entries.size)
     }
 
+    private val people = listOf(null, "child", "dependent")
+
+    private suspend fun builtIn(): Long {
+        dao.insertMedication(MedicationRecord(id = 100, name = "Zyrtec", createdAt = 0))
+        return 100L
+    }
+
+    private suspend fun rows(targetUid: String?) =
+        if (targetUid == null) dao.getAllMedicationEntriesOwn() else dao.getAllMedicationEntriesTarget(targetUid)
+
+    @Test
+    fun `two remote courses of one medication - start day and person with different remote ids stay two local rows`() = runTest {
+        val medicationId = builtIn()
+        people.forEach { person ->
+            dao.adoptMedicationEntry(course(900, medicationId).copy(notes = "first"), record = null, targetUid = person)
+            dao.adoptMedicationEntry(course(901, medicationId).copy(notes = "second"), record = null, targetUid = person)
+
+            val stored = rows(person)
+            assertEquals(listOf(900L to "first", 901L to "second"), stored.map { it.remoteId to it.notes }.sortedBy { it.first }, "$person")
+            assertEquals(2, stored.map { it.id }.distinct().size, "$person")
+        }
+    }
+
+    @Test
+    fun `adopting the same remote course again keeps one row under the same local id`() = runTest {
+        val medicationId = builtIn()
+        people.forEach { person ->
+            val first = dao.adoptMedicationEntry(course(900, medicationId), record = null, targetUid = person)!!
+            val again = dao.adoptMedicationEntry(course(900, medicationId).copy(notes = "later"), record = null, targetUid = person)!!
+
+            assertEquals(false, again.inserted, "$person")
+            assertEquals(listOf(first.entry.id to "later"), rows(person).map { it.id to it.notes }, "$person")
+        }
+    }
+
+    @Test
+    fun `a local course not yet sent is still taken as the remote course on its first adoption`() = runTest {
+        val medicationId = builtIn()
+        dao.insertMedicationEntry(course(1, medicationId).copy(createdAt = 5_000, syncState = SyncState.PENDING))
+
+        val adopted = dao.adoptMedicationEntry(course(900, medicationId).copy(createdAt = 5_000), record = null, targetUid = null)!!
+        dao.adoptMedicationEntry(course(900, medicationId).copy(createdAt = 5_000), record = null, targetUid = null)
+
+        assertEquals(1L, adopted.entry.id)
+        assertEquals(listOf(1L), dao.getAllMedicationEntriesOwn().map { it.id })
+    }
+
+    @Test
+    fun `a local course made at another time is not taken for a remote course of the same medication and start day`() = runTest {
+        val medicationId = builtIn()
+        dao.insertMedicationEntry(course(1, medicationId).copy(createdAt = 1_000, notes = "here"))
+
+        dao.adoptMedicationEntry(course(2, medicationId).copy(createdAt = 2_000, notes = "other device"), record = null, targetUid = null)
+
+        val stored = dao.getAllMedicationEntriesOwn().sortedBy { it.createdAt }
+        assertEquals(listOf("here", "other device"), stored.map { it.notes })
+        assertEquals(1L, stored.first().id)
+    }
+
     private companion object {
         const val DB_NAME = "pollen_diary_dao.db"
     }

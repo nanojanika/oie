@@ -5,6 +5,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.data.local.adoptedRemoteId
+import ee.nano.domain.model.standInForRemoteCourse
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.MedicationRecord
@@ -163,7 +164,8 @@ internal class FakeMedicationRepository(
             ?: getMedicationEntryByFlexibleId(remoteId, targetUid)?.takeIf { row ->
                 row.createdAt == remote.createdAt || (row.medicationId == medicationId && row.startDate == remote.startDate)
             }
-        val existing = byRemoteId ?: getMedicationEntryByMatch(medicationId, remote.startDate, targetUid)
+        val existing = byRemoteId
+            ?: entriesByMatch(medicationId, remote.startDate, targetUid).standInForRemoteCourse(remoteId, remote.createdAt)
         val toSave = remote.copy(
             id = existing?.id ?: 0L,
             medicationId = medicationId,
@@ -211,7 +213,10 @@ internal class FakeMedicationRepository(
         entryRows.values.firstOrNull { (it.id == id || it.remoteId == id) && it.targetUid == targetUid }
 
     override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry? =
-        entryRows.values.firstOrNull { it.medicationId == medicationId && it.startDate == startDate && it.targetUid == targetUid }
+        entriesByMatch(medicationId, startDate, targetUid).firstOrNull()
+
+    private fun entriesByMatch(medicationId: Long, startDate: String, targetUid: String?): List<MedicationEntry> =
+        entryRows.values.filter { it.medicationId == medicationId && it.startDate == startDate && it.targetUid == targetUid }
 
     override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry> =
         overlapping(startDate, endDate, targetUid).sortedBy { it.startDate }

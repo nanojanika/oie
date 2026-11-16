@@ -15,6 +15,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.newRecordId
+import ee.nano.domain.model.standInForRemoteCourse
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -108,7 +109,8 @@ interface MedicationDao {
             ?: return null
         val remoteId = remote.remoteId ?: remote.id
         val byRemoteId = getCourseByRemoteIdentity(remote, remoteId, medicationId, targetUid)
-        val existing = byRemoteId ?: getMedicationEntryByMatch(medicationId, remote.startDate, targetUid)
+        val existing = byRemoteId
+            ?: getMedicationEntriesByMatch(medicationId, remote.startDate, targetUid).standInForRemoteCourse(remoteId, remote.createdAt)
         val toSave = remote.copy(
             id = existing?.id ?: 0L,
             medicationId = medicationId,
@@ -216,6 +218,9 @@ interface MedicationDao {
 
     @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
+
+    @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND target_uid IS :targetUid")
+    suspend fun getMedicationEntriesByMatch(medicationId: Long, startDate: String, targetUid: String?): List<MedicationEntry>
 
     @Query("""
         SELECT * FROM medication_entries
