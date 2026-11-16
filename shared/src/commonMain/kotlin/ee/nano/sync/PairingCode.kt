@@ -11,6 +11,9 @@ internal fun securePairingCode(): String =
     (1..PAIRING_CODE_LENGTH).map { PAIRING_CODE_ALPHABET[pairingCodeRandom.nextBoundedInt(PAIRING_CODE_ALPHABET.length)] }
         .joinToString("")
 
+internal fun normalizePairingCodeInput(raw: String): String =
+    raw.uppercase().filter { it in PAIRING_CODE_ALPHABET }.take(PAIRING_CODE_LENGTH)
+
 private fun CryptoRand.nextBoundedInt(bound: Int): Int {
     val bytes = ByteArray(Int.SIZE_BYTES)
     while (true) {

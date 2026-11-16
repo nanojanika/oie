@@ -151,6 +151,7 @@ internal val SettingsStrings = mapOf(
     "settings.link_child_title"  to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
     "settings.link_child_prompt" to mapOf(AppLanguage.ET to "Sisesta lapse jagamiskood:", AppLanguage.EN to "Enter child's sharing code:"),
     "settings.link_btn"          to mapOf(AppLanguage.ET to "Seo",                   AppLanguage.EN to "Link"),
+    "settings.linking"           to mapOf(AppLanguage.ET to "Last seotakse…",        AppLanguage.EN to "Linking the child…"),
     "settings.update_child_link_title" to mapOf(AppLanguage.ET to "Uuenda seost?",   AppLanguage.EN to "Update relation?"),
     "settings.update_child_link_body" to mapOf(
         AppLanguage.ET to "{child} on juba seotud. Kas soovid seose andmeid uuendada?",

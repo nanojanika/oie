@@ -174,4 +174,121 @@ class ChildLinkDialogStateTest {
         assertNull(restored.pendingExistingChildLink)
         assertNull(restored.childToUnlinkUid)
     }
+
+    @Test
+    fun `the edit that brings the eighth code character asks for exactly one call`() {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+
+        val asks = "ABCDEFGH".indices.map { end -> state.onCodeEdited("abcdefgh".take(end + 1)) }
+
+        assertEquals(List(7) { false } + true, asks)
+        assertEquals("ABCDEFGH", state.linkCodeInput)
+        assertTrue(state.canSubmitLinkCode)
+    }
+
+    @Test
+    fun `a pasted code with a space or a hyphen asks for the call with the code characters only`() {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+
+        assertTrue(state.onCodeEdited("abcd efgh"))
+        assertEquals("ABCDEFGH", state.linkCodeInput)
+
+        assertFalse(state.onCodeEdited("ABCD-EFGH"))
+        assertEquals("ABCDEFGH", state.linkCodeInput)
+
+        state.onCodeEdited("")
+        assertTrue(state.onCodeEdited("JKLM-NPQR"))
+        assertEquals("JKLMNPQR", state.linkCodeInput)
+    }
+
+    @Test
+    fun `characters outside the code alphabet are dropped and never complete a code`() {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+
+        assertFalse(state.onCodeEdited("ABCDEFGO"))
+        assertEquals("ABCDEFG", state.linkCodeInput)
+        assertFalse(state.onCodeEdited("ABCDEFG 0I1-"))
+        assertEquals("ABCDEFG", state.linkCodeInput)
+        assertFalse(state.canSubmitLinkCode)
+    }
+
+    @Test
+    fun `a full field edited to the same code asks for no call, after a failed call too`() = runTest {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+        assertTrue(state.onCodeEdited("ABCDEFGH"))
+        state.submitLinkCode({ preview }) { _, _ -> null }
+        assertTrue(state.linkFailed)
+
+        assertFalse(state.onCodeEdited("ABCDEFGH"))
+        assertFalse(state.onCodeEdited("ABCDEFGHJ"))
+        assertFalse(state.onCodeEdited("ABCD EFGH"))
+
+        assertEquals("ABCDEFGH", state.linkCodeInput)
+        assertTrue(state.linkFailed)
+        assertTrue(state.canSubmitLinkCode)
+    }
+
+    @Test
+    fun `deleting and retyping the last character, or correcting one, asks for a new call`() {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH"; linkFailed = true }
+
+        assertFalse(state.onCodeEdited("ABCDEFG"))
+        assertFalse(state.canSubmitLinkCode)
+        assertTrue(state.onCodeEdited("ABCDEFGH"))
+
+        assertTrue(state.onCodeEdited("ABCDEFGJ"))
+        assertEquals("ABCDEFGJ", state.linkCodeInput)
+        assertTrue(state.onCodeEdited("ABCXDEFGJ"))
+        assertEquals("ABCXDEFG", state.linkCodeInput)
+    }
+
+    @Test
+    fun `no edit is taken and no call is asked for while a call runs`() = runTest {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+        assertTrue(state.onCodeEdited("ABCDEFGH"))
+
+        val job = launch { state.submitLinkCode({ preview }) { _, _ -> awaitCancellation() } }
+        runCurrent()
+        assertTrue(state.linkingInProgress)
+        assertFalse(state.canSubmitLinkCode)
+
+        assertFalse(state.onCodeEdited("ABCDEFG"))
+        assertFalse(state.onCodeEdited("JKLMNPQR"))
+        assertEquals("ABCDEFGH", state.linkCodeInput)
+
+        job.cancel()
+        runCurrent()
+        assertTrue(state.canSubmitLinkCode)
+        assertTrue(state.onCodeEdited("JKLMNPQR"))
+    }
+
+    @Test
+    fun `an edit that arrives after the dialog closed, such as the field's last value on blur, asks for nothing`() = runTest {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true }
+        assertTrue(state.onCodeEdited("ABCDEFGH"))
+        state.submitLinkCode({ preview }) { _, _ -> LinkedChild("child", "Mia", "🐱", 0) }
+        assertFalse(state.showLinkDialog)
+
+        assertFalse(state.onCodeEdited("ABCDEFGH"))
+        assertEquals("", state.linkCodeInput)
+
+        val existing = ChildLinkDialogState().apply { showLinkDialog = true }
+        assertTrue(existing.onCodeEdited("ABCDEFGH"))
+        existing.submitLinkCode({ preview.copy(isAlreadyLinked = true) }) { _, _ -> error("not reached") }
+        assertFalse(existing.onCodeEdited("JKLMNPQR"))
+        assertEquals("ABCDEFGH", existing.linkCodeInput)
+    }
+
+    @Test
+    fun `only the first start of a link is taken until that call ends`() = runTest {
+        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+
+        assertTrue(state.beginLink())
+        assertFalse(state.beginLink())
+        assertTrue(state.linkingInProgress)
+
+        state.submitLinkCode({ null }) { _, _ -> error("not reached") }
+        assertFalse(state.linkingInProgress)
+        assertTrue(state.beginLink())
+    }
 }

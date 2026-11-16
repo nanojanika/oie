@@ -4,8 +4,11 @@ import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
+import ee.nano.sync.PAIRING_CODE_LENGTH
 import ee.nano.sync.PairingStatus
+import ee.nano.sync.normalizePairingCodeInput
 import ee.nano.sync.shareTapMakesCode
+import ee.nano.ui.common.rememberAccessibilityAnnouncer
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
@@ -14,6 +17,8 @@ import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
 import ee.nano.util.fallbackOnError
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +56,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -65,6 +76,22 @@ internal class ChildLinkDialogState {
     var pendingExistingChildLink by mutableStateOf<ChildLinkPreview?>(null)
     var childToUnlinkUid by mutableStateOf<String?>(null)
     var linkFailed by mutableStateOf(false)
+
+    val canSubmitLinkCode: Boolean get() = linkCodeInput.length == PAIRING_CODE_LENGTH && !linkingInProgress
+
+    fun onCodeEdited(raw: String): Boolean {
+        if (linkingInProgress || !showLinkDialog) return false
+        val code = normalizePairingCodeInput(raw)
+        val changed = code != linkCodeInput
+        linkCodeInput = code
+        return changed && code.length == PAIRING_CODE_LENGTH
+    }
+
+    fun beginLink(): Boolean {
+        if (linkingInProgress) return false
+        linkingInProgress = true
+        return true
+    }
 
     suspend fun submitLinkCode(
         previewChildLink: suspend (String) -> ChildLinkPreview?,
@@ -207,21 +234,26 @@ private fun LinkChildDialog(
     linkChildAndWait: suspend (String, Boolean) -> LinkedChild?,
     onClearError: () -> Unit
 ) {
+    val startLink: () -> Unit = {
+        if (state.beginLink()) {
+            onClearError()
+            coroutineScope.launch { state.submitLinkCode(previewChildLink, linkChildAndWait) }
+        }
+    }
+    val linkingText = AppStrings.get("settings.linking", lang)
+    val announce = rememberAccessibilityAnnouncer()
+    LaunchedEffect(state.linkingInProgress) { if (state.linkingInProgress) announce(linkingText) }
     AlertDialog(
         onDismissRequest = { state.closeLinkDialog(); onClearError() },
         title  = { Text(AppStrings.get("settings.link_child_title", lang)) },
-        text   = { LinkCodeField(state, lastError, lang) },
+        text   = { LinkCodeField(state, lastError, lang, onSubmit = startLink) },
         confirmButton = {
-            Button(
-                onClick = {
-                    state.linkingInProgress = true
-                    onClearError()
-                    coroutineScope.launch { state.submitLinkCode(previewChildLink, linkChildAndWait) }
-                },
-                enabled = state.linkCodeInput.length == 8 && !state.linkingInProgress
-            ) {
-                if (state.linkingInProgress) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                else Text(AppStrings.get("settings.link_btn", lang))
+            Button(onClick = startLink, enabled = state.canSubmitLinkCode) {
+                if (state.linkingInProgress) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp).semantics { contentDescription = linkingText })
+                } else {
+                    Text(AppStrings.get("settings.link_btn", lang))
+                }
             }
         },
         dismissButton = {
@@ -233,7 +265,10 @@ private fun LinkChildDialog(
 }
 
 @Composable
-private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang: AppLanguage) {
+private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang: AppLanguage, onSubmit: () -> Unit) {
+    val error = state.linkError(lastError)
+    val announce = rememberAccessibilityAnnouncer()
+    LaunchedEffect(error) { error?.let { announce(AppStrings.get(it, lang)) } }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
             AppStrings.get("settings.link_child_prompt", lang),
@@ -242,12 +277,20 @@ private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang:
         )
         OutlinedTextField(
             value         = state.linkCodeInput,
-            onValueChange = { state.linkCodeInput = it.uppercase().take(8) },
+            onValueChange = { if (state.onCodeEdited(it)) onSubmit() },
             placeholder   = { Text("XXXXXXXX") },
             singleLine    = true,
+            readOnly      = state.linkingInProgress,
+            keyboardOptions = KeyboardOptions(
+                capitalization     = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType       = KeyboardType.Ascii,
+                imeAction          = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { if (state.canSubmitLinkCode) onSubmit() }),
             modifier      = Modifier.fillMaxWidth()
         )
-        state.linkError(lastError)?.let { LinkErrorText(it, lang) }
+        error?.let { LinkErrorText(it, lang) }
     }
 }
 
