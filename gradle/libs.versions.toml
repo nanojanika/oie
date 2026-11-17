@@ -2,7 +2,7 @@
 agp = "9.5.1"
 kotlin = "2.4.21"
 ksp = "2.3.14"
-metro = "1.4.5"
+metro = "1.5.2"
 googleServices = "4.5.0"
 kover = "0.9.11"
 desugarJdkLibs = "2.1.5"
