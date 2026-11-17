@@ -496,17 +496,24 @@ private fun TakenDaysLegend(color: Color, modifier: Modifier = Modifier) {
     ) {
         TakenDaysLegendItem(
             label = AppStrings.get("med.legend_taken", lang),
-            dot   = Modifier.background(color.copy(alpha = 0.60f), CircleShape)
+            color = color,
+            taken = true
         )
         TakenDaysLegendItem(
             label = AppStrings.get("med.legend_not_taken", lang),
-            dot   = Modifier.border(1.dp, color.copy(alpha = 0.30f), CircleShape)
+            color = color,
+            taken = false
         )
     }
 }
 
 @Composable
-private fun TakenDaysLegendItem(label: String, dot: Modifier) {
+private fun TakenDaysLegendItem(label: String, color: Color, taken: Boolean) {
+    val dot = if (taken) {
+        Modifier.background(color.copy(alpha = 0.60f), CircleShape)
+    } else {
+        Modifier.border(1.dp, color.copy(alpha = 0.30f), CircleShape)
+    }
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
