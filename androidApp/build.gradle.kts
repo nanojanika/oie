@@ -34,7 +34,7 @@ val releaseWithDebugKey = localFlag("release.debug.key")
 
 android {
     namespace = "ee.nano"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "ee.nano"

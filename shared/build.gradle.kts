@@ -27,7 +27,7 @@ kotlin {
 
     android {
         namespace = "ee.nano.shared"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
