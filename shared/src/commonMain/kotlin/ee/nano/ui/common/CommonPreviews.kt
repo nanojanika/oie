@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.ui.theme.PollenPreviewTheme
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -26,6 +28,31 @@ private fun UndoSnackbarPreview() {
                 onUndo      = {}
             )
         }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun LoadingStatePreview() {
+    PollenPreviewTheme {
+        LoadingState(Modifier.height(240.dp))
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@Composable
+private fun ErrorStateOfflinePreview() {
+    PollenPreviewTheme {
+        ErrorState(kind = RemoteErrorKind.OFFLINE, modifier = Modifier.height(480.dp), onRetry = {})
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun ErrorStateServerPreview() {
+    PollenPreviewTheme {
+        ErrorState(kind = RemoteErrorKind.SERVER, modifier = Modifier.height(480.dp), onRetry = {})
     }
 }
 

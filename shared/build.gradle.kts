@@ -22,6 +22,13 @@ compose.resources {
     packageOfResClass = "ee.nano.shared.generated.resources"
 }
 
+if (providers.gradleProperty("oie.composeReports").orNull == "true") {
+    composeCompiler {
+        reportsDestination = layout.buildDirectory.dir("compose-reports")
+        metricsDestination = layout.buildDirectory.dir("compose-reports")
+    }
+}
+
 kotlin {
     jvmToolchain(25)
 

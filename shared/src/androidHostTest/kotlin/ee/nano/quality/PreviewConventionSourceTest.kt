@@ -21,7 +21,7 @@ class PreviewConventionSourceTest {
         assertTrue("required previews missing: $missing", missing.isEmpty())
         LIGHT_DARK.forEach { assertTrue("$it must be @PreviewLightDark", "PreviewLightDark" in previews.getValue(it)) }
         FONT_2X.forEach { assertTrue("$it needs a fontScale = 2f variant", "fontScale = 2f" in previews.getValue(it)) }
-        assertTrue("the shell preview must be @PreviewScreenSizes", "PreviewScreenSizes" in previews.getValue("ShellScaffoldPreview"))
+        SCREEN_SIZES.forEach { assertTrue("$it must be @PreviewScreenSizes", "PreviewScreenSizes" in previews.getValue(it)) }
     }
 
     @Test
@@ -178,12 +178,20 @@ class PreviewConventionSourceTest {
             "EffectivenessTimelinePreview", "TimelineColumnPreview", "DailySummaryBottomSheetFullPreview",
             "AppBottomBarPreview", "AppBottomBarIconOnlyPreview", "AppNavigationRailPreview",
             "PollenCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview",
-            "ForecastScreenPreview", "AnalysisScreenPreview", "PollenScreenPreview"
+            "ForecastScreenPreview", "AnalysisScreenPreview", "PollenScreenPreview", "SettingsScreenPreview", "SetupScreenFirstRunPreview",
+            "LoadingStatePreview", "ErrorStateOfflinePreview", "ErrorStateServerPreview",
+            "AddCustomMedicationDialogPreview", "SymptomMarkNoteDialogPreview", "QuickMarkPickerPreview",
+            "SymptomPickerPreview", "MedicationCatalogSectionPreview", "SymptomCatalogSectionPreview"
         )
         val FONT_2X = setOf(
             "AppBottomBarPreview", "AppBottomBarEnglishPreview", "AppNavigationRailPreview", "AppNavigationRailEnglishPreview",
-            "PollenCardPreview", "DayCellPreview", "ForecastDayValueCardPreview"
+            "PollenCardPreview", "DayCellPreview", "ForecastDayValueCardPreview",
+            "ForecastScreenPreview", "AnalysisScreenPreview", "PollenScreenPreview", "SettingsScreenPreview", "SetupScreenFirstRunPreview",
+            "ErrorStateOfflinePreview", "SymptomPickerPreview", "MedicationCatalogSectionPreview"
         )
-        val REQUIRED_PREVIEWS = LIGHT_DARK + FONT_2X + "ShellScaffoldPreview"
+        val SCREEN_SIZES = setOf(
+            "ShellScaffoldPreview", "ForecastScreenPreview", "AnalysisScreenPreview", "PollenScreenPreview", "SettingsScreenPreview"
+        )
+        val REQUIRED_PREVIEWS = LIGHT_DARK + FONT_2X + SCREEN_SIZES
     }
 }

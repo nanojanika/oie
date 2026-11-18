@@ -1,7 +1,9 @@
 package ee.nano.ui.analysis
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.PollenMeasurement
@@ -17,6 +19,8 @@ private val sampleMeasurements = listOf("2026-05-02" to 12, "2026-05-03" to 48, 
 }
 
 @PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@PreviewScreenSizes
 @Composable
 private fun AnalysisScreenPreview() {
     PollenPreviewTheme {

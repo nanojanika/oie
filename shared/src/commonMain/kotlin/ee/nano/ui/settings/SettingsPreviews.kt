@@ -1,7 +1,9 @@
 package ee.nano.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
@@ -12,6 +14,8 @@ import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.PollenPreviewTheme
 
 @PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@PreviewScreenSizes
 @Composable
 private fun SettingsScreenPreview() {
     PollenPreviewTheme {
@@ -47,5 +51,14 @@ private fun ProfileEditorPreview() {
             ownDataState = OwnDataState.READY,
             onComplete = {}
         )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@Composable
+private fun SetupScreenFirstRunPreview() {
+    PollenPreviewTheme {
+        SetupScreen(onComplete = {})
     }
 }

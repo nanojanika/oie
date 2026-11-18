@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.enum.PollenIndicator
@@ -73,6 +74,8 @@ private val sampleSnapshot = PollenForecastSnapshot(
 )
 
 @PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@PreviewScreenSizes
 @Composable
 private fun ForecastScreenPreview() {
     PollenPreviewTheme {
