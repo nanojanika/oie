@@ -8,7 +8,8 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "sweep:manual": "tsx src/manualSweep.ts"
+    "sweep:manual": "tsx src/manualSweep.ts",
+    "seed:emulator": "tsx src/seedEmulator.ts"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1"
