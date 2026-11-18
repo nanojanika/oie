@@ -3,6 +3,8 @@ package ee.nano.ui.settings
 import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
+import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
@@ -154,6 +156,8 @@ private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, o
                 OutlinedTextField(
                     value         = state.depNicknameInput,
                     onValueChange = { state.depNicknameInput = Nickname.limit(it) },
+                    keyboardOptions = TextInputKind.PERSON_NAME.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("settings.name_label", lang)) },
                     placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
                     singleLine    = true,
@@ -205,6 +209,8 @@ private fun EditDependentDialog(
                 OutlinedTextField(
                     value         = editNicknameInput,
                     onValueChange = { editNicknameInput = Nickname.limit(it) },
+                    keyboardOptions = TextInputKind.PERSON_NAME.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("settings.name_label", lang)) },
                     placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
                     singleLine    = true,

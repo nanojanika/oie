@@ -40,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
+import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.enumStateSaver
 import ee.nano.ui.common.outlinedFilterChipBorder
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppStrings
@@ -226,6 +228,8 @@ private fun CustomIconDialog(
                 OutlinedTextField(
                     value         = text,
                     onValueChange = { text = it },
+                    keyboardOptions = TextInputKind.EMOJI.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     placeholder   = { Text("🌿") },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()

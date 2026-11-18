@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.enumOrNull
@@ -42,6 +44,7 @@ fun AddCustomMedicationDialog(
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
+                    keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
                     label         = { Text(AppStrings.get("med.custom.name_label", lang)) },
                     modifier      = Modifier.fillMaxWidth().testTag("custom-medication-name"),
                     singleLine    = true
@@ -49,6 +52,8 @@ fun AddCustomMedicationDialog(
                 OutlinedTextField(
                     value         = dosage,
                     onValueChange = { dosage = it },
+                    keyboardOptions = TextInputKind.DOSAGE.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
                     modifier      = Modifier.fillMaxWidth().testTag("custom-medication-dosage"),
                     singleLine    = true

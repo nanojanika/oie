@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.theme.color
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
@@ -351,6 +352,7 @@ fun DiaryEntrySheet(
                     OutlinedTextField(
                         value         = notes,
                         onValueChange = { notes = it },
+                        keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
                         readOnly      = readOnly,
                         placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                         modifier      = Modifier

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.SymptomMark
+import ee.nano.ui.common.TextInputKind
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.common.outlinedFilterChipBorder
@@ -55,6 +56,7 @@ fun SymptomMarkNoteDialog(
                 OutlinedTextField(
                     value         = text,
                     onValueChange = { onTextChange(it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH)) },
+                    keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
                     placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                     singleLine    = false,
                     maxLines      = SymptomCalendarDefaults.NOTE_MAX_LINES,

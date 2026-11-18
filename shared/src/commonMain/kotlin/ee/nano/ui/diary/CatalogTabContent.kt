@@ -4,7 +4,9 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.enumStateSaver
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -453,6 +455,7 @@ internal fun MedicationCatalogEditDialog(
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
+                    keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
                     label         = { Text(AppStrings.get("med.custom.name_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
@@ -460,6 +463,8 @@ internal fun MedicationCatalogEditDialog(
                 OutlinedTextField(
                     value         = dosage,
                     onValueChange = { dosage = it },
+                    keyboardOptions = TextInputKind.DOSAGE.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
@@ -548,6 +553,7 @@ internal fun SymptomCatalogEditDialog(
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
+                    keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
                     label         = { Text(AppStrings.get("symptom.name_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
@@ -555,6 +561,8 @@ internal fun SymptomCatalogEditDialog(
                 OutlinedTextField(
                     value         = icon,
                     onValueChange = { pickedIcon = it },
+                    keyboardOptions = TextInputKind.EMOJI.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("symptom.icon_input", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()

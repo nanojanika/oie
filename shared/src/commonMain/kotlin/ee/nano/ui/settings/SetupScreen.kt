@@ -5,6 +5,8 @@ import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
+import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -204,6 +206,8 @@ private fun NicknameField(nickname: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value         = nickname,
         onValueChange = onChange,
+        keyboardOptions = TextInputKind.PERSON_NAME.keyboardOptions,
+        keyboardActions = rememberDoneClearsFocus(),
         label         = { Text(AppStrings.get("setup.your_name", lang)) },
         placeholder   = { Text(AppStrings.get("setup.name_placeholder", lang)) },
         singleLine    = true,

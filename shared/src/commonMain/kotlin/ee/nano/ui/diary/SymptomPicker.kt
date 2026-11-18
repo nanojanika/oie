@@ -3,6 +3,8 @@ package ee.nano.ui.diary
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.ChipWithTrailingAction
+import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -342,6 +344,7 @@ private fun SymptomEditDialog(
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
+                    keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
                     label         = { Text(AppStrings.get("symptom.name_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
@@ -367,6 +370,8 @@ private fun SymptomEditDialog(
                 OutlinedTextField(
                     value         = icon,
                     onValueChange = { pickedIcon = it },
+                    keyboardOptions = TextInputKind.EMOJI.keyboardOptions,
+                    keyboardActions = rememberDoneClearsFocus(),
                     label         = { Text(AppStrings.get("symptom.icon_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()

@@ -27,6 +27,8 @@ import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MIN_TOUCH_TARGET
+import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.rememberAccessibilityAnnouncer
 import ee.nano.util.AppLanguage
@@ -407,6 +409,8 @@ private fun PeriodSection(
             state.startDate.value = v
             if (state.isSingleDay.value) state.endDate.value = v
         },
+        keyboardOptions = TextInputKind.TYPED_DATE.keyboardOptions,
+        keyboardActions = rememberDoneClearsFocus(),
         label         = { Text(AppStrings.get("med.picker.start_label", lang)) },
         modifier      = Modifier.fillMaxWidth().bringIntoViewRequester(startRequester),
         singleLine    = true,
@@ -436,6 +440,8 @@ private fun PeriodSection(
         OutlinedTextField(
             value         = state.endDate.value ?: "",
             onValueChange = { state.endDate.value = it.ifBlank { null } },
+            keyboardOptions = TextInputKind.TYPED_DATE.keyboardOptions,
+            keyboardActions = rememberDoneClearsFocus(),
             label         = { Text(AppStrings.get("med.picker.end_label", lang)) },
             modifier      = Modifier.fillMaxWidth().bringIntoViewRequester(endRequester),
             singleLine    = true,
@@ -640,6 +646,7 @@ private fun NotesSection(state: MedicationPickerState, compactHeight: Boolean) {
     OutlinedTextField(
         value         = state.dosage.value,
         onValueChange = { state.dosage.value = it },
+        keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
         placeholder   = { Text(AppStrings.get("med.picker.notes_placeholder", lang)) },
         modifier      = Modifier.fillMaxWidth().height(if (compactHeight) 56.dp else 80.dp),
         maxLines      = 3
