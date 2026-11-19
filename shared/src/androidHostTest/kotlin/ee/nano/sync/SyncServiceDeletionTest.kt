@@ -1089,6 +1089,21 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `a linked-parents snapshot without parents withdraws the waiting account deletion request`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.get() } returns UserProfile(pendingDeletion = true)
+        fake.seed("users/$UID/profile/data", mapOf("pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$UID", mapOf("nickname" to "Mari"))
+        callPrivate(syncService, "listenToLinkedParents", UID)
+
+        fake.emit("users/$UID/linkedParents")
+        testScope.runCurrent()
+
+        assertNull(fake.data("accountDeletionRequests/$UID"))
+        assertEquals(false, fake.data("users/$UID/profile/data")?.get("pendingDeletion"))
+    }
+
+    @Test
     fun `the messages and own request listeners stopped by an error are registered again by the linked-parents snapshot`() = runTest {
         val fake = useFakeFirestore()
         callPrivate(syncService, "listenToMessages", UID)

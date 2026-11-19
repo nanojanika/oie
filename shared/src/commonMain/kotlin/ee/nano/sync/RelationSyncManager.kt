@@ -270,6 +270,28 @@ class RelationSyncManager(
         }
     }
 
+    fun withdrawOrphanedAccountDeletionRequest(db: FirebaseFirestore, uid: String) {
+        if (uid.isBlank() || !profileStore.get().pendingDeletion) return
+        scope.launch {
+            try {
+                val requestRef = db.collection("accountDeletionRequests").document(uid)
+                if (!requestRef.get(Source.SERVER).await().exists) return@launch
+                val parents = db.collection("users").document(uid)
+                    .collection("linkedParents").get(Source.SERVER).await()
+                if (parents.documents.isNotEmpty()) return@launch
+                val batch = db.batch()
+                batch.updateFields(db.collection("users").document(uid).collection("profile").document("data")) { "pendingDeletion" to false }
+                batch.delete(requestRef)
+                batch.commit().await()
+                AppLog.i(TAG) { "Orphaned account deletion request withdrawn" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Withdrawing orphaned account deletion request failed", e)
+            }
+        }
+    }
+
     suspend fun approveRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
         if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve role change skipped: no user"); return CommandOutcome.SKIPPED }
         return scope.async {

@@ -590,6 +590,7 @@ class SyncService internal constructor(
         onNoParents = {
             reattachOwnListeners(ownUid)
             relationManager.withdrawOrphanedRoleChangeRequest(dbOrThrow(), ownUid)
+            relationManager.withdrawOrphanedAccountDeletionRequest(dbOrThrow(), ownUid)
         }
     )
 

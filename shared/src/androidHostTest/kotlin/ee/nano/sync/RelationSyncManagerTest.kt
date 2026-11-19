@@ -648,6 +648,56 @@ class RelationSyncManagerTest {
     }
 
     @Test
+    fun `a waiting account deletion request is withdrawn with its flag once the server confirms no linked parent is left`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserRole.CHILD, pendingDeletion = true)
+        fake.seed("users/$KID/profile/data", mapOf("pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.withdrawOrphanedAccountDeletionRequest(db, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to false), batched = true),
+                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true)
+            ),
+            fake.writes
+        )
+        assertEquals(1, appLog.count("RelationSyncManager", "Orphaned account deletion request withdrawn"))
+    }
+
+    @Test
+    fun `an account deletion request with a linked parent, without a request document or without the waiting flag is not withdrawn`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.withdrawOrphanedAccountDeletionRequest(db, KID)
+        advanceUntilIdle()
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserRole.CHILD, pendingDeletion = true)
+        manager.withdrawOrphanedAccountDeletionRequest(db, KID)
+        advanceUntilIdle()
+        fake.seed("users/$OTHER_KID/profile/data", mapOf("pendingDeletion" to true))
+        manager.withdrawOrphanedAccountDeletionRequest(db, OTHER_KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a failed withdrawal of an orphaned account deletion request keeps the request and is logged`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserRole.CHILD, pendingDeletion = true)
+        fake.seed("users/$KID/profile/data", mapOf("pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.fail("accountDeletionRequests/$KID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.DELETE)
+
+        manager.withdrawOrphanedAccountDeletionRequest(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(1, appLog.count("RelationSyncManager") { it.startsWith("Withdrawing orphaned account deletion request failed") })
+    }
+
+    @Test
     fun `an account deletion request flags the profile and files the request, then clears and rewrites each parent's message`() = runManagerTest {
         seedChildWithParents()
 
@@ -938,6 +988,7 @@ class RelationSyncManagerTest {
 
     private companion object {
         const val KID = "kid"
+        const val OTHER_KID = "kid2"
         const val PARENT = "parent"
         const val OTHER_PARENT = "parent2"
         const val CODE = "ABCDEFGH"
