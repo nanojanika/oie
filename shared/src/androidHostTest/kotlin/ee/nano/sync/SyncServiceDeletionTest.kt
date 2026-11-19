@@ -21,7 +21,9 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.QuickMark
@@ -826,6 +828,21 @@ class SyncServiceDeletionTest {
         assertTrue(fake.writes.all { it.batched })
         assertEquals("removal", fake.data("users/kid/messages/auto-1")?.get("type"))
         assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `unlinking a child takes its waiting request cards away at once and keeps another child's`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+        val relationManager = SyncService::class.java.getDeclaredField("relationManager").apply { isAccessible = true }.get(syncService) as RelationSyncManager
+        relationManager.updateRoleChangeRequests { listOf(RoleChangeRequest("kid", "A", "🦊", 1L), RoleChangeRequest("kid2", "B", "🦊", 2L)) }
+        relationManager.updateAccountDeletionRequests { listOf(AccountDeletionRequest("kid", "A", "🦊", 1L), AccountDeletionRequest("kid2", "B", "🦊", 2L)) }
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(listOf("kid2"), syncService.roleChangeRequests.value.map { it.uid })
+        assertEquals(listOf("kid2"), syncService.accountDeletionRequests.value.map { it.uid })
     }
 
     @Test

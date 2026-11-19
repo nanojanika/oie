@@ -387,6 +387,7 @@ class SyncService internal constructor(
         val db = dbOrThrow()
         val parentUid = currentUid.value ?: return
         profileManager.removeLinkedChild(childUid)
+        removeChildRequestListeners(childUid)
         forgetChild(childUid)
         scope.launch {
             val failed = !relationManager.unlinkChild(db, parentUid, childUid)

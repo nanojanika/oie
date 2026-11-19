@@ -624,6 +624,16 @@ expect_status 200 DELETE 'accountDeletionRequests/own2' '' own2
 expect_status 403 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' "{\"fields\":{\"pendingDeletion\":$(str false)}}" own2
 expect_status 200 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' '{"fields":{"pendingDeletion":{"booleanValue":false}}}' own2
 
+seed 'users/own4/profile/data' "{\"fields\":{\"nickname\":$(str Own4),\"role\":$(str child),\"pendingDeletion\":{\"booleanValue\":true}}}"
+seed 'accountDeletionRequests/own4' "{\"fields\":{\"nickname\":$(str Own4)}}"
+expect_commit 403 stranger "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/own4/profile/data),\"fields\":{\"pendingDeletion\":{\"booleanValue\":false}}},\"updateMask\":{\"fieldPaths\":[\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name accountDeletionRequests/own4)}]}"
+expect_commit 200 own4 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/own4/profile/data),\"fields\":{\"pendingDeletion\":{\"booleanValue\":false}}},\"updateMask\":{\"fieldPaths\":[\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name accountDeletionRequests/own4)}]}"
+expect_status 404 GET 'accountDeletionRequests/own4' '' admin
+
 expect_status 403 PATCH 'users/own3/profile/data' "{\"fields\":{\"nickname\":$(str Own3),\"isInactive\":{\"booleanValue\":false}}}" own3
 expect_status 403 PATCH 'users/own3/profile/data' "{\"fields\":{\"nickname\":$(str Own3),\"pendingDeletion\":{\"booleanValue\":true}}}" own3
 expect_status 200 DELETE 'users/own2/profile/data' '' own2
