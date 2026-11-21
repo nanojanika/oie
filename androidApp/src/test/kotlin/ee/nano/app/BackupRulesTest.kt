@@ -9,7 +9,6 @@ import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -147,18 +146,16 @@ class BackupRulesTest {
     }
 
     @Test
-    fun `the persistence key matches Firebase's own encoding and the rules use pollen's app`() {
-        val key = "W0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw"
-        assertEquals(key, persistenceKey(POLLEN_APP_ID))
-        val excluded = legacy.getValue("full-backup-content").filter { it.kind == "exclude" }.toSet()
-        val missing = firebaseInstallFiles(key) - excluded
-        assertTrue("not excluded: $missing", missing.isEmpty())
+    fun `the persistence key matches Firebase's own encoding`() {
+        assertEquals(
+            "W0RFRkFVTFRd+MTowMDAwMDAwMDAwMDA6YW5kcm9pZDowMDAwMDAwMDAwMDAwMDAwMDAwMDAw",
+            persistenceKey("1:000000000000:android:0000000000000000000000")
+        )
     }
 
     @Test
     fun `the excluded Auth session, keyset and heartbeat are this build's Firebase app`() {
         val appId = app.getString(R.string.google_app_id)
-        assumeTrue("placeholder google-services.json", appId != CI_PLACEHOLDER_APP_ID)
         val excluded = legacy.getValue("full-backup-content").filter { it.kind == "exclude" }.toSet()
         val missing = firebaseInstallFiles(persistenceKey(appId)) - excluded
         assertTrue("not excluded: $missing", missing.isEmpty())
@@ -167,7 +164,6 @@ class BackupRulesTest {
     @Test
     fun `the excluded Firestore cache is this build's Firebase project`() {
         val projectId = app.getString(R.string.project_id)
-        assumeTrue("placeholder google-services.json", projectId != "pollen-ci")
         val excluded = legacy.getValue("full-backup-content").map { it.path }
         assertTrue("${firestoreCache(projectId)} is not excluded", firestoreCache(projectId) in excluded)
     }
@@ -204,8 +200,6 @@ class BackupRulesTest {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         val SECTIONS = setOf("full-backup-content", "cloud-backup", "device-transfer")
         const val AUTH_STORE = "com.google.firebase.auth.api.Store."
-        const val CI_PLACEHOLDER_APP_ID = "1:000000000000:android:0000000000000000"
-        const val POLLEN_APP_ID = "1:000000000000:android:0000000000000000000000"
         const val EXACT_ALARM_GRANT = "ee.nano.notification.ExactAlarmGrant"
         const val REMINDER_FIRE_LOG = "ee.nano.notification.ReminderFireLog"
     }

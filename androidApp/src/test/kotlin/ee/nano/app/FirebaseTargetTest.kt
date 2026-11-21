@@ -75,7 +75,7 @@ class FirebaseTargetTest {
 
     @Test
     fun `only Firestore's own databases count as its cache`() {
-        assertTrue(FirebaseTarget.isFirestoreCache("firestore.%5BDEFAULT%5D.pollen-app-xxxxx.%28default%29"))
+        assertTrue(FirebaseTarget.isFirestoreCache("firestore.%5BDEFAULT%5D.my-project-12345.%28default%29"))
         assertFalse(FirebaseTarget.isFirestoreCache("pollen_diary.db"))
         assertFalse(FirebaseTarget.isFirestoreCache("com.google.android.datatransport.events"))
     }

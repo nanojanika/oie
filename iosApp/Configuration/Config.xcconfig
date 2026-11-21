@@ -1,3 +1,6 @@
 TEAM_ID=XXXXXXXXXX
 BUNDLE_ID=ee.nano.oie
 APP_NAME=Õie
+
+// Put your own TEAM_ID (and any other override) in the untracked Config.local.xcconfig next to this file.
+#include? "Config.local.xcconfig"

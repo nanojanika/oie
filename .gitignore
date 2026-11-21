@@ -84,3 +84,6 @@ node_modules/
 /.artifacts/
 /*/DefaultIsolatedProject*/
 androidApp/google-services_*.json
+
+.firebaserc
+iosApp/Configuration/Config.local.xcconfig

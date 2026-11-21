@@ -2,6 +2,8 @@
 
 A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen allergy and their families: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
 
+New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs that is not in git: the Firebase project and its config files, the Apple team and bundle id, `local.properties` and the optional keys.
+
 ## Project Structure
 
 - **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Metro compile-time dependency injection, and shared Compose UI for Android and iOS.
@@ -17,7 +19,7 @@ A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen alle
 
 ## Prerequisites
 
-- **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.4-tem`).
+- **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.5-tem`).
 - **Android SDK**, with `sdk.dir` in `local.properties`.
 - **Firebase Configuration**:
   - `androidApp/google-services.json` for Android.

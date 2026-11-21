@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+import java.util.Base64
 import java.util.Properties
 import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
@@ -296,9 +298,56 @@ val testLibraryModules = listOf(
     "androidx.work:work-testing", "androidx.room:room-testing", "androidx.room3:room3-testing*", "androidx.compose.ui:ui-test",
     "androidx.compose.ui:ui-test-junit4*", "com.google.guava:guava-testlib",
 )
+// The backup rules name files after the Firebase project id and app id. Those ids live only in the untracked
+// google-services.json, so the rules are filled in from it per variant instead of being committed.
+abstract class GenerateBackupRules : DefaultTask() {
+    @get:InputDirectory
+    abstract val templates: DirectoryProperty
+
+    @get:InputFile
+    abstract val googleServices: RegularFileProperty
+
+    @get:Input
+    abstract val packageName: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val source = googleServices.get().asFile
+        val json = JsonSlurper().parse(source) as Map<*, *>
+        val projectId = ((json["project_info"] as Map<*, *>)["project_id"] as String?)
+            ?: throw GradleException("$source has no project_info.project_id")
+        val appId = (json["client"] as List<*>).map { it as Map<*, *> }
+            .map { it["client_info"] as Map<*, *> }
+            .firstOrNull { (it["android_client_info"] as Map<*, *>)["package_name"] == packageName.get() }
+            ?.get("mobilesdk_app_id") as String?
+            ?: throw GradleException("$source has no client for ${packageName.get()}")
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        val appKey = encoder.encodeToString("[DEFAULT]".toByteArray()) + "+" + encoder.encodeToString(appId.toByteArray())
+        val xmlDir = outputDir.get().asFile.resolve("xml").apply { deleteRecursively(); mkdirs() }
+        templates.get().asFile.listFiles { file -> file.extension == "xml" }.orEmpty().forEach { template ->
+            xmlDir.resolve(template.name).writeText(
+                template.readText()
+                    .replace("@FIRESTORE_CACHE@", "firestore.%5BDEFAULT%5D.$projectId.%28default%29")
+                    .replace("@FIREBASE_APP_KEY@", appKey)
+            )
+        }
+    }
+}
+
 val guardedPreBuildTasks = mutableListOf<String>()
 androidComponents.onVariants { variant ->
     val capitalized = variant.name.replaceFirstChar { it.uppercase() }
+    val backupRules = tasks.register<GenerateBackupRules>("generate${capitalized}BackupRules") {
+        templates.set(layout.projectDirectory.dir("backup-rules"))
+        googleServices.set(layout.projectDirectory.file("google-services.json"))
+        packageName.set(variant.applicationId)
+        outputDir.set(layout.buildDirectory.dir("generated/backupRules/${variant.name}"))
+    }
+    checkNotNull(variant.sources.res) { "no res sources for ${variant.name}" }
+        .addGeneratedSourceDirectory(backupRules, GenerateBackupRules::outputDir)
     val guard = tasks.register<AppClasspathGuard>("check${capitalized}RuntimeClasspathHasNoTestLibraries") {
         group = "verification"
         description = "Fails when the ${variant.name} APK's runtime classpath carries a test library or Jackson."
