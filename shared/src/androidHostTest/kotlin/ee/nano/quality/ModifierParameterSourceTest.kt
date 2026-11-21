@@ -17,12 +17,12 @@ class ModifierParameterSourceTest {
 
         val problems = composables.flatMap { c -> c.problems.map { "${c.key}: $it" } }
         assertTrue(
-            "Add `modifier: Modifier = Modifier` as the first optional parameter and pass it to the root:\n" +
+            "Add `modifier: Modifier = Modifier` as the first optional parameter and pass it to the root (LA-45):\n" +
                 problems.joinToString("\n"),
             problems.isEmpty()
         )
         val stale = staleExemptions(composables, EXEMPT.keys)
-        assertTrue("Stale exemptions (no such public/internal composable): $stale", stale.isEmpty())
+        assertTrue("Stale LA-45 exemptions (no such public/internal composable): $stale", stale.isEmpty())
     }
 
     @Test
@@ -302,6 +302,8 @@ class ModifierParameterSourceTest {
             "diary/CalendarGrid.kt#PollenLevelLegendItems" to "emits several items into the caller's FlowRow",
             "diary/MedicationPickerSheet.kt#ReminderSection" to "emits several rows into the picker's column",
             "settings/SettingsPickers.kt#ThemePicker" to "emits a label and radio rows into Seaded's column",
+            "settings/SettingsPickers.kt#StudyVariantPicker" to "emits a label, a hint and radio rows into Seaded's column",
+            "diary/UnifiedDiaryCalendar.kt#UnifiedDiaryEntryHost" to "hosts form B's window and offers its removal undo, draws nothing itself",
             "settings/SettingsAccountSection.kt#SettingsAccountSection" to "emits several cards into Seaded's column",
             "settings/SettingsAccountSection.kt#SettingsRelationRequests" to "emits labels and cards into Seaded's column",
             "settings/SettingsDependentsSection.kt#SettingsDependentsSection" to "emits several rows into Seaded's column",

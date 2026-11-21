@@ -35,6 +35,7 @@ import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.data.repository.PendingExportFileStoreImpl
 import ee.nano.data.repository.PollenForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.data.repository.StudyVariantRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.ICsvFileWriter
 import ee.nano.domain.repository.IDayMarkRepository
@@ -51,6 +52,7 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPollenForecastRepository
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
@@ -202,6 +204,13 @@ object ProfileBindings {
 
     @Provides
     fun bindSyncProfileStore(store: UserProfileStore): ISyncProfileStore = store
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideStudyVariantRepository(
+        @Named(UserProfileStore.PREFS_NAME) prefs: KeyValueStore,
+        flags: BuildFlags,
+    ): IStudyVariantRepository = StudyVariantRepositoryImpl(prefs, switchable = flags.debug)
 }
 
 @BindingContainer

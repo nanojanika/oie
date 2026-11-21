@@ -35,6 +35,8 @@ expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 @Composable
 expect fun rememberAccessibilityAnnouncer(): (String) -> Unit
 
+expect fun screenReaderUndoTimeoutMillis(): Long?
+
 @Composable
 expect fun isPlatformImeVisible(): Boolean
 

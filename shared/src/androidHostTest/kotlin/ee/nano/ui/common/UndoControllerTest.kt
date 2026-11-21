@@ -280,9 +280,95 @@ class UndoControllerTest {
     }
 
     @Test
+    fun `a screen reader keeps the undo bar for the screen reader time, and the manager can still give more`() {
+        fun manager(result: Long) = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean
+            ): Long = result
+        }
+
+        assertEquals(SCREEN_READER_UNDO_TIMEOUT_MS, undoTimeoutMillis(null, SCREEN_READER_UNDO_TIMEOUT_MS))
+        assertEquals(SCREEN_READER_UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(UNDO_TIMEOUT_MS), SCREEN_READER_UNDO_TIMEOUT_MS))
+        assertEquals(30_000L, undoTimeoutMillis(manager(30_000L), SCREEN_READER_UNDO_TIMEOUT_MS))
+        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(UNDO_TIMEOUT_MS), null))
+        assertEquals(10_000L, SCREEN_READER_UNDO_TIMEOUT_MS)
+    }
+
+    @Test
+    fun `each offer is announced once with its action, and a notice with its message`() = runTest {
+        val spoken = mutableListOf<String>()
+        val controller = UndoController(backgroundScope, spoken::add)
+
+        controller.request("Päevamärge eemaldatud", "Võta tagasi") { }
+        controller.request("Asukoht muudetud: Tartu", "Võta tagasi") { }
+        controller.notify("Fail salvestatud")
+
+        assertEquals(
+            listOf("Päevamärge eemaldatud, Võta tagasi", "Asukoht muudetud: Tartu, Võta tagasi", "Fail salvestatud"),
+            spoken
+        )
+    }
+
+    @Test
+    fun `nothing is announced when an offer times out or is dismissed`() = runTest {
+        val spoken = mutableListOf<String>()
+        val controller = UndoController(backgroundScope, spoken::add) { 1_000L }
+
+        controller.request("first", "Undo") { }
+        advanceTimeBy(1_001L)
+        runCurrent()
+        controller.request("second", "Undo") { }
+        controller.dismiss(controller.pending.value!!.id)
+
+        assertEquals(listOf("first, Undo", "second, Undo"), spoken)
+    }
+
+    @Test
+    fun `an applied reported undo announces the restored message without showing anything`() = runTest {
+        val spoken = mutableListOf<String>()
+        val controller = UndoController(backgroundScope, spoken::add)
+        controller.requestReported("Päevamärge eemaldatud", "Võta tagasi", UndoOutcomeMessages("Ei taastatud", "Päevamärge taastatud")) { report ->
+            report(true)
+        }
+
+        controller.undo()
+
+        assertEquals(listOf("Päevamärge eemaldatud, Võta tagasi", "Päevamärge taastatud"), spoken)
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `a reported undo that writes nothing announces only the notice, never the restored message`() = runTest {
+        val spoken = mutableListOf<String>()
+        val controller = UndoController(backgroundScope, spoken::add)
+        controller.requestReported("Päevamärge eemaldatud", "Võta tagasi", UndoOutcomeMessages("Ei taastatud", "Päevamärge taastatud")) { report ->
+            report(false)
+            report(true)
+        }
+
+        controller.undo()
+
+        assertEquals(listOf("Päevamärge eemaldatud, Võta tagasi", "Ei taastatud"), spoken)
+    }
+
+    @Test
+    fun `an applied reported undo without a restored message says nothing more`() = runTest {
+        val spoken = mutableListOf<String>()
+        val controller = UndoController(backgroundScope, spoken::add)
+        controller.requestReported("m", "Undo", UndoOutcomeMessages("nothing restored")) { report -> report(true) }
+
+        controller.undo()
+
+        assertEquals(listOf("m, Undo"), spoken)
+    }
+
+    @Test
     fun `a reported undo that writes nothing replaces the offer with a notice`() = runTest {
         val controller = UndoController(backgroundScope)
-        controller.requestReported("Asukoht muudetud: Tartu", "Võta tagasi", "Ei saanud tagasi võtta") { report ->
+        controller.requestReported("Asukoht muudetud: Tartu", "Võta tagasi", UndoOutcomeMessages("Ei saanud tagasi võtta")) { report ->
             report(false)
         }
 
@@ -297,7 +383,7 @@ class UndoControllerTest {
     fun `a reported undo that writes leaves nothing pending`() = runTest {
         val controller = UndoController(backgroundScope)
         var restored = false
-        controller.requestReported("m", "Undo", "nothing restored") { report ->
+        controller.requestReported("m", "Undo", UndoOutcomeMessages("nothing restored")) { report ->
             restored = true
             report(true)
         }
@@ -325,7 +411,7 @@ class UndoControllerTest {
     fun `a late nothing-restored report keeps a newer offer`() = runTest {
         val controller = UndoController(backgroundScope)
         var report: ((Boolean) -> Unit)? = null
-        controller.requestReported("first", "Undo", "nothing restored") { report = it }
+        controller.requestReported("first", "Undo", UndoOutcomeMessages("nothing restored")) { report = it }
         controller.undo()
 
         controller.request("second", "Undo") { }
@@ -338,7 +424,7 @@ class UndoControllerTest {
     fun `only the first report of a restore counts`() = runTest {
         val controller = UndoController(backgroundScope)
         var report: ((Boolean) -> Unit)? = null
-        controller.requestReported("first", "Undo", "nothing restored") { report = it }
+        controller.requestReported("first", "Undo", UndoOutcomeMessages("nothing restored")) { report = it }
         controller.undo()
 
         val reportRestore = checkNotNull(report)

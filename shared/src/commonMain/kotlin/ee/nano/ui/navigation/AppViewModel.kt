@@ -2,9 +2,11 @@ package ee.nano.ui.navigation
 
 import androidx.lifecycle.ViewModel
 import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.RelationCommands
@@ -22,6 +24,7 @@ class AppViewModel(
     private val relationCommands: RelationCommands,
     private val accountCommands: AccountCommands,
     val clock: IClock,
+    studyVariants: IStudyVariantRepository,
 ) : ViewModel() {
 
     val profile: StateFlow<UserProfile> = profiles.profileFlow
@@ -29,6 +32,8 @@ class AppViewModel(
     val language: StateFlow<AppLanguage> = profiles.languageFlow
 
     val themeMode: StateFlow<ThemeMode> = profiles.themeModeFlow
+
+    val studyVariant: StateFlow<StudyVariant> = studyVariants.variant
 
     fun setLanguage(lang: AppLanguage) = profiles.setLanguage(lang)
 

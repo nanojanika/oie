@@ -126,6 +126,8 @@ actual fun rememberAccessibilityAnnouncer(): (String) -> Unit {
     }
 }
 
+actual fun screenReaderUndoTimeoutMillis(): Long? = null
+
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 actual fun isPlatformImeVisible(): Boolean = WindowInsets.isImeVisible

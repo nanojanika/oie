@@ -17,6 +17,7 @@ import ee.nano.app.DatabaseGateViewModel
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.repository.ICsvFileWriter
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
@@ -115,7 +116,8 @@ object ViewModelBindings {
         relationCommands: RelationCommands,
         accountCommands: AccountCommands,
         clock: IClock,
-    ): ViewModel = AppViewModel(profiles, relationsState, relationCommands, accountCommands, clock)
+        studyVariants: IStudyVariantRepository,
+    ): ViewModel = AppViewModel(profiles, relationsState, relationCommands, accountCommands, clock, studyVariants)
 
     @Provides
     @IntoMap
@@ -130,9 +132,10 @@ object ViewModelBindings {
         relationsState: RelationsState,
         relationCommands: RelationCommands,
         accountCommands: AccountCommands,
+        studyVariants: IStudyVariantRepository,
     ): ViewModel = SettingsViewModel(
         profiles, contextRepo, syncAuth, linkedChildrenData, linkedParentsData, dependentsData, relationsState,
-        relationCommands, accountCommands,
+        relationCommands, accountCommands, studyVariants,
     )
 
     @Provides

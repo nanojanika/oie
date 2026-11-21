@@ -38,6 +38,7 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
@@ -81,6 +82,7 @@ fun AppShell(
     val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
     val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
     val accountDeletionRunning by appViewModel.accountDeletionRunning.collectAsStateWithLifecycle()
+    val studyVariant by appViewModel.studyVariant.collectAsStateWithLifecycle()
 
     NotificationCategoriesLanguageEffect(currentLanguage)
 
@@ -177,7 +179,8 @@ fun AppShell(
                     },
                     onOpenDiary = { activeSectionName = NavSection.DIARY.name },
                     courseFocus = courseFocus?.takeIf { it.isLive() },
-                    onCourseFocused = { courseFocus = null }
+                    onCourseFocused = { courseFocus = null },
+                    studyVariant = studyVariant
                 )
             }
         }
@@ -269,7 +272,8 @@ private fun SectionContent(
     onDefaultTabChanged: (DefaultTab) -> Unit,
     onOpenDiary:         () -> Unit,
     courseFocus:         CourseFocus?,
-    onCourseFocused:     () -> Unit
+    onCourseFocused:     () -> Unit,
+    studyVariant:        StudyVariant
 ) {
     when (activeSection) {
         NavSection.POLLEN          -> PollenRoute(
@@ -289,7 +293,8 @@ private fun SectionContent(
             onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged,
             courseFocus   = courseFocus,
-            onCourseFocused = onCourseFocused
+            onCourseFocused = onCourseFocused,
+            studyVariant  = studyVariant
         )
         NavSection.ANALYSIS        -> AnalysisRoute(
             dataViewModel = metroViewModel<AnalysisDataViewModel>(),

@@ -22,6 +22,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.label
 import ee.nano.ui.common.LocalUndoController
+import ee.nano.ui.common.UndoOutcomeMessages
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.formatTemplate
@@ -107,7 +108,7 @@ fun QuickMarkLocationCard(
                         undoController.requestReported(
                             message = formatTemplate(AppStrings.get("undo.location_changed", lang), cityName),
                             actionLabel = AppStrings.get("undo.action", lang),
-                            nothingRestoredMessage = AppStrings.get("undo.nothing_restored", lang),
+                            outcome = UndoOutcomeMessages(AppStrings.get("undo.nothing_restored", lang)),
                             guard = { currentPersonKey() == personAtRequest }
                         ) { report ->
                             onUpdated(target, personAtRequest, report)

@@ -76,7 +76,7 @@ class TextFieldKeyboardSourceTest {
     }
 
     private companion object {
-        const val EXPECTED_FIELDS = 18
+        const val EXPECTED_FIELDS = 20
         val callPattern = Regex("""(?<![\w.])(?:OutlinedTextField|TextField|BasicTextField)\s*\(""")
         val kindPattern = Regex("""keyboardOptions\s*=\s*TextInputKind\.(\w+)\.keyboardOptions""")
         val expectedKinds = mapOf(
@@ -89,7 +89,8 @@ class TextFieldKeyboardSourceTest {
             "diary/QuickMarkPicker.kt" to listOf("EMOJI"),
             "diary/DiaryEntrySheet.kt" to listOf("FREE_TEXT"),
             "diary/SymptomMarkNoteDialog.kt" to listOf("FREE_TEXT"),
-            "diary/MedicationPickerSheet.kt" to listOf("TYPED_DATE", "TYPED_DATE", "FREE_TEXT")
+            "diary/MedicationPickerSheet.kt" to listOf("TYPED_DATE", "TYPED_DATE", "FREE_TEXT"),
+            "diary/UnifiedEntrySheet.kt" to listOf("FREE_TEXT", "TYPED_DATE")
         )
     }
 }

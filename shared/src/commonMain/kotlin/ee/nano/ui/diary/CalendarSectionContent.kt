@@ -4,12 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StudyVariant
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.util.AppLanguage
 
@@ -21,7 +25,8 @@ fun CalendarRoute(
     onSubTabChanged: (DiarySubTab) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     courseFocus: CourseFocus? = null,
-    onCourseFocused: () -> Unit = {}
+    onCourseFocused: () -> Unit = {},
+    studyVariant: StudyVariant = StudyVariant.A
 ) {
     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -62,7 +67,7 @@ fun CalendarRoute(
         onCourseFocused = onCourseFocused
     )
 
-    val sheetsStale = closeStaleDiarySheets(state) {
+    val closeSheets = {
         showMedicationPicker = false
         editingEntryId = null
         selectedDateForEntry = null
@@ -70,13 +75,35 @@ fun CalendarRoute(
         showManageTakenLogs = false
         viewModel.dismissDay()
     }
+    val sheetsStale = closeStaleDiarySheets(state, closeSheets)
+    val shownVariant = closeDiarySheetsOnVariantChange(studyVariant, closeSheets)
 
-    CompositionLocalProvider(LocalEntryAuthors provides state.entryAuthors, LocalDoseTakers provides state.doseTakers) {
-        CalendarSectionView(
-            state = if (sheetsStale) state.withoutSheets() else state,
-            actions = actions
-        )
+    key(shownVariant.generation) {
+        CompositionLocalProvider(LocalEntryAuthors provides state.entryAuthors, LocalDoseTakers provides state.doseTakers) {
+            CalendarSectionView(
+                state = if (sheetsStale || shownVariant.changing) state.withoutSheets() else state,
+                actions = actions,
+                studyVariant = studyVariant
+            )
+        }
     }
+}
+
+internal data class ShownStudyVariant(val generation: Int, val changing: Boolean)
+
+@Composable
+private fun closeDiarySheetsOnVariantChange(variant: StudyVariant, onClose: () -> Unit): ShownStudyVariant {
+    var shownName by rememberSaveable { mutableStateOf(variant.name) }
+    var generation by rememberSaveable { mutableIntStateOf(0) }
+    val currentOnClose by rememberUpdatedState(onClose)
+    LaunchedEffect(variant) {
+        if (shownName != variant.name) {
+            currentOnClose()
+            generation++
+            shownName = variant.name
+        }
+    }
+    return ShownStudyVariant(generation, changing = shownName != variant.name)
 }
 
 @Composable

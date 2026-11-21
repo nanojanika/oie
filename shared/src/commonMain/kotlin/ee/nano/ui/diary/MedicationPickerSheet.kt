@@ -23,8 +23,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationReminderTime
-import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.TextInputKind
@@ -220,24 +218,7 @@ fun MedicationPickerSheet(
                         state.showErrors.value = true
                         failedSaves++
                     } else {
-                        val entry = MedicationEntry(
-                            id                   = initialEntry?.id ?: 0L,
-                            medicationId         = state.selectedMedicationId.value,
-                            startDate            = state.isoStart,
-                            endDate              = state.isoEnd,
-                            status               = state.statusToSave(state.today()),
-                            notes                = state.dosage.value,
-                            reminderEnabled      = reminderEnabledForSave(
-                                requested = state.reminderEnabled.value,
-                                isPastCourse = isPastCourseEnd(state.isoEnd, state.today())
-                            ),
-                            reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                            reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
-                            reminderType         = state.reminderType.value,
-                            reminderWeekdays     = ReminderWeekdays.format(state.reminderWeekdays.value),
-                            targetUid            = initialEntry?.targetUid,
-                            remoteId             = initialEntry?.remoteId
-                        )
+                        val entry = MedicationCourseEntry.build(state.courseInput(), initialEntry, state.today())
                         saveSent = true
                         onSave(entry)
                     }

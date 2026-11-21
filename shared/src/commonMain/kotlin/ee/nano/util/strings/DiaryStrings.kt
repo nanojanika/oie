@@ -52,6 +52,7 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "The location could not be restored"
     ),
     "undo.mark_removed"            to mapOf(AppLanguage.ET to "Päevamärge eemaldatud",  AppLanguage.EN to "Marked day removed"),
+    "undo.mark_restored"           to mapOf(AppLanguage.ET to "Päevamärge taastatud",   AppLanguage.EN to "Marked day restored"),
     "undo.mark_not_restored"       to mapOf(
         AppLanguage.ET to "Päevamärget ei saanud tagasi võtta",
         AppLanguage.EN to "The marked day could not be restored"
@@ -133,5 +134,16 @@ internal val DiaryStrings = mapOf(
     "calendar.day.note_action"   to mapOf(AppLanguage.ET to "Lisa või muuda märkust",        AppLanguage.EN to "Add or edit note"),
     "calendar.day.mark_action"   to mapOf(AppLanguage.ET to "Märgi päev",                    AppLanguage.EN to "Mark day"),
     "calendar.day.unmark_action" to mapOf(AppLanguage.ET to "Eemalda märge",                 AppLanguage.EN to "Remove mark"),
-    "symptom.strength_heading"   to mapOf(AppLanguage.ET to "Sümptomi tugevus",              AppLanguage.EN to "Symptom strength")
+    "symptom.strength_heading"   to mapOf(AppLanguage.ET to "Sümptomi tugevus",              AppLanguage.EN to "Symptom strength"),
+    "diary.unified.title"        to mapOf(AppLanguage.ET to "Päeva sisestus",                AppLanguage.EN to "Day entry"),
+    "diary.unified.marked_day"   to mapOf(AppLanguage.ET to "Märgi päev kalendrisse",        AppLanguage.EN to "Mark the day in the calendar"),
+    "diary.unified.marked_day_hint" to mapOf(
+        AppLanguage.ET to "Kalendrisse tuleb märk, et sel päeval oli nähte.",
+        AppLanguage.EN to "The calendar shows that you had symptoms that day."
+    ),
+    "diary.unified.open_day"     to mapOf(AppLanguage.ET to "Ava päeva sisestus",            AppLanguage.EN to "Open day entry"),
+    "diary.unified.course_hint"  to mapOf(
+        AppLanguage.ET to "Vali ravim ainult siis, kui lisad ravikuuri.",
+        AppLanguage.EN to "Pick a medication only to add a course."
+    )
 )

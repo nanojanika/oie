@@ -114,6 +114,8 @@ internal val CommonStrings = mapOf(
     ),
     "a11y.expanded"  to mapOf(AppLanguage.ET to "laiendatud", AppLanguage.EN to "expanded"),
     "a11y.collapsed" to mapOf(AppLanguage.ET to "ahendatud",  AppLanguage.EN to "collapsed"),
+    "a11y.switch_on"  to mapOf(AppLanguage.ET to "sees",      AppLanguage.EN to "on"),
+    "a11y.switch_off" to mapOf(AppLanguage.ET to "väljas",    AppLanguage.EN to "off"),
     "chart.a11y.sparkline" to mapOf(
         AppLanguage.ET to "Õietolmu graafik, {days} päev: vähim {min}, suurim {max}, viimane {last} {unit}",
         AppLanguage.EN to "Pollen chart, {days} day: lowest {min}, highest {max}, latest {last} {unit}"

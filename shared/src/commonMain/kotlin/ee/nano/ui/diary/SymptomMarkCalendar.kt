@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoController
+import ee.nano.ui.common.UndoOutcomeMessages
 import ee.nano.util.enumOrNull
 import ee.nano.util.formatTemplate
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -152,7 +153,7 @@ fun SymptomMarkCalendar(
                         undoController.requestReported(
                             message = formatTemplate(AppStrings.get("undo.location_changed", lang), cityName),
                             actionLabel = AppStrings.get("undo.action", lang),
-                            nothingRestoredMessage = AppStrings.get("undo.nothing_restored", lang),
+                            outcome = UndoOutcomeMessages(AppStrings.get("undo.nothing_restored", lang)),
                             guard = { actions.currentPersonKey() == personAtRequest }
                         ) { report ->
                             applySave(note, previousStation, report)
@@ -313,7 +314,10 @@ internal fun offerDayMarkRestore(
     undoController.requestReported(
         message = AppStrings.get("undo.mark_removed", lang),
         actionLabel = AppStrings.get("undo.action", lang),
-        nothingRestoredMessage = AppStrings.get("undo.mark_not_restored", lang),
+        outcome = UndoOutcomeMessages(
+            nothingRestored = AppStrings.get("undo.mark_not_restored", lang),
+            restored = AppStrings.get("undo.mark_restored", lang)
+        ),
         guard = { currentPersonKey() == removed.personKey }
     ) { report -> restore(removed, report) }
 }
