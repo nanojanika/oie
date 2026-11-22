@@ -36,19 +36,17 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: |
-            17
-            25
+          java-version: '25'
 
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
 
-      - name: Point Gradle's toolchains at setup-java's JDKs
+      - name: Point Gradle's toolchains at setup-java's JDK
         run: |
           mkdir -p ~/.gradle
           printf '%s\n' 'org.gradle.java.installations.auto-detect=false' \
-            'org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_25_X64' >> ~/.gradle/gradle.properties
+            'org.gradle.java.installations.fromEnv=JAVA_HOME_25_X64' >> ~/.gradle/gradle.properties
 
       - name: Point Gradle at the runner's Android SDK
         run: |

@@ -65,8 +65,8 @@ android {
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
     buildFeatures {
         compose = true
@@ -95,7 +95,7 @@ android {
 kotlin {
     jvmToolchain(25)
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
         allWarningsAsErrors.set(true)
     }
 }
@@ -143,7 +143,7 @@ kover {
 val detektCli = configurations.detachedConfiguration(
     dependencies.create(libs.detekt.cli.get())
 )
-val detektLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) }
+val detektLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
 val detektConfigDir = rootProject.layout.projectDirectory.dir("config/detekt")
 val detektInput = listOf(
     rootProject.layout.projectDirectory.dir("shared/src/commonMain/kotlin"),

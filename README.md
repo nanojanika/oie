@@ -19,7 +19,7 @@ New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs
 
 ## Prerequisites
 
-- **JDK 25 and JDK 17**, arm64 builds on Apple silicon. The build compiles and tests on a JDK 25 toolchain (bytecode stays Java 17) and runs detekt on JDK 17; Gradle finds both under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). `.sdkmanrc` names the JDK 25 (`java=25.0.5-tem`).
+- **JDK 25**, an arm64 build on Apple silicon. The build compiles and tests on a JDK 25 toolchain (the bytecode target is Java 25) and runs detekt on JDK 25; Gradle finds it under SDKMAN or another auto-detected location (`./gradlew -q javaToolchains`). The Gradle daemon runs on JDK 25 as well (`gradle/gradle-daemon-jvm.properties`). `.sdkmanrc` names the JDK 25 (`java=25.0.5-tem`).
 - **Android SDK**, with `sdk.dir` in `local.properties`.
 - **Firebase Configuration**:
   - `androidApp/google-services.json` for Android.
@@ -40,6 +40,8 @@ New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs
 ```
 
 Kotlin warnings and new lint or detekt findings fail the build; findings from before are tracked against baselines that only shrink (`androidApp/lint-baseline.xml`, `shared/lint-baseline.xml`, `config/detekt/detekt-baseline.xml`; detekt covers shared's production source sets and androidApp's main).
+
+A full `./gradlew build` also links the iOS frameworks. On a Mac with 16 GB of memory it may run out of memory there; `caffeinate -i ./gradlew build --max-workers=1` works.
 
 Debug builds keep Firebase off (no sign-in, no sync) unless `local.properties` opts in:
 - `firestore.emulator=true` points Firestore and Auth at local Firebase emulators.

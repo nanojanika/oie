@@ -5,7 +5,7 @@ add yourself to get a working app from a clone, in the order you need it.
 
 | What                                    | Needed for                                  | Where it goes                                  |
 |-----------------------------------------|---------------------------------------------|------------------------------------------------|
-| JDK 25 and JDK 17, Android SDK          | any Gradle build                            | your machine, `local.properties`               |
+| JDK 25, Android SDK                     | any Gradle build                            | your machine, `local.properties`               |
 | `google-services.json`                  | any Android build (even without Firebase)   | `androidApp/google-services.json`              |
 | Your own Firebase project               | sign-in and sync                            | Firebase console, `.firebaserc` (untracked)    |
 | `GoogleService-Info.plist`              | sync on iOS                                 | `iosApp/iosApp/GoogleService-Info.plist`       |
@@ -20,9 +20,10 @@ The app's pollen and forecast data come from public APIs (ohuseire.ee and Open-M
 
 ## 1. Tools
 
-- **JDK 25 and JDK 17** (Temurin, arm64 builds on Apple silicon). The build compiles on a JDK 25 toolchain and runs
-  detekt on JDK 17. With [SDKMAN](https://sdkman.io), run `sdk env install` in the repository root to get the JDK 25 that
-  `.sdkmanrc` names, and `sdk install java 17.0.x-tem` for JDK 17. Check that Gradle finds both with
+- **JDK 25** (Temurin, an arm64 build on Apple silicon). The build compiles on a JDK 25 toolchain and runs
+  detekt on JDK 25; the Gradle daemon runs on JDK 25 as well (`gradle/gradle-daemon-jvm.properties`).
+  With [SDKMAN](https://sdkman.io), run `sdk env install` in the repository root to get the JDK 25 that
+  `.sdkmanrc` names. Check that Gradle finds it with
   `./gradlew -q javaToolchains`.
 - **Android Studio** or the Android command-line tools with the Android SDK for API 37.
 - **Xcode 27.1 or newer** (iOS 26 deployment target), only for the iOS app. [XcodeGen](https://github.com/yonaskolb/XcodeGen)
@@ -101,7 +102,7 @@ register that name in Firebase instead of `ee.nano`.
 
    The committed `TEAM_ID=XXXXXXXXXX` is a placeholder, so signing fails until you set yours.
 3. Open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme. The pre-build step runs
-   `./gradlew :shared:embedAndSignAppleFrameworkForXcode`, so Xcode needs the JDKs from step 1 too.
+   `./gradlew :shared:embedAndSignAppleFrameworkForXcode`, so Xcode needs the JDK from step 1 too.
 
 Unlike Android, an iOS debug build syncs with the production project whenever the plist is there. iOS has no emulator
 switch.
@@ -156,6 +157,9 @@ unless both emulator variables are set, so it can never write to production.
 ```bash
 ./gradlew :shared:check :androidApp:testDebugUnitTest :androidApp:assembleDebug
 ```
+
+A full `./gradlew build` also links the iOS frameworks. On a Mac with 16 GB of memory it may run out of memory there;
+`caffeinate -i ./gradlew build --max-workers=1` works.
 
 ```bash
 cd functions && npm ci && npm test
