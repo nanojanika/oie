@@ -40,7 +40,7 @@ class OkHttpQueryEncodingJvmTest {
     }
 
     @Test
-    fun `the two wire strings are what okhttp builds for retrofit's requests`() {
+    fun `the two wire strings are what okhttp's url builder makes of the two requests`() {
         val ohuseire = OHUSEIRE_BASE_URL.toHttpUrl().newBuilder("api/monitoring/et")!!
             .addQueryParameter("indicators", PollenRepository.MEASURED_INDICATORS)
             .addQueryParameter("range", "01.06.2026,02.06.2026")

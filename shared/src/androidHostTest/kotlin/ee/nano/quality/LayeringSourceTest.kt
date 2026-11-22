@@ -267,7 +267,7 @@ class LayeringSourceTest {
         assertRefs(DOMAIN, "import ee.nano.sync.SyncService", "L3" to "ee.nano.sync.SyncService")
         assertRefs(DOMAIN, "import ee.nano.analysis.AnalysisOrchestrator", "L3" to "ee.nano.analysis.AnalysisOrchestrator")
         assertRefs(DOMAIN, "import androidx.lifecycle.ViewModel", "L3" to "androidx.lifecycle.ViewModel")
-        assertRefs(DOMAIN, "import retrofit2.http.GET", "L3" to "retrofit2.http.GET")
+        assertRefs(DOMAIN, "import io.ktor.client.HttpClient", "L3" to "io.ktor.client.HttpClient")
         assertRefs(DOMAIN, "import androidx.room3.Entity\nimport ee.nano.util.AppLanguage\nimport ee.nano.domain.model.Symptom")
         assertRefs(DOMAIN, "import kotlinx.coroutines.flow.Flow\nimport java.time.LocalDate\nimport kotlin.math.abs\nimport ee.nano.domain.model.*")
     }
