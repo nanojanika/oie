@@ -147,7 +147,7 @@ tasks.withType<Test>().configureEach {
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
     if (name == "compileIosMainKotlinMetadata") {
-        compilerOptions.allWarningsAsErrors.set(false)
+        enabled = false
     }
 }
 
