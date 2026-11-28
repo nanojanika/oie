@@ -51,7 +51,8 @@ Cloud Functions.
 2. **Firestore:** *Build → Firestore Database → Create database*, in production mode. `firebase.json` expects the
    `(default)` database in `europe-north1`; if you pick another location, change `location` in `firebase.json` to match.
 3. **Authentication:** *Build → Authentication → Get started → Sign-in method*, and enable **Anonymous**. No other
-   provider is used.
+   provider is used. Leave *automatic clean-up* of anonymous accounts **off**: it deletes every anonymous account 30
+   days after its creation, active or not, and every user of this app is anonymous.
 4. **Point the CLI at your project:** copy `.firebaserc.example` to `.firebaserc` (it is gitignored) and put your
    project id in it, then:
 

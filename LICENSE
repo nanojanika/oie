@@ -1,0 +1,13 @@
+Copyright (c) 2026 Janika Nano. All rights reserved.
+
+This repository and everything in it (source code, documentation, images and other files) is proprietary.
+It is published for viewing only. No license is granted to use, copy, modify, merge, publish, distribute,
+sublicense or sell any part of it, or to build or run the apps from it, without prior written permission
+from the copyright holder.
+
+Viewing the repository and forking it on GitHub, as the GitHub Terms of Service allow for public
+repositories, does not grant any of the rights above.
+
+Third-party components keep their own licenses. In particular, the Roboto font in
+shared/src/commonMain/composeResources/font/ is licensed under the SIL Open Font License; see
+shared/src/commonMain/composeResources/files/licenses/roboto_OFL.txt.

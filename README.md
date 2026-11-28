@@ -60,3 +60,7 @@ check needs the Firestore emulator, which `emulators:exec` starts (it sets `FIRE
 ./scripts/validate-firestore-rules.sh
 firebase emulators:exec --only firestore --project demo-pollen "sh scripts/verify-firestore-rules-emulator.sh"
 ```
+
+## License
+
+Copyright (c) 2026 Janika Nano. All rights reserved. See [LICENSE](LICENSE).
