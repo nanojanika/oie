@@ -1,6 +1,8 @@
-# Pollen (oie)
+# Õie – family health diary with Estonian pollen data
 
-A Kotlin Multiplatform (KMP) app for Android and iOS for people with pollen allergy and their families: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
+Õie is a Kotlin Multiplatform (KMP) app for Android and iOS for families who track health symptoms, including pollen allergy: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
+
+Õie was developed as part of the bachelor's thesis „Pere tervisepäevik „Õie“: Eesti õietolmuandmed ja kognitiivsetest kasutajarühmadest lähtuv kasutajaliides“ (TalTech, 2026).
 
 New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs that is not in git: the Firebase project and its config files, the Apple team and bundle id, `local.properties` and the optional keys.
 
@@ -15,7 +17,8 @@ New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs
 ## Branches
 
 - **`main`**: the current app (Kotlin Multiplatform, Android and iOS). All development happens here.
-- **`android-only`**: the Android-only predecessor with a single `oie/` module. It is frozen at its last commit of 25 October 2026 (`55377ea`) and receives no further changes; features added to `main` after that date are not ported to it.
+- **`android-only`**: the Android-only predecessor with a single `oie/` module. It has been frozen since October 2026 at its last commit (`ddb40d3`) and receives no further changes; features added to `main` after that are not ported to it.
+- **`study-variant`**: the version used in the usability study, with a switch between the group-based tabs (variant A) and a single entry form (variant B) in debug builds.
 
 ## Prerequisites
 
