@@ -10,8 +10,13 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import ee.nano.notification.IosReminderNotifications
+import kotlinx.cinterop.BetaInteropApi
 import ee.nano.util.AppLanguage
+import platform.Foundation.NSAttributedString
+import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.create
+import platform.Foundation.numberWithBool
 import platform.Foundation.NSLocale
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
@@ -19,8 +24,12 @@ import platform.UIKit.UIAccessibilityAnnouncementNotification
 import platform.UIKit.UIAccessibilityIsSwitchControlRunning
 import platform.UIKit.UIAccessibilityIsVoiceOverRunning
 import platform.UIKit.UIAccessibilityPostNotification
+import platform.UIKit.UIAccessibilitySpeechAttributeQueueAnnouncement
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
 
 actual fun monotonicNowMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1_000.0).toLong()
 actual fun wallClockNowMillis(): Long =
@@ -54,10 +63,21 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Navigatio
     onBackCompleted = onBack,
 )
 
+@OptIn(BetaInteropApi::class)
 @Composable
 actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
-    { message -> UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message) }
+    { message ->
+        val queued = NSAttributedString.create(
+            string = message,
+            attributes = mapOf<Any?, Any?>(UIAccessibilitySpeechAttributeQueueAnnouncement to NSNumber.numberWithBool(true))
+        )
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ANNOUNCEMENT_DELAY_NS), dispatch_get_main_queue()) {
+            UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, queued)
+        }
+    }
 }
+
+private const val ANNOUNCEMENT_DELAY_NS = 400_000_000L
 
 actual fun screenReaderUndoTimeoutMillis(): Long? =
     if (UIAccessibilityIsVoiceOverRunning() || UIAccessibilityIsSwitchControlRunning()) SCREEN_READER_UNDO_TIMEOUT_MS else null

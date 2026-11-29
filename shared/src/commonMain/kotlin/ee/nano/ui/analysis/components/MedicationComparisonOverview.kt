@@ -1,6 +1,6 @@
 package ee.nano.ui.analysis.components
 
-import ee.nano.ui.common.iconTint
+import ee.nano.ui.common.RowIcon
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -539,7 +539,7 @@ private fun ComparisonItemRow(
             .padding(vertical = Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = icon, color = iconTint(icon), fontSize = EmojiSize.Body, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+        RowIcon(icon, fontSize = EmojiSize.Body)
         Spacer(modifier = Modifier.width(Spacing.sm))
         Text(
             text = name,

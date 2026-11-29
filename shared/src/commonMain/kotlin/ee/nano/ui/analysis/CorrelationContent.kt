@@ -1,6 +1,6 @@
 package ee.nano.ui.analysis
 
-import ee.nano.ui.common.iconTint
+import ee.nano.ui.common.RowIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -660,7 +660,7 @@ private fun FrequencyRow(item: FrequencyItem) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(0.65f)) {
-            Text(text = item.icon, color = iconTint(item.icon), modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+            RowIcon(item.icon)
             Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = item.name,

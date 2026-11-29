@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,10 +56,14 @@ fun TimelineColumn(
     val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence)
     val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
     val isExposed = selectedEvidence?.isExposed(dayData.date) == true
+    val captionStyle = MaterialTheme.typography.labelSmall
+    val columnWidth = with(LocalDensity.current) {
+        TimelineColumnWidth * (captionStyle.fontSize.toDp() / captionStyle.fontSize.value.dp).coerceAtLeast(1f)
+    }
 
     Column(
         modifier = modifier
-            .width(64.dp)
+            .width(columnWidth)
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = accessibilityLabel
@@ -115,7 +120,7 @@ fun TimelineColumn(
 
         Text(
             text = severityLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = captionStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -156,6 +161,8 @@ fun TimelineColumn(
         }
     }
 }
+
+internal val TimelineColumnWidth = 64.dp
 
 internal const val TIMELINE_MARKED_DAY_TAG = "timeline-marked-day"
 

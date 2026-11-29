@@ -1,13 +1,20 @@
 package ee.nano.ui.common
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
@@ -22,6 +29,26 @@ const val MARKED_DAY_ICON = "⬤"
 @Composable
 fun iconTint(icon: String): Color =
     if (icon == MARKED_DAY_ICON) MaterialTheme.colorScheme.symptomMark else Color.Unspecified
+
+val RowIconMinSize = 24.dp
+
+private const val ROW_ICON_WIDTH_EM = 1.5f
+
+@Composable
+fun RowIcon(
+    icon: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified
+) {
+    val resolvedSize = if (fontSize.isSpecified) fontSize else LocalTextStyle.current.fontSize
+    val width = maxOf(RowIconMinSize, with(LocalDensity.current) { (resolvedSize * ROW_ICON_WIDTH_EM).toDp() })
+    Box(
+        modifier         = modifier.sizeIn(minWidth = width, minHeight = RowIconMinSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = icon, color = iconTint(icon), fontSize = fontSize)
+    }
+}
 
 @Composable
 fun MarkedDayMark(

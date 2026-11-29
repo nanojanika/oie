@@ -15,6 +15,8 @@ internal val MedicationStrings = mapOf(
     "med.taken"                  to mapOf(AppLanguage.ET to "✓ Võetud",           AppLanguage.EN to "✓ Taken"),
     "med.mark_taken"             to mapOf(AppLanguage.ET to "Märgi võetuks",      AppLanguage.EN to "Mark as taken"),
     "med.undo_taken"             to mapOf(AppLanguage.ET to "Tühista",            AppLanguage.EN to "Undo"),
+    "med.taken_announcement"     to mapOf(AppLanguage.ET to "{name}: võetud",     AppLanguage.EN to "{name}: taken"),
+    "med.untaken_announcement"   to mapOf(AppLanguage.ET to "{name}: võtmine tühistatud", AppLanguage.EN to "{name}: dose removed"),
     "med.delete_course_title"    to mapOf(AppLanguage.ET to "Kustuta ravimikuur?",     AppLanguage.EN to "Delete medication course?"),
     "med.taken_days"             to mapOf(AppLanguage.ET to "Võetud päevad",           AppLanguage.EN to "Taken days"),
     "med.taken_days_hint" to mapOf(

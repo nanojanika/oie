@@ -293,49 +293,12 @@ fun MedicationDayContent(
                     }
 
                     val isTaken = entry.id in takenEntryIds
-                    Row(
-                        modifier              = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 42.dp, bottom = Spacing.sm),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        if (isTaken) {
-                            Text(
-                                text  = AppStrings.get("med.taken", lang),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = color.copy(alpha = 0.70f)
-                            )
-                            if (!readOnly) TextButton(
-                                onClick        = { onUnmarkTaken(entry.id) },
-                                contentPadding = PaddingValues(
-                                    horizontal = 6.dp, vertical = 0.dp
-                                )
-                            ) {
-                                Text(
-                                    text  = AppStrings.get("med.undo_taken", lang),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                )
-                            }
-                        } else if (!readOnly) {
-                            Button(
-                                onClick        = { onMarkTaken(entry.id) },
-                                contentPadding = PaddingValues(
-                                    horizontal = 10.dp, vertical = 2.dp
-                                ),
-                                colors         = ButtonDefaults.buttonColors(
-                                    containerColor = color.copy(alpha = 0.15f),
-                                    contentColor   = color
-                                )
-                            ) {
-                                Text(
-                                    text  = AppStrings.get("med.mark_taken", lang),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                    }
+                    DoseTakenRow(
+                        displayName = displayName, takenLabel = AppStrings.get("med.taken", lang), isTaken = isTaken,
+                        color = color, canMark = !readOnly, canUndo = !readOnly, lang = lang,
+                        onMark = { onMarkTaken(entry.id) }, onUndo = { onUnmarkTaken(entry.id) },
+                        modifier = Modifier.padding(start = 42.dp, bottom = Spacing.sm)
+                    )
                     if (isTaken) {
                         EntryAuthorLine(
                             LocalDoseTakers.current.takerOf(entry.id, dateStr),
