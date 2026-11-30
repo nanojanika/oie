@@ -93,5 +93,6 @@ data class CorrelationResult(
     val markedDayNonMedicatedCount: Int = 0,
     val isPollenDataAvailable: Boolean = true,
     val markedDayPollenValues: List<PollenValueSummary> = emptyList(),
-    val allergySymptomPollenValues: List<SymptomPollenSummary> = emptyList()
+    val allergySymptomPollenValues: List<SymptomPollenSummary> = emptyList(),
+    val savedCopyUpTo: String? = null
 )

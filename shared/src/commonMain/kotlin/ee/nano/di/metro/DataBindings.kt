@@ -11,8 +11,10 @@ import ee.nano.data.local.DatabaseBuilderFactory
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.KeyValueStore
+import ee.nano.data.local.MeasuredPollenCache
 import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.NoBackupDirectory
+import ee.nano.data.local.RoomMeasuredPollenCache
 import ee.nano.data.local.SqlLoggingDriver
 import ee.nano.data.local.SymptomDao
 import ee.nano.data.local.UserProfileStore
@@ -89,6 +91,11 @@ object DatabaseBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideMedicationDao(database: DiaryDatabase): MedicationDao = database.medicationDao()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideMeasuredPollenCache(database: DiaryDatabase, clock: IClock): MeasuredPollenCache =
+        RoomMeasuredPollenCache(database.measuredPollenDao(), clock)
 }
 
 @BindingContainer
@@ -126,7 +133,8 @@ object RepositoryBindings {
         clock: IClock,
         scope: CoroutineScope,
         @Named(IO_DISPATCHER) io: CoroutineDispatcher,
-    ): IPollenRepository = PollenRepository(api = api, clock = clock, scope = scope, ioDispatcher = io)
+        savedCopy: MeasuredPollenCache,
+    ): IPollenRepository = PollenRepository(api = api, clock = clock, scope = scope, ioDispatcher = io, savedCopy = savedCopy)
 
     @Provides
     @SingleIn(AppScope::class)

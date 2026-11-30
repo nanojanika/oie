@@ -1,11 +1,14 @@
 package ee.nano.data.remote
 
+import ee.nano.data.local.MeasuredPollenCache
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.isPlaceholderValue
 import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.repository.IPollenRepository
+import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,7 +25,8 @@ class PollenRepository(
     private val api: PollenApiService,
     private val clock: IClock,
     scope: CoroutineScope,
-    ioDispatcher: CoroutineDispatcher
+    ioDispatcher: CoroutineDispatcher,
+    private val savedCopy: MeasuredPollenCache = MeasuredPollenCache.None
 ) : IPollenRepository {
 
     override suspend fun getPollenData(
@@ -64,6 +68,8 @@ class PollenRepository(
         @Volatile var servedKept = false
             private set
 
+        @Volatile private var answeredNow = false
+
         suspend fun rows(range: String): List<PollenMeasurement> {
             val bounds = range.split(",").mapNotNull { DateUtils.displayToIso(it.trim()) }
             val today = DateUtils.today(clock)
@@ -76,7 +82,33 @@ class PollenRepository(
                     else -> split(startIso, endIso, liveStart, today)
                 }
             }
+            if (answeredNow) save(rows, today)
             return rows.toList()
+        }
+
+        private suspend fun save(rows: List<PollenMeasurement>, today: String) {
+            val measured = rows.filterNot { it.fromSavedCopy || it.isForecast || (it.isPlaceholderValue() && it.date >= today) }
+            try {
+                savedCopy.save(measured)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Measured pollen could not be saved on the device", e)
+            }
+        }
+
+        private suspend fun savedRows(range: String): List<PollenMeasurement> {
+            val bounds = range.split(",").mapNotNull { DateUtils.displayToIso(it.trim()) }
+            if (bounds.size != 2) return emptyList()
+            val ids = indicators.split(",").mapNotNull { it.trim().toIntOrNull() }
+            return try {
+                savedCopy.read(station, ids, bounds[0], bounds[1])
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Saved measured pollen could not be read", e)
+                emptyList()
+            }
         }
 
         private suspend fun split(startIso: String, endIso: String, liveStart: String, today: String) = coroutineScope {
@@ -90,12 +122,19 @@ class PollenRepository(
             if (endIso >= today) call(range) else call(apiRange(startIso, today)).filter { it.date <= endIso }
 
         private suspend fun call(range: String): List<PollenMeasurement> {
-            val served = fetches.get(FetchKey(indicators, range, station), fresh) {
-                apiCall { api.getPollenData(indicators = indicators, range = range, stations = station.stationId) }
-                    .getOrThrow()
-                    .mapNotNull { it.toDomain() }
+            val served = try {
+                fetches.get(FetchKey(indicators, range, station), fresh) {
+                    apiCall { api.getPollenData(indicators = indicators, range = range, stations = station.stationId) }
+                        .getOrThrow()
+                        .mapNotNull { it.toDomain() }
+                }
+            } catch (e: RemoteFetchException) {
+                val saved = savedRows(range)
+                if (saved.isEmpty()) throw e
+                AppLog.w(TAG, "Ohuseire failed; serving the saved measured pollen", e)
+                return saved
             }
-            if (served.kept) servedKept = true
+            if (served.kept) servedKept = true else answeredNow = true
             return served.value
         }
     }
@@ -113,6 +152,8 @@ class PollenRepository(
     }
 
     companion object {
+        private const val TAG = "PollenRepository"
+
         const val MEASURED_INDICATORS = "44,47,48,49,51,57,59,62"
 
         const val LIVE_WINDOW_DAYS = 14

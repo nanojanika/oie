@@ -9,7 +9,8 @@ data class PollenMeasurement(
     val value: String,
     val station: Int,
     val indicator: Int,
-    val isForecast: Boolean = false
+    val isForecast: Boolean = false,
+    val fromSavedCopy: Boolean = false
 ) {
     val date: String = measured.take(ISO_DATE_LENGTH)
 
@@ -31,6 +32,9 @@ fun List<PollenMeasurement>.lastMeasuredDay(today: String): String? =
         .map { it.date to it }
         .filter { (date, row) -> date < today || (date == today && !row.isPlaceholderValue()) }
         .maxOfOrNull { it.first }
+
+fun List<PollenMeasurement>.savedCopyUpTo(): String? =
+    filter { it.fromSavedCopy && !it.isForecast }.maxOfOrNull { it.date }
 
 fun List<PollenMeasurement>.dominantReading(): PollenMeasurement? = maxByOrNull { it.concentration ?: 0f }
 

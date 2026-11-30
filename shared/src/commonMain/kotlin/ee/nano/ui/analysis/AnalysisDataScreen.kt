@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.savedCopyUpTo
+import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.common.CheckboxMenuItem
@@ -85,6 +87,11 @@ fun AnalysisDataContent(
             exit    = shrinkVertically() + fadeOut()
         ) {
             AnalysisDataControls(state, onEvent)
+        }
+
+        val savedCopyUpTo = uiState.measurements.savedCopyUpTo()
+        if (savedCopyUpTo != null && !uiState.isLoading && !uiState.loadFailed) {
+            SavedPollenCopyNote(savedCopyUpTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
         }
 
         Box(

@@ -10,6 +10,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.*
 import ee.nano.domain.model.isAnalysisRangeTooLong
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
+import ee.nano.domain.model.savedCopyUpTo
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
@@ -264,7 +265,8 @@ class GetEffectivenessTimelineUseCase(
                 timeline,
                 sortedComparisons,
                 unavailableStations,
-                selectedStation = station.takeIf { DateUtils.generateDateSequence(start, end).any { it !in recordStationsByDate } }
+                selectedStation = station.takeIf { DateUtils.generateDateSequence(start, end).any { it !in recordStationsByDate } },
+                savedCopyUpTo = fetched.flatMap { it.second.orEmpty() }.savedCopyUpTo()
             ))
         } catch (e: CancellationException) {
             throw e

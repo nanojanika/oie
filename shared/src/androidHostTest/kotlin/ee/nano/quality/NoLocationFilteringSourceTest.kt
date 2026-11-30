@@ -10,7 +10,12 @@ class NoLocationFilteringSourceTest {
 
     @Test
     fun `no DAO query filters records by station`() {
-        val daos = mainKotlinFiles().filter { "@Dao" in it.readText() }
+        val allDaos = mainKotlinFiles().filter { "@Dao" in it.readText() }
+        assertTrue(
+            "PUBLIC_STATION_DATA_DAOS has an entry that is no longer a DAO",
+            allDaos.map { it.name }.containsAll(PUBLIC_STATION_DATA_DAOS)
+        )
+        val daos = allDaos.filterNot { it.name in PUBLIC_STATION_DATA_DAOS }
         assertTrue("found no @Dao sources - the assertion would be vacuous", daos.size >= 3)
         assertTrue("DiaryDao.kt was not scanned", daos.any { it.name == "DiaryDao.kt" })
 
@@ -102,6 +107,8 @@ class NoLocationFilteringSourceTest {
     }
 
     private companion object {
+        val PUBLIC_STATION_DATA_DAOS = setOf("MeasuredPollenDao.kt")
+
         val ALLOWED = listOf(
             "CorrelationViewModel.kt" to "PollenStation.fromIdOrDefault(it.stationId) !in unavailableStations",
             "DiaryEntrySheet.kt" to "selected = station.id == stationId",

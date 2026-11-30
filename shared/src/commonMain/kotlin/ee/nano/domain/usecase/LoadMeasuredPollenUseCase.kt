@@ -70,7 +70,7 @@ class LoadMeasuredPollenUseCase(
                 val rows = fetch(key, refresh).filterNot { it.isForecast }
                 synchronized(guard) {
                     kept.removeAll { it.key == key }
-                    kept.addFirst(Answer(key, rows, ++generation))
+                    if (rows.none { it.fromSavedCopy }) kept.addFirst(Answer(key, rows, ++generation))
                     while (kept.size > KEPT_ANSWERS) kept.removeLast()
                 }
                 rows

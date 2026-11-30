@@ -48,6 +48,7 @@ import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.ui.pollen.SeverityLegendRow
 import ee.nano.ui.pollen.severityRangeLabel
 import ee.nano.ui.theme.subtleDivider
@@ -207,6 +208,8 @@ internal fun CorrelationResultCard(
                         modifier = Modifier.padding(Spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                     ) {
+                        result.savedCopyUpTo?.let { SavedPollenCopyNote(it) }
+
                         if (unavailableStations.isNotEmpty()) {
                             UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
                         }

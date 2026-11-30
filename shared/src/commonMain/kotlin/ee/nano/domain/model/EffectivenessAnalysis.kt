@@ -7,7 +7,8 @@ data class EffectivenessAnalysis(
     val timeline: List<DailyEffectiveness>,
     val pollenComparisons: List<PollenComparison>,
     val unavailableStations: Set<PollenStation> = emptySet(),
-    val selectedStation: PollenStation? = null
+    val selectedStation: PollenStation? = null,
+    val savedCopyUpTo: String? = null
 ) {
     val failedSelectedStation: PollenStation?
         get() = selectedStation?.takeIf { it in unavailableStations }

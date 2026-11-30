@@ -34,11 +34,11 @@ class DiaryDatabaseSmokeTest : PlatformDatabaseTest() {
     fun tearDown() = db.close()
 
     @Test
-    fun `a fresh file opens at 18 with the schema's identity hash and the guard triggers`() = runTest {
+    fun `a fresh file opens at 19 with the schema's identity hash and the guard triggers`() = runTest {
         val sqlite = RoomSql(db)
 
-        assertEquals(18, sqlite.version())
-        assertEquals(listOf(listOf(42L, IDENTITY_18)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
+        assertEquals(19, sqlite.version())
+        assertEquals(listOf(listOf(42L, IDENTITY_19)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
         assertEquals(
             setOf(
                 "diary_entries_one_self_entry_per_date_insert", "diary_entries_one_self_entry_per_date_update",
@@ -138,7 +138,7 @@ class DiaryDatabaseSmokeTest : PlatformDatabaseTest() {
     private companion object {
         const val DB_NAME = "pollen_diary_smoke.db"
 
-        const val IDENTITY_18 = "36c3d7e9c408a122fbc8ff8da610e000"
+        const val IDENTITY_19 = "e699ee466fc3503e315d1f846691a84f"
 
         val FRESH_SYMPTOMS = listOf(
             "Aevastamine" to "🤧", "Nohu" to "🤒", "Sügelus" to "🫳", "Köha" to "🗣",

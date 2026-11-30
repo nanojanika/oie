@@ -36,19 +36,19 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 18`() = runTest {
-        assertEquals((1..17).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..18).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 19`() = runTest {
+        assertEquals((1..18).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..19).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, RoomSql(openProductionDatabase()).version())
     }
 
     @Test
-    fun `a version 1 diary opens at 18 through the production builder with every row intact`() = runTest {
+    fun `a version 1 diary opens at 19 through the production builder with every row intact`() = runTest {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(18, db.version())
+        assertEquals(19, db.version())
 
         assertEquals(
             listOf(
@@ -418,7 +418,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(18, db.version())
+        assertEquals(19, db.version())
         assertEquals(
             listOf(listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null), listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)),
             db.rows("SELECT id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid FROM symptom_marks ORDER BY id")
@@ -444,6 +444,32 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         }
         db.execSQL("UPDATE symptom_marks SET author_uid = 'parent-uid' WHERE id = 8")
         assertEquals(listOf(listOf("parent-uid")), db.rows("SELECT author_uid FROM symptom_marks WHERE id = 8"))
+    }
+
+    @Test
+    fun `18 to 19 adds an empty measured pollen table keyed by station - indicator and date and keeps every diary row`() = runTest {
+        legacyDatabase(version = 18) { v -> if (v == 1) seedVersion1() }
+
+        val db = openProduction()
+
+        assertEquals(19, db.version())
+        assertEquals(emptyList(), db.rows("SELECT * FROM measured_pollen"))
+        assertEquals(
+            listOf(
+                listOf("station", "INTEGER", 1L, 1L), listOf("indicator", "INTEGER", 1L, 2L), listOf("date", "TEXT", 1L, 3L),
+                listOf("measured", "TEXT", 1L, 0L), listOf("value", "TEXT", 1L, 0L), listOf("remote_id", "INTEGER", 0L, 0L),
+                listOf("saved_at", "INTEGER", 1L, 0L)
+            ),
+            db.rows("SELECT name, type, \"notnull\", pk FROM pragma_table_info('measured_pollen') ORDER BY cid")
+        )
+        assertEquals(
+            listOf(listOf(1L, "2026-05-01", "kevad"), listOf(2L, "2026-05-02", "")),
+            db.rows("SELECT id, date, notes FROM diary_entries ORDER BY id")
+        )
+
+        db.execSQL("INSERT INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '3', NULL, 1000)")
+        db.execSQL("INSERT OR REPLACE INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '7', 12, 2000)")
+        assertEquals(listOf(listOf("7", 12L, 2000L)), db.rows("SELECT value, remote_id, saved_at FROM measured_pollen"))
     }
 
     @Test
@@ -581,7 +607,8 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
             DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
             DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16,
-            DiaryDatabase.MIGRATION_16_17, DiaryDatabase.MIGRATION_17_18
+            DiaryDatabase.MIGRATION_16_17, DiaryDatabase.MIGRATION_17_18,
+            DiaryDatabase.MIGRATION_18_19
         )
 
         val V1_SCHEMA = listOf(

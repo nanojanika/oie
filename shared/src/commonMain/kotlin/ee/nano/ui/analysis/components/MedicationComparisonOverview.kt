@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.PollenIndicator
@@ -143,6 +144,9 @@ fun MedicationComparisonOverview(
                 } else {
                     unavailableSelectedCityNote(uiState.analysis, lang)?.let { note ->
                         UnavailableSelectedCityNote(note)
+                    }
+                    uiState.analysis.savedCopyUpTo?.let { upTo ->
+                        SavedPollenCopyNote(upTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
                     }
 
                     val allComparisons = uiState.analysis.pollenComparisons.filter { it.evidence.hasExposure }

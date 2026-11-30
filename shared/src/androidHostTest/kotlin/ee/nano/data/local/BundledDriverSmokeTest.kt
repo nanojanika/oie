@@ -12,14 +12,14 @@ import kotlin.test.assertEquals
 class BundledDriverSmokeTest : PlatformDatabaseTest() {
 
     @Test
-    fun `the bundled driver opens a fresh file at 18 with the schema's identity hash and catalog`() = runTest {
+    fun `the bundled driver opens a fresh file at 19 with the schema's identity hash and catalog`() = runTest {
         testDatabasePath(DB_NAME)
         val db = DiaryDatabase.buildDatabase(testDatabaseBuilder(DB_NAME), BundledSQLiteDriver())
         try {
             val sqlite = RoomSql(db)
-            assertEquals(18, sqlite.version())
+            assertEquals(19, sqlite.version())
             assertEquals(
-                listOf(listOf(42L, "36c3d7e9c408a122fbc8ff8da610e000")),
+                listOf(listOf(42L, "e699ee466fc3503e315d1f846691a84f")),
                 sqlite.rows("SELECT id, identity_hash FROM room_master_table")
             )
             assertEquals(4, sqlite.rows("SELECT name FROM sqlite_master WHERE type = 'trigger'").size)

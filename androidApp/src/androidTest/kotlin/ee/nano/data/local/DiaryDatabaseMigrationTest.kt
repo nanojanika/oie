@@ -27,6 +27,7 @@ import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_14_15
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_15_16
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_16_17
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_17_18
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_18_19
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -402,7 +403,26 @@ class DiaryDatabaseMigrationTest {
     }
 
     @Test
-    fun schema17File_opensThroughTheProductionRoom3BuilderAt18WithItsRows() {
+    fun migration18To19_addsAnEmptyMeasuredPollenTableAndKeepsEveryRow() {
+        createDatabase(18).apply {
+            execSQL(
+                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid) " +
+                    "VALUES (1, '2026-05-01', 'FULL_DAY', NULL, 4, 'kevad', 1000, NULL, 23, 'SYNCED', 1000, NULL)"
+            )
+            close()
+        }
+
+        val db = runMigrationsAndValidate(19, MIGRATION_18_19)
+
+        assertEquals(emptyList<List<Any?>>(), db.rows("SELECT * FROM measured_pollen"))
+        assertEquals(listOf(listOf(1L, "kevad")), db.rows("SELECT id, notes FROM diary_entries"))
+        db.execSQL("INSERT INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '3', NULL, 1000)")
+        db.execSQL("INSERT OR REPLACE INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '7', 12, 2000)")
+        assertEquals(listOf(listOf("7", 12L)), db.rows("SELECT value, remote_id FROM measured_pollen"))
+    }
+
+    @Test
+    fun schema17File_opensThroughTheProductionRoom3BuilderAt19WithItsRows() {
         createDatabase(17).apply {
             execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0)")
             execSQL(
@@ -429,8 +449,8 @@ class DiaryDatabaseMigrationTest {
                 assertEquals(listOf("2026-05-02"), dao.getQuickMarksForDate("2026-05-02", "child-uid").map { it.date })
                 assertEquals("the outbox still sees the pending entry", 1, dao.observePendingOutboxCount().first())
             }
-            assertEquals(listOf(listOf(18L)), db.roomRows("PRAGMA user_version"))
-            assertEquals(listOf(listOf(IDENTITY_18)), db.roomRows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(listOf(listOf(19L)), db.roomRows("PRAGMA user_version"))
+            assertEquals(listOf(listOf(IDENTITY_19)), db.roomRows("SELECT identity_hash FROM room_master_table"))
             try {
                 runBlocking {
                     db.useWriterConnection { connection ->
@@ -467,7 +487,7 @@ class DiaryDatabaseMigrationTest {
                 assertEquals(4, dao.observePendingOutboxCount().first())
                 assertEquals(16, dao.getAllSymptomsOnce().size)
             }
-            assertEquals(listOf(listOf(18L)), db.roomRows("PRAGMA user_version"))
+            assertEquals(listOf(listOf(19L)), db.roomRows("PRAGMA user_version"))
             assertEquals(4, db.roomRows("SELECT name FROM sqlite_master WHERE type = 'trigger'").size)
             assertEquals(listOf(listOf("ok")), db.roomRows("PRAGMA integrity_check"))
         } finally {
@@ -561,7 +581,7 @@ class DiaryDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test-pollen_diary.db"
-        const val IDENTITY_18 = "36c3d7e9c408a122fbc8ff8da610e000"
+        const val IDENTITY_19 = "e699ee466fc3503e315d1f846691a84f"
         const val TALLINN = 23L
         const val ROOM_MASTER = "room_master_table"
     }

@@ -23,6 +23,10 @@ internal val PollenStrings = mapOf(
         AppLanguage.EN to "The Ohuseire.ee data source is not responding correctly right now; the problem is on the data source's side. " +
             "The pollen forecast is still available in the Forecast view."
     ),
+    "pollen.saved_copy_notice" to mapOf(
+        AppLanguage.ET to "Ohuseire ei ole kättesaadav – kuvatakse seadmesse salvestatud andmeid kuni %s.",
+        AppLanguage.EN to "Ohuseire is unavailable – showing saved data up to %s."
+    ),
     "pollen.source.latestMeasured" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
         AppLanguage.EN to "Latest measured data:"

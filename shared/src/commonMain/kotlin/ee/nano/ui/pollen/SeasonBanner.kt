@@ -30,6 +30,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenTrend
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PollenMeasurement
+import ee.nano.domain.model.savedCopyUpTo
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -58,6 +59,7 @@ fun SeasonBanner(
         if (iso.length == 10) DateUtils.isoToDisplay(iso) else date
     }
     val periodText = pollenPeriodText(dateRange, measurements, lang)
+    val savedCopyUpTo = measurements.savedCopyUpTo()
     val legendIndicator = measurements
         .map { it.indicator }
         .distinct()
@@ -110,6 +112,11 @@ fun SeasonBanner(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                 )
+            }
+
+            savedCopyUpTo?.let {
+                Spacer(Modifier.height(Spacing.sm))
+                SavedPollenCopyNote(it)
             }
 
             if (showLegend) {

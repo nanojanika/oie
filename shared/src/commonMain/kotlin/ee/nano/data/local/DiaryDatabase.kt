@@ -24,9 +24,10 @@ import kotlin.time.Clock
         MedicationRecord::class,
         MedicationEntry::class,
         MedicationTakenLog::class,
-        PendingRemoteCleanup::class
+        PendingRemoteCleanup::class,
+        SavedPollenMeasurement::class
     ],
-    version   = 18,
+    version   = 19,
     exportSchema = true
 )
 @ColumnTypeConverters(DiaryConverters::class)
@@ -36,6 +37,7 @@ abstract class DiaryDatabase : RoomDatabase() {
     abstract fun diaryDao(): DiaryDao
     abstract fun symptomDao(): SymptomDao
     abstract fun medicationDao(): MedicationDao
+    abstract fun measuredPollenDao(): MeasuredPollenDao
 
     companion object {
         const val DATABASE_NAME = "pollen_diary.db"
@@ -45,10 +47,21 @@ abstract class DiaryDatabase : RoomDatabase() {
             driver: SQLiteDriver,
         ): DiaryDatabase =
             builder
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
             .addCallback(PrepopulateCallback())
             .setDriver(driver)
             .build()
+
+        @Suppress("MagicNumber")
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `measured_pollen` (`station` INTEGER NOT NULL, `indicator` INTEGER NOT NULL, " +
+                        "`date` TEXT NOT NULL, `measured` TEXT NOT NULL, `value` TEXT NOT NULL, `remote_id` INTEGER, " +
+                        "`saved_at` INTEGER NOT NULL, PRIMARY KEY(`station`, `indicator`, `date`))"
+                )
+            }
+        }
 
         @Suppress("MagicNumber")
         val MIGRATION_17_18 = object : Migration(17, 18) {

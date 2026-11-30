@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.model.medicationPeriodsOf
+import ee.nano.domain.model.savedCopyUpTo
 import ee.nano.util.IClock
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
@@ -334,7 +335,7 @@ class CorrelationViewModel(
                 }
                 ensureActive()
                 _uiState.value = CorrelationUiState.Ready(
-                    result = result,
+                    result = result.copy(savedCopyUpTo = pollenByStation.values.flatten().savedCopyUpTo()),
                     unavailableStations = unavailableStations,
                     excludedRecordCount = excludedRecordCount
                 )
