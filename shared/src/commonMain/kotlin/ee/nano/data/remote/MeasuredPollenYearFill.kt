@@ -1,0 +1,95 @@
+package ee.nano.data.remote
+
+import ee.nano.data.local.MeasuredPollenYearFillSetup
+import ee.nano.data.local.YearFillMark
+import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.model.PollenMeasurement
+import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+internal class MeasuredPollenYearFill(
+    private val setup: MeasuredPollenYearFillSetup,
+    private val clock: IClock,
+    private val scope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher,
+    private val fetch: suspend (station: PollenStation, startIso: String, endIso: String) -> List<PollenMeasurement>
+) {
+    private val running = Mutex()
+
+    private val indicators = PollenRepository.MEASURED_INDICATORS.split(",").map { it.trim().toInt() }
+
+    @Volatile private var pausedUntil: Instant? = null
+
+    fun request() {
+        if (running.isLocked || isPaused()) return
+        scope.launch(dispatcher) {
+            if (!running.tryLock()) return@launch
+            try {
+                delay(START_DELAY)
+                if (!isPaused()) fillYear()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                pausedUntil = clock.nowInstant() + RETRY_PAUSE
+                AppLog.w(TAG, "Measured pollen of the year could not be saved; trying again later", e)
+            } finally {
+                running.unlock()
+            }
+        }
+    }
+
+    private fun isPaused(): Boolean = pausedUntil?.let { clock.nowInstant() < it } == true
+
+    private suspend fun fillYear() {
+        val today = DateUtils.today(clock)
+        val yearStart = today.take(YEAR_LENGTH) + "-01-01"
+        setup.stations.since(yearStart).sortedBy { it.id }.forEach { station ->
+            currentCoroutineContext().ensureActive()
+            fill(station, yearStart, today)
+        }
+    }
+
+    private suspend fun fill(station: PollenStation, yearStart: String, today: String) {
+        val mark = setup.ledger.read(station)
+        if (mark?.filledOn == today) return
+        val saved = setup.savedCopy.read(station, indicators, yearStart, today)
+        val settled = mark?.settledThrough?.takeIf { through -> through >= yearStart && saved.any { it.date <= through } }
+        val completeDays = saved.groupBy { it.date }
+            .filterValues { rows -> rows.mapTo(HashSet()) { it.indicator }.containsAll(indicators) }
+            .keys
+        val missing = days(from = settled?.let { DateUtils.nextDay(it) } ?: yearStart, through = today)
+            .filterNot { it in completeDays }
+        val fetched = if (missing.isEmpty()) emptyList() else fetch(station, missing.first(), missing.last())
+        val lastPublished = (saved + fetched).filter { it.date < today }.maxOfOrNull { it.date }
+        val settledNow = lastPublished?.let { minOf(it, DateUtils.addDays(today, -PollenRepository.LIVE_WINDOW_DAYS)) }
+        setup.ledger.write(station, YearFillMark(filledOn = today, settledThrough = listOfNotNull(settled, settledNow).maxOrNull().orEmpty()))
+        AppLog.i(TAG) { "Measured pollen of the year saved for station ${station.id}: ${missing.firstOrNull()}..${missing.lastOrNull()}" }
+    }
+
+    private fun days(from: String, through: String): List<String> =
+        generateSequence(from) { DateUtils.nextDay(it) }.takeWhile { it <= through }.toList()
+
+    companion object {
+        private const val TAG = "MeasuredPollenYearFill"
+
+        private const val YEAR_LENGTH = 4
+
+        val START_DELAY: Duration = 5.seconds
+
+        val RETRY_PAUSE: Duration = 1.hours
+    }
+}

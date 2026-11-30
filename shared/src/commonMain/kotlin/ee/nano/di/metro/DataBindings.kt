@@ -11,9 +11,12 @@ import ee.nano.data.local.DatabaseBuilderFactory
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.KeyValueStore
+import ee.nano.data.local.KeyValueYearFillLedger
 import ee.nano.data.local.MeasuredPollenCache
+import ee.nano.data.local.MeasuredPollenYearFillSetup
 import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.NoBackupDirectory
+import ee.nano.data.local.RecordedPollenStations
 import ee.nano.data.local.RoomMeasuredPollenCache
 import ee.nano.data.local.SqlLoggingDriver
 import ee.nano.data.local.SymptomDao
@@ -96,6 +99,16 @@ object DatabaseBindings {
     @SingleIn(AppScope::class)
     fun provideMeasuredPollenCache(database: DiaryDatabase, clock: IClock): MeasuredPollenCache =
         RoomMeasuredPollenCache(database.measuredPollenDao(), clock)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideMeasuredPollenYearFillSetup(
+        database: DiaryDatabase,
+        savedCopy: MeasuredPollenCache,
+        profile: IUserProfileRepository,
+        @Named(UserProfileStore.PREFS_NAME) prefs: KeyValueStore,
+    ): MeasuredPollenYearFillSetup =
+        MeasuredPollenYearFillSetup(savedCopy, RecordedPollenStations(database.diaryDao(), profile), KeyValueYearFillLedger(prefs))
 }
 
 @BindingContainer
@@ -133,8 +146,9 @@ object RepositoryBindings {
         clock: IClock,
         scope: CoroutineScope,
         @Named(IO_DISPATCHER) io: CoroutineDispatcher,
-        savedCopy: MeasuredPollenCache,
-    ): IPollenRepository = PollenRepository(api = api, clock = clock, scope = scope, ioDispatcher = io, savedCopy = savedCopy)
+        yearFill: MeasuredPollenYearFillSetup,
+    ): IPollenRepository =
+        PollenRepository(api = api, clock = clock, scope = scope, ioDispatcher = io, savedCopy = yearFill.savedCopy, yearFillSetup = yearFill)
 
     @Provides
     @SingleIn(AppScope::class)

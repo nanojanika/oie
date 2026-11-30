@@ -1,6 +1,7 @@
 package ee.nano.data.remote
 
 import ee.nano.data.local.MeasuredPollenCache
+import ee.nano.data.local.MeasuredPollenYearFillSetup
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.RemoteErrorKind
@@ -26,7 +27,8 @@ class PollenRepository(
     private val clock: IClock,
     scope: CoroutineScope,
     ioDispatcher: CoroutineDispatcher,
-    private val savedCopy: MeasuredPollenCache = MeasuredPollenCache.None
+    private val savedCopy: MeasuredPollenCache = MeasuredPollenCache.None,
+    yearFillSetup: MeasuredPollenYearFillSetup? = null
 ) : IPollenRepository {
 
     override suspend fun getPollenData(
@@ -64,7 +66,15 @@ class PollenRepository(
         return rows
     }
 
-    private inner class Request(val indicators: String, val station: PollenStation, val fresh: Boolean) {
+    private suspend fun fillSavedCopy(station: PollenStation, startIso: String, endIso: String): List<PollenMeasurement> =
+        Request(MEASURED_INDICATORS, station, fresh = true, background = true).rows(apiRange(startIso, endIso))
+
+    private inner class Request(
+        val indicators: String,
+        val station: PollenStation,
+        val fresh: Boolean,
+        val background: Boolean = false
+    ) {
         @Volatile var servedKept = false
             private set
 
@@ -82,7 +92,10 @@ class PollenRepository(
                     else -> split(startIso, endIso, liveStart, today)
                 }
             }
-            if (answeredNow) save(rows, today)
+            if (answeredNow) {
+                save(rows, today)
+                if (!background) yearFill?.request()
+            }
             return rows.toList()
         }
 
@@ -93,6 +106,7 @@ class PollenRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (background) throw e
                 AppLog.w(TAG, "Measured pollen could not be saved on the device", e)
             }
         }
@@ -123,12 +137,13 @@ class PollenRepository(
 
         private suspend fun call(range: String): List<PollenMeasurement> {
             val served = try {
-                fetches.get(FetchKey(indicators, range, station), fresh) {
+                (if (background) backgroundFetches else fetches).get(FetchKey(indicators, range, station), fresh) {
                     apiCall { api.getPollenData(indicators = indicators, range = range, stations = station.stationId) }
                         .getOrThrow()
                         .mapNotNull { it.toDomain() }
                 }
             } catch (e: RemoteFetchException) {
+                if (background) throw e
                 val saved = savedRows(range)
                 if (saved.isEmpty()) throw e
                 AppLog.w(TAG, "Ohuseire failed; serving the saved measured pollen", e)
@@ -173,6 +188,19 @@ class PollenRepository(
         keep = { it.isNotEmpty() }
     )
 
+    private val backgroundFetches = SharedFetches<FetchKey, List<PollenMeasurement>>(
+        scope = scope,
+        dispatcher = ioDispatcher,
+        clock = clock,
+        limits = SharedFetchLimits(timeout = Sharing.BACKGROUND_FETCH_TIMEOUT, maxEntries = 1),
+        failure = ::callerFailure,
+        keep = { false }
+    )
+
+    private val yearFill = yearFillSetup?.let { setup ->
+        MeasuredPollenYearFill(setup = setup, clock = clock, scope = scope, dispatcher = ioDispatcher, fetch = ::fillSavedCopy)
+    }
+
     private fun callerFailure(shared: Throwable): RemoteFetchException = when (shared) {
         is CancellationException -> RemoteFetchException(RemoteErrorKind.OFFLINE, "Ohuseire fetch was cancelled", shared)
         else -> RemoteFetchException(shared.remoteErrorKind(), shared.message ?: "Ohuseire fetch failed", shared)
@@ -184,6 +212,10 @@ class PollenRepository(
         private const val FETCH_TIMEOUT_SECONDS = 20L
 
         val FETCH_TIMEOUT: Duration = FETCH_TIMEOUT_SECONDS.seconds
+
+        private const val BACKGROUND_FETCH_TIMEOUT_SECONDS = 60L
+
+        val BACKGROUND_FETCH_TIMEOUT: Duration = BACKGROUND_FETCH_TIMEOUT_SECONDS.seconds
 
         private const val PIECES_PER_RANGE = 2
 
