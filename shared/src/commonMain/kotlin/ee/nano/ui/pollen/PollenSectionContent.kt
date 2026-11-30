@@ -52,7 +52,8 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
-import ee.nano.ui.common.ErrorState
+import ee.nano.ui.common.ErrorMessage
+import ee.nano.ui.common.errorStateMessageKey
 import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -252,7 +253,13 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
     val medicationPeriods = if (state.showMedications) state.medicationPeriods else emptyList()
     when (val pollen = state.pollen) {
         is PollenUiState.Loading -> LoadingState()
-        is PollenUiState.Error   -> ErrorState(pollen.kind) { onEvent(PollenEvent.Refresh) }
+        is PollenUiState.Error   -> PollenErrorContent(
+            error            = pollen,
+            station          = state.selectedStation,
+            lastMeasuredDate = state.selectedContext.lastMeasuredDate,
+            dateRange        = state.shownPeriod?.range ?: state.selectedContext.dateRange,
+            onRetry          = { onEvent(PollenEvent.Refresh) }
+        )
         is PollenUiState.Success -> when (state.activeTab) {
             ActiveTab.CURRENT -> CurrentTab(
                 state             = pollen,
@@ -279,6 +286,41 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
         }
     }
 }
+
+@Composable
+internal fun PollenErrorContent(
+    error:            PollenUiState.Error,
+    onRetry:          () -> Unit,
+    modifier:         Modifier = Modifier,
+    station:          PollenStation = PollenStation.DEFAULT,
+    lastMeasuredDate: String? = null,
+    dateRange:        DateRange? = null
+) {
+    val lang = LocalAppLanguage.current
+    LazyColumn(
+        modifier            = modifier.fillMaxSize(),
+        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+    ) {
+        item {
+            SeasonBanner(
+                station          = station,
+                lastMeasuredDate = lastMeasuredDate,
+                dateRange        = dateRange
+            )
+        }
+        item {
+            ErrorMessage(
+                message  = AppStrings.get(pollenErrorMessageKey(error), lang),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                onRetry  = onRetry
+            )
+        }
+    }
+}
+
+internal fun pollenErrorMessageKey(error: PollenUiState.Error): String =
+    if (error.sourceServerFailure) "pollen.error.source_server" else errorStateMessageKey(error.kind)
 
 @Composable
 fun CurrentTab(

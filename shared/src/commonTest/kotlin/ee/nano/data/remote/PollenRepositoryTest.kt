@@ -3,6 +3,7 @@ package ee.nano.data.remote
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.virtualTimeAppScope
 import ee.nano.util.DateUtils
@@ -15,6 +16,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -153,6 +155,17 @@ class PollenRepositoryTest {
         val failure = runCatching { repository.getPollenData("25.09.2026,07.10.2026", PollenStation.TALLINN) }
 
         assertEquals(RemoteErrorKind.SERVER, kindOf(failure.exceptionOrNull()))
+        assertTrue(failure.exceptionOrNull()!!.isSourceServerFailure(), "a 5xx stays readable as the source being down")
+    }
+
+    @Test
+    fun `an http 4xx status reaches the caller as a server fault that is not the source being down`() = runTest {
+        val repository = PollenRepository(FailingPollenApiService { throw HttpStatusException(404) }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+
+        val failure = runCatching { repository.getPollenData("25.09.2026,07.10.2026", PollenStation.TALLINN) }.exceptionOrNull()
+
+        assertEquals(RemoteErrorKind.SERVER, kindOf(failure))
+        assertFalse(failure!!.isSourceServerFailure())
     }
 
     @Test

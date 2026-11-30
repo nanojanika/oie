@@ -402,44 +402,48 @@ private fun DataContentArea(
                     )
                 }
 
-                uiState.loadFailed -> Box(
-                    modifier         = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                        .padding(Spacing.lg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                uiState.loadFailed -> NoChartWithLegend(uiState.selectedIndicatorIds) {
+                    Box(
+                        modifier         = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(Spacing.lg),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text  = AppStrings.get("error.title", lang),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center
-                        )
-                        TextButton(onClick = onRetry) { Text(AppStrings.get("error.retry", lang)) }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            Text(
+                                text  = AppStrings.get("error.title", lang),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
+                            TextButton(onClick = onRetry) { Text(AppStrings.get("error.retry", lang)) }
+                        }
                     }
                 }
 
-                uiState.measurements.isEmpty() -> Box(
-                    modifier         = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                uiState.measurements.isEmpty() -> NoChartWithLegend(uiState.selectedIndicatorIds) {
+                    Box(
+                        modifier         = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("📊", fontSize = EmojiSize.EmptyState)
-                        Text(
-                            text  = AppStrings.get("analysis.no_data_period", lang),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            Text("📊", fontSize = EmojiSize.EmptyState)
+                            Text(
+                                text  = AppStrings.get("analysis.no_data_period", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
 

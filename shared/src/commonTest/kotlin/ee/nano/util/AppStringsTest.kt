@@ -189,6 +189,15 @@ class AppStringsTest {
     }
 
     @Test
+    fun `the source side pollen error names ohuseire and points to the forecast in both languages`() {
+        val et = AppStrings.get("pollen.error.source_server", AppLanguage.ET)
+        val en = AppStrings.get("pollen.error.source_server", AppLanguage.EN)
+
+        assertTrue("Ohuseire" in et && "Prognoos" in et && "andmeallika poolel" in et, et)
+        assertTrue("Ohuseire" in en && "Forecast" in en && "data source" in en, en)
+    }
+
+    @Test
     fun `threshold numbers never live in the string table`() {
         listOf("legend.severity.low", "legend.severity.moderate", "legend.severity.high",
                "analysis.color_legend.low", "analysis.color_legend.mod",

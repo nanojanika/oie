@@ -87,7 +87,7 @@ fun PollenHistoryView(
                     lastMeasuredDate = lastMeasuredDate,
                     dateRange = dateRange,
                     measurements = measurements,
-                    showLegend = false
+                    showLegend = measurements.isEmpty()
                 )
             }
 

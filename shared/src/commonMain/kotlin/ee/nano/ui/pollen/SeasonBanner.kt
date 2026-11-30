@@ -116,11 +116,7 @@ fun SeasonBanner(
                 Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
-                        PollenSeverityLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, legendIndicator, lang))
-                        PollenSeverityLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, legendIndicator, lang))
-                        PollenSeverityLegendItem(PollenSeverity.HIGH,     severityRangeLabel(PollenSeverity.HIGH, legendIndicator, lang))
-                    }
+                    PollenLevelLegendRow(indicator = legendIndicator, spacing = if (compactHeight) 16.dp else 20.dp)
 
                     FlowRow(
                         modifier              = Modifier.fillMaxWidth(),
@@ -223,6 +219,16 @@ internal fun SeverityLegendRow(spacing: Dp, modifier: Modifier = Modifier, items
             items()
         }
         SeverityInfoButton()
+    }
+}
+
+@Composable
+internal fun PollenLevelLegendRow(indicator: PollenIndicator?, spacing: Dp, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    SeverityLegendRow(spacing = spacing, modifier = modifier) {
+        PollenSeverityLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, indicator, lang))
+        PollenSeverityLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, indicator, lang))
+        PollenSeverityLegendItem(PollenSeverity.HIGH,     severityRangeLabel(PollenSeverity.HIGH, indicator, lang))
     }
 }
 

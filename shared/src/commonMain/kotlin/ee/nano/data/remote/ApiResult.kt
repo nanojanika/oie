@@ -28,6 +28,6 @@ suspend fun <T> apiCall(block: suspend () -> T): ApiResult<T> =
 
 fun <T> ApiResult<T>.getOrThrow(): T = when (this) {
     is ApiResult.Success -> value
-    is ApiResult.HttpError -> throw RemoteFetchException(RemoteErrorKind.SERVER, "HTTP $code", cause)
+    is ApiResult.HttpError -> throw RemoteFetchException(RemoteErrorKind.SERVER, "HTTP $code", cause, httpStatus = code)
     is ApiResult.NetworkError -> throw RemoteFetchException(RemoteErrorKind.OFFLINE, "Network failure", cause)
 }

@@ -17,6 +17,12 @@ internal val PollenStrings = mapOf(
         AppLanguage.ET to "Mõõdetud õietolmuandmed pärinevad Keskkonnauuringute Keskuse ohuseire.ee teenusest.",
         AppLanguage.EN to "Measured pollen data is provided through the Environmental Research Centre's ohuseire.ee service."
     ),
+    "pollen.error.source_server" to mapOf(
+        AppLanguage.ET to "Ohuseire.ee andmeallikas ei vasta praegu korrektselt, viga on andmeallika poolel. " +
+            "Õietolmu prognoos on endiselt saadaval vaates Prognoos.",
+        AppLanguage.EN to "The Ohuseire.ee data source is not responding correctly right now; the problem is on the data source's side. " +
+            "The pollen forecast is still available in the Forecast view."
+    ),
     "pollen.source.latestMeasured" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
         AppLanguage.EN to "Latest measured data:"

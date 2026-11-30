@@ -13,6 +13,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.lastMeasuredDay
 import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.model.PollenDataPoint
 import ee.nano.domain.model.SymptomRecord
@@ -76,7 +77,7 @@ sealed class PollenUiState {
         val lastMeasuredDate: String?,
         val latestKnown: Boolean = true
     ) : PollenUiState()
-    data class Error(val kind: RemoteErrorKind) : PollenUiState()
+    data class Error(val kind: RemoteErrorKind, val sourceServerFailure: Boolean = false) : PollenUiState()
 }
 
 class PollenViewModel(
@@ -308,7 +309,7 @@ class PollenViewModel(
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "fetchPollenData failed", e)
-                _pollenState.value = PollenUiState.Error(e.remoteErrorKind())
+                _pollenState.value = PollenUiState.Error(e.remoteErrorKind(), sourceServerFailure = e.isSourceServerFailure())
             }
         }
     }

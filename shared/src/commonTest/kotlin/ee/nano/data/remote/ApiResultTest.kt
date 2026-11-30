@@ -3,6 +3,7 @@ package ee.nano.data.remote
 import ee.nano.data.repository.ForecastTimeoutException
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.remoteErrorKind
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -14,8 +15,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class ApiResultTest {
@@ -76,6 +79,23 @@ class ApiResultTest {
     fun `a plain io failure - such as the forecast timeout - reads as offline`() {
         assertEquals(RemoteErrorKind.OFFLINE, IOException("timed out").remoteErrorKind())
         assertEquals(RemoteErrorKind.SERVER, RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500").remoteErrorKind())
+    }
+
+    @Test
+    fun `only a 5xx status reads as the source being down`() = runTest {
+        suspend fun thrownBy(failure: Exception): Throwable =
+            runCatching { apiCall<Int> { throw failure }.getOrThrow() }.exceptionOrNull()!!
+
+        listOf(500, 502, 503, 599).forEach { code ->
+            val down = thrownBy(HttpStatusException(code))
+            assertTrue(down.isSourceServerFailure(), "HTTP $code")
+            assertTrue(RemoteFetchException(RemoteErrorKind.SERVER, "shared fetch failed", down).isSourceServerFailure(), "wrapped HTTP $code")
+        }
+        listOf(400, 404, 429).forEach { code ->
+            assertFalse(thrownBy(HttpStatusException(code)).isSourceServerFailure(), "HTTP $code")
+        }
+        assertFalse(thrownBy(IOException("no route")).isSourceServerFailure())
+        assertFalse(SerializationException("bad body").isSourceServerFailure())
     }
 
     private fun kindThrownBy(result: ApiResult<Int>): RemoteErrorKind {

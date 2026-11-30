@@ -116,6 +116,29 @@ class PollenViewModelTest {
     }
 
     @Test
+    fun `an ohuseire 5xx marks the error as the source being down and names it in the message`() = runTest {
+        listOf(503 to true, 404 to false).forEach { (status, sourceDown) ->
+            val failure = RemoteFetchException(
+                RemoteErrorKind.SERVER, "Ohuseire fetch failed",
+                RemoteFetchException(RemoteErrorKind.SERVER, "HTTP $status", httpStatus = status)
+            )
+            val repository = object : IPollenRepository {
+                override suspend fun getPollenData(range: String, station: PollenStation): List<PollenMeasurement> = throw failure
+                override suspend fun getPollenDataCustom(indicators: String, range: String, station: PollenStation): List<PollenMeasurement> = throw failure
+                override suspend fun getPollenDataForMonth(year: Int, month: Int, station: PollenStation): List<PollenMeasurement> = throw failure
+            }
+            val viewModel = pollenViewModel(repository = repository, profileStore = FakeUserProfileRepository())
+
+            viewModel.fetchPollenData()
+            advanceUntilIdle()
+
+            val error = PollenUiState.Error(RemoteErrorKind.SERVER, sourceServerFailure = sourceDown)
+            assertEquals(error, viewModel.pollenState.value)
+            assertEquals(if (sourceDown) "pollen.error.source_server" else "error.server", pollenErrorMessageKey(error))
+        }
+    }
+
+    @Test
     fun `a failed load shows the error state and logs the cause instead of carrying it`() = runTest {
         val failure = IllegalStateException("socket closed at ohuseire")
         val repository = object : IPollenRepository {

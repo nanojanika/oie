@@ -34,29 +34,36 @@ fun ErrorState(kind: RemoteErrorKind, modifier: Modifier = Modifier, onRetry: ()
         modifier         = modifier.fillMaxSize().padding(Spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Text("⚠️", fontSize = EmojiSize.Hero)
-            Text(
-                text       = AppStrings.get("error.title", lang),
-                style      = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign  = TextAlign.Center
-            )
-            Text(
-                text      = AppStrings.get(errorStateMessageKey(kind), lang),
-                style     = MaterialTheme.typography.bodySmall,
-                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Button(onClick = onRetry) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(Spacing.sm))
-                Text(AppStrings.get("error.retry", lang))
-            }
+        ErrorMessage(message = AppStrings.get(errorStateMessageKey(kind), lang), onRetry = onRetry)
+    }
+}
+
+@Composable
+fun ErrorMessage(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+    val lang = LocalAppLanguage.current
+    Column(
+        modifier            = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+    ) {
+        Text("⚠️", fontSize = EmojiSize.Hero)
+        Text(
+            text       = AppStrings.get("error.title", lang),
+            style      = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign  = TextAlign.Center
+        )
+        Text(
+            text      = message,
+            style     = MaterialTheme.typography.bodySmall,
+            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        Button(onClick = onRetry) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Spacing.sm))
+            Text(AppStrings.get("error.retry", lang))
         }
     }
 }
