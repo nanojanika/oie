@@ -5,6 +5,9 @@ import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.model.FORECAST_PAST_DAYS
+import ee.nano.domain.model.MeasuredPollenFailure
+import ee.nano.domain.model.isSourceServerFailure
+import ee.nano.domain.model.measuredPollenFailure
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.isPlaceholderValue
 import ee.nano.domain.model.lastMeasuredDay
@@ -33,7 +36,13 @@ data class StationPollen(
 
 data class MultiStationPollen(
     val perStation: Map<PollenStation, List<PollenMeasurement>>,
-    val failedStations: Set<PollenStation>
+    val failedStations: Set<PollenStation>,
+    val sourceServerFailure: Boolean = false
+)
+
+data class MergedPollen(
+    val measurements: List<PollenMeasurement>,
+    val measuredFailure: MeasuredPollenFailure? = null
 )
 
 class GetMergedPollenDataUseCase(
@@ -46,20 +55,29 @@ class GetMergedPollenDataUseCase(
         startIso: String,
         endIso: String,
         station: PollenStation
-    ): List<PollenMeasurement> {
-        if (indicatorIds.isEmpty()) return emptyList()
+    ): List<PollenMeasurement> = withMeasuredStatus(indicatorIds, startIso, endIso, station).measurements
+
+    suspend fun withMeasuredStatus(
+        indicatorIds: Set<Int>,
+        startIso: String,
+        endIso: String,
+        station: PollenStation
+    ): MergedPollen {
+        if (indicatorIds.isEmpty()) return MergedPollen(emptyList())
         val today = DateUtils.today(clock)
 
+        var failure: MeasuredPollenFailure? = null
         val measured = try {
             fetchMeasured(startIso, endIso, station, today)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Measured pollen load failed", e)
+            failure = e.measuredPollenFailure()
             emptyList()
         }
 
-        return mergeWithForecast(indicatorIds, startIso, endIso, station, measured, today)
+        return MergedPollen(mergeWithForecast(indicatorIds, startIso, endIso, station, measured, today), failure)
     }
 
     suspend fun forStations(
@@ -77,23 +95,24 @@ class GetMergedPollenDataUseCase(
         val results = coroutineScope {
             distinct.map { station ->
                 async {
-                    val measured = try {
-                        fetchMeasured(startIso, endIso, station, today)
+                    try {
+                        val measured = fetchMeasured(startIso, endIso, station, today)
+                        StationPollen(station, measuredOnly(indicatorIds, startIso, endIso, measured, today)) to null
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         AppLog.w(TAG, "Measured pollen load failed for one station", e)
-                        null
+                        null to e
                     }
-                    measured?.let { StationPollen(station, measuredOnly(indicatorIds, startIso, endIso, it, today)) }
                 }
             }.awaitAll()
         }
 
-        val perStation = results.filterNotNull().associate { it.station to it.measurements }
+        val perStation = results.mapNotNull { it.first }.associate { it.station to it.measurements }
         return MultiStationPollen(
             perStation = perStation,
-            failedStations = distinct - perStation.keys
+            failedStations = distinct - perStation.keys,
+            sourceServerFailure = results.any { it.second?.isSourceServerFailure() == true }
         )
     }
 

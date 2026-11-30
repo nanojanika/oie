@@ -1,5 +1,8 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.PollenMeasurement
+import ee.nano.domain.model.MeasuredPollenFailure
+import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.util.DateUtils
 import ee.nano.testsupport.today
@@ -15,6 +18,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
+import ee.nano.domain.usecase.MergedPollen
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
@@ -265,13 +269,13 @@ class AnalysisDataLoaderTest {
     @Test
     fun `parent-written data that arrives while it is hidden is kept without a reload and shows once the gate opens`() = runTest {
         uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
-        coEvery { getMergedPollenData(any(), any(), any(), any()) } returns emptyList()
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(emptyList())
         showOwnData = false
         val loader = loader()
 
         loader.seedParentWritten()
         advanceUntilIdle()
-        coVerify(exactly = 0) { getMergedPollenData(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
 
         showOwnData = true
         loader.fetchData()
@@ -299,9 +303,30 @@ class AnalysisDataLoaderTest {
     }
 
     @Test
+    fun `a failed measured fetch keeps the load and tells the table and trend tabs why the pollen cells are empty`() = runTest {
+        uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
+        val failure = MeasuredPollenFailure(RemoteErrorKind.SERVER, sourceServer = true)
+        val forecastRow = PollenMeasurement(measured = "2026-11-30 00:00:00", value = "0", station = 23, indicator = 1, isForecast = true)
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(listOf(forecastRow), failure)
+        val loader = loader()
+
+        loader.fetchData()
+        advanceUntilIdle()
+
+        assertFalse(uiState.value.loadFailed)
+        assertEquals(failure, uiState.value.measuredPollenFailure)
+        assertEquals(listOf(forecastRow), uiState.value.measurements)
+
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(emptyList())
+        loader.fetchData()
+        advanceUntilIdle()
+        assertEquals(null, uiState.value.measuredPollenFailure)
+    }
+
+    @Test
     fun `a failed pollen fetch fails the load`() = runTest {
         uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
-        coEvery { getMergedPollenData(any(), any(), any(), any()) } throws IllegalStateException("offline")
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } throws IllegalStateException("offline")
         val loader = loader()
 
         loader.fetchData()
@@ -311,7 +336,7 @@ class AnalysisDataLoaderTest {
         assertFalse(uiState.value.isLoading)
         assertEquals(1, appLog.count("AnalysisDataViewModel") { it.startsWith("analysis data load failed") })
 
-        coEvery { getMergedPollenData(any(), any(), any(), any()) } returns emptyList()
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(emptyList())
         loader.fetchData()
         advanceUntilIdle()
         assertFalse(uiState.value.loadFailed)
@@ -320,22 +345,22 @@ class AnalysisDataLoaderTest {
     @Test
     fun `an own synced entry without symptoms or allergens still reloads, as the external entries did`() = runTest {
         uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
-        coEvery { getMergedPollenData(any(), any(), any(), any()) } returns emptyList()
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(emptyList())
         val loader = loader()
         loader.fetchData()
         advanceUntilIdle()
-        coVerify(exactly = 1) { getMergedPollenData(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
 
         loader.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(PlacedDiaryEntry(DiaryEntry(id = 90, date = "2026-05-08", createdAt = 50))))
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { getMergedPollenData(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
     }
 
     @Test
     fun `the setters reload only when their data changes`() = runTest {
         uiState.value = uiState.value.copy(selectedIndicatorIds = setOf(1))
-        coEvery { getMergedPollenData(any(), any(), any(), any()) } returns emptyList()
+        coEvery { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) } returns MergedPollen(emptyList())
         val loader = loader()
         val marks = listOf(SymptomMark(date = "2026-05-20"))
         val record = MedicationRecord(id = 60, name = "Allergodil")
@@ -347,11 +372,11 @@ class AnalysisDataLoaderTest {
         loader.clearOwnRemoteData()
         loader.setSyncedSymptomRecords(emptyList())
         advanceUntilIdle()
-        coVerify(exactly = 1) { getMergedPollenData(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
 
         loader.setExternalMedicationData(emptyList(), listOf(record))
         advanceUntilIdle()
-        coVerify(exactly = 2) { getMergedPollenData(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
     }
 
     private companion object {

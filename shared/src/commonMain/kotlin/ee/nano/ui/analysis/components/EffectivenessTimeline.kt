@@ -1,12 +1,13 @@
 package ee.nano.ui.analysis.components
 
+import ee.nano.ui.analysis.AnalysisLoadError
+import ee.nano.ui.analysis.sourceServerDetailKey
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,18 +51,12 @@ fun EffectivenessTimeline(
             is EffectivenessTimelineUiState.Loading -> {
                 CircularProgressIndicator()
             }
-            is EffectivenessTimelineUiState.Error -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = AppStrings.get("timeline.error", lang),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    TextButton(onClick = onRetry) {
-                        Text(AppStrings.get("timeline.retry", lang))
-                    }
-                }
-            }
+            is EffectivenessTimelineUiState.Error -> AnalysisLoadError(
+                titleKey = "timeline.error",
+                retryKey = "timeline.retry",
+                detailKey = sourceServerDetailKey(uiState.sourceServerFailure),
+                onRetry = onRetry
+            )
             is EffectivenessTimelineUiState.RangeTooLong -> {
                 Text(
                     text = AppStrings.get("timeline.error.range_too_long", lang),

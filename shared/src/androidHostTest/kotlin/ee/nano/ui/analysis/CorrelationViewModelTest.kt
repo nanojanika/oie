@@ -152,7 +152,7 @@ class CorrelationViewModelTest {
             val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedPollenData = getMergedPollenData)
             advanceUntilIdle()
 
-            assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
+            assertEquals(CorrelationUiState.Error(), viewModel.uiState.value)
             assertTrue(lines.any { it.priority == Log.WARN && it.error === failure })
         }
     }
@@ -390,6 +390,22 @@ class CorrelationViewModelTest {
             "expected Error, got ${viewModel.uiState.value}",
             viewModel.uiState.value is CorrelationUiState.Error
         )
+    }
+
+    @Test
+    fun `when every city fails with an ohuseire 500 the error says the failure is on the source's side`() = runTest {
+        val day = "2026-11-30"
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = PollenStation.TARTU.id)
+        )
+        coEvery { getMergedPollenData.forStations(any(), any(), any(), any()) } returns
+            MultiStationPollen(perStation = emptyMap(), failedStations = setOf(PollenStation.TARTU), sourceServerFailure = true)
+
+        val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedPollenData = getMergedPollenData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        assertEquals(CorrelationUiState.Error(sourceServerFailure = true), viewModel.uiState.value)
     }
 
     @Test

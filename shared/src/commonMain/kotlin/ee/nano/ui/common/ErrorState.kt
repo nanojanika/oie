@@ -68,6 +68,11 @@ fun ErrorMessage(message: String, modifier: Modifier = Modifier, onRetry: () -> 
     }
 }
 
+internal const val SOURCE_SERVER_ERROR_KEY = "pollen.error.source_server"
+
+internal fun sourceAwareErrorMessageKey(kind: RemoteErrorKind, sourceServerFailure: Boolean): String =
+    if (sourceServerFailure) SOURCE_SERVER_ERROR_KEY else errorStateMessageKey(kind)
+
 internal fun errorStateMessageKey(kind: RemoteErrorKind): String = when (kind) {
     RemoteErrorKind.OFFLINE -> "error.offline"
     RemoteErrorKind.SERVER -> "error.server"

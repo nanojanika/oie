@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.model.medicationPeriodsOf
+import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.savedCopyUpTo
 import ee.nano.util.IClock
 import ee.nano.domain.enum.DateRangePreset
@@ -65,7 +66,7 @@ sealed class CorrelationUiState {
         val excludedRecordCount: Int = 0
     ) : CorrelationUiState()
 
-    object Error : CorrelationUiState()
+    data class Error(val sourceServerFailure: Boolean = false) : CorrelationUiState()
 
     object RangeTooLong : CorrelationUiState()
 }
@@ -278,7 +279,7 @@ class CorrelationViewModel(
                 if (unavailableStations.isNotEmpty() && multiStationPollen.perStation.isEmpty()) {
                     AppLog.w(TAG, "pollen retrieval failed for every location") { "$unavailableStations" }
                     ensureActive()
-                    _uiState.value = CorrelationUiState.Error
+                    _uiState.value = CorrelationUiState.Error(sourceServerFailure = multiStationPollen.sourceServerFailure)
                     return@launch
                 }
 
@@ -344,7 +345,7 @@ class CorrelationViewModel(
             } catch (e: Exception) {
                 AppLog.w(TAG, "correlation load failed", e)
                 ensureActive()
-                _uiState.value = CorrelationUiState.Error
+                _uiState.value = CorrelationUiState.Error(sourceServerFailure = e.isSourceServerFailure())
             }
         }
     }

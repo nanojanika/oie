@@ -53,7 +53,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.ErrorMessage
-import ee.nano.ui.common.errorStateMessageKey
+import ee.nano.ui.common.sourceAwareErrorMessageKey
 import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -320,7 +320,7 @@ internal fun PollenErrorContent(
 }
 
 internal fun pollenErrorMessageKey(error: PollenUiState.Error): String =
-    if (error.sourceServerFailure) "pollen.error.source_server" else errorStateMessageKey(error.kind)
+    sourceAwareErrorMessageKey(error.kind, error.sourceServerFailure)
 
 @Composable
 fun CurrentTab(

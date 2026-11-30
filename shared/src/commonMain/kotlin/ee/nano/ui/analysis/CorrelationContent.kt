@@ -29,7 +29,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +88,7 @@ fun CorrelationContent(
             }
             is CorrelationUiState.Error -> CorrelationErrorContent(
                 modifier = Modifier.align(Alignment.Center),
+                sourceServerFailure = correlation.sourceServerFailure,
                 onRetry = { onEvent(AnalysisEvent.RetryCorrelation) }
             )
             is CorrelationUiState.RangeTooLong -> CorrelationRangeTooLongContent(Modifier.align(Alignment.Center))
@@ -144,8 +144,11 @@ private fun CorrelationRangeTooLongContent(modifier: Modifier) {
 }
 
 @Composable
-internal fun CorrelationErrorContent(modifier: Modifier = Modifier, onRetry: () -> Unit) {
-    val lang = LocalAppLanguage.current
+internal fun CorrelationErrorContent(
+    modifier: Modifier = Modifier,
+    sourceServerFailure: Boolean = false,
+    onRetry: () -> Unit
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -153,20 +156,12 @@ internal fun CorrelationErrorContent(modifier: Modifier = Modifier, onRetry: () 
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            Text(
-                text = AppStrings.get("error.title", lang),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-            TextButton(onClick = onRetry) {
-                Text(AppStrings.get("error.retry", lang))
-            }
-        }
+        AnalysisLoadError(
+            titleKey = "error.title",
+            retryKey = "error.retry",
+            detailKey = sourceServerDetailKey(sourceServerFailure),
+            onRetry = onRetry
+        )
         ColorLegend()
     }
 }

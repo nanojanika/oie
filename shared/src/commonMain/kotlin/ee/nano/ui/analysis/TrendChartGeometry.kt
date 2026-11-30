@@ -1,5 +1,35 @@
 package ee.nano.ui.analysis
 
+import kotlin.math.ceil
+import kotlin.math.roundToLong
+
+private const val TREND_Y_INTERVALS = 4
+
+private const val THOUSAND = 1000L
+
+private const val DECIMAL_BASE = 10f
+
+private const val HALF_DECADE = 5f
+
+private val NICE_STEPS = listOf(1f, 2f, HALF_DECADE, DECIMAL_BASE)
+
+internal data class TrendYAxis(val top: Float, val ticks: List<Float>)
+
+internal fun trendYAxis(maxValue: Float): TrendYAxis {
+    if (!maxValue.isFinite() || maxValue <= 0f) return TrendYAxis(top = 1f, ticks = emptyList())
+    val rawStep = maxValue / TREND_Y_INTERVALS
+    var magnitude = 1f
+    while (magnitude * DECIMAL_BASE <= rawStep) magnitude *= DECIMAL_BASE
+    val step = NICE_STEPS.map { it * magnitude }.first { it >= rawStep }
+    val intervals = ceil(maxValue / step).toInt().coerceAtLeast(1)
+    return TrendYAxis(top = intervals * step, ticks = (intervals downTo 0).map { it * step })
+}
+
+internal fun trendYAxisLabel(tick: Float): String {
+    val whole = tick.roundToLong()
+    return if (whole >= THOUSAND && whole % THOUSAND == 0L) "${whole / THOUSAND}k" else whole.toString()
+}
+
 internal fun trendDayX(index: Int, count: Int, width: Float, inset: Float): Float {
     if (count <= 1) return width / 2f
     val edge = inset.coerceIn(0f, width / 2f)

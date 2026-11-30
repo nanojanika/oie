@@ -48,7 +48,7 @@ data class TimelineScreenState(
 sealed class EffectivenessTimelineUiState {
     object Loading : EffectivenessTimelineUiState()
     data class Success(val analysis: EffectivenessAnalysis) : EffectivenessTimelineUiState()
-    data class Error(val message: String) : EffectivenessTimelineUiState()
+    data class Error(val message: String, val sourceServerFailure: Boolean = false) : EffectivenessTimelineUiState()
     object RangeTooLong : EffectivenessTimelineUiState()
 }
 
@@ -136,7 +136,7 @@ class EffectivenessTimelineViewModel(
         }
         _timelineState.value = when (result) {
             is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
+            is Result.Error -> EffectivenessTimelineUiState.Error(result.message, result.cause?.isSourceServerFailure() == true)
             is Result.Loading -> EffectivenessTimelineUiState.Loading
         }
         if (result is Result.Success) {

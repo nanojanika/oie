@@ -145,6 +145,14 @@ internal val AnalysisStrings = mapOf(
             "and occurrences on days a medication course scheduled a dose (💊) and on other days (🧪). " +
             "Overlaps may help to identify possible relationships, but they do not confirm causation."
     ),
+    "analysis.measured_missing.table" to mapOf(
+        AppLanguage.ET to "Mõõdetud õietolmuandmeid ei saanud laadida, seepärast on õietolmu lahtrites „–“. See ei tähenda, et õietolmu polnud.",
+        AppLanguage.EN to "Measured pollen data could not be loaded, so the pollen cells show “–”. This does not mean there was no pollen."
+    ),
+    "analysis.measured_missing.chart" to mapOf(
+        AppLanguage.ET to "Mõõdetud õietolmuandmeid ei saanud laadida, seepärast on graafik tühi. See ei tähenda, et õietolmu polnud.",
+        AppLanguage.EN to "Measured pollen data could not be loaded, so the chart is empty. This does not mean there was no pollen."
+    ),
     "analysis.missing_pollen_data" to mapOf(
         AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
         AppLanguage.EN to "Measured pollen data is missing for the selected period, so associations between symptoms and pollen cannot be identified."

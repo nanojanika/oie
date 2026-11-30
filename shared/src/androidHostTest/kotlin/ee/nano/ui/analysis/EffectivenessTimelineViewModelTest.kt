@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.*
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
@@ -325,6 +327,32 @@ class EffectivenessTimelineViewModelTest {
 
         assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.Error)
         assertEquals("Network error", (viewModel.timelineState.value as EffectivenessTimelineUiState.Error).message)
+    }
+
+    @Test
+    fun `an ohuseire 500 behind the error is kept so the blocks can say the failure is on the source's side`() = runTest {
+        val cause = RemoteFetchException(RemoteErrorKind.SERVER, "Ohuseire fetch failed",
+            RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500))
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Failed to fetch effectiveness analysis", cause)
+
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+        advanceUntilIdle()
+
+        assertEquals(
+            EffectivenessTimelineUiState.Error("Failed to fetch effectiveness analysis", sourceServerFailure = true),
+            viewModel.timelineState.value
+        )
+    }
+
+    @Test
+    fun `an error that is not a 5xx from the source carries no source-side flag`() = runTest {
+        val cause = RemoteFetchException(RemoteErrorKind.OFFLINE, "Network failure")
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("offline", cause)
+
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
+        advanceUntilIdle()
+
+        assertEquals(EffectivenessTimelineUiState.Error("offline"), viewModel.timelineState.value)
     }
 
     @Test

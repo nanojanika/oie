@@ -62,4 +62,40 @@ class TrendChartGeometryTest {
         assertEquals(listOf(0), trendLabelIndices(count = 1, step = 1f, minGap = 1))
         assertEquals(emptyList<Int>(), trendLabelIndices(count = 0, step = 1f, minGap = 1))
     }
+
+    @Test
+    fun `with no measured value above zero the y axis has no labels`() {
+        listOf(0f, -1f, Float.NaN).forEach { max ->
+            val axis = trendYAxis(max)
+            assertTrue("labels for $max: ${axis.ticks}", axis.ticks.isEmpty())
+            assertTrue(axis.top > 0f)
+        }
+    }
+
+    @Test
+    fun `a small maximum does not repeat 0 on the y axis`() {
+        assertEquals(listOf("1", "0"), trendYAxis(1f).ticks.map(::trendYAxisLabel))
+        assertEquals(listOf("1", "0"), trendYAxis(0.4f).ticks.map(::trendYAxisLabel))
+        assertEquals(listOf("3", "2", "1", "0"), trendYAxis(3f).ticks.map(::trendYAxisLabel))
+    }
+
+    @Test
+    fun `larger maxima get round steps and thousands stay distinct`() {
+        assertEquals(listOf("100", "50", "0"), trendYAxis(100f).ticks.map(::trendYAxisLabel))
+        assertEquals(listOf("2k", "1500", "1k", "500", "0"), trendYAxis(1800f).ticks.map(::trendYAxisLabel))
+        assertEquals(listOf("6k", "4k", "2k", "0"), trendYAxis(4500f).ticks.map(::trendYAxisLabel))
+    }
+
+    @Test
+    fun `every maximum gets distinct labels, at most five, and a top that covers the data`() {
+        (1..30_000 step 7).map { it / 3f }.forEach { max ->
+            val axis = trendYAxis(max)
+            val labels = axis.ticks.map(::trendYAxisLabel)
+            assertEquals("labels for $max: $labels", labels.size, labels.toSet().size)
+            assertTrue("too many labels for $max: $labels", labels.size in 2..5)
+            assertTrue("top ${axis.top} below $max", axis.top >= max)
+            assertEquals(axis.top, axis.ticks.first(), 0f)
+            assertEquals(0f, axis.ticks.last(), 0f)
+        }
+    }
 }

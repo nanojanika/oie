@@ -149,8 +149,8 @@ fun AnalysisLineChart(
     }
     if (allDates.isEmpty()) { EmptyChartPlaceholder(modifier.fillMaxWidth()); return }
 
-    val maxValue = activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull()
-        ?.coerceAtLeast(1f) ?: 1f
+    val yAxis = trendYAxis(activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull() ?: 0f)
+    val maxValue = yAxis.top
 
     val valueByDateMap: Map<ChartSeries, Map<String, Float>> = activeSeries.associateWith { s ->
         s.points.toMap()
@@ -186,7 +186,7 @@ fun AnalysisLineChart(
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 YAxisLabels(
-                    maxValue = maxValue,
+                    axis     = yAxis,
                     height   = chartHeight,
                     largeWindow = largeWindow,
                     modifier = Modifier.width(yAxisWidth)
@@ -539,14 +539,13 @@ fun AnalysisLineChart(
 
 @Composable
 private fun YAxisLabels(
-    maxValue: Float,
+    axis:     TrendYAxis,
     height:   Dp,
     largeWindow: Boolean  = false,
     modifier: Modifier = Modifier
 ) {
     val density    = LocalDensity.current
     val vPadding   = 0.08f
-    val ticks      = listOf(maxValue, maxValue * 0.75f, maxValue * 0.5f, maxValue * 0.25f, 0f)
     val yLabelSp   = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel
     val labelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
 
@@ -558,12 +557,10 @@ private fun YAxisLabels(
             textAlign   = ChartTextAlign.RIGHT
             isAntiAlias = true
         }
-        ticks.forEach { tick ->
-            val yFraction = 1f - (tick / maxValue) * (1f - 2 * vPadding) - vPadding
+        axis.ticks.forEach { tick ->
+            val yFraction = 1f - (tick / axis.top) * (1f - 2 * vPadding) - vPadding
             val y = yFraction * canvasH
-            val label = if (tick >= 1000f) "${(tick / 1000).toInt()}k"
-                        else "${tick.toInt()}"
-            drawChartText(drawContext.canvas, label, size.width - 2.dp.toPx(), y + 4.dp.toPx(), paint)
+            drawChartText(drawContext.canvas, trendYAxisLabel(tick), size.width - 2.dp.toPx(), y + 4.dp.toPx(), paint)
         }
     }
 }

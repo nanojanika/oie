@@ -21,6 +21,11 @@ fun Throwable.remoteErrorKind(): RemoteErrorKind = when (this) {
     else -> RemoteErrorKind.SERVER
 }
 
+data class MeasuredPollenFailure(val kind: RemoteErrorKind, val sourceServer: Boolean)
+
+fun Throwable.measuredPollenFailure(): MeasuredPollenFailure =
+    MeasuredPollenFailure(remoteErrorKind(), isSourceServerFailure())
+
 fun Throwable.isSourceServerFailure(): Boolean =
     generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { (it as? RemoteFetchException)?.httpStatus in SERVER_STATUSES }
 

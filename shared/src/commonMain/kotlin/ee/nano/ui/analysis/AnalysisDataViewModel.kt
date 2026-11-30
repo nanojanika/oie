@@ -2,6 +2,7 @@
 
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.MeasuredPollenFailure
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.util.AppLanguage
@@ -86,6 +87,7 @@ data class AnalysisDataUiState(
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val measurements: List<PollenMeasurement> = emptyList(),
+    val measuredPollenFailure: MeasuredPollenFailure? = null,
     val selectedStation: PollenStation = PollenStation.DEFAULT,
     val selectedIndicatorIds: Set<Int> = PollenIndicator.values().map { it.id }.toSet(),
     val startDate: String,

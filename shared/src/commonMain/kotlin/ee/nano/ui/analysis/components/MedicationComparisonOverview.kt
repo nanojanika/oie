@@ -23,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.pollen.SavedPollenCopyNote
+import ee.nano.ui.analysis.AnalysisLoadError
+import ee.nano.ui.analysis.sourceServerDetailKey
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.PollenIndicator
@@ -110,21 +112,14 @@ fun MedicationComparisonOverview(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             }
-            is EffectivenessTimelineUiState.Error -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = AppStrings.get("timeline.error", lang),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    TextButton(onClick = onRetry) {
-                        Text(AppStrings.get("timeline.retry", lang))
-                    }
-                }
-            }
+            is EffectivenessTimelineUiState.Error -> AnalysisLoadError(
+                titleKey = "timeline.error",
+                retryKey = "timeline.retry",
+                detailKey = sourceServerDetailKey(uiState.sourceServerFailure),
+                onRetry = onRetry,
+                modifier = Modifier.padding(Spacing.lg),
+                showLegend = true
+            )
             is EffectivenessTimelineUiState.RangeTooLong -> {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(Spacing.xl),

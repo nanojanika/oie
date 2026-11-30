@@ -34,6 +34,7 @@ import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
+import ee.nano.domain.usecase.MergedPollen
 import ee.nano.testsupport.SeasonFixture
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
@@ -292,8 +293,8 @@ class AnalysisDataViewModelTest {
         val useCase = mockk<GetMergedPollenDataUseCase>()
         var fail = false
         var rows = listOf(measurement(D1, "5"))
-        coEvery { useCase(any(), any(), any(), any()) } answers {
-            if (fail) throw IllegalStateException("boom") else rows
+        coEvery { useCase.withMeasuredStatus(any(), any(), any(), any()) } answers {
+            if (fail) throw IllegalStateException("boom") else MergedPollen(rows)
         }
         val vm = loaded(useCase)
         val before = vm.dataState.value
@@ -330,16 +331,16 @@ class AnalysisDataViewModelTest {
         val gate = CompletableDeferred<List<PollenMeasurement>>()
         var firstCancelled = false
         var phase = 0
-        coEvery { useCase(any(), any(), any(), any()) } coAnswers {
+        coEvery { useCase.withMeasuredStatus(any(), any(), any(), any()) } coAnswers {
             when (phase) {
-                0 -> initial
+                0 -> MergedPollen(initial)
                 1 -> try {
-                    gate.await()
+                    MergedPollen(gate.await())
                 } catch (e: CancellationException) {
                     firstCancelled = true
                     throw e
                 }
-                else -> second
+                else -> MergedPollen(second)
             }
         }
         val vm = loaded(useCase)

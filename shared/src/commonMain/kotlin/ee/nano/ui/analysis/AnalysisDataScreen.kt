@@ -1,7 +1,5 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.model.savedCopyUpTo
-import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.common.CheckboxMenuItem
@@ -41,7 +39,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,10 +86,12 @@ fun AnalysisDataContent(
             AnalysisDataControls(state, onEvent)
         }
 
-        val savedCopyUpTo = uiState.measurements.savedCopyUpTo()
-        if (savedCopyUpTo != null && !uiState.isLoading && !uiState.loadFailed) {
-            SavedPollenCopyNote(savedCopyUpTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
-        }
+        AnalysisDataSourceNote(
+            uiState  = uiState,
+            viewMode = viewMode,
+            onRetry  = { onEvent(AnalysisEvent.RetryData) },
+            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+        )
 
         Box(
             modifier = Modifier
@@ -409,28 +408,23 @@ private fun DataContentArea(
                     )
                 }
 
-                uiState.loadFailed -> NoChartWithLegend(uiState.selectedIndicatorIds) {
-                    Box(
-                        modifier         = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .padding(Spacing.lg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                uiState.loadFailed || (uiState.measuredPollenFailure != null && uiState.measurements.isEmpty()) ->
+                    NoChartWithLegend(uiState.selectedIndicatorIds) {
+                        Box(
+                            modifier         = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 200.dp)
+                                .padding(Spacing.lg),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text  = AppStrings.get("error.title", lang),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center
+                            AnalysisLoadError(
+                                titleKey  = "error.title",
+                                retryKey  = "error.retry",
+                                detailKey = uiState.measuredPollenFailure?.takeUnless { uiState.loadFailed }?.let(::measuredFailureKey),
+                                onRetry   = onRetry
                             )
-                            TextButton(onClick = onRetry) { Text(AppStrings.get("error.retry", lang)) }
                         }
                     }
-                }
 
                 uiState.measurements.isEmpty() -> NoChartWithLegend(uiState.selectedIndicatorIds) {
                     Box(

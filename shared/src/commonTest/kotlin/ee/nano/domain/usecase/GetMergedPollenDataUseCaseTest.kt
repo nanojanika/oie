@@ -1,5 +1,9 @@
 package ee.nano.domain.usecase
 
+import kotlin.test.assertNull
+import ee.nano.domain.model.MeasuredPollenFailure
+import ee.nano.domain.model.RemoteFetchException
+import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.util.DefaultClock
 import ee.nano.testsupport.today
@@ -139,6 +143,53 @@ class GetMergedPollenDataUseCaseTest {
 
         assertEquals((-14..0).associate { day(it) to true }, result)
     }
+
+    @Test
+    fun `an ohuseire 500 is reported as a source-side failure next to the model-filled rows`() = runTest {
+        mockPollenRepo.failingStations += PollenStation.TARTU
+        mockPollenRepo.failWith = ohuseire500()
+        mockForecastRepo.snapshot = forecastFor(*(-14..0).map(::day).toTypedArray())
+
+        val result = useCase.withMeasuredStatus(setOf(birch), day(-14), day(0), PollenStation.TARTU)
+
+        assertEquals(MeasuredPollenFailure(RemoteErrorKind.SERVER, sourceServer = true), result.measuredFailure)
+        assertTrue(result.measurements.isNotEmpty())
+        assertTrue(result.measurements.all { it.isForecast })
+    }
+
+    @Test
+    fun `a measured failure that is not a 5xx is reported without the source-side flag`() = runTest {
+        mockPollenRepo.failingStations += PollenStation.TARTU
+
+        val result = useCase.withMeasuredStatus(setOf(birch), day(-1), day(0), PollenStation.TARTU)
+
+        assertEquals(MeasuredPollenFailure(RemoteErrorKind.SERVER, sourceServer = false), result.measuredFailure)
+    }
+
+    @Test
+    fun `a measured fetch that answers reports no failure`() = runTest {
+        val result = useCase.withMeasuredStatus(setOf(birch), day(-1), day(0), PollenStation.TARTU)
+
+        assertNull(result.measuredFailure)
+    }
+
+    @Test
+    fun `forStations says when a city failed because of an ohuseire 500`() = runTest {
+        mockPollenRepo.failingStations += PollenStation.TARTU
+        mockPollenRepo.failWith = ohuseire500()
+
+        val failed = useCase.forStations(setOf(birch), day(-1), day(0), listOf(PollenStation.TARTU, PollenStation.TALLINN))
+
+        assertEquals(setOf(PollenStation.TARTU), failed.failedStations)
+        assertTrue(failed.sourceServerFailure)
+
+        mockPollenRepo.failWith = null
+        assertFalse(useCase.forStations(setOf(birch), day(-1), day(0), listOf(PollenStation.TARTU)).sourceServerFailure)
+    }
+
+    private fun ohuseire500() = RemoteFetchException(
+        RemoteErrorKind.SERVER, "Ohuseire fetch failed", RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500)
+    )
 
     @Test
     fun `the last measurement is the city's - whichever species are selected`() = runTest {
@@ -464,6 +515,7 @@ class GetMergedPollenDataUseCaseTest {
         var data: List<PollenMeasurement> = emptyList()
         val dataByStation: MutableMap<PollenStation, List<PollenMeasurement>> = mutableMapOf()
         val failingStations: MutableSet<PollenStation> = mutableSetOf()
+        var failWith: Exception? = null
         val callsByStation: MutableMap<PollenStation, Int> = mutableMapOf()
         var lastRange: String = ""
         var lastIndicators: String = ""
@@ -472,7 +524,7 @@ class GetMergedPollenDataUseCaseTest {
 
         private fun serve(station: PollenStation): List<PollenMeasurement> {
             callsByStation[station] = (callsByStation[station] ?: 0) + 1
-            if (station in failingStations) throw IllegalStateException("network down for ${station.nameEt}")
+            if (station in failingStations) throw failWith ?: IllegalStateException("network down for ${station.nameEt}")
             return dataByStation[station] ?: data
         }
 

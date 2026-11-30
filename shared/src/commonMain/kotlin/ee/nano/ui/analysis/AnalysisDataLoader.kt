@@ -20,6 +20,7 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
+import ee.nano.domain.usecase.MergedPollen
 import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.ui.common.showsOwnRecords
 import ee.nano.util.AppLog
@@ -137,10 +138,10 @@ internal class AnalysisDataLoader(
         orchestrator.loadAnalysis {
             val state = uiState.updateAndGet { it.copy(isLoading = true, loadFailed = false) }
             try {
-                val measurements = if (state.selectedIndicatorIds.isEmpty()) {
-                    emptyList()
+                val pollen = if (state.selectedIndicatorIds.isEmpty()) {
+                    MergedPollen(emptyList())
                 } else {
-                    getMergedPollenData(
+                    getMergedPollenData.withMeasuredStatus(
                         indicatorIds = state.selectedIndicatorIds,
                         startIso     = state.startDate,
                         endIso       = state.endDate,
@@ -164,7 +165,8 @@ internal class AnalysisDataLoader(
                 uiState.update {
                     it.copy(
                         isLoading             = false,
-                        measurements          = measurements,
+                        measurements          = pollen.measurements,
+                        measuredPollenFailure = pollen.measuredFailure,
                         symptomMarkedDates    = markedDates,
                         symptomSeverityByDate = symptomDays.severityByDate,
                         healthEventsByDate    = symptomDays.healthEventsByDate,
