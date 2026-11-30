@@ -6,6 +6,11 @@
 
 New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs that is not in git: the Firebase project and its config files, the Apple team and bundle id, `local.properties` and the optional keys.
 
+## Data sources
+
+- **Measured pollen:** [ohuseire.ee](https://www.ohuseire.ee/pollen), the air quality and pollen monitoring service of the Estonian Environmental Research Centre (Eesti Keskkonnauuringute Keskus). Õie saves the measured values on the device and names the source in the pollen view.
+- **Pollen forecast:** [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) ([CC BY 4.0](https://open-meteo.com/en/licence)), based on the European air quality forecast of the [Copernicus Atmosphere Monitoring Service (CAMS)](https://atmosphere.copernicus.eu/). The forecast is kept in memory only.
+
 ## Project Structure
 
 - **`:shared`**: Kotlin Multiplatform module containing core domain logic, Room3 database, Ktor network clients, Metro compile-time dependency injection, and shared Compose UI for Android and iOS.
