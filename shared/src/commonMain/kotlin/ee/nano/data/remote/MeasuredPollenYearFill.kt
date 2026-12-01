@@ -57,7 +57,9 @@ internal class MeasuredPollenYearFill(
     private suspend fun fillYear() {
         val today = DateUtils.today(clock)
         val yearStart = today.take(YEAR_LENGTH) + "-01-01"
-        setup.stations.since(yearStart).sortedBy { it.id }.forEach { station ->
+        val used = setup.stations.since(yearStart).sortedBy { it.id }
+        val stations = if (setup.everyStation) used + PollenStation.entries.filterNot { it in used } else used
+        stations.forEach { station ->
             currentCoroutineContext().ensureActive()
             fill(station, yearStart, today)
         }

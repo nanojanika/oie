@@ -18,6 +18,7 @@ import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.NoBackupDirectory
 import ee.nano.data.local.RecordedPollenStations
 import ee.nano.data.local.RoomMeasuredPollenCache
+import ee.nano.data.local.SeededMeasuredPollenCache
 import ee.nano.data.local.SqlLoggingDriver
 import ee.nano.data.local.SymptomDao
 import ee.nano.data.local.UserProfileStore
@@ -98,7 +99,7 @@ object DatabaseBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideMeasuredPollenCache(database: DiaryDatabase, clock: IClock): MeasuredPollenCache =
-        RoomMeasuredPollenCache(database.measuredPollenDao(), clock)
+        SeededMeasuredPollenCache(RoomMeasuredPollenCache(database.measuredPollenDao(), clock), database.measuredPollenDao(), clock)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -108,7 +109,12 @@ object DatabaseBindings {
         profile: IUserProfileRepository,
         @Named(UserProfileStore.PREFS_NAME) prefs: KeyValueStore,
     ): MeasuredPollenYearFillSetup =
-        MeasuredPollenYearFillSetup(savedCopy, RecordedPollenStations(database.diaryDao(), profile), KeyValueYearFillLedger(prefs))
+        MeasuredPollenYearFillSetup(
+            savedCopy,
+            RecordedPollenStations(database.diaryDao(), profile),
+            KeyValueYearFillLedger(prefs),
+            everyStation = true
+        )
 }
 
 @BindingContainer

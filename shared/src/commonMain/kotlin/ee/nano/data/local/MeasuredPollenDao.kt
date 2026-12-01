@@ -12,6 +12,9 @@ interface MeasuredPollenDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveMeasuredPollen(rows: List<SavedPollenMeasurement>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addMissingMeasuredPollen(rows: List<SavedPollenMeasurement>): List<Long>
+
     @Query(
         "SELECT * FROM measured_pollen WHERE station = :station AND indicator IN (:indicators) " +
             "AND date BETWEEN :startIso AND :endIso ORDER BY date, indicator"

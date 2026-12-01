@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
@@ -20,6 +21,54 @@ metro {
 
 compose.resources {
     packageOfResClass = "ee.nano.shared.generated.resources"
+}
+
+abstract class GenerateMeasuredPollenSeed : DefaultTask() {
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val seed: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val lines = seed.orNull?.asFile?.readLines(Charsets.UTF_8)?.filter { it.isNotBlank() }.orEmpty()
+        if (lines.isNotEmpty()) {
+            check(lines.first() == SEED_HEADER) { "measured.pollen.seed: the first line must be \"$SEED_HEADER\"" }
+            lines.drop(1).forEachIndexed { index, line ->
+                check(SEED_LINE.matches(line)) { "measured.pollen.seed: line ${index + 2} is not date,station,indicator,value" }
+            }
+        }
+        val chunks = lines.drop(1).chunked(LINES_PER_CHUNK).map { "        \"" + it.joinToString("\\n") + "\"" }
+        val file = outputDir.get().file("ee/nano/data/local/MeasuredPollenSeedData.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            "package ee.nano.data.local\n\n" +
+                "internal object MeasuredPollenSeedData {\n" +
+                "    val chunks: List<String> = listOf(\n" + chunks.joinToString(",\n") + (if (chunks.isEmpty()) "" else "\n") +
+                "    )\n}\n"
+        )
+    }
+
+    private companion object {
+        const val SEED_HEADER = "date,station,indicator,value"
+        val SEED_LINE = Regex("""\d{4}-\d{2}-\d{2},\d{1,3},\d{1,3},\d{1,7}(\.\d{1,3})?""")
+        const val LINES_PER_CHUNK = 500
+    }
+}
+
+val measuredPollenSeed = (
+    providers.gradleProperty("measured.pollen.seed").orNull
+        ?: rootProject.file("local.properties").takeIf { it.isFile }
+            ?.let { file -> Properties().apply { file.inputStream().use { load(it) } }.getProperty("measured.pollen.seed") }
+    )?.trim()?.takeIf { it.isNotEmpty() }
+val generateMeasuredPollenSeed = tasks.register<GenerateMeasuredPollenSeed>("generateMeasuredPollenSeed") {
+    group = "build"
+    description = "Puts the pollen-only seed named by measured.pollen.seed (scripts/measured-pollen-from-export.py) into the app."
+    measuredPollenSeed?.let { path -> seed.set(file(path).also { check(it.isFile) { "measured.pollen.seed: no file at $it" } }) }
+    outputDir.set(layout.buildDirectory.dir("generated/measuredPollenSeed/commonMain/kotlin"))
 }
 
 if (providers.gradleProperty("oie.composeReports").orNull == "true") {
@@ -69,6 +118,9 @@ kotlin {
     }
 
     sourceSets {
+        commonMain {
+            kotlin.srcDir(generateMeasuredPollenSeed.flatMap { it.outputDir })
+        }
         commonMain.dependencies {
             api(libs.compose.runtime)
             implementation(libs.metrox.viewmodel)

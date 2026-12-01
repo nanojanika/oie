@@ -31,6 +31,8 @@ jobs:
 
       - name: detekt baseline check tests
         run: python3 -B -m unittest discover -s scripts -p 'test_check_detekt_baseline_shrinks.py'
+      - name: Measured pollen seed script tests
+        run: python3 -B -m unittest discover -s scripts -p 'test_measured_pollen_from_export.py'
 
       - name: detekt baseline only shrinks
         if: github.event_name == 'pull_request'

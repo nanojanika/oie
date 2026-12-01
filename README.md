@@ -56,6 +56,8 @@ Debug builds keep Firebase off (no sign-in, no sync) unless `local.properties` o
 - `firebase.debug.production=true` points to the production project.
 - Release builds always use production, and `release.debug.key=true` signs them with the debug key for testing on family devices.
 
+`measured.pollen.seed=<path>` in `local.properties` (or `-Pmeasured.pollen.seed=<path>`) puts measured pollen into the build, for a device that saved none before an Ohuseire outage. The app adds the values once per start to its saved copy of Ohuseire data, only for station days and indicators that have no value yet, and a later Ohuseire answer replaces them. The file holds only `date,station,indicator,value` lines; `scripts/measured-pollen-from-export.py` writes it from the app's own CSV export and leaves out the people's columns. Keep both files outside the repo, and remove the line after the install: without it the build carries no seed.
+
 ### Firebase Functions & Rules Tests
 
 ```bash

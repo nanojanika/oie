@@ -5,6 +5,7 @@ import ee.nano.data.local.KeyValueYearFillLedger
 import ee.nano.data.local.MeasuredPollenYearFillSetup
 import ee.nano.data.local.RecordedPollenStations
 import ee.nano.data.local.RoomMeasuredPollenCache
+import ee.nano.data.local.SeededMeasuredPollenCache
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.model.savedCopyUpTo
@@ -58,13 +59,19 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
         testDatabasePath(DB_NAME)
     }
 
-    private fun TestScope.repository(selected: PollenStation = PollenStation.TALLINN): PollenRepository {
+    private fun TestScope.repository(
+        selected: PollenStation = PollenStation.TALLINN,
+        everyStation: Boolean = false,
+        seed: List<String> = emptyList()
+    ): PollenRepository {
         appScope = virtualTimeAppScope(testScheduler)
-        val savedCopy = RoomMeasuredPollenCache(db.measuredPollenDao(), clock)
+        val room = RoomMeasuredPollenCache(db.measuredPollenDao(), clock)
+        val savedCopy = SeededMeasuredPollenCache(room, db.measuredPollenDao(), clock, seed)
         val setup = MeasuredPollenYearFillSetup(
             savedCopy,
             RecordedPollenStations(db.diaryDao(), FakeUserProfileRepository(selected)),
-            KeyValueYearFillLedger(prefs)
+            KeyValueYearFillLedger(prefs),
+            everyStation
         )
         return PollenRepository(api, clock, appScope, UnconfinedTestDispatcher(testScheduler), savedCopy, setup)
     }
@@ -229,6 +236,37 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
     }
 
     @Test
+    fun `with every station on - all five stations are filled - the stations in use first`() = runTest {
+        val repository = repository(selected = PollenStation.PARNU, everyStation = true)
+
+        repository.getPollenData(ASKED_BY_THE_SCREEN, PollenStation.PARNU)
+        settle()
+
+        PollenStation.entries.forEach { station ->
+            assertEquals(listOf(279L * INDICATORS, 279L, "2026-01-01", "2026-10-06"), savedSpan(station), station.name)
+        }
+        assertEquals(listOf("27", "23", "25", "29", "31"), api.asked.drop(1).map { it.first }.distinct())
+    }
+
+    @Test
+    fun `with every station on - seeded days of Tallinn are not asked again and the other stations get their whole year`() = runTest {
+        val seed = generateSequence("2026-01-01") { DateUtils.nextDay(it) }.takeWhile { it <= "2026-09-23" }
+            .flatMap { day -> MEASURED.map { "$day,23,$it,5" } }
+            .joinToString("\n")
+        val repository = repository(everyStation = true, seed = listOf(seed))
+
+        repository.getPollenData(ASKED_BY_THE_SCREEN, PollenStation.TALLINN)
+        settle()
+
+        val background = api.asked.drop(1).groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+        assertEquals(setOf("24.09.2026,07.10.2026"), background["23"])
+        listOf("25", "27", "29", "31").forEach { station ->
+            assertEquals(setOf("01.01.2026,23.09.2026", "24.09.2026,07.10.2026"), background[station], station)
+        }
+        assertEquals(listOf(279L * INDICATORS, 279L, "2026-01-01", "2026-10-06"), savedSpan(PollenStation.TALLINN))
+    }
+
+    @Test
     fun `during an Ohuseire outage the saved year serves a period that was never opened`() = runTest {
         val repository = repository()
         repository.getPollenData("01.10.2026,07.10.2026", PollenStation.TALLINN)
@@ -244,6 +282,7 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
 
     private class RecordingApi(private val clock: TestClock) : PollenApiService {
         val calls = mutableListOf<String>()
+        val asked = mutableListOf<Pair<String, String>>()
         var failure: ((range: String) -> Unit)? = null
         var published: (day: String) -> Boolean = { true }
         private var nextId = 1
@@ -256,6 +295,7 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
             type: String
         ): List<PollenMeasurementDto> {
             calls += range
+            asked += stations to range
             failure?.invoke(range)
             val (start, end) = range.split(",").map { checkNotNull(DateUtils.displayToIso(it)) }
             val ids = indicators.split(",").map { it.toInt() }

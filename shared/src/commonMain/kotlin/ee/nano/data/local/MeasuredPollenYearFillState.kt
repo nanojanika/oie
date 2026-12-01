@@ -56,4 +56,9 @@ class KeyValueYearFillLedger(private val store: KeyValueStore) : YearFillLedger 
     }
 }
 
-class MeasuredPollenYearFillSetup(val savedCopy: MeasuredPollenCache, val stations: UsedPollenStations, val ledger: YearFillLedger)
+class MeasuredPollenYearFillSetup(
+    val savedCopy: MeasuredPollenCache,
+    val stations: UsedPollenStations,
+    val ledger: YearFillLedger,
+    val everyStation: Boolean = false
+)
