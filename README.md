@@ -2,7 +2,7 @@
 
 Õie is a Kotlin Multiplatform (KMP) app for Android and iOS for families who track health symptoms, including pollen allergy: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
 
-Õie was developed as part of the bachelor's thesis „Pere tervisepäevik „Õie“: Eesti õietolmuandmed ja kognitiivsetest kasutajarühmadest lähtuv kasutajaliides“ (TalTech, 2026).
+Õie was developed as part of the bachelor's thesis „Pere tervisepäevik „Õie“ Eesti õietolmuandmetega: kognitiivseid eripärasid ja rolle arvestav kasutajaliides“ (TalTech, 2026).
 
 New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs that is not in git: the Firebase project and its config files, the Apple team and bundle id, `local.properties` and the optional keys.
 
