@@ -349,6 +349,12 @@ interface DiaryDao : SymptomDao, MedicationDao {
     )
     suspend fun getRowTargets(): List<String>
 
+    @Query(
+        "SELECT MIN(date) FROM (SELECT MIN(date) AS date FROM diary_entries" +
+            " UNION ALL SELECT MIN(date) FROM symptom_marks UNION ALL SELECT MIN(date) FROM quick_marks)"
+    )
+    suspend fun getFirstRecordDate(): String?
+
     @Insert
     suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
 

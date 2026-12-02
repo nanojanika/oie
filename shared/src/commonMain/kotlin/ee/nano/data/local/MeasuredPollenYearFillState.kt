@@ -3,9 +3,11 @@ package ee.nano.data.local
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.repository.IUserProfileRepository
 
-fun interface UsedPollenStations {
+interface UsedPollenStations {
 
     suspend fun since(startIso: String): Set<PollenStation>
+
+    suspend fun firstRecordDay(): String?
 }
 
 class RecordedPollenStations(
@@ -23,12 +25,18 @@ class RecordedPollenStations(
         return stationIds.mapTo(mutableSetOf(profile.getSelectedStation())) { PollenStation.fromIdOrDefault(it) }
     }
 
+    override suspend fun firstRecordDay(): String? = dao.getFirstRecordDate()
+
     private companion object {
         const val LAST_DAY = "9999-12-31"
     }
 }
 
-data class YearFillMark(val filledOn: String, val settledThrough: String)
+data class YearFillMark(val filledOn: String, val settledThrough: String, val settledFrom: String = filledOn.take(YEAR) + "-01-01") {
+    private companion object {
+        const val YEAR = 4
+    }
+}
 
 interface YearFillLedger {
 
@@ -42,17 +50,19 @@ class KeyValueYearFillLedger(private val store: KeyValueStore) : YearFillLedger 
     override fun read(station: PollenStation): YearFillMark? =
         store.getString(key(station), null)
             ?.split(SEPARATOR)
-            ?.takeIf { it.size == 2 }
-            ?.let { (filledOn, settledThrough) -> YearFillMark(filledOn, settledThrough) }
+            ?.takeIf { it.size == FIELDS_BEFORE_SETTLED_FROM || it.size == FIELDS }
+            ?.let { parts -> YearFillMark(parts[0], parts[1]).let { if (parts.size == FIELDS) it.copy(settledFrom = parts[2]) else it } }
 
     override fun write(station: PollenStation, mark: YearFillMark) =
-        store.edit { putString(key(station), mark.filledOn + SEPARATOR + mark.settledThrough) }
+        store.edit { putString(key(station), listOf(mark.filledOn, mark.settledThrough, mark.settledFrom).joinToString(SEPARATOR)) }
 
     private fun key(station: PollenStation) = KEY_PREFIX + station.id
 
     companion object {
         const val KEY_PREFIX = "measured_pollen_year_fill_"
         private const val SEPARATOR = "|"
+        private const val FIELDS_BEFORE_SETTLED_FROM = 2
+        private const val FIELDS = 3
     }
 }
 

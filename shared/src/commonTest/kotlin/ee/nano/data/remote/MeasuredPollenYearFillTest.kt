@@ -6,6 +6,7 @@ import ee.nano.data.local.MeasuredPollenYearFillSetup
 import ee.nano.data.local.RecordedPollenStations
 import ee.nano.data.local.RoomMeasuredPollenCache
 import ee.nano.data.local.SeededMeasuredPollenCache
+import ee.nano.data.local.YearFillMark
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.model.savedCopyUpTo
@@ -206,7 +207,7 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `every station on this year's records is filled besides the selected one`() = runTest {
+    fun `every station on the records is filled besides the selected one - from the year of the oldest record`() = runTest {
         val sql = RoomSql(db)
         sql.execSQL(
             "INSERT INTO diary_entries (date, time_slot, overall_severity, notes, created_at, station_id) VALUES ('2026-05-02', 'MORNING', 2, '', 0, ?)",
@@ -228,11 +229,9 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
         repository.getPollenData("01.10.2026,07.10.2026", PollenStation.TALLINN)
         settle()
 
-        val filled = listOf(PollenStation.TALLINN, PollenStation.TARTU, PollenStation.PARNU, PollenStation.JOHVI)
-        filled.forEach { station ->
-            assertEquals(listOf(279L * INDICATORS, 279L, "2026-01-01", "2026-10-06"), savedSpan(station), station.name)
+        PollenStation.entries.forEach { station ->
+            assertEquals(listOf((365L + 279L) * INDICATORS, 365L + 279L, "2025-01-01", "2026-10-06"), savedSpan(station), station.name)
         }
-        assertEquals(listOf(0L, 0L, null, null), savedSpan(PollenStation.KURESSAARE), "a station used only last year is not filled")
     }
 
     @Test
@@ -264,6 +263,85 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
             assertEquals(setOf("01.01.2026,23.09.2026", "24.09.2026,07.10.2026"), background[station], station)
         }
         assertEquals(listOf(279L * INDICATORS, 279L, "2026-01-01", "2026-10-06"), savedSpan(PollenStation.TALLINN))
+    }
+
+    private suspend fun recordOn(day: String, station: PollenStation = PollenStation.TALLINN) = RoomSql(db).execSQL(
+        "INSERT INTO diary_entries (date, time_slot, overall_severity, notes, created_at, station_id) VALUES (?, 'MORNING', 2, '', 0, ?)",
+        day,
+        station.id
+    )
+
+    private fun background(): Set<String> = api.calls.drop(1).toSet()
+
+    @Test
+    fun `the fill starts on 1 January of the year of the oldest record - one request per calendar year`() = runTest {
+        recordOn("2025-06-01")
+        val repository = repository()
+
+        repository.getPollenData(ASKED_BY_THE_SCREEN, PollenStation.TALLINN)
+        settle()
+
+        assertEquals(setOf("01.01.2025,31.12.2025", "01.01.2026,23.09.2026", "24.09.2026,07.10.2026"), background())
+        assertEquals(listOf((365L + 279L) * INDICATORS, 365L + 279L, "2025-01-01", "2026-10-06"), savedSpan(PollenStation.TALLINN))
+    }
+
+    @Test
+    fun `with no records the fill starts on 1 January of this year`() = runTest {
+        val repository = repository()
+
+        repository.getPollenData(ASKED_BY_THE_SCREEN, PollenStation.TALLINN)
+        settle()
+
+        assertEquals(setOf("01.01.2026,23.09.2026", "24.09.2026,07.10.2026"), background())
+    }
+
+    @Test
+    fun `after New Year the days of last year still missing are asked for - and the next day only the recent ones`() = runTest {
+        clock.now = Instant.parse("2027-01-02T08:00:00+02:00")
+        recordOn("2026-05-02")
+        val repository = repository()
+
+        repository.getPollenData("02.01.2027,02.01.2027", PollenStation.TALLINN)
+        settle()
+
+        assertEquals(
+            setOf("01.01.2026,19.12.2026", "20.12.2026,02.01.2027", "01.01.2027,02.01.2027"),
+            background(),
+            "last year in its own archive request, the live window up to today, this year in its own request"
+        )
+        assertEquals(listOf(366L * INDICATORS, 366L, "2026-01-01", "2027-01-01"), savedSpan(PollenStation.TALLINN))
+
+        clock.now += 1.days
+        api.calls.clear()
+        repository.getPollenData("03.01.2027,03.01.2027", PollenStation.TALLINN)
+        settle()
+
+        assertTrue(background().none { it.startsWith("01.01.2026") }, "the settled days of last year are not asked again: ${background()}")
+        assertEquals(listOf(367L * INDICATORS, 367L, "2026-01-01", "2027-01-02"), savedSpan(PollenStation.TALLINN))
+    }
+
+    @Test
+    fun `a record added later in an earlier year fills that year too`() = runTest {
+        recordOn("2026-05-02")
+        val repository = repository()
+        repository.getPollenData(ASKED_BY_THE_SCREEN, PollenStation.TALLINN)
+        settle()
+        recordOn("2025-11-20")
+        clock.now += 1.days
+        api.calls.clear()
+
+        repository.getPollenData("02.10.2026,08.10.2026", PollenStation.TALLINN)
+        settle()
+
+        assertTrue("01.01.2025,31.12.2025" in background(), background().toString())
+        assertEquals(listOf((365L + 280L) * INDICATORS, 365L + 280L, "2025-01-01", "2026-10-07"), savedSpan(PollenStation.TALLINN))
+    }
+
+    @Test
+    fun `a ledger mark written before the start day was kept counts from 1 January of its fill year`() {
+        prefs.edit { putString(KeyValueYearFillLedger.KEY_PREFIX + PollenStation.TALLINN.id, "2026-10-06|2026-09-22") }
+
+        assertEquals(YearFillMark("2026-10-06", "2026-09-22", "2026-01-01"), KeyValueYearFillLedger(prefs).read(PollenStation.TALLINN))
     }
 
     @Test

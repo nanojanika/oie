@@ -56,30 +56,44 @@ internal class MeasuredPollenYearFill(
 
     private suspend fun fillYear() {
         val today = DateUtils.today(clock)
-        val yearStart = today.take(YEAR_LENGTH) + "-01-01"
-        val used = setup.stations.since(yearStart).sortedBy { it.id }
+        val start = fillStart(today)
+        val used = setup.stations.since(start).sortedBy { it.id }
         val stations = if (setup.everyStation) used + PollenStation.entries.filterNot { it in used } else used
         stations.forEach { station ->
             currentCoroutineContext().ensureActive()
-            fill(station, yearStart, today)
+            fill(station, start, today)
         }
     }
 
-    private suspend fun fill(station: PollenStation, yearStart: String, today: String) {
+    private suspend fun fillStart(today: String): String {
+        val thisYear = today.take(YEAR_LENGTH)
+        val firstYear = setup.stations.firstRecordDay()
+            ?.take(YEAR_LENGTH)
+            ?.takeIf { YEAR.matches(it) && it >= FIRST_FILL_YEAR && it < thisYear }
+            ?: thisYear
+        return "$firstYear-01-01"
+    }
+
+    private suspend fun fill(station: PollenStation, start: String, today: String) {
         val mark = setup.ledger.read(station)
         if (mark?.filledOn == today) return
-        val saved = setup.savedCopy.read(station, indicators, yearStart, today)
-        val settled = mark?.settledThrough?.takeIf { through -> through >= yearStart && saved.any { it.date <= through } }
+        val saved = setup.savedCopy.read(station, indicators, start, today)
+        val settled = mark?.takeIf { it.settledFrom <= start }?.settledThrough
+            ?.takeIf { through -> through >= start && saved.any { it.date <= through } }
         val completeDays = saved.groupBy { it.date }
             .filterValues { rows -> rows.mapTo(HashSet()) { it.indicator }.containsAll(indicators) }
             .keys
-        val missing = days(from = settled?.let { DateUtils.nextDay(it) } ?: yearStart, through = today)
+        val missing = days(from = settled?.let { DateUtils.nextDay(it) } ?: start, through = today)
             .filterNot { it in completeDays }
-        val fetched = if (missing.isEmpty()) emptyList() else fetch(station, missing.first(), missing.last())
+        val fetched = missing.groupBy { it.take(YEAR_LENGTH) }.values.flatMap { year ->
+            currentCoroutineContext().ensureActive()
+            fetch(station, year.first(), year.last())
+        }
         val lastPublished = (saved + fetched).filter { it.date < today }.maxOfOrNull { it.date }
         val settledNow = lastPublished?.let { minOf(it, DateUtils.addDays(today, -PollenRepository.LIVE_WINDOW_DAYS)) }
-        setup.ledger.write(station, YearFillMark(filledOn = today, settledThrough = listOfNotNull(settled, settledNow).maxOrNull().orEmpty()))
-        AppLog.i(TAG) { "Measured pollen of the year saved for station ${station.id}: ${missing.firstOrNull()}..${missing.lastOrNull()}" }
+        val settledThrough = listOfNotNull(settled, settledNow).maxOrNull().orEmpty()
+        setup.ledger.write(station, YearFillMark(filledOn = today, settledThrough = settledThrough, settledFrom = start))
+        AppLog.i(TAG) { "Measured pollen saved for station ${station.id}: ${missing.firstOrNull()}..${missing.lastOrNull()}" }
     }
 
     private fun days(from: String, through: String): List<String> =
@@ -89,6 +103,10 @@ internal class MeasuredPollenYearFill(
         private const val TAG = "MeasuredPollenYearFill"
 
         private const val YEAR_LENGTH = 4
+
+        private const val FIRST_FILL_YEAR = "2000"
+
+        private val YEAR = Regex("\\d{4}")
 
         val START_DELAY: Duration = 5.seconds
 
