@@ -59,7 +59,7 @@ fun ChildFilterBar(
             val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,
-                border = outlinedFilterChipBorder(selected = showOwnData),
+                border = outlinedFilterChipBorder(selected = showOwnData, selectedFrame = true),
                 onClick  = { onSelectPerson(null) },
                 label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.describedByParent()) },
                 modifier = Modifier.semantics {
@@ -104,7 +104,7 @@ private fun ChildChip(
     val personColor = MaterialTheme.colorScheme.childColor(child.colorIndex)
     FilterChip(
         selected = selected,
-        border = outlinedFilterChipBorder(selected = selected),
+        border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
         onClick  = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription("${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}", selected, "diary.person_chip.linked_child", lang)
@@ -135,7 +135,7 @@ private fun DependentChip(
     val personColor = MaterialTheme.colorScheme.dependentColor(dependent.colorIndex)
     FilterChip(
         selected = selected,
-        border = outlinedFilterChipBorder(selected = selected),
+        border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
         onClick  = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)

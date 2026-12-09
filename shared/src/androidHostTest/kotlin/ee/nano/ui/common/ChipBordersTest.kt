@@ -7,6 +7,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.contrastRatio
@@ -34,6 +35,8 @@ class ChipBordersTest {
         val inputSelected: BorderStroke,
         val assist: BorderStroke,
         val materialDefault: BorderStroke,
+        val person: BorderStroke,
+        val personSelected: BorderStroke,
     )
 
     private fun bordersIn(vararg schemes: ColorScheme): List<Borders> {
@@ -48,6 +51,8 @@ class ChipBordersTest {
                         inputSelected = outlinedInputChipBorder(selected = true),
                         assist = outlinedAssistChipBorder(),
                         materialDefault = FilterChipDefaults.filterChipBorder(enabled = true, selected = false),
+                        person = outlinedFilterChipBorder(selected = false, selectedFrame = true),
+                        personSelected = outlinedFilterChipBorder(selected = true, selectedFrame = true),
                     )
                 }
             }
@@ -76,6 +81,21 @@ class ChipBordersTest {
             listOf(scheme.surface, scheme.background, scheme.surfaceContainer).forEach { bg ->
                 assertTrue("$name outline on $bg", contrastRatio(scheme.outline, bg) >= 3f)
                 assertTrue("$name Material3 default edge on $bg", contrastRatio(borders.materialDefault.color, bg) < 3f)
+            }
+        }
+    }
+
+    @Test
+    fun `the selected person has a 2 dp primary frame and the others keep the thin outline, light and dark`() {
+        val schemes = listOf("light" to LightColors, "dark" to DarkColors)
+        schemes.zip(bordersIn(LightColors, DarkColors)).forEach { (named, borders) ->
+            val (name, scheme) = named
+            assertEquals("$name selected frame", scheme.primary, borders.personSelected.color)
+            assertEquals("$name selected frame width", 2.dp, borders.personSelected.width)
+            assertEquals("$name other person", scheme.outline, borders.person.color)
+            assertEquals("$name other person width", borders.filter.width, borders.person.width)
+            listOf(scheme.surface, scheme.surfaceContainer).forEach { bg ->
+                assertTrue("$name frame on $bg", contrastRatio(scheme.primary, bg) >= 3f)
             }
         }
     }
