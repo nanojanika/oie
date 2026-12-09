@@ -205,8 +205,8 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
 
 val iosTestFirebase = providers.gradleProperty("oie.iosTestFirebase").orNull?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
 val iosTestRun = providers.gradleProperty("oie.iosTestRun").orNull == "true"
-tasks.matching { it.name == "linkDebugTestIosSimulatorArm64" }.configureEach { enabled = iosTestFirebase != null }
-tasks.matching { it.name == "iosSimulatorArm64Test" }.configureEach { enabled = iosTestFirebase != null && iosTestRun }
+tasks.matching { it.name == "linkDebugTestIosSimulatorArm64" }.configureEach { enabled = iosTestFirebase != null || iosTestRun }
+tasks.matching { it.name == "iosSimulatorArm64Test" }.configureEach { enabled = iosTestRun }
 if (iosTestFirebase != null) {
     val products = iosTestFirebase.resolve("DerivedData/Build/Products/Debug-iphonesimulator")
     val stubs = iosTestFirebase.resolve("stubs")
