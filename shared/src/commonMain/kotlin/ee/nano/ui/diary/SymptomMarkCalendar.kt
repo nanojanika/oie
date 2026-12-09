@@ -54,7 +54,38 @@ fun SymptomMarkCalendar(
     var noteDialogAuthorUid      by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogOriginalStationId by rememberSaveable { mutableIntStateOf(PollenStation.DEFAULT.id) }
     var focusDateToRestore       by remember { mutableStateOf<String?>(null) }
+    var removalToConfirmDate     by rememberSaveable { mutableStateOf<String?>(null) }
+    var removalToConfirmTarget   by rememberSaveable { mutableStateOf<String?>(null) }
     val undoController = LocalUndoController.current
+
+    fun tapSymptomDay(date: String) {
+        val offerRestore: (RemovedDayMark) -> Unit = { removed ->
+            offerDayMarkRestore(undoController, removed, lang, actions.currentPersonKey, actions.onRestoreDayMark)
+        }
+        when (resolveSymptomDayTapAction(
+            isReadOnly = state.isSymptomTabReadOnly,
+            activeTargetUid = state.activeTargetUid,
+            date = date,
+            localMarkedDates = state.localMarkedDates,
+            remoteOwnSymptomDates = state.remoteOwnSymptomDates
+        )) {
+            SymptomDayTapAction.NONE -> Unit
+            SymptomDayTapAction.DELEGATE -> actions.onSymptomDayTap(date, offerRestore)
+            SymptomDayTapAction.TOGGLE_LOCAL -> actions.onToggleSymptomMark(date, null, offerRestore)
+        }
+    }
+
+    fun noteRemovedByTap(date: String): String? = if (date in markedDates) {
+        dayMarkNoteAt(date, state.activeTargetUid, state.localMarks, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks)
+    } else {
+        null
+    }
+
+    fun closeRemovalQuestion() {
+        focusDateToRestore = removalToConfirmDate
+        removalToConfirmDate = null
+        removalToConfirmTarget = null
+    }
 
     fun resetNoteDialog() {
         noteDialogDate           = null
@@ -87,7 +118,31 @@ fun SymptomMarkCalendar(
     ClearWhenTurnedReadOnly(state.isSymptomTabReadOnly) {
         focusDateToRestore = null
         resetNoteDialog()
+        removalToConfirmDate = null
     }
+
+    LaunchedEffect(removalToConfirmDate, removalToConfirmTarget, state.activeTargetUid) {
+        if (removalToConfirmDate != null && removalToConfirmTarget != state.activeTargetUid) removalToConfirmDate = null
+    }
+
+    removalToConfirmDate
+        ?.takeIf { removalToConfirmTarget == state.activeTargetUid && !state.isSymptomTabReadOnly }
+        ?.let { date ->
+            DeleteConfirmDialog(
+                title         = AppStrings.get("symmark.remove_with_note", lang),
+                body          = noteRemovedByTap(date)
+                    ?.let { formatTemplate(AppStrings.get("symmark.remove_with_note_body", lang), it) }
+                    .orEmpty(),
+                confirmLabel  = AppStrings.get("action.remove", lang),
+                cancelLabel   = AppStrings.get("action.cancel", lang),
+                onConfirm     = {
+                    closeRemovalQuestion()
+                    if (date in markedDates) tapSymptomDay(date)
+                },
+                onDismiss     = { closeRemovalQuestion() },
+                testTagPrefix = DAY_MARK_REMOVE_TAG
+            )
+        }
 
     noteDialogDate
         ?.takeIf { noteDialogTargetUid == state.activeTargetUid && !state.isSymptomTabReadOnly }
@@ -213,12 +268,13 @@ fun SymptomMarkCalendar(
 
                 LaunchedEffect(
                     noteDialogDate,
+                    removalToConfirmDate,
                     focusDateToRestore,
                     calendarState.year,
                     calendarState.month
                 ) {
                     val date = focusDateToRestore ?: return@LaunchedEffect
-                    if (noteDialogDate != null) return@LaunchedEffect
+                    if (noteDialogDate != null || removalToConfirmDate != null) return@LaunchedEffect
                     val requester = dayFocusRequesters[date] ?: run {
                         focusDateToRestore = null
                         return@LaunchedEffect
@@ -236,19 +292,11 @@ fun SymptomMarkCalendar(
                     onPrev      = { actions.onNavigateMonth(-1) },
                     onNext      = { actions.onNavigateMonth(1) },
                     onDayTap    = { date ->
-                        val offerRestore: (RemovedDayMark) -> Unit = { removed ->
-                            offerDayMarkRestore(undoController, removed, lang, actions.currentPersonKey, actions.onRestoreDayMark)
-                        }
-                        when (resolveSymptomDayTapAction(
-                            isReadOnly = state.isSymptomTabReadOnly,
-                            activeTargetUid = state.activeTargetUid,
-                            date = date,
-                            localMarkedDates = state.localMarkedDates,
-                            remoteOwnSymptomDates = state.remoteOwnSymptomDates
-                        )) {
-                            SymptomDayTapAction.NONE -> Unit
-                            SymptomDayTapAction.DELEGATE -> actions.onSymptomDayTap(date, offerRestore)
-                            SymptomDayTapAction.TOGGLE_LOCAL -> actions.onToggleSymptomMark(date, null, offerRestore)
+                        if (!state.isSymptomTabReadOnly && noteRemovedByTap(date) != null) {
+                            removalToConfirmDate = date
+                            removalToConfirmTarget = state.activeTargetUid
+                        } else {
+                            tapSymptomDay(date)
                         }
                     },
                     onDayLongPress = { date ->
@@ -335,6 +383,22 @@ internal fun offerDayMarkRestore(
         ),
         guard = { currentPersonKey() == removed.personKey }
     ) { report -> restore(removed, report) }
+}
+
+internal const val DAY_MARK_REMOVE_TAG = "day-mark-remove"
+
+internal fun dayMarkNoteAt(
+    date: String,
+    activeTargetUid: String?,
+    localMarks: List<SymptomMark>,
+    remoteOwnMarks: List<SymptomMark>,
+    childMarks: List<SymptomMark>
+): String? {
+    val marks = if (activeTargetUid != null) childMarks else localMarks + remoteOwnMarks
+    return marks.asSequence()
+        .filter { it.date == date }
+        .map { it.notes.trim() }
+        .firstOrNull { it.isNotEmpty() }
 }
 
 internal fun resolveSymptomMarkedDates(

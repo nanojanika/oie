@@ -52,6 +52,11 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "The mark for this day is removed with its note and location."
     ),
     "symmark.cancel"               to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
+    "symmark.remove_with_note"     to mapOf(
+        AppLanguage.ET to "Eemaldada päevamärge koos märkusega?",
+        AppLanguage.EN to "Remove the marked day with its note?"
+    ),
+    "symmark.remove_with_note_body" to mapOf(AppLanguage.ET to "Märkus: „%s“",        AppLanguage.EN to "Note: “%s”"),
     "undo.location_changed"        to mapOf(
         AppLanguage.ET to "Asukoht muudetud: %s",
         AppLanguage.EN to "Location changed to %s"
