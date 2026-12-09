@@ -240,10 +240,10 @@ class CalendarSectionActionsGateTest {
         actions.onDayTap(DATE)
         actions.onSymptomDayTap(DATE) {}
         actions.onDeleteRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L))
-        actions.onSymptomDayLongPress(DATE, "note", 1, null)
+        val _ = actions.onSymptomDayLongPress(DATE, "note", 1, null)
         actions.onToggleSymptomMark(DATE, "note") {}
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) {}
-        actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
+        val _ = actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
         actions.onMarkDay(DATE, "note")
         actions.onRemoveSymptomMark(DATE, 1L)
         actions.onRestoreDayMark(RemovedDayMark(SymptomMark(id = 1L, date = DATE), RemovedDayMark.Home.Child(CHILD))) {}

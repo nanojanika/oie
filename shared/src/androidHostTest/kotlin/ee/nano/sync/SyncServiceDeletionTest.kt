@@ -1789,6 +1789,7 @@ class SyncServiceDeletionTest {
 
         private fun coll(path: String): CollectionReference = colls.getOrPut(path) {
             mockk<CollectionReference>(relaxed = true).also { c ->
+                every { c.firestore } returns db
                 every { c.document(any()) } answers { doc("$path/${firstArg<String>()}") }
                 every { c.document() } answers { doc("$path/auto-${++autoIds}") }
                 every { c.get(any<Source>()) } answers {

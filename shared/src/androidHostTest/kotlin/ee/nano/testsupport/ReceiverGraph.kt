@@ -68,7 +68,7 @@ internal fun receiverDatabase(): DiaryDatabase = receiverRoles.database
 internal fun receiverProfileStore(): UserProfileStore = receiverGraph.userProfileStore
 
 internal fun closeReceiverDatabase() {
-    appGraphOrNull?.let { graph -> runCatching { graph.diaryDatabase.close() } }
+    val _ = appGraphOrNull?.let { graph -> runCatching { graph.diaryDatabase.close() } }
 }
 
 internal fun stopReceiverGraph() {

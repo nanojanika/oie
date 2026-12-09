@@ -54,7 +54,7 @@ class LoadMeasuredPollenUseCaseTest {
         val repository = CountingRepository(failNext = true)
         val load = LoadMeasuredPollenUseCase(repository) { DateUtils.today() }
 
-        runCatching { load(RANGE, PollenStation.TALLINN) }
+        val _ = runCatching { load(RANGE, PollenStation.TALLINN) }
         assertEquals(1, load(RANGE, PollenStation.TALLINN).size)
         assertEquals(2, repository.calls.size)
     }

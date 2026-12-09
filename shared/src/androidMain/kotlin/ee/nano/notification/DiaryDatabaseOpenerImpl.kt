@@ -23,7 +23,7 @@ class DiaryDatabaseOpenerImpl(
             throw e
         } catch (e: Throwable) {
             AppLog.e(TAG, "Diary database open failed with an error", e)
-            runCatching { DatabaseUpdateNotice.show(context, DatabaseOpenFailure.CANNOT_OPEN) }
+            val _ = runCatching { DatabaseUpdateNotice.show(context, DatabaseOpenFailure.CANNOT_OPEN) }
             DatabaseOpenFailure.CANNOT_OPEN
         }
     }

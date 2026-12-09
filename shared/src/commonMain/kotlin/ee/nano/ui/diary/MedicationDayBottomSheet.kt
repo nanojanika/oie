@@ -11,6 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -61,7 +63,10 @@ fun MedicationDayBottomSheet(
     onAddMedication: ((String) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+    )
 
     val dates = remember(allDates, initialDate) {
         (if (initialDate == null || initialDate in allDates) allDates else (allDates + initialDate).sorted()).distinct()

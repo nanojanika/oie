@@ -76,6 +76,6 @@ class ChartTextPaintIosTest {
         val bold = chartFace(FontStyle.BOLD)
         assertEquals(CHART_SYSTEM_FAMILY, regular.typeface?.familyName)
         assertEquals(CHART_SYSTEM_FAMILY, bold.typeface?.familyName)
-        assertTrue(bold.isBold && (bold.typeface?.fontStyle?.weight ?: 0) >= FontWeight.SEMI_BOLD)
+        assertTrue(bold.isBold && bold.typeface!!.fontStyle.weight >= FontWeight.SEMI_BOLD)
     }
 }

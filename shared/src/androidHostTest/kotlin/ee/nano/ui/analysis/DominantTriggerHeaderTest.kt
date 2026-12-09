@@ -246,7 +246,7 @@ class DominantTriggerHeaderTest {
 
     private fun SemanticsNode.textLayout(): TextLayoutResult {
         val out = mutableListOf<TextLayoutResult>()
-        config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
+        val _ = config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
         return out.single()
     }
 }

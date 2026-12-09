@@ -54,7 +54,7 @@ class DayWriteLocksTest {
 
     @Test
     fun `a failing block releases the lock`() = runTest {
-        runCatching { locks.withDayLock(DAY, null) { error("boom") } }
+        val _ = runCatching { locks.withDayLock(DAY, null) { error("boom") } }
 
         assertEquals("next", locks.withDayLock(DAY, null) { "next" })
         assertEquals(0, locks.heldDays)

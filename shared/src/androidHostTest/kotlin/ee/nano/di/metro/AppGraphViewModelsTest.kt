@@ -86,7 +86,7 @@ class AppGraphViewModelsTest {
 
     private fun stop(graph: AppGraph) {
         runBlocking { withTimeout(STOP_TIMEOUT_MS) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
-        runCatching { graph.diaryDatabase.close() }
+        val _ = runCatching { graph.diaryDatabase.close() }
         graph.httpClient.close()
         graph.httpClientEngine.close()
     }

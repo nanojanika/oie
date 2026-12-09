@@ -129,6 +129,17 @@ class FakeFirestore {
             every { c.addSnapshotListener(any<MetadataChanges>(), any<EventListener<QuerySnapshot>>()) } answers {
                 register(path, isDocument = false, secondArg(), metadataChanges = firstArg<MetadataChanges>() == MetadataChanges.INCLUDE)
             }
+            every { c.firestore } returns nativeDb
+            every {
+                c.addSnapshotListener(any<Executor>(), any<MetadataChanges>(), any<EventListener<QuerySnapshot>>())
+            } answers {
+                register(
+                    path,
+                    isDocument = false,
+                    listener = thirdArg(),
+                    metadataChanges = secondArg<MetadataChanges>() == MetadataChanges.INCLUDE,
+                )
+            }
         }
     }
 
@@ -412,8 +423,8 @@ class FakeFirestore {
 
 fun commonFirestore(native: NativeFirebaseFirestore): FirebaseFirestore {
     @Suppress("UNCHECKED_CAST")
-    val executors = Class.forName("dev.gitlive.firebase.firestore.internal.CallbackExecutorMapKt")
-        .getMethod("getCallbackExecutorMap")
+    val executors = Class.forName("dev.gitlive.firebase.firestore.internal.Compat_androidKt")
+        .getMethod("getCallbackExecutors")
         .invoke(null) as MutableMap<NativeFirebaseFirestore, Executor>
     executors[native] = Executor(Runnable::run)
     return FirebaseFirestore::class.java

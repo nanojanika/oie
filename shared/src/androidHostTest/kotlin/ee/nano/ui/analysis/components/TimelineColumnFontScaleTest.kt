@@ -75,7 +75,7 @@ class TimelineColumnFontScaleTest {
         days.map { timelineSeverityLabel(it, lang) }.forEach { label ->
             val node = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
             val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
             val layout = layouts.single()
             val lines = (0 until layout.lineCount).map { line ->
                 assertFalse("\"$label\" is cut with an ellipsis at $fontScale", layout.isLineEllipsized(line))

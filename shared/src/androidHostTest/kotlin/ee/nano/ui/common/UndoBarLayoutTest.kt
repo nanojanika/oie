@@ -137,7 +137,7 @@ class UndoBarLayoutTest {
 
     private fun cutOff(node: SemanticsNodeInteraction): Boolean {
         val results = mutableListOf<TextLayoutResult>()
-        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val layout = results.single()
         val text = layout.layoutInput.text.text
         return layout.didOverflowHeight || layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) < text.length

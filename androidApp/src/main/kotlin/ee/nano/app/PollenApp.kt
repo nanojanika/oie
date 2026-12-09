@@ -146,7 +146,7 @@ class PollenApp : Application(), Configuration.Provider {
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
         @VisibleForTesting
         internal fun firebaseUp(existing: () -> Any, initialize: () -> Any?): Boolean = try {
-            existing()
+            val _ = existing()
             true
         } catch (e: Exception) {
             try {

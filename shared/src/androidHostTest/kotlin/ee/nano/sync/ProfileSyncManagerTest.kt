@@ -1152,11 +1152,12 @@ class ProfileSyncManagerTest {
         every { db.collection("users") } returns users
         every { users.document(PARENT) } returns userDoc
         every { userDoc.collection("dependents") } returns coll
-        every { coll.addSnapshotListener(any<MetadataChanges>(), any<EventListener<QuerySnapshot>>()) } returns mockk(relaxed = true)
+        every { coll.firestore } returns db
+        every { coll.addSnapshotListener(any<Executor>(), any<MetadataChanges>(), any<EventListener<QuerySnapshot>>()) } returns mockk(relaxed = true)
 
         ProfileSyncManager(TestScope(), profileStore).listenToDependents(commonDb(db), PARENT) { _, _ -> }
 
-        verify(exactly = 1) { coll.addSnapshotListener(MetadataChanges.INCLUDE, any<EventListener<QuerySnapshot>>()) }
+        verify(exactly = 1) { coll.addSnapshotListener(any<Executor>(), MetadataChanges.INCLUDE, any<EventListener<QuerySnapshot>>()) }
     }
 
     private fun TestScope.passRetryDelay(millis: Long = ListenerRetry.BASE_DELAY_MS) {

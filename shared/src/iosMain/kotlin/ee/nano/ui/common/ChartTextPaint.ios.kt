@@ -87,7 +87,7 @@ internal fun chartFace(style: FontStyle): ChartFace {
         ?: manager.matchFamilyStyle("Helvetica", style)
         ?: manager.legacyMakeTypeface("", style)
     if (typeface == null) AppLog.w("ChartTextPaint", "no typeface for the chart text; it will not be drawn")
-    return ChartFace(typeface, (typeface?.fontStyle?.weight ?: 0) >= FontWeight.SEMI_BOLD)
+    return ChartFace(typeface, typeface != null && typeface.fontStyle.weight >= FontWeight.SEMI_BOLD)
 }
 
 actual fun drawChartText(canvas: Canvas, text: String, x: Float, y: Float, paint: ChartTextPaint) =

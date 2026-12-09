@@ -46,7 +46,7 @@ class SymptomFeelingLegendTest {
             val circle = composeRule.onNodeWithTag("feeling-legend-$feeling").fetchSemanticsNode().boundsInRoot
             val digitNode = composeRule.onNodeWithText("$feeling", useUnmergedTree = true).fetchSemanticsNode()
             val layouts = mutableListOf<TextLayoutResult>()
-            digitNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            val _ = digitNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
             val glyph = layouts.single().getBoundingBox(0).translate(digitNode.boundsInRoot.topLeft)
             assertTrue("$feeling overflows its circle: $glyph in $circle",
                 glyph.top >= circle.top - 0.5f && glyph.bottom <= circle.bottom + 0.5f)

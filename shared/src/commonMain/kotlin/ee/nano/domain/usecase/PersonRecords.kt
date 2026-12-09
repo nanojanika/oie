@@ -96,8 +96,8 @@ internal data class PersonRecords(
 
 private fun courseOfLog(courses: List<MedicationEntry>): (Long) -> MedicationEntry? {
     val coursesById = HashMap<Long, MedicationEntry>()
-    courses.forEach { coursesById.getOrPut(it.remoteId ?: it.id) { it } }
-    courses.forEach { coursesById.getOrPut(it.id) { it } }
+    courses.forEach { val _ = coursesById.getOrPut(it.remoteId ?: it.id) { it } }
+    courses.forEach { val _ = coursesById.getOrPut(it.id) { it } }
     return coursesById::get
 }
 

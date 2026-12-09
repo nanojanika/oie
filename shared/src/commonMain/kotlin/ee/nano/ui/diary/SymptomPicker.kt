@@ -4,6 +4,7 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.ValueSlider
 import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -44,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -248,7 +248,7 @@ fun SymptomPicker(
                 )
                 val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
                 val feelingText = sev?.let { "$it/5" } ?: AppStrings.get("symptom.not_rated", lang)
-                Slider(
+                ValueSlider(
                     value         = (sev ?: MID_SCALE_SEVERITY).toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
                     enabled       = enabled,

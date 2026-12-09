@@ -4,6 +4,7 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.ValueSlider
 import ee.nano.ui.theme.color
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
@@ -64,7 +65,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -296,7 +296,7 @@ fun DiaryEntrySheet(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.width(80.dp)
                             )
-                            Slider(
+                            ValueSlider(
                                 value         = (hour ?: 0).toFloat(),
                                 onValueChange = { hour = it.toInt() },
                                 enabled       = !readOnly,

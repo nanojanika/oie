@@ -181,7 +181,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      FIREBASE_TOOLS_VERSION: 15.33.0
+      FIREBASE_TOOLS_VERSION: 15.38.1
     steps:
       - uses: actions/checkout@v7
 

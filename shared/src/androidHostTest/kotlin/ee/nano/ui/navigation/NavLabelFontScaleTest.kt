@@ -200,7 +200,7 @@ class NavLabelFontScaleTest {
 
     private fun layoutOf(label: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+        val _ = composeRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         return layouts.single()
     }

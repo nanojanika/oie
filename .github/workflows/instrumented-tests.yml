@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      FIREBASE_TOOLS_VERSION: 15.33.0
+      FIREBASE_TOOLS_VERSION: 15.38.1
       ANDROID_API_LEVEL: '36'
       AVD_TARGET: google_apis
       AVD_PROFILE: medium_phone

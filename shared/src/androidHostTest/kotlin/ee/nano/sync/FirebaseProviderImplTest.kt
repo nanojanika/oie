@@ -51,9 +51,9 @@ class FirebaseProviderImplTest {
         val DEBUG_EMULATORS = BuildFlags(debug = true, useFirebaseEmulators = true, firebaseEmulatorHost = "10.0.2.2", firebaseDebugProduction = false)
     }
 
-    private fun nativeOf(auth: FirebaseAuth): Any? = field(auth, "android")
+    private fun nativeOf(auth: FirebaseAuth): Any? = field(auth, "compat")
 
-    private fun nativeOf(firestore: FirebaseFirestore): Any? = field(field(firestore, "wrapper")!!, "native")
+    private fun nativeOf(firestore: FirebaseFirestore): Any? = field(firestore, "compat")
 
     private fun field(owner: Any, name: String): Any? =
         owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)

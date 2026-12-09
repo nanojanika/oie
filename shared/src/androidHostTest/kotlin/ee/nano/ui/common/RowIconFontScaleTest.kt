@@ -84,7 +84,7 @@ class RowIconFontScaleTest {
         val box = render(icon, fontScale, fontSize)
         val node = composeRule.onNodeWithText(icon, useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         val layout = layouts.single()
         val textBox = node.boundsInRoot
         val lineHeight = layout.getLineBottom(0) - layout.getLineTop(0)

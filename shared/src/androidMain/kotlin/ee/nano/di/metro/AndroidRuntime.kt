@@ -56,7 +56,7 @@ fun testAppGraphProfileStore(): UserProfileStore = appGraph.userProfileStore
 fun uninstallTestAppGraph() {
     val graph = appGraphOrNull ?: return
     runBlocking { withTimeout(TEST_GRAPH_STOP_TIMEOUT_MS) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
-    runCatching { graph.diaryDatabase.close() }
+    val _ = runCatching { graph.diaryDatabase.close() }
     replaceAppGraphForTests(null)
     ReminderRoleBindings.bind(null, withSync = false)
 }

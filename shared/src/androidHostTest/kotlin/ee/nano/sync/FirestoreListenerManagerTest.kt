@@ -224,7 +224,8 @@ class FirestoreListenerManagerTest {
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(uid) } returns userDoc
         every { userDoc.collection("quickMarks") } returns collection
-        every { collection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
+        every { collection.firestore } returns nativeDb
+        every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
         manager.listenToCollection(
             db = db,
@@ -251,7 +252,8 @@ class FirestoreListenerManagerTest {
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(childUid) } returns childDoc
         every { childDoc.collection("quickMarks") } returns collection
-        every { collection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
+        every { collection.firestore } returns nativeDb
+        every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
         manager.listenToCollection(
             db = db,
@@ -283,7 +285,8 @@ class FirestoreListenerManagerTest {
         every { userDoc.collection("dependents") } returns dependents
         every { dependents.document(depId) } returns depDoc
         every { depDoc.collection("quickMarks") } returns collection
-        every { collection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
+        every { collection.firestore } returns nativeDb
+        every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
         manager.listenToCollection(
             db = db,
@@ -310,7 +313,8 @@ class FirestoreListenerManagerTest {
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(uid) } returns userDoc
         every { userDoc.collection("quickMarks") } returns collection
-        every { collection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
+        every { collection.firestore } returns nativeDb
+        every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
         manager.listenToCollection(
             db = db,
@@ -333,7 +337,7 @@ class FirestoreListenerManagerTest {
             onSnapshot = { _, _ -> }
         )
 
-        verify(exactly = 1) { collection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) }
+        verify(exactly = 1) { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) }
     }
 
     @Test
@@ -354,12 +358,14 @@ class FirestoreListenerManagerTest {
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(childUid) } returns childDoc
         every { childDoc.collection("quickMarks") } returns childCollection
-        every { childCollection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns childRegistration
+        every { childCollection.firestore } returns nativeDb
+        every { childCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns childRegistration
         every { marks.document(parentUid) } returns parentDoc
         every { parentDoc.collection("dependents") } returns dependents
         every { dependents.document(dependentId) } returns depDoc
         every { depDoc.collection("symptomMarks") } returns depCollection
-        every { depCollection.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns dependentRegistration
+        every { depCollection.firestore } returns nativeDb
+        every { depCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns dependentRegistration
 
         manager.listenToCollection(
             db = db,
@@ -402,7 +408,7 @@ class FirestoreListenerManagerTest {
 
         verify(exactly = 1) { requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>()) }
         verify(exactly = 0) { requests.addSnapshotListener(any<EventListener<NativeQuerySnapshot>>()) }
-        verify(exactly = 0) { requests.addSnapshotListener(any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) }
+        verify(exactly = 0) { requests.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) }
     }
 
     @Test

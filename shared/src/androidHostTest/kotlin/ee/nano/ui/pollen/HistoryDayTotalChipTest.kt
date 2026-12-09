@@ -70,7 +70,7 @@ class HistoryDayTotalChipTest {
     private fun textColor(text: String) =
         composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().let { node ->
             val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
             layouts.single().layoutInput.style.color
         }
 

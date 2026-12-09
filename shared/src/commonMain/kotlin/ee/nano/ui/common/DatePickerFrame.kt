@@ -154,8 +154,12 @@ internal fun rememberTypedDateDigits(inputMode: Boolean, onTyped: (String) -> Un
 }
 
 private fun typedDigitsOf(state: Any): String? =
-    ((state as? SnapshotMutableState<*>)?.value as? TextFieldValue)?.text
-        ?.takeIf { text -> text.length <= TYPED_DATE_DIGITS && text.all(Char::isDigit) }
+    when (val value = (state as? SnapshotMutableState<*>)?.value) {
+        is TextFieldValue -> value.text
+        is String -> null
+        is CharSequence -> value.toString()
+        else -> null
+    }?.takeIf { text -> text.length <= TYPED_DATE_DIGITS && text.all(Char::isDigit) }
 
 private const val TYPED_DATE_DIGITS = 8
 

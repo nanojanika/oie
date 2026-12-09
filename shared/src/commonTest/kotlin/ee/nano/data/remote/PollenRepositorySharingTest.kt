@@ -246,7 +246,7 @@ class PollenRepositorySharingTest {
         val repository = repository(api)
 
         val retried = async {
-            runCatching { repository.getPollenData(historical, PollenStation.TALLINN) }
+            val _ = runCatching { repository.getPollenData(historical, PollenStation.TALLINN) }
             api.gate = CompletableDeferred(rows("2026-06-02"))
             repository.getPollenData(historical, PollenStation.TALLINN)
         }
@@ -381,7 +381,7 @@ class PollenRepositorySharingTest {
         val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
         val api = GatedApi().apply { gate.completeExceptionally(IOException("down")) }
 
-        runCatching { repository(api, scope).getPollenData(historical, PollenStation.TALLINN) }
+        val _ = runCatching { repository(api, scope).getPollenData(historical, PollenStation.TALLINN) }
 
         assertTrue(scope.isActive)
         scope.cancel()

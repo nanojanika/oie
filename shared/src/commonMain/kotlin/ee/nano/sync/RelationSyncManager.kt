@@ -5,7 +5,6 @@ import dev.gitlive.firebase.firestore.FirebaseFirestoreException
 import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.WriteBatch
-import dev.gitlive.firebase.firestore.code
 import ee.nano.data.remote.getString
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole

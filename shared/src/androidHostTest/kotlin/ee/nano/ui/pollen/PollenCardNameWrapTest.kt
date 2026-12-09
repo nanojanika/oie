@@ -108,7 +108,7 @@ class PollenCardNameWrapTest {
             composeRule.waitForIdle()
             val name = current.displayName(lang)
             val layouts = mutableListOf<TextLayoutResult>()
-            composeRule.onNodeWithText(name).fetchSemanticsNode()
+            val _ = composeRule.onNodeWithText(name).fetchSemanticsNode()
                 .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
             assertEquals("\"$name\" wraps", 1, layouts.single().lineCount)
         }

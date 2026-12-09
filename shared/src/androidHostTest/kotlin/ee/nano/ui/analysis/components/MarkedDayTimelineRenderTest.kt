@@ -62,7 +62,7 @@ class MarkedDayTimelineRenderTest {
     fun `a marked day without symptoms shows its mark and the legend`() {
         setTimeline(AppLanguage.ET, day("2026-10-17", marked = true), day("2026-10-18", marked = false))
 
-        markOf("2026-10-17").fetchSemanticsNodes().single()
+        val _ = markOf("2026-10-17").fetchSemanticsNodes().single()
         assertTrue(markOf("2026-10-18").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("$TIMELINE_MARKED_DAY_TAG-2026-10-17", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag(TIMELINE_MARKED_DAY_LEGEND_TAG).assertIsDisplayed()

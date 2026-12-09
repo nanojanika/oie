@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -64,6 +63,7 @@ import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.LocalAppClock
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.TextInputKind
+import ee.nano.ui.common.ValueSlider
 import ee.nano.ui.common.outlinedFilterChipBorder
 import ee.nano.ui.common.isPlatformImeVisible
 import ee.nano.ui.common.rememberAccessibilityAnnouncer
@@ -294,7 +294,7 @@ private fun UnifiedSymptomStrength(symptom: SymptomRecord, severity: Int?, enabl
             color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
             modifier = Modifier.weight(0.4f)
         )
-        Slider(
+        ValueSlider(
             value         = (severity ?: NEW_SYMPTOM_SEVERITY).toFloat(),
             onValueChange = { onChange(it.toInt().coerceIn(1, 5)) },
             enabled       = enabled,
@@ -339,7 +339,7 @@ private fun UnifiedTimeSection(timeSlot: MutableState<TimeSlot>, hour: MutableSt
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(text = hourText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(80.dp))
-            Slider(
+            ValueSlider(
                 value         = (hour.value ?: 0).toFloat(),
                 onValueChange = { hour.value = it.toInt() },
                 enabled       = enabled,

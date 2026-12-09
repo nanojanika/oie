@@ -49,7 +49,7 @@ class AccountDeletionGuard(
                 remoteUnfinished = true
                 markers.reset()
                 runningState.value = true
-                started.addAndFetch(1)
+                val _ = started.addAndFetch(1)
                 try {
                     block()
                 } finally {
@@ -86,7 +86,7 @@ class AccountDeletionGuard(
             markers.keptForLater = true
         }
         runningState.value = true
-        started.addAndFetch(1)
+        val _ = started.addAndFetch(1)
         AppLog.w(TAG, "An account deletion was interrupted (${state.phase}); finishing it before anything syncs")
         scope.launch(start = CoroutineStart.ATOMIC) {
             var replan = false
@@ -186,20 +186,20 @@ class AccountDeletionGuard(
             !guard.accountDeleted || (hasRoomCourse && !guard.localDataLeft)
 
         suspend fun <T> writeIfClear(write: suspend () -> T): T? {
-            guard.writesInFlight.addAndFetch(1)
+            val _ = guard.writesInFlight.addAndFetch(1)
             try {
                 return if (isClear()) write() else null
             } finally {
-                guard.writesInFlight.addAndFetch(-1)
+                val _ = guard.writesInFlight.addAndFetch(-1)
             }
         }
 
         fun <T> issueIfClear(issue: () -> T): T? {
-            guard.writesInFlight.addAndFetch(1)
+            val _ = guard.writesInFlight.addAndFetch(1)
             try {
                 return if (queueMaySend()) issue() else null
             } finally {
-                guard.writesInFlight.addAndFetch(-1)
+                val _ = guard.writesInFlight.addAndFetch(-1)
             }
         }
     }
