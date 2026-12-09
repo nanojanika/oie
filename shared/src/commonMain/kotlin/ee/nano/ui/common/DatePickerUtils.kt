@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.DatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -157,50 +158,61 @@ fun DateInputDialog(
             TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
-        DatePicker(
-            state          = dayTapAppliesState,
-            focusRequester = null,
-            title          = {
-                Text(
-                    text     = title,
-                    modifier = Modifier.padding(start = Spacing.xl, top = Spacing.lg),
-                    style    = MaterialTheme.typography.labelLarge
-                )
-            },
-            headline       = {
-                if (impossibleTypedDate) {
+        MaterialTheme(typography = datePickerTypography(MaterialTheme.typography, datePickerState.displayMode)) {
+            DatePicker(
+                state          = dayTapAppliesState,
+                focusRequester = null,
+                title          = {
                     Text(
-                        text     = AppStrings.get("datepicker.no_such_date", lang),
-                        modifier = Modifier
-                            .padding(start = Spacing.xl, bottom = Spacing.md)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                        style    = MaterialTheme.typography.headlineLarge,
-                        color    = MaterialTheme.colorScheme.error
+                        text     = title,
+                        modifier = Modifier.padding(start = Spacing.xl, top = Spacing.lg),
+                        style    = MaterialTheme.typography.labelLarge
                     )
-                } else {
-                    val dateText = if (datePickerState.selectedDateMillis != null) {
-                        formatter.formatDate(
-                            datePickerState.selectedDateMillis,
-                            locale = pickerLocale,
-                            forContentDescription = false
+                },
+                headline       = {
+                    if (impossibleTypedDate) {
+                        Text(
+                            text     = AppStrings.get("datepicker.no_such_date", lang),
+                            modifier = Modifier
+                                .padding(start = Spacing.xl, bottom = Spacing.md)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            style    = MaterialTheme.typography.headlineLarge,
+                            color    = MaterialTheme.colorScheme.error
                         )
-                    } else if (datePickerState.displayMode == DisplayMode.Input) {
-                        AppStrings.get("datepicker.enter_date", lang)
                     } else {
-                        AppStrings.get("datepicker.selected_date", lang)
+                        val dateText = if (datePickerState.selectedDateMillis != null) {
+                            formatter.formatDate(
+                                datePickerState.selectedDateMillis,
+                                locale = pickerLocale,
+                                forContentDescription = false
+                            )
+                        } else if (datePickerState.displayMode == DisplayMode.Input) {
+                            AppStrings.get("datepicker.enter_date", lang)
+                        } else {
+                            AppStrings.get("datepicker.selected_date", lang)
+                        }
+                        Text(
+                            text     = dateText ?: "",
+                            modifier = Modifier.padding(start = Spacing.xl, bottom = Spacing.md),
+                            style    = MaterialTheme.typography.headlineLarge
+                        )
                     }
-                    Text(
-                        text     = dateText ?: "",
-                        modifier = Modifier.padding(start = Spacing.xl, bottom = Spacing.md),
-                        style    = MaterialTheme.typography.headlineLarge
-                    )
-                }
-            },
-            showModeToggle   = true,
-            dateFormatter    = formatter
-        )
+                },
+                showModeToggle   = true,
+                dateFormatter    = formatter
+            )
+        }
     }
 }
+
+internal const val SMALL_CAPITALS_FEATURE = "smcp"
+
+internal fun datePickerTypography(typography: Typography, displayMode: DisplayMode): Typography =
+    if (displayMode == DisplayMode.Picker) {
+        typography.copy(bodyLarge = typography.bodyLarge.copy(fontFeatureSettings = SMALL_CAPITALS_FEATURE))
+    } else {
+        typography
+    }
 
 private class DayTapAppliesState(
     private val state: DatePickerState,
@@ -222,7 +234,7 @@ internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
         override fun formatMonthYear(monthMillis: Long?, locale: CalendarLocale): String? {
             if (monthMillis == null) return null
             val date = LocalDate.parse(DateUtils.utcMillisToIso(monthMillis))
-            return "${months[date.month.number - 1]} ${date.year}"
+            return "${DateUtils.capitalizedMonthName(months[date.month.number - 1])} ${date.year}"
         }
         override fun formatDate(dateMillis: Long?, locale: CalendarLocale, forContentDescription: Boolean): String? {
             if (dateMillis == null) return null
@@ -255,7 +267,8 @@ fun MonthYearPickerDialog(
     onDismiss:    () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val monthNames = if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT
+    val monthNames = (if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT)
+        .map(DateUtils::capitalizedMonthName)
 
     var selectedYear  by rememberSaveable { mutableStateOf(initialYear) }
     var selectedMonth by rememberSaveable { mutableStateOf(initialMonth.coerceIn(1, 12)) }

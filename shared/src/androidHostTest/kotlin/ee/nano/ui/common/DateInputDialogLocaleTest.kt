@@ -68,10 +68,10 @@ class DateInputDialogLocaleTest {
     }
 
     @Test
-    fun `estonian formatter keeps the dotted day`() {
+    fun `estonian formatter keeps the dotted day and a capital only on the month label`() {
         val formatter = datePickerFormatter(AppLanguage.ET)
         assertEquals("5. märts 2026", formatter.formatDate(millis("2026-03-05"), Locale.UK, forContentDescription = false))
-        assertEquals("märts 2026", formatter.formatMonthYear(millis("2026-03-01"), Locale.UK))
+        assertEquals("Märts 2026", formatter.formatMonthYear(millis("2026-03-01"), Locale.UK))
     }
 
     @Test

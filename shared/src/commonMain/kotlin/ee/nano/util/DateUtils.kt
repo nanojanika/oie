@@ -160,8 +160,10 @@ object DateUtils {
 
     fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = AppLanguage.ET): String {
         val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
-        return "${months.getOrElse(month - 1) { month.toString() }} $year"
+        return "${capitalizedMonthName(months.getOrElse(month - 1) { month.toString() })} $year"
     }
+
+    fun capitalizedMonthName(name: String): String = name.replaceFirstChar { it.uppercaseChar() }
 
     fun isoToShortDisplay(iso: String): String {
         return lenientIsoDate(iso.take(10))?.let { shortDisplayFormatter.format(it) } ?: iso

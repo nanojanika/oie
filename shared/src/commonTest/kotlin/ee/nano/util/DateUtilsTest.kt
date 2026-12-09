@@ -198,11 +198,17 @@ class DateUtilsTest {
 
     @Test
     fun `formatMonthLabel names the month in the language or by its number when out of range`() {
-        assertEquals("mai 2026", DateUtils.formatMonthLabel(2026, 5))
+        assertEquals("Mai 2026", DateUtils.formatMonthLabel(2026, 5))
         assertEquals("May 2026", DateUtils.formatMonthLabel(2026, 5, AppLanguage.EN))
-        assertEquals("detsember 2025", DateUtils.formatMonthLabel(2025, 12, AppLanguage.ET))
+        assertEquals("Detsember 2025", DateUtils.formatMonthLabel(2025, 12, AppLanguage.ET))
         assertEquals("13 2026", DateUtils.formatMonthLabel(2026, 13))
         assertEquals("0 2026", DateUtils.formatMonthLabel(2026, 0, AppLanguage.EN))
+    }
+
+    @Test
+    fun `a month label starts with a capital and a date inside text stays lowercase`() {
+        assertEquals("November 2026", DateUtils.formatMonthLabel(2026, 11, AppLanguage.ET))
+        assertEquals("26. september 2026", DateUtils.formatFullDate("2026-09-26", AppLanguage.ET))
     }
 
     private fun utcMidnightMillis(year: Int): Long =
