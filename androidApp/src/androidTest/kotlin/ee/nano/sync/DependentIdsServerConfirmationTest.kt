@@ -61,7 +61,7 @@ class DependentIdsServerConfirmationTest {
         manager?.dispose()
         scope.cancel()
         try {
-            app?.let { a -> FirebaseAuth.getInstance(a).currentUser?.let { runCatching { Tasks.await(it.delete(), WAIT_S, TimeUnit.SECONDS) } } }
+            val _ = app?.let { a -> FirebaseAuth.getInstance(a).currentUser?.let { runCatching { Tasks.await(it.delete(), WAIT_S, TimeUnit.SECONDS) } } }
             db?.let {
                 Tasks.await(it.terminate(), WAIT_S, TimeUnit.SECONDS)
                 Tasks.await(it.clearPersistence(), WAIT_S, TimeUnit.SECONDS)

@@ -57,31 +57,35 @@ class ProxyEntryWithoutNetworkTest {
     @After
     fun tearDown() {
         val db = parentDb ?: return
-        runCatching { await(db.enableNetwork()) }
+        val _ = runCatching { await(db.enableNetwork()) }
         val parent = parentUid
         val child = childUid
         if (child != null) {
             for (collection in listOf(MARKS, ENTRIES)) {
-                runCatching { childDocumentNames("marks/$child/$collection") }.getOrDefault(emptyList()).forEach { runCatching { asChild("DELETE", it) } }
+                runCatching { childDocumentNames("marks/$child/$collection") }.getOrDefault(emptyList()).forEach { val _ = runCatching { asChild("DELETE", it) } }
             }
-            if (parent != null) runCatching { asChild("DELETE", "${documents()}/users/$child/linkedParents/$parent") }
-            runCatching { asChild("DELETE", "${documents()}/users/$child/profile/data") }
+            if (parent != null) {
+                val _ = runCatching { asChild("DELETE", "${documents()}/users/$child/linkedParents/$parent") }
+            }
+            val _ = runCatching { asChild("DELETE", "${documents()}/users/$child/profile/data") }
             runBlocking { runCatching { appGraph.diaryDao.deleteAllForTarget(child) } }
         }
         if (parent != null) {
-            if (child != null) runCatching { await(db.collection("users").document(parent).collection("linkedChildren").document(child).delete()) }
+            if (child != null) {
+                val _ = runCatching { await(db.collection("users").document(parent).collection("linkedChildren").document(child).delete()) }
+            }
             dependentIds.forEach { id ->
                 val root = db.collection("marks").document(parent).collection("dependents").document(id)
                 for (collection in listOf(MARKS, ENTRIES)) {
                     runCatching { await(root.collection(collection).get(Source.SERVER)).documents }
-                        .getOrDefault(emptyList()).forEach { runCatching { await(it.reference.delete()) } }
+                        .getOrDefault(emptyList()).forEach { val _ = runCatching { await(it.reference.delete()) } }
                 }
-                runCatching { await(db.collection("users").document(parent).collection("dependents").document(id).delete()) }
-                runBlocking { runCatching { appGraph.diaryDao.deleteAllForTarget(id) } }
+                val _ = runCatching { await(db.collection("users").document(parent).collection("dependents").document(id).delete()) }
+                runBlocking { val _ = runCatching { appGraph.diaryDao.deleteAllForTarget(id) } }
             }
-            runCatching { await(db.waitForPendingWrites()) }
+            val _ = runCatching { await(db.waitForPendingWrites()) }
         }
-        childToken?.let { token -> runCatching { authCall("accounts:delete", JSONObject().put("idToken", token)) } }
+        val _ = childToken?.let { token -> runCatching { authCall("accounts:delete", JSONObject().put("idToken", token)) } }
     }
 
     @Test
