@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
+import ee.nano.ui.common.personLabel
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoController
@@ -187,6 +189,12 @@ fun SymptomMarkCalendar(
             .padding(vertical = screenPadding),
         verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
     ) {
+        Text(
+            text     = dayMarkEntryForLabel(state, lang),
+            style    = MaterialTheme.typography.labelMedium,
+            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
+            modifier = Modifier.padding(horizontal = screenPadding).testTag(DAY_MARK_ENTRY_FOR_TAG)
+        )
         when (val calendarState = state.calendarState) {
             is CalendarUiState.Loading -> Box(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = screenPadding).height(SymptomCalendarDefaults.LOADING_BOX_HEIGHT),
@@ -303,6 +311,12 @@ fun SymptomMarkCalendar(
 }
 
 private const val FOCUS_RESTORE_FRAME_LIMIT = 12
+
+internal const val DAY_MARK_ENTRY_FOR_TAG = "day-mark-entry-for"
+
+internal fun dayMarkEntryForLabel(state: CalendarSectionState, lang: AppLanguage): String =
+    "${AppStrings.get("diary.entry_for", lang)} " +
+        personLabel(state.selectedContext.activePerson, state.activeProfile, state.linkedChildren, state.dependents, lang)
 
 internal fun offerDayMarkRestore(
     undoController: UndoController,
