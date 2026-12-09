@@ -323,19 +323,27 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
-    fun `a new mark's card opens at the selected station`() {
-        val draft = createSymptomNoteDraft(
+    fun `a new mark's card opens at the selected station and an existing one at its own`() {
+        val fresh = createSymptomNoteDraft(
             isReadOnly = false,
             activeTargetUid = null,
             date = "2026-09-04",
             localMarks = emptyList(),
             remoteOwnMarks = emptyList(),
-            childMarks = emptyList(),
-            preselectedStationId = PollenStation.TARTU.id
+            childMarks = emptyList()
+        )
+        val existing = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = "2026-09-04",
+            localMarks = listOf(SymptomMark(id = 3, date = "2026-09-04", stationId = PollenStation.PARNU.id)),
+            remoteOwnMarks = emptyList(),
+            childMarks = emptyList()
         )
 
-        assertEquals(SymptomNoteOrigin.NEW_LOCAL, draft?.origin)
-        assertEquals(PollenStation.TARTU.id, draft?.markStationId)
+        assertEquals(SymptomNoteOrigin.NEW_LOCAL, fresh?.origin)
+        assertEquals(PollenStation.TARTU.id, fresh?.dialogStationId(PollenStation.TARTU.id))
+        assertEquals(PollenStation.PARNU.id, existing?.dialogStationId(PollenStation.TARTU.id))
     }
 
     @Test

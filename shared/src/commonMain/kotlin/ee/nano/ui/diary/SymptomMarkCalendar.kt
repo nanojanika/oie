@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
-import ee.nano.ui.common.personLabel
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoController
@@ -306,9 +305,9 @@ fun SymptomMarkCalendar(
                             date = date,
                             localMarks = state.localMarks,
                             remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
-                            childMarks = state.activeChildSymptomMarks,
-                            preselectedStationId = state.selectedContext.station.id
+                            childMarks = state.activeChildSymptomMarks
                         )?.let { draft ->
+                            val dialogStation = draft.dialogStationId(state.selectedContext.station.id)
                             noteDialogDate           = draft.date
                             noteDialogText           = draft.text
                             noteDialogOrigin         = draft.origin.name
@@ -321,8 +320,8 @@ fun SymptomMarkCalendar(
                             ).toLongArray()
                             noteDialogMarkCreatedAt  = draft.markCreatedAt
                             noteDialogAuthorUid      = draft.authorUid
-                            noteDialogMarkStationId  = draft.markStationId
-                            noteDialogOriginalStationId = draft.markStationId
+                            noteDialogMarkStationId  = dialogStation
+                            noteDialogOriginalStationId = dialogStation
                         }
                     },
                     dayFocusRequester = dayFocusRequesters::get,
@@ -361,12 +360,6 @@ fun SymptomMarkCalendar(
 
 private const val FOCUS_RESTORE_FRAME_LIMIT = 12
 
-internal const val DAY_MARK_ENTRY_FOR_TAG = "day-mark-entry-for"
-
-internal fun dayMarkEntryForLabel(state: CalendarSectionState, lang: AppLanguage): String =
-    "${AppStrings.get("diary.entry_for", lang)} " +
-        personLabel(state.selectedContext.activePerson, state.activeProfile, state.linkedChildren, state.dependents, lang)
-
 internal fun offerDayMarkRestore(
     undoController: UndoController,
     removed: RemovedDayMark,
@@ -383,22 +376,6 @@ internal fun offerDayMarkRestore(
         ),
         guard = { currentPersonKey() == removed.personKey }
     ) { report -> restore(removed, report) }
-}
-
-internal const val DAY_MARK_REMOVE_TAG = "day-mark-remove"
-
-internal fun dayMarkNoteAt(
-    date: String,
-    activeTargetUid: String?,
-    localMarks: List<SymptomMark>,
-    remoteOwnMarks: List<SymptomMark>,
-    childMarks: List<SymptomMark>
-): String? {
-    val marks = if (activeTargetUid != null) childMarks else localMarks + remoteOwnMarks
-    return marks.asSequence()
-        .filter { it.date == date }
-        .map { it.notes.trim() }
-        .firstOrNull { it.isNotEmpty() }
 }
 
 internal fun resolveSymptomMarkedDates(
@@ -453,8 +430,7 @@ internal fun createSymptomNoteDraft(
     date: String,
     localMarks: List<SymptomMark>,
     remoteOwnMarks: List<SymptomMark>,
-    childMarks: List<SymptomMark>,
-    preselectedStationId: Int = PollenStation.DEFAULT.id
+    childMarks: List<SymptomMark>
 ): SymptomNoteDraft? {
     if (isReadOnly) return null
 
@@ -481,7 +457,7 @@ internal fun createSymptomNoteDraft(
         markCreatedAt = existingMark?.createdAt ?: 0L,
         markStationId = existingMark
             ?.let { PollenStation.fromIdOrDefault(it.stationId).id }
-            ?: PollenStation.fromIdOrDefault(preselectedStationId).id,
+            ?: PollenStation.DEFAULT.id,
         authorUid = existingMark?.authorUid
     )
 }
