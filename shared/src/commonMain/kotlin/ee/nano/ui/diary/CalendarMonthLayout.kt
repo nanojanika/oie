@@ -16,7 +16,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +75,10 @@ internal fun CalendarMonthLayout(
     val regularPadding = if (rememberIsCompactHeight()) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT
                          else SymptomCalendarDefaults.SCREEN_PADDING
     var arrivalEdge by rememberSaveable { mutableIntStateOf(EDGE_NONE) }
+    val currentOnPrev by rememberUpdatedState(onPrev)
+    val currentOnNext by rememberUpdatedState(onNext)
+    val swipeToPrevMonth = { arrivalEdge = EDGE_NONE; currentOnPrev() }
+    val swipeToNextMonth = { arrivalEdge = EDGE_NONE; currentOnNext() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fit = calendarFit(maxWidth, regularPadding)
         Column(
@@ -87,19 +96,27 @@ internal fun CalendarMonthLayout(
             val weekdays = AppStrings.weekdays(lang)
             val weeks = state.days.chunked(DAYS_PER_WEEK)
             if (!fit.weekView) {
-                MonthDays(weeks, weekdays, dayCell)
+                MonthDays(weeks, weekdays, Modifier.monthSwipe(onPrev = swipeToPrevMonth, onNext = swipeToNextMonth), dayCell)
             } else if (weeks.isNotEmpty()) {
                 var weekIndex by rememberSaveable(state.year, state.month) {
                     mutableIntStateOf(openingWeek(weeks, arrivalEdge))
                 }
                 val index = weekIndex.coerceIn(0, weeks.lastIndex)
                 val week = weeks[index]
+                val toPrevWeek = { if (index > 0) weekIndex = index - 1 else { arrivalEdge = EDGE_LAST; onPrev() } }
+                val toNextWeek = { if (index < weeks.lastIndex) weekIndex = index + 1 else { arrivalEdge = EDGE_FIRST; onNext() } }
+                val currentToPrevWeek by rememberUpdatedState(toPrevWeek)
+                val currentToNextWeek by rememberUpdatedState(toNextWeek)
                 WeekNavigationRow(
                     label  = weekRangeLabel(week, lang),
-                    onPrev = { if (index > 0) weekIndex = index - 1 else { arrivalEdge = EDGE_LAST; onPrev() } },
-                    onNext = { if (index < weeks.lastIndex) weekIndex = index + 1 else { arrivalEdge = EDGE_FIRST; onNext() } }
+                    onPrev = toPrevWeek,
+                    onNext = toNextWeek
                 )
-                Column(Modifier.testTag(CALENDAR_WEEK_VIEW_TAG)) {
+                Column(
+                    Modifier
+                        .testTag(CALENDAR_WEEK_VIEW_TAG)
+                        .monthSwipe(onPrev = { currentToPrevWeek() }, onNext = { currentToNextWeek() })
+                ) {
                     week.forEachIndexed { i, day ->
                         if (!day.isPadding) dayCell(day, Modifier, weekdays[i])
                     }
@@ -113,6 +130,7 @@ internal fun CalendarMonthLayout(
 private fun MonthDays(
     weeks: List<List<CalendarDay>>,
     weekdays: List<String>,
+    gridModifier: Modifier,
     dayCell: @Composable (day: CalendarDay, modifier: Modifier, weekdayLabel: String?) -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -126,13 +144,44 @@ private fun MonthDays(
             )
         }
     }
-    Column(Modifier.testTag(CALENDAR_MONTH_VIEW_TAG)) {
+    Column(Modifier.testTag(CALENDAR_MONTH_VIEW_TAG).then(gridModifier)) {
         weeks.forEach { week ->
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                 week.forEach { day -> dayCell(day, Modifier.weight(1f).fillMaxHeight(), null) }
                 repeat(DAYS_PER_WEEK - week.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+private val MONTH_SWIPE_DISTANCE = 56.dp
+private val MONTH_SWIPE_VELOCITY = 400.dp
+
+internal fun calendarSwipeStep(dragDistance: Float, velocity: Float, distanceThreshold: Float, velocityThreshold: Float): Int = when {
+    dragDistance <= -distanceThreshold || (dragDistance < 0f && velocity <= -velocityThreshold) -> 1
+    dragDistance >= distanceThreshold || (dragDistance > 0f && velocity >= velocityThreshold) -> -1
+    else -> 0
+}
+
+private fun Modifier.monthSwipe(onPrev: () -> Unit, onNext: () -> Unit): Modifier = pointerInput(Unit) {
+    val tracker = VelocityTracker()
+    var dragged = 0f
+    detectHorizontalDragGestures(
+        onDragStart  = { dragged = 0f; tracker.resetTracking() },
+        onDragCancel = { dragged = 0f },
+        onDragEnd    = {
+            val step = calendarSwipeStep(
+                dragDistance      = dragged,
+                velocity          = tracker.calculateVelocity().x,
+                distanceThreshold = MONTH_SWIPE_DISTANCE.toPx(),
+                velocityThreshold = MONTH_SWIPE_VELOCITY.toPx()
+            )
+            if (step < 0) onPrev() else if (step > 0) onNext()
+        }
+    ) { change, dragAmount ->
+        change.consume()
+        dragged += dragAmount
+        tracker.addPointerInputChange(change)
     }
 }
 
