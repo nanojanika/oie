@@ -24,7 +24,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.theme.AppIcons
-import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.util.AppLanguage
@@ -32,7 +31,6 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.EmojiSize
-import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
 
@@ -251,41 +249,25 @@ fun MedicationCalendarLegend(modifier: Modifier = Modifier) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth().testTag(MEDICATION_LEGEND_TAG),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 3.dp, height = 16.dp)
-                        .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
-                )
-                Text(
-                    text     = AppStrings.get("calendar.med_active_legend", lang),
-                    style    = MaterialTheme.typography.labelExtraSmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-                )
-            }
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Canvas(modifier = Modifier.size(width = 3.dp, height = 16.dp)) {
+            CalendarLegendItem(label = AppStrings.get("calendar.med_active_legend", lang)) { MedicationStripMarker() }
+            CalendarLegendItem(label = AppStrings.get("calendar.med_planned_legend", lang)) {
+                Canvas(
+                    modifier = Modifier.size(
+                        width  = SymptomCalendarDefaults.MED_STRIP_WIDTH,
+                        height = SymptomCalendarDefaults.MED_STRIP_HEIGHT
+                    )
+                ) {
                     drawLine(
                         color       = MedicationGrey.copy(alpha = MedicationStripAlpha),
                         start       = Offset(size.width / 2f, 0f),
-                        end         = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
+                        end         = Offset(size.width / 2f, size.height),
                         strokeWidth = size.width,
                         pathEffect  = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
                     )
                 }
-                Text(
-                    text     = AppStrings.get("calendar.med_planned_legend", lang),
-                    style    = MaterialTheme.typography.labelExtraSmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-                )
             }
             PollenLevelLegendItems()
         }

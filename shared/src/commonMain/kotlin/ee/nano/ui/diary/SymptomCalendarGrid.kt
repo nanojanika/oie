@@ -10,6 +10,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -27,20 +27,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
-import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.calendarDayDescription
-import ee.nano.ui.theme.MedicationBlue
-import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.bodyExtraSmall
-import ee.nano.ui.theme.EmojiSize
 
 @Composable
 fun SymptomCalendarGrid(
@@ -183,23 +178,15 @@ private class SymptomDayInput(
 
 @Composable
 private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, compactHeight: Boolean, describedByCell: Boolean) {
-    val markColor = MaterialTheme.colorScheme.symptomMark
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         if (isMarked) {
-            val xMarkSize = with(LocalDensity.current) {
-                (if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT
-                 else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR).toSp()
-            }
-            Text(
-                text     = MARKED_DAY_ICON,
-                color    = markColor,
-                fontSize = xMarkSize,
-                lineHeight = xMarkSize,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.describedByParent(describedByCell)
+            MarkedDayDot(
+                size     = if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT
+                           else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR,
+                modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)
             )
         } else {
             Text(
@@ -226,49 +213,35 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
 }
 
 @Composable
+internal fun MarkedDayDot(size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .testTag(MARKED_DAY_DOT_TAG)
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.symptomMark)
+    )
+}
+
+internal const val MARKED_DAY_DOT_TAG = "marked-day-dot"
+
+@Composable
 fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
-    val markColor = MaterialTheme.colorScheme.symptomMark
     val lang = LocalAppLanguage.current
     FlowRow(
         modifier              = modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
         horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
-        verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
+        verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
+        CalendarLegendItem(
+            label         = AppStrings.get("calendar.legend.symptom", lang),
+            labelModifier = Modifier.testTag("symptom-legend-label")
         ) {
-            Text(
-                text     = MARKED_DAY_ICON,
-                color    = markColor,
-                fontSize = EmojiSize.Body,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                text     = AppStrings.get("calendar.legend.symptom", lang),
-                style    = MaterialTheme.typography.labelExtraSmall,
-                color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).testTag("symptom-legend-label")
-            )
+            MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
         }
         PollenLevelLegendItems()
-        Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = SymptomCalendarDefaults.MED_STRIP_WIDTH, height = SymptomCalendarDefaults.MED_STRIP_HEIGHT)
-                    .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
-            )
-            Text(
-                text     = AppStrings.get("calendar.legend.medication", lang),
-                style    = MaterialTheme.typography.labelExtraSmall,
-                color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
-            )
-        }
+        CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }
     }
 }
 

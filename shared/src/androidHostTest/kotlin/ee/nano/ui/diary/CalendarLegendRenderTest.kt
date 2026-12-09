@@ -23,6 +23,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertTrue
+import kotlin.math.abs
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +133,50 @@ class CalendarLegendRenderTest {
     fun `the Allergia legend still shows the three levels from the shared items`() {
         setLegend(fontScale = 2f) { CalendarLegend() }
         assertLevelsShown()
+    }
+
+    private fun assertCentredOnOneLine(texts: List<String>) {
+        val centres = texts.associateWith { text ->
+            composeRule.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot.center.y
+        }
+        val first = centres.values.first()
+        centres.forEach { (text, y) ->
+            assertTrue("$text sits at $y, not on the line of the first item at $first", abs(y - first) <= 1f)
+        }
+    }
+
+    private fun assertPaevamargeLine(scale: Float) {
+        setLegend(fontScale = scale, width = 900) { SymptomCalendarLegend() }
+        composeRule.onNodeWithTag(MARKED_DAY_DOT_TAG, useUnmergedTree = true).assertIsDisplayed()
+        assertCentredOnOneLine(listOf(AppStrings.get("calendar.legend.symptom", AppLanguage.ET)) + levelLabels)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-land")
+    fun `the Paevamarge legend items share one centre line at font scale 1_3`() = assertPaevamargeLine(1.3f)
+
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-land")
+    fun `the Paevamarge legend items share one centre line at font scale 1_7`() = assertPaevamargeLine(1.7f)
+
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-land")
+    fun `the Sumptom legend items share one centre line`() {
+        setLegend(fontScale = 1.7f, width = 900) { CalendarLegend() }
+        assertCentredOnOneLine(listOf(AppStrings.get("calendar.legend.diary_entry", AppLanguage.ET)) + levelLabels)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h600dp-land")
+    fun `the Ravim legend items share one centre line`() {
+        setLegend(fontScale = 1.7f, width = 900) { MedicationCalendarLegend() }
+        assertCentredOnOneLine(
+            listOf(
+                AppStrings.get("calendar.med_active_legend", AppLanguage.ET),
+                AppStrings.get("calendar.med_planned_legend", AppLanguage.ET)
+            ) + levelLabels
+        )
     }
 
     private companion object {

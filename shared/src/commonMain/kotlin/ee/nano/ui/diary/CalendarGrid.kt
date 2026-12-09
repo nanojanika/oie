@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
@@ -55,32 +54,47 @@ fun CalendarLegend(modifier: Modifier = Modifier) {
         FlowRow(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
             PollenLevelLegendItems()
         }
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 3.dp, height = 12.dp)
-                        .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
-                )
-                Text(
-                    text     = AppStrings.get("calendar.legend.medication", lang),
-                    style    = MaterialTheme.typography.labelExtraSmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-                )
-            }
-        }
+        CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }
     }
+}
+
+@Composable
+fun CalendarLegendItem(
+    label: String,
+    modifier: Modifier = Modifier,
+    labelModifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+    marker: @Composable () -> Unit
+) {
+    Row(
+        modifier              = modifier,
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        Box(contentAlignment = Alignment.Center) { marker() }
+        Text(
+            text     = label,
+            style    = MaterialTheme.typography.labelExtraSmall,
+            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
+            modifier = labelModifier
+        )
+        trailing()
+    }
+}
+
+@Composable
+internal fun MedicationStripMarker(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(width = SymptomCalendarDefaults.MED_STRIP_WIDTH, height = SymptomCalendarDefaults.MED_STRIP_HEIGHT)
+            .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
+    )
 }
 
 @Composable
@@ -88,17 +102,8 @@ fun PollenLevelLegendItems() {
     val lang = LocalAppLanguage.current
     PollenSeverity.entries.forEach { severity ->
         pollenLevelLabel(severity, lang)?.let { label ->
-            Row(
-                modifier              = Modifier.testTag(pollenLegendTag(severity)),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
+            CalendarLegendItem(label = label, modifier = Modifier.testTag(pollenLegendTag(severity))) {
                 PollenLevelDots(severity)
-                Text(
-                    text  = label,
-                    style = MaterialTheme.typography.labelExtraSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-                )
             }
         }
     }
@@ -108,16 +113,10 @@ internal fun pollenLegendTag(severity: PollenSeverity): String = "pollen-legend-
 
 @Composable
 fun EmojiLegendItem(symbol: String, label: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Text(text = symbol, fontSize = EmojiSize.Legend)
+    CalendarLegendItem(label = label, modifier = modifier) {
         Text(
-            text     = label,
-            style    = MaterialTheme.typography.labelExtraSmall,
-            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+            text  = symbol,
+            style = MaterialTheme.typography.labelExtraSmall.copy(fontSize = EmojiSize.Legend)
         )
     }
 }

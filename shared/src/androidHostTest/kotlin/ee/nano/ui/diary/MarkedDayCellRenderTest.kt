@@ -18,12 +18,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.ui.common.MARKED_DAY_ICON
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -104,7 +102,7 @@ class MarkedDayCellRenderTest {
 
     private fun assertMarkFits(rowWidth: Int, fontScale: Float) {
         setWeek(rowWidth, fontScale)
-        composeRule.onNodeWithText(MARKED_DAY_ICON, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(MARKED_DAY_DOT_TAG, useUnmergedTree = true).assertExists()
         val pixels = captureCell()
         val cellHeight = pixels.height
 

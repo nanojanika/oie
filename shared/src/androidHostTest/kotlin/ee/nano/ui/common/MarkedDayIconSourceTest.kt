@@ -45,16 +45,27 @@ class MarkedDayIconSourceTest {
     }
 
     @Test
-    fun `the calendar, day cards and sparkline draw the shared icon, not their own cross`() {
+    fun `the day cards and sparkline draw the shared icon, not their own cross`() {
         val usage = Regex("""(=|\()\s*MARKED_DAY_ICON\b""")
         listOf(
-            "shared/src/commonMain/kotlin/ee/nano/ui/diary/SymptomCalendarGrid.kt",
             "shared/src/commonMain/kotlin/ee/nano/ui/pollen/PollenHistoryView.kt",
             "shared/src/commonMain/kotlin/ee/nano/ui/pollen/PollenChartView.kt"
         ).forEach { path ->
             val source = repoFile(path).readText()
             assertFalse("$path still draws ✕ for a marked day", source.contains("\"✕\""))
             assertTrue("$path should draw MARKED_DAY_ICON", usage.containsMatchIn(source))
+        }
+    }
+
+    @Test
+    fun `the diary calendars draw the marked day as a real circle, not the glyph`() {
+        listOf(
+            "shared/src/commonMain/kotlin/ee/nano/ui/diary/SymptomCalendarGrid.kt",
+            "shared/src/commonMain/kotlin/ee/nano/ui/diary/UnifiedDiaryCalendar.kt"
+        ).forEach { path ->
+            val source = repoFile(path).readText()
+            assertFalse("$path still draws the glyph in a day cell", source.contains("MARKED_DAY_ICON"))
+            assertTrue("$path should draw MarkedDayDot", source.contains("MarkedDayDot("))
         }
     }
 

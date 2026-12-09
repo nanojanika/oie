@@ -33,14 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.LocalUndoController
-import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.ui.common.describedByParent
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -175,15 +173,12 @@ private fun UnifiedDayMarks(
     compactHeight: Boolean,
     describedByCell: Boolean
 ) {
-    val markColor = MaterialTheme.colorScheme.symptomMark
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (isMarked) {
-            val markSize = with(LocalDensity.current) {
-                (if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR).toSp()
-            }
-            Text(
-                text = MARKED_DAY_ICON, color = markColor, fontSize = markSize, lineHeight = markSize,
-                fontWeight = FontWeight.Bold, modifier = Modifier.describedByParent(describedByCell)
+            MarkedDayDot(
+                size     = if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT
+                           else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR,
+                modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)
             )
         } else {
             Text(
