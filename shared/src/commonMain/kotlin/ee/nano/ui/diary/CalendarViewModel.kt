@@ -605,21 +605,20 @@ class CalendarViewModel(
         note: String,
         stationId: Int,
         openedMark: SymptomMark?,
-        preselectedStationId: Int,
         now: Long = wallClockNowMillis()
     ): Boolean = when (resolveSymptomMarkRoute(childUid, dependentId)) {
         SymptomMarkRoute.CHILD -> {
             val uid = requireNotNull(childUid)
             val live = linkedChildrenData.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
             remoteWrites.updateChildSymptomMark(
-                uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now).authoredIfNew(openedMark ?: live)
+                uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live)
             )
         }
         SymptomMarkRoute.DEPENDENT -> {
             val id = requireNotNull(dependentId)
             val live = dependentsData.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
             remoteWrites.uploadDependentSymptomMark(
-                id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now).authoredIfNew(openedMark ?: live)
+                id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live)
             )
         }
         SymptomMarkRoute.NONE -> false
@@ -675,7 +674,7 @@ class CalendarViewModel(
             onRemoved(RemovedDayMark(mark, RemovedDayMark.Home.Local(person), others))
         }
 
-    fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
+    fun markDay(dateStr: String, note: String = "", stationId: Int? = null): Unit = dayMarkState.markDay(dateStr, note, stationId)
 
     fun removeSymptomMark(dateStr: String, markId: Long): Unit = dayMarkState.removeSymptomMark(dateStr, markId)
 

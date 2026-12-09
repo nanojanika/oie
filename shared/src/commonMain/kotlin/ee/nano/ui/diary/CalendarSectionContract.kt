@@ -134,7 +134,7 @@ data class CalendarSectionActions(
     val onDeleteAllTakenLogsInRange: (Long, String, String) -> Unit,
     val onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>,
     val onDismissWriteRejected: () -> Unit = {},
-    val onMarkDay: (String, String) -> Unit = { _, _ -> },
+    val onMarkDay: (String, String, Int) -> Unit = { _, _, _ -> },
     val onRemoveSymptomMark: (String, Long) -> Unit = { _, _ -> },
     val onRestoreDayMark: (RemovedDayMark, (Boolean) -> Unit) -> Unit = { _, onApplied -> onApplied(false) },
     val onCourseFocused: () -> Unit = {}

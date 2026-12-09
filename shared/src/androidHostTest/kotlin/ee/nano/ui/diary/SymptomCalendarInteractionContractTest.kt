@@ -283,7 +283,6 @@ class SymptomCalendarInteractionContractTest {
             date = date,
             note = "uus",
             stationId = PollenStation.TARTU.id,
-            preselectedStationId = PollenStation.KURESSAARE.id,
             now = 999L
         )
 
@@ -302,7 +301,6 @@ class SymptomCalendarInteractionContractTest {
             date = date,
             note = "uus",
             stationId = existing.stationId,
-            preselectedStationId = PollenStation.KURESSAARE.id,
             now = 999L
         )
 
@@ -310,19 +308,34 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
-    fun `a new mark takes the preselection rather than the card station`() {
+    fun `a new mark takes the station chosen on its card`() {
         val result = buildSymptomMarkForUpload(
             existing = null,
             date = date,
             note = "uus",
             stationId = PollenStation.TARTU.id,
-            preselectedStationId = PollenStation.KURESSAARE.id,
             now = 999L
         )
 
-        assertEquals(PollenStation.KURESSAARE.id, result.stationId)
+        assertEquals(PollenStation.TARTU.id, result.stationId)
         assertTrue(result.id > 0L && result.id != 999L)
         assertEquals(999L, result.createdAt)
+    }
+
+    @Test
+    fun `a new mark's card opens at the selected station`() {
+        val draft = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = "2026-09-04",
+            localMarks = emptyList(),
+            remoteOwnMarks = emptyList(),
+            childMarks = emptyList(),
+            preselectedStationId = PollenStation.TARTU.id
+        )
+
+        assertEquals(SymptomNoteOrigin.NEW_LOCAL, draft?.origin)
+        assertEquals(PollenStation.TARTU.id, draft?.markStationId)
     }
 
     @Test
@@ -348,7 +361,7 @@ class SymptomCalendarInteractionContractTest {
 
         val result = resolveSymptomMarkForSave(
             opened = opened, live = null, date = date, note = "uus",
-            stationId = PollenStation.TARTU.id, preselectedStationId = PollenStation.KURESSAARE.id, now = 999L
+            stationId = PollenStation.TARTU.id, now = 999L
         )
 
         assertEquals(7L, result.id)
@@ -362,7 +375,7 @@ class SymptomCalendarInteractionContractTest {
 
         val result = resolveSymptomMarkForSave(
             opened = null, live = live, date = date, note = "uus",
-            stationId = PollenStation.DEFAULT.id, preselectedStationId = PollenStation.KURESSAARE.id, now = 999L
+            stationId = PollenStation.DEFAULT.id, now = 999L
         )
 
         assertEquals(5L, result.id)
@@ -371,10 +384,10 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
-    fun `a new child mark with none appearing is new at the preselection`() {
+    fun `a new child mark with none appearing is new at the card's station`() {
         val result = resolveSymptomMarkForSave(
             opened = null, live = null, date = date, note = "uus",
-            stationId = PollenStation.DEFAULT.id, preselectedStationId = PollenStation.KURESSAARE.id, now = 999L
+            stationId = PollenStation.KURESSAARE.id, now = 999L
         )
 
         assertTrue("a random record id, not the clock", result.id > 0L && result.id != 999L)

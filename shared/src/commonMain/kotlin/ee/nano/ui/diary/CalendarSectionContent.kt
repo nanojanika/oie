@@ -185,8 +185,7 @@ internal fun buildCalendarSectionActions(
                 dateStr = dateStr,
                 note = note,
                 stationId = stationId,
-                openedMark = openedMark,
-                preselectedStationId = state.selectedContext.station.id
+                openedMark = openedMark
             )
         },
         onToggleSymptomMark = { date, note, onRemoved ->
@@ -196,8 +195,8 @@ internal fun buildCalendarSectionActions(
             if (viewModel.isInactiveNow()) onApplied(false)
             else viewModel.updateSymptomMarkNote(date, note, stationId, ref, onApplied)
         },
-        onMarkDay = { date, note ->
-            if (!state.isInactive) viewModel.markDay(date, note)
+        onMarkDay = { date, note, stationId ->
+            if (!state.isInactive) viewModel.markDay(date, note, stationId)
         },
         onRemoveSymptomMark = { date, markId ->
             if (!state.isInactive) viewModel.removeSymptomMark(date, markId)

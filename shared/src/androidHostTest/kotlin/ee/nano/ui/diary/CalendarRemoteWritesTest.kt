@@ -61,7 +61,7 @@ class CalendarRemoteWritesTest {
         val sent = slot<SymptomMark>()
         every { router.updateChildSymptomMark(CHILD, capture(sent)) } returns true
 
-        assertTrue(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "köhib", 1, null, 1, NOW))
+        assertTrue(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "köhib", 1, null, NOW))
 
         assertEquals(5L, sent.captured.id)
         assertEquals("the live mark's place is kept", 2, sent.captured.stationId)
@@ -73,17 +73,17 @@ class CalendarRemoteWritesTest {
         every { router.updateChildSymptomMark(CHILD, any()) } returns false
         every { router.uploadDependentSymptomMark(DEPENDENT, any()) } returns false
 
-        assertFalse(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "", 1, null, 1, NOW))
-        assertFalse(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, 1, NOW))
+        assertFalse(viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "", 1, null, NOW))
+        assertFalse(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, NOW))
     }
 
     @Test
     fun `a dependent's long-pressed day goes to the dependent's route and no one selected writes nothing`() {
         every { router.uploadDependentSymptomMark(DEPENDENT, any()) } returns true
-        assertTrue(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, 1, NOW))
+        assertTrue(viewModel.saveRemoteSymptomMark(null, DEPENDENT, DATE, "", 1, null, NOW))
         verify { router.uploadDependentSymptomMark(DEPENDENT, any()) }
 
-        assertFalse(viewModel.saveRemoteSymptomMark(null, null, DATE, "", 1, null, 1, NOW))
+        assertFalse(viewModel.saveRemoteSymptomMark(null, null, DATE, "", 1, null, NOW))
         verify(exactly = 0) { router.updateChildSymptomMark(any(), any()) }
     }
 

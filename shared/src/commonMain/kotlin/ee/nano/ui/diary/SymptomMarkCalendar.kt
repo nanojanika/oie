@@ -129,7 +129,7 @@ fun SymptomMarkCalendar(
                         )
                     )
                 SymptomNoteOrigin.NEW_LOCAL -> {
-                    actions.onMarkDay(date, note)
+                    actions.onMarkDay(date, note, stationId)
                     onApplied(true)
                 }
             }
@@ -258,7 +258,8 @@ fun SymptomMarkCalendar(
                             date = date,
                             localMarks = state.localMarks,
                             remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
-                            childMarks = state.activeChildSymptomMarks
+                            childMarks = state.activeChildSymptomMarks,
+                            preselectedStationId = state.selectedContext.station.id
                         )?.let { draft ->
                             noteDialogDate           = draft.date
                             noteDialogText           = draft.text
@@ -388,7 +389,8 @@ internal fun createSymptomNoteDraft(
     date: String,
     localMarks: List<SymptomMark>,
     remoteOwnMarks: List<SymptomMark>,
-    childMarks: List<SymptomMark>
+    childMarks: List<SymptomMark>,
+    preselectedStationId: Int = PollenStation.DEFAULT.id
 ): SymptomNoteDraft? {
     if (isReadOnly) return null
 
@@ -415,7 +417,7 @@ internal fun createSymptomNoteDraft(
         markCreatedAt = existingMark?.createdAt ?: 0L,
         markStationId = existingMark
             ?.let { PollenStation.fromIdOrDefault(it.stationId).id }
-            ?: PollenStation.DEFAULT.id,
+            ?: PollenStation.fromIdOrDefault(preselectedStationId).id,
         authorUid = existingMark?.authorUid
     )
 }
@@ -433,7 +435,6 @@ internal fun buildSymptomMarkForUpload(
     date: String,
     note: String,
     stationId: Int,
-    preselectedStationId: Int,
     now: Long
 ): SymptomMark = existing?.copy(notes = note, stationId = stationId)
     ?: SymptomMark(
@@ -441,7 +442,7 @@ internal fun buildSymptomMarkForUpload(
         date = date,
         notes = note,
         createdAt = now,
-        stationId = preselectedStationId
+        stationId = stationId
     )
 
 internal fun resolveSymptomMarkForSave(
@@ -450,14 +451,13 @@ internal fun resolveSymptomMarkForSave(
     date: String,
     note: String,
     stationId: Int,
-    preselectedStationId: Int,
     now: Long
 ): SymptomMark = when {
-    opened != null -> buildSymptomMarkForUpload(opened, date, note, stationId, preselectedStationId, now)
+    opened != null -> buildSymptomMarkForUpload(opened, date, note, stationId, now)
     live != null -> buildSymptomMarkForUpload(
-        live, date, DayRecordMerge.notes(listOf(live.notes, note)), live.stationId, preselectedStationId, now
+        live, date, DayRecordMerge.notes(listOf(live.notes, note)), live.stationId, now
     )
-    else -> buildSymptomMarkForUpload(null, date, note, stationId, preselectedStationId, now)
+    else -> buildSymptomMarkForUpload(null, date, note, stationId, now)
 }
 
 internal data class SymptomDialogMarks(

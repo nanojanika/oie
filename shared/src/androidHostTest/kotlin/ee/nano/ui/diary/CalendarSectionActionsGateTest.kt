@@ -88,7 +88,7 @@ class CalendarSectionActionsGateTest {
     @Test
     fun `an active child's day marks and taken logs go through the view model`() {
         val actions = actionsFor(listOf(openChild), loaded = true)
-        every { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any(), any()) } returns true
+        every { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any()) } returns true
         every { viewModel.currentUid() } returns "me"
         val removed = RemovedDayMark(SymptomMark(id = 2L, date = DATE), RemovedDayMark.Home.Child(CHILD))
         every { viewModel.toggleChildSymptomMark(CHILD, DATE) } returns removed
@@ -103,7 +103,7 @@ class CalendarSectionActionsGateTest {
         verify(exactly = 1) { viewModel.toggleChildSymptomMark(CHILD, DATE) }
         verify { viewModel.deleteConfirmedRemoteSymptomMark(RemovedDayMark.Home.Child(CHILD), DATE, 2L, setOf(2L)) }
         assertEquals("the removed mark is offered back", listOf(removed), offered)
-        verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, SelectedAppContext().station.id, any()) }
+        verify { viewModel.saveRemoteSymptomMark(CHILD, null, DATE, "note", 1, null, any()) }
         verify { viewModel.deleteMedicationTakenLogRemote(7L, CHILD) }
         assertEquals(listOf<String?>(null), selected)
     }
@@ -174,7 +174,7 @@ class CalendarSectionActionsGateTest {
         assertEquals(listOf(false, false), answers)
         verify(exactly = 0) { viewModel.updateQuickMark(any(), any(), any()) }
         verify(exactly = 0) { viewModel.updateSymptomMarkNote(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { viewModel.updateOwnRemoteMark(any()) }
     }
 
@@ -244,7 +244,7 @@ class CalendarSectionActionsGateTest {
         actions.onToggleSymptomMark(DATE, "note") {}
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) {}
         val _ = actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
-        actions.onMarkDay(DATE, "note")
+        actions.onMarkDay(DATE, "note", 1)
         actions.onRemoveSymptomMark(DATE, 1L)
         actions.onRestoreDayMark(RemovedDayMark(SymptomMark(id = 1L, date = DATE), RemovedDayMark.Home.Child(CHILD))) {}
         actions.onMarkMedicationTaken(4L)
