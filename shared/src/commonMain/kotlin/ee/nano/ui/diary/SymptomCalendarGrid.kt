@@ -12,10 +12,20 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -236,7 +246,8 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
     ) {
         CalendarLegendItem(
             label         = AppStrings.get("calendar.legend.symptom", lang),
-            labelModifier = Modifier.testTag("symptom-legend-label")
+            labelModifier = Modifier.testTag("symptom-legend-label"),
+            trailing      = { DayMarkInfoButton() }
         ) {
             MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
         }
@@ -244,5 +255,35 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
         CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }
     }
 }
+
+@Composable
+private fun DayMarkInfoButton() {
+    val lang = LocalAppLanguage.current
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { showInfo = true }, modifier = Modifier.testTag(DAY_MARK_INFO_TAG)) {
+        Icon(
+            imageVector        = Icons.Outlined.Info,
+            contentDescription = AppStrings.get("symmark.info_button", lang),
+            tint               = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
+            modifier           = Modifier.size(SymptomCalendarDefaults.INFO_ICON_SIZE)
+        )
+    }
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title            = { Text(AppStrings.get("symmark.info_title", lang)) },
+            text             = { Text(AppStrings.get("symmark.info_body", lang)) },
+            confirmButton    = {
+                TextButton(
+                    onClick  = { showInfo = false },
+                    modifier = Modifier.testTag(DAY_MARK_INFO_CLOSE_TAG)
+                ) { Text(AppStrings.get("action.close", lang)) }
+            }
+        )
+    }
+}
+
+internal const val DAY_MARK_INFO_TAG = "day-mark-info"
+internal const val DAY_MARK_INFO_CLOSE_TAG = "day-mark-info-close"
 
 internal const val SYMPTOM_LEGEND_TAG = "symptom-calendar-legend"

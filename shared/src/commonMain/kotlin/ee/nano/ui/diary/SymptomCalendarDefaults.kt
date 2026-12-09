@@ -23,6 +23,7 @@ internal object SymptomCalendarDefaults {
     val MARKED_DAY_SIZE_REGULAR = 16.dp
     val MARKED_DAY_GAP = 2.dp
     val LEGEND_DOT_SIZE = 10.dp
+    val INFO_ICON_SIZE = 16.dp
     val POLLEN_DOT_SIZE = 5.dp
     val LEGEND_ICON_SIZE = 24.dp
     val MED_STRIP_WIDTH = 3.dp
