@@ -150,10 +150,12 @@ class UndoBarLayoutTest {
     private data class Case(val message: String, val action: String)
 
     private fun cases(): List<Case> = AppLanguage.entries.flatMap { lang ->
-        val action = AppStrings.get("undo.action", lang)
         listOf(
-            AppStrings.get("undo.mark_removed", lang),
-            String.format(Locale.ROOT, AppStrings.get("undo.location_changed", lang), "Kohtla-Järve"),
-        ).map { Case(it, action) }
+            Case(AppStrings.get("undo.mark_removed", lang), AppStrings.get("undo.restore_mark", lang)),
+            Case(
+                String.format(Locale.ROOT, AppStrings.get("undo.location_changed", lang), "Kohtla-Järve"),
+                AppStrings.get("undo.action", lang)
+            ),
+        )
     }
 }

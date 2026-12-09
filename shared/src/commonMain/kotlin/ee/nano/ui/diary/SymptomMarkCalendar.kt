@@ -313,7 +313,7 @@ internal fun offerDayMarkRestore(
 ) {
     undoController.requestReported(
         message = AppStrings.get("undo.mark_removed", lang),
-        actionLabel = AppStrings.get("undo.action", lang),
+        actionLabel = AppStrings.get("undo.restore_mark", lang),
         outcome = UndoOutcomeMessages(
             nothingRestored = AppStrings.get("undo.mark_not_restored", lang),
             restored = AppStrings.get("undo.mark_restored", lang)

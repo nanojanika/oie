@@ -47,6 +47,7 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "Location changed to %s"
     ),
     "undo.action"                  to mapOf(AppLanguage.ET to "Võta tagasi",            AppLanguage.EN to "Undo"),
+    "undo.restore_mark"            to mapOf(AppLanguage.ET to "Taasta märge",           AppLanguage.EN to "Restore mark"),
     "undo.nothing_restored"        to mapOf(
         AppLanguage.ET to "Asukohta ei saanud tagasi võtta",
         AppLanguage.EN to "The location could not be restored"

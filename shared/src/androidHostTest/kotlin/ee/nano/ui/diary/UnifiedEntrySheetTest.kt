@@ -213,7 +213,7 @@ class UnifiedEntrySheetTest {
         composeRule.onNodeWithTag(UNIFIED_SAVE_TAG).performClick()
         composeRule.waitForIdle()
 
-        assertEquals("Võta tagasi", undo.pending.value?.actionLabel)
+        assertEquals("Taasta märge", undo.pending.value?.actionLabel)
         runBlocking { undo.undo() }
         assertEquals(listOf(REMOVED), restored)
     }

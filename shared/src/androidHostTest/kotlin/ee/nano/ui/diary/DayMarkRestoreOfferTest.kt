@@ -25,13 +25,15 @@ class DayMarkRestoreOfferTest {
         }
 
     @Test
-    fun `the offer names the removed mark with the diary's undo action`() = runTest {
+    fun `the offer names the removed mark and offers to restore it`() = runTest {
         val undo = UndoController(backgroundScope)
 
         undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Local(null)))
 
         assertEquals("Päevamärge eemaldatud", undo.pending.value?.message)
-        assertEquals(AppStrings.get("undo.action", lang), undo.pending.value?.actionLabel)
+        assertEquals("Taasta märge", undo.pending.value?.actionLabel)
+        assertEquals(AppStrings.get("undo.restore_mark", lang), undo.pending.value?.actionLabel)
+        assertEquals("Restore mark", AppStrings.get("undo.restore_mark", AppLanguage.EN))
     }
 
     @Test
@@ -42,7 +44,7 @@ class DayMarkRestoreOfferTest {
         undo.offer(RemovedDayMark(mark, RemovedDayMark.Home.Local(null)))
         undo.undo()
 
-        assertEquals(listOf("Päevamärge eemaldatud, Võta tagasi", "Päevamärge taastatud"), spoken)
+        assertEquals(listOf("Päevamärge eemaldatud, Taasta märge", "Päevamärge taastatud"), spoken)
         assertNull("the confirmation is spoken, not shown", undo.pending.value)
     }
 
