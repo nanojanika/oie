@@ -2,8 +2,8 @@ package ee.nano.ui.common
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,12 +17,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.ui.theme.EmojiSize
 
 @Composable
 fun LanguageSwitcher(
@@ -43,38 +44,32 @@ fun LanguageSwitcher(
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {
-            DropdownMenuItem(
-                text = {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = AppStrings.get("settings.lang.et", currentLanguage),
-                            fontSize = EmojiSize.Display
-                        )
-                    }
-                },
-                onClick = {
-                    onLanguageChanged(AppLanguage.ET)
-                    showMenu = false
-                },
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.width(64.dp).height(48.dp)
-            )
-            DropdownMenuItem(
-                text = {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = AppStrings.get("settings.lang.en", currentLanguage),
-                            fontSize = EmojiSize.Display
-                        )
-                    }
-                },
-                onClick = {
-                    onLanguageChanged(AppLanguage.EN)
-                    showMenu = false
-                },
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.width(64.dp).height(48.dp)
-            )
+            languageOptions.forEach { (language, codeKey, nameKey) ->
+                DropdownMenuItem(
+                    text = {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = AppStrings.get(codeKey, currentLanguage),
+                                modifier = Modifier.describedByParent()
+                            )
+                        }
+                    },
+                    onClick = {
+                        onLanguageChanged(language)
+                        showMenu = false
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier
+                        .width(64.dp)
+                        .heightIn(min = MIN_TOUCH_TARGET)
+                        .semantics { contentDescription = AppStrings.get(nameKey, currentLanguage) }
+                )
+            }
         }
     }
 }
+
+private val languageOptions = listOf(
+    Triple(AppLanguage.ET, "settings.lang.et", "settings.lang.et_name"),
+    Triple(AppLanguage.EN, "settings.lang.en", "settings.lang.en_name")
+)

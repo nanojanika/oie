@@ -302,6 +302,7 @@ class ModifierParameterSourceTest {
             "diary/CalendarGrid.kt#PollenLevelLegendItems" to "emits several items into the caller's FlowRow",
             "diary/MedicationPickerSheet.kt#ReminderSection" to "emits several rows into the picker's column",
             "settings/SettingsPickers.kt#ThemePicker" to "emits a label and radio rows into Seaded's column",
+            "settings/SettingsSectionContent.kt#LanguagePicker" to "emits a label, radio rows and a divider into Seaded's column",
             "settings/SettingsPickers.kt#StudyVariantPicker" to "emits a label, a hint and radio rows into Seaded's column",
             "diary/UnifiedDiaryCalendar.kt#UnifiedDiaryEntryHost" to "hosts form B's window and offers its removal undo, draws nothing itself",
             "settings/SettingsAccountSection.kt#SettingsAccountSection" to "emits several cards into Seaded's column",

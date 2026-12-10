@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.common.describedByParent
 import ee.nano.ui.theme.Spacing
 
 @Composable
@@ -209,7 +210,7 @@ private fun DefaultViewPicker(currentDefaultTab: DefaultTab, lang: AppLanguage, 
 }
 
 @Composable
-private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) -> Unit)?) {
+internal fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) -> Unit)?) {
     SectionLabel(AppStrings.get("settings.language", lang))
 
     val langOptions = listOf(
@@ -249,8 +250,8 @@ private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) 
                 Text(
                     text  = langLabel,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontSize = EmojiSize.AvatarSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.describedByParent()
                 )
             }
         }
