@@ -417,7 +417,7 @@ class DiaryOverlayInteractionTest {
                             onSymptomDayLongPress = { _, _, _, _ -> mutations++; true },
                             onToggleSymptomMark = { _, _, _ -> mutations++ },
                             onUpdateSymptomMarkNote = { _, _, _, _, _ -> mutations++ },
-                            onMarkDay = { _, _ -> mutations++ },
+                            onMarkDay = { _, _, _ -> mutations++ },
                             onRemoveSymptomMark = { _, _ -> mutations++ },
                             onUpdateRemoteOwnMark = { mutations++; true }
                         )
