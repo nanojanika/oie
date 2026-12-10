@@ -1,89 +1,88 @@
 package ee.nano.ui.common
 
 import android.app.Application
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [RobolectricSdk.TARGET], qualifiers = "w411dp-h891dp-port")
 class DatePickerWeekdayLettersTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
-    fun `the calendar grid draws its body text in small capitals and the typed date does not`() {
-        val base = Typography()
-
-        val grid = datePickerTypography(base, DisplayMode.Picker)
-        val typed = datePickerTypography(base, DisplayMode.Input)
-
-        assertEquals(SMALL_CAPITALS_FEATURE, grid.bodyLarge.fontFeatureSettings)
-        assertEquals(base.copy(bodyLarge = base.bodyLarge.copy(fontFeatureSettings = SMALL_CAPITALS_FEATURE)), grid)
-        assertNull(typed.bodyLarge.fontFeatureSettings)
-        assertEquals(base, typed)
-    }
-
-    @Test
-    fun `the app font draws the weekday letters as capitals and leaves the day numbers alone`() {
-        val roboto = FontFamily(Font(repoFile("shared/src/commonMain/composeResources/font/roboto_variable.ttf")))
-        val plain = TextStyle(fontFamily = roboto, fontSize = 40.sp)
-        val capitals = plain.copy(fontFeatureSettings = SMALL_CAPITALS_FEATURE)
-        val widths = mutableMapOf<String, Float>()
-        composeRule.setContent {
-            Column {
-                listOf("etknrlp", "0123456789").forEach { text ->
-                    Text(text, style = plain, onTextLayout = { widths["plain $text"] = it.getLineRight(0) - it.getLineLeft(0) })
-                    Text(text, style = capitals, onTextLayout = { widths["capitals $text"] = it.getLineRight(0) - it.getLineLeft(0) })
-                }
-            }
-        }
-        composeRule.waitForIdle()
-
-        assertNotEquals("small capitals change the letters", widths["plain etknrlp"], widths["capitals etknrlp"])
-        assertTrue(
-            "small capitals are wider than the lower case letters: $widths",
-            widths.getValue("capitals etknrlp") > widths.getValue("plain etknrlp")
-        )
-        assertEquals("small capitals leave the digits as they are", widths["plain 0123456789"], widths["capitals 0123456789"])
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp-port")
-    fun `the screen reader still hears the full lowercase weekday names`() {
+    private fun open(lang: AppLanguage) {
         composeRule.setContent {
             MaterialTheme {
-                DateInputDialog(title = "Vali", initialIso = "2026-09-07", lang = AppLanguage.ET, onConfirm = {}, onDismiss = {})
+                DateInputDialog(title = "Vali", initialIso = "2026-12-07", lang = lang, onConfirm = {}, onDismiss = {})
             }
         }
-        listOf("esmaspäev", "teisipäev", "kolmapäev", "neljapäev", "reede", "laupäev", "pühapäev").forEach { name ->
-            assertTrue(
-                "$name is not read",
-                composeRule.onAllNodesWithContentDescription(name, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            )
+    }
+
+    private fun weekdayRow(): List<Pair<String, String?>> =
+        composeRule.onAllNodes(hasAnyAncestor(hasTestTag(DATE_PICKER_WEEKDAY_ROW_TAG)), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.left }
+            .map { node ->
+                node.config[SemanticsProperties.Text].joinToString { it.text } to
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+            }
+
+    @Test
+    fun `the estonian weekday row shows the app's capital letters and reads the full lowercase names`() {
+        open(AppLanguage.ET)
+
+        assertEquals(
+            listOf(
+                "E" to "esmaspäev", "T" to "teisipäev", "K" to "kolmapäev", "N" to "neljapäev",
+                "R" to "reede", "L" to "laupäev", "P" to "pühapäev"
+            ),
+            weekdayRow()
+        )
+    }
+
+    @Test
+    fun `the english weekday row starts on monday with the app's capital letters`() {
+        open(AppLanguage.EN)
+
+        assertEquals(
+            listOf(
+                "M" to "Monday", "T" to "Tuesday", "W" to "Wednesday", "T" to "Thursday",
+                "F" to "Friday", "S" to "Saturday", "S" to "Sunday"
+            ),
+            weekdayRow()
+        )
+    }
+
+    @Test
+    fun `the month row keeps a capital only on the first letter`() {
+        open(AppLanguage.ET)
+
+        assertTrue(composeRule.onAllNodes(hasText("Detsember 2026"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodes(hasText("DETSEMBER 2026"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `the date picker draws no letters through small capitals`() {
+        listOf("DatePickerUtils.kt", "DatePickerCalendar.kt", "DatePickerFrame.kt").forEach { name ->
+            val source = repoFile("shared/src/commonMain/kotlin/ee/nano/ui/common/$name").readText()
+            assertFalse("$name sets font features", source.contains("fontFeatureSettings") || source.contains("smcp"))
         }
     }
 }

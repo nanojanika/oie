@@ -17,6 +17,7 @@ object AppIcons {
     val ChevronRight: ImageVector @Composable get() = vectorResource(Res.drawable.ic_chevron_right)
     val ContentCopy: ImageVector @Composable get() = vectorResource(Res.drawable.ic_content_copy)
     val Download: ImageVector @Composable get() = vectorResource(Res.drawable.ic_download)
+    val Edit: ImageVector @Composable get() = vectorResource(Res.drawable.ic_edit)
     val ErrorOutline: ImageVector @Composable get() = vectorResource(Res.drawable.ic_error_outline)
     val ExpandLess: ImageVector @Composable get() = vectorResource(Res.drawable.ic_expand_less)
     val ExpandMore: ImageVector @Composable get() = vectorResource(Res.drawable.ic_expand_more)

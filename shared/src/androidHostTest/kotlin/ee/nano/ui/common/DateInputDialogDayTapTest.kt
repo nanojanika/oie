@@ -57,7 +57,7 @@ class DateInputDialogDayTapTest {
         }
     }
 
-    private fun day(text: String) = composeRule.onNode(hasText(", $text", substring = true) and hasClickAction() and !hasSetTextAction())
+    private fun day(text: String) = composeRule.onNode(hasContentDescription(", $text", substring = true) and hasClickAction())
 
     private fun count(matcher: SemanticsMatcher) = composeRule.onAllNodes(matcher).fetchSemanticsNodes().size
 
@@ -96,7 +96,7 @@ class DateInputDialogDayTapTest {
     fun `turning the month and cancelling apply nothing`() {
         show()
 
-        composeRule.onNode(hasContentDescription("Vaheta järgmisele kuule")).performClick()
+        composeRule.onNode(hasContentDescription(AppStrings.get("calendar.next_month", AppLanguage.ET))).performClick()
         composeRule.waitForIdle()
         assertTrue(dialogShown())
         assertTrue(confirmed.isEmpty())

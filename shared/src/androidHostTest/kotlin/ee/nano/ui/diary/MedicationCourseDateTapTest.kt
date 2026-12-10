@@ -60,7 +60,7 @@ class MedicationCourseDateTapTest {
     }
 
     private fun tapDay(text: String) {
-        composeRule.onNode(hasText(", $text", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
+        composeRule.onNode(hasContentDescription(", $text", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
         composeRule.waitForIdle()
     }
 

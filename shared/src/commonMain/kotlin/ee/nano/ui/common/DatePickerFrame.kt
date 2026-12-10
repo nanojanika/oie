@@ -61,7 +61,7 @@ internal fun DatePickerFrame(
                 propagateMinConstraints = true
             ) {
                 Surface(
-                    modifier       = Modifier.requiredWidth(360.dp).heightIn(max = 568.dp),
+                    modifier       = Modifier.requiredWidth(360.dp).heightIn(max = 600.dp),
                     shape          = DatePickerDefaults.shape,
                     color          = DatePickerDefaults.colors().containerColor,
                     tonalElevation = DatePickerDefaults.TonalElevation

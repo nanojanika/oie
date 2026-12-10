@@ -117,14 +117,15 @@ class DateInputDialogLocaleTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-port")
-    fun `estonian calendar grid on an english phone uses estonian material strings`() {
+    fun `estonian calendar grid on an english phone uses estonian strings`() {
         Locale.setDefault(Locale.US)
         composeRule.setContent {
             DateInputDialog(title = "Pick", initialIso = "2026-09-07", lang = AppLanguage.ET, onConfirm = {}, onDismiss = {})
         }
         assertTrue(described("Lülitu tekstisisestusrežiimile"))
         assertFalse(described("Switch to text input mode"))
-        assertTrue(described("Vaheta järgmisele kuule"))
+        assertTrue(described("Järgmine kuu"))
+        assertFalse(described("Next month"))
     }
 
     @Test

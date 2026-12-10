@@ -241,7 +241,7 @@ class UnifiedEntrySheetTest {
         composeRule.onNodeWithText("💊 Ravim A", substring = true).performScrollTo().performClick()
         composeRule.onAllNodes(hasContentDescription(AppStrings.get("med.picker.pick_date", AppLanguage.ET)))[1].performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(", 20. mai 2026", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
+        composeRule.onNode(hasContentDescription(", 20. mai 2026", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(UNIFIED_END_FIELD_TAG).assertTextContains("20.05.2026")

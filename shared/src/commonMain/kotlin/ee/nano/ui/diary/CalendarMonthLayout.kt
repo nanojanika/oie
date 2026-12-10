@@ -163,7 +163,7 @@ internal fun calendarSwipeStep(dragDistance: Float, velocity: Float, distanceThr
     else -> 0
 }
 
-private fun Modifier.monthSwipe(onPrev: () -> Unit, onNext: () -> Unit): Modifier = pointerInput(Unit) {
+internal fun Modifier.monthSwipe(onPrev: () -> Unit, onNext: () -> Unit): Modifier = pointerInput(Unit) {
     val tracker = VelocityTracker()
     var dragged = 0f
     detectHorizontalDragGestures(

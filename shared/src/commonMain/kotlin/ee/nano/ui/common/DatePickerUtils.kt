@@ -24,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Typography
 import androidx.compose.material3.DatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import ee.nano.util.DateUtils
@@ -129,15 +125,21 @@ fun DateInputDialog(
 
     val currentOnConfirm by rememberUpdatedState(onConfirm)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val dayTapAppliesState = remember(datePickerState) {
-        DayTapAppliesState(datePickerState) { millis ->
-            currentOnConfirm(DateUtils.utcMillisToIso(millis))
-            currentOnDismiss()
-        }
-    }
 
     val selectedMillis = datePickerState.selectedDateMillis
     val canConfirmSelection = selectedMillis != null && !impossibleTypedDate
+    val headline: @Composable () -> Unit = {
+        if (impossibleTypedDate) {
+            DatePickerHeadline(AppStrings.get("datepicker.no_such_date", lang), isError = true)
+        } else {
+            val dateText = when {
+                selectedMillis != null -> formatter.formatDate(selectedMillis, locale = pickerLocale, forContentDescription = false)
+                datePickerState.displayMode == DisplayMode.Input -> AppStrings.get("datepicker.enter_date", lang)
+                else -> AppStrings.get("datepicker.selected_date", lang)
+            }
+            DatePickerHeadline(dateText.orEmpty(), isError = false)
+        }
+    }
     DatePickerFrame(
         paneTitle        = title,
         locale           = pickerLocale,
@@ -159,9 +161,24 @@ fun DateInputDialog(
             TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
-        MaterialTheme(typography = datePickerTypography(MaterialTheme.typography, datePickerState.displayMode)) {
+        if (datePickerState.displayMode == DisplayMode.Picker) {
+            DatePickerCalendar(
+                state       = datePickerState,
+                title       = title,
+                lang        = lang,
+                today       = DateUtils.today(clock),
+                formatter   = formatter,
+                locale      = pickerLocale,
+                onDayChosen = { millis ->
+                    datePickerState.selectedDateMillis = millis
+                    currentOnConfirm(DateUtils.utcMillisToIso(millis))
+                    currentOnDismiss()
+                },
+                headline    = headline
+            )
+        } else {
             DatePicker(
-                state          = dayTapAppliesState,
+                state          = datePickerState,
                 focusRequester = null,
                 title          = {
                     Text(
@@ -170,62 +187,12 @@ fun DateInputDialog(
                         style    = MaterialTheme.typography.labelLarge
                     )
                 },
-                headline       = {
-                    if (impossibleTypedDate) {
-                        Text(
-                            text     = AppStrings.get("datepicker.no_such_date", lang),
-                            modifier = Modifier
-                                .padding(start = Spacing.xl, bottom = Spacing.md)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
-                            style    = MaterialTheme.typography.headlineLarge,
-                            color    = MaterialTheme.colorScheme.error
-                        )
-                    } else {
-                        val dateText = if (datePickerState.selectedDateMillis != null) {
-                            formatter.formatDate(
-                                datePickerState.selectedDateMillis,
-                                locale = pickerLocale,
-                                forContentDescription = false
-                            )
-                        } else if (datePickerState.displayMode == DisplayMode.Input) {
-                            AppStrings.get("datepicker.enter_date", lang)
-                        } else {
-                            AppStrings.get("datepicker.selected_date", lang)
-                        }
-                        Text(
-                            text     = dateText ?: "",
-                            modifier = Modifier.padding(start = Spacing.xl, bottom = Spacing.md),
-                            style    = MaterialTheme.typography.headlineLarge
-                        )
-                    }
-                },
-                showModeToggle   = true,
-                dateFormatter    = formatter
+                headline       = headline,
+                showModeToggle = true,
+                dateFormatter  = formatter
             )
         }
     }
-}
-
-internal const val SMALL_CAPITALS_FEATURE = "smcp"
-
-internal fun datePickerTypography(typography: Typography, displayMode: DisplayMode): Typography =
-    if (displayMode == DisplayMode.Picker) {
-        typography.copy(bodyLarge = typography.bodyLarge.copy(fontFeatureSettings = SMALL_CAPITALS_FEATURE))
-    } else {
-        typography
-    }
-
-private class DayTapAppliesState(
-    private val state: DatePickerState,
-    private val onDayChosen: (Long) -> Unit
-) : DatePickerState by state {
-    override var selectedDateMillis: Long?
-        get() = state.selectedDateMillis
-        set(value) {
-            state.selectedDateMillis = value
-            val chosen = state.selectedDateMillis
-            if (state.displayMode == DisplayMode.Picker && value != null && chosen != null) onDayChosen(chosen)
-        }
 }
 
 internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
@@ -241,12 +208,7 @@ internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
             if (dateMillis == null) return null
             val date = LocalDate.parse(DateUtils.utcMillisToIso(dateMillis))
             val text = "${date.day}$dayDot ${months[date.month.number - 1]} ${date.year}"
-            val weekdays = if (lang == AppLanguage.EN) {
-                listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-            } else {
-                listOf("esmaspäev", "teisipäev", "kolmapäev", "neljapäev", "reede", "laupäev", "pühapäev")
-            }
-            return if (forContentDescription) "${weekdays[date.dayOfWeek.isoDayNumber - 1]}, $text" else text
+            return if (forContentDescription) "${weekdayNames(lang)[date.dayOfWeek.isoDayNumber - 1]}, $text" else text
         }
     }
 }

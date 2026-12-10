@@ -151,7 +151,7 @@ class OietolmPeriodControlsTest {
     }
 
     private fun tapDay(text: String) {
-        composeRule.onNode(hasText(", $text", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
+        composeRule.onNode(hasContentDescription(", $text", substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
         composeRule.waitForIdle()
     }
 
@@ -163,7 +163,7 @@ class OietolmPeriodControlsTest {
         showOietolm()
         composeRule.onNodeWithText(DateUtils.isoToShortDisplay("2026-10-06")).performClick()
         assertFalse(shown(AppStrings.get("datepicker.ok", AppLanguage.ET)))
-        composeRule.onNode(hasText(", 13. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+        composeRule.onNode(hasContentDescription(", 13. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
 
         tapDay("1. oktoober 2026")
 
@@ -176,8 +176,8 @@ class OietolmPeriodControlsTest {
     fun `an end day tapped in the calendar applies at once and days after today cannot be tapped`() {
         showOietolm()
         composeRule.onNodeWithText(DateUtils.isoToShortDisplay("2026-10-12")).performClick()
-        composeRule.onNode(hasText(", 17. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
-        composeRule.onNode(hasText(", 5. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+        composeRule.onNode(hasContentDescription(", 17. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
+        composeRule.onNode(hasContentDescription(", 5. oktoober 2026", substring = true) and hasClickAction()).assertIsNotEnabled()
 
         tapDay("14. oktoober 2026")
 
