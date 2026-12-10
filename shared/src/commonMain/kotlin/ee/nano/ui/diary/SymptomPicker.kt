@@ -120,6 +120,18 @@ fun SymptomPicker(
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
+            if (enabled) {
+                FilterChip(
+                    selected = false,
+                    border = outlinedFilterChipBorder(selected = false),
+                    onClick  = { showAddDialog = true },
+                    label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                    }
+                )
+            }
+
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms
                 var longPressed by remember(symptom.id) { mutableStateOf(false) }
@@ -186,18 +198,6 @@ fun SymptomPicker(
                 } else {
                     chip()
                 }
-            }
-
-            if (enabled) {
-                FilterChip(
-                    selected = false,
-                    border = outlinedFilterChipBorder(selected = false),
-                    onClick  = { showAddDialog = true },
-                    label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                    }
-                )
             }
         }
 
