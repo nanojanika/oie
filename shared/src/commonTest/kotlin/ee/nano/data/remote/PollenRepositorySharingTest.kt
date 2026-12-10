@@ -185,6 +185,21 @@ class PollenRepositorySharingTest {
     }
 
     @Test
+    fun `the current month and the days up to today asked at the same time share one call`() = runTest {
+        val api = GatedApi()
+        val repository = repository(api)
+
+        val month = async { repository.getPollenDataForMonth(2026, 10, PollenStation.TALLINN) }
+        val week = async { repository.getPollenData("01.10.2026,07.10.2026", PollenStation.TALLINN) }
+        runCurrent()
+        assertEquals(listOf("${PollenRepository.MEASURED_INDICATORS}|01.10.2026,07.10.2026|23"), api.calls)
+        api.gate.complete(rows("2026-10-01"))
+
+        assertEquals(month.await(), week.await())
+        assertEquals(1, api.calls.size)
+    }
+
+    @Test
     fun `a cancelled caller does not cancel the fetch for the other`() = runTest {
         val api = GatedApi()
         val repository = repository(api)

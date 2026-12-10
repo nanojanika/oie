@@ -89,6 +89,45 @@ class PollenRepositoryTest {
     }
 
     @Test
+    fun `a month after today is never asked for`() = runTest {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
+        val repository = PollenRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+
+        val rows = repository.getPollenDataForMonth(2027, 1, PollenStation.TALLINN) + repository.getPollenData("08.10.2026,31.10.2026", PollenStation.TALLINN)
+
+        assertEquals(emptyList<String>(), api.ranges)
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `the current month is asked only up to today`() = runTest {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-06")
+        val repository = PollenRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+
+        val rows = repository.getPollenDataForMonth(2026, 10, PollenStation.TALLINN)
+
+        assertEquals(listOf("01.10.2026,07.10.2026"), api.ranges)
+        assertEquals("2026-10-06", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a range across the live boundary that ends after today asks its live piece only up to today`() = runTest {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-06")
+        val repository = PollenRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+
+        repository.getPollenData("01.09.2026,31.12.2026", PollenStation.TALLINN)
+
+        assertEquals(listOf("01.09.2026,23.09.2026", "24.09.2026,07.10.2026"), api.ranges.sorted())
+    }
+
+    @Test
+    fun `a month after today is empty and no failure even when ohuseire is unreachable`() = runTest {
+        val repository = PollenRepository(FailingPollenApiService { throw IOException("ohuseire unreachable") }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+
+        assertEquals(emptyList<Any>(), repository.getPollenDataForMonth(2026, 11, PollenStation.TALLINN))
+    }
+
+    @Test
     fun `a station silent through the live window loses only the archive's trailing zero days`() = runTest {
         val api = OhuseireLikeApi(lastRealDay = "2026-09-10")
         val repository = PollenRepository(api, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())

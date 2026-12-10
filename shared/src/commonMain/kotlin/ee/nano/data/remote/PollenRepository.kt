@@ -87,6 +87,7 @@ class PollenRepository(
             val rows = if (bounds.size != 2) call(range) else {
                 val (startIso, endIso) = bounds
                 when {
+                    startIso > today -> emptyList()
                     endIso < liveStart -> dropArchivePadding(call(range))
                     startIso >= liveStart -> dropArchivePadding(live(range, startIso, endIso, today))
                     else -> split(startIso, endIso, liveStart, today)
@@ -133,7 +134,7 @@ class PollenRepository(
         }
 
         private suspend fun live(range: String, startIso: String, endIso: String, today: String): List<PollenMeasurement> =
-            if (endIso >= today) call(range) else call(apiRange(startIso, today)).filter { it.date <= endIso }
+            if (endIso == today) call(range) else call(apiRange(startIso, today)).filter { it.date <= endIso }
 
         private suspend fun call(range: String): List<PollenMeasurement> {
             val served = try {
