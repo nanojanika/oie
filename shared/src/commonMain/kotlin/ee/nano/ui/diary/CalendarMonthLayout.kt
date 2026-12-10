@@ -130,7 +130,7 @@ internal fun CalendarMonthLayout(
 private fun MonthDays(
     weeks: List<List<CalendarDay>>,
     weekdays: List<String>,
-    gridModifier: Modifier,
+    modifier: Modifier = Modifier,
     dayCell: @Composable (day: CalendarDay, modifier: Modifier, weekdayLabel: String?) -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -144,7 +144,7 @@ private fun MonthDays(
             )
         }
     }
-    Column(Modifier.testTag(CALENDAR_MONTH_VIEW_TAG).then(gridModifier)) {
+    Column(Modifier.testTag(CALENDAR_MONTH_VIEW_TAG).then(modifier)) {
         weeks.forEach { week ->
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                 week.forEach { day -> dayCell(day, Modifier.weight(1f).fillMaxHeight(), null) }
