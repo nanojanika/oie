@@ -81,6 +81,17 @@ class MedicationWriteUseCasesTest {
     }
 
     @Test
+    fun `an edited course keeps the stored creation time even when the edit carries a newer one`() {
+        val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, createdAt = 1_000L)
+        val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
+
+        runBlocking { UpdateMedicationEntryUseCase(medications, reminders, router)(stored.copy(notes = "2 tabletti", createdAt = 9_000L), null) { "Mari" } }
+
+        assertEquals(1_000L, medications.entries.single().createdAt)
+        assertEquals(listOf(1_000L), sync.medicationEntriesUploaded.map { it.createdAt })
+    }
+
+    @Test
     fun `a course edited with reminders off only loses its alarm`() {
         val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, reminderEnabled = true)
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))

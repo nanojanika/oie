@@ -44,7 +44,7 @@ internal object MedicationCourseEntry {
         targetUid            = initialEntry?.targetUid,
         remoteId             = initialEntry?.remoteId,
         authorUid            = initialEntry?.authorUid
-    )
+    ).let { built -> if (initialEntry != null) built.copy(createdAt = initialEntry.createdAt) else built }
 }
 
 internal fun MedicationPickerState.courseInput(): MedicationCourseEntry.Input = MedicationCourseEntry.Input(

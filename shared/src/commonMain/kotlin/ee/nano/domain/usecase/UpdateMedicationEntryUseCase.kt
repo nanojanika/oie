@@ -20,7 +20,10 @@ class UpdateMedicationEntryUseCase(
     ): Set<MedicationCourseProblem> {
         edited.courseProblems().let { if (it.isNotEmpty()) return it }
         val stored = medications.getMedicationEntry(edited.id)
-        val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
+        val entry = edited.copy(
+            remoteId = edited.remoteId ?: stored?.remoteId,
+            createdAt = stored?.createdAt?.takeIf { it > 0L } ?: edited.createdAt
+        )
         medications.updateMedicationEntry(entry)
         reminderScheduler.cancelReminder(stored ?: entry)
         val record = medications.getMedicationRecord(entry.medicationId)

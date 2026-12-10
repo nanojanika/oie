@@ -78,4 +78,12 @@ class MedicationCourseEntryTest {
             assertEquals("$start..$end", inlineCourseEntry(a, null).copy(createdAt = 0L), b.copy(createdAt = 0L))
         }
     }
+
+    @Test
+    fun `an edited course keeps the time it was first created`() {
+        val created = existing.copy(createdAt = 1_780_000_000_000L)
+        val state = pickerState(clock, 7L, created.startDate, "2026-06-10", initialEntry = created)
+
+        assertEquals(1_780_000_000_000L, MedicationCourseEntry.build(state.courseInput(), created, state.today()).createdAt)
+    }
 }
