@@ -24,6 +24,13 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import ee.nano.domain.enum.NavSection
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.util.AppLanguage
@@ -51,7 +58,8 @@ class NavLabelFontScaleTest {
     private lateinit var typography: Typography
     private lateinit var barColors: NavigationBarItemColors
     private lateinit var railColors: NavigationRailItemColors
-    private var onSurface = Color.Unspecified
+    private var selectedLabel = Color.Unspecified
+    private var tile = Color.Unspecified
     private val language = mutableStateOf(AppLanguage.ET)
     private var shown = false
 
@@ -92,21 +100,43 @@ class NavLabelFontScaleTest {
 
     @Test
     @Config(fontScale = 2f)
-    fun `the label colour follows the selection`() {
+    fun `the selected label is bold in the selected colour and the others are not`() {
         show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
         NavSection.entries.forEach { section ->
-            val expected = if (section == NavSection.DIARY) onSurface else barColors.unselectedTextColor
-            assertEquals(section.name, expected, layoutOf(section.label(AppLanguage.ET)).layoutInput.style.color)
+            val style = layoutOf(section.label(AppLanguage.ET)).layoutInput.style
+            val selected = section == NavSection.DIARY
+            assertEquals(section.name, if (selected) selectedLabel else barColors.unselectedTextColor, style.color)
+            assertEquals(section.name, if (selected) FontWeight.Bold else typography.labelSmall.fontWeight, style.fontWeight)
         }
     }
 
     @Test
-    fun `the rail's selected label is onSurface too`() {
+    fun `the rail's selected label is bold in the selected colour too`() {
         show(AppLanguage.ET) { AppNavigationRail(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
-        assertEquals(onSurface, layoutOf(NavSection.DIARY.label(AppLanguage.ET)).layoutInput.style.color)
-        assertEquals(railColors.unselectedTextColor, layoutOf(NavSection.POLLEN.label(AppLanguage.ET)).layoutInput.style.color)
+        val selected = layoutOf(NavSection.DIARY.label(AppLanguage.ET)).layoutInput.style
+        val other = layoutOf(NavSection.POLLEN.label(AppLanguage.ET)).layoutInput.style
+        assertEquals(selectedLabel, selected.color)
+        assertEquals(FontWeight.Bold, selected.fontWeight)
+        assertEquals(railColors.unselectedTextColor, other.color)
+        assertEquals(typography.labelSmall.fontWeight, other.fontWeight)
+    }
+
+    @Test
+    fun `the bar's selection tile lies behind the label as well as the icon`() {
+        show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, iconOnly = false, onSelect = {}) }
+
+        assertTileBehindLabel(NavSection.DIARY, expected = true)
+        assertTileBehindLabel(NavSection.POLLEN, expected = false)
+    }
+
+    @Test
+    fun `the rail's selection tile lies behind the label as well as the icon`() {
+        show(AppLanguage.ET) { AppNavigationRail(NavSection.DIARY, iconOnly = false, onSelect = {}) }
+
+        assertTileBehindLabel(NavSection.DIARY, expected = true)
+        assertTileBehindLabel(NavSection.POLLEN, expected = false)
     }
 
     @Test
@@ -168,10 +198,26 @@ class NavLabelFontScaleTest {
 
     private fun itemWidth(label: String): Int = layoutOf(label).layoutInput.constraints.maxWidth
 
+    private fun assertTileBehindLabel(section: NavSection, expected: Boolean) {
+        val label = composeRule.onNodeWithText(section.label(AppLanguage.ET), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val gap = with(composeRule.density) { 3.dp.toPx() }
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        val besideAndBelow = listOf(
+            Offset(label.left - gap, label.center.y),
+            Offset(label.right + gap, label.center.y),
+            Offset(label.center.x, label.bottom + gap)
+        )
+        besideAndBelow.forEach { at ->
+            val pixel = pixels[at.x.roundToInt(), at.y.roundToInt()]
+            assertEquals("${section.name} at $at", expected, pixel == tile)
+        }
+    }
+
     private fun labels(lang: AppLanguage): List<String> = NavSection.entries.map { it.label(lang) }
 
     private fun natural(label: String, size: TextUnit, tracked: Boolean): Float {
-        val style = typography.labelSmall.copy(fontSize = size, lineHeight = 13.sp)
+        val weight = layoutOf(label).layoutInput.style.fontWeight
+        val style = typography.labelSmall.copy(fontSize = size, lineHeight = 13.sp, fontWeight = weight)
         return measurer.measure(label, if (tracked) style else style.copy(letterSpacing = 0.sp), softWrap = false, maxLines = 1)
             .size.width.toFloat()
     }
@@ -189,7 +235,8 @@ class NavLabelFontScaleTest {
                         typography = MaterialTheme.typography
                         barColors = NavigationBarItemDefaults.colors()
                         railColors = NavigationRailItemDefaults.colors()
-                        onSurface = MaterialTheme.colorScheme.onSurface
+                        selectedLabel = MaterialTheme.colorScheme.onSecondaryContainer
+                        tile = MaterialTheme.colorScheme.secondaryContainer
                         Box(Modifier.fillMaxWidth()) { content() }
                     }
                 }
