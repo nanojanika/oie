@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import ee.nano.domain.enum.DiarySubTab
@@ -102,6 +104,8 @@ class ImmediateFeedbackTest {
     private fun spoken(tag: String): String =
         composeRule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
 
+    private fun chooseMedicine() = composeRule.onNode(hasText(MEDICINE, substring = true) and hasClickAction()).tap()
+
     private fun shown(text: String): Int = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().size
 
     @Test
@@ -148,6 +152,7 @@ class ImmediateFeedbackTest {
         composeRule.onNodeWithText("+ Lisa ravimikuur").tap()
         assertEquals("the course form is open", 1, shown("Lisa ravimikuur"))
 
+        chooseMedicine()
         composeRule.onNodeWithText("Salvesta").tap()
 
         assertEquals("the course form is closed", 0, shown("Lisa ravimikuur"))
@@ -159,6 +164,7 @@ class ImmediateFeedbackTest {
     fun `marking a dose as taken shows the row as taken at once`() {
         show(DiarySubTab.MEDICATION)
         composeRule.onNodeWithText("+ Lisa ravimikuur").tap()
+        chooseMedicine()
         composeRule.onNodeWithText("Salvesta").tap()
         assertEquals(0, shown("✓ Võetud täna"))
 

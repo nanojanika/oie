@@ -15,8 +15,8 @@ class RestoreMedicationCourseUseCase(
 
     suspend operator fun invoke(removed: RemovedMedicationCourse, personName: () -> String): Boolean {
         val course = removed.course
-        if (medications.getMedicationEntry(course.id) != null) return false
-        val record = medications.getMedicationRecord(course.medicationId) ?: return false
+        val record = medications.getMedicationRecord(course.medicationId)
+        if (record == null || medications.getMedicationEntry(course.id) != null) return false
         val person = course.targetUid ?: removed.targetUid
         return withContext(NonCancellable) {
             remoteWrites.dropMedicationEntryDelete(course.remoteId ?: course.id, person)

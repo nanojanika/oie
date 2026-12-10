@@ -148,7 +148,7 @@ class MedicationDayAddTest {
 
     private fun savedEntry(): MedicationEntry {
         val saved = slot<MedicationEntry>()
-        verify(exactly = 1) { viewModel.insertMedicationEntry(capture(saved), any()) }
+        verify(exactly = 1) { viewModel.insertMedicationEntry(capture(saved), any(), any()) }
         return saved.captured
     }
 

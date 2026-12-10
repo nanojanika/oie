@@ -1443,6 +1443,7 @@ class CalendarViewModelTest {
     @Test
     fun `deleting an adopted course deletes the remote document under its remote id`() {
         coEvery { medications.deleteMedicationEntry(any()) } returns Unit
+        coEvery { medications.getMedicationEntry(any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 

@@ -24,15 +24,7 @@ class MarkMedicationTakenUseCase(
         takenByUid: () -> String?,
         onCourseCompleted: (MedicationEntry) -> Unit
     ) {
-        if (!canMarkOn(date)) {
-            AppLog.w(TAG, "Taken mark refused: the day is after today") { "entry $entryId" }
-            return
-        }
-        if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
-        val entry = medications.getMedicationEntry(entryId) ?: run {
-            AppLog.w(TAG, "Taken mark skipped: no stored course") { "entry $entryId" }
-            return
-        }
+        val entry = markableEntry(entryId, date, targetUid) ?: return
         val fact = stampedFact(entry.remoteId ?: entryId, date, takenByUid())
 
         medications.insertMedicationTakenLog(fact.copy(id = 0, medicationEntryId = entryId))
@@ -43,6 +35,14 @@ class MarkMedicationTakenUseCase(
             remoteWrites.queueMedicationStatus(entry, MedicationStatus.COMPLETED)
             medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
             onCourseCompleted(entry)
+        }
+    }
+
+    private suspend fun markableEntry(entryId: Long, date: String, targetUid: String?): MedicationEntry? = when {
+        !canMarkOn(date) -> null.also { AppLog.w(TAG, "Taken mark refused: the day is after today") { "entry $entryId" } }
+        medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null -> null
+        else -> medications.getMedicationEntry(entryId).also { stored ->
+            if (stored == null) AppLog.w(TAG, "Taken mark skipped: no stored course") { "entry $entryId" }
         }
     }
 
