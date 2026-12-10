@@ -114,7 +114,8 @@ fun SymptomMarkNoteDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(text.trim()) },
-                modifier = Modifier.testTag("symptom-note-save")
+                modifier = Modifier.testTag("symptom-note-save"),
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("symmark.save", lang))
             }
@@ -125,12 +126,14 @@ fun SymptomMarkNoteDialog(
                     TextButton(
                         onClick = { confirmingDelete = true },
                         modifier = Modifier.testTag("symptom-note-delete"),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        shape = MaterialTheme.shapes.small
                     ) { Text(AppStrings.get("symmark.delete", lang)) }
                 }
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.testTag("symptom-note-cancel")
+                    modifier = Modifier.testTag("symptom-note-cancel"),
+                    shape = MaterialTheme.shapes.small
                 ) { Text(AppStrings.get("symmark.cancel", lang)) }
             }
         }

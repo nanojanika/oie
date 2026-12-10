@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
@@ -111,6 +110,7 @@ import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.common.outlinedFilterChipBorder
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.shape.CircleShape
 
 @Composable
 fun ForecastRoute(
@@ -416,7 +416,8 @@ private fun ForecastUnavailableContent(
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = onRetry
+                        onClick = onRetry,
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.width(Spacing.sm))
@@ -617,7 +618,7 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
     Row(
         modifier = Modifier
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .clip(RoundedCornerShape(50))
+            .clip(MaterialTheme.shapes.small)
             .background(severity.color.copy(alpha = SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -626,7 +627,7 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
         Box(
             modifier = Modifier
                 .size(10.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(CircleShape)
                 .background(severity.color)
                 .describedByParent()
         )
@@ -670,7 +671,7 @@ private fun ForecastBanner(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.Banner)
         )
@@ -889,7 +890,7 @@ private fun PartialDataNote(speciesKeys: List<String>) {
     val lang = LocalAppLanguage.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Column(

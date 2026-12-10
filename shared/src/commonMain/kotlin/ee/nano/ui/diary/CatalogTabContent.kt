@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -54,6 +53,7 @@ import ee.nano.ui.theme.labelExtraSmall
 import ee.nano.ui.theme.labelTiny
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.common.outlinedFilterChipBorder
+import androidx.compose.foundation.shape.CircleShape
 
 @Composable
 internal fun MedicationCatalogSection(
@@ -112,7 +112,8 @@ internal fun MedicationCatalogSection(
         if (!readOnly) {
             OutlinedButton(
                 onClick  = { showAddMedDialog = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("catalog.add_medication", lang))
             }
@@ -227,7 +228,8 @@ internal fun SymptomCatalogSection(
         if (!readOnly) {
             OutlinedButton(
                 onClick  = { showAddSymDialog = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("catalog.add_symptom", lang))
             }
@@ -292,8 +294,7 @@ internal fun MedicationCatalogItem(
         modifier = modifier.fillMaxWidth(),
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        ),
-        shape = RoundedCornerShape(10.dp)
+        )
     ) {
         Row(
             modifier          = Modifier
@@ -305,7 +306,7 @@ internal fun MedicationCatalogItem(
             Box(
                 modifier = Modifier
                     .size(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(CircleShape)
                     .background(color)
             )
 
@@ -375,8 +376,7 @@ internal fun SymptomCatalogItem(
         modifier = modifier.fillMaxWidth(),
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        ),
-        shape = RoundedCornerShape(10.dp)
+        )
     ) {
         Row(
             modifier          = Modifier
@@ -518,11 +518,12 @@ internal fun MedicationCatalogEditDialog(
                         onSave(record)
                     }
                 },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.save", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -594,11 +595,12 @@ internal fun SymptomCatalogEditDialog(
                         onSave(name.trim(), icon.trim().ifEmpty { suggestedIcon })
                     }
                 },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.save", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

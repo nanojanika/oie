@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
@@ -248,7 +247,7 @@ private fun SymptomPollenValueSection(
     Surface(
         modifier = modifier
             .testTag("symptom-pollen-section-$sectionKey"),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ) {
         Column(
@@ -342,7 +341,7 @@ private fun PollenValueItem(
             .clearAndSetSemantics {
                 contentDescription = pollenValueAccessibilityText(symptomName, pollenValue, lang, withLevel = true)
             },
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = SeverityTints.ValueTile)
     ) {
         Row(

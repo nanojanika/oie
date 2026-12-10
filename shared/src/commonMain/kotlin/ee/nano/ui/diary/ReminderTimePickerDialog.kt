@@ -114,12 +114,12 @@ internal fun TimePicker24hDialog(
             }
         },
         confirmButton    = {
-            TextButton(onClick = { onConfirm(pickerState.hour, pickerState.minute) }) {
+            TextButton(onClick = { onConfirm(pickerState.hour, pickerState.minute) }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.ok", lang))
             }
         },
         dismissButton    = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -135,8 +135,8 @@ internal fun TimePickerButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MIN_TOUCH_TARGET)
-            .clip(ButtonDefaults.outlinedShape)
-            .border(ButtonDefaults.outlinedButtonBorder(enabled = true), ButtonDefaults.outlinedShape)
+            .clip(MaterialTheme.shapes.small)
+            .border(ButtonDefaults.outlinedButtonBorder(enabled = true), MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
             .padding(ButtonDefaults.ContentPadding),
         verticalAlignment = Alignment.CenterVertically

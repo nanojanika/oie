@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
@@ -35,7 +34,7 @@ fun SavedPollenCopyNote(upToIso: String, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     Surface(
         modifier = modifier.fillMaxWidth().testTag(SAVED_POLLEN_COPY_NOTE_TAG),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(

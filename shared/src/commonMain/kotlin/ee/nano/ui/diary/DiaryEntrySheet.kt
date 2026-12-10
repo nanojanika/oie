@@ -381,7 +381,8 @@ fun DiaryEntrySheet(
                                 onClick = { confirmingEntryDeleteId = initialData.existingEntry.id },
                                 colors  = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
-                                )
+                                ),
+                                shape = MaterialTheme.shapes.small
                             ) {
                                 Icon(
                                     imageVector    = Icons.Default.Delete,
@@ -408,7 +409,8 @@ fun DiaryEntrySheet(
                                 val known = allSymptoms.mapTo(HashSet()) { it.id }
                                 val symptoms = selectedSymptoms.filterKeys { known.isEmpty() || it in known }
                                 onSave(entry, symptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
-                            }
+                            },
+                            shape = MaterialTheme.shapes.small
                         ) { Text(AppStrings.get("entry.save", lang)) }
                     }
                 }
@@ -577,7 +579,8 @@ private fun QuickMarksSection(
         if (!readOnly) {
             OutlinedButton(
                 onClick  = onAddRequested,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(Spacing.xs))

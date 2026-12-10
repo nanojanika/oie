@@ -95,12 +95,16 @@ fun QuickMarkPicker(
         },
         confirmButton = {
             val icon = selectedIcon
-            Button(onClick = { if (icon != null) onPick(icon, timeSlot, hour.takeIf { timeSlot == TimeSlot.HOURLY }) }, enabled = icon != null) {
+            Button(
+                onClick = { if (icon != null) onPick(icon, timeSlot, hour.takeIf { timeSlot == TimeSlot.HOURLY }) },
+                enabled = icon != null,
+                shape = MaterialTheme.shapes.small
+            ) {
                 Text(AppStrings.get("action.add", lang))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 
@@ -165,7 +169,7 @@ private fun EmojiGrid(icons: List<String>, selected: String?, onSelect: (String)
         icons.forEach { emoji ->
             EmojiButton(emoji = emoji, selected = emoji == selected, onClick = { onSelect(emoji) })
         }
-        OutlinedButton(onClick = onAddCustom) {
+        OutlinedButton(onClick = onAddCustom, shape = MaterialTheme.shapes.small) {
             Text("+", fontSize = EmojiSize.Body)
             Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("quickmark.add_custom", lang), style = MaterialTheme.typography.labelSmall)
@@ -239,11 +243,12 @@ private fun CustomIconDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(text) },
-                enabled = text.isNotBlank()
+                enabled = text.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

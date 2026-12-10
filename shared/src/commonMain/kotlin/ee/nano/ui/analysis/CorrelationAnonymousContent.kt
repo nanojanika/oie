@@ -52,7 +52,7 @@ fun CorrelationAnonymousContent(
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
         Spacer(modifier = Modifier.height(Spacing.xl))
-        Button(onClick = onOpenDiary) {
+        Button(onClick = onOpenDiary, shape = MaterialTheme.shapes.small) {
             Text(text = AppStrings.get("analysis.overlaps.button.diary", lang))
         }
     }

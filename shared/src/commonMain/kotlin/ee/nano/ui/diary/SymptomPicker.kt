@@ -382,7 +382,8 @@ private fun SymptomEditDialog(
                     TextButton(
                         onClick = onDelete,
                         colors  = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(Spacing.sm))
@@ -398,11 +399,12 @@ private fun SymptomEditDialog(
                         onConfirm(name.trim(), icon.trim().ifEmpty { initialIcon })
                     }
                 },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("symptom.save", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("symptom.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("symptom.cancel", lang)) }
         }
     )
 }

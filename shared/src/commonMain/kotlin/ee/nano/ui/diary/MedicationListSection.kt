@@ -4,7 +4,6 @@ import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
@@ -87,13 +86,14 @@ fun MedicationListSection(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
-                    )
+                    ),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Text(AppStrings.get("action.delete", lang))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteEntryId = null }) {
+                TextButton(onClick = { confirmDeleteEntryId = null }, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -114,12 +114,12 @@ fun MedicationListSection(
             )
             FlowRow(modifier = Modifier.align(Alignment.CenterVertically)) {
                 if (onManageTakenLogs != null && sorted.isNotEmpty()) {
-                    TextButton(onClick = onManageTakenLogs) {
+                    TextButton(onClick = onManageTakenLogs, shape = MaterialTheme.shapes.small) {
                         Text(AppStrings.get("med.taken_days", lang), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (!readOnly) {
-                    TextButton(onClick = onAdd) {
+                    TextButton(onClick = onAdd, shape = MaterialTheme.shapes.small) {
                         Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -143,7 +143,7 @@ fun MedicationListSection(
 
                 Card(
                     modifier  = Modifier.fillMaxWidth().courseHighlight(highlight, entry.id),
-                    shape     = MaterialTheme.shapes.small,
+                    shape     = MaterialTheme.shapes.medium,
                     colors    = CardDefaults.cardColors(
                         containerColor = color.copy(alpha = highlight.cardAlpha(entry.id))
                     ),
@@ -189,7 +189,7 @@ fun MedicationListSection(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(color.copy(alpha = 0.20f))
                                 .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {

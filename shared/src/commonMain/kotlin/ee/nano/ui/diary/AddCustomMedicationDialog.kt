@@ -99,11 +99,12 @@ fun AddCustomMedicationDialog(
                     )
                 },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testTag("custom-medication-save")
+                modifier = Modifier.testTag("custom-medication-save"),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

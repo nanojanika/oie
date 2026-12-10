@@ -211,12 +211,17 @@ internal val DarkColors = darkColorScheme(
 fun pollenBackground(darkTheme: Boolean): Color =
     if (darkTheme) DarkColors.background else LightColors.background
 
+val SmallCornerRadius = 8.dp
+private val MediumCornerRadius = 12.dp
+private val SmallCorners = RoundedCornerShape(SmallCornerRadius)
+private val MediumCorners = RoundedCornerShape(MediumCornerRadius)
+
 val PollenShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small      = RoundedCornerShape(8.dp),
-    medium     = RoundedCornerShape(16.dp),
-    large      = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = SmallCorners,
+    small      = SmallCorners,
+    medium     = MediumCorners,
+    large      = MediumCorners,
+    extraLarge = MediumCorners
 )
 
 @Composable

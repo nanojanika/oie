@@ -28,13 +28,15 @@ internal fun DeleteConfirmDialog(
             Button(
                 onClick  = onConfirm,
                 modifier = if (testTagPrefix != null) Modifier.testTag("$testTagPrefix-confirm") else Modifier,
-                colors   = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                colors   = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shape = MaterialTheme.shapes.small
             ) { Text(confirmLabel) }
         },
         dismissButton    = {
             TextButton(
                 onClick  = onDismiss,
-                modifier = if (testTagPrefix != null) Modifier.testTag("$testTagPrefix-cancel") else Modifier
+                modifier = if (testTagPrefix != null) Modifier.testTag("$testTagPrefix-cancel") else Modifier,
+                shape = MaterialTheme.shapes.small
             ) { Text(cancelLabel) }
         }
     )

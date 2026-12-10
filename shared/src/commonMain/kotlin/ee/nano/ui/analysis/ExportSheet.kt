@@ -126,7 +126,7 @@ fun ExportSetupSheet(
                 ExportPreviewRow(AppStrings.get("analysis.export_filename", lang), fileName)
             }
             if (people.size > 1) {
-                TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                TextButton(onClick = { showAdvanced = !showAdvanced }, shape = MaterialTheme.shapes.small) {
                     Text(
                         if (showAdvanced) {
                             AppStrings.get("analysis.export_hide_advanced", lang)
@@ -223,7 +223,8 @@ fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled
         enabled = enabled,
         modifier = modifier.semantics {
             contentDescription = AppStrings.get("analysis.export_save_cd", lang)
-        }
+        },
+        shape = MaterialTheme.shapes.small
     ) {
         Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
@@ -239,7 +240,8 @@ fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
         enabled = enabled,
         modifier = modifier.semantics {
             contentDescription = AppStrings.get("analysis.export_share_cd", lang)
-        }
+        },
+        shape = MaterialTheme.shapes.small
     ) {
         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))

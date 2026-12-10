@@ -326,7 +326,8 @@ private fun MedicationSelectorSection(
         }
         OutlinedButton(
             onClick      = { state.showCustomMedicationDialog.value = true },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            shape = MaterialTheme.shapes.small
         ) {
             Icon(Icons.Default.Add, null, Modifier.size(14.dp))
             Spacer(Modifier.width(Spacing.xs))
@@ -477,7 +478,7 @@ private fun StatusSection(state: MedicationPickerState) {
             SegmentedButton(
                 selected = s == state.status.value,
                 onClick  = { if (enabled) state.status.value = s },
-                shape    = SegmentedButtonDefaults.itemShape(idx, MedicationStatus.entries.size),
+                shape    = SegmentedButtonDefaults.itemShape(idx, MedicationStatus.entries.size, MaterialTheme.shapes.small),
                 icon     = {},
                 enabled  = enabled
             ) {
@@ -673,7 +674,8 @@ private fun MedicationPickerActionButtons(
             if (isEdit) {
                 OutlinedButton(
                     onClick = onDelete,
-                    colors  = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors  = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(Spacing.xs))
@@ -681,7 +683,7 @@ private fun MedicationPickerActionButtons(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = onSave) { Text(AppStrings.get("action.save", lang)) }
+            Button(onClick = onSave, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.save", lang)) }
         }
     }
 }
@@ -708,11 +710,12 @@ private fun DeleteMedicationEntryDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.delete", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -776,7 +779,7 @@ private fun ReminderHintRow(text: String, actionLabel: String, isWarning: Boolea
             color = if (isWarning) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(onClick = onAction) { Text(actionLabel) }
+        TextButton(onClick = onAction, shape = MaterialTheme.shapes.small) { Text(actionLabel) }
     }
 }
 
@@ -788,10 +791,10 @@ internal fun NotificationRationaleDialog(onContinue: () -> Unit, onDismiss: () -
         title            = { Text(AppStrings.get("med.picker.notif_rationale_title", lang)) },
         text             = { Text(AppStrings.get("med.picker.notif_rationale_text", lang)) },
         confirmButton = {
-            TextButton(onClick = onContinue) { Text(AppStrings.get("med.picker.notif_rationale_continue", lang)) }
+            TextButton(onClick = onContinue, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("med.picker.notif_rationale_continue", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("med.picker.notif_rationale_not_now", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("med.picker.notif_rationale_not_now", lang)) }
         }
     )
 }

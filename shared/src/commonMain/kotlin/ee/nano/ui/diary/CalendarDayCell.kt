@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,10 +63,10 @@ fun DayCell(
             .clickable(interactionSource = interactions, indication = null, enabled = !day.isPadding, onClick = onClick)
             .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier)
             .calendarDayInset(compactHeight)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .then(
                 if (day.isToday) Modifier.border(
-                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small
                 ) else Modifier
             )
             .indication(interactions, LocalIndication.current),

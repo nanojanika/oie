@@ -369,7 +369,8 @@ fun MedicationTakenLogManagementOverlay(
                         },
                         enabled = !mutationInProgress && selectedEntry != null && mutableRange != null &&
                             selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates, todayStr).isNotEmpty(),
-                        modifier = Modifier.testTag("medication-log-select-all")
+                        modifier = Modifier.testTag("medication-log-select-all"),
+                        shape = MaterialTheme.shapes.small
                     ) { Text(AppStrings.get("med.mark_month_taken", lang), style = MaterialTheme.typography.labelMedium) }
                     TextButton(
                         onClick = {
@@ -383,7 +384,8 @@ fun MedicationTakenLogManagementOverlay(
                         modifier = Modifier.testTag("medication-log-deselect-all"),
                         colors  = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
-                        )
+                        ),
+                        shape = MaterialTheme.shapes.small
                     ) { Text(AppStrings.get("med.clear_month", lang), style = MaterialTheme.typography.labelMedium) }
                 }
 

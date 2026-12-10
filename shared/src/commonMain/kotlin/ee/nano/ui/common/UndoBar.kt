@@ -63,7 +63,8 @@ internal fun BoxScope.UndoSnackbar(
                 actionLabel?.let { label ->
                     TextButton(
                         onClick = onUndo,
-                        colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
+                        colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(label)
                     }

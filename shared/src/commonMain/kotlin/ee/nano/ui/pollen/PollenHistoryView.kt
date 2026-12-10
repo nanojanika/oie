@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -223,7 +222,7 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
     Row(
         modifier = Modifier
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .clip(RoundedCornerShape(50))
+            .clip(MaterialTheme.shapes.small)
             .background(severity.color.copy(alpha = SeverityTints.Chip))
             .padding(horizontal = Spacing.sm, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -267,7 +266,7 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>, modi
         visible.forEach { med ->
             val color = medicationCategoryColor(med.category, med.medicationName)
             Surface(
-                shape = RoundedCornerShape(4.dp),
+                shape = MaterialTheme.shapes.small,
                 color = color.copy(alpha = 0.12f)
             ) {
                 Text(
@@ -292,7 +291,7 @@ internal fun MarkedDayBadge(modifier: Modifier = Modifier) {
     val markColor = MaterialTheme.colorScheme.symptomMark
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(4.dp),
+        shape = MaterialTheme.shapes.small,
         color = markColor.copy(alpha = MarkedDayBadgeTintAlpha)
     ) {
         Text(
@@ -312,7 +311,7 @@ internal fun AllergySymptomsBadge(symptoms: List<String>, modifier: Modifier = M
             val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
             if (icon.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(4.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
                 ) {
                     Text(

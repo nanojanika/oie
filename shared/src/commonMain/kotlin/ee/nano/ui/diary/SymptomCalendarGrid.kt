@@ -11,7 +11,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
@@ -46,6 +45,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.bodyExtraSmall
+import ee.nano.ui.theme.SmallCornerRadius
 
 @Composable
 fun SymptomCalendarGrid(
@@ -103,7 +103,7 @@ fun SymptomDayCell(
     val outline = DayFocusOutline(
         color           = MaterialTheme.colorScheme.onSurface,
         width           = SymptomCalendarDefaults.FOCUS_OUTLINE_WIDTH,
-        cornerRadius    = SymptomCalendarDefaults.CELL_CORNER_RADIUS,
+        cornerRadius    = SmallCornerRadius,
         insetHorizontal = calendarCellPadding(compactHeight),
         insetVertical   = calendarCellInsetVertical(compactHeight)
     )
@@ -119,11 +119,11 @@ fun SymptomDayCell(
                 input          = SymptomDayInput(interactions, outline, focusRequester, description, onClick, onLongClick)
             )
             .calendarDayInset(compactHeight)
-            .clip(RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS))
+            .clip(MaterialTheme.shapes.small)
             .background(if (isMarked) markColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
             .then(
                 if (day.isToday) Modifier.border(
-                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small
                 ) else Modifier
             )
             .indication(interactions, LocalIndication.current),
@@ -276,7 +276,8 @@ private fun DayMarkInfoButton() {
             confirmButton    = {
                 TextButton(
                     onClick  = { showInfo = false },
-                    modifier = Modifier.testTag(DAY_MARK_INFO_CLOSE_TAG)
+                    modifier = Modifier.testTag(DAY_MARK_INFO_CLOSE_TAG),
+                    shape = MaterialTheme.shapes.small
                 ) { Text(AppStrings.get("action.close", lang)) }
             }
         )

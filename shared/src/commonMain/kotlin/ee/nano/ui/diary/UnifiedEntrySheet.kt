@@ -475,7 +475,7 @@ private fun UnifiedSaveBar(errorLine: String, enabled: Boolean, onSave: () -> Un
                 color    = MaterialTheme.colorScheme.error,
                 modifier = Modifier.weight(1f)
             )
-            Button(enabled = enabled, onClick = onSave, modifier = Modifier.testTag(UNIFIED_SAVE_TAG)) {
+            Button(enabled = enabled, onClick = onSave, modifier = Modifier.testTag(UNIFIED_SAVE_TAG), shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("entry.save", lang))
             }
         }

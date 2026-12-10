@@ -80,7 +80,7 @@ internal fun firebaseWarningKey(debugBuild: Boolean): String =
 private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.large,
+        shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
@@ -102,7 +102,8 @@ private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
             )
             Button(
                 onClick  = onEditProfile,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("settings.setup_btn", lang))
             }
@@ -114,7 +115,7 @@ private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
 private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.large,
+        shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -205,7 +206,7 @@ internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, modifier: 
                     color    = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { onDismiss() }) {
+                TextButton(onClick = { onDismiss() }, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.ok", lang))
                 }
             }

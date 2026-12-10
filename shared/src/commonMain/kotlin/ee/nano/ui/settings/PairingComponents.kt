@@ -64,11 +64,11 @@ fun RoleChangeRequestCard(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDeny) {
+                TextButton(onClick = onDeny, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("settings.role.deny", lang), color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.width(Spacing.sm))
-                Button(onClick = onApprove) {
+                Button(onClick = onApprove, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("settings.role.approve", lang))
                 }
             }
@@ -104,13 +104,14 @@ fun AccountDeletionRequestCard(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDeny) {
+                TextButton(onClick = onDeny, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Button(
                     onClick = onApprove,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Text(AppStrings.get("settings.role.approve", lang))
                 }
@@ -154,7 +155,7 @@ fun PairingCodeCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
-                    TextButton(onClick = onRefresh) {
+                    TextButton(onClick = onRefresh, shape = MaterialTheme.shapes.small) {
                         Text(AppStrings.get("settings.pairing_generate_new", lang))
                     }
                 }
@@ -178,7 +179,8 @@ private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguag
     Button(
         onClick = onRefresh,
         colors = if (failed) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-            else ButtonDefaults.buttonColors()
+            else ButtonDefaults.buttonColors(),
+        shape = MaterialTheme.shapes.small
     ) {
         Text(AppStrings.get("settings.pairing_generate_new", lang))
     }
@@ -203,11 +205,11 @@ private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit
         textAlign = TextAlign.Center
     )
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedButton(onClick = onCopy) {
+        OutlinedButton(onClick = onCopy, shape = MaterialTheme.shapes.small) {
             Icon(AppIcons.ContentCopy, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("settings.copy_code", lang))
         }
-        TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
+        TextButton(onClick = onRefresh, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("settings.refresh_code", lang)) }
     }
 }

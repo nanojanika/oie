@@ -8,6 +8,7 @@ import ee.nano.domain.model.SystemMessage
 import ee.nano.sync.DIALOG_MESSAGE_TYPES
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import androidx.compose.material3.MaterialTheme
 
 internal fun dialogSystemMessage(messages: List<SystemMessage>, dismissed: Set<String> = emptySet()): SystemMessage? =
     messages.firstOrNull { it.type in DIALOG_MESSAGE_TYPES && it.id !in dismissed && systemMessageTextKeys(it.type) != null }
@@ -28,7 +29,7 @@ internal fun SystemMessageDialog(message: SystemMessage, onDismiss: (String) -> 
         title = { Text(AppStrings.get(titleKey, lang)) },
         text = { Text(AppStrings.get(bodyKey, lang)) },
         confirmButton = {
-            Button(onClick = { onDismiss(message.id) }) {
+            Button(onClick = { onDismiss(message.id) }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.ok", lang))
             }
         }

@@ -131,11 +131,12 @@ private fun DeleteDependentDialog(
                         onDeleteDependent(dep.id)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.delete", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = { onClose() }) {
+            TextButton(onClick = { onClose() }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -179,7 +180,8 @@ private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, o
                     state.depNicknameInput = ""
                     state.depAvatarInput   = AVATAR_OPTIONS.first()
                 },
-                enabled  = state.depNicknameInput.isNotBlank()
+                enabled  = state.depNicknameInput.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
@@ -187,7 +189,8 @@ private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, o
                 state.showAddDependentDialog = false
                 state.depNicknameInput = ""
                 state.depAvatarInput   = AVATAR_OPTIONS.first()
-            }) { Text(AppStrings.get("action.cancel", lang)) }
+            },
+shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -230,11 +233,12 @@ private fun EditDependentDialog(
                     onUpdateDependent(dependent.id, editNicknameInput.trim(), editAvatarInput)
                     state.editingDependentId = null
                 },
-                enabled = editNicknameInput.isNotBlank()
+                enabled = editNicknameInput.isNotBlank(),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.save", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = { state.editingDependentId = null }) {
+            TextButton(onClick = { state.editingDependentId = null }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -263,7 +267,8 @@ private fun DependentsList(
     OutlinedButton(
         onClick  = { state.showAddDependentDialog = true },
         modifier = Modifier.fillMaxWidth(),
-        enabled  = isFirebase
+        enabled  = isFirebase,
+        shape = MaterialTheme.shapes.small
     ) {
         Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))

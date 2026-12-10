@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
@@ -79,7 +78,7 @@ internal fun AnalysisLoadError(
                     modifier = Modifier.testTag(ANALYSIS_ERROR_DETAIL_TAG)
                 )
             }
-            TextButton(onClick = onRetry) { Text(AppStrings.get(retryKey, lang)) }
+            TextButton(onClick = onRetry, shape = MaterialTheme.shapes.small) { Text(AppStrings.get(retryKey, lang)) }
         }
         if (showLegend) {
             PollenLevelLegendRow(
@@ -101,7 +100,7 @@ internal fun MeasuredPollenMissingNote(
     val lang = LocalAppLanguage.current
     Surface(
         modifier = modifier.fillMaxWidth().testTag(MEASURED_POLLEN_MISSING_NOTE_TAG),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
@@ -131,7 +130,7 @@ internal fun MeasuredPollenMissingNote(
                         modifier = Modifier.testTag(ANALYSIS_ERROR_DETAIL_TAG)
                     )
                 }
-                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) {
+                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End), shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("error.retry", lang))
                 }
             }

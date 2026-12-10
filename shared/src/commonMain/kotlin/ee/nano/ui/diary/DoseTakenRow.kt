@@ -52,7 +52,8 @@ internal fun DoseTakenRow(
                     ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
                 } else {
                     ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.15f), contentColor = color)
-                }
+                },
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(
                     text  = AppStrings.get(if (isTaken) "med.undo_taken" else "med.mark_taken", lang),

@@ -150,12 +150,13 @@ fun DateInputDialog(
                         if (rejectsTypedDate(typedDigits.value)) return@TextButton
                         datePickerState.selectedDateMillis?.let { millis -> onConfirm(DateUtils.utcMillisToIso(millis)) }
                         onDismiss()
-                    }
+                    },
+                    shape = MaterialTheme.shapes.small
                 ) { Text(AppStrings.get("datepicker.ok", lang)) }
             }
         },
         dismissButton    = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
         MaterialTheme(typography = datePickerTypography(MaterialTheme.typography, datePickerState.displayMode)) {
@@ -328,10 +329,10 @@ fun MonthYearPickerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text(AppStrings.get("datepicker.ok", lang)) }
+            Button(onClick = { onConfirm(selectedYear, selectedMonth) }, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("datepicker.ok", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

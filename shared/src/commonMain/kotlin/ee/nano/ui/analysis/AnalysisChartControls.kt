@@ -45,7 +45,7 @@ fun ActionBar(
                         modifier = if (compactHeight) Modifier.size(20.dp) else Modifier
                     )
                 }
-                TextButton(onClick = onZoomReset) {
+                TextButton(onClick = onZoomReset, shape = MaterialTheme.shapes.small) {
                     Text(
                         "×${fixedDecimal(zoomLevel, 1)}",
                         style = if (compactHeight) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
@@ -86,7 +86,8 @@ fun ActionBar(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))

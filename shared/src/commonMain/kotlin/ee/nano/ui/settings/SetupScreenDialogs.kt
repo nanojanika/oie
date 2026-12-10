@@ -69,10 +69,10 @@ private fun SetupConfirmDialog(
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
-            Button(onClick = onConfirm, colors = confirmColors) { Text(confirmLabel) }
+            Button(onClick = onConfirm, colors = confirmColors, shape = MaterialTheme.shapes.small) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
+            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

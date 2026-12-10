@@ -280,7 +280,8 @@ private fun RoleChangeSection(
         onClick = onClick,
         enabled = !roleChangePending && hasLinkedParents && !accountDeletionInProgress,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+        shape = MaterialTheme.shapes.small
     ) {
         if (roleChangePending) {
             Icon(AppIcons.Pending, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -334,13 +335,16 @@ private fun AccountDeletionSection(
             )
         }
         if (ownDataState == OwnDataState.FAILED) {
-            TextButton(onClick = onReloadOwnData, enabled = !accountDeletionInProgress) { Text(AppStrings.get("error.retry", lang)) }
+            TextButton(onClick = onReloadOwnData, enabled = !accountDeletionInProgress, shape = MaterialTheme.shapes.small) {
+                Text(AppStrings.get("error.retry", lang))
+            }
         }
         OutlinedButton(
             onClick = { if (mustAsk) onRequestDeletion() else onDelete() },
             enabled = ownDataState == OwnDataState.READY && !accountDeletionInProgress && !waitingForApproval,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small
         ) {
             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.sm))
@@ -361,7 +365,8 @@ private fun SetupActions(isEditMode: Boolean, saveEnabled: Boolean, onSave: () -
     Button(
         onClick  = onSave,
         enabled  = saveEnabled,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small
     ) {
         Text(
             text  = AppStrings.get(if (isEditMode) "setup.save_btn" else "setup.start_btn", lang),
@@ -371,7 +376,8 @@ private fun SetupActions(isEditMode: Boolean, saveEnabled: Boolean, onSave: () -
     if (onCancel != null) {
         TextButton(
             onClick  = onCancel,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small
         ) {
             Text(
                 text  = AppStrings.get("setup.cancel_btn", lang),

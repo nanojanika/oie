@@ -87,6 +87,7 @@ import ee.nano.ui.theme.feelingBadgeDigit
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.chartGridLine
 import ee.nano.ui.theme.forecastLineLegend
+import androidx.compose.ui.graphics.RectangleShape
 
 private val SymptomDayMarkerRadius = 4.5.dp
 
@@ -597,7 +598,7 @@ private fun ChartLegend(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.small,
+        shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
@@ -730,7 +731,7 @@ private fun LegendItem(
                 Box(
                     modifier = Modifier
                         .size(width = 14.dp, height = 8.dp)
-                        .background(color, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                        .background(color, shape = RectangleShape)
                 )
             }
             else -> {

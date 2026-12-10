@@ -125,7 +125,7 @@ fun PollenCard(
 
     Card(
         modifier  = modifier.fillMaxWidth(),
-        shape     = MaterialTheme.shapes.large,
+        shape     = MaterialTheme.shapes.medium,
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {

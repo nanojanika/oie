@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -195,11 +194,12 @@ fun MedicationDayContent(
                         onDelete(entryToDelete)
                         confirmDeleteEntryId = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = MaterialTheme.shapes.small
                 ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
-                TextButton(onClick = { confirmDeleteEntryId = null }) {
+                TextButton(onClick = { confirmDeleteEntryId = null }, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -240,7 +240,7 @@ fun MedicationDayContent(
                     ?: AppStrings.get("med.unknown", lang)
                 Card(
                     modifier  = Modifier.fillMaxWidth(),
-                    shape     = MaterialTheme.shapes.small,
+                    shape     = MaterialTheme.shapes.medium,
                     colors    = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
@@ -271,7 +271,7 @@ fun MedicationDayContent(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(color.copy(alpha = 0.20f))
                                 .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
@@ -332,7 +332,8 @@ private fun AddMedicationForDayButton(dateStr: String, lang: AppLanguage, onClic
         onClick  = onClick,
         modifier = Modifier
             .heightIn(min = MIN_TOUCH_TARGET)
-            .semantics { contentDescription = spokenLabel }
+            .semantics { contentDescription = spokenLabel },
+        shape = MaterialTheme.shapes.small
     ) {
         Text(
             text     = AppStrings.get("med.add_for_day", lang),

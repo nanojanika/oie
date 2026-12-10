@@ -9,7 +9,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,10 +96,10 @@ fun MedicationDayCell(
                 else Modifier.semantics { contentDescription = calendarDayDescription(day = day, lang = lang) }
             )
             .calendarDayInset(compactHeight)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .then(
                 if (day.isToday) Modifier.border(
-                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small
                 ) else Modifier
             )
             .indication(interactions, LocalIndication.current),

@@ -74,13 +74,15 @@ fun QuickMarkLocationDialog(
         confirmButton = {
             Button(
                 onClick  = { onConfirm(stationId) },
-                modifier = Modifier.testTag("quick-mark-location-save")
+                modifier = Modifier.testTag("quick-mark-location-save"),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("action.ok", lang)) }
         },
         dismissButton = {
             TextButton(
                 onClick  = onDismiss,
-                modifier = Modifier.testTag("quick-mark-location-cancel")
+                modifier = Modifier.testTag("quick-mark-location-cancel"),
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("symmark.cancel", lang)) }
         }
     )

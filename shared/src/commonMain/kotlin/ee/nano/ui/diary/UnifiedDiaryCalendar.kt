@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -144,12 +143,12 @@ internal fun UnifiedDayCell(
             )
             .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier)
             .calendarDayInset(cellLayout.compactHeight)
-            .clip(RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS))
+            .clip(MaterialTheme.shapes.small)
             .background(if (isMarked) markColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND) else Color.Transparent)
             .then(
                 if (day.isToday) Modifier.border(
                     SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary,
-                    RoundedCornerShape(SymptomCalendarDefaults.CELL_CORNER_RADIUS)
+                    MaterialTheme.shapes.small
                 ) else Modifier
             )
             .indication(interactions, LocalIndication.current),

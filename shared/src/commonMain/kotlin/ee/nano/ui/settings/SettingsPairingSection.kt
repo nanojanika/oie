@@ -248,7 +248,7 @@ private fun LinkChildDialog(
         title  = { Text(AppStrings.get("settings.link_child_title", lang)) },
         text   = { LinkCodeField(state, lastError, lang, onSubmit = startLink) },
         confirmButton = {
-            Button(onClick = startLink, enabled = state.canSubmitLinkCode) {
+            Button(onClick = startLink, enabled = state.canSubmitLinkCode, shape = MaterialTheme.shapes.small) {
                 if (state.linkingInProgress) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp).semantics { contentDescription = linkingText })
                 } else {
@@ -257,7 +257,7 @@ private fun LinkChildDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.closeLinkDialog(); onClearError() }) {
+            TextButton(onClick = { state.closeLinkDialog(); onClearError() }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -332,13 +332,14 @@ private fun UpdateChildLinkDialog(
                     onClearError()
                     coroutineScope.launch { state.confirmExistingLink(pendingLink, linkChildAndWait) }
                 },
-                enabled = !state.linkingInProgress
+                enabled = !state.linkingInProgress,
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("settings.update_child_link_confirm", lang))
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.closeUpdateDialog(); onClearError() }) {
+            TextButton(onClick = { state.closeUpdateDialog(); onClearError() }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -368,13 +369,14 @@ private fun UnlinkChildDialog(
                     onUnlinkChild(child.uid)
                     state.childToUnlinkUid = null
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shape = MaterialTheme.shapes.small
             ) {
                 Text(AppStrings.get("settings.unlink_child_confirm", lang))
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.childToUnlinkUid = null }) {
+            TextButton(onClick = { state.childToUnlinkUid = null }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -385,7 +387,7 @@ private fun UnlinkChildDialog(
 private fun AnonymousShareInfo(lang: AppLanguage) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.large,
+        shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )
@@ -430,7 +432,8 @@ private fun ShareCode(
             OutlinedButton(
                 onClick  = onGenerateCode,
                 modifier = Modifier.fillMaxWidth(),
-                enabled  = isFirebase
+                enabled  = isFirebase,
+                shape = MaterialTheme.shapes.small
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -440,7 +443,7 @@ private fun ShareCode(
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape    = MaterialTheme.shapes.large,
+            shape    = MaterialTheme.shapes.medium,
             colors   = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
             )
@@ -507,7 +510,8 @@ private fun LinkedChildrenList(
     OutlinedButton(
         onClick  = onAddChild,
         modifier = Modifier.fillMaxWidth(),
-        enabled  = isFirebase
+        enabled  = isFirebase,
+        shape = MaterialTheme.shapes.small
     ) {
         Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))

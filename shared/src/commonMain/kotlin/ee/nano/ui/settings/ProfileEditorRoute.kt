@@ -14,6 +14,7 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import androidx.compose.material3.MaterialTheme
 
 data class ProfileEditorState(
     val profile: UserProfile = UserProfile(),
@@ -77,7 +78,7 @@ fun ProfileEditorRoute(viewModel: ProfileEditorViewModel, onClose: () -> Unit) {
             onDismissRequest = { viewModel.onEvent(ProfileEditorEvent.DismissRequestError) },
             text = { Text(AppStrings.get(key, lang)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.onEvent(ProfileEditorEvent.DismissRequestError) }) {
+                TextButton(onClick = { viewModel.onEvent(ProfileEditorEvent.DismissRequestError) }, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.ok", lang))
                 }
             }

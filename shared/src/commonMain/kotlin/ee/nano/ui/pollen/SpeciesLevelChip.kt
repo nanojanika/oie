@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +78,7 @@ internal fun SpeciesLevelChip(
         ),
         modifier = modifier
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(container)
             .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         measurePolicy = speciesChipMeasurePolicy

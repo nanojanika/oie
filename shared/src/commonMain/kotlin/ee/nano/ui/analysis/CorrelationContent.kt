@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import ee.nano.util.formatTemplate
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
+import androidx.compose.foundation.shape.CircleShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -605,7 +605,7 @@ private fun LegendItem(color: Color, text: String) {
         Box(
             modifier = Modifier
                 .size(12.dp)
-                .background(color, RoundedCornerShape(2.dp))
+                .background(color, CircleShape)
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -716,7 +716,7 @@ private fun UnavailableLocationsNote(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
@@ -742,7 +742,7 @@ private fun UnavailableLocationsNote(
 private fun MissingPollenDataInfo(lang: AppLanguage) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
     ) {
         Row(

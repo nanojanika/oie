@@ -60,7 +60,7 @@ fun ErrorMessage(message: String, modifier: Modifier = Modifier, onRetry: () -> 
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(Spacing.xs))
-        Button(onClick = onRetry) {
+        Button(onClick = onRetry, shape = MaterialTheme.shapes.small) {
             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.sm))
             Text(AppStrings.get("error.retry", lang))
