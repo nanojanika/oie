@@ -32,6 +32,7 @@ internal val MedicationStrings = mapOf(
     "med.picker.edit_title"        to mapOf(AppLanguage.ET to "Muuda ravimikuuri",      AppLanguage.EN to "Edit medication course"),
     "med.picker.add_title"         to mapOf(AppLanguage.ET to "Lisa ravimikuur",        AppLanguage.EN to "Add medication course"),
     "med.picker.medication"        to mapOf(AppLanguage.ET to "Ravim",                  AppLanguage.EN to "Medication"),
+    "med.picker.choose_medication" to mapOf(AppLanguage.ET to "Vali ravim",             AppLanguage.EN to "Choose a medication"),
     "med.picker.period"            to mapOf(AppLanguage.ET to "Periood",                AppLanguage.EN to "Period"),
     "med.picker.single_day"        to mapOf(AppLanguage.ET to "Ühekordne ravim",        AppLanguage.EN to "Single-day medication"),
     "med.picker.start_label"       to mapOf(AppLanguage.ET to "Algus (pp.kk.aaaa)",     AppLanguage.EN to "Start (dd.mm.yyyy)"),

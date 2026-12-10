@@ -72,6 +72,11 @@ class MedicationCourseDateTapTest {
     private fun okShown() =
         composeRule.onAllNodes(hasText(AppStrings.get("datepicker.ok", AppLanguage.ET)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
 
+    private fun chooseMedication() {
+        composeRule.onNode(hasText("Ravim A", substring = true) and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
     private fun save() {
         composeRule.onNode(hasText(AppStrings.get("action.save", AppLanguage.ET)) and hasClickAction()).performClick()
         composeRule.waitForIdle()
@@ -94,6 +99,7 @@ class MedicationCourseDateTapTest {
         assertFalse(pickerOpen())
         assertTrue("a date tap saved $saved", saved.isEmpty())
 
+        chooseMedication()
         save()
         assertEquals(listOf("2026-05-06" to "2026-05-20"), saved.map { it.startDate to it.endDate })
     }
@@ -108,6 +114,7 @@ class MedicationCourseDateTapTest {
         assertTrue(fieldShows("10.05.2026"))
         assertTrue(saved.isEmpty())
 
+        chooseMedication()
         save()
         assertEquals(listOf("2026-05-10" to "2026-05-10"), saved.map { it.startDate to it.endDate })
     }

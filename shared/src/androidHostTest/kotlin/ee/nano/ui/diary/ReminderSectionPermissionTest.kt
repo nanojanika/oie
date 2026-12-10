@@ -51,7 +51,7 @@ class ReminderSectionPermissionTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
                 MaterialTheme {
                     Column {
-                        val state = rememberMedicationPickerState(emptyList())
+                        val state = rememberMedicationPickerState()
                         LaunchedEffect(Unit) { if (reminderOn) state.reminderEnabled.value = true }
                         ReminderSection(
                             state                      = state,

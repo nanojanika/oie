@@ -50,7 +50,7 @@ fun MedicationPickerSheet(
     onDismiss:            () -> Unit
 ) {
     val lang  = LocalAppLanguage.current
-    val state = rememberMedicationPickerState(medications, initialEntry, initialDate, initialSingleDay)
+    val state = rememberMedicationPickerState(initialEntry, initialDate, initialSingleDay)
     val compactHeight = rememberIsCompactHeight()
 
     val errorRequesters = remember { MedicationEditorArea.entries.associateWith { BringIntoViewRequester() } }
@@ -333,6 +333,13 @@ private fun MedicationSelectorSection(
             Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
         }
+    }
+    if (state.selectedMedicationId.value == NO_MEDICATION_CHOSEN && MedicationCourseError.MEDICATION !in state.visibleErrors) {
+        Text(
+            text  = AppStrings.get("med.picker.choose_medication", lang),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+        )
     }
     FieldError(state, MedicationCourseError.MEDICATION)
     }

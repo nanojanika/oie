@@ -8,7 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
-import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.model.ReminderWeekdays
 import ee.nano.domain.model.medicationStatusOn
@@ -18,7 +17,6 @@ import ee.nano.util.DateUtils
 
 @Composable
 fun rememberMedicationPickerState(
-    medications:  List<MedicationRecord>,
     initialEntry: MedicationEntry? = null,
     initialDate:  String?          = null,
     initialSingleDay: Boolean      = false
@@ -27,7 +25,7 @@ fun rememberMedicationPickerState(
     val today = remember { DateUtils.today(clock) }
 
     val selectedMedicationId = rememberSaveable {
-        mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
+        mutableStateOf(openingMedicationId(initialEntry))
     }
     val startDate = rememberSaveable {
         mutableStateOf(DateUtils.isoToDisplay(initialEntry?.startDate ?: initialDate ?: today))
@@ -135,6 +133,10 @@ class MedicationPickerState(
 
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
 }
+
+internal const val NO_MEDICATION_CHOSEN = 0L
+
+internal fun openingMedicationId(initialEntry: MedicationEntry?): Long = initialEntry?.medicationId ?: NO_MEDICATION_CHOSEN
 
 private fun opensAsSingleDay(initialEntry: MedicationEntry?, initialSingleDay: Boolean): Boolean =
     if (initialEntry == null) initialSingleDay else initialEntry.endDate != null && initialEntry.startDate == initialEntry.endDate

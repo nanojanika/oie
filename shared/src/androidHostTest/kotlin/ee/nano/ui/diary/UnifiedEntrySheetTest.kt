@@ -352,11 +352,12 @@ class UnifiedEntrySheetTest {
         val clock = TestClock("2026-05-15T09:00:00Z")
         composeRule.setContent {
             CompositionLocalProvider(LocalAppClock provides clock) {
-                picker = rememberMedicationPickerState(medications = listOf(RAVIM_A), initialEntry = null, initialDate = X)
+                picker = rememberMedicationPickerState(initialEntry = null, initialDate = X)
             }
         }
         composeRule.waitForIdle()
         val a = checkNotNull(picker)
+        a.selectedMedicationId.value = RAVIM_A.id
         a.endDate.value = "20.05.2026"
 
         val fromA = MedicationCourseEntry.build(a.courseInput(), null, a.today())

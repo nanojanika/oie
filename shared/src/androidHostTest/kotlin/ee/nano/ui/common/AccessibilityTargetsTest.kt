@@ -126,7 +126,7 @@ class AccessibilityTargetsTest {
     fun `the single-day row is a switch named by its label and keeps the end date and status rule`() {
         lateinit var state: MedicationPickerState
         show {
-            state = rememberMedicationPickerState(emptyList())
+            state = rememberMedicationPickerState()
             Column { SingleDayRow(state) }
         }
         val row = composeRule.onNodeWithText(text("med.picker.single_day"))
@@ -233,7 +233,7 @@ class AccessibilityTargetsTest {
         show {
             Column {
                 ReminderSection(
-                    state = rememberMedicationPickerState(emptyList()),
+                    state = rememberMedicationPickerState(),
                     permission = NotificationPermissionState(remember { mutableStateOf(false) }) { platform },
                     onRequestPermission = { requests++ },
                     onShowRationale = {},
