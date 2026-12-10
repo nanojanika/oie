@@ -1,5 +1,11 @@
 package ee.nano.ui.navigation
 
+import androidx.compose.ui.test.assertIsSelected
+
+import androidx.compose.ui.test.hasText
+
+import androidx.compose.ui.test.isSelectable
+
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,7 +141,13 @@ class NavLabelFontScaleTest {
     fun `the rail's selection tile lies behind the label as well as the icon`() {
         show(AppLanguage.ET) { AppNavigationRail(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
-        assertTileBehindLabel(NavSection.DIARY, expected = true)
+        val labelText = NavSection.DIARY.label(AppLanguage.ET)
+        val label = composeRule.onNodeWithText(labelText, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val item = composeRule.onNode(hasText(labelText) and isSelectable()).assertIsSelected().fetchSemanticsNode().boundsInRoot
+        val rail = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val inset = with(composeRule.density) { 8.dp.toPx() }
+        assertTrue("label $label inside the tile $item", item.contains(label.topLeft) && item.contains(label.bottomRight - Offset(1f, 1f)))
+        assertTrue("tile $item inset from the rail $rail", item.left >= rail.left + inset - 1f)
         assertTileBehindLabel(NavSection.POLLEN, expected = false)
     }
 
