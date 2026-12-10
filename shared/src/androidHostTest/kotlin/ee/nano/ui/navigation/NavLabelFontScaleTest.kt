@@ -201,6 +201,8 @@ class NavLabelFontScaleTest {
     private fun assertTileBehindLabel(section: NavSection, expected: Boolean) {
         val label = composeRule.onNodeWithText(section.label(AppLanguage.ET), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val gap = with(composeRule.density) { 3.dp.toPx() }
+        composeRule.mainClock.advanceTimeBy(TILE_SETTLE_MILLIS)
+        composeRule.waitForIdle()
         val pixels = composeRule.onRoot().captureToImage().toPixelMap()
         val aboveAndBelow = listOf(
             Offset(label.center.x, label.top - gap),
@@ -208,7 +210,7 @@ class NavLabelFontScaleTest {
         )
         aboveAndBelow.forEach { at ->
             val pixel = pixels[at.x.roundToInt(), at.y.roundToInt()]
-            assertEquals("${section.name} at $at", expected, pixel == tile)
+            assertEquals("${section.name} at $at: $pixel, tile $tile", expected, pixel == tile)
         }
     }
 
@@ -254,5 +256,6 @@ class NavLabelFontScaleTest {
     private companion object {
         val MAX = 10.sp
         val MIN = 8.sp
+        const val TILE_SETTLE_MILLIS = 1_000L
     }
 }
