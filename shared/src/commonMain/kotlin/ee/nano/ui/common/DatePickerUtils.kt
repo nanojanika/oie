@@ -208,8 +208,11 @@ internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
             if (dateMillis == null) return null
             val date = LocalDate.parse(DateUtils.utcMillisToIso(dateMillis))
             val month = months[date.month.number - 1]
-            if (!forContentDescription) return "${date.day}$dayDot ${DateUtils.capitalizedMonthName(month)} ${date.year}"
-            return "${weekdayNames(lang)[date.dayOfWeek.isoDayNumber - 1]}, ${date.day}$dayDot $month ${date.year}"
+            return if (forContentDescription) {
+                "${weekdayNames(lang)[date.dayOfWeek.isoDayNumber - 1]}, ${date.day}$dayDot $month ${date.year}"
+            } else {
+                "${date.day}$dayDot ${DateUtils.capitalizedMonthName(month)} ${date.year}"
+            }
         }
     }
 }
