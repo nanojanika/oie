@@ -245,14 +245,10 @@ private fun MedicationPickerTopBar(
             modifier          = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
+                .padding(start = Spacing.md, end = Spacing.xs, top = Spacing.xxs, bottom = Spacing.xxs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
-            }
-            Spacer(Modifier.width(Spacing.sm))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 targetPersonName?.let {
                     Text(
@@ -262,6 +258,9 @@ private fun MedicationPickerTopBar(
                     )
                 }
                 EntryAuthorLine(authorUid)
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
             }
         }
     } else {
@@ -280,7 +279,7 @@ private fun MedicationPickerTopBar(
                     EntryAuthorLine(authorUid)
                 }
             },
-            navigationIcon = {
+            actions = {
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                 }

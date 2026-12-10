@@ -96,7 +96,7 @@ fun CalendarSectionView(
 
                 if (state.isInactive) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = screenPadding, vertical = Spacing.sm),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
                     ) {
                         Row(
@@ -116,7 +116,7 @@ fun CalendarSectionView(
 
                 if (state.writeRejected) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = screenPadding, vertical = Spacing.sm),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                     ) {
                         Row(

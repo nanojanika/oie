@@ -341,15 +341,13 @@ fun SymptomMarkCalendar(
                         Text(
                             text  = AppStrings.get("calendar.monitored_symptom_info", lang),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
-                            modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO)
                         )
                     } else {
                         Text(
                             text  = AppStrings.get("symmark.wellbeing_hint", lang),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
-                            modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED)
                         )
                     }
                 }

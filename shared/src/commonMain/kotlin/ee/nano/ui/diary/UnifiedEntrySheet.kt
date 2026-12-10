@@ -202,7 +202,7 @@ private fun UnifiedEntryTopBar(displayDate: String, personLabel: String, onClose
                 Text(text = displayDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f))
             }
         },
-        navigationIcon = {
+        actions = {
             IconButton(onClick = onClose) {
                 Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
             }

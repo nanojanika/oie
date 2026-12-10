@@ -126,7 +126,7 @@ private fun DailySummaryContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.xl)
+            .padding(horizontal = Spacing.lg)
             .padding(bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {

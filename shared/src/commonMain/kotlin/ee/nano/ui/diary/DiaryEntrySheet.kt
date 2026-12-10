@@ -215,7 +215,7 @@ fun DiaryEntrySheet(
                             )
                         }
                     },
-                    navigationIcon = {
+                    actions = {
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
                         }

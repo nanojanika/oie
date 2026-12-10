@@ -210,7 +210,7 @@ fun MedicationDayContent(
         modifier            = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.xl)
+            .padding(horizontal = Spacing.lg)
             .padding(bottom = Spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
