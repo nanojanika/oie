@@ -84,7 +84,7 @@ class DateInputDialogCalendarTest {
         day("esmaspäev, 7. detsember 2026").assertIsSelected().assertIsEnabled()
         day("teisipäev, 8. detsember 2026").assertIsNotSelected()
         day("reede, 11. detsember 2026, Täna").assertIsNotSelected()
-        assertTrue(shown("7. detsember 2026"))
+        assertTrue(shown("7. Detsember 2026"))
     }
 
     @Test
@@ -119,7 +119,7 @@ class DateInputDialogCalendarTest {
         click(AppStrings.get("calendar.prev_month", AppLanguage.ET))
         click(AppStrings.get("calendar.prev_month", AppLanguage.ET))
         assertTrue(shown("November 2026"))
-        assertTrue(shown("7. detsember 2026"))
+        assertTrue(shown("7. Detsember 2026"))
         assertTrue(confirmed.isEmpty())
     }
 

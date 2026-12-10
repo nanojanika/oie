@@ -70,7 +70,7 @@ class DateInputDialogLocaleTest {
     @Test
     fun `estonian formatter keeps the dotted day and a capital only on the month label`() {
         val formatter = datePickerFormatter(AppLanguage.ET)
-        assertEquals("5. märts 2026", formatter.formatDate(millis("2026-03-05"), Locale.UK, forContentDescription = false))
+        assertEquals("5. Märts 2026", formatter.formatDate(millis("2026-03-05"), Locale.UK, forContentDescription = false))
         assertEquals("Märts 2026", formatter.formatMonthYear(millis("2026-03-01"), Locale.UK))
     }
 
@@ -160,14 +160,14 @@ class DateInputDialogLocaleTest {
         composeRule.onNode(hasSetTextAction()).performTextReplacement("31042026")
         composeRule.waitForIdle()
         assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
-        assertFalse(shown("30. aprill 2026"))
+        assertFalse(shown("30. Aprill 2026"))
         assertEquals("31.04.2026", typedText())
         okButton().assertIsNotEnabled()
 
         composeRule.onNode(hasSetTextAction()).performTextReplacement("30042026")
         composeRule.waitForIdle()
         assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
-        assertTrue(shown("30. aprill 2026"))
+        assertTrue(shown("30. Aprill 2026"))
         okButton().assertIsEnabled().performClick()
         assertEquals("2026-04-30", confirmed)
     }
@@ -193,11 +193,11 @@ class DateInputDialogLocaleTest {
         composeRule.waitForIdle()
         assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
         assertEquals("29.02.2027", typedText())
-        assertFalse(shown("28. veebruar 2027"))
+        assertFalse(shown("28. Veebruar 2027"))
         okButton().assertIsNotEnabled()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("29022028")
         composeRule.waitForIdle()
-        assertTrue(shown("29. veebruar 2028"))
+        assertTrue(shown("29. Veebruar 2028"))
         okButton().assertIsEnabled()
     }
 
