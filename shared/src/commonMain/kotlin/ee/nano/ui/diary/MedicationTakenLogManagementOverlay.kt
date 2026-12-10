@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.canMarkTakenOn
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.theme.AppIcons
@@ -353,7 +354,7 @@ fun MedicationTakenLogManagementOverlay(
                             if (mutationInProgress) return@TextButton
                             val entry = selectedEntry ?: return@TextButton
                             val range = mutableRange ?: return@TextButton
-                            val datesToMark = selectAllDates(entry, overlayDays, range, takenDates)
+                            val datesToMark = selectAllDates(entry, overlayDays, range, takenDates, todayStr)
                             if (datesToMark.isEmpty()) return@TextButton
                             datesToMark.forEach { date ->
                                 onMarkTaken(entry.id, date)
@@ -367,7 +368,7 @@ fun MedicationTakenLogManagementOverlay(
                             reloadTrigger++
                         },
                         enabled = !mutationInProgress && selectedEntry != null && mutableRange != null &&
-                            selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates).isNotEmpty(),
+                            selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates, todayStr).isNotEmpty(),
                         modifier = Modifier.testTag("medication-log-select-all")
                     ) { Text(AppStrings.get("med.mark_month_taken", lang), style = MaterialTheme.typography.labelMedium) }
                     TextButton(
@@ -418,7 +419,8 @@ fun MedicationTakenLogManagementOverlay(
                                     Box(modifier = Modifier.weight(1f).aspectRatio(1f))
                                 } else {
                                     val isTaken = day.dateStr in takenDates
-                                    val isMutable = mutableRange?.let { day.dateStr in it } == true
+                                    val isMutable = mutableRange?.let { day.dateStr in it } == true &&
+                                        (isTaken || canMarkTakenOn(day.dateStr, todayStr))
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -537,7 +539,11 @@ internal fun selectAllDates(
     entry: MedicationEntry,
     days: List<CalendarDay>,
     range: InclusiveDateRange,
-    takenDates: Set<String>
+    takenDates: Set<String>,
+    today: String
 ): List<String> = days
-    .filter { !it.isPadding && it.dateStr in range && it.dateStr !in takenDates && entry.isActiveOnDate(it.dateStr) }
+    .filter {
+        !it.isPadding && it.dateStr in range && it.dateStr !in takenDates &&
+            canMarkTakenOn(it.dateStr, today) && entry.isActiveOnDate(it.dateStr)
+    }
     .map { it.dateStr }

@@ -41,5 +41,9 @@ fun medicationTakenFactId(canonicalEntryId: Long, date: String): Long {
     return positive.takeIf { it != 0L } ?: 1L
 }
 
+fun canMarkTakenOn(date: String, today: String): Boolean = date.take(ISO_DAY_LENGTH) <= today
+
+private const val ISO_DAY_LENGTH = 10
+
 private fun ByteArray.bigEndianLong(): Long =
     (0 until Long.SIZE_BYTES).fold(0L) { acc, i -> (acc shl 8) or (this[i].toLong() and 0xFFL) }

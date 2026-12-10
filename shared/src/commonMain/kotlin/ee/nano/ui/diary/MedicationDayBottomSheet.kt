@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.canMarkTakenOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -300,7 +301,7 @@ fun MedicationDayContent(
                     val isTaken = entry.id in takenEntryIds
                     DoseTakenRow(
                         displayName = displayName, takenLabel = AppStrings.get("med.taken", lang), isTaken = isTaken,
-                        color = color, canMark = !readOnly, canUndo = !readOnly, lang = lang,
+                        color = color, canMark = !readOnly && canMarkTakenOn(dateStr, today), canUndo = !readOnly, lang = lang,
                         onMark = { onMarkTaken(entry.id) }, onUndo = { onUnmarkTaken(entry.id) },
                         modifier = Modifier.padding(start = 42.dp, bottom = Spacing.sm)
                     )

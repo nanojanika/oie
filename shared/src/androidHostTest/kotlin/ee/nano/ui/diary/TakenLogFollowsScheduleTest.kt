@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.canMarkTakenOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,7 +16,7 @@ class TakenLogFollowsScheduleTest {
         val course = course("2026-10-01", null, ReminderType.DAYS, interval = 3)
         assertEquals(
             (1..31 step 3).map(::oct),
-            selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet())
+            selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet(), AFTER_OCTOBER)
         )
     }
 
@@ -24,7 +25,7 @@ class TakenLogFollowsScheduleTest {
         val course = course("2026-10-05", "2026-10-18", ReminderType.WEEKLY, weekdays = "1,4")
         assertEquals(
             listOf(5, 8, 12, 15).map(::oct),
-            selectAllDates(course, october(), range("2026-10-05", "2026-10-18"), emptySet())
+            selectAllDates(course, october(), range("2026-10-05", "2026-10-18"), emptySet(), AFTER_OCTOBER)
         )
     }
 
@@ -34,7 +35,7 @@ class TakenLogFollowsScheduleTest {
         val days = listOf(CalendarDay(isPadding = true), CalendarDay(isPadding = true)) + october()
         assertEquals(
             listOf(1, 7).map(::oct),
-            selectAllDates(course, days, range("2026-10-01", "2026-10-09"), setOf(oct(4)))
+            selectAllDates(course, days, range("2026-10-01", "2026-10-09"), setOf(oct(4)), AFTER_OCTOBER)
         )
     }
 
@@ -43,7 +44,7 @@ class TakenLogFollowsScheduleTest {
         val course = course("2026-10-01", null, ReminderType.WEEKDAYS, weekdays = "6,7")
         assertEquals(
             listOf(3, 4, 10, 11, 17, 18, 24, 25, 31).map(::oct),
-            selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet())
+            selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet(), AFTER_OCTOBER)
         )
     }
 
@@ -52,7 +53,7 @@ class TakenLogFollowsScheduleTest {
         val course = course("2026-09-29", "2026-10-10", ReminderType.DAYS, interval = 3)
         assertEquals(
             listOf(2, 5, 8).map(::oct),
-            selectAllDates(course, october(), range("2026-10-01", "2026-10-10"), emptySet())
+            selectAllDates(course, october(), range("2026-10-01", "2026-10-10"), emptySet(), AFTER_OCTOBER)
         )
     }
 
@@ -61,14 +62,14 @@ class TakenLogFollowsScheduleTest {
         val course = course("2026-10-10", "2026-10-12", ReminderType.DAYS, interval = 1)
         assertEquals(
             listOf(10, 11, 12).map(::oct),
-            selectAllDates(course, october(), range("2026-10-10", "2026-10-12"), emptySet())
+            selectAllDates(course, october(), range("2026-10-10", "2026-10-12"), emptySet(), AFTER_OCTOBER)
         )
     }
 
     @Test
     fun `a course whose start is not a day marks nothing`() {
         val course = course("8.10.2026", null, ReminderType.DAYS, interval = 1)
-        assertEquals(emptyList<String>(), selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet()))
+        assertEquals(emptyList<String>(), selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet(), AFTER_OCTOBER))
     }
 
     @Test
@@ -100,4 +101,25 @@ class TakenLogFollowsScheduleTest {
     private fun oct(day: Int) = "2026-10-${day.toString().padStart(2, '0')}"
 
     private fun october() = (1..31).map { CalendarDay(dateStr = oct(it), dayNum = it) }
+
+    @Test
+    fun `select all never marks a day after today`() {
+        val course = course("2026-10-01", null, ReminderType.DAYS, interval = 1)
+        assertEquals(
+            (1..15).map(::oct),
+            selectAllDates(course, october(), range("2026-10-01", "2026-10-31"), emptySet(), today = oct(15))
+        )
+    }
+
+    @Test
+    fun `a dose can be marked taken up to today only`() {
+        assertTrue(canMarkTakenOn(oct(14), today = oct(15)))
+        assertTrue(canMarkTakenOn(oct(15), today = oct(15)))
+        assertFalse(canMarkTakenOn(oct(16), today = oct(15)))
+        assertFalse(canMarkTakenOn("2026-12-31", today = oct(15)))
+    }
+
+    private companion object {
+        const val AFTER_OCTOBER = "2026-11-01"
+    }
 }

@@ -3,10 +3,12 @@ package ee.nano.domain.usecase
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.canMarkTakenOn
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 
 class MarkMedicationTakenUseCase(
@@ -22,6 +24,10 @@ class MarkMedicationTakenUseCase(
         takenByUid: () -> String?,
         onCourseCompleted: (MedicationEntry) -> Unit
     ) {
+        if (!canMarkOn(date)) {
+            AppLog.w(TAG, "Taken mark refused: the day is after today") { "entry $entryId" }
+            return
+        }
         if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
         val entry = medications.getMedicationEntry(entryId) ?: run {
             AppLog.w(TAG, "Taken mark skipped: no stored course") { "entry $entryId" }
@@ -39,6 +45,8 @@ class MarkMedicationTakenUseCase(
             onCourseCompleted(entry)
         }
     }
+
+    fun canMarkOn(date: String): Boolean = canMarkTakenOn(date, DateUtils.today(clock))
 
     fun stampedFact(canonicalEntryId: Long, date: String, takenByUid: String?): MedicationTakenLog =
         takenFact(canonicalEntryId, date, takenByUid).copy(takenAt = clock.nowMillis())

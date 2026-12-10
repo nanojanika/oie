@@ -1364,12 +1364,12 @@ class CalendarViewModelTest {
         val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
         testDispatcher.scheduler.runCurrent()
 
-        viewModel.markRemoteEntryTakenToday(900L, takenByUid = "stale", date = TEST_DATE)
-        viewModel.unmarkRemoteEntryTakenToday(900L, remoteLogId = 77L, date = TEST_DATE)
+        viewModel.markRemoteEntryTakenToday(900L, takenByUid = "stale", date = TAKEN_DATE)
+        viewModel.unmarkRemoteEntryTakenToday(900L, remoteLogId = 77L, date = TAKEN_DATE)
         testDispatcher.scheduler.runCurrent()
 
         val fact = sync.takenLogsUploaded.single()
-        assertEquals(medicationTakenFactId(900L, TEST_DATE) to 900L, fact.id to fact.medicationEntryId)
+        assertEquals(medicationTakenFactId(900L, TAKEN_DATE) to 900L, fact.id to fact.medicationEntryId)
         assertEquals("me", fact.takenByUid)
         assertEquals("taken at the use case's clock", writeClock.nowMillis(), fact.takenAt)
         assertEquals(listOf(77L), sync.takenLogsDeleted)
@@ -1385,12 +1385,12 @@ class CalendarViewModelTest {
         val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
         testDispatcher.scheduler.runCurrent()
 
-        viewModel.markPersonEntryTaken(900L, "dep-1", TEST_DATE)
+        viewModel.markPersonEntryTaken(900L, "dep-1", TAKEN_DATE)
         testDispatcher.scheduler.runCurrent()
 
         val log = sync.takenLogsUploaded.single()
-        assertEquals("the deterministic fact id, not a minted one", medicationTakenFactId(900L, TEST_DATE), log.id)
-        assertEquals(Triple(900L, TEST_DATE, "me"), Triple(log.medicationEntryId, log.date, log.takenByUid))
+        assertEquals("the deterministic fact id, not a minted one", medicationTakenFactId(900L, TAKEN_DATE), log.id)
+        assertEquals(Triple(900L, TAKEN_DATE, "me"), Triple(log.medicationEntryId, log.date, log.takenByUid))
         assertEquals(writeClock.nowMillis(), log.takenAt)
         assertEquals(listOf("dep-1"), sync.calls.map { it.args[0] })
     }
@@ -1404,11 +1404,11 @@ class CalendarViewModelTest {
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
-        viewModel.markPersonEntryTaken(900L, "kid", TEST_DATE)
+        viewModel.markPersonEntryTaken(900L, "kid", TAKEN_DATE)
         viewModel.viewModelScope.cancel()
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(medicationTakenFactId(900L, TEST_DATE), sync.takenLogsUploaded.single().id)
+        assertEquals(medicationTakenFactId(900L, TAKEN_DATE), sync.takenLogsUploaded.single().id)
     }
 
     @Test
@@ -1421,7 +1421,7 @@ class CalendarViewModelTest {
         sync.currentUid.value = "kid"
         val personsView = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        personsView.markRemoteEntryTakenToday(900L, date = TEST_DATE)
+        personsView.markRemoteEntryTakenToday(900L, date = TAKEN_DATE)
         testDispatcher.scheduler.runCurrent()
         val personsFact = takenUploads().single().let { it.args[0] to it.args[1] as MedicationTakenLog }
 
@@ -1430,12 +1430,12 @@ class CalendarViewModelTest {
         sync.linkedChildren.value = listOf(LinkedChild("kid", "Mia", "🐱", 0))
         val parentsView = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        parentsView.markPersonEntryTaken(900L, "kid", TEST_DATE)
+        parentsView.markPersonEntryTaken(900L, "kid", TAKEN_DATE)
         testDispatcher.scheduler.runCurrent()
         val parentsFact = takenUploads().single().let { it.args[0] to it.args[1] as MedicationTakenLog }
 
         assertEquals("both in the person's namespace", "kid" to "kid", personsFact.first to parentsFact.first)
-        assertEquals(medicationTakenFactId(900L, TEST_DATE), personsFact.second.id)
+        assertEquals(medicationTakenFactId(900L, TAKEN_DATE), personsFact.second.id)
         assertEquals("one document", personsFact.second.id, parentsFact.second.id)
         assertEquals("the later mark restamps who took it", "kid" to "me", personsFact.second.takenByUid to parentsFact.second.takenByUid)
     }
@@ -1594,5 +1594,6 @@ class CalendarViewModelTest {
 
     private companion object {
         const val TEST_DATE = "2026-08-20"
+        const val TAKEN_DATE = "2026-06-10"
     }
 }

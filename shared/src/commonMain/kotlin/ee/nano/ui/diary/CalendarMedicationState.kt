@@ -224,6 +224,7 @@ internal class CalendarMedicationState(
         }
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String?, date: String) {
+        if (!markTaken.canMarkOn(date)) return
         if (date == currentDay.value) updateCurrentDayIfNeeded()
         remoteWrites.uploadTakenFactOnce(markTaken.stampedFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
         if (date == currentDay.value) {
@@ -233,6 +234,7 @@ internal class CalendarMedicationState(
     }
 
     fun markPersonEntryTaken(canonicalEntryId: Long, date: String, takenByUid: String?, targetUid: String) {
+        if (!markTaken.canMarkOn(date)) return
         remoteWrites.uploadTakenFactOnce(markTaken.stampedFact(canonicalEntryId, date, takenByUid), targetUid)
     }
 

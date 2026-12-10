@@ -68,6 +68,22 @@ class MarkMedicationTakenUseCaseTest {
     }
 
     @Test
+    fun `a dose on a day after today is refused - nothing is logged or uploaded`() {
+        val planned = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-06-16", endDate = "2026-06-16")
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(planned))
+        val useCase = MarkMedicationTakenUseCase(medications, router, clock)
+
+        runBlocking { useCase(9L, "2026-06-16", null, takenByUid = { "me" }, onCourseCompleted = { completions++ }) }
+
+        assertTrue(medications.takenLogs.isEmpty())
+        assertTrue(uploaded.isEmpty())
+        assertEquals(0, completions)
+        assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
+        assertTrue(useCase.canMarkOn("2026-06-15"))
+        assertTrue(!useCase.canMarkOn("2026-06-16"))
+    }
+
+    @Test
     fun `an adopted course's fact carries its remote id, its room log the local id`() {
         val adopted = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01", remoteId = 900L, targetUid = "child")
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(adopted))
