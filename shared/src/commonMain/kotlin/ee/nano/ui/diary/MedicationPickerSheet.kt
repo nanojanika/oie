@@ -305,6 +305,15 @@ private fun MedicationSelectorSection(
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(
+            onClick      = { state.showCustomMedicationDialog.value = true },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Icon(Icons.Default.Add, null, Modifier.size(14.dp))
+            Spacer(Modifier.width(Spacing.xs))
+            Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
+        }
         medications.forEach { med ->
             val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
             val chipSelected = med.id == state.selectedMedicationId.value
@@ -323,15 +332,6 @@ private fun MedicationSelectorSection(
                     selectedLabelColor     = medicationCategoryColor(med.category, med.name)
                 )
             )
-        }
-        OutlinedButton(
-            onClick      = { state.showCustomMedicationDialog.value = true },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Icon(Icons.Default.Add, null, Modifier.size(14.dp))
-            Spacer(Modifier.width(Spacing.xs))
-            Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
         }
     }
     if (state.selectedMedicationId.value == NO_MEDICATION_CHOSEN && MedicationCourseError.MEDICATION !in state.visibleErrors) {

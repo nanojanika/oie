@@ -96,6 +96,16 @@ class MedicationPickerNoPreselectionTest {
     }
 
     @Test
+    fun `the add new button comes before every medication`() {
+        show()
+
+        val add = composeRule.onNode(hasText(AppStrings.get("med.picker.add_new", AppLanguage.ET)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val first = chip("Ravim A").fetchSemanticsNode().boundsInRoot
+        assertTrue("add $add, first medication $first", add.top < first.top || (add.top == first.top && add.left < first.left))
+    }
+
+    @Test
     fun `the opening medication is the saved one or none`() {
         assertEquals(NO_MEDICATION_CHOSEN, openingMedicationId(null))
         assertEquals(22L, openingMedicationId(MedicationEntry(id = 1L, medicationId = 22L, startDate = "2026-05-01")))
