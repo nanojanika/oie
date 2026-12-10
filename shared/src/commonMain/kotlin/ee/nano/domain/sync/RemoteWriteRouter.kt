@@ -126,6 +126,9 @@ class RemoteWriteRouter(
         deleteRemote(KIND_COURSE, entryId, targetUid)
     }
 
+    suspend fun dropMedicationEntryDelete(entryId: Long, targetUid: String?): Unit =
+        remoteDeletes.dropRemoteDelete(KIND_COURSE, entryId, person(targetUid))
+
     fun uploadMedicationRecord(record: MedicationRecord, targetUid: String?) {
         upload(KIND_RECORD, record.id, targetUid) { medicationWrites.uploadMedicationRecord(it, record) }
     }

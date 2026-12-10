@@ -21,7 +21,8 @@ class SaveMedicationCourseUseCase(
         requested: MedicationEntry,
         record: MedicationRecord?,
         targetUid: () -> String?,
-        personName: () -> String
+        personName: () -> String,
+        onSaved: (MedicationEntry) -> Unit = {}
     ): Set<MedicationCourseProblem> {
         requested.copy(medicationId = record?.id ?: requested.medicationId).courseProblems().let { if (it.isNotEmpty()) return it }
         val medicationId = record
@@ -42,6 +43,7 @@ class SaveMedicationCourseUseCase(
                 entryWithId, medication?.name ?: "", personName(), isCustom = medication?.isCustom == true
             )
         }
+        onSaved(entryWithId)
         return emptySet()
     }
 }

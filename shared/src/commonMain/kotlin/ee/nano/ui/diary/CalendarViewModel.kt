@@ -15,6 +15,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.RemovedMedicationCourse
 import ee.nano.domain.model.courseProblems
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -505,12 +506,16 @@ class CalendarViewModel(
         viewModelScope.launch { editSymptomCatalog.addCustomIcon(icon) }
     }
 
-    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null): Unit =
-        medicationState.insertMedicationEntry(entry, record)
+    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null, onSaved: (MedicationEntry) -> Unit = {}): Unit =
+        medicationState.insertMedicationEntry(entry, record, onSaved)
 
     fun updateMedicationEntry(edited: MedicationEntry): Unit = medicationState.updateMedicationEntry(edited)
 
-    fun deleteMedicationEntry(entry: MedicationEntry): Unit = medicationState.deleteMedicationEntry(entry)
+    fun deleteMedicationEntry(entry: MedicationEntry, onRemoved: (RemovedMedicationCourse) -> Unit = {}): Unit =
+        medicationState.deleteMedicationEntry(entry, onRemoved)
+
+    fun restoreMedicationCourse(removed: RemovedMedicationCourse, onApplied: (Boolean) -> Unit): Unit =
+        medicationState.restoreMedicationCourse(removed, onApplied)
 
     fun deleteMedicationEntryLocal(id: Long): Unit = medicationState.deleteMedicationEntryLocal(id)
 

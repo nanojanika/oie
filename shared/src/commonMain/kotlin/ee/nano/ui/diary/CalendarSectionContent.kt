@@ -14,8 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.StudyVariant
+import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.util.AppLanguage
+import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun CalendarRoute(
@@ -122,6 +124,7 @@ fun rememberCalendarSectionActions(
     setShowManageTakenLogs: (Boolean) -> Unit,
     onCourseFocused: () -> Unit = {}
 ): CalendarSectionActions = buildCalendarSectionActions(
+    courseUndo = rememberMedicationCourseUndo(viewModel),
     viewModel = viewModel,
     selection = selection,
     state = state,
@@ -150,7 +153,8 @@ internal fun buildCalendarSectionActions(
     setShowDayMedicationsDialog: (Boolean) -> Unit,
     setSelectedDateStr: (String?) -> Unit,
     setShowManageTakenLogs: (Boolean) -> Unit,
-    onCourseFocused: () -> Unit = {}
+    onCourseFocused: () -> Unit = {},
+    courseUndo: MedicationCourseUndo = MedicationCourseUndo.None
 ): CalendarSectionActions {
     return CalendarSectionActions(
         onNavigateMonth = { viewModel.navigateMonth(it) },
@@ -274,8 +278,12 @@ internal fun buildCalendarSectionActions(
         },
         onDeleteMedicationEntry = { entry ->
             if (state.isInactive) return@CalendarSectionActions
+            if (state.showMedicationPicker && state.editingEntryId == entry.id) {
+                setShowMedicationPicker(false)
+                setEditingEntryId(null)
+            }
             if (entry.id in state.localEntryIds) {
-                viewModel.deleteMedicationEntry(entry)
+                viewModel.deleteMedicationEntry(entry, courseUndo.onRemoved)
             } else {
                 viewModel.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: state.activeTargetUid)
                 viewModel.deleteMedicationEntryLocal(entry.id)
@@ -305,7 +313,7 @@ internal fun buildCalendarSectionActions(
                     }
                 }
             } else {
-                viewModel.insertMedicationEntry(taggedEntry, state.mergedMedications.find { it.id == entry.medicationId })
+                viewModel.insertMedicationEntry(taggedEntry, state.mergedMedications.find { it.id == entry.medicationId }, courseUndo.onAdded)
             }
             setShowMedicationPicker(false)
         },
@@ -374,4 +382,24 @@ internal fun buildCalendarSectionActions(
         onDismissWriteRejected = { viewModel.dismissWriteRejected() },
         onCourseFocused = onCourseFocused
     )
+}
+
+@Composable
+private fun rememberMedicationCourseUndo(viewModel: CalendarViewModel): MedicationCourseUndo {
+    val undoController = LocalUndoController.current
+    val lang = LocalAppLanguage.current
+    return remember(viewModel, undoController, lang) {
+        MedicationCourseUndo(
+            onRemoved = { removed ->
+                offerCourseRestore(undoController, removed, lang, viewModel::shownPersonKey) { course, onApplied ->
+                    if (viewModel.isInactiveNow()) onApplied(false) else viewModel.restoreMedicationCourse(course, onApplied)
+                }
+            },
+            onAdded = { added ->
+                offerCourseAddUndo(undoController, added, lang, viewModel::shownPersonKey) { course ->
+                    if (!viewModel.isInactiveNow()) viewModel.deleteMedicationEntry(course)
+                }
+            }
+        )
+    }
 }

@@ -30,6 +30,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.LanguageSwitcher
 import ee.nano.ui.common.MIN_TOUCH_TARGET
+import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.describedByParent
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
@@ -94,57 +95,60 @@ fun MedicationDayBottomSheet(
         containerColor = MaterialTheme.colorScheme.sheetContainer,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
-                LanguageSwitcher(
-                    onLanguageChanged = onLanguageChanged,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
+                    LanguageSwitcher(
+                        onLanguageChanged = onLanguageChanged,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    key = { index -> dates.getOrElse(index) { "page-$index" } }
+                ) { page ->
+                    val dateStr = dates[page]
+                    val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
+
+                    val localTakenLogs = medicationTakenLogs.filter { it.date == dateStr }
+                    val localTakenIds = localTakenLogs.map { it.medicationEntryId }.toSet()
+
+                    val remoteTakenIds = resolveTakenEntryIds(
+                        logs = activeRemoteMedicationTakenLogs,
+                        entries = mergedEntries,
+                        date = dateStr
+                    )
+                    val dialogTakenEntryIds = localTakenIds + remoteTakenIds
+
+                    MedicationDayContent(
+                        dateStr       = dateStr,
+                        entries       = entriesOnDay,
+                        medications   = medications,
+                        localEntryIds = localEntryIds,
+                        takenEntryIds = dialogTakenEntryIds,
+                        onMarkTaken   = { entryId: Long ->
+                            onMarkTaken(entryId, dateStr)
+                        },
+                        onUnmarkTaken = { entryId: Long ->
+                            val logId = (localTakenLogs + activeRemoteMedicationTakenLogs).find {
+                                it.date == dateStr && it.medicationEntryId == entryId
+                            }?.id ?: 0L
+                            onUnmarkTaken(entryId, logId, dateStr)
+                        },
+                        onEdit   = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
+                        onDelete = onDelete,
+                        lang     = lang,
+                        today    = today,
+                        readOnly = readOnly,
+                        onAdd    = onAddMedication?.let { add -> { add(dateStr) } }
+                    )
+                }
+                Spacer(modifier = Modifier.height(Spacing.xxl))
             }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                key = { index -> dates.getOrElse(index) { "page-$index" } }
-            ) { page ->
-                val dateStr = dates[page]
-                val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
-
-                val localTakenLogs = medicationTakenLogs.filter { it.date == dateStr }
-                val localTakenIds = localTakenLogs.map { it.medicationEntryId }.toSet()
-
-                val remoteTakenIds = resolveTakenEntryIds(
-                    logs = activeRemoteMedicationTakenLogs,
-                    entries = mergedEntries,
-                    date = dateStr
-                )
-                val dialogTakenEntryIds = localTakenIds + remoteTakenIds
-
-                MedicationDayContent(
-                    dateStr       = dateStr,
-                    entries       = entriesOnDay,
-                    medications   = medications,
-                    localEntryIds = localEntryIds,
-                    takenEntryIds = dialogTakenEntryIds,
-                    onMarkTaken   = { entryId: Long ->
-                        onMarkTaken(entryId, dateStr)
-                    },
-                    onUnmarkTaken = { entryId: Long ->
-                        val logId = (localTakenLogs + activeRemoteMedicationTakenLogs).find {
-                            it.date == dateStr && it.medicationEntryId == entryId
-                        }?.id ?: 0L
-                        onUnmarkTaken(entryId, logId, dateStr)
-                    },
-                    onEdit   = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
-                    onDelete = onDelete,
-                    lang     = lang,
-                    today    = today,
-                    readOnly = readOnly,
-                    onAdd    = onAddMedication?.let { add -> { add(dateStr) } }
-                )
-            }
-            Spacer(modifier = Modifier.height(Spacing.xxl))
+            UndoBar()
         }
     }
 }

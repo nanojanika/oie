@@ -4,6 +4,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.RemovedMedicationCourse
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -12,6 +13,7 @@ import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
 import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
 import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
+import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationRecordUseCase
 import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
@@ -82,10 +84,10 @@ internal class CalendarMedicationState(
         session.reload()
     }
 
-    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord?) {
+    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord?, onSaved: (MedicationEntry) -> Unit = {}) {
         scope.launch {
             try {
-                saveNewMedicationEntry(entry, record)
+                saveNewMedicationEntry(entry, record, onSaved)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -94,12 +96,14 @@ internal class CalendarMedicationState(
         }
     }
 
-    private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
+    private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?, onSaved: (MedicationEntry) -> Unit) {
+        var saved: MedicationEntry? = null
         val problems = saveMedicationCourse(
             requested,
             record,
             targetUid = { session.activeTargetUid },
-            personName = { session.activeTargetName ?: profileStore.get().nickname }
+            personName = { session.activeTargetName ?: profileStore.get().nickname },
+            onSaved = { saved = it }
         )
         if (problems.isNotEmpty()) {
             AppLog.w("CalendarViewModel", "insertMedicationEntry refused: $problems")
@@ -108,6 +112,7 @@ internal class CalendarMedicationState(
         session.reload()
         refreshActiveMedicationEntries()
         refreshAllMedicationEntries()
+        saved?.let(onSaved)
     }
 
     fun updateMedicationEntry(edited: MedicationEntry) {
@@ -122,11 +127,33 @@ internal class CalendarMedicationState(
         }
     }
 
-    fun deleteMedicationEntry(entry: MedicationEntry) {
+    fun deleteMedicationEntry(entry: MedicationEntry, onRemoved: (RemovedMedicationCourse) -> Unit = {}) {
         val targetUid = session.activeTargetUid
         scope.launch {
-            writes.deleteMedicationCourse(entry, targetUid)
+            val removed = writes.deleteMedicationCourse.deleteRestorably(entry, targetUid)
             reloadAfterCourseChange()
+            onTakenLogsChanged()
+            removed?.let(onRemoved)
+        }
+    }
+
+    private val restoreCourse = RestoreMedicationCourseUseCase(medications, reminderScheduler, remoteWrites)
+
+    fun restoreMedicationCourse(removed: RemovedMedicationCourse, onApplied: (Boolean) -> Unit) {
+        scope.launch {
+            val applied = try {
+                restoreCourse(removed, ::personName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("CalendarViewModel", "medication course restore failed", e)
+                false
+            }
+            if (applied) {
+                reloadAfterCourseChange()
+                onTakenLogsChanged()
+            }
+            onApplied(applied)
         }
     }
 
