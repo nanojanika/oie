@@ -79,8 +79,8 @@ class DoseTakenAnnouncementTest {
         val mark = composeRule.onNodeWithText("Märgi võetuks").fetchSemanticsNode().id
         composeRule.onNodeWithText("Märgi võetuks").performClick()
         composeRule.waitForIdle()
-        assertEquals("Tühista is a new node, so the screen reader loses its place", mark, composeRule.onNodeWithText("Tühista").fetchSemanticsNode().id)
-        composeRule.onNodeWithText("Tühista").performClick()
+        assertEquals("Märgi võtmata is a new node, so the screen reader loses its place", mark, composeRule.onNodeWithText("Märgi võtmata").fetchSemanticsNode().id)
+        composeRule.onNodeWithText("Märgi võtmata").performClick()
         composeRule.waitForIdle()
         assertEquals("Märgi võetuks is a new node after undo", mark, composeRule.onNodeWithText("Märgi võetuks").fetchSemanticsNode().id)
     }
@@ -105,7 +105,7 @@ class DoseTakenAnnouncementTest {
         composeRule.waitForIdle()
         assertEquals(listOf("Proovirohi: võetud"), announcements())
 
-        composeRule.onNodeWithText("Tühista").performClick()
+        composeRule.onNodeWithText("Märgi võtmata").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("Proovirohi: võetud", "Proovirohi: võtmine tühistatud"), announcements())
     }
@@ -118,7 +118,7 @@ class DoseTakenAnnouncementTest {
         composeRule.waitForIdle()
         assertEquals(listOf("Proovirohi: võetud"), announcements())
 
-        composeRule.onNodeWithText("Tühista").performClick()
+        composeRule.onNodeWithText("Märgi võtmata").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("Proovirohi: võetud", "Proovirohi: võtmine tühistatud"), announcements())
     }

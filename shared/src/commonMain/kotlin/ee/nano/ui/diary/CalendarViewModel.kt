@@ -142,7 +142,8 @@ class CalendarViewModel(
         viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken,
         MedicationWrites(updateMedicationEntry, deleteMedicationCourse, saveMedicationRecord, deleteMedicationRecord, deleteTakenLogsInRange),
         profileStore, todayProvider, remoteWrites,
-        onDayChanged = ::onDayChanged
+        onDayChanged = ::onDayChanged,
+        onTakenLogsChanged = ::reloadTakenLogs
     )
 
     val allMedications: StateFlow<List<MedicationRecord>> = medicationState.allMedications
@@ -316,6 +317,11 @@ class CalendarViewModel(
 
     fun setTakenLogsShown(shown: Boolean) {
         takenLogsShown = shown
+        takenLogsCurrent = false
+        refreshTakenLogs(_uiState.value.allMedicationDates)
+    }
+
+    private fun reloadTakenLogs() {
         takenLogsCurrent = false
         refreshTakenLogs(_uiState.value.allMedicationDates)
     }

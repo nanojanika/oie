@@ -45,7 +45,8 @@ internal class CalendarMedicationState(
     private val profileStore: IUserProfileRepository,
     private val todayProvider: () -> String,
     private val remoteWrites: RemoteWriteRouter,
-    private val onDayChanged: (previous: String, today: String) -> Unit
+    private val onDayChanged: (previous: String, today: String) -> Unit,
+    private val onTakenLogsChanged: () -> Unit = {}
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -175,6 +176,7 @@ internal class CalendarMedicationState(
                 }
             )
             if (date == currentDay.value) refreshTakenToday()
+            onTakenLogsChanged()
         }
     }
 
@@ -186,6 +188,7 @@ internal class CalendarMedicationState(
             writes.deleteTakenLogsInRange(entryId, date, date, targetUid, ::personName)
             if (uncompletes) reloadAfterCourseChange()
             if (date == currentDay.value) refreshTakenToday()
+            onTakenLogsChanged()
         }
     }
 
@@ -201,6 +204,7 @@ internal class CalendarMedicationState(
             writes.deleteTakenLogsInRange(entryId, startDate, endDate, targetUid, ::personName)
             if (uncompletes) reloadAfterCourseChange()
             refreshTakenToday()
+            onTakenLogsChanged()
         }
     }
 
