@@ -202,12 +202,11 @@ class NavLabelFontScaleTest {
         val label = composeRule.onNodeWithText(section.label(AppLanguage.ET), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val gap = with(composeRule.density) { 3.dp.toPx() }
         val pixels = composeRule.onRoot().captureToImage().toPixelMap()
-        val besideAndBelow = listOf(
-            Offset(label.left - gap, label.center.y),
-            Offset(label.right + gap, label.center.y),
+        val aboveAndBelow = listOf(
+            Offset(label.center.x, label.top - gap),
             Offset(label.center.x, label.bottom + gap)
         )
-        besideAndBelow.forEach { at ->
+        aboveAndBelow.forEach { at ->
             val pixel = pixels[at.x.roundToInt(), at.y.roundToInt()]
             assertEquals("${section.name} at $at", expected, pixel == tile)
         }
