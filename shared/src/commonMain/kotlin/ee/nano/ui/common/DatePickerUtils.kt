@@ -223,9 +223,6 @@ fun isoToUtcMillis(iso: String): Long? = DateUtils.isoToUtcMillis(iso)
 
 fun utcMillisToIso(millis: Long): String = DateUtils.utcMillisToIso(millis)
 
-private val ESTONIAN_MONTHS_SHORT = DateUtils.ESTONIAN_MONTHS_SHORT
-private val ENGLISH_MONTHS_SHORT = DateUtils.ENGLISH_MONTHS_SHORT
-
 @Composable
 fun MonthYearPickerDialog(
     initialYear:  Int,
@@ -234,8 +231,7 @@ fun MonthYearPickerDialog(
     onDismiss:    () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val monthNames = (if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT)
-        .map(DateUtils::capitalizedMonthName)
+    val monthNames = DateUtils.shortMonthLabels(lang)
 
     var selectedYear  by rememberSaveable { mutableStateOf(initialYear) }
     var selectedMonth by rememberSaveable { mutableStateOf(initialMonth.coerceIn(1, 12)) }

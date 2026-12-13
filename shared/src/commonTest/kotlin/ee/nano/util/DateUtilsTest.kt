@@ -211,6 +211,16 @@ class DateUtilsTest {
         assertEquals("26. september 2026", DateUtils.formatFullDate("2026-09-26", AppLanguage.ET))
     }
 
+    @Test
+    fun `standalone short month labels start with a capital and the in-text short names stay lowercase`() {
+        assertEquals(
+            listOf("Jaan", "Veeb", "Mär", "Apr", "Mai", "Juun", "Juul", "Aug", "Sept", "Okt", "Nov", "Dets"),
+            DateUtils.shortMonthLabels(AppLanguage.ET)
+        )
+        assertEquals(DateUtils.ENGLISH_MONTHS_SHORT, DateUtils.shortMonthLabels(AppLanguage.EN))
+        assertEquals("okt", DateUtils.ESTONIAN_MONTHS_SHORT[9])
+    }
+
     private fun utcMidnightMillis(year: Int): Long =
         LocalDate(year, 1, 1).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 }

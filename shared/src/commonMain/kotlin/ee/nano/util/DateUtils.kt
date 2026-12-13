@@ -165,6 +165,9 @@ object DateUtils {
 
     fun capitalizedMonthName(name: String): String = name.replaceFirstChar { it.uppercaseChar() }
 
+    fun shortMonthLabels(lang: AppLanguage = AppLanguage.ET): List<String> =
+        (if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT).map(::capitalizedMonthName)
+
     fun isoToShortDisplay(iso: String): String {
         return lenientIsoDate(iso.take(10))?.let { shortDisplayFormatter.format(it) } ?: iso
     }
