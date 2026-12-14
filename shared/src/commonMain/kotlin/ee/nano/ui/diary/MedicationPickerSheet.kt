@@ -16,7 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.MedicationStatus
@@ -34,6 +37,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import kotlinx.coroutines.delay
+import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.common.outlinedFilterChipBorder
 
@@ -187,7 +191,7 @@ fun MedicationPickerSheet(
                     endRequester   = errorRequesters.getValue(MedicationEditorArea.END_DATE)
                 )
 
-                StatusSection(state)
+                StatusSection(state, medications)
 
                 if (state.isScheduleShown) {
                     ScheduleSection(state, errorRequesters.getValue(MedicationEditorArea.SCHEDULE))
@@ -455,11 +459,9 @@ private fun PeriodSection(
 }
 
 @Composable
-private fun StatusSection(state: MedicationPickerState) {
+private fun StatusSection(state: MedicationPickerState, medications: List<MedicationRecord>) {
     val lang = LocalAppLanguage.current
     val today = state.today()
-
-    SectionLabel(AppStrings.get("med.picker.status", lang))
 
     val forcedStatus = state.dateStatus(today).takeIf { it != MedicationStatus.ACTIVE }
     var lastForced by rememberSaveable { mutableStateOf(forcedStatus?.name) }
@@ -472,21 +474,56 @@ private fun StatusSection(state: MedicationPickerState) {
         state.status.value = forcedStatus
     }
 
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        MedicationStatus.entries.forEachIndexed { idx, s ->
-            val enabled = forcedStatus?.let { s == it } ?: (s != MedicationStatus.PLANNED)
-            SegmentedButton(
-                selected = s == state.status.value,
-                onClick  = { if (enabled) state.status.value = s },
-                shape    = SegmentedButtonDefaults.itemShape(idx, MedicationStatus.entries.size, MaterialTheme.shapes.small),
-                icon     = {},
-                enabled  = enabled
-            ) {
-                Text(s.label(lang), style = MaterialTheme.typography.labelSmall)
-            }
+    val record = medications.firstOrNull { it.id == state.selectedMedicationId.value }
+    val color = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
+    MedicationStatusLine(
+        status      = state.statusToSave(today),
+        color       = color,
+        endedByHand = state.isEndedByHand(today),
+        lang        = lang
+    )
+    when {
+        state.canEndToday(today) -> StatusActionButton(AppStrings.get("med.picker.end_today", lang)) { state.endToday(today) }
+        state.canResume(today) -> StatusActionButton(AppStrings.get("med.picker.resume", lang)) { state.resume() }
+    }
+}
+
+@Composable
+internal fun MedicationStatusLine(
+    status:      MedicationStatus,
+    color:       Color,
+    endedByHand: Boolean,
+    lang:        AppLanguage,
+    modifier:    Modifier = Modifier
+) {
+    val hintKey = if (endedByHand) "med.picker.status_ended_by_hand" else "med.picker.status_from_dates"
+    Column(
+        modifier            = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        SectionLabel(AppStrings.get("med.picker.status", lang))
+        Row(
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            MedicationStatusBadge(status, color, lang, Modifier.testTag(MEDICATION_STATUS_BADGE_TAG))
+            Text(
+                text  = AppStrings.get(hintKey, lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+            )
         }
     }
 }
+
+@Composable
+private fun StatusActionButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, shape = MaterialTheme.shapes.small) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+internal const val MEDICATION_STATUS_BADGE_TAG = "medication-status-badge"
 
 @Composable
 private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoViewRequester) {

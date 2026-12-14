@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -187,18 +188,7 @@ fun MedicationListSection(
                                 tint               = color.copy(alpha = 0.70f)
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(MaterialTheme.shapes.small)
-                                .background(color.copy(alpha = 0.20f))
-                                .padding(horizontal = 6.dp, vertical = Spacing.xxs)
-                        ) {
-                            Text(
-                                text  = status.label(lang),
-                                style = MaterialTheme.typography.labelTiny,
-                                color = color
-                            )
-                        }
+                        MedicationStatusBadge(status, color, lang)
                         if (!readOnly) {
                             val courseLabel = courseA11yName(displayName, entry, status, lang)
                             IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
@@ -284,3 +274,19 @@ internal fun courseA11yName(displayName: String, entry: MedicationEntry, status:
 
 internal fun showsTakenRow(status: MedicationStatus, isTaken: Boolean, readOnly: Boolean, scheduled: Boolean): Boolean =
     status == MedicationStatus.ACTIVE && (isTaken || (!readOnly && scheduled))
+
+@Composable
+internal fun MedicationStatusBadge(status: MedicationStatus, color: Color, lang: AppLanguage, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(color.copy(alpha = 0.20f))
+            .padding(horizontal = 6.dp, vertical = Spacing.xxs)
+    ) {
+        Text(
+            text  = status.label(lang),
+            style = MaterialTheme.typography.labelTiny,
+            color = color
+        )
+    }
+}

@@ -131,6 +131,22 @@ class MedicationPickerState(
     fun statusToSave(today: String): MedicationStatus =
         medicationStatusOn(isoStart, isoEnd, today, explicitlyCompleted = status.value == MedicationStatus.COMPLETED)
 
+    fun isEndedByHand(today: String): Boolean =
+        status.value == MedicationStatus.COMPLETED && dateStatus(today) != MedicationStatus.COMPLETED
+
+    fun canEndToday(today: String): Boolean = !isSingleDay.value && statusToSave(today) == MedicationStatus.ACTIVE
+
+    fun canResume(today: String): Boolean = !isSingleDay.value && isEndedByHand(today)
+
+    fun endToday(today: String) {
+        endDate.value = DateUtils.isoToDisplay(today)
+        status.value = MedicationStatus.COMPLETED
+    }
+
+    fun resume() {
+        status.value = MedicationStatus.ACTIVE
+    }
+
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
 }
 
