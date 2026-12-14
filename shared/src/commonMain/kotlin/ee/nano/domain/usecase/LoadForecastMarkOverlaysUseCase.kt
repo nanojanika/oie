@@ -88,12 +88,12 @@ class LoadForecastMarkOverlaysUseCase(
             details: List<DiaryEntryWithDetails>?
         ): Set<String> {
             if (showsAll) {
-                val smDates = marks?.filter { it.date in range }?.map { it.date }?.toSet() ?: emptySet()
+                val smDates = marks?.filter { it.marked && it.date in range }?.map { it.date }?.toSet() ?: emptySet()
                 val deDates = entries?.filter { it.date in range }?.map { it.date }?.toSet() ?: emptySet()
                 return smDates + deDates
             }
             val smDates = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
-                marks?.filter { it.date in range }?.map { it.date }?.toSet() ?: emptySet()
+                marks?.filter { it.marked && it.date in range }?.map { it.date }?.toSet() ?: emptySet()
             } else emptySet()
 
             val specificIdList = specificIds

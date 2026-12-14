@@ -38,25 +38,33 @@ internal val DiaryStrings = mapOf(
     "symmark.info_body"            to mapOf(
         AppLanguage.ET to "Päevamärge näitab, et sel päeval oli nähte, näiteks aevastamist või sügelevaid silmi. " +
             "Märge kehtib terve päeva kohta, nagu ka õietolmu mõõtetulemus. " +
-            "Puuduta päeva, et märge panna või eemaldada. Pika vajutusega saad lisada märkuse.",
+            "Puuduta päeva, et märge panna või eemaldada. Kui päeval on märkus, avab puudutus märkuse. " +
+            "Pika vajutusega saad lisada märkuse. Kui eemaldad märkusega päeva märke, jääb märkus alles.",
         AppLanguage.EN to "A marked day shows that you had symptoms that day, such as sneezing or itchy eyes. " +
             "The mark covers the whole day, like the measured pollen value. " +
-            "Tap a day to add or remove the mark. Press and hold a day to add a note."
+            "Tap a day to add or remove the mark. If the day has a note, a tap opens the note. " +
+            "Press and hold a day to add a note. Removing the mark of a day with a note keeps the note."
     ),
     "symmark.save"                 to mapOf(AppLanguage.ET to "Salvesta",               AppLanguage.EN to "Save"),
     "symmark.note_label"           to mapOf(AppLanguage.ET to "Märkus",                 AppLanguage.EN to "Note"),
     "symmark.delete"               to mapOf(AppLanguage.ET to "Eemalda päevamärge",      AppLanguage.EN to "Remove marked day"),
     "symmark.delete_confirm_title" to mapOf(AppLanguage.ET to "Eemalda päevamärge?",    AppLanguage.EN to "Remove marked day?"),
     "symmark.delete_confirm_body"  to mapOf(
-        AppLanguage.ET to "Päevamärge eemaldatakse koos märkmete ja asukohaga.",
-        AppLanguage.EN to "The mark for this day is removed with its note and location."
+        AppLanguage.ET to "Päevamärge eemaldatakse koos asukohaga.",
+        AppLanguage.EN to "The mark for this day is removed with its location."
     ),
     "symmark.cancel"               to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
-    "symmark.remove_with_note"     to mapOf(
-        AppLanguage.ET to "Eemaldada päevamärge koos märkusega?",
-        AppLanguage.EN to "Remove the marked day with its note?"
+    "symmark.note_only_hint"       to mapOf(
+        AppLanguage.ET to "Sellel päeval pole päevamärget. Märkus on alles.",
+        AppLanguage.EN to "This day has no mark. The note is kept."
     ),
-    "symmark.remove_with_note_body" to mapOf(AppLanguage.ET to "Märkus: „%s“",        AppLanguage.EN to "Note: “%s”"),
+    "symmark.mark_again"           to mapOf(AppLanguage.ET to "Märgi päev",             AppLanguage.EN to "Mark the day"),
+    "symmark.delete_note"          to mapOf(AppLanguage.ET to "Kustuta märkus",         AppLanguage.EN to "Delete note"),
+    "symmark.delete_note_confirm_title" to mapOf(AppLanguage.ET to "Kustuta märkus?",   AppLanguage.EN to "Delete the note?"),
+    "symmark.delete_note_confirm_body" to mapOf(
+        AppLanguage.ET to "Märkus ja selle asukoht kustutatakse.",
+        AppLanguage.EN to "The note and its location are deleted."
+    ),
     "undo.location_changed"        to mapOf(
         AppLanguage.ET to "Asukoht muudetud: %s",
         AppLanguage.EN to "Location changed to %s"
@@ -81,6 +89,7 @@ internal val DiaryStrings = mapOf(
     "calendar.delete"              to mapOf(AppLanguage.ET to "Kustuta",              AppLanguage.EN to "Delete"),
     "calendar.cancel"              to mapOf(AppLanguage.ET to "Tühista",              AppLanguage.EN to "Cancel"),
     "calendar.legend.symptom"      to mapOf(AppLanguage.ET to "Päevamärge",         AppLanguage.EN to "Marked day"),
+    "calendar.legend.note_only"    to mapOf(AppLanguage.ET to "Märkus (päevamärketa)", AppLanguage.EN to "Note (no mark)"),
     "calendar.legend.diary_entry"  to mapOf(AppLanguage.ET to "Päevikusissekanne",   AppLanguage.EN to "Diary entry"),
     "calendar.legend.pollen_high"  to mapOf(AppLanguage.ET to "Kõrge õietolm",        AppLanguage.EN to "High pollen"),
     "calendar.legend.pollen_mod"   to mapOf(AppLanguage.ET to "Mõõdukas õietolm",     AppLanguage.EN to "Moderate pollen"),
@@ -149,6 +158,8 @@ internal val DiaryStrings = mapOf(
     "calendar.choose_month"      to mapOf(AppLanguage.ET to "Vali kuu ja aasta",             AppLanguage.EN to "Choose month and year"),
     "calendar.day.note_action"   to mapOf(AppLanguage.ET to "Lisa või muuda märkust",        AppLanguage.EN to "Add or edit note"),
     "calendar.day.mark_action"   to mapOf(AppLanguage.ET to "Märgi päev",                    AppLanguage.EN to "Mark day"),
+    "calendar.day.open_note_action" to mapOf(AppLanguage.ET to "Ava märkus",             AppLanguage.EN to "Open note"),
+    "calendar.day.note_only"     to mapOf(AppLanguage.ET to "märkus, päevamärget pole",  AppLanguage.EN to "note, no mark"),
     "calendar.day.unmark_action" to mapOf(AppLanguage.ET to "Eemalda märge",                 AppLanguage.EN to "Remove mark"),
     "symptom.strength_heading"   to mapOf(AppLanguage.ET to "Sümptomi tugevus",              AppLanguage.EN to "Symptom strength"),
     "diary.unified.title"        to mapOf(AppLanguage.ET to "Päeva sisestus",                AppLanguage.EN to "Day entry"),

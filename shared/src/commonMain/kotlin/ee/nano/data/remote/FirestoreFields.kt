@@ -6,6 +6,7 @@ object FirestoreFields {
     const val UPDATED_AT = "updatedAt"
     const val DATE = "date"
     const val NOTES = "notes"
+    const val MARKED = "marked"
     const val STATION = "stationId"
 
     const val TIME_SLOT = "timeSlot"

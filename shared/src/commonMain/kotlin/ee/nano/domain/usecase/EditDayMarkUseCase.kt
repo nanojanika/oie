@@ -22,11 +22,17 @@ class EditDayMarkUseCase(
         note: String,
         stationId: Int,
         recordId: Long?,
-        targetUid: String?
+        targetUid: String?,
+        marked: Boolean? = null
     ): Boolean = dayLocks.withDayLock(dateStr, targetUid) {
         val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { recordId == null || it.id == recordId }
             ?: return@withDayLock false
-        val updated = existing.copy(notes = note, stationId = stationId)
+        val updated = existing.copy(notes = note, stationId = stationId, marked = marked ?: existing.marked)
+        if (!updated.marked && updated.notes.isBlank()) {
+            dayMarks.deleteSymptomMark(existing)
+            remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), null, existing.id)
+            return@withDayLock true
+        }
         dayMarks.updateSymptomMark(updated)
         remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), updated, null)
         true

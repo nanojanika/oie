@@ -279,10 +279,11 @@ service cloud.firestore {
     }
 
     function isValidSymptomMark(d, ks) {
-      return ks.hasOnly(['date', 'notes', 'stationId', 'createdAt', 'updatedAt', 'authorUid'])
+      return ks.hasOnly(['date', 'notes', 'stationId', 'createdAt', 'updatedAt', 'marked', 'authorUid'])
         && d.keys().hasAll(['date'])
         && requiredDate(d, ks, 'date')
         && optionalText(d, ks, 'notes', 50000)
+        && optionalBool(d, ks, 'marked')
         && writtenByRequester(d, ks, 'authorUid')
         && commonMarkFields(d, ks);
     }

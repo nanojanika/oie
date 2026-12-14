@@ -116,7 +116,7 @@ internal fun buildCalendarSectionState(
         activeTargetUid = person.targetUid,
         activeTargetName = shownPersonName(person, synced),
         showOwnData = synced.context.activePerson == PersonTarget.Self,
-        remoteOwnSymptomDates = if (useRemoteOwnData) synced.own.symptomMarks.map { it.date }.toSet() else emptySet(),
+        remoteOwnSymptomDates = if (useRemoteOwnData) synced.own.symptomMarks.filter { it.marked }.map { it.date }.toSet() else emptySet(),
         rawRemoteOwnSymptomMarks = synced.own.symptomMarks,
         currentDay = local.currentDay,
         headerExpanded = local.headerExpanded,

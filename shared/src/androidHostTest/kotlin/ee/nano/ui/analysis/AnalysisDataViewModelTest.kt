@@ -1159,7 +1159,7 @@ class AnalysisDataViewModelTest {
 
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN, "Kid"), csv.people())
-        assertEquals(3 + INDICATORS.size + 2 * 8, csv.header.size)
+        assertEquals(3 + INDICATORS.size + 2 * 9, csv.header.size)
         assertEquals("pollen-export-2-people-$START-$END.csv", event.payload.fileName)
         assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
         assertEquals("", csv.cell(D4, "$ANN - Quick marks"))
@@ -1250,7 +1250,10 @@ class AnalysisDataViewModelTest {
             remoteOwnMedicationRecords = listOf(MedicationRecord(id = 60, name = "Peegelravim", createdAt = 0)),
             remoteOwnMedicationEntries = listOf(MedicationEntry(id = 61, medicationId = 60, startDate = D2, endDate = D4, createdAt = 0)),
             remoteOwnMedicationTakenLogs = listOf(MedicationTakenLog(id = 62, medicationEntryId = 61, date = D3, takenAt = 0)),
-            childrenSymptomMarks = mapOf("kid" to listOf(SymptomMark(id = 1, date = D2, stationId = JOHVI))),
+            childrenSymptomMarks = mapOf("kid" to listOf(
+                SymptomMark(id = 1, date = D2, notes = "köhib, öösel", stationId = JOHVI),
+                SymptomMark(id = 2, date = D6, notes = "ainult märkus", stationId = TARTU, marked = false)
+            )),
             childrenDiaryDetails = mapOf("kid" to listOf(
                 DiaryEntryWithDetails(
                     DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),

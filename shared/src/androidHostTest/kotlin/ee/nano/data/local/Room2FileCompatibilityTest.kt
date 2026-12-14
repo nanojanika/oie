@@ -74,11 +74,11 @@ class Room2FileCompatibilityTest {
         opened ?: DiaryDatabase.buildDatabase(testDatabaseBuilder(DiaryDatabase.DATABASE_NAME), SqlLoggingDriver(testDriver())).also { opened = it }
 
     @Test
-    fun `the Room 2 file at 17 opens at 19 with the new identity, its triggers and every table intact`() = runBlocking {
+    fun `the Room 2 file at 17 opens at 20 with the new identity, its triggers and every table intact`() = runBlocking {
         val sqlite = RoomSql(database())
 
-        assertEquals(19, sqlite.version())
-        assertEquals(listOf(listOf(42L, IDENTITY_19)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
+        assertEquals(20, sqlite.version())
+        assertEquals(listOf(listOf(42L, IDENTITY_20)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
         assertEquals(
             setOf(
                 "diary_entries_one_self_entry_per_date_insert", "diary_entries_one_self_entry_per_date_update",
@@ -161,8 +161,8 @@ class Room2FileCompatibilityTest {
             val dao = db.diaryDao()
             assertEquals("kevad '26", dao.getEntryById(1)?.notes)
             assertEquals(4, dao.observePendingOutboxCount().first())
-            assertEquals(19, RoomSql(db).version())
-            assertEquals(listOf(listOf(IDENTITY_19)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(20, RoomSql(db).version())
+            assertEquals(listOf(listOf(IDENTITY_20)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
         } finally {
             db.close()
         }
@@ -219,7 +219,7 @@ class Room2FileCompatibilityTest {
             assertEquals(2, count("SELECT id FROM diary_entries"))
             assertEquals(0, count("SELECT name FROM sqlite_master WHERE name = 'index_quick_marks_date_target_uid'"))
         }
-        assertEquals(19, runBlocking { RoomSql(database()).version() })
+        assertEquals(20, runBlocking { RoomSql(database()).version() })
         assertEquals("kevad '26", runBlocking { database().diaryDao().getEntryById(1)?.notes })
     }
 
@@ -231,7 +231,7 @@ class Room2FileCompatibilityTest {
 
     private companion object {
         const val FIXTURE = "/room2-diary-v17/pollen_diary.db"
-        const val IDENTITY_19 = "e699ee466fc3503e315d1f846691a84f"
+        const val IDENTITY_20 = "45d7fe4731b0726c9dcc0156e5adabaa"
         const val OWN_RECORD = 1_000_000_000_001L
     }
 }

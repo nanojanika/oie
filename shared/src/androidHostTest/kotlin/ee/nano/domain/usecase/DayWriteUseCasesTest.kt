@@ -128,6 +128,37 @@ class DayWriteUseCasesTest {
     }
 
     @Test
+    fun `removing a mark from the note keeps the note as a note-only record`() {
+        val mark = runBlocking { SymptomMark(id = 5L, date = DAY, notes = "köhib", stationId = 1).also { dayMarks.insertSymptomMark(it) } }
+
+        val applied = runBlocking { editDayMark().updateNote(DAY, "köhib", 1, recordId = 5L, targetUid = null, marked = false) }
+
+        assertTrue(applied)
+        assertEquals(listOf(mark.copy(marked = false)), dayMarks.symptomMarks)
+        assertEquals(listOf(mark.copy(marked = false) to null), sync.symptomMarksToggled)
+    }
+
+    @Test
+    fun `a note edit without a marked value keeps the record's own`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 5L, date = DAY, notes = "a", marked = false)) }
+
+        runBlocking { editDayMark().updateNote(DAY, "b", 1, recordId = 5L, targetUid = null) }
+
+        assertEquals(false to "b", dayMarks.symptomMarks.single().let { it.marked to it.notes })
+    }
+
+    @Test
+    fun `a note-only record whose note is emptied is deleted here and remotely`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 5L, date = DAY, notes = "a", marked = false)) }
+
+        val applied = runBlocking { editDayMark().updateNote(DAY, " ", 1, recordId = 5L, targetUid = null) }
+
+        assertTrue(applied)
+        assertTrue(dayMarks.symptomMarks.isEmpty())
+        assertEquals(listOf(null to 5L), sync.symptomMarksToggled)
+    }
+
+    @Test
     fun `a note edit of a record gone meanwhile writes and sends nothing`() {
         runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 6L, date = DAY)) }
 
@@ -199,7 +230,7 @@ class DayWriteUseCasesTest {
         sync, profiles,
         remoteDeletes = remoteCleanupFlusher(sync, profiles, pendingCleanups = cleanups, scope = virtualTimeAppScope(), clock = clock::nowMillis).remoteDeletes
     )
-    private val removedMark = SymptomMark(id = 5L, date = DAY, notes = "aevastab", createdAt = 111L, stationId = 3)
+    private val removedMark = SymptomMark(id = 5L, date = DAY, createdAt = 111L, stationId = 3)
 
     private fun restoring(marks: IDayMarkRepository = dayMarks) = EditDayMarkUseCase(marks, tombstoningRouter, locks, clock)
 
@@ -215,12 +246,12 @@ class DayWriteUseCasesTest {
         removeByTap(targetUid).let { runBlocking { restoring().restoreMark(it, targetUid) } }
 
     @Test
-    fun `a removed mark comes back with its id, note, city and time, as the same remote document, stamped now`() {
+    fun `a removed mark comes back with its id, city and time, as the same remote document, stamped now`() {
         assertTrue(removeByTapAndRestore())
 
         val restored = dayMarks.symptomMarks.single()
         assertEquals(Triple(5L, 3, 111L), Triple(restored.id, restored.stationId, restored.createdAt))
-        assertEquals("aevastab", restored.notes)
+        assertEquals(removedMark.copy(syncState = restored.syncState, updatedAt = restored.updatedAt), restored)
         assertEquals("a new write", SyncState.PENDING to clock.nowMillis(), restored.syncState to restored.updatedAt)
         assertEquals(listOf(null to 5L, restored to null), sync.symptomMarksToggled)
     }
@@ -340,10 +371,26 @@ class DayWriteUseCasesTest {
     }
 
     @Test
+    fun `a tap on a child's mark with a note keeps the note and a second tap marks the day again`() {
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Jaan", avatar = "🦊", colorIndex = 0))
+        val noted = SymptomMark(id = 8L, date = DAY, notes = "köhib")
+        sync.childrenSymptomMarks.value = mapOf("kid" to listOf(noted))
+
+        assertEquals("nothing to undo", null, tombstoningRouter.toggleChildSymptomMark("kid", DAY))
+        val kept = sync.calls.last { it.name == "uploadSymptomMark" }.args[1] as SymptomMark
+        assertEquals(noted.copy(marked = false), kept)
+        assertTrue(sync.calls.none { it.name == "deleteSymptomMarkRemoteAwait" })
+
+        sync.childrenSymptomMarks.value = mapOf("kid" to listOf(kept))
+        assertEquals(null, tombstoningRouter.toggleChildSymptomMark("kid", DAY))
+        assertEquals(noted, sync.calls.last { it.name == "uploadSymptomMark" }.args[1] as SymptomMark)
+    }
+
+    @Test
     fun `a mark replaced elsewhere and then removed here is restored, not blocked by the mark added before`() {
         sync.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Jaan", avatar = "🦊", colorIndex = 0))
         assertEquals("the parent adds A", null, tombstoningRouter.toggleChildSymptomMark("kid", DAY))
-        val b = SymptomMark(id = 8L, date = DAY, notes = "B")
+        val b = SymptomMark(id = 8L, date = DAY)
         sync.childrenSymptomMarks.value = mapOf("kid" to listOf(b))
         val removed = requireNotNull(tombstoningRouter.toggleChildSymptomMark("kid", DAY))
         sync.childrenSymptomMarks.value = emptyMap()

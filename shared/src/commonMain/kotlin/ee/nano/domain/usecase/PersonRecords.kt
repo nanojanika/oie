@@ -58,7 +58,10 @@ internal data class PersonRecords(
             displayName = displayName,
             symptomDates = recorded.keys.toSet(),
             symptomSeverityByDate = symptomFeelingByDate(listOf(recorded), monitoredIds = emptySet()),
-            markedDayDates = shown.symptomMarks.map { it.date }.toSet(),
+            markedDayDates = shown.symptomMarks.filter { it.marked }.map { it.date }.toSet(),
+            dayMarkNotesByDate = shown.symptomMarks.filter { it.notes.isNotBlank() }
+                .groupBy({ it.date }, { it.notes.trim() })
+                .mapValues { (_, notes) -> notes.distinct().joinToString("; ") },
             symptomsByDate = symptomLabelsByDate(counted, catalogue, lang),
             allergensByDate = allergensByDate(shown.diaryDetails),
             quickMarksByDate = quickMarkLabelsByDate(shown.quickMarks, lang),
@@ -77,7 +80,7 @@ internal data class PersonRecords(
         val placed = catalogue.place(shown.diaryDetails)
         return EffectivenessEvidence(
             diaryEntries = shown.diaryDetails.map { it.entry },
-            symptomMarks = shown.symptomMarks,
+            symptomMarks = shown.symptomMarks.filter { it.marked },
             diarySymptoms = placed.symptoms,
             medicationEntries = shown.medication.entries.filter { it.overlaps(period) },
             symptomRecords = placed.records,

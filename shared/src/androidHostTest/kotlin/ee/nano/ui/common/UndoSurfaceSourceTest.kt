@@ -162,10 +162,10 @@ class UndoSurfaceSourceTest {
         val dayCard = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkNoteDialog.kt").readText()
         assertTrue(dayCard.contains("\"symmark.delete_confirm_body\""))
         assertTrue(
-            "The day card's delete must open the confirmation, not delete.",
-            dayCard.containsCode("onClick = { confirmingDelete = true }")
+            "The day card's delete must open the confirmation, not delete; only a mark whose note stays is removed at once.",
+            dayCard.containsCode("if (!noteOnly && text.isNotBlank()) onRemoveMark(text.trim()) else confirmingDelete = true")
         )
-        val beforeQuestion = dayCard.substringAfter("val lang").substringBefore("DeleteConfirmDialog(")
+        val beforeQuestion = dayCard.substringAfter("val lang").substringBefore("SymptomNoteDeleteQuestion(")
         assertFalse(
             "Only the confirmation may reach onDelete.",
             Regex("""\bonDelete\b""").containsMatchIn(beforeQuestion)
@@ -235,7 +235,7 @@ class UndoSurfaceSourceTest {
         val applySave = source.substringAfter("fun applySave(").substringBefore("SymptomMarkNoteDialog(")
 
         assertTrue(source.containsCode("val markIdAtOpen = noteDialogMarkId"))
-        assertTrue(applySave.containsCode("DayMarkRef(markIdAtOpen)"))
+        assertTrue(applySave.containsCode("DayMarkRef(markIdAtOpen, marked)"))
         assertFalse(applySave.contains("noteDialogMarkId"))
     }
 

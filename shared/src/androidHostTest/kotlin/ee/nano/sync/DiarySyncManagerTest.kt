@@ -503,7 +503,7 @@ class DiarySyncManagerTest {
 
         val symptomMark = SymptomMark(id = 21L, date = "2026-05-02", notes = "itchy", createdAt = CREATED_AT, stationId = 5)
         val symptomMarkPayload = mapOf<String, Any?>(
-            "date" to "2026-05-02", "notes" to "itchy", "stationId" to 5, "createdAt" to CREATED_AT_TIMESTAMP
+            "date" to "2026-05-02", "notes" to "itchy", "stationId" to 5, "createdAt" to CREATED_AT_TIMESTAMP, "marked" to true
         )
 
         val entry = DiaryEntry(

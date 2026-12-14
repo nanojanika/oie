@@ -243,11 +243,11 @@ class CorrelationViewModel(
                 val entries = merged.entries
 
                 val ownSymptomMarks: List<SymptomMark> = if (loadLocal) {
-                    dayMarks.getSymptomMarksInRange(startIso, endIso, targetUid)
+                    dayMarks.getSymptomMarksInRange(startIso, endIso, targetUid).filter { it.marked }
                 } else emptyList()
-                val childSymptomMarks = extraChildSymptomMarks.filter { it.date in startIso..endIso }
+                val childSymptomMarks = extraChildSymptomMarks.filter { it.marked && it.date in startIso..endIso }
                 val ownRemoteMarks = if (includeOwnRemote) {
-                    ownRemoteSymptomMarks.filter { it.date in startIso..endIso }
+                    ownRemoteSymptomMarks.filter { it.marked && it.date in startIso..endIso }
                 } else emptyList()
                 val allSymptomMarks = ownSymptomMarks + childSymptomMarks + ownRemoteMarks
                 ensureActive()

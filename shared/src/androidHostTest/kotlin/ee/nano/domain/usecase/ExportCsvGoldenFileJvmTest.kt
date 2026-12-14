@@ -54,6 +54,7 @@ class ExportCsvGoldenFileJvmTest {
             symptomDates = setOf("2026-06-21", "2026-06-22"),
             symptomSeverityByDate = mapOf("2026-06-21" to 4, "2026-06-22" to 2),
             markedDayDates = setOf("2026-06-23"),
+            dayMarkNotesByDate = mapOf("2026-06-23" to "Õhtul hullem, köha", "2026-06-22" to "ainult märkus"),
             symptomsByDate = mapOf("2026-06-21" to listOf("Aevastamine", "Nohu, tugev"), "2026-06-22" to listOf("Köha")),
             allergensByDate = mapOf("2026-06-21" to listOf(AllergenEvent("Kass", 3), AllergenEvent("Tolm \"kodu\"", 1))),
             quickMarksByDate = mapOf("2026-06-22" to listOf("🤧 Hommik", "😴 14:00")),

@@ -156,6 +156,13 @@ test("every parent write into a child's six mark collections is shape-checked, d
   }
 });
 
+test("a day-mark record may carry a boolean marked flag, so a removed mark can keep its note (LV-03)", () => {
+  const body = blockFor("function isValidSymptomMark(d, ks)");
+  assert.match(body, /hasOnly\(\[[^\]]*'marked'[^\]]*\]\)/);
+  assert.match(body, /&& optionalBool\(d, ks, 'marked'\)/);
+  assert.doesNotMatch(blockFor("function isValidQuickMark(d, ks)"), /marked/);
+});
+
 test("a written author or dose taker is always the signed-in user, for the owner and for a linked parent", () => {
   const requester = blockFor("function writtenByRequester(d, ks, key)");
   const owner = blockFor("function namesNoOtherAuthor()");

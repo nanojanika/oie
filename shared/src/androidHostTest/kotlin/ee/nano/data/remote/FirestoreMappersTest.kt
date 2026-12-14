@@ -313,6 +313,16 @@ class FirestoreMappersTest {
     }
 
     @Test
+    fun `a day mark carries its marked flag and one written before the flag reads as marked`() {
+        val noteOnly = SymptomMark(id = 5L, date = "2026-06-21", notes = "köhib", createdAt = 1234L, marked = false)
+
+        assertEquals(false, symptomMarkToFirestore(noteOnly)["marked"])
+        assertEquals(true, symptomMarkToFirestore(noteOnly.copy(marked = true))["marked"])
+        assertEquals(false, snapshot("5", symptomMarkToFirestore(noteOnly) + mapOf("createdAt" to 1234L)).toSymptomMark()!!.marked)
+        assertEquals(true, snapshot("5", mapOf("date" to "2026-06-21", "createdAt" to 1234L)).toSymptomMark()!!.marked)
+    }
+
+    @Test
     fun `day mark without a station reads as Tallinn`() {
         val parsed = snapshot("5", mapOf("date" to "2026-06-21", "createdAt" to 1234L)).toSymptomMark()!!
 

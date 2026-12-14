@@ -39,7 +39,7 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val stationId = stationIdOrDefault(getLong(F.STATION))
     return SymptomMark(
         id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf(),
-        authorUid = getString(F.AUTHOR_UID)
+        authorUid = getString(F.AUTHOR_UID), marked = getBoolean(F.MARKED) ?: true
     )
 }
 
@@ -191,7 +191,8 @@ fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
     F.DATE       to mark.date,
     F.NOTES      to mark.notes,
     F.STATION    to mark.stationId,
-    F.CREATED_AT to createdAtForUpload(mark.createdAt)
+    F.CREATED_AT to createdAtForUpload(mark.createdAt),
+    F.MARKED     to mark.marked
 ) + updatedAtField(mark.updatedAt) + authorField(mark.authorUid)
 
 fun diaryEntryToFirestore(

@@ -53,6 +53,7 @@ class ExportCsvUseCase {
         return listOf(
             "$prefix - ${AppStrings.get("csv.symptom_header", lang)}",
             "$prefix - ${AppStrings.get("csv.marked_day_header", lang)}",
+            "$prefix - ${AppStrings.get("csv.marked_day_note_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
             "$prefix - ${AppStrings.get("csv.quick_marks_header", lang)}",
@@ -100,6 +101,7 @@ class ExportCsvUseCase {
     private fun PersonExportBlock.dataCells(date: String, lang: AppLanguage): List<String> = listOf(
         symptomCell(date, lang),
         if (date in markedDayDates) AppStrings.get("csv.yes", lang) else AppStrings.get("csv.no", lang),
+        dayMarkNotesByDate[date].orEmpty(),
         symptomsByDate[date].orEmpty().distinct().joinToString("; "),
         allergensByDate[date].orEmpty()
             .distinctBy { it.name to it.severity }

@@ -52,7 +52,7 @@ internal class CalendarMonthGrid(
 
     suspend fun loadSymptomMarksForMonth(shown: ShownMonth): SymptomMarksResult {
         val rawSymptomMarks = fallbackOnError(emptyList(), "Month day marks") { dayMarks.getSymptomMarksInRange(shown.start, shown.end, shown.targetUid) }
-        return SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
+        return SymptomMarksResult(dates = rawSymptomMarks.filter { it.marked }.map { it.date }.toSet(), marks = rawSymptomMarks)
     }
 
     suspend fun loadMonthDiary(shown: ShownMonth): MonthDiary =

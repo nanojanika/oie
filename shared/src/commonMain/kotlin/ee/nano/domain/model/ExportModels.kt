@@ -10,11 +10,13 @@ data class PersonExportBlock(
     val quickMarksByDate: Map<String, List<String>> = emptyMap(),
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     val medicationTakenLogs: List<MedicationTakenFact> = emptyList(),
-    val stationIdsByDate: Map<String, Set<Int>> = emptyMap()
+    val stationIdsByDate: Map<String, Set<Int>> = emptyMap(),
+    val dayMarkNotesByDate: Map<String, String> = emptyMap()
 ) {
     val dates: Set<String> = symptomDates +
         symptomSeverityByDate.keys +
         markedDayDates +
+        dayMarkNotesByDate.keys +
         symptomsByDate.keys +
         allergensByDate.keys +
         quickMarksByDate.keys +

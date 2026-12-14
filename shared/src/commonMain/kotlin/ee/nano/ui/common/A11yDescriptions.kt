@@ -12,6 +12,11 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.fixedDecimal
 
+fun symptomDayDescription(day: CalendarDay, lang: AppLanguage, isMarked: Boolean, isNoteOnly: Boolean): String {
+    val base = calendarDayDescription(day = day, lang = lang, isMarked = isMarked)
+    return if (isNoteOnly && !isMarked) "$base, ${AppStrings.get("calendar.day.note_only", lang)}" else base
+}
+
 fun calendarDayDescription(
     day: CalendarDay,
     lang: AppLanguage,

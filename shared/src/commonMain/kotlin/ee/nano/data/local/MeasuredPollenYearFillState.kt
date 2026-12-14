@@ -19,7 +19,7 @@ class RecordedPollenStations(
         val people = listOf<String?>(null) + dao.getRowTargets()
         val stationIds = people.flatMap { person ->
             dao.getEntriesInRange(startIso, LAST_DAY, person).map { it.stationId } +
-                dao.getSymptomMarksInRange(startIso, LAST_DAY, person).map { it.stationId } +
+                dao.getSymptomMarksInRange(startIso, LAST_DAY, person).filter { it.marked }.map { it.stationId } +
                 dao.getQuickMarksInRange(startIso, LAST_DAY, person).map { it.stationId }
         }
         return stationIds.mapTo(mutableSetOf(profile.getSelectedStation())) { PollenStation.fromIdOrDefault(it) }

@@ -99,7 +99,7 @@ class DayMarkEdgeCasesTest {
 
     @Test
     fun `a tap that removes a mark offers it back and the restore brings back the same mark`() {
-        val original = SymptomMark(id = 4L, date = DATE, notes = "aevastab", createdAt = 7L, stationId = PollenStation.TARTU.id)
+        val original = SymptomMark(id = 4L, date = DATE, createdAt = 7L, stationId = PollenStation.TARTU.id)
         var stored: SymptomMark? = original
         coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers { stored }
         coEvery { dayMarks.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }

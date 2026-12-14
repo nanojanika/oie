@@ -208,7 +208,7 @@ class EffectivenessEvidenceRepositoryImpl(
             }
             .toList()
 
-        val filteredMarks = symptomMarks.filter { it.date in start..end }
+        val filteredMarks = symptomMarks.filter { it.marked && it.date in start..end }
         
         return Result.Success(
             EffectivenessEvidence(

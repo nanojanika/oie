@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -59,12 +60,14 @@ class DeleteConfirmationsTest {
 
     private val shownMarkId = mutableLongStateOf(7L)
 
+    private val marksRemoved = mutableListOf<String>()
+
     @Composable
-    private fun DayCard() = Themed {
+    private fun DayCard(note: String = "", marked: Boolean = true) = Themed {
         SymptomMarkNoteDialog(
             date               = DATE,
-            text               = "note",
-            existingLocalMark  = SymptomMark(id = shownMarkId.longValue, date = DATE, notes = "note", createdAt = 1),
+            text               = note,
+            existingLocalMark  = SymptomMark(id = shownMarkId.longValue, date = DATE, notes = note, createdAt = 1, marked = marked),
             existingRemoteMark = null,
             isChildContext     = false,
             stationId          = PollenStation.DEFAULT.id,
@@ -72,8 +75,39 @@ class DeleteConfirmationsTest {
             onTextChange       = {},
             onSave             = {},
             onDelete           = { dayCardDeletes++ },
-            onDismiss          = {}
+            onDismiss          = {},
+            marked             = marked,
+            onRemoveMark       = { marksRemoved += it }
         )
+    }
+
+    @Test
+    fun `removing a mark that has a note asks nothing and keeps the note`() {
+        composeRule.setContent { DayCard(note = "köhib") }
+
+        composeRule.onNodeWithTag("symptom-note-delete").performClick()
+
+        composeRule.onNodeWithText(s("symmark.delete_confirm_title")).assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertEquals(listOf("köhib"), marksRemoved)
+            assertEquals(0, dayCardDeletes)
+        }
+    }
+
+    @Test
+    fun `deleting a note-only day's note asks first and deletes only on confirm`() {
+        composeRule.setContent { DayCard(note = "köhib", marked = false) }
+
+        composeRule.onNodeWithTag("symptom-note-delete").assertTextEquals(s("symmark.delete_note")).performClick()
+        composeRule.onNodeWithText(s("symmark.delete_note_confirm_title")).assertExists()
+        composeRule.onNodeWithText(s("symmark.delete_note_confirm_body")).assertExists()
+        composeRule.runOnIdle { assertEquals(0, dayCardDeletes) }
+
+        composeRule.onNodeWithTag("symptom-note-delete-confirm").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, dayCardDeletes)
+            assertEquals(emptyList<String>(), marksRemoved)
+        }
     }
 
     @Test

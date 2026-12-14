@@ -40,7 +40,8 @@ class RemoteWriteRouter(
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): SymptomMark? {
         val parentUid = syncAuth.currentUid.value.takeIf { canWriteFor(dependentId) } ?: return null
-        return toggleRemoteDateItem(
+        val kept = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty().keptRecordOn(dateStr)
+        return if (kept != null) null.also { uploadDependentSymptomMark(dependentId, kept.copy(marked = !kept.marked)) } else toggleRemoteDateItem(
             items = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty(),
             dateStr = dateStr,
             itemDate = SymptomMark::date,
@@ -168,9 +169,12 @@ class RemoteWriteRouter(
     }
 
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): SymptomMark? {
-        val mark = ownRemoteData.remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return null
-        deleteRemote(KIND_SYMPTOM, mark.id, null)
-        return mark
+        val mark = ownRemoteData.remoteOwnSymptomMarks.value.find { it.date == dateStr && it.marked }
+        return when {
+            mark == null -> null
+            mark.notes.isNotBlank() -> null.also { onSymptomMarkToggled("", mark.copy(marked = false), null) }
+            else -> mark.also { deleteRemote(KIND_SYMPTOM, it.id, null) }
+        }
     }
 
     fun deleteOtherOwnRemoteSymptomMarks(dateStr: String, keepId: Long?): List<SymptomMark> =
@@ -185,7 +189,8 @@ class RemoteWriteRouter(
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String): SymptomMark? {
         if (!canWriteFor(childUid)) return null
-        return toggleRemoteDateItem(
+        val kept = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty().keptRecordOn(dateStr)
+        return if (kept != null) null.also { updateChildSymptomMark(childUid, kept.copy(marked = !kept.marked)) } else toggleRemoteDateItem(
             items = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty(),
             dateStr = dateStr,
             itemDate = SymptomMark::date,
@@ -290,6 +295,12 @@ class RemoteWriteRouter(
     private fun isListed(person: String?): Boolean = person == null ||
         dependentsData.dependents.value.any { it.id == person } ||
         linkedChildrenData.linkedChildren.value.any { it.uid == person && !it.isInactive }
+
+    private fun List<SymptomMark>.keptRecordOn(dateStr: String): SymptomMark? {
+        val day = filter { it.date == dateStr }
+        if (day.isEmpty()) return null
+        return if (day.none { it.marked }) day.first() else day.firstOrNull { it.marked && it.notes.isNotBlank() }
+    }
 
     private inline fun <Item> toggleRemoteDateItem(
         items: List<Item>,

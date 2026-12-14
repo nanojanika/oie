@@ -12,7 +12,10 @@ internal fun planSelfMarkReconcile(local: List<SymptomMark>, remote: List<Sympto
         .groupBy { it.date }
     val survivors = losersByDate.map { (date, losers) ->
         val survivor = localByDate.getValue(date)
-        survivor.copy(notes = DayRecordMerge.notes(listOf(survivor.notes) + losers.sortedBy { it.createdAt }.map { it.notes }))
+        survivor.copy(
+            notes = DayRecordMerge.notes(listOf(survivor.notes) + losers.sortedBy { it.createdAt }.map { it.notes }),
+            marked = survivor.marked || losers.any { it.marked }
+        )
     }
     return SelfMarkReconcile(survivors, losersByDate.values.flatten().map { it.id })
 }

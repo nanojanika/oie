@@ -346,7 +346,7 @@ class PollenViewModel(
 
                 val externalMarkedDates = if (showMarkedDays) {
                     _externalSymptomMarks.value
-                        .filter { it.date in startIso..endIso }
+                        .filter { it.marked && it.date in startIso..endIso }
                         .map { it.date }
                         .toSet()
                 } else emptySet()

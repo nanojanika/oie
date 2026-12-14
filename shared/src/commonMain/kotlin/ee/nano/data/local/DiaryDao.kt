@@ -145,7 +145,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND target_uid IS :targetUid ORDER BY date ASC")
     suspend fun getSymptomMarksInRange(startDate: String, endDate: String, targetUid: String?): List<SymptomMark>
 
-    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND target_uid IS :targetUid")
+    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND target_uid IS :targetUid AND marked = 1")
     suspend fun getMarkedDatesInRange(startDate: String, endDate: String, targetUid: String?): List<String>
 
     @Query("SELECT * FROM diary_entries WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")

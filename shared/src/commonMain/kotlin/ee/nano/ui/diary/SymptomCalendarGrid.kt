@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
-import ee.nano.ui.common.calendarDayDescription
+import ee.nano.ui.common.symptomDayDescription
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -58,7 +58,9 @@ fun SymptomCalendarGrid(
     modifier:        Modifier = Modifier,
     dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
-    isReadOnly:      Boolean = false
+    isReadOnly:      Boolean = false,
+    noteOnlyDates:   Set<String> = emptySet(),
+    notedDates:      Set<String> = emptySet()
 ) {
     CalendarMonthLayout(
         state           = state,
@@ -70,6 +72,8 @@ fun SymptomCalendarGrid(
         SymptomDayCell(
             day            = day,
             isMarked       = day.dateStr in markedDates,
+            isNoteOnly     = day.dateStr !in markedDates && day.dateStr in noteOnlyDates,
+            hasNote        = day.dateStr in notedDates || day.dateStr in noteOnlyDates,
             isReadOnly     = isReadOnly,
             modifier       = cellModifier,
             focusRequester = dayFocusRequester(day.dateStr),
@@ -86,6 +90,8 @@ fun SymptomDayCell(
     isMarked:    Boolean,
     modifier:    Modifier = Modifier,
     isReadOnly:  Boolean = false,
+    isNoteOnly:  Boolean = false,
+    hasNote:     Boolean = false,
     focusRequester: FocusRequester? = null,
     weekdayLabel: String? = null,
     onClick:     () -> Unit,
@@ -96,8 +102,8 @@ fun SymptomDayCell(
     val compactHeight  = cellLayout.compactHeight
     val cellRatio      = cellLayout.ratio
     val lang = LocalAppLanguage.current
-    val description = if (day.isPadding) null else remember(day, lang, isMarked) {
-        lazy(LazyThreadSafetyMode.NONE) { calendarDayDescription(day = day, lang = lang, isMarked = isMarked) }
+    val description = if (day.isPadding) null else remember(day, lang, isMarked, isNoteOnly) {
+        lazy(LazyThreadSafetyMode.NONE) { symptomDayDescription(day = day, lang = lang, isMarked = isMarked, isNoteOnly = isNoteOnly) }
     }
     val interactions = remember { MutableInteractionSource() }
     val outline = DayFocusOutline(
@@ -114,7 +120,7 @@ fun SymptomDayCell(
             .symptomDayInput(
                 day            = day,
                 isReadOnly     = isReadOnly,
-                clickLabel     = symptomDayClickLabel(isMarked, isReadOnly, lang),
+                clickLabel     = symptomDayClickLabel(isMarked, isReadOnly, lang, hasNote),
                 longClickLabel = AppStrings.get("calendar.day.note_action", lang),
                 input          = SymptomDayInput(interactions, outline, focusRequester, description, onClick, onLongClick)
             )
@@ -136,7 +142,7 @@ fun SymptomDayCell(
             )
         }
         if (!day.isPadding) {
-            SymptomDayMarks(day, isMarked, compactHeight, describedByCell = description != null)
+            SymptomDayMarks(day, isMarked, isNoteOnly, compactHeight, describedByCell = description != null)
             weekdayLabel?.let { WeekdayLabel(it, describedByCell = description != null) }
         }
     }
@@ -187,17 +193,27 @@ private class SymptomDayInput(
 )
 
 @Composable
-private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, compactHeight: Boolean, describedByCell: Boolean) {
+private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, isNoteOnly: Boolean, compactHeight: Boolean, describedByCell: Boolean) {
+    val markSize = if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         if (isMarked) {
             MarkedDayDot(
-                size     = if (compactHeight) SymptomCalendarDefaults.MARKED_DAY_SIZE_COMPACT_HEIGHT
-                           else SymptomCalendarDefaults.MARKED_DAY_SIZE_REGULAR,
+                size     = markSize,
                 modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)
             )
+        } else if (isNoteOnly) {
+            NoteOnlyDayRing(size = markSize, modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)) {
+                Text(
+                    text       = day.dayNum.toString(),
+                    style      = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
+                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                    color      = if (day.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier   = Modifier.describedByParent(describedByCell)
+                )
+            }
         } else {
             Text(
                 text      = day.dayNum.toString(),
@@ -216,8 +232,9 @@ private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, compactHeight: 
 
 private val NonFocusableClick = Modifier.focusProperties { canFocus = false }
 
-internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: AppLanguage): String? = when {
+internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: AppLanguage, hasNote: Boolean = false): String? = when {
     isReadOnly -> null
+    hasNote    -> AppStrings.get("calendar.day.open_note_action", lang)
     isMarked   -> AppStrings.get("calendar.day.unmark_action", lang)
     else       -> AppStrings.get("calendar.day.mark_action", lang)
 }
@@ -236,6 +253,20 @@ internal fun MarkedDayDot(size: Dp, modifier: Modifier = Modifier) {
 internal const val MARKED_DAY_DOT_TAG = "marked-day-dot"
 
 @Composable
+internal fun NoteOnlyDayRing(size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
+    Box(
+        modifier = modifier
+            .testTag(NOTE_ONLY_DAY_RING_TAG)
+            .defaultMinSize(minWidth = size, minHeight = size)
+            .border(SymptomCalendarDefaults.NOTE_ONLY_RING_WIDTH, MaterialTheme.colorScheme.symptomMark, CircleShape)
+            .padding(horizontal = SymptomCalendarDefaults.NOTE_ONLY_RING_PADDING),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+internal const val NOTE_ONLY_DAY_RING_TAG = "note-only-day-ring"
+
+@Composable
 fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     FlowRow(
@@ -250,6 +281,9 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
             trailing      = { DayMarkInfoButton() }
         ) {
             MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
+        }
+        CalendarLegendItem(label = AppStrings.get("calendar.legend.note_only", lang)) {
+            NoteOnlyDayRing(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
         }
         PollenLevelLegendItems()
         CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }

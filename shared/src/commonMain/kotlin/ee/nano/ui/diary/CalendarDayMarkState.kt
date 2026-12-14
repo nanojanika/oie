@@ -115,7 +115,7 @@ internal class CalendarDayMarkState(
     ) {
         scope.launch {
             val targetUid = session.activeTargetUid
-            val applied = editDayMark.updateNote(dateStr, note, stationId, ref?.id, targetUid)
+            val applied = editDayMark.updateNote(dateStr, note, stationId, ref?.id, targetUid, ref?.marked)
             if (applied) refreshSymptomMarks()
             onApplied(applied)
         }

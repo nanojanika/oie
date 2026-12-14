@@ -5,7 +5,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,6 +32,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,72 +100,131 @@ class SymptomMarkCalendarTest {
 
     private fun tapDay(date: String) = composeRule.onNodeWithTag("symptom-day-$date").performClick()
 
-    private val question = "Eemaldada päevamärge koos märkusega?"
+    private val noteUpdates = mutableListOf<Triple<String, String, Boolean?>>()
+    private val childSaves = mutableListOf<SymptomMark?>()
+    private val noteActions = tapActions.copy(
+        onUpdateSymptomMarkNote = { date, note, _, ref, onApplied ->
+            noteUpdates += Triple(date, note, ref?.marked)
+            onApplied(true)
+        },
+        onSymptomDayLongPress = { _, _, _, opened -> childSaves += opened; true }
+    )
 
-    @Test
-    fun `the note that a tap would remove is found for the shown person`() {
-        val withNote = SymptomMark(id = 1, date = MARKED, notes = " aevastab ")
-        val blank = SymptomMark(id = 2, date = MARKED, notes = "  ")
-        assertEquals("aevastab", dayMarkNoteAt(MARKED, null, listOf(withNote), emptyList(), emptyList()))
-        assertEquals("aevastab", dayMarkNoteAt(MARKED, null, listOf(blank), listOf(withNote), emptyList()))
-        assertEquals(null, dayMarkNoteAt(MARKED, null, listOf(blank), emptyList(), listOf(withNote)))
-        assertEquals("aevastab", dayMarkNoteAt(MARKED, "kid", listOf(blank), emptyList(), listOf(withNote)))
-        assertEquals(null, dayMarkNoteAt("2026-10-21", null, listOf(withNote), emptyList(), emptyList()))
+    private fun hasClickLabel(label: String) = SemanticsMatcher("click label $label") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == label
     }
 
     @Test
-    fun `a mark with a note asks first and goes only on eemalda`() {
-        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab")), tapActions)
+    fun `a tap on a mark with a note opens the note instead of removing the mark`() {
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab")), noteActions)
 
         tapDay(MARKED)
-        composeRule.onNodeWithText(question).assertExists()
-        composeRule.onNodeWithText("Märkus: „aevastab“").assertExists()
-        composeRule.onNodeWithText("Tühista").assertExists()
-        composeRule.runOnIdle { assertEquals(emptyList<String>(), toggled) }
 
-        composeRule.onNodeWithTag("$DAY_MARK_REMOVE_TAG-confirm").assertTextEquals("Eemalda").performClick()
-        composeRule.runOnIdle { assertEquals(listOf(MARKED), toggled) }
-        composeRule.onNodeWithText(question).assertDoesNotExist()
+        composeRule.onNodeWithTag(SYMPTOM_NOTE_FIELD_TAG).assertTextContains("aevastab")
+        composeRule.onNodeWithTag(SYMPTOM_NOTE_ONLY_HINT_TAG).assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(emptyList<String>(), toggled) }
     }
 
     @Test
-    fun `tuhista keeps the mark with its note`() {
-        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab")), tapActions)
+    fun `eemalda paevamarge in the note keeps the note and only clears the mark`() {
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab")), noteActions)
 
         tapDay(MARKED)
-        composeRule.onNodeWithTag("$DAY_MARK_REMOVE_TAG-cancel").performClick()
+        composeRule.onNodeWithTag("symptom-note-delete").assertTextEquals("Eemalda päevamärge").performClick()
 
-        composeRule.onNodeWithText(question).assertDoesNotExist()
-        composeRule.runOnIdle { assertEquals(emptyList<String>(), toggled) }
+        composeRule.onNodeWithTag("symptom-note-delete-confirm").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertEquals(listOf(Triple(MARKED, "aevastab", false)), noteUpdates)
+            assertEquals(emptyList<String>(), toggled)
+        }
     }
 
     @Test
     fun `a mark without a note and an empty day still go with one tap`() {
-        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "")), tapActions)
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "")), noteActions)
 
         tapDay(MARKED)
         tapDay("2026-10-21")
 
-        composeRule.onNodeWithText(question).assertDoesNotExist()
+        composeRule.onNodeWithTag(SYMPTOM_NOTE_FIELD_TAG).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(listOf(MARKED, "2026-10-21"), toggled) }
     }
 
     @Test
-    fun `a child's mark with a note asks first as well`() {
+    fun `a note-only day shows a ring with its day number and reads as a note without a mark`() {
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab", marked = false)).copy(localMarkedDates = emptySet()), noteActions)
+
+        val day = composeRule.onNodeWithTag("symptom-day-$MARKED")
+        day.assert(hasContentDescription("märkus, päevamärget pole", substring = true))
+        day.assert(hasClickLabel("Ava märkus"))
+        assertTrue(
+            "the ring sits inside the day",
+            composeRule.onAllNodes(hasTestTag(NOTE_ONLY_DAY_RING_TAG) and hasAnyAncestor(hasTestTag("symptom-day-$MARKED")), useUnmergedTree = true)
+                .fetchSemanticsNodes().size == 1
+        )
+        composeRule.onAllNodes(hasTestTag(MARKED_DAY_DOT_TAG) and hasAnyAncestor(hasTestTag("symptom-day-$MARKED")), useUnmergedTree = true)
+            .assertCountEquals(0)
+        composeRule.onNodeWithText("Märkus (päevamärketa)").assertExists()
+    }
+
+    @Test
+    fun `a tap on a note-only day opens the note where the day can be marked again`() {
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab", marked = false)).copy(localMarkedDates = emptySet()), noteActions)
+
+        tapDay(MARKED)
+        composeRule.onNodeWithTag(SYMPTOM_NOTE_ONLY_HINT_TAG).assertTextEquals("Sellel päeval pole päevamärget. Märkus on alles.")
+        composeRule.onNodeWithTag("symptom-note-delete").assertTextEquals("Kustuta märkus")
+        composeRule.onNodeWithTag(SYMPTOM_NOTE_MARK_AGAIN_TAG).assertTextEquals("Märgi päev").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(Triple(MARKED, "aevastab", true)), noteUpdates)
+            assertEquals(emptyList<String>(), toggled)
+        }
+    }
+
+    @Test
+    fun `saving a note-only day keeps it note-only`() {
+        show(ownMarks(SymptomMark(id = 1, date = MARKED, notes = "aevastab", marked = false)).copy(localMarkedDates = emptySet()), noteActions)
+
+        tapDay(MARKED)
+        composeRule.onNodeWithTag("symptom-note-save").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(Triple(MARKED, "aevastab", false)), noteUpdates) }
+    }
+
+    @Test
+    fun `a child's mark with a note opens the note and removing the mark keeps it`() {
         show(
             baseState.copy(
                 activeTargetUid = "kid",
                 selectedChildUid = "kid",
                 activeChildSymptomMarks = listOf(SymptomMark(id = 1, date = MARKED, notes = "köhib", targetUid = "kid"))
             ),
-            tapActions
+            noteActions
         )
 
         tapDay(MARKED)
-        composeRule.onNodeWithText(question).assertExists()
-        composeRule.onNodeWithTag("$DAY_MARK_REMOVE_TAG-confirm").performClick()
+        composeRule.onNodeWithTag("symptom-note-delete").performClick()
 
-        composeRule.runOnIdle { assertEquals(listOf(MARKED), delegated) }
+        composeRule.runOnIdle {
+            assertEquals(emptyList<String>(), delegated)
+            assertEquals(listOf(false), childSaves.map { it?.marked })
+            assertEquals(listOf("köhib"), childSaves.map { it?.notes })
+        }
+    }
+
+    @Test
+    fun `only marked records count as marked days and only noted ones open the note`() {
+        val marks = listOf(
+            SymptomMark(id = 1, date = "2026-10-01", notes = "a"),
+            SymptomMark(id = 2, date = "2026-10-02", notes = ""),
+            SymptomMark(id = 3, date = "2026-10-03", notes = "b", marked = false)
+        )
+        assertEquals(setOf("2026-10-01", "2026-10-02"), resolveSymptomMarkedDates("kid", false, marks, emptySet(), emptySet()))
+        val notes = resolveDayNoteDates("kid", false, emptyList(), emptyList(), marks)
+        assertEquals(setOf("2026-10-01"), notes.notedMarks)
+        assertEquals(setOf("2026-10-03"), notes.noteOnly)
+        assertEquals(DayNoteDates(), resolveDayNoteDates(null, false, marks, emptyList(), emptyList()))
     }
 
     internal companion object {

@@ -67,7 +67,7 @@ class ToggleDayMarkUseCaseTest {
     }
 
     @Test
-    fun `a toggle marks and un-marks the day with a day mark`() {
+    fun `a toggle marks the day and a second toggle keeps its note on a note-only record`() {
         change(Change.Toggle, note = "itchy")
 
         val mark = dayMarks.symptomMarks.single()
@@ -77,8 +77,38 @@ class ToggleDayMarkUseCaseTest {
 
         change(Change.Toggle)
 
+        assertEquals(listOf(mark.copy(marked = false)), dayMarks.symptomMarks)
+        assertEquals(listOf("mark ${mark.id} null", "mark ${mark.id} null"), events)
+    }
+
+    @Test
+    fun `a toggle removes a mark without a note and its record`() {
+        change(Change.Toggle)
+        val mark = dayMarks.symptomMarks.single()
+
+        change(Change.Toggle)
+
         assertTrue(dayMarks.symptomMarks.isEmpty())
         assertEquals(listOf("mark ${mark.id} null", "mark null ${mark.id}"), events)
+    }
+
+    @Test
+    fun `a toggle on a note-only day marks it again with its note`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 3L, date = DAY, notes = "old", marked = false)) }
+
+        change(Change.Toggle)
+
+        assertEquals(listOf(SymptomMark(id = 3L, date = DAY, notes = "old")), dayMarks.symptomMarks)
+        assertEquals(listOf("mark 3 null"), events)
+    }
+
+    @Test
+    fun `mark on a note-only day marks it again and folds the new note in`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 3L, date = DAY, notes = "old", marked = false)) }
+
+        change(Change.Mark, note = "new")
+
+        assertEquals(true to "old\nnew", dayMarks.symptomMarks.single().let { it.marked to it.notes })
     }
 
     @Test

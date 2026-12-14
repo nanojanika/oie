@@ -66,4 +66,4 @@ data class SyncedDayRows(
     val medicationRecords: List<MedicationRecord> = emptyList()
 )
 
-data class DayMarkRef(val id: Long)
+data class DayMarkRef(val id: Long, val marked: Boolean? = null)

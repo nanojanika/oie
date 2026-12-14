@@ -36,19 +36,19 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 19`() = runTest {
-        assertEquals((1..18).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..19).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 20`() = runTest {
+        assertEquals((1..19).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..20).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, RoomSql(openProductionDatabase()).version())
     }
 
     @Test
-    fun `a version 1 diary opens at 19 through the production builder with every row intact`() = runTest {
+    fun `a version 1 diary opens at 20 through the production builder with every row intact`() = runTest {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(19, db.version())
+        assertEquals(20, db.version())
 
         assertEquals(
             listOf(
@@ -418,7 +418,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(19, db.version())
+        assertEquals(20, db.version())
         assertEquals(
             listOf(listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null), listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)),
             db.rows("SELECT id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid FROM symptom_marks ORDER BY id")
@@ -452,7 +452,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(19, db.version())
+        assertEquals(20, db.version())
         assertEquals(emptyList(), db.rows("SELECT * FROM measured_pollen"))
         assertEquals(
             listOf(
@@ -470,6 +470,27 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         db.execSQL("INSERT INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '3', NULL, 1000)")
         db.execSQL("INSERT OR REPLACE INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '7', 12, 2000)")
         assertEquals(listOf(listOf("7", 12L, 2000L)), db.rows("SELECT value, remote_id, saved_at FROM measured_pollen"))
+    }
+
+    @Test
+    fun `19 to 20 keeps every day mark as marked and lets a mark keep only its note`() = runTest {
+        legacyDatabase(version = 19) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 19) {
+                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'SYNCED', 3500)")
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(20, db.version())
+        assertEquals(listOf(listOf(7L, "halb", 1L)), db.rows("SELECT id, notes, marked FROM symptom_marks"))
+        assertEquals(
+            listOf(listOf("INTEGER", 1L, "1")),
+            db.rows("SELECT type, \"notnull\", dflt_value FROM pragma_table_info('symptom_marks') WHERE name = 'marked'")
+        )
+        db.execSQL("UPDATE symptom_marks SET marked = 0 WHERE id = 7")
+        assertEquals(listOf(listOf("halb", 0L)), db.rows("SELECT notes, marked FROM symptom_marks"))
     }
 
     @Test
@@ -608,7 +629,8 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
             DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16,
             DiaryDatabase.MIGRATION_16_17, DiaryDatabase.MIGRATION_17_18,
-            DiaryDatabase.MIGRATION_18_19
+            DiaryDatabase.MIGRATION_18_19,
+            DiaryDatabase.MIGRATION_19_20
         )
 
         val V1_SCHEMA = listOf(

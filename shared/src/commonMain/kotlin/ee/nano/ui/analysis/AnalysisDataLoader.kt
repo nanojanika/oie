@@ -221,14 +221,14 @@ internal class AnalysisDataLoader(
 
         val childMarkDates = if (load.showMarkedDays) {
             externalSymptomMarks
-                .filter { it.date in load.range }
+                .filter { it.marked && it.date in load.range }
                 .map    { it.date }
                 .toSet()
         } else emptySet()
 
         val ownRemoteMarkDates = if (load.showMarkedDays && load.includeOwnRemote) {
             ownRemoteSymptomMarks
-                .filter { it.date in load.range }
+                .filter { it.marked && it.date in load.range }
                 .map    { it.date }
                 .toSet()
         } else emptySet()

@@ -40,6 +40,13 @@ fun SymptomMarkCalendar(
         localMarkedDates = state.localMarkedDates,
         remoteOwnSymptomDates = state.remoteOwnSymptomDates
     )
+    val dayNotes = resolveDayNoteDates(
+        activeTargetUid = state.activeTargetUid,
+        showOwnData = state.showOwnData,
+        localMarks = state.localMarks,
+        remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
+        childMarks = state.activeChildSymptomMarks
+    )
 
     var noteDialogDate           by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogText           by rememberSaveable { mutableStateOf("") }
@@ -52,9 +59,8 @@ fun SymptomMarkCalendar(
     var noteDialogMarkStationId  by rememberSaveable { mutableIntStateOf(PollenStation.DEFAULT.id) }
     var noteDialogAuthorUid      by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogOriginalStationId by rememberSaveable { mutableIntStateOf(PollenStation.DEFAULT.id) }
+    var noteDialogMarked         by rememberSaveable { mutableStateOf(true) }
     var focusDateToRestore       by remember { mutableStateOf<String?>(null) }
-    var removalToConfirmDate     by rememberSaveable { mutableStateOf<String?>(null) }
-    var removalToConfirmTarget   by rememberSaveable { mutableStateOf<String?>(null) }
     val undoController = LocalUndoController.current
 
     fun tapSymptomDay(date: String) {
@@ -74,18 +80,6 @@ fun SymptomMarkCalendar(
         }
     }
 
-    fun noteRemovedByTap(date: String): String? = if (date in markedDates) {
-        dayMarkNoteAt(date, state.activeTargetUid, state.localMarks, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks)
-    } else {
-        null
-    }
-
-    fun closeRemovalQuestion() {
-        focusDateToRestore = removalToConfirmDate
-        removalToConfirmDate = null
-        removalToConfirmTarget = null
-    }
-
     fun resetNoteDialog() {
         noteDialogDate           = null
         noteDialogText           = ""
@@ -98,6 +92,7 @@ fun SymptomMarkCalendar(
         noteDialogMarkStationId  = PollenStation.DEFAULT.id
         noteDialogOriginalStationId = PollenStation.DEFAULT.id
         noteDialogAuthorUid      = null
+        noteDialogMarked         = true
     }
 
     fun closeNoteDialog() {
@@ -117,31 +112,35 @@ fun SymptomMarkCalendar(
     ClearWhenTurnedReadOnly(state.isSymptomTabReadOnly) {
         focusDateToRestore = null
         resetNoteDialog()
-        removalToConfirmDate = null
     }
 
-    LaunchedEffect(removalToConfirmDate, removalToConfirmTarget, state.activeTargetUid) {
-        if (removalToConfirmDate != null && removalToConfirmTarget != state.activeTargetUid) removalToConfirmDate = null
-    }
-
-    removalToConfirmDate
-        ?.takeIf { removalToConfirmTarget == state.activeTargetUid && !state.isSymptomTabReadOnly }
-        ?.let { date ->
-            DeleteConfirmDialog(
-                title         = AppStrings.get("symmark.remove_with_note", lang),
-                body          = noteRemovedByTap(date)
-                    ?.let { formatTemplate(AppStrings.get("symmark.remove_with_note_body", lang), it) }
-                    .orEmpty(),
-                confirmLabel  = AppStrings.get("action.remove", lang),
-                cancelLabel   = AppStrings.get("action.cancel", lang),
-                onConfirm     = {
-                    closeRemovalQuestion()
-                    if (date in markedDates) tapSymptomDay(date)
-                },
-                onDismiss     = { closeRemovalQuestion() },
-                testTagPrefix = DAY_MARK_REMOVE_TAG
-            )
+    fun openNoteDialog(date: String) {
+        createSymptomNoteDraft(
+            isReadOnly = state.isSymptomTabReadOnly,
+            activeTargetUid = state.activeTargetUid,
+            date = date,
+            localMarks = state.localMarks,
+            remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
+            childMarks = state.activeChildSymptomMarks
+        )?.let { draft ->
+            val dialogStation = draft.dialogStationId(state.selectedContext.station.id)
+            noteDialogDate           = draft.date
+            noteDialogText           = draft.text
+            noteDialogOrigin         = draft.origin.name
+            noteDialogTargetUid      = draft.targetUid
+            noteDialogMarkId         = draft.markId
+            noteDialogIsDependent    = draft.targetUid != null &&
+                draft.targetUid == state.selectedDependentId
+            noteDialogDayMarkIds     = dayMarkIdsAtOpen(
+                draft.origin, date, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks
+            ).toLongArray()
+            noteDialogMarkCreatedAt  = draft.markCreatedAt
+            noteDialogAuthorUid      = draft.authorUid
+            noteDialogMarkStationId  = dialogStation
+            noteDialogOriginalStationId = dialogStation
+            noteDialogMarked         = draft.marked
         }
+    }
 
     noteDialogDate
         ?.takeIf { noteDialogTargetUid == state.activeTargetUid && !state.isSymptomTabReadOnly }
@@ -158,7 +157,8 @@ fun SymptomMarkCalendar(
                 createdAt = noteDialogMarkCreatedAt,
                 stationId = noteDialogMarkStationId,
                 targetUid = noteDialogTargetUid,
-                authorUid = noteDialogAuthorUid
+                authorUid = noteDialogAuthorUid,
+                marked = noteDialogMarked
             )
         } else {
             null
@@ -169,17 +169,19 @@ fun SymptomMarkCalendar(
         }
         val isChildContext = origin == SymptomNoteOrigin.NEW_CHILD || origin == SymptomNoteOrigin.CHILD
 
-        fun applySave(note: String, stationId: Int, onApplied: (Boolean) -> Unit = {}) {
+        val markedAtOpen = noteDialogMarked
+
+        fun applySave(note: String, stationId: Int, marked: Boolean = markedAtOpen, onApplied: (Boolean) -> Unit = {}) {
             when (origin) {
                 SymptomNoteOrigin.NEW_CHILD,
                 SymptomNoteOrigin.CHILD ->
-                    onApplied(actions.onSymptomDayLongPress(date, note, stationId, existingRemoteMark))
+                    onApplied(actions.onSymptomDayLongPress(date, note, stationId, existingRemoteMark?.copy(marked = marked)))
                 SymptomNoteOrigin.LOCAL ->
-                    actions.onUpdateSymptomMarkNote(date, note, stationId, DayMarkRef(markIdAtOpen), onApplied)
+                    actions.onUpdateSymptomMarkNote(date, note, stationId, DayMarkRef(markIdAtOpen, marked), onApplied)
                 SymptomNoteOrigin.REMOTE_OWN ->
                     onApplied(
                         actions.onUpdateRemoteOwnMark(
-                            requireNotNull(existingRemoteMark).copy(notes = note, stationId = stationId)
+                            requireNotNull(existingRemoteMark).copy(notes = note, stationId = stationId, marked = marked)
                         )
                     )
                 SymptomNoteOrigin.NEW_LOCAL -> {
@@ -195,6 +197,7 @@ fun SymptomMarkCalendar(
             existingLocalMark  = existingLocalMark,
             existingRemoteMark = existingRemoteMark,
             isChildContext     = isChildContext,
+            marked             = markedAtOpen || !origin.isExisting,
             stationId          = noteDialogMarkStationId,
             onStationChange    = { noteDialogMarkStationId = it },
             onTextChange       = { noteDialogText = it },
@@ -212,10 +215,18 @@ fun SymptomMarkCalendar(
                             outcome = UndoOutcomeMessages(AppStrings.get("undo.nothing_restored", lang)),
                             guard = { actions.currentPersonKey() == personAtRequest }
                         ) { report ->
-                            applySave(note, previousStation, report)
+                            applySave(note, previousStation, onApplied = report)
                         }
                     }
                 }
+                closeNoteDialog()
+            },
+            onRemoveMark       = { note ->
+                applySave(note, noteDialogMarkStationId, marked = false)
+                closeNoteDialog()
+            },
+            onMarkAgain        = { note ->
+                applySave(note, noteDialogMarkStationId, marked = true)
                 closeNoteDialog()
             },
             onDelete           = {
@@ -267,13 +278,12 @@ fun SymptomMarkCalendar(
 
                 LaunchedEffect(
                     noteDialogDate,
-                    removalToConfirmDate,
                     focusDateToRestore,
                     calendarState.year,
                     calendarState.month
                 ) {
                     val date = focusDateToRestore ?: return@LaunchedEffect
-                    if (noteDialogDate != null || removalToConfirmDate != null) return@LaunchedEffect
+                    if (noteDialogDate != null) return@LaunchedEffect
                     val requester = dayFocusRequesters[date] ?: run {
                         focusDateToRestore = null
                         return@LaunchedEffect
@@ -291,42 +301,14 @@ fun SymptomMarkCalendar(
                     onPrev      = { actions.onNavigateMonth(-1) },
                     onNext      = { actions.onNavigateMonth(1) },
                     onDayTap    = { date ->
-                        if (!state.isSymptomTabReadOnly && noteRemovedByTap(date) != null) {
-                            removalToConfirmDate = date
-                            removalToConfirmTarget = state.activeTargetUid
-                        } else {
-                            tapSymptomDay(date)
-                        }
+                        if (!state.isSymptomTabReadOnly && dayNotes.opensNote(date)) openNoteDialog(date) else tapSymptomDay(date)
                     },
-                    onDayLongPress = { date ->
-                        createSymptomNoteDraft(
-                            isReadOnly = state.isSymptomTabReadOnly,
-                            activeTargetUid = state.activeTargetUid,
-                            date = date,
-                            localMarks = state.localMarks,
-                            remoteOwnMarks = state.rawRemoteOwnSymptomMarks,
-                            childMarks = state.activeChildSymptomMarks
-                        )?.let { draft ->
-                            val dialogStation = draft.dialogStationId(state.selectedContext.station.id)
-                            noteDialogDate           = draft.date
-                            noteDialogText           = draft.text
-                            noteDialogOrigin         = draft.origin.name
-                            noteDialogTargetUid      = draft.targetUid
-                            noteDialogMarkId         = draft.markId
-                            noteDialogIsDependent    = draft.targetUid != null &&
-                                draft.targetUid == state.selectedDependentId
-                            noteDialogDayMarkIds     = dayMarkIdsAtOpen(
-                                draft.origin, date, state.rawRemoteOwnSymptomMarks, state.activeChildSymptomMarks
-                            ).toLongArray()
-                            noteDialogMarkCreatedAt  = draft.markCreatedAt
-                            noteDialogAuthorUid      = draft.authorUid
-                            noteDialogMarkStationId  = dialogStation
-                            noteDialogOriginalStationId = dialogStation
-                        }
-                    },
+                    onDayLongPress = { date -> openNoteDialog(date) },
                     dayFocusRequester = dayFocusRequesters::get,
                     isReadOnly  = state.isSymptomTabReadOnly,
-                    onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
+                    onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) },
+                    noteOnlyDates = dayNotes.noteOnly,
+                    notedDates  = dayNotes.notedMarks
                 )
 
                 Column(
@@ -383,7 +365,7 @@ internal fun resolveSymptomMarkedDates(
     localMarkedDates: Set<String>,
     remoteOwnSymptomDates: Set<String>
 ): Set<String> = when {
-    activeTargetUid != null -> activeChildSymptomMarks.mapTo(mutableSetOf()) { it.date }
+    activeTargetUid != null -> activeChildSymptomMarks.filter { it.marked }.mapTo(mutableSetOf()) { it.date }
     showOwnData -> localMarkedDates + remoteOwnSymptomDates
     else -> emptySet()
 }
@@ -419,7 +401,8 @@ internal data class SymptomNoteDraft(
     val markId: Long,
     val markCreatedAt: Long,
     val markStationId: Int,
-    val authorUid: String? = null
+    val authorUid: String? = null,
+    val marked: Boolean = true
 )
 
 internal fun createSymptomNoteDraft(
@@ -456,7 +439,8 @@ internal fun createSymptomNoteDraft(
         markStationId = existingMark
             ?.let { PollenStation.fromIdOrDefault(it.stationId).id }
             ?: PollenStation.DEFAULT.id,
-        authorUid = existingMark?.authorUid
+        authorUid = existingMark?.authorUid,
+        marked = existingMark?.marked ?: true
     )
 }
 
