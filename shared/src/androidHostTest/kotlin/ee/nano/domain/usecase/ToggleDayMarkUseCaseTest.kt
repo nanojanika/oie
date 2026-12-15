@@ -94,11 +94,12 @@ class ToggleDayMarkUseCaseTest {
 
     @Test
     fun `a toggle on a note-only day marks it again with its note`() {
-        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 3L, date = DAY, notes = "old", marked = false)) }
+        val noteOnly = SymptomMark(id = 3L, date = DAY, notes = "old", marked = false)
+        runBlocking { dayMarks.insertSymptomMark(noteOnly) }
 
         change(Change.Toggle)
 
-        assertEquals(listOf(SymptomMark(id = 3L, date = DAY, notes = "old")), dayMarks.symptomMarks)
+        assertEquals(listOf(noteOnly.copy(marked = true)), dayMarks.symptomMarks)
         assertEquals(listOf("mark 3 null"), events)
     }
 
