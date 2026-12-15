@@ -297,6 +297,10 @@ expect_status 403 PATCH 'marks/child/symptomMarks/bad1' "{\"fields\":{\"date\":$
 expect_status 403 PATCH 'marks/child/symptomMarks/bad2' "{\"fields\":{\"notes\":$(str no-date)}}" parent
 expect_status 403 PATCH 'marks/child/symptomMarks/bad3' "{\"fields\":{\"date\":$(str 2026-10-07),\"notes\":$(str "$long_text")}}" parent
 expect_status 200 PATCH 'marks/child/symptomMarks/legacy' "{\"fields\":{\"date\":$(str 2026-10-07),\"notes\":$(str ""),\"createdAt\":$(int 1791360000000)}}" parent
+expect_status 200 PATCH 'marks/child/symptomMarks/note-only' "{\"fields\":{\"date\":$(str 2026-10-07),\"notes\":$(str kohib),\"marked\":{\"booleanValue\":false}}}" parent
+expect_status 200 PATCH 'marks/child/symptomMarks/note-only?updateMask.fieldPaths=marked' '{"fields":{"marked":{"booleanValue":true}}}' parent
+expect_status 403 PATCH 'marks/child/symptomMarks/bad4' "{\"fields\":{\"date\":$(str 2026-10-07),\"marked\":$(str yes)}}" parent
+expect_status 403 PATCH 'marks/child/quickMarks/bad3' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str x),\"marked\":{\"booleanValue\":true}}}" parent
 expect_status 403 PATCH 'marks/child/quickMarks/bad1' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str "")}}" parent
 expect_status 403 PATCH 'marks/child/quickMarks/bad2' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str x),\"hour\":$(int 24)}}" parent
 expect_status 200 PATCH 'marks/child/quickMarks/q1' "$(valid_mark quickMarks)" parent
