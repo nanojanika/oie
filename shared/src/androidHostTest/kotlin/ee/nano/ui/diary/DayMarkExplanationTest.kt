@@ -30,7 +30,7 @@ class DayMarkExplanationTest {
     @Test
     fun `the hint under the calendar says what a tap does and that the mark covers the day`() {
         assertEquals(
-            "Puuduta päeva, kui sel päeval oli nähte. Märge kehtib terve päeva kohta.",
+            "Puuduta päeva, kui sel päeval esines jälgitav näht. Märge kehtib terve päeva kohta.",
             AppStrings.get("symmark.wellbeing_hint", AppLanguage.ET)
         )
     }
@@ -51,7 +51,7 @@ class DayMarkExplanationTest {
         composeRule.onNodeWithText("Mis on päevamärge?").assertExists()
         composeRule.onNodeWithText(AppStrings.get("symmark.info_body", lang)).assertExists()
         composeRule.onNodeWithText(
-            "Päevamärge näitab, et sel päeval oli nähte, näiteks aevastamist või sügelevaid silmi.",
+            "Päevamärge näitab, et sel päeval esines jälgitav näht.",
             substring = true
         ).assertExists()
 

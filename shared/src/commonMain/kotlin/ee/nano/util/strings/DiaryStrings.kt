@@ -30,18 +30,20 @@ internal val DiaryStrings = mapOf(
     "calendar.med_active_legend"   to mapOf(AppLanguage.ET to "Ravim (aktiivne)",     AppLanguage.EN to "Medication (active)"),
     "calendar.med_planned_legend"  to mapOf(AppLanguage.ET to "Ravim (planeeritud)",   AppLanguage.EN to "Medication (planned)"),
     "symmark.wellbeing_hint"       to mapOf(
-        AppLanguage.ET to "Puuduta päeva, kui sel päeval oli nähte. Märge kehtib terve päeva kohta.",
-        AppLanguage.EN to "Tap a day if you had symptoms that day. The mark covers the whole day."
+        AppLanguage.ET to "Puuduta päeva, kui sel päeval esines jälgitav näht. Märge kehtib terve päeva kohta.",
+        AppLanguage.EN to "Tap a day if a tracked symptom occurred that day. The mark covers the whole day."
     ),
     "symmark.info_button"          to mapOf(AppLanguage.ET to "Teave päevamärke kohta", AppLanguage.EN to "About the marked day"),
     "symmark.info_title"           to mapOf(AppLanguage.ET to "Mis on päevamärge?",     AppLanguage.EN to "What is a marked day?"),
     "symmark.info_body"            to mapOf(
-        AppLanguage.ET to "Päevamärge näitab, et sel päeval oli nähte, näiteks aevastamist või sügelevaid silmi. " +
+        AppLanguage.ET to "Päevamärge näitab, et sel päeval esines jälgitav näht. " +
             "Märge kehtib terve päeva kohta, nagu ka õietolmu mõõtetulemus. " +
+            "Sümptomid ja nende raskusastme saad sisestada vahekaardil „Sümptom“. " +
             "Puuduta päeva, et märge panna või eemaldada. Kui päeval on märkus, avab puudutus märkuse. " +
             "Pika vajutusega saad lisada märkuse. Kui eemaldad märkusega päeva märke, jääb märkus alles.",
-        AppLanguage.EN to "A marked day shows that you had symptoms that day, such as sneezing or itchy eyes. " +
+        AppLanguage.EN to "A marked day shows that a tracked symptom occurred that day. " +
             "The mark covers the whole day, like the measured pollen value. " +
+            "You can enter symptoms and their severity on the Symptom tab. " +
             "Tap a day to add or remove the mark. If the day has a note, a tap opens the note. " +
             "Press and hold a day to add a note. Removing the mark of a day with a note keeps the note."
     ),
