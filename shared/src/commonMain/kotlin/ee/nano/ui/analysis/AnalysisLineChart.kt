@@ -262,7 +262,15 @@ fun AnalysisLineChart(
                             textAlign = ChartTextAlign.CENTER
                             isAntiAlias = true
                         }
-                        val badgeRadius = 8.dp.toPx()
+                        val maxStackIcons = 3
+                        val topLayout = symptomDayTopLayout(
+                            pxPerDp     = 1.dp.toPx(),
+                            digitHeight = badgePaint.descent() - badgePaint.ascent(),
+                            iconAscent  = stackIconPaint.ascent(),
+                            iconDescent = stackIconPaint.descent(),
+                            iconCount   = maxStackIcons
+                        )
+                        val badgeRadius = topLayout.badgeRadius
 
                         fun dayTopHalfWidth(date: String): Float {
                             if (!showSymptoms || date !in markedDates) return 0f
@@ -274,7 +282,7 @@ fun AnalysisLineChart(
                                 maxOf(
                                     if (badge != null) badgeRadius else 0f,
                                     if (isMarkedDay) markedIconPaint.measureText(markedDayIcon) / 2f else 0f,
-                                    icons.take(3).maxOfOrNull { stackIconPaint.measureText(it) / 2f } ?: 0f
+                                    icons.take(maxStackIcons).maxOfOrNull { stackIconPaint.measureText(it) / 2f } ?: 0f
                                 )
                             } else {
                                 rowIconPaint.measureText(icons.joinToString("")) / 2f
@@ -448,7 +456,7 @@ fun AnalysisLineChart(
                         }
 
                         fun drawSymptomDayTop(x: Float, isMarkedDay: Boolean, badgeFeeling: Int?, event: HealthEvent?) {
-                            val badgeCenterY = 10.dp.toPx()
+                            val badgeCenterY = topLayout.badgeCenterY
                             if (isMarkedDay) {
                                 drawChartText(drawContext.canvas, markedDayIcon, x, badgeCenterY, markedIconPaint)
                             }
@@ -464,8 +472,8 @@ fun AnalysisLineChart(
                             }
                             val icons = healthEventIcons(event, allSymptoms)
                             if (badgeFeeling != null || isMarkedDay) {
-                                icons.take(3).forEachIndexed { idx, icon ->
-                                    drawChartText(drawContext.canvas, icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), stackIconPaint)
+                                icons.take(maxStackIcons).forEachIndexed { idx, icon ->
+                                    drawChartText(drawContext.canvas, icon, x, topLayout.iconBaselines[idx], stackIconPaint)
                                 }
                             } else if (icons.isNotEmpty()) {
                                 val row     = icons.joinToString("")

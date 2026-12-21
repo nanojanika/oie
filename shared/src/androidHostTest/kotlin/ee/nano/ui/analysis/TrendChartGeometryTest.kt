@@ -7,6 +7,10 @@ import kotlin.math.roundToLong
 
 class TrendChartGeometryTest {
 
+    private companion object {
+        const val EDGE_TOLERANCE = 0.001f
+    }
+
     @Test
     fun `the first and last day sit the inset in from the edges`() {
         val count = 172
@@ -118,6 +122,46 @@ class TrendChartGeometryTest {
             assertEquals("ticks for $max: ${axis.ticks}", axis.ticks.size, axis.ticks.toSet().size)
             axis.ticks.forEach { tick -> assertEquals("tick $tick for $max", tick.roundToLong().toFloat(), tick, 0f) }
             shown.forEach { label -> assertTrue("label $label for $max", Regex("""^\d+k?$""").matches(label)) }
+        }
+    }
+
+    private fun layoutAt(fontScale: Float, pxPerDp: Float): Triple<SymptomDayTopLayout, Pair<Float, Float>, Float> {
+        val iconSize = 11f * fontScale * pxPerDp
+        val digitSize = 9f * fontScale * pxPerDp
+        val iconAscent = -0.95f * iconSize
+        val iconDescent = 0.25f * iconSize
+        val digitHeight = (0.93f + 0.24f) * digitSize
+        val layout = symptomDayTopLayout(pxPerDp, digitHeight, iconAscent, iconDescent, iconCount = 3)
+        return Triple(layout, iconAscent to iconDescent, digitHeight)
+    }
+
+    @Test
+    fun `at the default font size the symptom day top keeps its badge and icon positions`() {
+        listOf(1f, 2.625f).forEach { pxPerDp ->
+            val (layout, _, _) = layoutAt(fontScale = 1f, pxPerDp = pxPerDp)
+            assertEquals(8f * pxPerDp, layout.badgeRadius, 0.001f)
+            assertEquals(10f * pxPerDp, layout.badgeCenterY, 0.001f)
+            assertEquals(listOf(30f, 44f, 58f).map { it * pxPerDp }, layout.iconBaselines)
+        }
+    }
+
+    @Test
+    fun `at every font size the symptom icons start below the feeling badge and do not overlap`() {
+        listOf(1f, 1.3f, 1.5f, 2f).forEach { scale ->
+            listOf(1f, 2.625f).forEach { pxPerDp ->
+                val (layout, metrics, digitHeight) = layoutAt(scale, pxPerDp)
+                val (ascent, descent) = metrics
+                val badgeBottom = layout.badgeCenterY + layout.badgeRadius
+                assertTrue("badge cut at the top at $scale", layout.badgeCenterY - layout.badgeRadius >= 0f)
+                assertTrue("digit wider than the badge at $scale", digitHeight <= 2 * layout.badgeRadius)
+                assertTrue(
+                    "first icon top ${layout.iconBaselines.first() + ascent} above badge bottom $badgeBottom at $scale",
+                    layout.iconBaselines.first() + ascent >= badgeBottom - EDGE_TOLERANCE
+                )
+                layout.iconBaselines.zipWithNext().forEach { (upper, lower) ->
+                    assertTrue("icons overlap at $scale", lower + ascent >= upper + descent - EDGE_TOLERANCE)
+                }
+            }
         }
     }
 }

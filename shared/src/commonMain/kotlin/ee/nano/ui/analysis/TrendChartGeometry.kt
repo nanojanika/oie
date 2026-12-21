@@ -13,6 +13,37 @@ private const val HALF_DECADE = 5f
 
 private val NICE_STEPS = listOf(1f, 2f, HALF_DECADE, DECIMAL_BASE)
 
+private const val MIN_BADGE_RADIUS_DP = 8f
+
+private const val MIN_BADGE_CENTER_DP = 10f
+
+private const val BADGE_TOP_MARGIN_DP = 2f
+
+private const val BADGE_FILL_OF_DIGIT_HEIGHT = 0.75f
+
+private const val MIN_FIRST_ICON_OFFSET_DP = 20f
+
+private const val MIN_ICON_STEP_DP = 14f
+
+private const val ICON_GAP_DP = 1f
+
+internal data class SymptomDayTopLayout(val badgeRadius: Float, val badgeCenterY: Float, val iconBaselines: List<Float>)
+
+internal fun symptomDayTopLayout(
+    pxPerDp: Float,
+    digitHeight: Float,
+    iconAscent: Float,
+    iconDescent: Float,
+    iconCount: Int
+): SymptomDayTopLayout {
+    val radius = maxOf(MIN_BADGE_RADIUS_DP * pxPerDp, digitHeight * BADGE_FILL_OF_DIGIT_HEIGHT)
+    val center = maxOf(MIN_BADGE_CENTER_DP * pxPerDp, radius + BADGE_TOP_MARGIN_DP * pxPerDp)
+    val gap = ICON_GAP_DP * pxPerDp
+    val first = maxOf(center + MIN_FIRST_ICON_OFFSET_DP * pxPerDp, center + radius + gap - iconAscent)
+    val step = maxOf(MIN_ICON_STEP_DP * pxPerDp, iconDescent - iconAscent)
+    return SymptomDayTopLayout(radius, center, List(iconCount) { first + it * step })
+}
+
 internal data class TrendYAxis(val top: Float, val ticks: List<Float>)
 
 internal fun trendYAxis(maxValue: Float): TrendYAxis {
