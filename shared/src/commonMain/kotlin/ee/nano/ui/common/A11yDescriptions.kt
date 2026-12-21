@@ -102,6 +102,10 @@ fun analysisChartDescription(
             .replace("{start}", DateUtils.formatFullDate(dates.first(), lang))
             .replace("{end}", DateUtils.formatFullDate(dates.last(), lang))
     }
+    if (series.isNotEmpty()) {
+        sentences += AppStrings.get("chart.a11y.y_axis", lang)
+            .replace("{unit}", AppStrings.get("season.unit", lang))
+    }
     val inRange = dates.toSet()
     series.forEach { s ->
         val peak = s.points

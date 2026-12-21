@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -181,6 +182,7 @@ fun AnalysisLineChart(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        YAxisUnitLabel(largeWindow = largeWindow)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val screenWidth    = maxWidth
             val chartBodyWidth = (screenWidth - yAxisWidth) * localZoom
@@ -536,6 +538,20 @@ fun AnalysisLineChart(
             allSymptoms       = allSymptoms
         )
     }
+}
+
+@Composable
+private fun YAxisUnitLabel(largeWindow: Boolean, modifier: Modifier = Modifier) {
+    Text(
+        text     = AppStrings.get("season.unit", LocalAppLanguage.current),
+        color    = MaterialTheme.colorScheme.chartAxisLabel,
+        fontSize = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
+            .padding(start = Spacing.xxs, bottom = Spacing.xxs)
+            .clearAndSetSemantics { }
+    )
 }
 
 @Composable

@@ -3,6 +3,7 @@ package ee.nano.ui.analysis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToLong
 
 class TrendChartGeometryTest {
 
@@ -96,6 +97,27 @@ class TrendChartGeometryTest {
             assertTrue("top ${axis.top} below $max", axis.top >= max)
             assertEquals(axis.top, axis.ticks.first(), 0f)
             assertEquals(0f, axis.ticks.last(), 0f)
+        }
+    }
+
+    @Test
+    fun `the listed maxima get distinct whole-number ticks and labels`() {
+        val expected = mapOf(
+            1f to listOf("1", "0"),
+            2f to listOf("2", "1", "0"),
+            3f to listOf("3", "2", "1", "0"),
+            5f to listOf("6", "4", "2", "0"),
+            7f to listOf("8", "6", "4", "2", "0"),
+            40f to listOf("40", "30", "20", "10", "0"),
+            1500f to listOf("1500", "1k", "500", "0")
+        )
+        expected.forEach { (max, labels) ->
+            val axis = trendYAxis(max)
+            val shown = axis.ticks.map(::trendYAxisLabel)
+            assertEquals("labels for $max", labels, shown)
+            assertEquals("ticks for $max: ${axis.ticks}", axis.ticks.size, axis.ticks.toSet().size)
+            axis.ticks.forEach { tick -> assertEquals("tick $tick for $max", tick.roundToLong().toFloat(), tick, 0f) }
+            shown.forEach { label -> assertTrue("label $label for $max", Regex("""^\d+k?$""").matches(label)) }
         }
     }
 }

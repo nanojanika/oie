@@ -124,7 +124,8 @@ class A11yDescriptionsTest {
             )
         )
         assertEquals(
-            "Pollen chart 1 May 2026 – 2 May 2026. Total: highest 9 (2 May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
+            "Pollen chart 1 May 2026 – 2 May 2026. Vertical axis: pollen concentration, particles/m³. " +
+                "Total: highest 9 (2 May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
@@ -172,7 +173,8 @@ class A11yDescriptionsTest {
         )
         val dates = listOf("2026-05-01", "2026-05-02", "2026-05-03")
         assertEquals(
-            "Õietolmu graafik 1. mai 2026 – 3. mai 2026. Kask: suurim 88 (2. mai 2026). " +
+            "Õietolmu graafik 1. mai 2026 – 3. mai 2026. Püsttelg: õietolmu kontsentratsioon, tk/m³. " +
+                "Kask: suurim 88 (2. mai 2026). " +
                 "Kokku: suurim 12 (1. mai 2026). Märgitud päevi: 1, suurim sümptomi tunne 4/5",
             analysisChartDescription(
                 series, dates,
@@ -188,7 +190,7 @@ class A11yDescriptionsTest {
     fun `analysis chart summary leaves the symptom overlay out when it is hidden`() {
         val series = listOf(ChartSeries(null, "Total", listOf("2026-05-01" to 1f, "2026-05-02" to 2f), Color.Gray))
         assertEquals(
-            "Pollen chart 1 May 2026 – 2 May 2026. Total: highest 2 (2 May 2026)",
+            "Pollen chart 1 May 2026 – 2 May 2026. Vertical axis: pollen concentration, particles/m³. Total: highest 2 (2 May 2026)",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),

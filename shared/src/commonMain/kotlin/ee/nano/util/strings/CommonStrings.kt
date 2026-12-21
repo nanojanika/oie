@@ -128,6 +128,10 @@ internal val CommonStrings = mapOf(
     ),
     "chart.a11y.marked_days" to mapOf(AppLanguage.ET to "märgitud päevi: {count}", AppLanguage.EN to "marked days: {count}"),
     "chart.a11y.analysis"    to mapOf(AppLanguage.ET to "Õietolmu graafik {start} – {end}", AppLanguage.EN to "Pollen chart {start} – {end}"),
+    "chart.a11y.y_axis"      to mapOf(
+        AppLanguage.ET to "Püsttelg: õietolmu kontsentratsioon, {unit}",
+        AppLanguage.EN to "Vertical axis: pollen concentration, {unit}"
+    ),
     "chart.a11y.series"      to mapOf(AppLanguage.ET to "{label}: suurim {max} ({date})", AppLanguage.EN to "{label}: highest {max} ({date})"),
     "chart.a11y.feeling_max" to mapOf(AppLanguage.ET to "suurim sümptomi tunne {value}/5", AppLanguage.EN to "highest symptom feeling {value}/5"),
     "chart.a11y.symptom_days" to mapOf(AppLanguage.ET to "sümptomiga päevi: {count}", AppLanguage.EN to "symptom days: {count}"),
