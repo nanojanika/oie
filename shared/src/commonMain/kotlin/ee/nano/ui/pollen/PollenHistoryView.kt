@@ -1,5 +1,7 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.common.StandardCard
+import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
 import ee.nano.domain.enum.PollenStation
@@ -36,8 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -153,14 +153,7 @@ private fun DayCard(
     val totalIndex    = readings.dayTotal()
     val totalSeverity = readings.totalSeverity()
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    StandardCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.md)) {
 
             Row(
@@ -208,7 +201,7 @@ private fun DayCard(
                     Text(
                         text  = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
+                        color = MaterialTheme.colorScheme.cardHintText(0.40f)
                     )
                 }
             }

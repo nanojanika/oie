@@ -19,7 +19,7 @@ class SeverityTextContrastTest {
     private val schemes = mapOf("light" to LightColors, "dark" to DarkColors)
 
     private fun ColorScheme.bases(): Map<String, Color> =
-        mapOf("surface" to surface, "background" to background, "card" to surfaceColorAtElevation(1.dp))
+        mapOf("surface" to surface, "background" to background, "card" to cardContainer, "tinted card" to surfaceColorAtElevation(1.dp))
 
     private fun ColorScheme.over(color: Color, alpha: Float): Map<String, Color> =
         bases().mapValues { (_, base) -> color.copy(alpha = alpha).compositeOver(base) }

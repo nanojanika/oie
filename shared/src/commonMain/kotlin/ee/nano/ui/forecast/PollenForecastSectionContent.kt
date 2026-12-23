@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import ee.nano.ui.common.StandardCard
 import ee.nano.ui.common.describedByParent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -96,6 +97,7 @@ import ee.nano.ui.pollen.SpeciesLevelChip
 import ee.nano.ui.pollen.LevelWord
 import ee.nano.ui.pollen.TOTAL_CHIP_LEVEL_TAG
 import ee.nano.ui.theme.MedicationBlue
+import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.color
 import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
@@ -537,12 +539,7 @@ internal fun ForecastDayValueCard(
     val totalSeverity = PollenSeverity.fromDayTotal(totalIndex)
     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    StandardCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -590,7 +587,7 @@ internal fun ForecastDayValueCard(
                     Text(
                         text = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
+                        color = MaterialTheme.colorScheme.cardHintText(0.40f)
                     )
                 }
             }

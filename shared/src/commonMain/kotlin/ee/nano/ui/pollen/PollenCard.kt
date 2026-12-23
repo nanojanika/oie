@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +40,8 @@ import ee.nano.domain.enum.PollenTrend
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.PollenStats
+import ee.nano.ui.common.StandardCard
+import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.textColor
 import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
@@ -73,7 +74,7 @@ fun TrendArrow(trend: PollenTrend, modifier: Modifier = Modifier) {
 internal fun StatLabel(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+            color = MaterialTheme.colorScheme.cardHintText(0.45f))
         Text(value, style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f))
@@ -123,12 +124,7 @@ fun PollenCard(
 
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
 
-    Card(
-        modifier  = modifier.fillMaxWidth(),
-        shape     = MaterialTheme.shapes.medium,
-        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    StandardCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.lg)) {
 
             FlowRow(
@@ -159,7 +155,7 @@ fun PollenCard(
                                 imageVector        = Icons.Outlined.Info,
                                 contentDescription = AppStrings.get("pollen.info_about", lang)
                                     .replace("{name}", indicator.displayName(lang)),
-                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                tint               = MaterialTheme.colorScheme.cardHintText(0.45f),
                                 modifier           = Modifier.size(16.dp)
                             )
                         }
@@ -202,7 +198,7 @@ fun PollenCard(
                 Text(
                     text     = AppStrings.get("season.unit", lang),
                     style    = MaterialTheme.typography.bodyMedium,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    color    = MaterialTheme.colorScheme.cardHintText(0.45f),
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
@@ -246,7 +242,7 @@ fun PollenCard(
                     Text(
                         text  = timeLabel,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.cardHintText(0.45f)
                     )
                     if (measurement.isForecast) {
                         Text(

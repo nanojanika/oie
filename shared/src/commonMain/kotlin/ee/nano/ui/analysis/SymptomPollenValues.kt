@@ -36,6 +36,7 @@ import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.theme.nestedCardHintText
 import ee.nano.ui.theme.subtleDivider
 import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
@@ -366,7 +367,7 @@ private fun PollenValueItem(
                     Text(
                         text = "${pollenValue.totalCount}/${pollenValue.exposedCount} ($percentage%)",
                         style = MaterialTheme.typography.labelExtraSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.nestedCardHintText(0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -394,7 +395,7 @@ private fun PollenValueItem(
                                 Text(
                                     text = pollenValue.medicatedCount.toString(),
                                     style = MaterialTheme.typography.labelExtraSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.nestedCardHintText(0.7f)
                                 )
                                 if (pollenValue.nonMedicatedCount > 0) Spacer(Modifier.width(Spacing.xs))
                             }
@@ -404,7 +405,7 @@ private fun PollenValueItem(
                                 Text(
                                     text = pollenValue.nonMedicatedCount.toString(),
                                     style = MaterialTheme.typography.labelExtraSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.nestedCardHintText(0.7f)
                                 )
                             }
                         }

@@ -159,6 +159,21 @@ val ColorScheme.subtleDivider: Color
 val ColorScheme.sheetContainer: Color
     get() = surface
 
+val ColorScheme.cardContainer: Color
+    get() = if (isDark) surfaceContainer else surface
+
+val ColorScheme.cardOutline: Color?
+    get() = if (isDark) outlineVariant else null
+
+private const val DARK_CARD_HINT_ALPHA        = 0.55f
+private const val DARK_NESTED_CARD_HINT_ALPHA = 0.82f
+
+fun ColorScheme.cardHintText(alpha: Float): Color =
+    onSurface.copy(alpha = if (isDark) maxOf(alpha, DARK_CARD_HINT_ALPHA) else alpha)
+
+fun ColorScheme.nestedCardHintText(alpha: Float): Color =
+    onSurfaceVariant.copy(alpha = if (isDark) maxOf(alpha, DARK_NESTED_CARD_HINT_ALPHA) else alpha)
+
 private val DarkNeutral4  = Color(0xFF0D0F0B)
 private val DarkNeutral6  = Color(0xFF121410)
 private val DarkNeutral12 = Color(0xFF1E201C)

@@ -24,6 +24,7 @@ import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.ui.analysis.AnalysisLoadError
 import ee.nano.ui.analysis.sourceServerDetailKey
+import ee.nano.ui.theme.nestedCardHintText
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.PollenIndicator
@@ -397,7 +398,7 @@ private fun DetailedComparisonSection(
                         .replace("{unit}", unit)
                 } else "-",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.nestedCardHintText(0.6f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -413,7 +414,7 @@ private fun DetailedComparisonSection(
                         .replace("{unit}", unit)
                 } else "-",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.nestedCardHintText(0.6f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -501,7 +502,7 @@ private fun CohortHeader(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isSelected) FontWeight.Bold else null,
             color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    else MaterialTheme.colorScheme.nestedCardHintText(0.7f),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -510,7 +511,7 @@ private fun CohortHeader(
         Text(
             text = summary,
             style = MaterialTheme.typography.labelTiny,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.nestedCardHintText(0.6f),
             textAlign = TextAlign.Center,
             modifier = Modifier.describedByParent()
         )
@@ -560,7 +561,7 @@ private fun ComparisonItemRow(
                 Text(
                     text = "($medPercent%)",
                     style = MaterialTheme.typography.labelTiny,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.nestedCardHintText(0.6f)
                 )
             }
         }
@@ -578,7 +579,7 @@ private fun ComparisonItemRow(
                 Text(
                     text = "($nonMedPercent%)",
                     style = MaterialTheme.typography.labelTiny,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.nestedCardHintText(0.6f)
                 )
             }
         }

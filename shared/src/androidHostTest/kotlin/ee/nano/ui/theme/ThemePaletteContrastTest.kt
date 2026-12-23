@@ -18,9 +18,9 @@ class ThemePaletteContrastTest {
     private val schemes = mapOf("light" to LightColors, "dark" to DarkColors)
 
     private fun ColorScheme.lineBackdrops(): Map<String, Color> {
-        val card = surfaceColorAtElevation(1.dp)
+        val card = cardContainer
         return mapOf(
-            "surface" to surface, "background" to background, "card" to card,
+            "surface" to surface, "background" to background, "card" to card, "tinted card" to surfaceColorAtElevation(1.dp),
             "legend" to surfaceVariant.copy(alpha = 0.5f).compositeOver(card)
         )
     }
@@ -70,7 +70,7 @@ class ThemePaletteContrastTest {
     @Test
     fun `chart axis labels read at 4,5 to 1 in both schemes`() {
         schemes.forEach { (name, scheme) ->
-            scheme.backdrops().forEach { (bgName, bg) -> assertAtLeast(4.5f, scheme.chartAxisLabel, bg, "$name axis on $bgName") }
+            (scheme.backdrops() + ("card" to scheme.cardContainer)).forEach { (bgName, bg) -> assertAtLeast(4.5f, scheme.chartAxisLabel, bg, "$name axis on $bgName") }
         }
     }
 

@@ -4,6 +4,7 @@ import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.common.CheckboxMenuItem
 import ee.nano.ui.common.MonitoredSymptomSelector
+import ee.nano.ui.common.StandardCard
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.rememberIsLargeWindow
 import ee.nano.ui.common.rememberIsWiderThanTall
@@ -29,8 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -386,13 +385,10 @@ private fun DataContentArea(
         compactHeight       -> 260.dp
         else                -> 220.dp
     }
-    Card(
-        modifier  = Modifier
+    StandardCard(
+        modifier = Modifier
             .widthIn(max = 1200.dp)
-            .fillMaxSize(),
-        shape     = MaterialTheme.shapes.medium,
-        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            .fillMaxSize()
     ) {
         Box(modifier = Modifier.fillMaxSize().padding(Spacing.md)) {
             when {

@@ -46,7 +46,7 @@ val ColorScheme.chartGridLine: Color
     get() = Color.Gray.copy(alpha = 0.25f)
 
 val ColorScheme.forecastLineLegend: Color
-    get() = Color.Gray.copy(alpha = 0.6f)
+    get() = if (isDark) onSurfaceVariant.copy(alpha = 0.6f) else Color.Gray.copy(alpha = 0.6f)
 
 @Immutable
 data class PersonColor(val accent: Color, val label: Color)

@@ -23,6 +23,7 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.ui.common.standardCardBorder
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.MedicationStripAlpha
@@ -148,7 +149,7 @@ fun MedicationListSection(
                     colors    = CardDefaults.cardColors(
                         containerColor = color.copy(alpha = highlight.cardAlpha(entry.id))
                     ),
-                    border    = highlight.cardBorder(entry.id),
+                    border    = highlight.cardBorder(entry.id) ?: standardCardBorder(),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
                     Row(

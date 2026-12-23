@@ -31,6 +31,7 @@ import ee.nano.ui.common.LanguageSwitcher
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.describedByParent
+import ee.nano.ui.common.standardCardBorder
 import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.util.AppLanguage
@@ -242,6 +243,7 @@ fun MedicationDayContent(
                     modifier  = Modifier.fillMaxWidth(),
                     shape     = MaterialTheme.shapes.medium,
                     colors    = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
+                    border    = standardCardBorder(),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
                     Row(

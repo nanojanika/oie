@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +44,7 @@ import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.common.StandardCard
 import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.ui.pollen.SeverityLegendRow
 import ee.nano.ui.pollen.severityRangeLabel
@@ -191,13 +190,11 @@ internal fun CorrelationResultCard(
         ) {
         item(key = "correlation-summary") {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Card(
+                StandardCard(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    elevation = 2.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(Spacing.lg),

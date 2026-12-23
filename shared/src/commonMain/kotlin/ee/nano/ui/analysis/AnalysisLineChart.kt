@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.theme.cardContainer
+import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.ChartTextAlign
 import ee.nano.ui.common.ChartTextPaint
@@ -162,7 +164,7 @@ fun AnalysisLineChart(
     val largeWindow    = rememberIsLargeWindow()
     val axisLabelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
     val gridLineColor  = MaterialTheme.colorScheme.chartGridLine
-    val chartSurface   = MaterialTheme.colorScheme.surface
+    val chartSurface   = MaterialTheme.colorScheme.cardContainer
     val yAxisWidth     = if (largeWindow) 52.dp else 44.dp
     val vPadding       = 0.08f
 
@@ -778,7 +780,7 @@ private fun LegendItem(
 
 @Composable
 private fun LegendLineSwatch(color: Color, thicknessDp: Float, dashed: Boolean, symptomDayMarker: Boolean) {
-    val haloColor = MaterialTheme.colorScheme.surface
+    val haloColor = MaterialTheme.colorScheme.cardContainer
     Canvas(
         modifier = Modifier
             .size(width = 16.dp, height = if (symptomDayMarker) 12.dp else 8.dp)
@@ -821,7 +823,7 @@ private fun EmptyChartPlaceholder(modifier: Modifier) {
         Text(
             text  = AppStrings.get("analysis.no_data_period", LocalAppLanguage.current),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            color = MaterialTheme.colorScheme.cardHintText(0.45f)
         )
     }
 }
