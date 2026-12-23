@@ -56,8 +56,6 @@ class GetEffectivenessTimelineUseCase(
             
             val evidence = (evidenceResult as Result.Success).data
             
-            if (!evidence.isComplete) return Result.Loading
-
             val recordStationsByDate = HashMap<String, MutableSet<PollenStation>>()
             evidence.diaryEntries.forEach {
                 recordStationsByDate.getOrPut(DateUtils.dayKey(it.date)) { linkedSetOf() } += PollenStation.fromIdOrDefault(it.stationId)
@@ -266,7 +264,8 @@ class GetEffectivenessTimelineUseCase(
                 sortedComparisons,
                 unavailableStations,
                 selectedStation = station.takeIf { DateUtils.generateDateSequence(start, end).any { it !in recordStationsByDate } },
-                savedCopyUpTo = fetched.flatMap { it.second.orEmpty() }.savedCopyUpTo()
+                savedCopyUpTo = fetched.flatMap { it.second.orEmpty() }.savedCopyUpTo(),
+                deviceRecordsOnly = !evidence.isComplete
             ))
         } catch (e: CancellationException) {
             throw e

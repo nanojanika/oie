@@ -146,6 +146,13 @@ fun MedicationComparisonOverview(
                             warning = true
                         )
                     }
+                    if (uiState.analysis.deviceRecordsOnly) {
+                        InfoNote(
+                            text = AppStrings.get("analysis.device_records_only", lang),
+                            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                            warning = true
+                        )
+                    }
                     uiState.analysis.savedCopyUpTo?.let { upTo ->
                         SavedPollenCopyNote(upTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
                     }

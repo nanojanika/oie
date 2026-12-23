@@ -8,6 +8,10 @@ internal val EffectivenessStrings = mapOf(
         AppLanguage.ET to "Analüüsiperiood on liiga pikk. Vali ajavahemik, mis ei ületa ühte aastat.",
         AppLanguage.EN to "Analysis period is too long. Select a range that does not exceed one year."
     ),
+    "analysis.device_records_only" to mapOf(
+        AppLanguage.ET to "Teistes seadmetes lisatud kirjeid ei õnnestunud laadida – võrdluses ja ajajoonel on ainult selle seadme kirjed.",
+        AppLanguage.EN to "Records added on other devices could not be loaded – the comparison and timeline use only the records on this device."
+    ),
     "timeline.retry" to mapOf(AppLanguage.ET to "Proovi uuesti", AppLanguage.EN to "Try again"),
     "timeline.empty" to mapOf(AppLanguage.ET to "Andmed puuduvad valitud vahemikus", AppLanguage.EN to "No data for selected range"),
     "timeline.pollen.none" to mapOf(AppLanguage.ET to "Ei ole", AppLanguage.EN to "None"),

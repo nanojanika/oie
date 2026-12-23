@@ -28,6 +28,7 @@ import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
@@ -180,15 +181,15 @@ class EffectivenessEvidenceRepositoryImplTest {
     }
 
     @Test
-    fun `a child's evidence is incomplete until its courses and medications arrive`() = runTest {
+    fun `a child's evidence is an error, never days without medication, until its courses and medications arrive`() = runTest {
         val childUid = "child_1"
         diaryDetails.value = mapOf(childUid to emptyList())
         symptomMarks.value = mapOf(childUid to emptyList())
         val target = PersonTarget.LinkedChild(childUid)
 
-        assertEquals(false, (repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) as Result.Success).data.isComplete)
+        assertTrue(repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) is Result.Error)
         medicationEntries.value = mapOf(childUid to emptyList())
-        assertEquals(false, (repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) as Result.Success).data.isComplete)
+        assertTrue(repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) is Result.Error)
         medicationRecords.value = mapOf(childUid to emptyList())
         assertEquals(true, (repository.getEvidenceInRange("2026-06-01", "2026-06-10", target) as Result.Success).data.isComplete)
     }
@@ -517,6 +518,60 @@ class EffectivenessEvidenceRepositoryImplTest {
         val evidence = evidence(repository, PersonTarget.ManagedDependent("dep"))
         assertEquals(true, evidence.isComplete)
         assertEquals(listOf(5L), evidence.diaryEntries.map { it.id })
+    }
+
+    @Test
+    fun `when the cloud does not answer the owner's and a dependent's device records are read after a short wait`() = runTest {
+        roomDiary.insertEntry(DiaryEntry(id = 1L, date = "2026-06-02", createdAt = CREATED_AT))
+        roomDiary.insertEntry(DiaryEntry(id = 5L, date = "2026-06-03", targetUid = "dep", createdAt = CREATED_AT))
+        val repository = merging()
+        sync.currentUid.value = "me"
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Isa", avatar = "👴", colorIndex = 0))
+
+        val own = evidence(repository, PersonTarget.Self)
+        assertEquals(listOf(1L), own.diaryEntries.map { it.id })
+        assertEquals(false, own.isComplete)
+        assertEquals(CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+
+        val dependent = evidence(repository, PersonTarget.ManagedDependent("dep"))
+        assertEquals(listOf(5L), dependent.diaryEntries.map { it.id })
+        assertEquals(false, dependent.isComplete)
+        assertEquals("each person is waited for", 2 * CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a cloud that did not answer is not waited for again until it has answered`() = runTest {
+        val repository = merging()
+        sync.currentUid.value = "me"
+        val changes = changesOf(repository, PersonTarget.Self)
+        evidence(repository, PersonTarget.Self)
+        roomDiary.insertEntry(DiaryEntry(id = 1L, date = "2026-06-02", createdAt = CREATED_AT))
+
+        assertEquals(listOf(1L), evidence(repository, PersonTarget.Self).diaryEntries.map { it.id })
+        assertEquals("no second wait", CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+
+        sync.linkedParentsSettled.value = true
+        sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "self:$it" }
+        assertEquals("the answer reloads by itself", 1, changes.size)
+        assertEquals(true, evidence(repository, PersonTarget.Self).isComplete)
+
+        sync.settledListenerKeys.value = emptySet()
+        assertEquals(false, evidence(repository, PersonTarget.Self).isComplete)
+        assertEquals("waited for afresh after an answer", 2 * CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `an answer during the wait ends it with complete evidence`() = runTest {
+        val repository = merging()
+        sync.currentUid.value = "me"
+        backgroundScope.launch {
+            delay(1_000L)
+            sync.linkedParentsSettled.value = true
+            sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "self:$it" }
+        }
+
+        assertEquals(true, evidence(repository, PersonTarget.Self).isComplete)
+        assertEquals(1_000L, testScheduler.currentTime)
     }
 
     @Test

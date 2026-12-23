@@ -21,7 +21,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import ee.nano.util.AppLog
+
+internal const val CLOUD_ANSWER_WAIT_MS = 5_000L
 
 class EffectivenessEvidenceRepositoryImpl(
     private val records:              PersonRecordsReader,
@@ -34,6 +37,7 @@ class EffectivenessEvidenceRepositoryImpl(
 
     private val loadedContentLock = SynchronizedObject()
     private val loadedContent = mutableMapOf<String, List<Any?>>()
+    private val unanswered = mutableSetOf<String>()
 
     override fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> {
         val label = labelOf(target)
@@ -72,10 +76,19 @@ class EffectivenessEvidenceRepositoryImpl(
         end: String,
         read: suspend (catalog: List<SymptomRecord>) -> PersonRecords
     ): Result<EffectivenessEvidence> {
-        if (!isSynced(target)) return Result.Success(incompleteEvidence())
+        val synced = awaitSynced(target)
         val catalog = symptomCatalog.getAllSymptomsOnce()
         val catalogue = SyncedSymptomCatalogue(catalog, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-        return Result.Success(read(catalog).toEffectivenessEvidence(start..end, catalogue))
+        return Result.Success(read(catalog).toEffectivenessEvidence(start..end, catalogue).copy(isComplete = synced))
+    }
+
+    private suspend fun awaitSynced(target: PersonTarget): Boolean {
+        val label = labelOf(target)
+        val alreadyWaited = synchronized(loadedContentLock) { label in unanswered }
+        val synced = isSynced(target) ||
+            (!alreadyWaited && withTimeoutOrNull(CLOUD_ANSWER_WAIT_MS) { readinessOf(target).first { it } } == true)
+        synchronized(loadedContentLock) { if (synced) unanswered -= label else unanswered += label }
+        return synced
     }
 
     private fun labelOf(target: PersonTarget): String = when (target) {
@@ -154,19 +167,14 @@ class EffectivenessEvidenceRepositoryImpl(
             }
         }
 
+        withTimeoutOrNull(CLOUD_ANSWER_WAIT_MS) { contentOf(PersonTarget.LinkedChild(uid)).first { hasChildSnapshot(uid) } }
+        if (!hasChildSnapshot(uid)) return Result.Error("Linked-person records have not arrived")
+
         val diaryDetailsByChild = linkedChildrenData.childrenDiaryDetails.value
         val symptomMarksByChild = linkedChildrenData.childrenSymptomMarks.value
         val medicationEntriesByChild = linkedChildrenData.childrenMedicationEntries.value
         val medicationRecordsByChild = linkedChildrenData.childrenMedicationRecords.value
         
-        val hasCompleteSnapshot = (syncAuth.currentUid.value != null) &&
-            diaryDetailsByChild.containsKey(uid) &&
-            symptomMarksByChild.containsKey(uid) &&
-            medicationEntriesByChild.containsKey(uid) &&
-            medicationRecordsByChild.containsKey(uid)
-            
-        if (!hasCompleteSnapshot) return Result.Success(incompleteEvidence())
-
         val diaryDetails = diaryDetailsByChild.getValue(uid)
         val symptomMarks = symptomMarksByChild.getValue(uid)
         val medicationEntries = medicationEntriesByChild.getValue(uid)
@@ -223,15 +231,11 @@ class EffectivenessEvidenceRepositoryImpl(
         )
     }
 
-    private fun incompleteEvidence() = EffectivenessEvidence(
-        diaryEntries = emptyList(),
-        symptomMarks = emptyList(),
-        diarySymptoms = emptyList(),
-        medicationEntries = emptyList(),
-        symptomRecords = emptyList(),
-        medicationRecords = emptyList(),
-        isComplete = false
-    )
+    private fun hasChildSnapshot(uid: String): Boolean = syncAuth.currentUid.value != null &&
+        uid in linkedChildrenData.childrenDiaryDetails.value &&
+        uid in linkedChildrenData.childrenSymptomMarks.value &&
+        uid in linkedChildrenData.childrenMedicationEntries.value &&
+        uid in linkedChildrenData.childrenMedicationRecords.value
 
     private companion object {
         const val TAG = "EffectivenessEvidence"

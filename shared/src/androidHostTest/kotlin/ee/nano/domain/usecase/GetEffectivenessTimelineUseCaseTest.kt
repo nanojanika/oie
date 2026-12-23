@@ -271,7 +271,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `returns Loading when evidence is incomplete`() = runTest {
+    fun `incomplete evidence is analysed and marked as this device's records only`() = runTest {
         coEvery { pollenRepository.getPollenData(any(), any()) } returns emptyList()
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
             EffectivenessEvidence(
@@ -285,9 +285,11 @@ class GetEffectivenessTimelineUseCaseTest {
             )
         )
 
-        val result = useCase("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
+        val result = useCase("2026-06-01", "2026-06-10", PersonTarget.Self)
 
-        assertEquals(Result.Loading, result)
+        val analysis = (result as Result.Success).data
+        assertEquals(10, analysis.timeline.size)
+        assertEquals(true, analysis.deviceRecordsOnly)
     }
 
     @Test

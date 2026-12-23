@@ -8,7 +8,8 @@ data class EffectivenessAnalysis(
     val pollenComparisons: List<PollenComparison>,
     val unavailableStations: Set<PollenStation> = emptySet(),
     val selectedStation: PollenStation? = null,
-    val savedCopyUpTo: String? = null
+    val savedCopyUpTo: String? = null,
+    val deviceRecordsOnly: Boolean = false
 ) {
     val failedSelectedStation: PollenStation?
         get() = selectedStation?.takeIf { it in unavailableStations }
