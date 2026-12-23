@@ -14,12 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +33,7 @@ import ee.nano.domain.enum.PollenTrend
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.PollenStats
+import ee.nano.ui.common.LabelledInfoButton
 import ee.nano.ui.common.StandardCard
 import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.textColor
@@ -137,28 +131,27 @@ fun PollenCard(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Text(indicator?.icon ?: "🌿", fontSize = EmojiSize.Card)
-                    Text(
-                        text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
-                        style      = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines   = 1,
-                        overflow   = TextOverflow.Ellipsis,
-                        modifier   = Modifier.weight(1f, fill = false)
-                    )
-                    if (indicator != null) {
-                        val infoState = AppStrings.get(if (descriptionExpanded) "a11y.expanded" else "a11y.collapsed", lang)
-                        IconButton(
-                            onClick  = { descriptionExpanded = !descriptionExpanded },
-                            modifier = Modifier.semantics { stateDescription = infoState }
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Outlined.Info,
-                                contentDescription = AppStrings.get("pollen.info_about", lang)
-                                    .replace("{name}", indicator.displayName(lang)),
-                                tint               = MaterialTheme.colorScheme.cardHintText(0.45f),
-                                modifier           = Modifier.size(16.dp)
-                            )
-                        }
+                    val name: @Composable (Modifier) -> Unit = { nameModifier ->
+                        Text(
+                            text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
+                            style      = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines   = 1,
+                            overflow   = TextOverflow.Ellipsis,
+                            modifier   = nameModifier
+                        )
+                    }
+                    if (indicator == null) {
+                        name(Modifier.weight(1f, fill = false))
+                    } else {
+                        LabelledInfoButton(
+                            description = AppStrings.get("pollen.info_about", lang)
+                                .replace("{name}", indicator.displayName(lang)),
+                            onClick     = { descriptionExpanded = !descriptionExpanded },
+                            modifier    = Modifier.weight(1f, fill = false),
+                            expanded    = descriptionExpanded,
+                            label       = name
+                        )
                     }
                 }
                 Row(

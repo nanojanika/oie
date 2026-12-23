@@ -2,27 +2,19 @@ package ee.nano.ui.analysis
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.MeasuredPollenFailure
 import ee.nano.domain.model.savedCopyUpTo
+import ee.nano.ui.common.InfoNote
 import ee.nano.ui.common.SOURCE_SERVER_ERROR_KEY
 import ee.nano.ui.common.sourceAwareErrorMessageKey
 import ee.nano.ui.pollen.PollenLevelLegendRow
@@ -98,43 +90,20 @@ internal fun MeasuredPollenMissingNote(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
-    Surface(
-        modifier = modifier.fillMaxWidth().testTag(MEASURED_POLLEN_MISSING_NOTE_TAG),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(
-            modifier = Modifier.padding(start = Spacing.md, top = Spacing.md, end = Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Column(
-                    modifier = Modifier.semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    Text(
-                        text = AppStrings.get(measuredMissingKey(viewMode), lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = AppStrings.get(measuredFailureKey(failure), lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.testTag(ANALYSIS_ERROR_DETAIL_TAG)
-                    )
-                }
-                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End), shape = MaterialTheme.shapes.small) {
-                    Text(AppStrings.get("error.retry", lang))
-                }
+    InfoNote(
+        modifier = modifier.testTag(MEASURED_POLLEN_MISSING_NOTE_TAG),
+        warning = true,
+        action = {
+            TextButton(onClick = onRetry, shape = MaterialTheme.shapes.small) {
+                Text(AppStrings.get("error.retry", lang))
             }
         }
+    ) {
+        Text(AppStrings.get(measuredMissingKey(viewMode), lang))
+        Text(
+            text = AppStrings.get(measuredFailureKey(failure), lang),
+            modifier = Modifier.testTag(ANALYSIS_ERROR_DETAIL_TAG)
+        )
     }
 }
 

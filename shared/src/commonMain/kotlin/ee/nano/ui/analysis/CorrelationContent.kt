@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.ui.common.InfoNote
 import ee.nano.ui.common.RowIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -588,10 +589,12 @@ private fun ColorLegend() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        SeverityLegendRow(spacing = 16.dp) {
+        SeverityLegendRow(
+            spacing = 16.dp,
+            last = { LegendItem(ee.nano.ui.theme.SeverityHigh, severityRangeLabel(PollenSeverity.HIGH, null, lang)) }
+        ) {
             LegendItem(ee.nano.ui.theme.SeverityLow, severityRangeLabel(PollenSeverity.LOW, null, lang))
             LegendItem(ee.nano.ui.theme.SeverityModerate, severityRangeLabel(PollenSeverity.MODERATE, null, lang))
-            LegendItem(ee.nano.ui.theme.SeverityHigh, severityRangeLabel(PollenSeverity.HIGH, null, lang))
         }
     }
 }
@@ -711,48 +714,17 @@ private fun UnavailableLocationsNote(
 ) {
     val names = stations.sortedBy { it.id }.joinToString(", ") { it.name(lang) }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Text("ℹ️", fontSize = EmojiSize.Control, modifier = Modifier.clearAndSetSemantics {})
-            Text(
-                text = formatTemplate(
-                    AppStrings.getPlural("analysis.overlaps_location_unavailable", excludedRecordCount, lang),
-                    names,
-                    excludedRecordCount,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-    }
+    InfoNote(
+        text = formatTemplate(
+            AppStrings.getPlural("analysis.overlaps_location_unavailable", excludedRecordCount, lang),
+            names,
+            excludedRecordCount,
+        ),
+        warning = true
+    )
 }
 
 @Composable
 private fun MissingPollenDataInfo(lang: AppLanguage) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Text("ℹ️", fontSize = EmojiSize.Control, modifier = Modifier.clearAndSetSemantics {})
-            Text(
-                text = AppStrings.get("analysis.missing_pollen_data", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-    }
+    InfoNote(AppStrings.get("analysis.missing_pollen_data", lang))
 }

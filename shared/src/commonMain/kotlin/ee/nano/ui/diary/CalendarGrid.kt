@@ -68,8 +68,7 @@ fun CalendarLegend(modifier: Modifier = Modifier) {
 fun CalendarLegendItem(
     label: String,
     modifier: Modifier = Modifier,
-    labelModifier: Modifier = Modifier,
-    trailing: @Composable () -> Unit = {},
+    labelContent: @Composable (String) -> Unit = { CalendarLegendLabel(it) },
     marker: @Composable () -> Unit
 ) {
     Row(
@@ -78,14 +77,18 @@ fun CalendarLegendItem(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Box(contentAlignment = Alignment.Center) { marker() }
-        Text(
-            text     = label,
-            style    = MaterialTheme.typography.labelExtraSmall,
-            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
-            modifier = labelModifier
-        )
-        trailing()
+        labelContent(label)
     }
+}
+
+@Composable
+internal fun CalendarLegendLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text     = text,
+        style    = MaterialTheme.typography.labelExtraSmall,
+        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
+        modifier = modifier
+    )
 }
 
 @Composable

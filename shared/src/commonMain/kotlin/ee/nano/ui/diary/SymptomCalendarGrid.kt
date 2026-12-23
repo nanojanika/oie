@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.LabelledInfoButton
 import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
@@ -11,11 +12,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
@@ -37,7 +34,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.common.symptomDayDescription
 import ee.nano.ui.theme.color
@@ -276,9 +272,8 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         CalendarLegendItem(
-            label         = AppStrings.get("calendar.legend.symptom", lang),
-            labelModifier = Modifier.testTag("symptom-legend-label"),
-            trailing      = { DayMarkInfoButton() }
+            label        = AppStrings.get("calendar.legend.symptom", lang),
+            labelContent = { DayMarkInfoButton(label = it) }
         ) {
             MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
         }
@@ -291,16 +286,15 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DayMarkInfoButton() {
+private fun DayMarkInfoButton(label: String) {
     val lang = LocalAppLanguage.current
     var showInfo by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { showInfo = true }, modifier = Modifier.testTag(DAY_MARK_INFO_TAG)) {
-        Icon(
-            imageVector        = Icons.Outlined.Info,
-            contentDescription = AppStrings.get("symmark.info_button", lang),
-            tint               = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
-            modifier           = Modifier.size(SymptomCalendarDefaults.INFO_ICON_SIZE)
-        )
+    LabelledInfoButton(
+        description = AppStrings.get("symmark.info_button", lang),
+        onClick     = { showInfo = true },
+        modifier    = Modifier.testTag(DAY_MARK_INFO_TAG)
+    ) { labelModifier ->
+        CalendarLegendLabel(label, labelModifier)
     }
     if (showInfo) {
         AlertDialog(

@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.ChipWithTrailingAction
+import ee.nano.ui.common.LabelledInfoButton
 import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.ValueSlider
 import ee.nano.ui.common.rememberDoneClearsFocus
@@ -35,14 +36,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SliderDefaults
@@ -202,26 +201,18 @@ fun SymptomPicker(
         }
 
         if (selectedSymptoms.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            LabelledInfoButton(
+                description = AppStrings.get("allergen.level_info_button", lang),
+                onClick     = { showInfo = !showInfo },
+                modifier    = Modifier.testTag("symptom-strength-info"),
+                expanded    = showInfo
+            ) { labelModifier ->
                 Text(
-                    text  = AppStrings.get("symptom.strength_heading", lang),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                    text     = AppStrings.get("symptom.strength_heading", lang),
+                    style    = MaterialTheme.typography.labelSmall,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    modifier = labelModifier
                 )
-                val infoState = AppStrings.get(if (showInfo) "a11y.expanded" else "a11y.collapsed", lang)
-                IconButton(
-                    onClick  = { showInfo = !showInfo },
-                    modifier = Modifier
-                        .testTag("symptom-strength-info")
-                        .semantics { stateDescription = infoState }
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = AppStrings.get("allergen.level_info_button", lang),
-                        tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        modifier   = Modifier.size(14.dp)
-                    )
-                }
             }
             androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
                 Text(

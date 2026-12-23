@@ -1,20 +1,16 @@
 package ee.nano.ui.pollen
 
+import ee.nano.ui.common.InfoButton
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -68,14 +64,11 @@ fun SeverityInfoButton(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
-    IconButton(onClick = { showSheet = true }, modifier = modifier) {
-        Icon(
-            imageVector        = Icons.Outlined.Info,
-            contentDescription = AppStrings.get("severity.thresholds.info_cd", lang),
-            tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-            modifier           = Modifier.size(16.dp)
-        )
-    }
+    InfoButton(
+        description = AppStrings.get("severity.thresholds.info_cd", lang),
+        onClick = { showSheet = true },
+        modifier = modifier
+    )
 
     if (showSheet) {
         SeverityThresholdsSheet(onDismiss = { showSheet = false })

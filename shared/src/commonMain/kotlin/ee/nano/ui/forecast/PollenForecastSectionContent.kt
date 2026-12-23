@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import ee.nano.ui.common.InfoNote
 import ee.nano.ui.common.StandardCard
 import ee.nano.ui.common.describedByParent
 import androidx.compose.animation.AnimatedVisibility
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -478,7 +478,7 @@ internal fun TrendsView(
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
 
-        item { ForecastSpeciesInfoCard(lang) }
+        item { ForecastSpeciesInfoNote(lang) }
     }
 }
 
@@ -518,7 +518,7 @@ internal fun ValuesView(
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
 
-        item { ForecastSpeciesInfoCard(lang) }
+        item { ForecastSpeciesInfoNote(lang) }
     }
 }
 
@@ -737,10 +737,12 @@ private fun ForecastBannerDisclaimers(lang: AppLanguage) {
 @Composable
 private fun ForecastBannerLegend(compactHeight: Boolean, lang: AppLanguage) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
+        SeverityLegendRow(
+            spacing = if (compactHeight) 16.dp else 20.dp,
+            last = { ForecastLegendSeverityItem(PollenSeverity.HIGH, severityRangeLabel(PollenSeverity.HIGH, null, lang)) }
+        ) {
             ForecastLegendSeverityItem(PollenSeverity.LOW, severityRangeLabel(PollenSeverity.LOW, null, lang))
             ForecastLegendSeverityItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, null, lang))
-            ForecastLegendSeverityItem(PollenSeverity.HIGH, severityRangeLabel(PollenSeverity.HIGH, null, lang))
         }
 
         FlowRow(
@@ -811,44 +813,15 @@ private fun forecastPeriodText(days: List<PollenForecastDay>, lang: AppLanguage)
 }
 
 @Composable
-private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+private fun ForecastSpeciesInfoNote(lang: AppLanguage) {
+    InfoNote {
+        Text(
+            text = AppStrings.get("forecast.species_info.title", lang),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
         )
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Icon(
-                Icons.Outlined.Info,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(
-                    text = AppStrings.get("forecast.species_info.title", lang),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = forecastSpeciesInfoBody(lang),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                )
-                Text(
-                    text = AppStrings.get("forecast.horizon_info.body", lang),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                )
-            }
-        }
+        Text(forecastSpeciesInfoBody(lang))
+        Text(AppStrings.get("forecast.horizon_info.body", lang))
     }
 }
 
@@ -885,38 +858,15 @@ private fun ForecastLegendTrendItem(trend: PollenTrend, label: String) {
 @Composable
 private fun PartialDataNote(speciesKeys: List<String>) {
     val lang = LocalAppLanguage.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-        ) {
-            Text(
-                text = AppStrings.get("forecast.partial.title", lang),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(
-                text = AppStrings.get("forecast.partial.body", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(
-                text = speciesKeys.joinToString(", ") { speciesNameForKey(it, lang) },
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(
-                text = AppStrings.get("forecast.partial.footer", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
+    InfoNote {
+        Text(
+            text = AppStrings.get("forecast.partial.title", lang),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(AppStrings.get("forecast.partial.body", lang))
+        Text(text = speciesKeys.joinToString(", ") { speciesNameForKey(it, lang) }, fontWeight = FontWeight.Bold)
+        Text(AppStrings.get("forecast.partial.footer", lang))
     }
 }
 

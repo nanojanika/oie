@@ -213,29 +213,36 @@ internal fun BannerLastMeasuredLine(text: String, modifier: Modifier = Modifier)
 }
 
 @Composable
-internal fun SeverityLegendRow(spacing: Dp, modifier: Modifier = Modifier, items: @Composable () -> Unit) {
-    Row(
-        modifier          = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+internal fun SeverityLegendRow(
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+    last: (@Composable () -> Unit)? = null,
+    items: @Composable () -> Unit
+) {
+    FlowRow(
+        modifier              = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement   = Arrangement.spacedBy(Spacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        FlowRow(
-            modifier              = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            items()
+        items()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (last != null) Box(modifier = Modifier.weight(1f, fill = false)) { last() }
+            SeverityInfoButton()
         }
-        SeverityInfoButton()
     }
 }
 
 @Composable
 internal fun PollenLevelLegendRow(indicator: PollenIndicator?, spacing: Dp, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    SeverityLegendRow(spacing = spacing, modifier = modifier) {
+    SeverityLegendRow(
+        spacing = spacing,
+        modifier = modifier,
+        last = { PollenSeverityLegendItem(PollenSeverity.HIGH, severityRangeLabel(PollenSeverity.HIGH, indicator, lang)) }
+    ) {
         PollenSeverityLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, indicator, lang))
         PollenSeverityLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, indicator, lang))
-        PollenSeverityLegendItem(PollenSeverity.HIGH,     severityRangeLabel(PollenSeverity.HIGH, indicator, lang))
     }
 }
 

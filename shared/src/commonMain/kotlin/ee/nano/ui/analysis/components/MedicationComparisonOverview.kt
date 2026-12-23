@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis.components
 
+import ee.nano.ui.common.InfoNote
 import ee.nano.ui.common.RowIcon
 import ee.nano.ui.common.describedByParent
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -138,7 +138,13 @@ fun MedicationComparisonOverview(
                     EmptyState(lang)
                 } else {
                     unavailableSelectedCityNote(uiState.analysis, lang)?.let { note ->
-                        UnavailableSelectedCityNote(note)
+                        InfoNote(
+                            text = note,
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+                                .testTag(MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG),
+                            warning = true
+                        )
                     }
                     uiState.analysis.savedCopyUpTo?.let { upTo ->
                         SavedPollenCopyNote(upTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
@@ -204,36 +210,6 @@ internal fun unavailableSelectedCityNote(analysis: EffectivenessAnalysis, lang: 
         AppStrings.get("analysis.effectiveness.selected_city_unavailable", lang),
         station.name(lang),
     )
-}
-
-@Composable
-private fun UnavailableSelectedCityNote(text: String) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
-            .testTag(MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.md).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-    }
 }
 
 @Composable

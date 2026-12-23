@@ -33,7 +33,7 @@ internal val DiaryStrings = mapOf(
         AppLanguage.ET to "Puuduta päeva, kui sel päeval esines jälgitav näht. Märge kehtib terve päeva kohta.",
         AppLanguage.EN to "Tap a day if a tracked symptom occurred that day. The mark covers the whole day."
     ),
-    "symmark.info_button"          to mapOf(AppLanguage.ET to "Teave päevamärke kohta", AppLanguage.EN to "About the marked day"),
+    "symmark.info_button"          to mapOf(AppLanguage.ET to "Teave: päevamärge", AppLanguage.EN to "About the marked day"),
     "symmark.info_title"           to mapOf(AppLanguage.ET to "Mis on päevamärge?",     AppLanguage.EN to "What is a marked day?"),
     "symmark.info_body"            to mapOf(
         AppLanguage.ET to "Päevamärge näitab, et sel päeval esines jälgitav näht. " +
@@ -156,7 +156,7 @@ internal val DiaryStrings = mapOf(
     "diary.person_chip.managed"      to mapOf(AppLanguage.ET to "hallatav isik", AppLanguage.EN to "managed person"),
     "diary.person_chip.selected"     to mapOf(AppLanguage.ET to "valitud",       AppLanguage.EN to "selected"),
     "diary.person_chip.not_selected" to mapOf(AppLanguage.ET to "valimata",      AppLanguage.EN to "not selected"),
-    "allergen.level_info_button" to mapOf(AppLanguage.ET to "Teave sümptomi tugevuse kohta", AppLanguage.EN to "About symptom strength"),
+    "allergen.level_info_button" to mapOf(AppLanguage.ET to "Teave: sümptomi tugevus", AppLanguage.EN to "About symptom strength"),
     "calendar.choose_month"      to mapOf(AppLanguage.ET to "Vali kuu ja aasta",             AppLanguage.EN to "Choose month and year"),
     "calendar.day.note_action"   to mapOf(AppLanguage.ET to "Lisa või muuda märkust",        AppLanguage.EN to "Add or edit note"),
     "calendar.day.mark_action"   to mapOf(AppLanguage.ET to "Märgi päev",                    AppLanguage.EN to "Mark day"),

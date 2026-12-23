@@ -506,7 +506,7 @@ class DiaryOverlayInteractionTest {
         }
 
         val rootBounds = composeRule.onNodeWithTag("legend-root").fetchSemanticsNode().boundsInRoot
-        val labelBounds = composeRule.onNodeWithTag("symptom-legend-label").assertIsDisplayed()
+        val labelBounds = composeRule.onNodeWithTag("day-mark-info").assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot
         assertTrue(labelBounds.right <= rootBounds.right)
         listOf(PollenSeverity.LOW, PollenSeverity.MODERATE, PollenSeverity.HIGH).forEach { severity ->

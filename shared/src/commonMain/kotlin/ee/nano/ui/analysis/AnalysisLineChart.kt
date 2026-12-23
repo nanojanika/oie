@@ -634,7 +634,8 @@ private fun ChartLegend(
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
+            verticalArrangement   = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
@@ -651,8 +652,14 @@ private fun ChartLegend(
 
             OhusereLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, singleIndicator, lang))
             OhusereLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, singleIndicator, lang))
-            OhusereLegendItem(PollenSeverity.HIGH,     severityRangeLabel(PollenSeverity.HIGH, singleIndicator, lang))
-            SeverityInfoButton()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OhusereLegendItem(
+                    PollenSeverity.HIGH,
+                    severityRangeLabel(PollenSeverity.HIGH, singleIndicator, lang),
+                    Modifier.weight(1f, fill = false)
+                )
+                SeverityInfoButton()
+            }
             if (showSymptoms) {
                 LegendItem(
                     color           = markColor,
@@ -799,8 +806,9 @@ private fun LegendLineSwatch(color: Color, thicknessDp: Float, dashed: Boolean, 
 }
 
 @Composable
-private fun OhusereLegendItem(severity: PollenSeverity, label: String) {
+private fun OhusereLegendItem(severity: PollenSeverity, label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
