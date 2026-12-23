@@ -11,7 +11,7 @@ import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.Spacing
 
@@ -64,10 +65,11 @@ fun PeriodStatsCard(
                 fontWeight = FontWeight.SemiBold
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = AtLeastSpacedBy(Spacing.md, Arrangement.SpaceEvenly),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 StatCell(
                     value = highestPeakInfo?.let { "${it.icon} ${it.displayName(lang)}" } ?: "—",
@@ -83,15 +85,16 @@ fun PeriodStatsCard(
                 )
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = AtLeastSpacedBy(Spacing.md, Arrangement.SpaceBetween),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 val peakDate = highestPeakStat?.peakDate
                 if (!peakDate.isNullOrEmpty()) {
                     LabelledValue(
                         label = AppStrings.get("stats.peak_date", lang),
-                        value = peakDate
+                        value = DateUtils.isoToDisplay(peakDate)
                     )
                 }
                 if (risingCount > 0) {
@@ -104,6 +107,11 @@ fun PeriodStatsCard(
         }
     }
 }
+
+private class AtLeastSpacedBy(
+    override val spacing: Dp,
+    arrangement: Arrangement.Horizontal
+) : Arrangement.Horizontal by arrangement
 
 @Composable
 private fun StatCell(value: String, label: String) {
@@ -124,9 +132,9 @@ private fun StatCell(value: String, label: String) {
 
 @Composable
 private fun LabelledValue(label: String, value: String) {
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text  = "$label:",
