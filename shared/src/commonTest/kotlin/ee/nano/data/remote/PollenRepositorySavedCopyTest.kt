@@ -102,6 +102,38 @@ class PollenRepositorySavedCopyTest : PlatformDatabaseTest() {
     }
 
     @Test
+    fun `an offline fetch serves the saved older days when nothing is saved for the last two weeks`() = runTest {
+        api.rows = listOf(row(null, "2026-09-10", 44, "3"))
+        repository().getPollenData("08.09.2026,20.09.2026", PollenStation.TALLINN)
+        api.failure = { throw IOException("no route to host") }
+
+        val rows = repository().getPollenData("08.09.2026,07.10.2026", PollenStation.TALLINN)
+
+        assertEquals(listOf("2026-09-10" to "3"), rows.map { it.date to it.value })
+        assertEquals("2026-09-10", rows.savedCopyUpTo())
+    }
+
+    @Test
+    fun `an offline fetch serves the saved last two weeks when no older day is saved`() = runTest {
+        api.rows = listOf(row(7, "2026-10-01", 44, "9"))
+        repository().getPollenData("01.10.2026,07.10.2026", PollenStation.TALLINN)
+        api.failure = { throw IOException("no route to host") }
+
+        val rows = repository().getPollenData("08.09.2026,07.10.2026", PollenStation.TALLINN)
+
+        assertEquals(listOf("2026-10-01" to "9"), rows.map { it.date to it.value })
+    }
+
+    @Test
+    fun `a split range fails when one part fails and the other part is not a saved copy`() = runTest {
+        api.rows = listOf(row(null, "2026-09-10", 44, "3"))
+        api.failsForRangeEnding = "07.10.2026"
+        api.partFailure = { throw IOException("connection reset") }
+
+        assertFailsWith<RemoteFetchException> { repository().getPollenData("08.09.2026,07.10.2026", PollenStation.TALLINN) }
+    }
+
+    @Test
     fun `a failure with nothing saved for the period still reaches the caller`() = runTest {
         api.failure = { throw HttpStatusException(500) }
 
@@ -146,6 +178,8 @@ class PollenRepositorySavedCopyTest : PlatformDatabaseTest() {
     private class SwitchableApi : PollenApiService {
         var rows: List<PollenMeasurementDto> = emptyList()
         var failure: (() -> Nothing)? = null
+        var failsForRangeEnding: String? = null
+        var partFailure: (() -> Nothing)? = null
 
         override suspend fun getPollenData(
             indicators: String,
@@ -155,6 +189,7 @@ class PollenRepositorySavedCopyTest : PlatformDatabaseTest() {
             type: String
         ): List<PollenMeasurementDto> {
             failure?.invoke()
+            if (failsForRangeEnding?.let(range::endsWith) == true) partFailure?.invoke()
             val ids = indicators.split(",").map { it.toInt() }.toSet()
             val (start, end) = range.split(",").map { checkNotNull(ee.nano.util.DateUtils.displayToIso(it)) }
             return rows.filter { it.station == stations.toInt() && it.indicator in ids && it.measured.take(10) in start..end }

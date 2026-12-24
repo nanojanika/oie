@@ -127,10 +127,18 @@ class PollenRepository(
         }
 
         private suspend fun split(startIso: String, endIso: String, liveStart: String, today: String) = coroutineScope {
-            val archive = async { call(apiRange(startIso, DateUtils.addDays(liveStart, -1))) }
-            val live = async { live(apiRange(liveStart, endIso), liveStart, endIso, today) }
-            val archiveRows = archive.await().filter { it.date < liveStart }
-            dropArchivePadding(archiveRows + live.await())
+            val archive = async { part { call(apiRange(startIso, DateUtils.addDays(liveStart, -1))) } }
+            val live = async { part { live(apiRange(liveStart, endIso), liveStart, endIso, today) } }
+            val parts = listOf(archive.await(), live.await())
+            val failure = parts.firstNotNullOfOrNull { it.failure }
+            if (failure != null && parts.none { part -> part.rows.any { it.fromSavedCopy } }) throw failure
+            dropArchivePadding(parts.first().rows.filter { it.date < liveStart } + parts.last().rows)
+        }
+
+        private suspend fun part(fetch: suspend () -> List<PollenMeasurement>): RangePart = try {
+            RangePart(fetch())
+        } catch (e: RemoteFetchException) {
+            RangePart(emptyList(), e)
         }
 
         private suspend fun live(range: String, startIso: String, endIso: String, today: String): List<PollenMeasurement> =
@@ -206,6 +214,8 @@ class PollenRepository(
         is CancellationException -> RemoteFetchException(RemoteErrorKind.OFFLINE, "Ohuseire fetch was cancelled", shared)
         else -> RemoteFetchException(shared.remoteErrorKind(), shared.message ?: "Ohuseire fetch failed", shared)
     }
+
+    private class RangePart(val rows: List<PollenMeasurement>, val failure: RemoteFetchException? = null)
 
     private data class FetchKey(val indicators: String, val range: String, val station: PollenStation)
 
