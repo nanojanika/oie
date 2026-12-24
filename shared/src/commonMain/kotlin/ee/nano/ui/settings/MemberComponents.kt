@@ -1,5 +1,9 @@
 package ee.nano.ui.settings
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import ee.nano.ui.common.RowOpensIcon
+import ee.nano.ui.common.opensOnTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,6 +118,8 @@ fun DependentPersonRow(
     Row(
         modifier              = modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .opensOnTap(AppStrings.get("action.edit", lang), onOpen = onEdit)
             .padding(vertical = Spacing.xs),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -136,13 +142,7 @@ fun DependentPersonRow(
             }
         }
         Row {
-            IconButton(onClick = onEdit) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = AppStrings.get("action.edit", lang),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+            RowOpensIcon(Icons.Default.Edit, MaterialTheme.colorScheme.primary, 24.dp)
             IconButton(onClick = onDelete, enabled = deleteEnabled) {
                 Icon(
                     Icons.Default.Delete,

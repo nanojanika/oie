@@ -3,6 +3,8 @@ package ee.nano.ui.diary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
@@ -38,7 +40,7 @@ class MedicationListSectionReadOnlyTest {
         composeRule.onNodeWithText(AppStrings.get("med.mark_taken", lang)).assertDoesNotExist()
         composeRule.onNodeWithText(AppStrings.get("med.undo_taken", lang)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(AppStrings.get("action.delete", lang), substring = true).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(AppStrings.get("action.edit", lang), substring = true).assertDoesNotExist()
+        composeRule.onAllNodes(hasClickAction() and hasText("Zyrtec", substring = true)).assertCountEquals(0)
         composeRule.onNodeWithText(AppStrings.get("med.taken_today", lang)).assertIsDisplayed()
     }
 
@@ -50,7 +52,7 @@ class MedicationListSectionReadOnlyTest {
         composeRule.onNodeWithText(AppStrings.get("med.mark_taken", lang)).assertIsDisplayed()
         composeRule.onNodeWithText(AppStrings.get("med.undo_taken", lang)).assertIsDisplayed()
         composeRule.onAllNodesWithContentDescription(AppStrings.get("action.delete", lang), substring = true).assertCountEquals(2)
-        composeRule.onAllNodesWithContentDescription(AppStrings.get("action.edit", lang), substring = true).assertCountEquals(2)
+        listOf("Zyrtec", "Aerius").forEach { composeRule.onNode(hasClickAction() and hasText(it, substring = true)).assertIsDisplayed() }
     }
 
     private fun show(readOnly: Boolean) {

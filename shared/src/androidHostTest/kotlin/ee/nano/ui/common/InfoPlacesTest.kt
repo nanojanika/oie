@@ -116,12 +116,18 @@ class InfoPlacesTest {
     }
 
     @Test
-    fun `a tap on the day mark legend item opens the dialog`() {
+    fun `a tap on the day mark legend item opens and closes its explanation under the legend`() {
         show { SymptomCalendarLegend() }
-        assertInfoButton(AppStrings.get("symmark.info_button", lang))
+        val description = AppStrings.get("symmark.info_button", lang)
+        val text = AppStrings.get("symmark.info_body", lang)
+        assertInfoButton(description)
+        assertState(description, "a11y.collapsed")
         composeRule.onNodeWithText(AppStrings.get("calendar.legend.symptom", lang)).performClick()
-        composeRule.onNode(isDialog()).assertExists()
-        composeRule.onNodeWithText(AppStrings.get("symmark.info_body", lang)).assertExists()
+        composeRule.onNodeWithText(text).assertIsDisplayed()
+        composeRule.onAllNodes(isDialog()).assertCountEquals(0)
+        assertState(description, "a11y.expanded")
+        composeRule.onNodeWithContentDescription(description).performClick()
+        composeRule.onAllNodesWithText(text).assertCountEquals(0)
     }
 
     @Test

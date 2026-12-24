@@ -22,10 +22,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -113,8 +116,15 @@ private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
 
 @Composable
 private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: () -> Unit) {
+    val editLabel = AppStrings.get("settings.edit_profile_cd", lang)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        onClick  = onEditProfile,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                role = Role.Button
+                onClick(label = editLabel, action = null)
+            },
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -140,13 +150,12 @@ private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: 
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
                 )
             }
-            IconButton(onClick = onEditProfile) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = AppStrings.get("settings.edit_profile_cd", lang),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            Icon(
+                Icons.Default.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            )
         }
     }
 }

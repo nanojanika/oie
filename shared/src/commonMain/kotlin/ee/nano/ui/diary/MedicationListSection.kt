@@ -1,5 +1,9 @@
 package ee.nano.ui.diary
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import ee.nano.ui.common.RowOpensIcon
+import ee.nano.ui.common.opensOnTap
 import ee.nano.domain.model.statusOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -152,9 +156,12 @@ fun MedicationListSection(
                     border    = highlight.cardBorder(entry.id) ?: standardCardBorder(),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
+                    val courseLabel = courseA11yName(displayName, entry, status, lang)
                     Row(
                         modifier          = Modifier
                             .fillMaxWidth()
+                            .opensOnTap(AppStrings.get("action.edit", lang), enabled = !readOnly) { onEdit(entry) }
+                            .semantics { if (!readOnly) contentDescription = courseLabel }
                             .padding(horizontal = 10.dp, vertical = Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -191,7 +198,6 @@ fun MedicationListSection(
                         }
                         MedicationStatusBadge(status, color, lang)
                         if (!readOnly) {
-                            val courseLabel = courseA11yName(displayName, entry, status, lang)
                             IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,
@@ -200,14 +206,7 @@ fun MedicationListSection(
                                     tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                                 )
                             }
-                            IconButton(onClick = { onEdit(entry) }) {
-                                Icon(
-                                    imageVector        = AppIcons.ChevronRight,
-                                    contentDescription = "${AppStrings.get("action.edit", lang)}: $courseLabel",
-                                    modifier           = Modifier.size(16.dp),
-                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                )
-                            }
+                            RowOpensIcon(AppIcons.ChevronRight, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), 16.dp)
                         }
                     }
 

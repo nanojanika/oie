@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -158,16 +159,13 @@ class TouchTargetsTest {
             }
         }
 
-        listOf("Edit medication: Mymed", "Delete: Mymed").forEach { label ->
-            composeRule.onNodeWithContentDescription(label)
-                .assertWidthIsAtLeast(40.dp)
-                .assertHeightIsAtLeast(40.dp)
-                .assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
-        }
-        val edit = composeRule.onNodeWithContentDescription("Edit medication: Mymed").fetchSemanticsNode().boundsInRoot
-        val delete = composeRule.onNodeWithContentDescription("Delete: Mymed").fetchSemanticsNode().boundsInRoot
-        val pitch = delete.center.x - edit.center.x
-        assertTrue("button pitch ${pitch}px", pitch >= with(composeRule.density) { MIN_TOUCH_TARGET.toPx() } - 0.5f)
+        composeRule.onNodeWithContentDescription("Delete: Mymed")
+            .assertWidthIsAtLeast(40.dp)
+            .assertHeightIsAtLeast(40.dp)
+            .assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
+        composeRule.onNodeWithText("Mymed", substring = true)
+            .assertHasClickAction()
+            .assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
     }
 
     private fun SemanticsNodeInteraction.assertTouchTargetIsAtLeast(min: Dp): SemanticsNodeInteraction {

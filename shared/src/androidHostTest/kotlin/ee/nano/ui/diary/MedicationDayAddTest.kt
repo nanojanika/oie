@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
@@ -140,7 +141,7 @@ class MedicationDayAddTest {
         composeRule.onAllNodes(hasSetTextAction() and hasText(AppStrings.get("med.picker.end_label", AppLanguage.ET))).fetchSemanticsNodes().isNotEmpty()
 
     private fun chooseAndSave(medication: String) {
-        composeRule.onNode(hasText(medication, substring = true) and hasClickAction())
+        composeRule.onNode(hasText(medication, substring = true) and isSelectable())
             .performScrollTo().performClick()
         composeRule.onNode(hasText(AppStrings.get("action.save", AppLanguage.ET)) and hasClickAction()).performClick()
         composeRule.waitForIdle()

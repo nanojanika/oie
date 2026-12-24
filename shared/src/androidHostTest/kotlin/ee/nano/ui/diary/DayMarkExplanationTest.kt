@@ -6,7 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import ee.nano.testsupport.RobolectricSdk
@@ -48,14 +47,13 @@ class DayMarkExplanationTest {
             .assertHasClickAction()
             .performClick()
 
-        composeRule.onNodeWithText("Mis on päevamärge?").assertExists()
         composeRule.onNodeWithText(AppStrings.get("symmark.info_body", lang)).assertExists()
         composeRule.onNodeWithText(
             "Päevamärge näitab, et sel päeval esines jälgitav näht.",
             substring = true
         ).assertExists()
 
-        composeRule.onNodeWithTag(DAY_MARK_INFO_CLOSE_TAG).performClick()
-        composeRule.onNodeWithText("Mis on päevamärge?").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(AppStrings.get("symmark.info_button", lang)).performClick()
+        composeRule.onNodeWithText(AppStrings.get("symmark.info_body", lang)).assertDoesNotExist()
     }
 }

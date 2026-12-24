@@ -50,6 +50,7 @@ import ee.nano.ui.diary.rememberMedicationPickerState
 import ee.nano.ui.diary.MedicationPickerState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasClickAction
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.diary.MedicationDayContent
@@ -155,13 +156,12 @@ class AccessibilityTargetsTest {
             }
         }
         listOf(
-            "${text("catalog.edit_medication")}: Mymed",
             "${text("action.delete")}: Mymed",
-            "${text("catalog.edit_symptom")}: Mysym",
             "${text("action.delete")}: Mysym"
         ).forEach { label -> composeRule.onNodeWithContentDescription(label).assertIconButtonTarget() }
-        assertPitchAtLeastTarget("${text("catalog.edit_medication")}: Mymed", "${text("action.delete")}: Mymed")
-        assertPitchAtLeastTarget("${text("catalog.edit_symptom")}: Mysym", "${text("action.delete")}: Mysym")
+        listOf("Mymed", "Mysym").forEach { name ->
+            composeRule.onNode(hasClickAction() and hasText(name, substring = true)).assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
+        }
     }
 
     @Test
@@ -174,8 +174,7 @@ class AccessibilityTargetsTest {
         val course = courseA11yName("Mymed", entry, MedicationStatus.ACTIVE, lang)
         assertEquals("Mymed, ${MedicationStatus.ACTIVE.label(lang)}, ${DateUtils.formatFullDate("2026-05-01", lang)}", course)
         composeRule.onNodeWithContentDescription("${text("action.delete")}: $course").assertIconButtonTarget()
-        composeRule.onNodeWithContentDescription("${text("action.edit")}: $course").assertIconButtonTarget()
-        assertPitchAtLeastTarget("${text("action.delete")}: $course", "${text("action.edit")}: $course")
+        composeRule.onNodeWithContentDescription(course).assertHasClickAction().assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
     }
 
     @Test
@@ -262,8 +261,7 @@ class AccessibilityTargetsTest {
         }
         val course = courseA11yName("Mymed", entry, MedicationStatus.ACTIVE, lang)
         composeRule.onNodeWithContentDescription("${text("action.delete")}: $course").assertIconButtonTarget()
-        composeRule.onNodeWithContentDescription("${text("action.edit")}: $course").assertIconButtonTarget()
-        assertPitchAtLeastTarget("${text("action.delete")}: $course", "${text("action.edit")}: $course")
+        composeRule.onNodeWithContentDescription(course).assertHasClickAction().assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
         composeRule.onNodeWithText(text("med.mark_taken"), substring = true).assertHeightIsAtLeast(40.dp)
     }
 
@@ -311,13 +309,6 @@ class AccessibilityTargetsTest {
 
     private fun SemanticsNodeInteraction.assertIconButtonTarget(): SemanticsNodeInteraction =
         assertWidthIsAtLeast(40.dp).assertHeightIsAtLeast(40.dp).assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
-
-    private fun assertPitchAtLeastTarget(firstLabel: String, secondLabel: String) {
-        val first = composeRule.onNodeWithContentDescription(firstLabel).fetchSemanticsNode().boundsInRoot
-        val second = composeRule.onNodeWithContentDescription(secondLabel).fetchSemanticsNode().boundsInRoot
-        val pitch = second.center.x - first.center.x
-        assertTrue("button pitch ${pitch}px", pitch >= with(composeRule.density) { MIN_TOUCH_TARGET.toPx() } - 0.5f)
-    }
 
     private fun SemanticsNodeInteraction.assertTouchTargetIsAtLeast(min: Dp): SemanticsNodeInteraction {
         val bounds = fetchSemanticsNode().touchBoundsInRoot

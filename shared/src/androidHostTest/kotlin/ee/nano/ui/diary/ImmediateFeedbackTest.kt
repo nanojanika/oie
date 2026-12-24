@@ -10,8 +10,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import ee.nano.domain.enum.DiarySubTab
@@ -104,7 +104,7 @@ class ImmediateFeedbackTest {
     private fun spoken(tag: String): String =
         composeRule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
 
-    private fun chooseMedicine() = composeRule.onNode(hasText(MEDICINE, substring = true) and hasClickAction()).tap()
+    private fun chooseMedicine() = composeRule.onNode(hasText(MEDICINE, substring = true) and isSelectable()).tap()
 
     private fun shown(text: String): Int = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().size
 

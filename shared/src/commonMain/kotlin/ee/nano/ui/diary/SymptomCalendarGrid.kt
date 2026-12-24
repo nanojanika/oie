@@ -1,5 +1,7 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.theme.Spacing
+import androidx.compose.animation.AnimatedVisibility
 import ee.nano.ui.common.LabelledInfoButton
 import ee.nano.ui.theme.symptomMark
 import ee.nano.ui.common.describedByParent
@@ -12,9 +14,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -265,54 +265,49 @@ internal const val NOTE_ONLY_DAY_RING_TAG = "note-only-day-ring"
 @Composable
 fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    FlowRow(
-        modifier              = modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
-        horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
-        verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        CalendarLegendItem(
-            label        = AppStrings.get("calendar.legend.symptom", lang),
-            labelContent = { DayMarkInfoButton(label = it) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        FlowRow(
+            modifier              = Modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
+            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
+            verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
+            CalendarLegendItem(
+                label        = AppStrings.get("calendar.legend.symptom", lang),
+                labelContent = { DayMarkInfoButton(label = it, expanded = showInfo) { showInfo = !showInfo } }
+            ) {
+                MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
+            }
+            CalendarLegendItem(label = AppStrings.get("calendar.legend.note_only", lang)) {
+                NoteOnlyDayRing(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
+            }
+            PollenLevelLegendItems()
+            CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }
         }
-        CalendarLegendItem(label = AppStrings.get("calendar.legend.note_only", lang)) {
-            NoteOnlyDayRing(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
+        AnimatedVisibility(visible = showInfo) {
+            Text(
+                text     = AppStrings.get("symmark.info_body", lang),
+                style    = MaterialTheme.typography.bodySmall,
+                color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = Spacing.sm)
+            )
         }
-        PollenLevelLegendItems()
-        CalendarLegendItem(label = AppStrings.get("calendar.legend.medication", lang)) { MedicationStripMarker() }
     }
 }
 
 @Composable
-private fun DayMarkInfoButton(label: String) {
-    val lang = LocalAppLanguage.current
-    var showInfo by rememberSaveable { mutableStateOf(false) }
+private fun DayMarkInfoButton(label: String, expanded: Boolean, onToggle: () -> Unit) {
     LabelledInfoButton(
-        description = AppStrings.get("symmark.info_button", lang),
-        onClick     = { showInfo = true },
-        modifier    = Modifier.testTag(DAY_MARK_INFO_TAG)
+        description = AppStrings.get("symmark.info_button", LocalAppLanguage.current),
+        onClick     = onToggle,
+        modifier    = Modifier.testTag(DAY_MARK_INFO_TAG),
+        expanded    = expanded
     ) { labelModifier ->
         CalendarLegendLabel(label, labelModifier)
-    }
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            title            = { Text(AppStrings.get("symmark.info_title", lang)) },
-            text             = { Text(AppStrings.get("symmark.info_body", lang)) },
-            confirmButton    = {
-                TextButton(
-                    onClick  = { showInfo = false },
-                    modifier = Modifier.testTag(DAY_MARK_INFO_CLOSE_TAG),
-                    shape = MaterialTheme.shapes.small
-                ) { Text(AppStrings.get("action.close", lang)) }
-            }
-        )
     }
 }
 
 internal const val DAY_MARK_INFO_TAG = "day-mark-info"
-internal const val DAY_MARK_INFO_CLOSE_TAG = "day-mark-info-close"
 
 internal const val SYMPTOM_LEGEND_TAG = "symptom-calendar-legend"

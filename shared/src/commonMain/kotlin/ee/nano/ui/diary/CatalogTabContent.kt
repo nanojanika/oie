@@ -1,5 +1,7 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.RowOpensIcon
+import ee.nano.ui.common.opensOnTap
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
@@ -299,6 +301,7 @@ internal fun MedicationCatalogItem(
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
+                .opensOnTap(AppStrings.get("catalog.edit_medication", lang), enabled = !readOnly, onOpen = onEdit)
                 .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -338,14 +341,7 @@ internal fun MedicationCatalogItem(
                 )
             }
 
-            if (!readOnly) IconButton(onClick = onEdit) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "${AppStrings.get("catalog.edit_medication", lang)}: $displayName",
-                    modifier = Modifier.size(16.dp),
-                    tint     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
-            }
+            if (!readOnly) RowOpensIcon(Icons.Default.Edit, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), 16.dp)
 
             if (record.isCustom && !readOnly) {
                 IconButton(onClick = onDelete) {
@@ -381,6 +377,7 @@ internal fun SymptomCatalogItem(
         Row(
             modifier          = Modifier
                 .fillMaxWidth()
+                .opensOnTap(AppStrings.get("catalog.edit_symptom", lang), enabled = record.isCustom && !readOnly, onOpen = onEdit)
                 .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -404,17 +401,7 @@ internal fun SymptomCatalogItem(
             }
 
             if (record.isCustom && !readOnly) {
-                IconButton(onClick = onEdit) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "${AppStrings.get("catalog.edit_symptom", lang)}: $symptomName",
-                        modifier = Modifier.size(16.dp),
-                        tint     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    )
-                }
-            }
-
-            if (record.isCustom && !readOnly) {
+                RowOpensIcon(Icons.Default.Edit, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), 16.dp)
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,

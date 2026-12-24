@@ -6,10 +6,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -71,7 +72,7 @@ class CatalogMedicationDialogRestorationTest {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { Catalog(listOf(first, second), onUpdate = { updated += it }) }
 
-        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"), substring = true)[1].performClick()
+        composeRule.onNode(hasClickAction() and hasText(second.name, substring = true)).performClick()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Teine uus")
 
@@ -94,7 +95,7 @@ class CatalogMedicationDialogRestorationTest {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { Catalog(shown) }
 
-        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"), substring = true)[1].performClick()
+        composeRule.onNode(hasClickAction() and hasText(second.name, substring = true)).performClick()
         composeRule.onNodeWithText(s("action.save")).assertExists()
 
         shown = listOf(first)

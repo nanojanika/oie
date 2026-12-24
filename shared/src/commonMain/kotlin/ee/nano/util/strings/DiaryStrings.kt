@@ -34,7 +34,6 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "Tap a day if a tracked symptom occurred that day. The mark covers the whole day."
     ),
     "symmark.info_button"          to mapOf(AppLanguage.ET to "Teave: päevamärge", AppLanguage.EN to "About the marked day"),
-    "symmark.info_title"           to mapOf(AppLanguage.ET to "Mis on päevamärge?",     AppLanguage.EN to "What is a marked day?"),
     "symmark.info_body"            to mapOf(
         AppLanguage.ET to "Päevamärge näitab, et sel päeval esines jälgitav näht. " +
             "Märge kehtib terve päeva kohta, nagu ka õietolmu mõõtetulemus. " +
