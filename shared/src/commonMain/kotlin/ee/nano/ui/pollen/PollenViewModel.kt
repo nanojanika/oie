@@ -1,14 +1,17 @@
 package ee.nano.ui.pollen
 
-import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.customRangeOrNull
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.MedicationChoice
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.mergeMedicationLayers
+import ee.nano.domain.model.PersonCourses
+import ee.nano.domain.model.medicationChoiceOf
+import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.lastMeasuredDay
@@ -16,6 +19,7 @@ import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.remoteErrorKind
 import ee.nano.domain.model.PollenDataPoint
+import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.PollenStats
@@ -34,6 +38,7 @@ import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.ui.common.ShownPeriod
 import ee.nano.util.AppLog
@@ -89,6 +94,7 @@ class PollenViewModel(
     private val profileStore:       IUserProfileRepository,
     private val contextRepo:        ISelectedContextRepository,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
+    observePersonCourses:           ObservePersonCoursesUseCase,
     ownRemoteData:                  OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData:     DependentsData,
@@ -201,6 +207,9 @@ class PollenViewModel(
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         applyFeed(load = false)
@@ -393,24 +402,8 @@ class PollenViewModel(
                     MedicationLayer(localEntries, localRecords),
                     MedicationLayer(externalEntries, _externalMedicationRecords.value)
                 )
-                val allEntries = merged.entries
-                val allRecords = merged.records.associateBy { it.id }
-
                 val today = loadMeasured.currentDay()
-                val periods = allEntries.mapNotNull { entry ->
-                    val record = allRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationPeriodDisplay(
-                        medicationName       = record.name,
-                        isCustom             = record.isCustom,
-                        category             = record.category,
-                        startDate            = entry.startDate,
-                        endDate              = entry.endDate,
-                        status               = entry.statusOn(today),
-                        reminderType         = entry.reminderType,
-                        reminderIntervalDays = entry.reminderIntervalDays,
-                        reminderWeekdays     = entry.reminderWeekdays
-                    )
-                }
+                val periods = medicationPeriodsOf(merged.entries, merged.records.associateBy { it.id }, today)
                 ensureActive()
                 _medicationPeriods.value = periods
             } catch (e: CancellationException) {
@@ -480,10 +473,15 @@ class PollenViewModel(
         _pollenState, _activeTab, headerExpanded, _selectedPreset, _selectedStation, _useCustomRange, _customStartDate,
         _customEndDate, showSymptoms, _symptomMarkedDates, _symptomsByDate, _showMedications, _medicationPeriods,
         contextRepo.selectedContext, profileStore.profileFlow, linkedChildrenData.linkedChildren, dependentsData.dependents,
-        allSymptoms, _loadedPresetEnd
+        allSymptoms, _loadedPresetEnd, personCourses
     )
 
-    private fun stateNow() = PollenScreenState(
+    private fun stateNow(): PollenScreenState {
+        val context = contextRepo.selectedContext.value
+        return stateOf(context, medicationChoiceOf(personCourses.value, context))
+    }
+
+    private fun stateOf(context: SelectedAppContext, medicationChoice: MedicationChoice) = PollenScreenState(
         pollen = _pollenState.value,
         activeTab = _activeTab.value,
         headerExpanded = headerExpanded.value,
@@ -496,8 +494,9 @@ class PollenViewModel(
         symptomMarkedDates = _symptomMarkedDates.value,
         symptomsByDate = _symptomsByDate.value,
         showMedications = _showMedications.value,
-        medicationPeriods = _medicationPeriods.value,
-        selectedContext = contextRepo.selectedContext.value,
+        medicationPeriods = medicationChoice.shown(_medicationPeriods.value),
+        medicationChoice = medicationChoice,
+        selectedContext = context,
         profile = profileStore.profileFlow.value,
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,

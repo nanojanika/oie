@@ -1,5 +1,6 @@
 package ee.nano.di.metro
 
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -198,6 +199,18 @@ object UseCaseBindings {
         clock: IClock,
     ): LoadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(
         diaryEntries, symptomCatalog, dayMarks, medications, ownRemoteData, linkedChildrenData, dependentsData, clock,
+    )
+
+    @Provides
+    fun provideObservePersonCourses(
+        medications: IMedicationRepository,
+        contextRepo: ISelectedContextRepository,
+        ownRemoteData: OwnRemoteData,
+        linkedChildrenData: LinkedChildrenData,
+        dependentsData: DependentsData,
+        clock: IClock,
+    ): ObservePersonCoursesUseCase = ObservePersonCoursesUseCase(
+        medications, contextRepo, ownRemoteData, linkedChildrenData, dependentsData, clock,
     )
 
     @Provides

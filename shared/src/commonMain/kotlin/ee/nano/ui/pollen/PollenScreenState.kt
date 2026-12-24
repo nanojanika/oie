@@ -7,6 +7,7 @@ import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MedicationChoice
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
@@ -20,6 +21,7 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.ShownPeriod
 import ee.nano.ui.common.targetUid
 import ee.nano.util.AppLanguage
@@ -39,6 +41,7 @@ data class PollenScreenState(
     val symptomsByDate: Map<String, List<String>> = emptyMap(),
     val showMedications: Boolean = false,
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    val medicationChoice: MedicationChoice = MedicationChoice(),
     val selectedContext: SelectedAppContext = SelectedAppContext(),
     val profile: UserProfile = UserProfile(),
     val linkedChildren: List<LinkedChild> = emptyList(),
@@ -62,7 +65,15 @@ sealed interface PollenEvent {
     data class StationSelected(val station: PollenStation) : PollenEvent
     data class MonitoredSymptomToggled(val symptomId: Long) : PollenEvent
     data object MonitoredSymptomsCleared : PollenEvent
+    sealed interface CourseChoice : PollenEvent
+    data class MedicationCourseToggled(val courseId: Long) : CourseChoice
+    data object EveryMedicationCourseShown : CourseChoice
     data class LanguageChanged(val language: AppLanguage) : PollenEvent
+}
+
+internal fun SharedSelectionActions.chooseCourses(event: PollenEvent.CourseChoice) = when (event) {
+    is PollenEvent.MedicationCourseToggled -> toggleMedicationCourse(event.courseId)
+    PollenEvent.EveryMedicationCourseShown -> showEveryMedicationCourse()
 }
 
 internal class PollenSyncedFeed(

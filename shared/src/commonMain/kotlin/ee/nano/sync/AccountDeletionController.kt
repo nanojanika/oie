@@ -51,7 +51,8 @@ internal class AccountDeletionController(
             dateRange = DateRange(),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomIds = emptySet()
+            monitoredSymptomIds = emptySet(),
+            chosenCourses = emptyMap()
         )
         contextRepo.updateContext(reset)
 
@@ -86,6 +87,7 @@ internal fun restored(now: SelectedAppContext, reset: SelectedAppContext, before
         dateRangePreset = pick { it.dateRangePreset },
         useCustomRange = pick { it.useCustomRange },
         monitoredSymptomIds = pick { it.monitoredSymptomIds },
+        chosenCourses = pick { it.chosenCourses },
         lastMeasuredDate = pick { it.lastMeasuredDate },
     )
 }

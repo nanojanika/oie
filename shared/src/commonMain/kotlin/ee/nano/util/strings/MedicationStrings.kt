@@ -4,6 +4,7 @@ import ee.nano.util.AppLanguage
 
 internal val MedicationStrings = mapOf(
     "med.title"               to mapOf(AppLanguage.ET to "Ravimid",             AppLanguage.EN to "Medications"),
+    "med.choose_shown_cd"     to mapOf(AppLanguage.ET to "Vali näidatavad ravimid: {choice}", AppLanguage.EN to "Choose the medications shown: {choice}"),
     "med.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.", AppLanguage.EN to "No medications added."),
     "med.add_course"             to mapOf(AppLanguage.ET to "+ Lisa ravimikuur",   AppLanguage.EN to "+ Add medication course"),
     "med.add_for_day"            to mapOf(AppLanguage.ET to "+ Lisa ravim sellele päevale", AppLanguage.EN to "+ Add medication for this day"),

@@ -78,6 +78,7 @@ import ee.nano.domain.model.dayTotalOf
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
+import ee.nano.ui.common.MedicationSelector
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -140,6 +141,8 @@ fun ForecastRoute(
             ForecastEvent.ShowSymptomsToggled -> selection.toggleShowSymptoms()
             is ForecastEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
             ForecastEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
+            is ForecastEvent.MedicationCourseToggled -> selection.toggleMedicationCourse(event.courseId)
+            ForecastEvent.EveryMedicationCourseShown -> selection.showEveryMedicationCourse()
             ForecastEvent.ShowMedicationsToggled -> showMedications = !showMedications
             is ForecastEvent.LanguageChanged -> onLanguageChanged(event.language)
         }
@@ -249,9 +252,7 @@ internal fun ForecastTabs(activeTab: ActiveTab, onEvent: (ForecastEvent) -> Unit
 
 @Composable
 private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (ForecastEvent) -> Unit) {
-    val lang = LocalAppLanguage.current
     val selectedContext = state.selectedContext
-    val showSymptoms = state.showSymptoms
     Column {
         SharedContextExpandedControls(
             selectedContext = selectedContext,
@@ -267,43 +268,58 @@ private fun ForecastHeaderControls(state: ForecastScreenState, onEvent: (Forecas
             showDateRange = false
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = showSymptoms,
-                border = outlinedFilterChipBorder(selected = showSymptoms),
-                onClick = { onEvent(ForecastEvent.ShowSymptomsToggled) },
-                label = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+        ForecastMarkControls(state, onEvent)
+    }
+}
+
+@Composable
+private fun ForecastMarkControls(state: ForecastScreenState, onEvent: (ForecastEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    val showSymptoms = state.showSymptoms
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = showSymptoms,
+            border = outlinedFilterChipBorder(selected = showSymptoms),
+            onClick = { onEvent(ForecastEvent.ShowSymptomsToggled) },
+            label = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
             )
+        )
 
-            if (showSymptoms) {
-                MonitoredSymptomSelector(
-                    monitoredSymptomIds = selectedContext.monitoredSymptomIds,
-                    allSymptoms = state.allSymptoms,
-                    onToggleSymptom = { symptomId -> onEvent(ForecastEvent.MonitoredSymptomToggled(symptomId)) },
-                    onClearAll = { onEvent(ForecastEvent.MonitoredSymptomsCleared) }
-                )
-            }
+        if (showSymptoms) {
+            MonitoredSymptomSelector(
+                monitoredSymptomIds = state.selectedContext.monitoredSymptomIds,
+                allSymptoms = state.allSymptoms,
+                onToggleSymptom = { symptomId -> onEvent(ForecastEvent.MonitoredSymptomToggled(symptomId)) },
+                onClearAll = { onEvent(ForecastEvent.MonitoredSymptomsCleared) }
+            )
+        }
 
-            FilterChip(
-                selected = state.showMedications,
-                border = outlinedFilterChipBorder(selected = state.showMedications),
-                onClick = { onEvent(ForecastEvent.ShowMedicationsToggled) },
-                label = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                    selectedLabelColor = MedicationBlue
-                )
+        FilterChip(
+            selected = state.showMedications,
+            border = outlinedFilterChipBorder(selected = state.showMedications),
+            onClick = { onEvent(ForecastEvent.ShowMedicationsToggled) },
+            label = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                selectedLabelColor = MedicationBlue
+            )
+        )
+
+        if (state.showMedications) {
+            MedicationSelector(
+                choice = state.medicationChoice,
+                onToggleCourse = { onEvent(ForecastEvent.MedicationCourseToggled(it)) },
+                onShowEvery = { onEvent(ForecastEvent.EveryMedicationCourseShown) }
             )
         }
     }

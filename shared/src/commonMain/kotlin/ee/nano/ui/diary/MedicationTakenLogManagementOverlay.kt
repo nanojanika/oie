@@ -531,10 +531,12 @@ private fun TakenDaysLegendItem(label: String, color: Color, taken: Boolean) {
     }
 }
 
-internal fun coursePeriodLabel(entry: MedicationEntry): String = buildString {
-    append(DateUtils.isoToDisplay(entry.startDate))
+internal fun coursePeriodLabel(entry: MedicationEntry): String = coursePeriodLabel(entry.startDate, entry.endDate)
+
+internal fun coursePeriodLabel(startDate: String, endDate: String?): String = buildString {
+    append(DateUtils.isoToDisplay(startDate))
     append(" –")
-    if (entry.endDate != null) append(" ${DateUtils.isoToDisplay(entry.endDate)}")
+    if (endDate != null) append(" ${DateUtils.isoToDisplay(endDate)}")
 }
 
 internal fun selectAllDates(

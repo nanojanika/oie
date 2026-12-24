@@ -3,6 +3,7 @@ package ee.nano.ui.analysis
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.common.CheckboxMenuItem
+import ee.nano.ui.common.MedicationSelector
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.StandardCard
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -171,6 +172,14 @@ private fun AnalysisDataControls(
                 selectedLabelColor     = MedicationBlue
             )
         )
+
+        if (uiState.showMedications) {
+            MedicationSelector(
+                choice = state.medicationChoice,
+                onToggleCourse = { onEvent(AnalysisEvent.MedicationCourseToggled(it)) },
+                onShowEvery = { onEvent(AnalysisEvent.EveryMedicationCourseShown) }
+            )
+        }
 
         IndicatorSelector(
             selectedIds   = uiState.selectedIndicatorIds,

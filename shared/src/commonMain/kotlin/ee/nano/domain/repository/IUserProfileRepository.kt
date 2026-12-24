@@ -3,6 +3,7 @@ package ee.nano.domain.repository
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 
@@ -31,4 +32,7 @@ interface IUserProfileRepository {
 
     fun getMonitoredSymptomIds(): Set<Long>
     fun setMonitoredSymptomIds(ids: Set<Long>)
+
+    fun getChosenCourses(): Map<PersonTarget, Set<Long>>
+    fun setChosenCourses(chosen: Map<PersonTarget, Set<Long>>)
 }

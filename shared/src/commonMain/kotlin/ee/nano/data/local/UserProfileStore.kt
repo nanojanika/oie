@@ -4,7 +4,10 @@ import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.model.personTargetFromSavedKey
+import ee.nano.domain.model.toSavedKey
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppLanguage
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -255,6 +258,18 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         }
     }
 
+    override fun getChosenCourses(): Map<PersonTarget, Set<Long>> =
+        stringSet(KEY_CHOSEN_COURSES).mapNotNull { saved ->
+            val person = personTargetFromSavedKey(saved.substringBeforeLast(COURSE_SEPARATOR, ""))
+            val courseId = saved.substringAfterLast(COURSE_SEPARATOR).toLongOrNull()
+            if (person == null || courseId == null) null else person to courseId
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet() }
+
+    override fun setChosenCourses(chosen: Map<PersonTarget, Set<Long>>) {
+        val saved = chosen.flatMap { (person, ids) -> ids.map { person.toSavedKey() + COURSE_SEPARATOR + it } }.toSet()
+        store.edit { if (saved.isEmpty()) remove(KEY_CHOSEN_COURSES) else putStringSet(KEY_CHOSEN_COURSES, saved) }
+    }
+
     override fun getShownMessageIds(uid: String): Set<String> =
         store.getStringSet(shownMessageIdsKey(uid), emptySet())?.toSet() ?: emptySet()
 
@@ -364,6 +379,8 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         const val KEY_THEME_MODE              = "theme_mode"
         const val KEY_LEGACY_DARK_THEME       = "dark_theme"
         const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
+        const val KEY_CHOSEN_COURSES          = "chosen_medication_courses"
+        const val COURSE_SEPARATOR            = "|"
         const val KEY_IS_INACTIVE             = "is_inactive"
         const val KEY_PENDING_DELETION        = "pending_deletion"
         const val KEY_IDENTITY_SWITCH_FROM    = "identity_switch_from"

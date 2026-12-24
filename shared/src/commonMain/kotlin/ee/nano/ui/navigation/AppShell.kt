@@ -127,6 +127,8 @@ fun AppShell(
             override fun toggleShowSymptoms() = syncVm.toggleShowSymptoms()
             override fun toggleMonitoredSymptom(symptomId: Long) = syncVm.toggleMonitoredSymptom(symptomId)
             override fun clearMonitoredSymptoms() = syncVm.clearMonitoredSymptoms()
+            override fun toggleMedicationCourse(courseId: Long) = syncVm.toggleMedicationCourse(courseId)
+            override fun showEveryMedicationCourse() = syncVm.showEveryMedicationCourse()
         }
     }
 

@@ -4,6 +4,7 @@ import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
 import ee.nano.testsupport.today
 import ee.nano.domain.model.statusOn
+import ee.nano.domain.model.courseKey
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -52,7 +53,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
 
     private fun period(entry: MedicationEntry, record: MedicationRecord) = MedicationPeriodDisplay(
         medicationName = record.name, category = record.category, startDate = entry.startDate, endDate = entry.endDate,
-        status = entry.statusOn(DateUtils.today()), isCustom = record.isCustom
+        status = entry.statusOn(DateUtils.today()), isCustom = record.isCustom, courseId = entry.courseKey
     )
 
     @Test
@@ -105,6 +106,21 @@ class LoadForecastMarkOverlaysUseCaseTest {
         assertEquals(mapOf("2026-05-04" to listOf("😮‍💨 Köha")), overlays.symptomsByDate)
         assertEquals(listOf(period(localCourse, drops)), overlays.medicationPeriods, "the course once, Room's copy")
         assertEquals(setOf("2026-05-04"), load(PersonTarget.Self, symptomIds = setOf(2L), medications = medications).trendMarkedDates)
+    }
+
+    @Test
+    fun `a child's and a managed person's courses of an own medicine show from the device - each once`() = runTest {
+        listOf(PersonTarget.LinkedChild("kid") to "kid", PersonTarget.ManagedDependent("dep") to "dep").forEach { (person, uid) ->
+            val own = MedicationRecord(id = 30L, name = "Vanaema tilgad", isCustom = true, targetUid = uid)
+            val saved = MedicationEntry(id = 9L, medicationId = 30L, startDate = "2026-05-01", targetUid = uid)
+            val medications = FakeMedicationRepository(records = listOf(own), entries = listOf(saved))
+            assertEquals(listOf(period(saved, own)), load(person, medications = medications).medicationPeriods)
+
+            val synced = mapOf(uid to listOf(saved.copy(targetUid = null)))
+            sync.childrenMedicationEntries.value = synced
+            sync.dependentMedicationEntries.value = synced
+            assertEquals(listOf(period(saved, own)), load(person, medications = medications).medicationPeriods)
+        }
     }
 
     @Test

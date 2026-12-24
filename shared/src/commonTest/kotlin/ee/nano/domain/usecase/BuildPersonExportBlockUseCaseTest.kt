@@ -30,6 +30,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonExportBlock
+import ee.nano.domain.model.courseKey
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.util.AppStrings
 import kotlinx.coroutines.test.runTest
@@ -129,7 +130,7 @@ class BuildPersonExportBlockUseCaseTest {
                 medicationPeriods = listOf(
                     MedicationPeriodDisplay(
                         medicationName = "Tilgad", category = drops.category, startDate = "2026-04-20", endDate = "2026-05-10",
-                        status = course.statusOn("2026-05-15"), isCustom = false
+                        status = course.statusOn("2026-05-15"), isCustom = false, courseId = course.courseKey
                     )
                 ),
                 medicationTakenLogs = listOf(MedicationTakenFact("2026-05-02", "Tilgad", "child", false)),

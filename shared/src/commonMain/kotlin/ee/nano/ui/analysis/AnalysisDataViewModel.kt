@@ -2,6 +2,11 @@
 
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.MedicationChoice
+import ee.nano.domain.model.PersonCourses
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.medicationChoiceOf
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import ee.nano.domain.model.MeasuredPollenFailure
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.enum.DateRangePreset
@@ -138,6 +143,7 @@ class AnalysisDataViewModel(
     private val exportCsvUseCase: ExportCsvUseCase,
     private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
     private val contextRepo: ISelectedContextRepository,
+    observePersonCourses: ObservePersonCoursesUseCase,
     private val pendingExports: IPendingExportFileStore,
     private val csvFiles: ICsvFileWriter,
     ownRemoteData: OwnRemoteData,
@@ -439,15 +445,24 @@ class AnalysisDataViewModel(
 
     private val readiness = SyncReadinessSource(syncAuth, linkedChildrenData, dependentsData, listenerSettlement)
 
+    private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val stateSources: List<StateFlow<*>> = listOf(
         _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
-        linkedChildrenData.linkedChildren, dependentsData.dependents, catalog
+        linkedChildrenData.linkedChildren, dependentsData.dependents, catalog, personCourses
     ) + readiness.sources
 
-    private fun stateNow() = AnalysisScreenState(
-        data = _dataState.value,
+    private fun stateNow(): AnalysisScreenState {
+        val context = contextRepo.selectedContext.value
+        return stateOf(context, medicationChoiceOf(personCourses.value, context))
+    }
+
+    private fun stateOf(context: SelectedAppContext, medicationChoice: MedicationChoice) = AnalysisScreenState(
+        data = _dataState.value.let { it.copy(medicationPeriods = medicationChoice.shown(it.medicationPeriods)) },
+        medicationChoice = medicationChoice,
         headerExpanded = headerExpanded.value,
-        selectedContext = contextRepo.selectedContext.value,
+        selectedContext = context,
         profile = profileStore.profileFlow.value,
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,

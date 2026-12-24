@@ -13,7 +13,8 @@ data class MedicationPeriodDisplay(
     override val reminderType:   ReminderType = ReminderType.DAYS,
     override val reminderIntervalDays: Int = 1,
     override val reminderWeekdays: String = "",
-    val isCustom:       Boolean
+    val isCustom:       Boolean,
+    val courseId:       Long = 0L
 ) : MedicationSchedule {
     fun coversDate(date: String): Boolean =
         date >= startDate && (endDate == null || date <= endDate)
@@ -31,6 +32,7 @@ fun medicationPeriodsOf(courses: List<MedicationEntry>, records: Map<Long, Medic
             status = entry.statusOn(today),
             reminderType = entry.reminderType,
             reminderIntervalDays = entry.reminderIntervalDays,
-            reminderWeekdays = entry.reminderWeekdays
+            reminderWeekdays = entry.reminderWeekdays,
+            courseId = entry.courseKey
         )
     }

@@ -11,6 +11,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.ui.forecast.PollenForecastViewModel
 import ee.nano.ui.pollen.PollenViewModel
@@ -37,6 +38,7 @@ internal fun pollenForecastViewModel(
     linkedChildrenData = sync,
     dependentsData = sync,
     loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, clock),
+    observePersonCourses = ObservePersonCoursesUseCase(medications, contextRepo, sync, sync, sync, clock),
     savedState = savedState,
     clock = clock,
 )
@@ -62,6 +64,7 @@ internal fun pollenViewModel(
     profileStore = profileStore,
     contextRepo = contextRepo,
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
+    observePersonCourses = ObservePersonCoursesUseCase(medications, contextRepo, sync, sync, sync, clock),
     ownRemoteData = sync,
     linkedChildrenData = sync,
     dependentsData = sync,

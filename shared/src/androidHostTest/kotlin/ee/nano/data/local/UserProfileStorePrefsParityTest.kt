@@ -8,6 +8,7 @@ import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.testsupport.RobolectricSdk
@@ -45,6 +46,7 @@ class UserProfileStorePrefsParityTest {
         store.setLanguage(AppLanguage.EN)
         store.setThemeMode(ThemeMode.DARK)
         store.setMonitoredSymptomIds(setOf(3L, 5L))
+        store.setChosenCourses(CHOSEN_COURSES)
         store.setShownMessageIds("uid-b", setOf("m@1"))
         store.setKnownDependentIds("uid-b", setOf("dep-1"))
         store.addDependentsToAdopt(setOf("dep-9"))
@@ -72,6 +74,7 @@ class UserProfileStorePrefsParityTest {
             "theme_mode" to "dark",
             "dark_theme" to true,
             "monitored_symptom_ids" to "3,5",
+            "chosen_medication_courses" to setOf("self|7", "child:kid|8", "child:kid|9", "dependent:dep-1|7"),
             "shown_message_ids_uid-b" to setOf("m@1"),
             "known_dependent_ids_uid-b" to setOf("dep-1"),
             "identity_switch_dependents_to_adopt" to setOf("dep-9"),
@@ -99,6 +102,9 @@ class UserProfileStorePrefsParityTest {
             restarted.get()
         )
         assertEquals(AppLanguage.EN to ThemeMode.DARK, restarted.getLanguage() to restarted.getThemeMode())
+        assertEquals(CHOSEN_COURSES, restarted.getChosenCourses())
+        restarted.setChosenCourses(emptyMap())
+        assertEquals(emptyMap(), restarted.getChosenCourses())
     }
 
     @Test
@@ -110,6 +116,7 @@ class UserProfileStorePrefsParityTest {
         store.setThemeMode(ThemeMode.SYSTEM)
         store.savePersonName("kid", "Kai")
         store.holdRemovedDependent("dep-7", 1L)
+        store.setChosenCourses(CHOSEN_COURSES)
 
         store.clearProfile()
 
@@ -155,6 +162,12 @@ class UserProfileStorePrefsParityTest {
     }
 
     private companion object {
+        val CHOSEN_COURSES = mapOf(
+            PersonTarget.Self to setOf(7L),
+            PersonTarget.LinkedChild("kid") to setOf(8L, 9L),
+            PersonTarget.ManagedDependent("dep-1") to setOf(7L)
+        )
+
         val POLLEN_FILE = """
             <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
             <map>

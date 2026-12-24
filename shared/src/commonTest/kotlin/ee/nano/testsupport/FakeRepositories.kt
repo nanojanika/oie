@@ -3,6 +3,7 @@ package ee.nano.testsupport
 import ee.nano.domain.enum.DefaultTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.PollenForecastSnapshot
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.UserProfile
@@ -81,6 +82,10 @@ internal class FakeUserProfileRepository(
     private var monitoredSymptomIds: Set<Long> = emptySet()
     override fun getMonitoredSymptomIds(): Set<Long> = monitoredSymptomIds
     override fun setMonitoredSymptomIds(ids: Set<Long>) { monitoredSymptomIds = ids }
+
+    private var chosenCourses: Map<PersonTarget, Set<Long>> = emptyMap()
+    override fun getChosenCourses(): Map<PersonTarget, Set<Long>> = chosenCourses
+    override fun setChosenCourses(chosen: Map<PersonTarget, Set<Long>>) { chosenCourses = chosen }
 }
 
 internal class FakePersonCacheRepository(

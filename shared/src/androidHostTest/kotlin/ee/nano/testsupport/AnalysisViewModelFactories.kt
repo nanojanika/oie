@@ -16,6 +16,7 @@ import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -90,6 +91,7 @@ internal fun analysisDataViewModel(
         symptomCatalog, profileStore, personCache, sync, sync, exportDayClock,
     ),
     contextRepo = contextRepo,
+    observePersonCourses = ObservePersonCoursesUseCase(medications, contextRepo, sync, sync, sync, clock),
     pendingExports = pendingExports,
     csvFiles = csvFiles,
     ownRemoteData = sync,

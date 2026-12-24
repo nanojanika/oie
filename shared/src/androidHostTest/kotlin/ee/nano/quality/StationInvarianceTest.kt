@@ -603,6 +603,7 @@ class StationInvarianceTest {
             coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns
                 fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
+            coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
             coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)

@@ -55,6 +55,7 @@ import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.ErrorMessage
 import ee.nano.ui.common.sourceAwareErrorMessageKey
 import ee.nano.ui.common.LoadingState
+import ee.nano.ui.common.MedicationSelector
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -91,6 +92,7 @@ fun PollenRoute(
             is PollenEvent.StationSelected -> selection.selectStation(event.station)
             is PollenEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
             PollenEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
+            is PollenEvent.CourseChoice -> selection.chooseCourses(event)
             is PollenEvent.LanguageChanged -> onLanguageChanged(event.language)
         }
     }
@@ -169,7 +171,6 @@ private fun PollenTopBar(
 
 @Composable
 private fun PollenHeaderControls(state: PollenScreenState, onEvent: (PollenEvent) -> Unit) {
-    val lang = LocalAppLanguage.current
     Column {
         SharedContextExpandedControls(
             selectedContext = state.selectedContext,
@@ -184,43 +185,57 @@ private fun PollenHeaderControls(state: PollenScreenState, onEvent: (PollenEvent
             shownPeriod = state.shownPeriod
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment     = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = state.showSymptoms,
-                border = outlinedFilterChipBorder(selected = state.showSymptoms),
-                onClick  = { onEvent(PollenEvent.ShowSymptomsToggled) },
-                label    = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                colors   = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+        PollenMarkControls(state, onEvent)
+    }
+}
+
+@Composable
+private fun PollenMarkControls(state: PollenScreenState, onEvent: (PollenEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment     = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = state.showSymptoms,
+            border = outlinedFilterChipBorder(selected = state.showSymptoms),
+            onClick  = { onEvent(PollenEvent.ShowSymptomsToggled) },
+            label    = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+            colors   = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
             )
+        )
 
-            if (state.showSymptoms) {
-                MonitoredSymptomSelector(
-                    monitoredSymptomIds = state.monitoredSymptomIds,
-                    allSymptoms = state.allSymptoms,
-                    onToggleSymptom = { symptomId -> onEvent(PollenEvent.MonitoredSymptomToggled(symptomId)) },
-                    onClearAll = { onEvent(PollenEvent.MonitoredSymptomsCleared) }
-                )
-            }
+        if (state.showSymptoms) {
+            MonitoredSymptomSelector(
+                monitoredSymptomIds = state.monitoredSymptomIds,
+                allSymptoms = state.allSymptoms,
+                onToggleSymptom = { symptomId -> onEvent(PollenEvent.MonitoredSymptomToggled(symptomId)) },
+                onClearAll = { onEvent(PollenEvent.MonitoredSymptomsCleared) }
+            )
+        }
 
-            FilterChip(
-                selected = state.showMedications,
-                border = outlinedFilterChipBorder(selected = state.showMedications),
-                onClick  = { onEvent(PollenEvent.ShowMedicationsToggled) },
-                label    = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                colors   = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                    selectedLabelColor     = MedicationBlue
-                )
+        FilterChip(
+            selected = state.showMedications,
+            border = outlinedFilterChipBorder(selected = state.showMedications),
+            onClick  = { onEvent(PollenEvent.ShowMedicationsToggled) },
+            label    = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
+            colors   = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                selectedLabelColor     = MedicationBlue
+            )
+        )
+
+        if (state.showMedications) {
+            MedicationSelector(
+                choice = state.medicationChoice,
+                onToggleCourse = { onEvent(PollenEvent.MedicationCourseToggled(it)) },
+                onShowEvery = { onEvent(PollenEvent.EveryMedicationCourseShown) }
             )
         }
     }

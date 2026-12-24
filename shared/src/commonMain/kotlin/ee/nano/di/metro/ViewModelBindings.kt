@@ -1,5 +1,6 @@
 package ee.nano.di.metro
 
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -175,13 +176,14 @@ class PollenViewModelFactory(
     private val profileStore: IUserProfileRepository,
     private val contextRepo: ISelectedContextRepository,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
+    private val observePersonCourses: ObservePersonCoursesUseCase,
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): PollenViewModel = PollenViewModel(
         loadMeasured, diaryEntries, symptomCatalog, dayMarks, medications, profileStore, contextRepo, updateMeasuredDate,
-        ownRemoteData, linkedChildrenData, dependentsData, extras.createSavedStateHandle(),
+        observePersonCourses, ownRemoteData, linkedChildrenData, dependentsData, extras.createSavedStateHandle(),
     )
 }
 
@@ -197,11 +199,12 @@ class PollenForecastViewModelFactory(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     private val loadOverlays: LoadForecastMarkOverlaysUseCase,
+    private val observePersonCourses: ObservePersonCoursesUseCase,
     private val clock: IClock,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): PollenForecastViewModel = PollenForecastViewModel(
         repository, profileRepository, contextRepo, symptomCatalog, linkedChildrenData, dependentsData, loadOverlays,
-        extras.createSavedStateHandle(), clock,
+        observePersonCourses, extras.createSavedStateHandle(), clock,
     )
 }
 
@@ -220,6 +223,7 @@ class AnalysisDataViewModelFactory(
     private val exportCsvUseCase: ExportCsvUseCase,
     private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
     private val contextRepo: ISelectedContextRepository,
+    private val observePersonCourses: ObservePersonCoursesUseCase,
     private val pendingExports: IPendingExportFileStore,
     private val csvFiles: ICsvFileWriter,
     private val ownRemoteData: OwnRemoteData,
@@ -230,7 +234,7 @@ class AnalysisDataViewModelFactory(
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): AnalysisDataViewModel = AnalysisDataViewModel(
         diaryEntries, symptomCatalog, dayMarks, medications, profileStore, clock, getMergedPollenData, exportCsvUseCase,
-        buildPersonExportBlock, contextRepo, pendingExports, csvFiles, ownRemoteData, linkedChildrenData, dependentsData,
+        buildPersonExportBlock, contextRepo, observePersonCourses, pendingExports, csvFiles, ownRemoteData, linkedChildrenData, dependentsData,
         syncAuth, listenerSettlement, extras.createSavedStateHandle(),
     )
 }

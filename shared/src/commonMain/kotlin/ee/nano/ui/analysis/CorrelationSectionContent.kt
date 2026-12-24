@@ -104,6 +104,8 @@ private fun sendToViewModels(
         AnalysisEvent.ShowSymptomsToggled -> data.toggleShowSymptoms()
         is AnalysisEvent.MonitoredSymptomToggled -> selection.toggleMonitoredSymptom(event.symptomId)
         AnalysisEvent.MonitoredSymptomsCleared -> selection.clearMonitoredSymptoms()
+        is AnalysisEvent.MedicationCourseToggled -> selection.toggleMedicationCourse(event.courseId)
+        AnalysisEvent.EveryMedicationCourseShown -> selection.showEveryMedicationCourse()
         AnalysisEvent.ShowMedicationsToggled -> data.toggleShowMedications()
         is AnalysisEvent.IndicatorToggled -> data.toggleIndicator(event.id)
         AnalysisEvent.AllIndicatorsSelected -> data.selectAllIndicators()

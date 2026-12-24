@@ -1,5 +1,10 @@
 package ee.nano.ui.forecast
 
+import ee.nano.domain.model.MedicationChoice
+import ee.nano.domain.model.PersonCourses
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.medicationChoiceOf
+import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -96,6 +101,7 @@ class PollenForecastViewModel(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     private val loadOverlays: LoadForecastMarkOverlaysUseCase,
+    observePersonCourses: ObservePersonCoursesUseCase,
     private val savedState: SavedStateHandle,
     private val clock: IClock
 ) : ViewModel() {
@@ -355,6 +361,9 @@ class PollenForecastViewModel(
     private val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private data class OverlayScope(val accountUid: String?, val activePerson: PersonTarget, val monitoredSymptomIds: Set<Long>)
 
     private data class LoadedOverlays(val scope: OverlayScope?, val overlays: ForecastMarkOverlays)
@@ -376,26 +385,38 @@ class PollenForecastViewModel(
         val firstDate: String?,
         val lastDate: String?,
         val scope: OverlayScope,
-        val allSymptoms: List<SymptomRecord>
+        val allSymptoms: List<SymptomRecord>,
+        val courses: PersonCourses?
     )
 
     private val stateSources: List<StateFlow<*>> = listOf(
         _forecastState, activeTab, headerExpanded, contextRepo.selectedContext, profileRepository.profileFlow,
         linkedChildrenData.linkedChildren, dependentsData.dependents, allSymptoms, profileRepository.showSymptomsFlow, overlays,
-        overlayEntries
+        overlayEntries, personCourses
     )
 
-    private fun stateNow() = ForecastScreenState(
+    private fun stateNow(): ForecastScreenState {
+        val context = contextRepo.selectedContext.value
+        return stateOf(context, medicationChoiceOf(personCourses.value, context))
+    }
+
+    private fun shownOverlays(medicationChoice: MedicationChoice): ForecastMarkOverlays {
+        val loaded = overlays.value.takeIf { it.scope == scopeNow() }?.overlays ?: ForecastMarkOverlays.NONE
+        return loaded.copy(medicationPeriods = medicationChoice.shown(loaded.medicationPeriods))
+    }
+
+    private fun stateOf(context: SelectedAppContext, medicationChoice: MedicationChoice) = ForecastScreenState(
         forecast = _forecastState.value,
         activeTab = activeTab.value,
         headerExpanded = headerExpanded.value,
-        selectedContext = contextRepo.selectedContext.value,
+        selectedContext = context,
         profile = profileRepository.profileFlow.value,
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,
         allSymptoms = allSymptoms.value,
         showSymptoms = profileRepository.showSymptomsFlow.value,
-        overlays = overlays.value.takeIf { it.scope == scopeNow() }?.overlays ?: ForecastMarkOverlays.NONE
+        overlays = shownOverlays(medicationChoice),
+        medicationChoice = medicationChoice
     )
 
     private val _uiState = MutableStateFlow(stateNow())
@@ -410,7 +431,7 @@ class PollenForecastViewModel(
     private fun applyScreenEffects(state: ForecastScreenState) {
         if (state.forecast is PollenForecastUiState.Loading) return
         val dates = (state.forecast as? PollenForecastUiState.Content)?.selectableDays?.map { it.date }.orEmpty()
-        val key = OverlayKey(overlayEntries.value, dates.firstOrNull(), dates.lastOrNull(), scopeNow(), state.allSymptoms)
+        val key = OverlayKey(overlayEntries.value, dates.firstOrNull(), dates.lastOrNull(), scopeNow(), state.allSymptoms, personCourses.value)
         if (key == overlayKey) return
         overlayKey = key
         loadForecastMarkOverlays(key.firstDate, key.lastDate)

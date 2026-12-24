@@ -27,7 +27,8 @@ class SelectedContextRepositoryImpl(
             },
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomIds = profileStore.getMonitoredSymptomIds()
+            monitoredSymptomIds = profileStore.getMonitoredSymptomIds(),
+            chosenCourses = profileStore.getChosenCourses()
         )
     )
 

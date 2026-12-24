@@ -45,6 +45,8 @@ data class MedicationEntry(
     @ColumnInfo(name = "author_uid")             val authorUid: String? = null
 ) : MedicationSchedule
 
+val MedicationEntry.courseKey: Long get() = remoteId ?: id
+
 interface MedicationSchedule {
     val startDate: String
     val endDate: String?

@@ -10,6 +10,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MedicationChoice
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -38,7 +39,8 @@ data class AnalysisScreenState(
     val correlation: CorrelationUiState = CorrelationUiState.Loading,
     val timeline: TimelineScreenState = TimelineScreenState(),
     val selectedTab: Int = 0,
-    val exportReadiness: ExportSyncReadiness = ExportSyncReadiness()
+    val exportReadiness: ExportSyncReadiness = ExportSyncReadiness(),
+    val medicationChoice: MedicationChoice = MedicationChoice()
 ) {
     val monitoredSymptomIds: Set<Long> get() = selectedContext.monitoredSymptomIds
 }
@@ -54,6 +56,8 @@ sealed interface AnalysisEvent {
     data class MonitoredSymptomToggled(val symptomId: Long) : AnalysisEvent
     data object MonitoredSymptomsCleared : AnalysisEvent
     data object ShowMedicationsToggled : AnalysisEvent
+    data class MedicationCourseToggled(val courseId: Long) : AnalysisEvent
+    data object EveryMedicationCourseShown : AnalysisEvent
     data class IndicatorToggled(val id: Int) : AnalysisEvent
     data object AllIndicatorsSelected : AnalysisEvent
     data object AllIndicatorsDeselected : AnalysisEvent

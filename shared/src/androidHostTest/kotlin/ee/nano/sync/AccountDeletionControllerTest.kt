@@ -44,6 +44,7 @@ class AccountDeletionControllerTest {
         dateRangePreset = DateRangePreset.DAYS_7,
         useCustomRange = true,
         monitoredSymptomIds = setOf(5L),
+        chosenCourses = mapOf(PersonTarget.LinkedChild("child") to setOf(9L)),
     )
 
     private fun TestScope.controller(commands: AccountCommands = sync) = AccountDeletionController(
@@ -57,6 +58,7 @@ class AccountDeletionControllerTest {
         assertEquals(DateRangePreset.DAYS_30, reset.dateRangePreset)
         assertFalse(reset.useCustomRange)
         assertEquals(emptySet<Long>(), reset.monitoredSymptomIds)
+        assertEquals(emptyMap<PersonTarget, Set<Long>>(), reset.chosenCourses)
     }
 
     @Test

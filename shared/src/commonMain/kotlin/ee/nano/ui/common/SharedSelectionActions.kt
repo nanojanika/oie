@@ -13,6 +13,8 @@ interface SharedSelectionActions {
     fun toggleShowSymptoms()
     fun toggleMonitoredSymptom(symptomId: Long)
     fun clearMonitoredSymptoms()
+    fun toggleMedicationCourse(courseId: Long)
+    fun showEveryMedicationCourse()
 }
 
 object NoSharedSelection : SharedSelectionActions {
@@ -23,4 +25,6 @@ object NoSharedSelection : SharedSelectionActions {
     override fun toggleShowSymptoms() = Unit
     override fun toggleMonitoredSymptom(symptomId: Long) = Unit
     override fun clearMonitoredSymptoms() = Unit
+    override fun toggleMedicationCourse(courseId: Long) = Unit
+    override fun showEveryMedicationCourse() = Unit
 }

@@ -202,6 +202,15 @@ class SyncViewModel(
         contextRepo.transformContext { it.copy(monitoredSymptomIds = emptySet()) }
     }
 
+    fun toggleMedicationCourse(courseId: Long) = changeChosenCourses { it.withCourseToggled(courseId) }
+
+    fun showEveryMedicationCourse() = changeChosenCourses { it.withEveryCourse() }
+
+    private fun changeChosenCourses(change: (SelectedAppContext) -> SelectedAppContext) {
+        contextRepo.transformContext(change)
+        profileStore.setChosenCourses(contextRepo.selectedContext.value.chosenCourses)
+    }
+
     fun setLastMeasuredDate(
         date: String?,
         station: PollenStation = contextRepo.selectedContext.value.station

@@ -7,6 +7,8 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.personTargetFromSavedKey
+import ee.nano.domain.model.toSavedKey
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.sync.SyncViewModel.Companion.KEY_ACTIVE_PERSON
@@ -85,6 +87,24 @@ class SyncViewModelSavedStateTest {
         context.leaveIfActive(PersonTarget.ManagedDependent("dep"))
         dispatcher.scheduler.runCurrent()
         assertEquals("another person than the one left stays", PersonTarget.LinkedChild("kid"), context.selectedContext.value.activePerson)
+    }
+
+    @Test
+    fun `the chosen medicine courses are kept for each person and are still there after a restart`() {
+        val (context, first) = viewModel(SavedStateHandle())
+        val mari = PersonTarget.LinkedChild("mari")
+        first.toggleMedicationCourse(1L)
+        first.setActivePerson(mari)
+        dispatcher.scheduler.runCurrent()
+        first.toggleMedicationCourse(2L)
+        first.toggleMedicationCourse(3L)
+        assertEquals(mapOf(PersonTarget.Self to setOf(1L), mari to setOf(2L, 3L)), context.selectedContext.value.chosenCourses)
+
+        val (restarted, second) = viewModel(SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "child:mari")))
+        assertEquals(context.selectedContext.value.chosenCourses, restarted.selectedContext.value.chosenCourses)
+
+        second.showEveryMedicationCourse()
+        assertEquals(mapOf(PersonTarget.Self to setOf(1L)), profileStore.getChosenCourses())
     }
 
     @Test
