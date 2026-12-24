@@ -2,7 +2,7 @@
 
 Õie is a Kotlin Multiplatform (KMP) app for Android and iOS for families who track health symptoms, including pollen allergy: a symptom and allergy diary, measured pollen from ohuseire.ee and the CAMS forecast for Estonian cities, medication courses with reminders, an analysis of how marked days overlap with pollen levels, and CSV export. A parent can follow a linked child's diary and keep diaries for managed family members. Data stays on the device in a Room3 database (`:shared`) and syncs through Firebase (Firestore, anonymous Auth) on the free Spark plan; no Cloud Functions are deployed.
 
-Õie was developed as part of the bachelor's thesis „Pere tervisepäevik „Õie“ Eesti õietolmuandmetega: kognitiivseid eripärasid ja rolle arvestav kasutajaliides“ (TalTech, 2026).
+Õie was developed as part of the bachelor's thesis „Pere tervisepäeviku Õie arendus Eesti õietolmuandmetega ning rühmapõhise sisestusliidese ja ühise vormi kasutatavuse võrdlus“ (*Developing the Family Health Diary Õie with Estonian Pollen Data and Comparing the Usability of a Group-Based Interface and a Shared Form*; TalTech, 2027).
 
 New to the repository? [SETUP.md](SETUP.md) lists everything a fresh clone needs that is not in git: the Firebase project and its config files, the Apple team and bundle id, `local.properties` and the optional keys.
 
@@ -73,4 +73,6 @@ firebase emulators:exec --only firestore --project demo-pollen "sh scripts/verif
 
 ## License
 
-Copyright (c) 2026 Janika Nano. All rights reserved. See [LICENSE](LICENSE).
+MIT No Attribution (MIT-0): you may use, copy, modify and share the code for any purpose without asking or naming the author. It comes with no warranty, and the author is not liable for anything that results from using it. See [LICENSE](LICENSE).
+
+Third-party components keep their own licenses. The Roboto font in `shared/src/commonMain/composeResources/font/` is licensed under the SIL Open Font License; see [roboto_OFL.txt](shared/src/commonMain/composeResources/files/licenses/roboto_OFL.txt).
