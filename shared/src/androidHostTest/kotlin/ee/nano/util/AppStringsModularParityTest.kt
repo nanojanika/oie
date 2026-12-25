@@ -21,7 +21,7 @@ class AppStringsModularParityTest {
             SettingsStrings,
             CommonStrings,
             NotificationStrings,
-            EffectivenessStrings
+            EffectivenessStrings, OverlapFilterStrings
         )
         val entries = allMaps.flatMap { it.entries }
         assertTrue("No string entries found", entries.size > 100)
@@ -34,7 +34,7 @@ class AppStringsModularParityTest {
 
     private val allEntries: Map<String, Map<AppLanguage, String>> = listOf(
         NavStrings, ForecastStrings, PollenStrings, DiaryStrings, MedicationStrings,
-        AnalysisStrings, SettingsStrings, CommonStrings, NotificationStrings, EffectivenessStrings
+        AnalysisStrings, SettingsStrings, CommonStrings, NotificationStrings, EffectivenessStrings, OverlapFilterStrings
     ).fold(emptyMap()) { all, map -> all + map }
 
     private fun placeholders(text: String): Set<String> =
@@ -102,7 +102,7 @@ class AppStringsModularParityTest {
             SettingsStrings, 
             CommonStrings, 
             NotificationStrings, 
-            EffectivenessStrings
+            EffectivenessStrings, OverlapFilterStrings
         )
 
         val keysByModule = allMaps.flatMap { it.keys }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -26,9 +27,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
@@ -50,10 +53,11 @@ fun TimelineColumn(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectedEvidence: SelectedComparisonEvidence? = null,
+    filter: OverlapFilter = OverlapFilter(),
 ) {
     val lang = LocalAppLanguage.current
     val severityLabel = timelineSeverityLabel(dayData, lang)
-    val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence)
+    val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence, filter)
     val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
     val isExposed = selectedEvidence?.isExposed(dayData.date) == true
     val captionStyle = MaterialTheme.typography.labelSmall
@@ -100,7 +104,7 @@ fun TimelineColumn(
         if (dayData.isPollenUnknown) {
             UnknownPollenBadge(size = 40.dp)
         } else {
-            val colors = timelineBadgeColors(dayData.pollenSeverity, MaterialTheme.colorScheme)
+            val colors = timelineBadgeColors(dayData.shown.severity, MaterialTheme.colorScheme)
             val contentColor = colors.content
 
             Box(
@@ -111,7 +115,7 @@ fun TimelineColumn(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = dayData.dominantPollen?.icon ?: "–",
+                    text = dayData.shown.pollen?.icon ?: "–",
                     style = MaterialTheme.typography.titleMedium,
                     color = contentColor
                 )
@@ -132,13 +136,13 @@ fun TimelineColumn(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (dayData.hasMarkedDay) {
+            if (dayData.shown.hasDayMark) {
                 MarkedDayMark(
                     modifier = Modifier.clearAndSetSemantics { testTag = "$TIMELINE_MARKED_DAY_TAG-${dayData.date}" },
                     fontSize = ChartTextSize.MarkedDayIcon
                 )
             }
-            if (dayData.hasSymptoms) {
+            if (dayData.shown.hasSymptoms) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
@@ -147,7 +151,9 @@ fun TimelineColumn(
                 )
             }
 
-            if (dayData.isMedicationDay || dayData.isMedicationCourseActive) {
+            if (dayData.shown.doses.group == DoseGroup.OTHER_ONLY) {
+                OtherMedicineMark(Modifier.clearAndSetSemantics { testTag = "$TIMELINE_OTHER_MEDICINE_TAG-${dayData.date}" })
+            } else if (dayData.isMedicationDay || dayData.isMedicationCourseActive) {
                 Icon(
                     imageVector = AppIcons.Medication,
                     contentDescription = null,
@@ -163,6 +169,22 @@ fun TimelineColumn(
 }
 
 internal val TimelineColumnWidth = 64.dp
+
+@Composable
+internal fun OtherMedicineMark(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(14.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(width = 14.dp, height = 7.dp)
+                .rotate(OTHER_MEDICINE_MARK_ANGLE)
+                .border(1.5.dp, MaterialTheme.colorScheme.secondary, CircleShape)
+        )
+    }
+}
+
+private const val OTHER_MEDICINE_MARK_ANGLE = -45f
+
+internal const val TIMELINE_OTHER_MEDICINE_TAG = "timeline-other-medicine"
 
 internal const val TIMELINE_MARKED_DAY_TAG = "timeline-marked-day"
 
@@ -201,29 +223,34 @@ internal fun UnknownPollenBadge(size: Dp, modifier: Modifier = Modifier) {
 
 internal fun timelineSeverityLabel(dayData: DailyEffectiveness, lang: AppLanguage): String =
     if (dayData.isPollenUnknown) AppStrings.get("timeline.severity.unknown", lang)
-    else dayData.pollenSeverity.label(lang)
+    else dayData.shown.severity.label(lang)
 
 internal fun timelineAccessibilityLabel(
     dayData: DailyEffectiveness,
     lang: AppLanguage,
     selectedEvidence: SelectedComparisonEvidence? = null,
+    filter: OverlapFilter = OverlapFilter(),
 ): String {
     val pollenDescription = when {
         dayData.isPollenUnknown -> AppStrings.get("timeline.pollen.unavailable", lang)
-        dayData.dominantPollen != null -> dayData.dominantPollen.displayName(lang)
-        dayData.pollenSeverity != PollenSeverity.NONE -> AppStrings.get("timeline.pollen.unknown", lang)
-        else -> AppStrings.get("timeline.pollen.none", lang)
+        dayData.shown.pollen != null -> dayData.shown.pollen.displayName(lang)
+        dayData.shown.severity != PollenSeverity.NONE -> AppStrings.get("timeline.pollen.unknown", lang)
+        else -> AppStrings.get(if (filter.everyIndicator) "timeline.pollen.none" else "timeline.pollen.none_chosen", lang)
     }
     val symptomDescription = AppStrings.get(
-        if (dayData.hasSymptoms) "timeline.symptoms.recorded" else "timeline.symptoms.none",
+        when {
+            dayData.shown.hasSymptoms -> if (filter.everySymptom) "timeline.symptoms.recorded" else "timeline.symptoms.recorded_chosen"
+            else -> if (filter.everySymptom) "timeline.symptoms.none" else "timeline.symptoms.none_chosen"
+        },
         lang
     )
     val medicationDescription = when {
+        dayData.shown.doses.group == DoseGroup.OTHER_ONLY -> AppStrings.get("timeline.medication.other_only", lang)
         dayData.isMedicationDay -> AppStrings.get("timeline.medication.day", lang)
         dayData.isMedicationCourseActive -> AppStrings.get("timeline.medication.active_course", lang)
         else -> AppStrings.get("timeline.medication.none", lang)
     }
-    val markedDayDescription = if (dayData.hasMarkedDay) AppStrings.get("timeline.marked_day", lang) else ""
+    val markedDayDescription = if (dayData.shown.hasDayMark) AppStrings.get("timeline.marked_day", lang) else ""
 
     var dayDescription = AppStrings.get("timeline.accessibility", lang)
         .replace("{date}", DateUtils.formatFullDate(dayData.date, lang))

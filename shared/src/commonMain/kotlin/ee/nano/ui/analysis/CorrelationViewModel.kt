@@ -14,6 +14,7 @@ import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.analysis.CorrelationResult
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.MedicationEntry
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -71,6 +73,51 @@ sealed class CorrelationUiState {
     object RangeTooLong : CorrelationUiState()
 }
 
+private class LoadedOverlaps(
+    val analyse: (OverlapFilter) -> CorrelationResult,
+    val unavailableStations: Set<PollenStation>,
+    val excludedRecordCount: Int
+)
+
+private class OverlapRecalculation(
+    private val scope: CoroutineScope,
+    private val analysisRunner: IAnalysisRunner,
+    private val show: (CorrelationUiState) -> Unit
+) {
+    private var job: Job? = null
+    private var loaded: LoadedOverlaps? = null
+
+    var filter: OverlapFilter = OverlapFilter()
+        set(value) {
+            if (field == value) return
+            field = value
+            recalculate()
+        }
+
+    fun use(data: LoadedOverlaps?) {
+        loaded = data
+        recalculate()
+    }
+
+    private fun recalculate() {
+        job?.cancel()
+        val data = loaded ?: return
+        val chosen = filter
+        job = scope.launch {
+            show(
+                try {
+                    CorrelationUiState.Ready(analysisRunner.compute { data.analyse(chosen) }, data.unavailableStations, data.excludedRecordCount)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "overlap analysis failed", e)
+                    CorrelationUiState.Error()
+                }
+            )
+        }
+    }
+}
+
 class CorrelationViewModel(
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
@@ -81,7 +128,7 @@ class CorrelationViewModel(
     ownRemoteData: OwnRemoteData,
     linkedChildrenData: LinkedChildrenData,
     dependentsData: DependentsData,
-    private val analysisRunner: IAnalysisRunner,
+    analysisRunner: IAnalysisRunner,
     private val clock: IClock,
 ) : ViewModel() {
 
@@ -126,6 +173,9 @@ class CorrelationViewModel(
     }
 
     private var loadJob: Job? = null
+    private val recalculation = OverlapRecalculation(viewModelScope, analysisRunner) { _uiState.value = it }
+
+    var filter: OverlapFilter by recalculation::filter
 
     fun setExternalSymptomData(
         marks:                List<SymptomMark>,
@@ -209,6 +259,7 @@ class CorrelationViewModel(
 
     fun loadCorrelation() {
         loadJob?.cancel()
+        recalculation.use(null)
         loadJob = viewModelScope.launch {
             if (isAnalysisRangeTooLong(startDate, endDate)) {
                 _uiState.value = CorrelationUiState.RangeTooLong
@@ -321,25 +372,27 @@ class CorrelationViewModel(
                 val today = DateUtils.today(clock)
                 val medicationPeriods = medicationPeriodsOf(medicationEntries, medicationRecords, today)
 
-                val result = analysisRunner.compute {
-                    CorrelationAnalyzer.analyze(
-                        entries            = scoredEntries,
-                        symptomMarks       = scoredSymptomMarks,
-                        allDiarySymptoms   = diarySymptoms,
-                        symptoms           = merged.symptomCatalogue,
-                        allergens          = allergens,
-                        pollenByStation    = pollenByStation,
-                        medicationPeriods  = medicationPeriods,
-                        startIso           = startIso,
-                        endIso             = endIso
-                    )
-                }
+                val savedCopyUpTo = pollenByStation.values.flatten().savedCopyUpTo()
                 ensureActive()
-                _uiState.value = CorrelationUiState.Ready(
-                    result = result.copy(savedCopyUpTo = pollenByStation.values.flatten().savedCopyUpTo()),
+                val data = LoadedOverlaps(
+                    analyse = { chosen ->
+                        CorrelationAnalyzer.analyze(
+                            entries            = scoredEntries,
+                            symptomMarks       = scoredSymptomMarks,
+                            allDiarySymptoms   = diarySymptoms,
+                            symptoms           = merged.symptomCatalogue,
+                            allergens          = allergens,
+                            pollenByStation    = pollenByStation,
+                            medicationPeriods  = medicationPeriods,
+                            startIso           = startIso,
+                            endIso             = endIso,
+                            filter             = chosen
+                        ).copy(savedCopyUpTo = savedCopyUpTo, filter = chosen)
+                    },
                     unavailableStations = unavailableStations,
                     excludedRecordCount = excludedRecordCount
                 )
+                recalculation.use(data)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

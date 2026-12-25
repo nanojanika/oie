@@ -19,6 +19,7 @@ import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.ExportInput
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.domain.usecase.PersonRecords
 import ee.nano.util.AppLanguage
 import io.mockk.coEvery

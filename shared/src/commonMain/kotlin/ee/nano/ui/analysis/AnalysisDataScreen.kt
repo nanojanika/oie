@@ -313,7 +313,7 @@ internal fun IndicatorSelector(
     onSelectAll:   () -> Unit   = {},
     onDeselectAll: () -> Unit   = {},
     showSum:       Boolean      = true,
-    onToggleSum:   () -> Unit   = {}
+    onToggleSum:   (() -> Unit)? = {}
 ) {
     val lang = LocalAppLanguage.current
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -366,8 +366,10 @@ internal fun IndicatorSelector(
                         CheckboxMenuItem("${ind.icon} ${ind.displayName(lang)}", ind.id in selectedIds) { onToggle(ind.id) }
                     }
 
-                    HorizontalDivider()
-                    CheckboxMenuItem(AppStrings.get("analysis.sum_total", lang), showSum, onClick = onToggleSum)
+                    if (onToggleSum != null) {
+                        HorizontalDivider()
+                        CheckboxMenuItem(AppStrings.get("analysis.sum_total", lang), showSum, onClick = onToggleSum)
+                    }
                 }
             }
         }

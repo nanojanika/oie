@@ -18,9 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
@@ -49,6 +51,7 @@ fun DailySummaryBottomSheet(
     onDismissRequest: () -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     selectedEvidence: SelectedComparisonEvidence? = null,
+    filter: OverlapFilter = OverlapFilter(),
     sheetState: SheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
@@ -92,6 +95,7 @@ fun DailySummaryBottomSheet(
                     DailySummaryContent(
                         dayData = timeline[page],
                         selectedEvidence = selectedEvidence,
+                        comparedAs = dayComparedText(timeline[page], filter, lang),
                         lang = lang
                     )
                 }
@@ -103,6 +107,16 @@ fun DailySummaryBottomSheet(
 internal fun dailySummaryPollenValue(dayData: DailyEffectiveness, lang: AppLanguage): String = when {
     dayData.isPollenUnknown -> AppStrings.get("timeline.pollen.unavailable_value", lang)
     else -> dayData.dominantPollen?.displayName(lang) ?: AppStrings.get("timeline.pollen.none", lang)
+}
+
+internal fun dayComparedText(dayData: DailyEffectiveness, filter: OverlapFilter, lang: AppLanguage): String? {
+    if (filter.everyCourse || dayData.isPollenUnknown || !dayData.shown.isCompared) return null
+    val key = when (dayData.shown.doses.group) {
+        DoseGroup.CHOSEN -> "analysis.day_compared.with"
+        DoseGroup.NONE -> "analysis.day_compared.without"
+        DoseGroup.OTHER_ONLY -> "analysis.day_compared.left_out"
+    }
+    return AppStrings.get(key, lang)
 }
 
 internal fun dailySummaryMedicationLabel(record: MedicationRecord, lang: AppLanguage): String =
@@ -120,6 +134,7 @@ internal fun dailySummaryNoDoseText(dayData: DailyEffectiveness, lang: AppLangua
 private fun DailySummaryContent(
     dayData: DailyEffectiveness,
     selectedEvidence: SelectedComparisonEvidence? = null,
+    comparedAs: String? = null,
     lang: AppLanguage
 ) {
     Column(
@@ -222,6 +237,10 @@ private fun DailySummaryContent(
             },
             labelProvider = { dailySummaryMedicationLabel(it, lang) }
         )
+
+        if (comparedAs != null) {
+            Text(text = comparedAs, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         Spacer(modifier = Modifier.height(Spacing.sm))
 

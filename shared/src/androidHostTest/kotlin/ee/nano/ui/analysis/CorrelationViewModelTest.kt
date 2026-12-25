@@ -2,6 +2,7 @@ package ee.nano.ui.analysis
 
 import android.util.Log
 import ee.nano.util.DefaultClock
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.testsupport.recordingAppLog
@@ -112,6 +113,39 @@ class CorrelationViewModelTest {
 
         assertTrue(viewModel.uiState.value is CorrelationUiState.Ready)
         assertEquals("the load's analysis went through the runner", before + 1, analysis.runs)
+    }
+
+    @Test
+    fun `a changed filter recalculates what was loaded, without a new request or a loading state`() = runTest {
+        val start = "2026-08-30"
+        val end = "2026-09-01"
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(symptomMark(date = start, stationId = PollenStation.TARTU.id))
+        coEvery { getMergedPollenData.forStations(any(), any(), any(), any()) } returns MultiStationPollen(
+            mapOf(
+                PollenStation.TARTU to listOf(
+                    PollenMeasurement(measured = start, value = "20", station = PollenStation.TARTU.id, indicator = PollenIndicator.BIRCH.id)
+                )
+            ),
+            emptySet()
+        )
+        val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedPollenData = getMergedPollenData)
+        viewModel.setDateRange(start, end)
+        advanceUntilIdle()
+        val before = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(listOf(PollenIndicator.BIRCH), before.result.markedDayPollenValues.map { it.indicator })
+        clearMocks(getMergedPollenData, dayMarks, diaryEntries, answers = false)
+
+        viewModel.filter = OverlapFilter(indicatorIds = setOf(PollenIndicator.GRASS.id))
+        assertEquals("the shown result stays until the new one is ready", before, viewModel.uiState.value)
+        advanceUntilIdle()
+
+        assertTrue((viewModel.uiState.value as CorrelationUiState.Ready).result.markedDayPollenValues.isEmpty())
+        viewModel.filter = OverlapFilter()
+        advanceUntilIdle()
+        assertEquals(before, viewModel.uiState.value)
+        coVerify(exactly = 0) { getMergedPollenData.forStations(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dayMarks.getSymptomMarksInRange(any(), any(), any()) }
+        coVerify(exactly = 0) { diaryEntries.getEntriesInRange(any(), any(), any()) }
     }
 
     @Test

@@ -7,6 +7,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.Result
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.testsupport.FixedEvidenceRepository
 import ee.nano.testsupport.FixedPollenRepository
 import ee.nano.testsupport.SEASON_END_DATE
@@ -155,7 +156,7 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "1c2ad2b68bdf9976588bf7422ada61240bde48965b1f2d9809afbf4d7aca62ef"
+        const val BASELINE_SOURCE_SHA256 = "c35414fac5161bebb7b791c440e4c4418c4eb79d8df3d1543c7c83ff35c50e97"
 
         @Suppress("unused")
         const val POLLEN_BASELINE_SOURCE_SHA256 = "2e995ca8ab5b201e978fa38e94da533a0370218bcac9a3d82795674eb786d71d"

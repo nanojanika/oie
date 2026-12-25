@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
@@ -10,6 +11,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationChoice
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.MedicationEntry
@@ -43,6 +45,14 @@ data class AnalysisScreenState(
     val medicationChoice: MedicationChoice = MedicationChoice()
 ) {
     val monitoredSymptomIds: Set<Long> get() = selectedContext.monitoredSymptomIds
+
+    val overlapFilter: OverlapFilter get() = OverlapFilter(
+        symptomIds = monitoredSymptomIds.filterTo(LinkedHashSet()) { id ->
+            id == MARKED_DAY_SYMPTOM_ID || allSymptoms.isEmpty() || allSymptoms.any { it.id == id }
+        },
+        courseIds = medicationChoice.chosenIds,
+        indicatorIds = data.selectedIndicatorIds
+    )
 }
 
 sealed interface AnalysisEvent {
@@ -61,6 +71,7 @@ sealed interface AnalysisEvent {
     data class IndicatorToggled(val id: Int) : AnalysisEvent
     data object AllIndicatorsSelected : AnalysisEvent
     data object AllIndicatorsDeselected : AnalysisEvent
+    data object OverlapFiltersCleared : AnalysisEvent
     data object ShowSumToggled : AnalysisEvent
     data object ZoomIn : AnalysisEvent
     data object ZoomOut : AnalysisEvent

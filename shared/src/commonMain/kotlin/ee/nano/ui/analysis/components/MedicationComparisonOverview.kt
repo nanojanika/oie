@@ -25,8 +25,10 @@ import ee.nano.ui.pollen.SavedPollenCopyNote
 import ee.nano.ui.analysis.AnalysisLoadError
 import ee.nano.ui.analysis.sourceServerDetailKey
 import ee.nano.ui.theme.nestedCardHintText
+import ee.nano.ui.analysis.OverlapFilterNames
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
@@ -58,13 +60,14 @@ import ee.nano.ui.theme.SeverityTints
 import ee.nano.ui.common.outlinedAssistChipBorder
 
 @Composable
-fun MedicationComparisonOverview(
+internal fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     selectedEvidence: SelectedComparisonEvidence? = null,
     onSelectEvidence: (PollenIndicator, MedicationCohort) -> Unit = { _, _ -> },
-    onClearSelection: () -> Unit = {}
+    onClearSelection: () -> Unit = {},
+    filterNames: OverlapFilterNames = OverlapFilterNames()
 ) {
     val lang = LocalAppLanguage.current
 
@@ -157,9 +160,15 @@ fun MedicationComparisonOverview(
                         SavedPollenCopyNote(upTo, Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs))
                     }
 
-                    val allComparisons = uiState.analysis.pollenComparisons.filter { it.evidence.hasExposure }
+                    val allComparisons = uiState.analysis.pollenComparisons.filter { it.hasDays }
 
                     if (allComparisons.isNotEmpty()) {
+                        Text(
+                            text = AppStrings.get("analysis.effectiveness.medication_day_meaning", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Spacing.lg).testTag(MEDICATION_DAY_MEANING_TAG)
+                        )
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val cardWidth = (maxWidth * 0.85f).coerceAtMost(320.dp)
                             LazyRow(
@@ -174,7 +183,9 @@ fun MedicationComparisonOverview(
                                         comparison = comparison,
                                         modifier = Modifier.width(cardWidth),
                                         selectedEvidence = selectedEvidence,
-                                        onSelectEvidence = onSelectEvidence
+                                        onSelectEvidence = onSelectEvidence,
+                                        filter = uiState.analysis.filter,
+                                        filterNames = filterNames
                                     )
                                 }
                             }
@@ -209,6 +220,7 @@ fun MedicationComparisonOverview(
     }
 }
 
+internal const val MEDICATION_DAY_MEANING_TAG = "medication-day-meaning"
 internal const val MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG = "medication-comparison-unavailable-note"
 
 internal fun unavailableSelectedCityNote(analysis: EffectivenessAnalysis, lang: AppLanguage): String? {
@@ -248,11 +260,13 @@ private fun EmptyState(lang: AppLanguage) {
 }
 
 @Composable
-fun PollenComparisonCard(
+internal fun PollenComparisonCard(
     comparison: PollenComparison,
     modifier: Modifier = Modifier,
     selectedEvidence: SelectedComparisonEvidence? = null,
-    onSelectEvidence: (PollenIndicator, MedicationCohort) -> Unit = { _, _ -> }
+    onSelectEvidence: (PollenIndicator, MedicationCohort) -> Unit = { _, _ -> },
+    filter: OverlapFilter = OverlapFilter(),
+    filterNames: OverlapFilterNames = OverlapFilterNames()
 ) {
     val lang = LocalAppLanguage.current
     Card(
@@ -278,11 +292,12 @@ fun PollenComparisonCard(
                 }
             }
 
-            if (comparison.evidence.hasExposure) {
+            if (comparison.hasDays) {
                 Spacer(modifier = Modifier.height(Spacing.lg))
                 DetailedComparisonSection(
                     indicator = comparison.indicator,
                     evidence = comparison.evidence,
+                    summaryTexts = comparisonSummaryTexts(comparison, filter, filterNames, lang),
                     selectedCohort = selectedEvidence
                         ?.takeIf { it.indicator == comparison.indicator }
                         ?.cohort,
@@ -297,6 +312,7 @@ fun PollenComparisonCard(
 private fun DetailedComparisonSection(
     indicator: PollenIndicator,
     evidence: ComparisonEvidence,
+    summaryTexts: ComparisonSummaryTexts,
     selectedCohort: MedicationCohort?,
     onSelectCohort: (MedicationCohort) -> Unit
 ) {
@@ -345,7 +361,7 @@ private fun DetailedComparisonSection(
                 indicator = indicator,
                 cohort = MedicationCohort.MEDICATION,
                 icon = "💊",
-                label = AppStrings.get("analysis.effectiveness.medication_day", lang),
+                label = summaryTexts.medicationLabel,
                 summary = "($medDayLabel, $medRatePercent%)",
                 isSelected = selectedCohort == MedicationCohort.MEDICATION,
                 onSelect = { onSelectCohort(MedicationCohort.MEDICATION) },
@@ -437,7 +453,7 @@ private fun DetailedComparisonSection(
             )
         }
 
-        ComparisonSummary(indicator = indicator, texts = comparisonSummaryTexts(evidence, lang))
+        ComparisonSummary(indicator = indicator, texts = summaryTexts)
     }
 }
 

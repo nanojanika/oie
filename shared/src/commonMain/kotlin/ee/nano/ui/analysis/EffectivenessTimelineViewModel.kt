@@ -2,6 +2,8 @@ package ee.nano.ui.analysis
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.analysis.FilterableEffectiveness
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
@@ -10,6 +12,7 @@ import ee.nano.domain.repository.IAnalysisRunner
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.ui.common.showsOwnRecords
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +55,20 @@ sealed class EffectivenessTimelineUiState {
     object RangeTooLong : EffectivenessTimelineUiState()
 }
 
+private fun selectedEvidenceIn(analysis: EffectivenessAnalysis, indicator: PollenIndicator, cohort: MedicationCohort): SelectedComparisonEvidence? {
+    val comparison = analysis.pollenComparisons.firstOrNull { it.indicator == indicator } ?: return null
+    val stats = when (cohort) {
+        MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
+        MedicationCohort.NON_MEDICATION -> comparison.evidence.nonMedicationStats
+    }
+    return SelectedComparisonEvidence(
+        indicator = indicator,
+        cohort = cohort,
+        exposedDates = stats.exposedDates.toSet(),
+        overlapDates = stats.overlapDates.toSet()
+    )
+}
+
 class EffectivenessTimelineViewModel(
     private val getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
     private val contextRepo: ISelectedContextRepository,
@@ -67,13 +84,43 @@ class EffectivenessTimelineViewModel(
     private val _selectedEvidence = MutableStateFlow<SelectedComparisonEvidence?>(null)
     val selectedEvidence: StateFlow<SelectedComparisonEvidence?> = _selectedEvidence.asStateFlow()
 
+    private val loaded = MutableStateFlow<FilterableEffectiveness?>(null)
+    private val chosenFilter = MutableStateFlow(OverlapFilter())
+
+    var filter: OverlapFilter
+        get() = chosenFilter.value
+        set(value) {
+            chosenFilter.value = value
+        }
+
     private var observationJob: Job? = null
 
     init {
-        observeDateRange()
+        retry()
+        viewModelScope.launch {
+            combine(loaded, chosenFilter) { data, chosen -> data to chosen }.collectLatest { (data, chosen) ->
+                if (data == null) return@collectLatest
+                try {
+                    val analysis = analysisRunner.compute { data.withFilter(chosen) }
+                    if (loaded.value === data) showAnalysis(analysis)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "timeline calculation failed", e)
+                    showWithoutData(EffectivenessTimelineUiState.Error(""))
+                }
+            }
+        }
     }
 
-    private fun observeDateRange() {
+    private fun showWithoutData(state: EffectivenessTimelineUiState) {
+        loaded.value = null
+        _selectedDay.value = null
+        _selectedEvidence.value = null
+        _timelineState.value = state
+    }
+
+    fun retry() {
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
             contextRepo.selectedContext
@@ -82,24 +129,18 @@ class EffectivenessTimelineViewModel(
                 .collectLatest { inputs ->
                     val bounds = inputs.bounds
                     if (bounds == null) {
-                        _selectedDay.value = null
-                        _selectedEvidence.value = null
-                        _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                        showWithoutData(EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList())))
                         return@collectLatest
                     }
 
                     val (startDate, endDate) = bounds
                     if (isAnalysisRangeTooLong(startDate, endDate)) {
-                        _selectedDay.value = null
-                        _selectedEvidence.value = null
-                        _timelineState.value = EffectivenessTimelineUiState.RangeTooLong
+                        showWithoutData(EffectivenessTimelineUiState.RangeTooLong)
                         return@collectLatest
                     }
                     val target = evidenceTarget(inputs.person)
                     if (target == null) {
-                        _selectedDay.value = null
-                        _selectedEvidence.value = null
-                        _timelineState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                        showWithoutData(EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList())))
                         return@collectLatest
                     }
                     var initialLoad = true
@@ -108,14 +149,10 @@ class EffectivenessTimelineViewModel(
                         .collectLatest {
                             val keepShown = !initialLoad && _timelineState.value is EffectivenessTimelineUiState.Success
                             initialLoad = false
-                            if (!keepShown) {
-                                _selectedDay.value = null
-                                _selectedEvidence.value = null
-                                _timelineState.value = EffectivenessTimelineUiState.Loading
-                            }
+                            if (!keepShown) showWithoutData(EffectivenessTimelineUiState.Loading)
 
                             val result = analysisRunner.compute {
-                                getEffectivenessTimelineUseCase(
+                                getEffectivenessTimelineUseCase.load(
                                     startDate = startDate,
                                     endDate = endDate,
                                     target = target,
@@ -129,31 +166,32 @@ class EffectivenessTimelineViewModel(
         }
     }
 
-    private fun show(result: Result<EffectivenessAnalysis>, keptShown: Boolean) {
-        if (keptShown && result !is Result.Success) {
+    private fun show(result: Result<FilterableEffectiveness>, keptShown: Boolean) {
+        if (result is Result.Success) {
+            loaded.value = result.data
+            return
+        }
+        if (keptShown) {
             AppLog.w(TAG, "evidence reload kept the shown timeline") { if (result is Result.Error) result.message else "evidence incomplete" }
             return
         }
-        _timelineState.value = when (result) {
-            is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-            is Result.Error -> EffectivenessTimelineUiState.Error(result.message, result.cause?.isSourceServerFailure() == true)
-            is Result.Loading -> EffectivenessTimelineUiState.Loading
-        }
-        if (result is Result.Success) {
-            keepSelectionOn(result.data)
-        } else {
-            _selectedDay.value = null
-            _selectedEvidence.value = null
-        }
+        showWithoutData(
+            if (result is Result.Error) {
+                EffectivenessTimelineUiState.Error(result.message, result.cause?.isSourceServerFailure() == true)
+            } else {
+                EffectivenessTimelineUiState.Loading
+            }
+        )
+    }
+
+    private fun showAnalysis(analysis: EffectivenessAnalysis) {
+        _timelineState.value = EffectivenessTimelineUiState.Success(analysis)
+        keepSelectionOn(analysis)
     }
 
     private fun keepSelectionOn(analysis: EffectivenessAnalysis) {
         _selectedDay.update { day -> day?.let { analysis.timeline.firstOrNull { it.date == day.date } } }
         _selectedEvidence.update { selected -> selected?.let { selectedEvidenceIn(analysis, it.indicator, it.cohort) } }
-    }
-
-    fun retry() {
-        observeDateRange()
     }
 
     fun selectDay(day: DailyEffectiveness?) {
@@ -169,20 +207,6 @@ class EffectivenessTimelineViewModel(
 
         val analysis = (_timelineState.value as? EffectivenessTimelineUiState.Success)?.analysis ?: return
         _selectedEvidence.value = selectedEvidenceIn(analysis, indicator, cohort) ?: return
-    }
-
-    private fun selectedEvidenceIn(analysis: EffectivenessAnalysis, indicator: PollenIndicator, cohort: MedicationCohort): SelectedComparisonEvidence? {
-        val comparison = analysis.pollenComparisons.firstOrNull { it.indicator == indicator } ?: return null
-        val stats = when (cohort) {
-            MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
-            MedicationCohort.NON_MEDICATION -> comparison.evidence.nonMedicationStats
-        }
-        return SelectedComparisonEvidence(
-            indicator = indicator,
-            cohort = cohort,
-            exposedDates = stats.exposedDates.toSet(),
-            overlapDates = stats.overlapDates.toSet()
-        )
     }
 
     fun clearEvidenceSelection() {

@@ -180,7 +180,8 @@ class EffectivenessEvidenceRepositoryImpl(
         val medicationEntries = medicationEntriesByChild.getValue(uid)
         val medicationRecords = medicationRecordsByChild.getValue(uid)
 
-        val localSymptoms = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
+        val localCatalog = symptomCatalog.getAllSymptomsOnce()
+        val localSymptoms = localCatalog.associateBy { it.id }
         val localMedications = medicationRepository.getAllMedicationsOnce(uid).associateBy { it.id }
 
         val detailsInRange = diaryDetails.filter { it.entry.date in start..end }
@@ -226,9 +227,16 @@ class EffectivenessEvidenceRepositoryImpl(
                 medicationEntries = medicationEntries,
                 symptomRecords = embeddedRecords + fallbackSymptoms,
                 medicationRecords = medicationRecords + fallbackMedications,
-                isComplete = true
+                isComplete = true,
+                localSymptomIds = localIdsOf(filteredSymptoms, embeddedRecords, localCatalog)
             )
         )
+    }
+
+    private fun localIdsOf(symptoms: List<DiarySymptom>, records: List<SymptomRecord>, localCatalog: List<SymptomRecord>): Map<Long, Long> {
+        val catalogue = SyncedSymptomCatalogue(localCatalog, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val recordsById = records.associateBy { it.id }
+        return symptoms.map { it.symptomId }.distinct().associateWith { catalogue.idOf(recordsById[it], it) }
     }
 
     private fun hasChildSnapshot(uid: String): Boolean = syncAuth.currentUid.value != null &&

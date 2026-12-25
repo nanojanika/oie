@@ -1,11 +1,9 @@
 package ee.nano.domain.usecase
 
-import ee.nano.domain.analysis.CorrelationAnalyzer
-import ee.nano.domain.analysis.dayKeyedCourses
-import ee.nano.domain.analysis.medicationDayCourses
-import ee.nano.domain.analysis.symptomDayEntries
+import ee.nano.domain.analysis.EffectivenessCalculator
+import ee.nano.domain.analysis.FilterableEffectiveness
+import ee.nano.domain.analysis.LoadedPollen
 import ee.nano.domain.enum.PollenIndicator
-import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.*
 import ee.nano.domain.model.isAnalysisRangeTooLong
@@ -29,250 +27,84 @@ class GetEffectivenessTimelineUseCase(
     fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> =
         evidenceRepository.observeEvidenceChanges(target)
 
-    suspend operator fun invoke(
+    suspend fun load(
         startDate: String,
         endDate:   String,
         target:    PersonTarget,
         station:   PollenStation = PollenStation.DEFAULT
-    ): Result<EffectivenessAnalysis> {
-        return try {
-            val start = startDate.take(ISO_DATE_LENGTH)
-            val end = endDate.take(ISO_DATE_LENGTH)
-
-            if (start > end) {
-                return Result.Error("Invalid date range")
-            }
-
-            if (isAnalysisRangeTooLong(start, end)) {
-                return Result.Error("Date range too large (max 1 year)")
-            }
-
-            val apiRange = "${DateUtils.isoToApiFormat(start)},${DateUtils.isoToApiFormat(end)}"
-
-            val evidenceResult = evidenceRepository.getEvidenceInRange(start, end, target)
-            
-            if (evidenceResult is Result.Error) return Result.Error(evidenceResult.message, evidenceResult.cause)
-            if (evidenceResult is Result.Loading) return Result.Loading
-            
-            val evidence = (evidenceResult as Result.Success).data
-            
-            val recordStationsByDate = HashMap<String, MutableSet<PollenStation>>()
-            evidence.diaryEntries.forEach {
-                recordStationsByDate.getOrPut(DateUtils.dayKey(it.date)) { linkedSetOf() } += PollenStation.fromIdOrDefault(it.stationId)
-            }
-            evidence.symptomMarks.forEach {
-                recordStationsByDate.getOrPut(DateUtils.dayKey(it.date)) { linkedSetOf() } += PollenStation.fromIdOrDefault(it.stationId)
-            }
-            val stationsToFetch = recordStationsByDate.values.flatten().toSet() + station
-            val fetched = coroutineScope {
-                stationsToFetch.map { st ->
-                    async {
-                        try {
-                            Triple(st, pollenRepository.getPollenData(apiRange, st), null)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Triple(st, null, e)
-                        }
-                    }
-                }.awaitAll()
-            }
-            val unavailableStations = fetched.filter { it.second == null }.map { it.first }.toSet()
-            if (unavailableStations == stationsToFetch) {
-                val cause = fetched.firstNotNullOfOrNull { it.third }
-                return Result.Error("Failed to fetch effectiveness analysis: ${cause?.message}", cause)
-            }
-            val pollenByStationAndDate = fetched.mapNotNull { (st, data, _) -> data?.let { st to indexByDate(it) } }.toMap()
-
-            val pollenByDate = HashMap<String, MutableMap<PollenIndicator, Float>>()
-            DateUtils.generateDateSequence(start, end).forEach { date ->
-                val dayStations = recordStationsByDate[date] ?: setOf(station)
-                dayStations.forEach { st ->
-                    pollenByStationAndDate[st]?.get(date)?.forEach { (indicator, value) ->
-                        val values = pollenByDate.getOrPut(date) { mutableMapOf() }
-                        val previous = values[indicator]
-                        if (previous == null || value > previous) values[indicator] = value
-                    }
-                }
-            }
-            val diaryByDate = symptomDayEntries(evidence.diaryEntries, evidence.diarySymptoms) { DateUtils.dayKey(it.date) }
-            val markedDates = evidence.symptomMarks.mapTo(HashSet()) { DateUtils.dayKey(it.date) }
-            val allSymptoms = evidence.symptomRecords.associateBy { it.id }
-            val allMedications = evidence.medicationRecords.associateBy { it.id }
-            val courses = dayKeyedCourses(evidence.medicationEntries.filter { it.medicationId in allMedications })
-            val medicationDays = medicationDayCourses(courses, start, end)
-            val diarySymptomsByEntry = evidence.diarySymptoms.groupBy { it.diaryEntryId }
-
-            val indicators = PollenIndicator.entries
-            val medExposedDates = Array(indicators.size) { linkedSetOf<String>() }
-            val medOverlapDates = Array(indicators.size) { linkedSetOf<String>() }
-            val nonMedExposedDates = Array(indicators.size) { linkedSetOf<String>() }
-            val nonMedOverlapDates = Array(indicators.size) { linkedSetOf<String>() }
-
-            val timeline = DateUtils.generateDateSequence(start, end).map { date ->
-                val validMeasurements = pollenByDate[date] ?: emptyMap()
-                val isPollenUnknown = (recordStationsByDate[date] ?: setOf(station)).all { it in unavailableStations }
-                val dominant = validMeasurements.entries.maxWithOrNull { first, second ->
-                    if (first.value != second.value) {
-                        first.value.compareTo(second.value)
-                    } else {
-                        val priority = indicatorToPriority(first.key).compareTo(indicatorToPriority(second.key))
-                        if (priority != 0) priority else first.key.id.compareTo(second.key.id)
-                    }
-                }
-                
-                val severity = dominant?.let { PollenSeverity.fromMeasured(it.value, it.key) } ?: PollenSeverity.NONE
-                val indicator = dominant?.key
-
-                val dayDiaryEntries = diaryByDate[date] ?: emptyList()
-                val hasMark = date in markedDates
-                
-                val daySymptoms = dayDiaryEntries.flatMap { entry ->
-                    diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId] } ?: emptyList()
-                }.distinctBy { it.id }.sortedBy { it.nameEt }
-                
-                val scheduledCourses = medicationDays[date].orEmpty()
-                val dayMedications = scheduledCourses.mapNotNull { entry ->
-                    allMedications[entry.medicationId]
-                }.distinctBy { it.id }.sortedBy { it.name }
-
-                val runningCourses = courses.filter { it.covers(date) }
-                val isCourseActive = runningCourses.isNotEmpty()
-                val runningMedications = runningCourses.mapNotNull { allMedications[it.course.medicationId] }
-                    .filter { running -> dayMedications.none { it.id == running.id } }
-                    .distinctBy { it.id }.sortedBy { it.name }
-
-                val daily = DailyEffectiveness(
-                    date = date,
-                    dominantPollen = indicator,
-                    pollenSeverity = severity,
-                    hasSymptoms = date in diaryByDate,
-                    hasMarkedDay = hasMark,
-                    symptoms = daySymptoms,
-                    isMedicationDay = scheduledCourses.isNotEmpty(),
-                    isMedicationCourseActive = isCourseActive,
-                    medications = dayMedications,
-                    runningMedications = runningMedications,
-                    pollenMeasurements = validMeasurements,
-                    isPollenUnknown = isPollenUnknown
-                )
-
-                validMeasurements.forEach { (exposedIndicator, value) ->
-                    if (value < CorrelationAnalyzer.OVERLAP_THRESHOLD) return@forEach
-                    val index = exposedIndicator.ordinal
-                    if (daily.isMedicationDay) {
-                        medExposedDates[index] += date
-                        if (daily.hasSymptoms) medOverlapDates[index] += date
-                    } else {
-                        nonMedExposedDates[index] += date
-                        if (daily.hasSymptoms) nonMedOverlapDates[index] += date
-                    }
-                }
-                daily
-            }.toList()
-
-            val timelineByDate = timeline.associateBy { it.date }
-
-            val sortedComparisons = indicators.map { indicator ->
-                val index = indicator.ordinal
-                val indicatorMedExposedDates = medExposedDates[index]
-                val indicatorMedOverlapDates = medOverlapDates[index]
-                val indicatorNonMedExposedDates = nonMedExposedDates[index]
-                val indicatorNonMedOverlapDates = nonMedOverlapDates[index]
-                val medExposed = indicatorMedExposedDates.size
-                val medSymptom = indicatorMedOverlapDates.size
-                val nonMedExposed = indicatorNonMedExposedDates.size
-                val nonMedSymptom = indicatorNonMedOverlapDates.size
-                
-                val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
-                val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
-                
-                data class ExtraStats(
-                    val markedDay: Int,
-                    val symptomsCount: Int,
-                    val avg: Float,
-                    val frequencies: List<SymptomDayCount>
-                )
-                
-                fun getExtraStats(exposedDates: Set<String>, overlapDates: Set<String>): ExtraStats {
-                    var markedDay = 0
-                    var symptomsCount = 0
-                    var pollenSum = 0f
-                    val symptomMap = mutableMapOf<Long, SymptomDayCount>()
-                    
-                    exposedDates.forEach { date ->
-                        val day = timelineByDate[date] ?: return@forEach
-                        if (day.hasMarkedDay) markedDay++
-                        if (day.symptoms.isNotEmpty()) symptomsCount++
-                        day.symptoms.forEach { symptom ->
-                            val current = symptomMap[symptom.id]
-                            symptomMap[symptom.id] = SymptomDayCount(symptom, (current?.count ?: 0) + 1)
-                        }
-                    }
-                    
-                    overlapDates.forEach { date ->
-                        val day = timelineByDate[date] ?: return@forEach
-                        pollenSum += (day.pollenMeasurements[indicator] ?: 0f)
-                    }
-                    
-                    val avg = if (overlapDates.isEmpty()) 0f else pollenSum / overlapDates.size
-                    val frequencies = symptomMap.values.toList().sortedByDescending { it.count }
-                    return ExtraStats(markedDay, symptomsCount, avg, frequencies)
-                }
-                
-                val medExtra = getExtraStats(indicatorMedExposedDates, indicatorMedOverlapDates)
-                val nonMedExtra = getExtraStats(indicatorNonMedExposedDates, indicatorNonMedOverlapDates)
-
-                val medStats = MedicationCohortStats(
-                    MedicationCohort.MEDICATION,
-                    medSymptom,
-                    medExposed,
-                    medRate,
-                    indicatorMedExposedDates,
-                    indicatorMedOverlapDates,
-                    markedDayCount = medExtra.markedDay,
-                    symptomCount = medExtra.symptomsCount,
-                    pollenAvg = medExtra.avg,
-                    symptomFrequencies = medExtra.frequencies
-                )
-                val nonMedStats = MedicationCohortStats(
-                    MedicationCohort.NON_MEDICATION,
-                    nonMedSymptom,
-                    nonMedExposed,
-                    nonMedRate,
-                    indicatorNonMedExposedDates,
-                    indicatorNonMedOverlapDates,
-                    markedDayCount = nonMedExtra.markedDay,
-                    symptomCount = nonMedExtra.symptomsCount,
-                    pollenAvg = nonMedExtra.avg,
-                    symptomFrequencies = nonMedExtra.frequencies
-                )
-                
-                PollenComparison(indicator, ComparisonEvidence.Comparable(medStats, nonMedStats))
-            }.sortedWith(
-                compareByDescending<PollenComparison> { it.evidence.hasExposure }
-                    .thenByDescending {
-                        val stats = it.evidence.nonMedicationStats
-                        stats.markedDayCount + stats.symptomCount
-                    }
-                    .thenByDescending { it.evidence.nonMedicationStats.rate }
-                    .thenBy { it.indicator.ordinal }
-            )
-
-            Result.Success(EffectivenessAnalysis(
-                timeline,
-                sortedComparisons,
-                unavailableStations,
-                selectedStation = station.takeIf { DateUtils.generateDateSequence(start, end).any { it !in recordStationsByDate } },
-                savedCopyUpTo = fetched.flatMap { it.second.orEmpty() }.savedCopyUpTo(),
-                deviceRecordsOnly = !evidence.isComplete
-            ))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
-        }
+    ): Result<FilterableEffectiveness> = try {
+        val start = startDate.take(ISO_DATE_LENGTH)
+        val end = endDate.take(ISO_DATE_LENGTH)
+        val rangeError = rangeErrorOf(start, end)
+        if (rangeError == null) loadRange(start, end, target, station) else Result.Error(rangeError)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
     }
+
+    private fun rangeErrorOf(start: String, end: String): String? = when {
+        start > end -> "Invalid date range"
+        isAnalysisRangeTooLong(start, end) -> "Date range too large (max 1 year)"
+        else -> null
+    }
+
+    private suspend fun loadRange(start: String, end: String, target: PersonTarget, station: PollenStation): Result<FilterableEffectiveness> =
+        when (val evidence = evidenceRepository.getEvidenceInRange(start, end, target)) {
+            is Result.Error -> Result.Error(evidence.message, evidence.cause)
+            is Result.Loading -> Result.Loading
+            is Result.Success -> withPollen(evidence.data, DateUtils.generateDateSequence(start, end).toList(), station)
+        }
+
+    private class FetchedPollen(val station: PollenStation, val readings: List<PollenMeasurement>?, val failure: Exception?)
+
+    private suspend fun withPollen(evidence: EffectivenessEvidence, days: List<String>, station: PollenStation): Result<FilterableEffectiveness> {
+        val recordStations = recordStationsByDate(evidence)
+        val stations = recordStations.values.flatten().toSet() + station
+        val fetched = fetchPollen(stations, "${DateUtils.isoToApiFormat(days.first())},${DateUtils.isoToApiFormat(days.last())}")
+        val unavailable = fetched.filter { it.readings == null }.map { it.station }.toSet()
+        if (unavailable == stations) {
+            val cause = fetched.firstNotNullOfOrNull { it.failure }
+            return Result.Error("Failed to fetch effectiveness analysis: ${cause?.message}", cause)
+        }
+        val stationsOf = { date: String -> recordStations[date] ?: setOf(station) }
+        val byStation = fetched.mapNotNull { loaded -> loaded.readings?.let { loaded.station to indexByDate(it) } }.toMap()
+        return Result.Success(
+            EffectivenessCalculator(
+                days = days,
+                evidence = evidence,
+                pollen = LoadedPollen(
+                    byDate = days.associateWith { date -> highestOf(stationsOf(date).mapNotNull { byStation[it]?.get(date) }) },
+                    unknownDays = days.filterTo(HashSet()) { date -> stationsOf(date).all { it in unavailable } },
+                    unavailableStations = unavailable,
+                    savedCopyUpTo = fetched.flatMap { it.readings.orEmpty() }.savedCopyUpTo()
+                ),
+                selectedStation = station.takeIf { days.any { it !in recordStations } }
+            )
+        )
+    }
+
+    private fun recordStationsByDate(evidence: EffectivenessEvidence): Map<String, Set<PollenStation>> =
+        (evidence.diaryEntries.map { it.date to it.stationId } + evidence.symptomMarks.map { it.date to it.stationId })
+            .groupBy({ (date, _) -> DateUtils.dayKey(date) }, { (_, stationId) -> PollenStation.fromIdOrDefault(stationId) })
+            .mapValues { (_, stations) -> stations.toSet() }
+
+    private suspend fun fetchPollen(stations: Set<PollenStation>, apiRange: String): List<FetchedPollen> = coroutineScope {
+        stations.map { station ->
+            async {
+                try {
+                    FetchedPollen(station, pollenRepository.getPollenData(apiRange, station), null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    FetchedPollen(station, null, e)
+                }
+            }
+        }.awaitAll()
+    }
+
+    private fun highestOf(perStation: List<Map<PollenIndicator, Float>>): Map<PollenIndicator, Float> =
+        perStation.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, values) -> values.max() }
 
     private fun indexByDate(pollenData: List<PollenMeasurement>): Map<String, Map<PollenIndicator, Float>> {
         val byDate = HashMap<String, MutableMap<PollenIndicator, Float>>()
@@ -287,12 +119,4 @@ class GetEffectivenessTimelineUseCase(
         }
         return byDate
     }
-
-    private fun indicatorToPriority(indicator: PollenIndicator?): Int = when (indicator) {
-        PollenIndicator.BIRCH, PollenIndicator.ALDER, PollenIndicator.HAZEL, PollenIndicator.JUNIPER -> 3
-        PollenIndicator.GRASS -> 2
-        PollenIndicator.MUGWORT, PollenIndicator.GOOSEFOOT -> 1
-        else -> 0
-    }
-
 }

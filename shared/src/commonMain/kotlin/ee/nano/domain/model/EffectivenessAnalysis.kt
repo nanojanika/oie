@@ -1,5 +1,6 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 
@@ -9,18 +10,31 @@ data class EffectivenessAnalysis(
     val unavailableStations: Set<PollenStation> = emptySet(),
     val selectedStation: PollenStation? = null,
     val savedCopyUpTo: String? = null,
-    val deviceRecordsOnly: Boolean = false
+    val deviceRecordsOnly: Boolean = false,
+    val filter: OverlapFilter = OverlapFilter(),
+    val filterGaps: List<FilterGap> = emptyList()
 ) {
     val failedSelectedStation: PollenStation?
         get() = selectedStation?.takeIf { it in unavailableStations }
+}
+
+enum class FilterGap {
+    SYMPTOM,
+    MEDICINE,
+    INDICATOR,
+    NO_INDICATOR_CHOSEN
 }
 
 const val MIN_EXPOSURE_DAYS = 1
 
 data class PollenComparison(
     val indicator: PollenIndicator,
-    val evidence: ComparisonEvidence
-)
+    val evidence: ComparisonEvidence,
+    val leftOutDays: Int = 0,
+    val alsoOtherMedicineDays: Int = 0
+) {
+    val hasDays: Boolean get() = evidence.hasExposure || leftOutDays > 0
+}
 
 sealed interface ComparisonEvidence {
     val medicationStats: MedicationCohortStats

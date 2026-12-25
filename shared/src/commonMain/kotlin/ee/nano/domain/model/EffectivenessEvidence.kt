@@ -7,5 +7,6 @@ data class EffectivenessEvidence(
     val medicationEntries: List<MedicationEntry>,
     val symptomRecords:    List<SymptomRecord>,
     val medicationRecords: List<MedicationRecord>,
-    val isComplete:        Boolean = true
+    val isComplete:        Boolean = true,
+    val localSymptomIds:   Map<Long, Long> = emptyMap()
 )

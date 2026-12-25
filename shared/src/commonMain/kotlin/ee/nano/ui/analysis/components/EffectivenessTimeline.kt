@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
@@ -86,12 +87,16 @@ fun EffectivenessTimeline(
                                 TimelineColumn(
                                     dayData = day,
                                     selectedEvidence = selectedEvidence,
+                                    filter = uiState.analysis.filter,
                                     onClick = { onDayClick(day) }
                                 )
                             }
                         }
-                        if (uiState.analysis.timeline.any { it.hasMarkedDay }) {
+                        if (uiState.analysis.timeline.any { it.shown.hasDayMark }) {
                             MarkedDayLegend()
+                        }
+                        if (uiState.analysis.timeline.any { it.shown.doses.group == DoseGroup.OTHER_ONLY }) {
+                            OtherMedicineLegend()
                         }
                         if (uiState.analysis.timeline.any { it.isPollenUnknown }) {
                             UnknownDayLegend()
@@ -105,6 +110,28 @@ fun EffectivenessTimeline(
 
 internal const val TIMELINE_UNKNOWN_LEGEND_TAG = "timeline-unknown-legend"
 internal const val TIMELINE_MARKED_DAY_LEGEND_TAG = "timeline-marked-day-legend"
+internal const val TIMELINE_OTHER_MEDICINE_LEGEND_TAG = "timeline-other-medicine-legend"
+
+@Composable
+private fun OtherMedicineLegend() {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            .semantics(mergeDescendants = true) {}
+            .testTag(TIMELINE_OTHER_MEDICINE_LEGEND_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        OtherMedicineMark()
+        Text(
+            text = AppStrings.get("timeline.legend.other_medicine", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
 private fun MarkedDayLegend() {

@@ -14,6 +14,7 @@ import ee.nano.domain.model.measuredLookupRange
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IPollenForecastRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
 import ee.nano.testsupport.TestClock

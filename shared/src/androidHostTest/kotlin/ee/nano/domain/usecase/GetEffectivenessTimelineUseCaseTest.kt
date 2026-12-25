@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.testsupport.invoke
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenStation

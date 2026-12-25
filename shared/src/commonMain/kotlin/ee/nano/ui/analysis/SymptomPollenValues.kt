@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.analysis.PollenValueSummary
 import ee.nano.domain.analysis.SymptomPollenSummary
 import ee.nano.domain.analysis.hasSeverityTieBreak
@@ -56,16 +57,26 @@ internal fun formatPollenAverage(value: Float, lang: AppLanguage): String =
         value.toNumberFormatText(maxFractionDigits = 1, decimalSeparator = '.', minusSign = "-")
     }
 
+internal fun otherMedicineText(count: Int, lang: AppLanguage): String =
+    AppStrings.get("analysis.other_medicine_count", lang).replace("{count}", count.toString())
+
+internal fun countBreakdownText(total: Int, medicated: Int, nonMedicated: Int, otherMedicine: Int, lang: AppLanguage): String {
+    val split = AppStrings.getPlural("analysis.count_with_breakdown", total, lang)
+        .replace("{total}", total.toString())
+        .replace("{medicated}", medicated.toString())
+        .replace("{nonMedicated}", nonMedicated.toString())
+    return if (otherMedicine > 0) "$split, ${otherMedicineText(otherMedicine, lang)}" else split
+}
+
 internal fun pollenValueAccessibilityText(
     symptomName: String,
     pollenValue: PollenValueSummary,
     lang: AppLanguage,
     withLevel: Boolean = false
 ): String {
-    val countBreakdown = AppStrings.getPlural("analysis.count_with_breakdown", pollenValue.totalCount, lang)
-        .replace("{total}", pollenValue.totalCount.toString())
-        .replace("{medicated}", pollenValue.medicatedCount.toString())
-        .replace("{nonMedicated}", pollenValue.nonMedicatedCount.toString())
+    val countBreakdown = countBreakdownText(
+        pollenValue.totalCount, pollenValue.medicatedCount, pollenValue.nonMedicatedCount, pollenValue.otherMedicineCount, lang
+    )
 
     val exposureInfo = AppStrings.getPlural("analysis.exposure_info", pollenValue.exposedCount, lang)
         .replace("{exposed}", pollenValue.exposedCount.toString())
@@ -117,7 +128,9 @@ internal fun SymptomPollenValueSections(
     markedDayMedicatedCount: Int,
     markedDayNonMedicatedCount: Int,
     allergySymptomPollenValues: List<SymptomPollenSummary>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    markedDayOtherMedicineCount: Int = 0,
+    filter: OverlapFilter = OverlapFilter()
 ) {
     val lang = LocalAppLanguage.current
     val markedDayName = AppStrings.get("pollen.marked_day_default", lang)
@@ -127,80 +140,88 @@ internal fun SymptomPollenValueSections(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Text(
-            text = AppStrings.get("analysis.marked_day_impact", lang),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = Spacing.xs)
-        )
-
-        Box(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            SymptomPollenValueSection(
-                sectionKey = "markedDay",
-                icon = MARKED_DAY_ICON,
-                symptomName = markedDayName,
-                pollenValues = markedDayPollenValues,
-                totalCount = markedDayTotalCount,
-                medicatedCount = markedDayMedicatedCount,
-                nonMedicatedCount = markedDayNonMedicatedCount,
-                modifier = Modifier
-                    .fillMaxWidth()
-            )
-        }
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = Spacing.xs),
-            color = MaterialTheme.colorScheme.subtleDivider
-        )
-
-        Text(
-            text = AppStrings.get("analysis.pollen_impact", lang),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = Spacing.xs)
-        )
-
-        val localizedSummaries = allergySymptomPollenValues.sortedWith { left, right ->
-            val countComparison = right.totalCount.compareTo(left.totalCount)
-            if (countComparison != 0) return@sortedWith countComparison
-
-            val leftAverageSum = left.pollenValues.sumOf { it.averageValue.toDouble() }
-            val rightAverageSum = right.pollenValues.sumOf { it.averageValue.toDouble() }
-            val avgComparison = rightAverageSum.compareTo(leftAverageSum)
-            if (avgComparison != 0) return@sortedWith avgComparison
-
-            val nameComparison = symptomCollator.compare(
-                AppStrings.translateSymptomName(left.symptom.nameEt, lang),
-                AppStrings.translateSymptomName(right.symptom.nameEt, lang)
-            )
-            if (nameComparison != 0) nameComparison else left.symptom.id.compareTo(right.symptom.id)
-        }
-
-        if (localizedSummaries.isEmpty()) {
+        if (filter.showsDayMarks) {
             Text(
-                text = AppStrings.get("analysis.no_symptoms_logged", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = AppStrings.get("analysis.marked_day_impact", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = Spacing.xs)
             )
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+
+            Box(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                localizedSummaries.forEach { summary ->
-                    SymptomPollenValueSection(
-                        sectionKey = "symptom-${summary.symptom.id}",
-                        icon = summary.symptom.icon.ifBlank { "🤧" },
-                        symptomName = AppStrings.translateSymptomName(summary.symptom.nameEt, lang),
-                        pollenValues = summary.pollenValues,
-                        totalCount = summary.totalCount,
-                        medicatedCount = summary.medicatedCount,
-                        nonMedicatedCount = summary.nonMedicatedCount,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                SymptomPollenValueSection(
+                    sectionKey = "markedDay",
+                    icon = MARKED_DAY_ICON,
+                    symptomName = markedDayName,
+                    pollenValues = markedDayPollenValues,
+                    totalCount = markedDayTotalCount,
+                    medicatedCount = markedDayMedicatedCount,
+                    nonMedicatedCount = markedDayNonMedicatedCount,
+                    otherMedicineCount = markedDayOtherMedicineCount,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                )
+            }
+        }
+
+        if (filter.showsDayMarks && filter.showsSymptoms) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = Spacing.xs),
+                color = MaterialTheme.colorScheme.subtleDivider
+            )
+        }
+
+        if (filter.showsSymptoms) {
+            Text(
+                text = AppStrings.get("analysis.pollen_impact", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = Spacing.xs)
+            )
+
+            val localizedSummaries = allergySymptomPollenValues.sortedWith { left, right ->
+                val countComparison = right.totalCount.compareTo(left.totalCount)
+                if (countComparison != 0) return@sortedWith countComparison
+
+                val leftAverageSum = left.pollenValues.sumOf { it.averageValue.toDouble() }
+                val rightAverageSum = right.pollenValues.sumOf { it.averageValue.toDouble() }
+                val avgComparison = rightAverageSum.compareTo(leftAverageSum)
+                if (avgComparison != 0) return@sortedWith avgComparison
+
+                val nameComparison = symptomCollator.compare(
+                    AppStrings.translateSymptomName(left.symptom.nameEt, lang),
+                    AppStrings.translateSymptomName(right.symptom.nameEt, lang)
+                )
+                if (nameComparison != 0) nameComparison else left.symptom.id.compareTo(right.symptom.id)
+            }
+
+            if (localizedSummaries.isEmpty()) {
+                Text(
+                    text = AppStrings.get(if (filter.everySymptom) "analysis.no_symptoms_logged" else "analysis.no_chosen_symptoms_logged", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.xs)
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    localizedSummaries.forEach { summary ->
+                        SymptomPollenValueSection(
+                            sectionKey = "symptom-${summary.symptom.id}",
+                            icon = summary.symptom.icon.ifBlank { "🤧" },
+                            symptomName = AppStrings.translateSymptomName(summary.symptom.nameEt, lang),
+                            pollenValues = summary.pollenValues,
+                            totalCount = summary.totalCount,
+                            medicatedCount = summary.medicatedCount,
+                            nonMedicatedCount = summary.nonMedicatedCount,
+                            otherMedicineCount = summary.otherMedicineCount,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
@@ -223,6 +244,7 @@ private fun SymptomPollenValueSection(
     totalCount: Int,
     medicatedCount: Int,
     nonMedicatedCount: Int,
+    otherMedicineCount: Int,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
@@ -242,10 +264,7 @@ private fun SymptomPollenValueSection(
                     .fillMaxWidth()
                     .clearAndSetSemantics {
                         contentDescription = "$symptomName, " +
-                            AppStrings.getPlural("analysis.count_with_breakdown", totalCount, lang)
-                                .replace("{total}", totalCount.toString())
-                                .replace("{medicated}", medicatedCount.toString())
-                                .replace("{nonMedicated}", nonMedicatedCount.toString())
+                            countBreakdownText(totalCount, medicatedCount, nonMedicatedCount, otherMedicineCount, lang)
                     }
             ) {
                 Text(text = icon, color = iconTint(icon), fontSize = EmojiSize.Control)
@@ -274,6 +293,14 @@ private fun SymptomPollenValueSection(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                if (otherMedicineCount > 0) {
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(
+                        text = otherMedicineText(otherMedicineCount, lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -365,7 +392,7 @@ private fun PollenValueItem(
                         color = pollenValueColor(pollenValue.averageValue, pollenValue.indicator),
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    if (pollenValue.medicatedCount > 0 || pollenValue.nonMedicatedCount > 0) {
+                    if (pollenValue.totalCount > 0) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.align(Alignment.CenterVertically)
@@ -389,6 +416,14 @@ private fun PollenValueItem(
                                     color = MaterialTheme.colorScheme.nestedCardHintText(0.7f)
                                 )
                             }
+                        }
+                        if (pollenValue.otherMedicineCount > 0) {
+                            Text(
+                                text = otherMedicineText(pollenValue.otherMedicineCount, lang),
+                                style = MaterialTheme.typography.labelExtraSmall,
+                                color = MaterialTheme.colorScheme.nestedCardHintText(0.7f),
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
                         }
                     }
                 }

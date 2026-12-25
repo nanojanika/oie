@@ -11,6 +11,7 @@ import ee.nano.util.strings.MedicationNameTranslations
 import ee.nano.util.strings.MedicationStrings
 import ee.nano.util.strings.NavStrings
 import ee.nano.util.strings.NotificationStrings
+import ee.nano.util.strings.OverlapFilterStrings
 import ee.nano.util.strings.PollenStrings
 import ee.nano.util.strings.SettingsStrings
 import ee.nano.util.strings.SymptomNameTranslations
@@ -41,7 +42,8 @@ object AppStrings {
         SettingsStrings + 
         CommonStrings + 
         NotificationStrings + 
-        EffectivenessStrings
+        EffectivenessStrings +
+        OverlapFilterStrings
 
     fun weekdays(lang: AppLanguage): List<String> =
         if (lang == AppLanguage.EN) listOf("M", "T", "W", "T", "F", "S", "S")

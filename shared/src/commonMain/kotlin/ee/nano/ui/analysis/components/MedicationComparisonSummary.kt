@@ -12,9 +12,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.model.ComparisonEvidence
 import ee.nano.domain.model.MedicationCohortStats
+import ee.nano.domain.model.PollenComparison
+import ee.nano.ui.analysis.OverlapFilterNames
+import ee.nano.ui.analysis.chosenMedicinesLabel
 import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -24,7 +28,9 @@ import kotlin.math.abs
 internal data class ComparisonSummaryTexts(
     val medicationLine: String,
     val nonMedicationLine: String,
-    val difference: ComparisonDifferenceTexts?
+    val difference: ComparisonDifferenceTexts?,
+    val medicationLabel: String,
+    val otherMedicineLines: List<String> = emptyList()
 )
 
 internal data class ComparisonDifferenceTexts(
@@ -33,7 +39,32 @@ internal data class ComparisonDifferenceTexts(
     val interpretation: String
 )
 
-internal fun comparisonSummaryTexts(evidence: ComparisonEvidence, lang: AppLanguage): ComparisonSummaryTexts {
+internal fun comparisonSummaryTexts(
+    comparison: PollenComparison,
+    filter: OverlapFilter,
+    names: OverlapFilterNames,
+    lang: AppLanguage
+): ComparisonSummaryTexts = comparisonSummaryTexts(
+    evidence = comparison.evidence,
+    lang = lang,
+    medicationLabel = if (filter.everyCourse) null else chosenMedicinesLabel(names, lang),
+    chosenSymptoms = !filter.everySymptom
+).copy(
+    otherMedicineLines = listOfNotNull(
+        dayCountLine("analysis.effectiveness.left_out", comparison.leftOutDays, lang),
+        dayCountLine("analysis.effectiveness.also_other", comparison.alsoOtherMedicineDays, lang)
+    )
+)
+
+private fun dayCountLine(key: String, days: Int, lang: AppLanguage): String? =
+    if (days == 0) null else AppStrings.getPlural(key, days, lang).replace("{count}", days.toString())
+
+internal fun comparisonSummaryTexts(
+    evidence: ComparisonEvidence,
+    lang: AppLanguage,
+    medicationLabel: String? = null,
+    chosenSymptoms: Boolean = false
+): ComparisonSummaryTexts {
     val med = evidence.medicationStats
     val nonMed = evidence.nonMedicationStats
     val difference = if (med.denominator > 0 && nonMed.denominator > 0) {
@@ -43,23 +74,29 @@ internal fun comparisonSummaryTexts(evidence: ComparisonEvidence, lang: AppLangu
             lang
         )
     } else null
+    val withMedicine = medicationLabel ?: AppStrings.get("analysis.effectiveness.medication_day", lang)
     return ComparisonSummaryTexts(
-        medicationLine = cohortLine(AppStrings.get("analysis.effectiveness.medication_day", lang), med, lang),
-        nonMedicationLine = cohortLine(AppStrings.get("analysis.effectiveness.non_medication_day", lang), nonMed, lang),
-        difference = difference
+        medicationLine = cohortLine(withMedicine, med, chosenSymptoms, lang),
+        nonMedicationLine = cohortLine(AppStrings.get("analysis.effectiveness.non_medication_day", lang), nonMed, chosenSymptoms, lang),
+        difference = difference,
+        medicationLabel = withMedicine
     )
 }
 
-private fun cohortLine(label: String, stats: MedicationCohortStats, lang: AppLanguage): String =
+private fun cohortLine(label: String, stats: MedicationCohortStats, chosenSymptoms: Boolean, lang: AppLanguage): String =
     when {
         stats.denominator == 0 ->
             AppStrings.get("analysis.effectiveness.no_exposure", lang).replace("{cohort}", label)
         stats.numerator == 0 ->
-            AppStrings.getPlural("analysis.effectiveness.progress_none", stats.denominator, lang)
+            AppStrings.getPlural(
+                if (chosenSymptoms) "analysis.effectiveness.progress_none_chosen" else "analysis.effectiveness.progress_none", stats.denominator, lang
+            )
                 .replace("{cohort}", label)
                 .replace("{total}", stats.denominator.toString())
         else ->
-            AppStrings.getPlural("analysis.effectiveness.progress_format", stats.denominator, lang)
+            AppStrings.getPlural(
+                if (chosenSymptoms) "analysis.effectiveness.progress_format_chosen" else "analysis.effectiveness.progress_format", stats.denominator, lang
+            )
                 .replace("{cohort}", label)
                 .replace("{current}", stats.numerator.toString())
                 .replace("{total}", stats.denominator.toString())
@@ -118,5 +155,6 @@ internal fun ComparisonSummary(
             )
             Text(text = difference.interpretation, style = style, color = color)
         }
+        texts.otherMedicineLines.forEach { Text(text = it, style = style, color = color) }
     }
 }

@@ -56,7 +56,8 @@ data class PollenValueSummary(
     val nonMedicatedCount: Int = 0,
     val exposedCount: Int = 0,
     val medicatedExposedCount: Int = 0,
-    val nonMedicatedExposedCount: Int = 0
+    val nonMedicatedExposedCount: Int = 0,
+    val otherMedicineCount: Int = 0
 )
 
 data class SymptomPollenSummary(
@@ -64,14 +65,16 @@ data class SymptomPollenSummary(
     val pollenValues: List<PollenValueSummary>,
     val totalCount: Int = 0,
     val medicatedCount: Int = 0,
-    val nonMedicatedCount: Int = 0
+    val nonMedicatedCount: Int = 0,
+    val otherMedicineCount: Int = 0
 )
 
 data class SymptomFrequency(
     val symptom: SymptomRecord,
     val totalCount: Int,
     val medicatedCount: Int,
-    val nonMedicatedCount: Int
+    val nonMedicatedCount: Int,
+    val otherMedicineCount: Int = 0
 )
 
 data class CorrelationResult(
@@ -91,8 +94,10 @@ data class CorrelationResult(
     val markedDayCount:        Int = 0,
     val markedDayMedicatedCount: Int = 0,
     val markedDayNonMedicatedCount: Int = 0,
+    val markedDayOtherMedicineCount: Int = 0,
     val isPollenDataAvailable: Boolean = true,
     val markedDayPollenValues: List<PollenValueSummary> = emptyList(),
     val allergySymptomPollenValues: List<SymptomPollenSummary> = emptyList(),
-    val savedCopyUpTo: String? = null
+    val savedCopyUpTo: String? = null,
+    val filter: OverlapFilter = OverlapFilter()
 )

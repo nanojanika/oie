@@ -19,6 +19,7 @@ import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.domain.usecase.PersonRecords
 import ee.nano.util.DateUtils
 import io.mockk.coEvery

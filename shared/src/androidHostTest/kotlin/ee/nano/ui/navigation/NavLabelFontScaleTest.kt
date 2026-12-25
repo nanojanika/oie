@@ -7,11 +7,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItemColors
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Typography
@@ -31,8 +36,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +73,9 @@ class NavLabelFontScaleTest {
     private lateinit var railColors: NavigationRailItemColors
     private var selectedLabel = Color.Unspecified
     private var tile = Color.Unspecified
+    private var barBackground = Color.Unspecified
+    private var railBackground = Color.Unspecified
+    private lateinit var composeView: View
     private val language = mutableStateOf(AppLanguage.ET)
     private var shown = false
 
@@ -133,8 +143,8 @@ class NavLabelFontScaleTest {
     fun `the bar's selection tile lies behind the label as well as the icon`() {
         show(AppLanguage.ET) { AppBottomBar(NavSection.DIARY, iconOnly = false, onSelect = {}) }
 
-        assertTileBehindLabel(NavSection.DIARY, expected = true)
-        assertTileBehindLabel(NavSection.POLLEN, expected = false)
+        assertColourBehindLabel(NavSection.DIARY, tile)
+        assertColourBehindLabel(NavSection.POLLEN, barBackground)
     }
 
     @Test
@@ -148,7 +158,8 @@ class NavLabelFontScaleTest {
         val inset = with(composeRule.density) { 8.dp.toPx() }
         assertTrue("label $label inside the tile $item", item.contains(label.topLeft) && item.contains(label.bottomRight - Offset(1f, 1f)))
         assertTrue("tile $item inset from the rail $rail", item.left >= rail.left + inset - 1f)
-        assertTileBehindLabel(NavSection.POLLEN, expected = false)
+        assertColourBehindLabel(NavSection.DIARY, tile)
+        assertColourBehindLabel(NavSection.POLLEN, railBackground)
     }
 
     @Test
@@ -210,26 +221,19 @@ class NavLabelFontScaleTest {
 
     private fun itemWidth(label: String): Int = layoutOf(label).layoutInput.constraints.maxWidth
 
-    private fun assertTileBehindLabel(section: NavSection, expected: Boolean) {
+    private fun assertColourBehindLabel(section: NavSection, expected: Color) {
         val label = composeRule.onNodeWithText(section.label(AppLanguage.ET), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val gap = with(composeRule.density) { 3.dp.toPx() }
-        val aboveAndBelow = listOf(
-            Offset(label.center.x, label.top - gap),
-            Offset(label.center.x, label.bottom + gap)
-        )
-        fun tileAt(): List<Boolean> {
-            val pixels = composeRule.onRoot().captureToImage().toPixelMap()
-            return aboveAndBelow.map { at -> pixels[at.x.roundToInt(), at.y.roundToInt()] == tile }
+        val pixels = drawContent()
+        listOf(Offset(label.center.x, label.top - gap), Offset(label.center.x, label.bottom + gap)).forEach { at ->
+            assertEquals("${section.name} at $at", expected, pixels[at.x.roundToInt(), at.y.roundToInt()])
         }
-        if (expected) {
-            val _ = runCatching { composeRule.waitUntil(TILE_SETTLE_MILLIS) { tileAt().all { it } } }
-        } else {
-            composeRule.waitForIdle()
-        }
-        val shown = tileAt()
-        aboveAndBelow.zip(shown).forEach { (at, isTile) ->
-            assertEquals("${section.name} at $at, tile $tile", expected, isTile)
-        }
+    }
+
+    private fun drawContent(): PixelMap = composeRule.runOnIdle {
+        val bitmap = Bitmap.createBitmap(composeView.width, composeView.height, Bitmap.Config.ARGB_8888)
+        composeView.draw(Canvas(bitmap))
+        bitmap.asImageBitmap().toPixelMap()
     }
 
     private fun labels(lang: AppLanguage): List<String> = NavSection.entries.map { it.label(lang) }
@@ -256,6 +260,9 @@ class NavLabelFontScaleTest {
                         railColors = NavigationRailItemDefaults.colors()
                         selectedLabel = MaterialTheme.colorScheme.onSecondaryContainer
                         tile = MaterialTheme.colorScheme.secondaryContainer
+                        barBackground = NavigationBarDefaults.containerColor
+                        railBackground = NavigationRailDefaults.ContainerColor
+                        composeView = LocalView.current
                         Box(Modifier.fillMaxWidth()) { content() }
                     }
                 }
@@ -274,6 +281,5 @@ class NavLabelFontScaleTest {
     private companion object {
         val MAX = 10.sp
         val MIN = 8.sp
-        const val TILE_SETTLE_MILLIS = 2_000L
     }
 }

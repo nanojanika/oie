@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,11 @@ fun AnalysisRoute(
     val uiState by remember(dataViewModel) { dataViewModel.refreshUiState() }.collectAsStateWithLifecycle()
     val correlation by remember(correlationViewModel) { correlationViewModel.refreshFeed(); correlationViewModel.uiState }
         .collectAsStateWithLifecycle()
+    val filter = uiState.overlapFilter
+    LaunchedEffect(correlationViewModel, timelineViewModel, filter) {
+        correlationViewModel.filter = filter
+        timelineViewModel.filter = filter
+    }
     val timeline by remember(timelineViewModel) { timelineViewModel.refreshUiState() }.collectAsStateWithLifecycle()
     LifecycleStartEffect(dataViewModel, correlationViewModel, timelineViewModel) {
         dataViewModel.refreshUiState()
@@ -110,6 +116,11 @@ private fun sendToViewModels(
         is AnalysisEvent.IndicatorToggled -> data.toggleIndicator(event.id)
         AnalysisEvent.AllIndicatorsSelected -> data.selectAllIndicators()
         AnalysisEvent.AllIndicatorsDeselected -> data.deselectAllIndicators()
+        AnalysisEvent.OverlapFiltersCleared -> {
+            selection.clearMonitoredSymptoms()
+            selection.showEveryMedicationCourse()
+            data.selectAllIndicators()
+        }
         AnalysisEvent.ShowSumToggled -> data.toggleShowSum()
         AnalysisEvent.ZoomIn -> data.zoomIn()
         AnalysisEvent.ZoomOut -> data.zoomOut()
@@ -161,7 +172,7 @@ fun AnalysisScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             when (state.selectedTab) {
-                0 -> CorrelationContent(correlation = state.correlation, timeline = state.timeline, onEvent = onEvent)
+                0 -> FilteredOverlapsContent(state, onEvent = onEvent)
                 1 -> {
                     AnalysisDataContent(state = state, viewMode = AnalysisViewMode.TABLE, onEvent = onEvent)
                 }

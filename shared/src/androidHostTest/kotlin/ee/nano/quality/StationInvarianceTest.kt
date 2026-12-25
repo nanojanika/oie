@@ -30,6 +30,7 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.domain.usecase.GetMergedPollenDataUseCase
 import ee.nano.testsupport.FixedEvidenceRepository
 import ee.nano.testsupport.FixedPollenRepository

@@ -7,6 +7,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.SymptomDayCount
@@ -15,6 +16,8 @@ import ee.nano.domain.model.SymptomRecord
 data class DatedStation(val date: String, val station: PollenStation)
 
 private class TriggerStats(val overlapCount: Int, val strengthOrdinal: Int, val best: IndicatorCorrelation)
+
+private class DoseSplit(val medicated: Int, val nonMedicated: Int, val otherMedicine: Int)
 
 private class IndicatorScore(
     val strength: CorrelationStrength,
@@ -36,14 +39,22 @@ object CorrelationAnalyzer {
         pollenByStation:     Map<PollenStation, List<PollenMeasurement>>,
         medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
         startIso:            String = "",
-        endIso:              String = ""
+        endIso:              String = "",
+        filter:              OverlapFilter = OverlapFilter()
     ): CorrelationResult {
         val symptomMap = symptoms.associateBy { it.id }
+        val shownDiarySymptoms = allDiarySymptoms.filter { filter.showsSymptom(it.symptomId) }
 
-        val markedRecords = symptomMarks.distinct()
+        val markedRecords = if (filter.showsDayMarks) symptomMarks.distinct() else emptyList()
         val markedDayDates = markedRecords.map { it.date }.toSet()
 
-        val medicatedDates = medicationDayCourses(medicationPeriods, startIso, endIso).keys
+        val doseGroups = medicationDayCourses(medicationPeriods, startIso, endIso)
+            .mapValues { (_, due) -> filter.dosesOf(due.map { it.courseId }).group }
+        fun splitByDoses(dates: Collection<String>): DoseSplit {
+            val medicated = dates.count { doseGroups[it] == DoseGroup.CHOSEN }
+            val other = dates.count { doseGroups[it] == DoseGroup.OTHER_ONLY }
+            return DoseSplit(medicated, dates.size - medicated - other, other)
+        }
 
         val allDates = if (startIso.isEmpty() || endIso.isEmpty()) {
             emptySet<String>()
@@ -51,8 +62,8 @@ object CorrelationAnalyzer {
             DateUtils.generateDateSequence(startIso, endIso).toSet()
         }
 
-        val diarySymptomsByEntry = allDiarySymptoms.groupBy { it.diaryEntryId }
-        val allergyEntriesByRecord: Map<DatedStation, List<DiaryEntry>> = symptomDayEntries(entries, allDiarySymptoms) { entry ->
+        val diarySymptomsByEntry = shownDiarySymptoms.groupBy { it.diaryEntryId }
+        val allergyEntriesByRecord: Map<DatedStation, List<DiaryEntry>> = symptomDayEntries(entries, shownDiarySymptoms) { entry ->
             DatedStation(DateUtils.dayKey(entry.date), PollenStation.fromIdOrDefault(entry.stationId))
         }
 
@@ -81,15 +92,16 @@ object CorrelationAnalyzer {
             pollenByStation.flatMap { (station, readings) ->
                 readings.filterNot { it.isForecast }.map { DatedStation(it.date, station) to it }
             }
+        val shownReadings = locatedReadings.filter { (_, reading) -> filter.showsIndicator(reading.indicator) }
 
-        val pollenByStationDate: Map<DatedStation, Map<Int, Float>> = locatedReadings
+        val pollenByStationDate: Map<DatedStation, Map<Int, Float>> = shownReadings
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, readings) ->
                 readings.groupBy { it.indicator }
                     .mapValues { (_, r) -> r.maxOfOrNull { it.concentration ?: 0f } ?: 0f }
             }
 
-        val positivePollenByStationDate: Map<DatedStation, Map<PollenIndicator, Float>> = locatedReadings
+        val positivePollenByStationDate: Map<DatedStation, Map<PollenIndicator, Float>> = shownReadings
             .mapNotNull { (key, measurement) ->
                 val indicator = PollenIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
                 val value = measurement.concentration
@@ -127,25 +139,23 @@ object CorrelationAnalyzer {
                 if (scoredDays.isEmpty()) return@mapNotNull null
 
                 val totalCount = scoredDays.size
-                val medicatedCount = scoredDays.keys.count { it in medicatedDates }
-                val nonMedicatedCount = totalCount - medicatedCount
+                val scored = splitByDoses(scoredDays.keys)
 
                 val exposedDates = allDates.filter { date ->
                     positivePollenByDate[date]?.containsKey(indicator) == true
                 }
-                val exposedCount = exposedDates.size
-                val medicatedExposedCount = exposedDates.count { it in medicatedDates }
-                val nonMedicatedExposedCount = exposedCount - medicatedExposedCount
+                val exposed = splitByDoses(exposedDates)
 
                 PollenValueSummary(
                     indicator = indicator,
                     averageValue = scoredDays.values.average().toFloat(),
                     totalCount = totalCount,
-                    medicatedCount = medicatedCount,
-                    nonMedicatedCount = nonMedicatedCount,
-                    exposedCount = exposedCount,
-                    medicatedExposedCount = medicatedExposedCount,
-                    nonMedicatedExposedCount = nonMedicatedExposedCount
+                    medicatedCount = scored.medicated,
+                    nonMedicatedCount = scored.nonMedicated,
+                    exposedCount = exposedDates.size,
+                    medicatedExposedCount = exposed.medicated,
+                    nonMedicatedExposedCount = exposed.nonMedicated,
+                    otherMedicineCount = scored.otherMedicine
                 )
             }.sortedWith(PollenValueOrdering)
 
@@ -153,7 +163,7 @@ object CorrelationAnalyzer {
         val entryRecordsById = entries.associate {
             it.id to DatedStation(DateUtils.dayKey(it.date), PollenStation.fromIdOrDefault(it.stationId))
         }
-        val symptomDates = allDiarySymptoms.mapNotNull { diarySymptom ->
+        val symptomDates = shownDiarySymptoms.mapNotNull { diarySymptom ->
             val record = entryRecordsById[diarySymptom.diaryEntryId] ?: return@mapNotNull null
             val symptom = symptomMap[diarySymptom.symptomId] ?: SymptomRecord(
                 id = diarySymptom.symptomId,
@@ -168,20 +178,19 @@ object CorrelationAnalyzer {
             .sortedWith(compareBy<Map.Entry<SymptomRecord, List<DatedStation>>> { it.key.nameEt }.thenBy { it.key.id })
             .map { (symptom, records) ->
                 val symptomDays = records.map { it.date }.toSet()
-                val totalCount = symptomDays.size
-                val medicatedCount = symptomDays.count { it in medicatedDates }
-                val nonMedicatedCount = totalCount - medicatedCount
+                val split = splitByDoses(symptomDays)
 
                 SymptomPollenSummary(
                     symptom = symptom,
                     pollenValues = pollenValuesFor(records),
-                    totalCount = totalCount,
-                    medicatedCount = medicatedCount,
-                    nonMedicatedCount = nonMedicatedCount
+                    totalCount = symptomDays.size,
+                    medicatedCount = split.medicated,
+                    nonMedicatedCount = split.nonMedicated,
+                    otherMedicineCount = split.otherMedicine
                 )
             }
 
-        val allIndicatorIds = locatedReadings.map { it.second.indicator }.toSet()
+        val allIndicatorIds = shownReadings.map { it.second.indicator }.toSet()
 
         val markedDayCorrelations = allIndicatorIds.map { id ->
             val dataPoints = dayValuesOf(pollenByDate, id)
@@ -273,14 +282,13 @@ object CorrelationAnalyzer {
         val dominantCount = bestStats?.overlapCount ?: 0
         val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.strengthOrdinal] else CorrelationStrength.NONE
 
-        val symptomEntriesMap = allDiarySymptoms.groupBy { it.symptomId }
+        val symptomEntriesMap = shownDiarySymptoms.groupBy { it.symptomId }
         val symptomFrequency = symptomEntriesMap.entries
             .mapNotNull { (id, dsList) ->
                 val symptom = symptomMap[id] ?: return@mapNotNull null
                 val entryDates = dsList.mapNotNull { entryDatesById[it.diaryEntryId] }.distinct()
-                val total = entryDates.size
-                val medicated = entryDates.count { it in medicatedDates }
-                SymptomFrequency(symptom, total, medicated, total - medicated)
+                val split = splitByDoses(entryDates)
+                SymptomFrequency(symptom, entryDates.size, split.medicated, split.nonMedicated, split.otherMedicine)
             }
             .sortedWith(
                 compareByDescending<SymptomFrequency> { it.totalCount }
@@ -304,10 +312,9 @@ object CorrelationAnalyzer {
         val timePattern = entries.groupingBy { it.timeSlot }.eachCount()
 
         val markedDayCount = markedDayDates.size
-        val markedDayMedicatedCount = markedDayDates.count { it in medicatedDates }
-        val markedDayNonMedicatedCount = markedDayCount - markedDayMedicatedCount
+        val markedDays = splitByDoses(markedDayDates)
 
-        val totalMedicationDays: Int = medicatedDates.size
+        val totalMedicationDays: Int = doseGroups.values.count { it == DoseGroup.CHOSEN }
 
         val totalDays = if (startIso.isNotEmpty() && endIso.isNotEmpty()) {
             DateUtils.generateDateSequence(startIso, endIso).count()
@@ -328,8 +335,9 @@ object CorrelationAnalyzer {
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays,
             markedDayCount        = markedDayCount,
-            markedDayMedicatedCount = markedDayMedicatedCount,
-            markedDayNonMedicatedCount = markedDayNonMedicatedCount,
+            markedDayMedicatedCount = markedDays.medicated,
+            markedDayNonMedicatedCount = markedDays.nonMedicated,
+            markedDayOtherMedicineCount = markedDays.otherMedicine,
             isPollenDataAvailable = locatedReadings.isNotEmpty(),
             markedDayPollenValues = markedDayPollenValues,
             allergySymptomPollenValues = allergySymptomPollenValues

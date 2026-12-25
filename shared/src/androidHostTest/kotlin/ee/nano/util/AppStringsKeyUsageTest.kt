@@ -19,7 +19,7 @@ class AppStringsKeyUsageTest {
         SettingsStrings,
         CommonStrings,
         NotificationStrings,
-        EffectivenessStrings
+        EffectivenessStrings, OverlapFilterStrings
     ).flatMap { it.keys }.toSet()
 
     private val literalKeyCall = Regex("""AppStrings\.(?:get|getPlural)\(\s*"([^"\\]*)"\s*[,)]""")

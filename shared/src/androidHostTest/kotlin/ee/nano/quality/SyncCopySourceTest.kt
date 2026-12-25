@@ -7,6 +7,7 @@ import ee.nano.util.strings.AnalysisStrings
 import ee.nano.util.strings.CommonStrings
 import ee.nano.util.strings.DiaryStrings
 import ee.nano.util.strings.EffectivenessStrings
+import ee.nano.util.strings.OverlapFilterStrings
 import ee.nano.util.strings.ForecastStrings
 import ee.nano.util.strings.MedicationStrings
 import ee.nano.util.strings.NavStrings
@@ -24,7 +25,7 @@ class SyncCopySourceTest {
 
     private val estonianOnlyCopy: Set<String> = listOf(
         NavStrings, ForecastStrings, PollenStrings, DiaryStrings, MedicationStrings,
-        AnalysisStrings, SettingsStrings, CommonStrings, NotificationStrings, EffectivenessStrings
+        AnalysisStrings, SettingsStrings, CommonStrings, NotificationStrings, EffectivenessStrings, OverlapFilterStrings
     ).flatMap { it.values }
         .mapNotNull { byLang -> byLang[AppLanguage.ET]?.takeIf { it != byLang[AppLanguage.EN] } }
         .toSet() + NicknameKind.entries.map { it.legacyFallback }

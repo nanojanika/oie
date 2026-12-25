@@ -10,6 +10,7 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.invoke
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.sync.MARK_COLLECTIONS
 import ee.nano.sync.SyncReadinessSource
@@ -300,6 +301,21 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         assertEquals("Kohandatud sümptom", result.data.symptomRecords.single { it.id == 11L }.nameEt)
         assertEquals("Märgitud sümptom", result.data.symptomRecords.single { it.id == 12L }.nameEt)
+    }
+
+    @Test
+    fun `a child's symptom numbers are matched to this device's list by name, without changing the evidence`() = runTest {
+        val childUid = "child_1"
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(1, "Nohu", "🤧"), SymptomRecord(2, "Köha", "😮‍💨"))
+        diaryDetails.value = mapOf(childUid to listOf(synced(7L, "2026-06-05", 2L to SymptomRecord(2, "Nohu", "🤧"))))
+        symptomMarks.value = mapOf(childUid to emptyList())
+        medicationEntries.value = mapOf(childUid to emptyList())
+        medicationRecords.value = mapOf(childUid to emptyList())
+
+        val evidence = evidence(repository, PersonTarget.LinkedChild(childUid))
+
+        assertEquals(mapOf(2L to 1L), evidence.localSymptomIds)
+        assertEquals(listOf(2L), evidence.diarySymptoms.map { it.symptomId })
     }
 
     @Test

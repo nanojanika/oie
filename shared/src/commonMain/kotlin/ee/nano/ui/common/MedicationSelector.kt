@@ -28,7 +28,8 @@ fun MedicationSelector(
     choice: MedicationChoice,
     onToggleCourse: (Long) -> Unit,
     onShowEvery: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showIcon: Boolean = false
 ) {
     if (!choice.canChoose) return
 
@@ -41,7 +42,8 @@ fun MedicationSelector(
         everythingShown = choice.chosenIds.isEmpty(),
         onShowEverything = onShowEvery,
         modifier = modifier,
-        spokenLabel = AppStrings.get("med.choose_shown_cd", lang).replace("{choice}", label)
+        spokenLabel = AppStrings.get("med.choose_shown_cd", lang).replace("{choice}", label),
+        chipIcon = { if (showIcon) Text("💊", style = MaterialTheme.typography.labelMedium) }
     ) {
         choice.courses.forEach { course ->
             ChoiceMenuItem(checked = course.courseId in choice.chosenIds, onToggle = { onToggleCourse(course.courseId) }) {
