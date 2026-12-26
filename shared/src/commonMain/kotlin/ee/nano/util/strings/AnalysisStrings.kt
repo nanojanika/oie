@@ -159,11 +159,13 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.overlaps.title" to mapOf(
         AppLanguage.ET to "Millega sinu päevamärked kattuvad?",
-        AppLanguage.EN to "What affects your marked days?"
+        AppLanguage.EN to "What do your marked days overlap with?"
     ),
     "analysis.overlaps.description" to mapOf(
-        AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärkeid. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
-        AppLanguage.EN to "Under Overlaps, you'll find the main types of pollen and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."
+        AppLanguage.ET to "Kattuvuste alt näed, milliseid õietolmu liike mõõdeti päevadel, mil märkisid päevamärke või sümptomi. " +
+            "Lisa päevikusse päevamärkeid ja sümptomeid, et näha oma kattuvusi.",
+        AppLanguage.EN to "Under Overlaps, you can see which types of pollen were measured on your marked days and on the days you added a symptom. " +
+            "Add marked days and symptoms in the diary to see your overlaps."
     ),
     "analysis.overlaps.no_data_period.title" to mapOf(
         AppLanguage.ET to "Perioodil puuduvad andmed",

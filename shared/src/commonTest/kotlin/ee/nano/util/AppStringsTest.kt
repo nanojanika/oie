@@ -27,6 +27,24 @@ class AppStringsTest {
     }
 
     @Test
+    fun `the empty Overlaps tab asks only for marked days and symptoms and names no cause`() {
+        val translations = mapOf(
+            "analysis.overlaps.title" to ("Millega sinu päevamärked kattuvad?" to "What do your marked days overlap with?"),
+            "analysis.overlaps.description" to (
+                "Kattuvuste alt näed, milliseid õietolmu liike mõõdeti päevadel, mil märkisid päevamärke või sümptomi. " +
+                    "Lisa päevikusse päevamärkeid ja sümptomeid, et näha oma kattuvusi." to
+                    "Under Overlaps, you can see which types of pollen were measured on your marked days and on the days you added a symptom. " +
+                    "Add marked days and symptoms in the diary to see your overlaps."
+                )
+        )
+
+        translations.forEach { (key, values) ->
+            assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
+            assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
+
+    @Test
     fun `rising species count agrees with the Estonian partitive`() {
         assertEquals("liik", AppStrings.getPlural("stats.species", 1, AppLanguage.ET))
         assertEquals("liiki", AppStrings.getPlural("stats.species", 2, AppLanguage.ET))
