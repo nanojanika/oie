@@ -301,6 +301,8 @@ class ModifierParameterSourceTest {
             "common/PlatformUi.ios.kt#PlatformBackHandler" to "a back handler effect (edge swipe, Esc), draws nothing",
             "diary/CalendarGrid.kt#PollenLevelLegendItems" to "emits several items into the caller's FlowRow",
             "diary/MedicationPickerSheet.kt#ReminderSection" to "emits several rows into the picker's column",
+            "settings/SettingsPickers.kt#StartViewPicker" to "emits a label and radio rows into Seaded's column",
+            "settings/SettingsPickers.kt#DiaryTabPicker" to "emits a label and radio rows into Seaded's column",
             "settings/SettingsPickers.kt#ThemePicker" to "emits a label and radio rows into Seaded's column",
             "settings/SettingsSectionContent.kt#LanguagePicker" to "emits a label, radio rows and a divider into Seaded's column",
             "settings/SettingsPickers.kt#StudyVariantPicker" to "emits a label, a hint and radio rows into Seaded's column",

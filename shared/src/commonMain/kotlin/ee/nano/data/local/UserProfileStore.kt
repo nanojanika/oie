@@ -1,7 +1,8 @@
 package ee.nano.data.local
 
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.PersonTarget
@@ -38,12 +39,27 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         role             = UserRole.fromKey(store.getString(KEY_ROLE, null)),
         firebaseUid      = store.getString(KEY_FIREBASE_UID, null),
         pairingCode      = store.getString(KEY_PAIRING_CODE, null),
-        defaultTab       = DefaultTab.fromKeyOrNull(store.getString(KEY_DEFAULT_TAB, null)),
+        startView        = storedStartView(),
+        diaryTab         = storedDiaryTab(),
         selectedStation  = store.getInt(KEY_SELECTED_STATION, PollenStation.DEFAULT.id),
         showSymptoms     = store.getBoolean(KEY_SHOW_SYMPTOMS, true),
         isInactive       = store.getBoolean(KEY_IS_INACTIVE, false),
         pendingDeletion  = store.getBoolean(KEY_PENDING_DELETION, false)
     )
+
+    private fun storedStartView(): StartView? =
+        if (store.contains(KEY_START_VIEW)) StartView.fromKeyOrNull(store.getString(KEY_START_VIEW, null))
+        else LegacyDefaultTab(store.getString(KEY_LEGACY_DEFAULT_TAB, null)).startView
+
+    private fun storedDiaryTab(): DiarySubTab =
+        if (store.contains(KEY_DIARY_TAB)) DiarySubTab.fromKey(store.getString(KEY_DIARY_TAB, null))
+        else LegacyDefaultTab(store.getString(KEY_LEGACY_DEFAULT_TAB, null)).diaryTab
+
+    private fun KeyValueEditor.putOpeningViews(startView: StartView?, diaryTab: DiarySubTab) {
+        putString(KEY_START_VIEW, startView?.key.orEmpty())
+        putString(KEY_DIARY_TAB, diaryTab.key)
+        remove(KEY_LEGACY_DEFAULT_TAB)
+    }
 
     private inline fun write(block: () -> Unit) {
         synchronized(lock) {
@@ -69,7 +85,7 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
             else remove(KEY_FIREBASE_UID)
             if (profile.pairingCode != null) putString(KEY_PAIRING_CODE, profile.pairingCode)
             else remove(KEY_PAIRING_CODE)
-            putString(KEY_DEFAULT_TAB, profile.defaultTab?.key.orEmpty())
+            putOpeningViews(profile.startView, profile.diaryTab)
             putInt(KEY_SELECTED_STATION, profile.selectedStation)
             putBoolean(KEY_SHOW_SYMPTOMS, profile.showSymptoms)
             putBoolean(KEY_IS_INACTIVE, profile.isInactive)
@@ -142,8 +158,14 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         else              store.edit { remove(KEY_PAIRING_CODE) }
     }
 
-    override fun setDefaultTab(tab: DefaultTab) = write {
-        store.edit { putString(KEY_DEFAULT_TAB, tab.key) }
+    override fun setStartView(view: StartView) = write {
+        val diaryTab = storedDiaryTab()
+        store.edit { putOpeningViews(view, diaryTab) }
+    }
+
+    override fun setDiaryTab(tab: DiarySubTab) = write {
+        val startView = storedStartView()
+        store.edit { putOpeningViews(startView, tab) }
     }
 
     override fun savePersonName(uid: String, name: String) {
@@ -297,7 +319,7 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
             if (backupUid != null) putString(KEY_FIREBASE_UID, backupUid) else remove(KEY_FIREBASE_UID)
             val backupCode = store.getString(KEY_BACKUP_PAIRING_CODE, null)
             if (backupCode != null) putString(KEY_PAIRING_CODE, backupCode) else remove(KEY_PAIRING_CODE)
-            putString(KEY_DEFAULT_TAB,     store.getString(KEY_BACKUP_DEFAULT_TAB, "") ?: "")
+            LegacyDefaultTab(store.getString(KEY_BACKUP_DEFAULT_TAB, null)).let { putOpeningViews(it.startView, it.diaryTab) }
             putInt(KEY_SELECTED_STATION,   store.getInt(KEY_BACKUP_SELECTED_STATION, PollenStation.DEFAULT.id))
             putBoolean(KEY_SHOW_SYMPTOMS,  store.getBoolean(KEY_BACKUP_SHOW_SYMPTOMS, true))
             putString(KEY_LANGUAGE,        store.getString(KEY_BACKUP_LANGUAGE, "et") ?: "et")
@@ -372,7 +394,9 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         const val KEY_FIREBASE_UID            = "firebase_uid"
         const val KEY_PAIRING_CODE            = "pairing_code"
         const val KEY_SHOWN_MESSAGE_IDS       = "shown_message_ids"
-        const val KEY_DEFAULT_TAB             = "default_tab"
+        const val KEY_START_VIEW              = "start_view"
+        const val KEY_DIARY_TAB               = "diary_tab"
+        const val KEY_LEGACY_DEFAULT_TAB      = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
         const val KEY_SHOW_SYMPTOMS           = "show_symptoms"
         const val KEY_LANGUAGE                = "language"

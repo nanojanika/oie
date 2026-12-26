@@ -1,7 +1,8 @@
 package ee.nano.testsupport
 
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.PollenForecastSnapshot
@@ -64,7 +65,8 @@ internal class FakeUserProfileRepository(
     }
     override fun isSetupComplete(): Boolean = true
     override fun setFirebaseUid(uid: String) = write { it.copy(firebaseUid = uid) }
-    override fun setDefaultTab(tab: DefaultTab) = write { it.copy(defaultTab = tab) }
+    override fun setStartView(view: StartView) = write { it.copy(startView = view) }
+    override fun setDiaryTab(tab: DiarySubTab) = write { it.copy(diaryTab = tab) }
 
     private val _showSymptomsFlow = MutableStateFlow(true)
     override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()

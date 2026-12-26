@@ -1,7 +1,8 @@
 package ee.nano.ui.navigation
 
 import androidx.lifecycle.ViewModel
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.SystemMessage
@@ -39,7 +40,9 @@ class AppViewModel(
 
     fun setThemeMode(mode: ThemeMode) = profiles.setThemeMode(mode)
 
-    fun setDefaultTab(tab: DefaultTab) = profiles.setDefaultTab(tab)
+    fun setStartView(view: StartView) = profiles.setStartView(view)
+
+    fun setDiaryTab(tab: DiarySubTab) = profiles.setDiaryTab(tab)
 
     val accountDeletionRunning: StateFlow<Boolean> = accountCommands.accountDeletionRunning
 

@@ -1,6 +1,7 @@
 package ee.nano.ui.settings
 
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.AccountDeletionRequest
@@ -32,7 +33,8 @@ data class SettingsScreenState(
 
 sealed interface SettingsEvent {
     data object EditProfile : SettingsEvent
-    data class DefaultTabChanged(val tab: DefaultTab) : SettingsEvent
+    data class StartViewChanged(val view: StartView) : SettingsEvent
+    data class DiaryTabChanged(val tab: DiarySubTab) : SettingsEvent
     data class ThemeModeChanged(val mode: ThemeMode) : SettingsEvent
     data class LanguageChanged(val language: AppLanguage) : SettingsEvent
     data class ApproveRoleChange(val childUid: String) : SettingsEvent
@@ -53,7 +55,7 @@ internal val SettingsEvent.changesAccount: Boolean
         is SettingsEvent.ApproveRoleChange, is SettingsEvent.DenyRoleChange, is SettingsEvent.ApproveAccountDeletion,
         is SettingsEvent.DenyAccountDeletion, SettingsEvent.GeneratePairingCode, is SettingsEvent.UnlinkChild,
         is SettingsEvent.CreateDependent, is SettingsEvent.UpdateDependent, is SettingsEvent.DeleteDependent -> true
-        SettingsEvent.EditProfile, is SettingsEvent.DefaultTabChanged, is SettingsEvent.ThemeModeChanged,
+        SettingsEvent.EditProfile, is SettingsEvent.StartViewChanged, is SettingsEvent.DiaryTabChanged, is SettingsEvent.ThemeModeChanged,
         is SettingsEvent.LanguageChanged, SettingsEvent.ClearLastError, is SettingsEvent.StudyVariantChanged -> false
     }
 

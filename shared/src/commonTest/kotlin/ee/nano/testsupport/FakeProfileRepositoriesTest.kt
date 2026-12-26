@@ -1,6 +1,7 @@
 package ee.nano.testsupport
 
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
@@ -21,8 +22,9 @@ class FakeProfileRepositoriesTest {
         assertEquals(profile.get(), profile.profileFlow.value)
         profile.setFirebaseUid("uid-1")
         assertEquals("uid-1", profile.profileFlow.value.firebaseUid)
-        profile.setDefaultTab(DefaultTab.ALLERGY)
-        assertEquals(DefaultTab.ALLERGY, profile.profileFlow.value.defaultTab)
+        profile.setStartView(StartView.POLLEN)
+        profile.setDiaryTab(DiarySubTab.ALLERGY)
+        assertEquals(StartView.POLLEN to DiarySubTab.ALLERGY, profile.profileFlow.value.let { it.startView to it.diaryTab })
         profile.setShowSymptoms(false)
         assertFalse(profile.profileFlow.value.showSymptoms)
         assertFalse(profile.showSymptomsFlow.value)

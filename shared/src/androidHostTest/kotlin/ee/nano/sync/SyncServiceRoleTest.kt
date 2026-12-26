@@ -1,7 +1,8 @@
 package ee.nano.sync
 
 import android.content.Context
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.testsupport.AppLogRule
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.UserProfile
@@ -146,15 +147,15 @@ class SyncServiceRoleTest {
     }
 
     @Test
-    fun `UserProfile resolvedDefaultTab depends on role when none is chosen`() {
-        val child = UserProfile(role = UserRole.CHILD, defaultTab = null)
-        assertEquals(DefaultTab.SYMPTOM, child.resolvedDefaultTab)
+    fun `the start view depends on role when none is chosen and the diary tab does not`() {
+        val child = UserProfile(role = UserRole.CHILD)
+        assertEquals(StartView.DIARY to DiarySubTab.SYMPTOM, child.resolvedStartView to child.diaryTab)
 
-        val parent = UserProfile(role = UserRole.PARENT, defaultTab = null)
-        assertEquals(DefaultTab.POLLEN, parent.resolvedDefaultTab)
+        val parent = UserProfile(role = UserRole.PARENT)
+        assertEquals(StartView.POLLEN to DiarySubTab.SYMPTOM, parent.resolvedStartView to parent.diaryTab)
 
-        val custom = UserProfile(role = UserRole.CHILD, defaultTab = DefaultTab.ALLERGY)
-        assertEquals(DefaultTab.ALLERGY, custom.resolvedDefaultTab)
+        assertEquals(StartView.POLLEN, child.copy(startView = StartView.POLLEN).resolvedStartView)
+        assertEquals(StartView.DIARY, parent.copy(startView = StartView.DIARY).resolvedStartView)
     }
 
     @Test

@@ -30,7 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import ee.nano.domain.enum.DefaultTab
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -38,6 +37,7 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
@@ -87,10 +87,9 @@ fun AppShell(
     NotificationCategoriesLanguageEffect(currentLanguage)
 
     val (initialSectionName, initialSubTabName) = remember {
-        startSection(forcePollenTab, profile.resolvedDefaultTab).name to
-            homeDiarySubTab(if (forcePollenTab) null else profile.resolvedDefaultTab).name
+        startSection(forcePollenTab, profile.resolvedStartView).name to profile.diaryTab.name
     }
-    val homeSection = startSection(setupPending = !profile.isSetUp, resolvedDefaultTab = profile.resolvedDefaultTab)
+    val homeSection = startSection(setupPending = !profile.isSetUp, startView = profile.resolvedStartView)
 
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
@@ -175,9 +174,10 @@ fun AppShell(
                     onLanguageChanged   = appViewModel::setLanguage,
                     themeMode           = themeMode,
                     onThemeModeChanged  = appViewModel::setThemeMode,
-                    onDefaultTabChanged = { newTab ->
-                        appViewModel.setDefaultTab(newTab)
-                        diarySubTabName = homeDiarySubTab(newTab).name
+                    onStartViewChanged  = appViewModel::setStartView,
+                    onDiaryTabChanged   = { newTab ->
+                        appViewModel.setDiaryTab(newTab)
+                        diarySubTabName = newTab.name
                     },
                     onOpenDiary = { activeSectionName = NavSection.DIARY.name },
                     courseFocus = courseFocus?.takeIf { it.isLive() },
@@ -204,8 +204,8 @@ internal fun courseFocusOf(
     )
 }
 
-internal fun startSection(setupPending: Boolean, resolvedDefaultTab: DefaultTab): NavSection =
-    if (setupPending || resolvedDefaultTab == DefaultTab.POLLEN) NavSection.POLLEN else NavSection.DIARY
+internal fun startSection(setupPending: Boolean, startView: StartView): NavSection =
+    if (setupPending) NavSection.POLLEN else startView.section
 
 internal fun sectionStateKey(section: NavSection, generations: IntArray): String =
     "${section.name}#${generations[section.ordinal]}"
@@ -214,9 +214,6 @@ internal fun SaveableStateHolder.restartSections(sections: Collection<NavSection
     sections.forEach { removeState(sectionStateKey(it, generations)) }
     return generations.copyOf().also { next -> sections.forEach { next[it.ordinal]++ } }
 }
-
-internal fun homeDiarySubTab(resolvedDefaultTab: DefaultTab?): DiarySubTab =
-    if (resolvedDefaultTab == DefaultTab.ALLERGY) DiarySubTab.ALLERGY else DiarySubTab.SYMPTOM
 
 @Composable
 internal fun ShellScaffold(
@@ -271,7 +268,8 @@ private fun SectionContent(
     onLanguageChanged:   (AppLanguage) -> Unit,
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
-    onDefaultTabChanged: (DefaultTab) -> Unit,
+    onStartViewChanged:  (StartView) -> Unit,
+    onDiaryTabChanged:   (DiarySubTab) -> Unit,
     onOpenDiary:         () -> Unit,
     courseFocus:         CourseFocus?,
     onCourseFocused:     () -> Unit,
@@ -312,7 +310,8 @@ private fun SectionContent(
             onThemeModeChanged  = onThemeModeChanged,
             onEditProfile       = onEditProfile,
             onLanguageChanged   = onLanguageChanged,
-            onDefaultTabChanged = onDefaultTabChanged
+            onStartViewChanged  = onStartViewChanged,
+            onDiaryTabChanged   = onDiaryTabChanged
         )
     }
 }

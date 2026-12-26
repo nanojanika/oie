@@ -33,9 +33,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.DefaultTab
-import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
+import ee.nano.domain.enum.StartView
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.ProvideAppWindow
@@ -227,13 +226,9 @@ class ShellScaffoldTest {
 
     @Test
     fun `the start section is the home view, Oietolm before setup`() {
-        assertEquals(NavSection.POLLEN, startSection(setupPending = true, resolvedDefaultTab = DefaultTab.SYMPTOM))
-        assertEquals(NavSection.POLLEN, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.POLLEN))
-        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.SYMPTOM))
-        assertEquals(NavSection.DIARY, startSection(setupPending = false, resolvedDefaultTab = DefaultTab.ALLERGY))
-        assertEquals(DiarySubTab.ALLERGY, homeDiarySubTab(DefaultTab.ALLERGY))
-        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(DefaultTab.POLLEN))
-        assertEquals(DiarySubTab.SYMPTOM, homeDiarySubTab(null))
+        StartView.entries.forEach { assertEquals(NavSection.POLLEN, startSection(setupPending = true, startView = it)) }
+        assertEquals(NavSection.POLLEN, startSection(setupPending = false, startView = StartView.POLLEN))
+        assertEquals(NavSection.DIARY, startSection(setupPending = false, startView = StartView.DIARY))
     }
 
     @Composable

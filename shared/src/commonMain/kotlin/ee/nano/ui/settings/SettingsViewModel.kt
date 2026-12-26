@@ -108,7 +108,7 @@ class SettingsViewModel(
             is SettingsEvent.UpdateDependent -> updateDependent(event.id, event.nickname, event.avatar)
             is SettingsEvent.DeleteDependent -> deleteDependent(event.id)
             SettingsEvent.ClearLastError -> syncAuth.clearLastError()
-            SettingsEvent.EditProfile, is SettingsEvent.DefaultTabChanged, is SettingsEvent.ThemeModeChanged,
+            SettingsEvent.EditProfile, is SettingsEvent.StartViewChanged, is SettingsEvent.DiaryTabChanged, is SettingsEvent.ThemeModeChanged,
             is SettingsEvent.LanguageChanged, is SettingsEvent.StudyVariantChanged -> Unit
         }
     }

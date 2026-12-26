@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.common.MIN_TOUCH_TARGET
@@ -27,6 +29,28 @@ import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.ui.theme.Spacing
+
+@Composable
+internal fun StartViewPicker(startView: StartView, lang: AppLanguage, onSelect: (StartView) -> Unit) {
+    SectionLabel(AppStrings.get("settings.start_view", lang))
+    RadioOptions(
+        options = StartView.entries.map { it to it.section.label(lang) },
+        selected = startView,
+        onSelect = onSelect
+    )
+    HorizontalDivider()
+}
+
+@Composable
+internal fun DiaryTabPicker(diaryTab: DiarySubTab, lang: AppLanguage, onSelect: (DiarySubTab) -> Unit) {
+    SectionLabel(AppStrings.get("settings.diary_tab", lang))
+    RadioOptions(
+        options = DiarySubTab.entries.map { it to it.label(lang) },
+        selected = diaryTab,
+        onSelect = onSelect
+    )
+    HorizontalDivider()
+}
 
 @Composable
 internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (ThemeMode) -> Unit) {

@@ -195,7 +195,8 @@ class SettingsSectionContentSourceTest {
             "settings.add_child",
             "settings.managed_persons",
             "settings.add_person",
-            "settings.default_view",
+            "settings.start_view",
+            "settings.diary_tab",
             "settings.language"
         )
 
@@ -316,7 +317,7 @@ class SettingsSectionContentSourceTest {
     }
 
     private fun settingsSource(): String =
-        listOf("SettingsSectionContent", "SettingsAccountSection", "SettingsPairingSection", "SettingsDependentsSection", "SettingsSourcesSection")
+        listOf("SettingsSectionContent", "SettingsPickers", "SettingsAccountSection", "SettingsPairingSection", "SettingsDependentsSection", "SettingsSourcesSection")
             .joinToString("\n") { sourceFile("src/main/kotlin/ee/nano/ui/settings/$it.kt").readText() }
 
     private fun sourceFile(relativePath: String): File {

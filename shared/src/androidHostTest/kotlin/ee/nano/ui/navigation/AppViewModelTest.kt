@@ -14,7 +14,8 @@ import androidx.lifecycle.SavedStateHandle
 import android.content.Context
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.local.keyValueStore
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.testsupport.FakeSyncRoles
@@ -76,11 +77,13 @@ class AppViewModelTest {
     }
 
     @Test
-    fun `a default view pick is stored and published on the profile`() {
-        vm.setDefaultTab(DefaultTab.POLLEN)
+    fun `a start view and a diary tab pick are stored and published on the profile`() {
+        vm.setStartView(StartView.POLLEN)
+        vm.setDiaryTab(DiarySubTab.MEDICATION)
 
-        assertEquals(DefaultTab.POLLEN, vm.profile.value.resolvedDefaultTab)
-        assertEquals(DefaultTab.POLLEN, store.get().defaultTab)
+        assertEquals(StartView.POLLEN, vm.profile.value.resolvedStartView)
+        assertEquals(DiarySubTab.MEDICATION, vm.profile.value.diaryTab)
+        assertEquals(StartView.POLLEN to DiarySubTab.MEDICATION, store.get().let { it.startView to it.diaryTab })
     }
 
     @Test

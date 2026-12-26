@@ -42,10 +42,8 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Kui seadistad oma profiili lapseks, saad siin genereerida koodi, et jagada oma andmeid vanemaga.",
         AppLanguage.EN to "If you set up your profile as a child, you can generate a code here to share your data with a parent."
     ),
-    "settings.default_view"      to mapOf(AppLanguage.ET to "Vali avavaade",       AppLanguage.EN to "Choose home view"),
-    "settings.default_symptom"   to mapOf(AppLanguage.ET to "Päevamärge",     AppLanguage.EN to "Marked day"),
-    "settings.default_allergy"   to mapOf(AppLanguage.ET to "Sümptom",               AppLanguage.EN to "Symptom"),
-    "settings.default_pollen"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Pollen"),
+    "settings.start_view"        to mapOf(AppLanguage.ET to "Rakendus avaneb vaates", AppLanguage.EN to "App opens in"),
+    "settings.diary_tab"         to mapOf(AppLanguage.ET to "Päevik avaneb vahekaardil", AppLanguage.EN to "Diary opens on tab"),
     "settings.theme"             to mapOf(AppLanguage.ET to "Teema",                 AppLanguage.EN to "Theme"),
     "settings.theme_system"      to mapOf(AppLanguage.ET to "Süsteem",               AppLanguage.EN to "System"),
     "settings.theme_light"       to mapOf(AppLanguage.ET to "Hele",                  AppLanguage.EN to "Light"),

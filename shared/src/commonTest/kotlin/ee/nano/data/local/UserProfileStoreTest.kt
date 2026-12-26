@@ -1,7 +1,8 @@
 package ee.nano.data.local
 
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.UserProfile
@@ -41,17 +42,72 @@ class UserProfileStoreTest {
     }
 
     @Test
-    fun `role and home view are stored as their old keys - and an unknown or empty one falls back`() {
-        prefs.edit { putString("role", "parent").putString("default_tab", "allergy") }
-        assertEquals(UserRole.PARENT to DefaultTab.ALLERGY, store.get().let { it.role to it.defaultTab })
+    fun `role and opening views are stored as keys - and an unknown one falls back`() {
+        store.save(UserProfile(nickname = "Mari", role = UserRole.PARENT, startView = StartView.DIARY, diaryTab = DiarySubTab.MEDICATION))
+        assertEquals(listOf("parent", "diary", "medication"), listOf("role", "start_view", "diary_tab").map { prefs.getString(it, null) })
 
-        store.save(UserProfile(nickname = "Mari", role = UserRole.CHILD, defaultTab = DefaultTab.POLLEN))
-        assertEquals("child" to "pollen", prefs.getString("role", null) to prefs.getString("default_tab", null))
-        store.save(UserProfile(nickname = "Mari", defaultTab = null))
-        assertEquals("", prefs.getString("default_tab", null))
+        prefs.edit { putString("role", "admin").putString("start_view", "analysis").putString("diary_tab", "other") }
+        assertEquals(UserProfile(nickname = "Mari"), store.get())
+    }
 
-        prefs.edit { putString("role", "admin").putString("default_tab", "diary") }
-        assertEquals(UserRole.CHILD to null, store.get().let { it.role to it.defaultTab })
+    @Test
+    fun `each old default_tab value reads as its start view and diary tab for both roles`() {
+        val migrated = mapOf(
+            "symptom" to (StartView.DIARY to DiarySubTab.SYMPTOM),
+            "allergy" to (StartView.DIARY to DiarySubTab.ALLERGY),
+            "pollen" to (StartView.POLLEN to DiarySubTab.SYMPTOM),
+            "" to (null to DiarySubTab.SYMPTOM),
+            null to (null to DiarySubTab.SYMPTOM)
+        )
+        UserRole.entries.forEach { role ->
+            val roleDefault = if (role == UserRole.PARENT) StartView.POLLEN else StartView.DIARY
+            migrated.forEach { (old, views) ->
+                val file = oldInstall(old, role)
+                val profile = UserProfileStore(file).profileFlow.value
+                assertEquals(views, profile.startView to profile.diaryTab, "$role $old")
+                assertEquals(views.first ?: roleDefault, profile.resolvedStartView, "$role $old")
+
+                UserProfileStore(file).save(profile)
+                assertFalse(file.contains("default_tab"), "$role $old")
+                assertEquals(profile, UserProfileStore(file).get(), "$role $old")
+            }
+        }
+    }
+
+    @Test
+    fun `changing one opening view after the update keeps the other half of the old choice`() {
+        val tabKept = oldInstall("allergy", UserRole.CHILD)
+        UserProfileStore(tabKept).setStartView(StartView.POLLEN)
+        assertEquals(StartView.POLLEN to DiarySubTab.ALLERGY, UserProfileStore(tabKept).get().let { it.startView to it.diaryTab })
+
+        val viewKept = oldInstall("pollen", UserRole.CHILD)
+        UserProfileStore(viewKept).setDiaryTab(DiarySubTab.MEDICATION)
+        assertEquals(StartView.POLLEN to DiarySubTab.MEDICATION, UserProfileStore(viewKept).get().let { it.startView to it.diaryTab })
+
+        val noneChosen = oldInstall("", UserRole.PARENT)
+        UserProfileStore(noneChosen).setDiaryTab(DiarySubTab.MEDICATION)
+        assertNull(UserProfileStore(noneChosen).get().startView)
+        assertEquals(StartView.POLLEN, UserProfileStore(noneChosen).get().resolvedStartView)
+    }
+
+    @Test
+    fun `a legacy guest backup restores its old default_tab as the two opening views`() {
+        store.save(UserProfile(nickname = "Guest", startView = StartView.POLLEN, diaryTab = DiarySubTab.MEDICATION))
+        prefs.edit {
+            remove("prefs_schema_version").putBoolean("is_guest_session", true)
+            putString("backup_nickname", "Owner").putString("backup_default_tab", "allergy")
+        }
+
+        store.restoreLegacyGuestBackup()
+
+        assertEquals(StartView.DIARY to DiarySubTab.ALLERGY, store.get().let { it.startView to it.diaryTab })
+    }
+
+    private fun oldInstall(defaultTab: String?, role: UserRole) = FakeKeyValueStore().apply {
+        edit {
+            putString("nickname", "Mari").putString("role", role.key)
+            if (defaultTab != null) putString("default_tab", defaultTab)
+        }
     }
 
     @Test
@@ -173,8 +229,11 @@ class UserProfileStoreTest {
         store.setPairingCode("ABCD1234")
         assertEquals("ABCD1234", store.profileFlow.value.pairingCode)
 
-        store.setDefaultTab(DefaultTab.POLLEN)
-        assertEquals(DefaultTab.POLLEN, store.profileFlow.value.defaultTab)
+        store.setStartView(StartView.POLLEN)
+        assertEquals(StartView.POLLEN, store.profileFlow.value.startView)
+
+        store.setDiaryTab(DiarySubTab.MEDICATION)
+        assertEquals(DiarySubTab.MEDICATION, store.profileFlow.value.diaryTab)
 
         store.setSelectedStation(3)
         assertEquals(3, store.profileFlow.value.selectedStation)
@@ -461,7 +520,7 @@ class UserProfileStoreTest {
                 launch {
                     repeat(300) { i ->
                         if (t % 2 == 0) store.setSelectedStation(t * 1000 + i)
-                        else store.setDefaultTab(DefaultTab.entries[(t + i) % DefaultTab.entries.size])
+                        else store.setDiaryTab(DiarySubTab.entries[(t + i) % DiarySubTab.entries.size])
                     }
                 }
             }

@@ -14,7 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import ee.nano.app.BuildFlags
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.testsupport.FakeSyncRoles
@@ -53,21 +54,19 @@ class SharedProfileStoreTest {
     }
 
     @Test
-    fun `the default view chosen in Seaded is published on the shared profile flow`() {
+    fun `the start view and the diary tab chosen in Seaded are published on the shared profile flow`() {
         val store = graph.userProfileRepository
-        assertEquals(DefaultTab.SYMPTOM, store.profileFlow.value.resolvedDefaultTab)
+        assertEquals(StartView.DIARY, store.profileFlow.value.resolvedStartView)
+        assertEquals(DiarySubTab.SYMPTOM, store.profileFlow.value.diaryTab)
 
         render(store)
-        composeRule.onNodeWithText(AppStrings.get("settings.default_allergy", lang))
-            .performScrollTo()
-            .performClick()
-        composeRule.waitForIdle()
+        listOf(StartView.POLLEN.section.label(lang), DiarySubTab.MEDICATION.label(lang)).forEach { option ->
+            composeRule.onNodeWithText(option).performScrollTo().performClick()
+            composeRule.onNodeWithText(option).assertIsSelected()
+        }
 
-        assertEquals(
-            "The shared store's profileFlow (Seaded's profile) must carry the new default view",
-            DefaultTab.ALLERGY,
-            store.profileFlow.value.defaultTab
-        )
+        assertEquals(StartView.POLLEN, store.profileFlow.value.startView)
+        assertEquals(DiarySubTab.MEDICATION, store.profileFlow.value.diaryTab)
     }
 
     @Test
@@ -115,7 +114,8 @@ class SharedProfileStoreTest {
                         themeMode           = themeMode,
                         onThemeModeChanged  = app::setThemeMode,
                         onEditProfile       = {},
-                        onDefaultTabChanged = app::setDefaultTab
+                        onStartViewChanged  = app::setStartView,
+                        onDiaryTabChanged   = app::setDiaryTab
                     )
                 }
             }

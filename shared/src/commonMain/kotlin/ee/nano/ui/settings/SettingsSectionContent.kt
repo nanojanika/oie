@@ -1,7 +1,8 @@
 package ee.nano.ui.settings
 
 import ee.nano.app.LocalBuildFlags
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.common.AdaptiveTopBar
@@ -64,7 +65,8 @@ fun SettingsRoute(
     themeMode:           ThemeMode,
     onThemeModeChanged:  (ThemeMode) -> Unit,
     onEditProfile:       () -> Unit,
-    onDefaultTabChanged: (DefaultTab) -> Unit,
+    onStartViewChanged:  (StartView) -> Unit,
+    onDiaryTabChanged:   (DiarySubTab) -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null
 ) {
     val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
@@ -80,7 +82,8 @@ fun SettingsRoute(
     ) { event ->
         when (event) {
             SettingsEvent.EditProfile -> onEditProfile()
-            is SettingsEvent.DefaultTabChanged -> onDefaultTabChanged(event.tab)
+            is SettingsEvent.StartViewChanged -> onStartViewChanged(event.view)
+            is SettingsEvent.DiaryTabChanged -> onDiaryTabChanged(event.tab)
             is SettingsEvent.ThemeModeChanged -> onThemeModeChanged(event.mode)
             is SettingsEvent.LanguageChanged -> onLanguageChanged?.invoke(event.language)
             is SettingsEvent.StudyVariantChanged -> viewModel.setStudyVariant(event.variant)
@@ -133,7 +136,11 @@ fun SettingsScreen(
         ) {
             SettingsAccountSection(profile, isFirebase, lang) { onEvent(SettingsEvent.EditProfile) }
 
-            DefaultViewPicker(profile.resolvedDefaultTab, lang) { onEvent(SettingsEvent.DefaultTabChanged(it)) }
+            HorizontalDivider()
+
+            StartViewPicker(profile.resolvedStartView, lang) { onEvent(SettingsEvent.StartViewChanged(it)) }
+
+            DiaryTabPicker(profile.diaryTab, lang) { onEvent(SettingsEvent.DiaryTabChanged(it)) }
 
             ThemePicker(state.themeMode, lang) { onEvent(SettingsEvent.ThemeModeChanged(it)) }
 
@@ -191,22 +198,6 @@ private fun SettingsPeopleSections(
     if (profile.isParent) {
         SettingsDependentsSection(dependentDialogs, state.dependents, state.deletingDependentIds, isFirebase, lang)
     }
-}
-
-@Composable
-private fun DefaultViewPicker(currentDefaultTab: DefaultTab, lang: AppLanguage, onSelect: (DefaultTab) -> Unit) {
-    HorizontalDivider()
-    SectionLabel(AppStrings.get("settings.default_view", lang))
-    RadioOptions(
-        options = listOf(
-            DefaultTab.SYMPTOM to AppStrings.get("settings.default_symptom", lang),
-            DefaultTab.ALLERGY to AppStrings.get("settings.default_allergy", lang),
-            DefaultTab.POLLEN  to AppStrings.get("settings.default_pollen", lang)
-        ),
-        selected = currentDefaultTab,
-        onSelect = onSelect
-    )
-    HorizontalDivider()
 }
 
 @Composable

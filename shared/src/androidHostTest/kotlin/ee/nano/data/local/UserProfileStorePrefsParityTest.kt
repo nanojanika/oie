@@ -4,8 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
-import ee.nano.domain.enum.DefaultTab
+import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.PersonTarget
@@ -37,7 +38,7 @@ class UserProfileStorePrefsParityTest {
         store.save(
             UserProfile(
                 nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-a", pairingCode = "ABCD1234",
-                defaultTab = DefaultTab.POLLEN, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
+                startView = StartView.POLLEN, diaryTab = DiarySubTab.MEDICATION, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
                 isInactive = true, pendingDeletion = true,
             )
         )
@@ -64,7 +65,8 @@ class UserProfileStorePrefsParityTest {
             "role" to "parent",
             "firebase_uid" to "uid-b",
             "pairing_code" to "WXYZ5678",
-            "default_tab" to "pollen",
+            "start_view" to "pollen",
+            "diary_tab" to "medication",
             "selected_station" to PollenStation.TARTU.id,
             "show_symptoms" to false,
             "is_inactive" to false,
@@ -97,7 +99,7 @@ class UserProfileStorePrefsParityTest {
         assertEquals(
             UserProfile(
                 nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-b", pairingCode = "WXYZ5678",
-                defaultTab = DefaultTab.POLLEN, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
+                startView = StartView.POLLEN, diaryTab = DiarySubTab.MEDICATION, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
             ),
             restarted.get()
         )
@@ -138,7 +140,7 @@ class UserProfileStorePrefsParityTest {
         assertEquals(
             UserProfile(
                 nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-a", pairingCode = "ABCD1234",
-                defaultTab = DefaultTab.POLLEN, selectedStation = 25, showSymptoms = false, isInactive = true, pendingDeletion = true,
+                startView = StartView.POLLEN, diaryTab = DiarySubTab.SYMPTOM, selectedStation = 25, showSymptoms = false, isInactive = true, pendingDeletion = true,
             ),
             store.get()
         )
