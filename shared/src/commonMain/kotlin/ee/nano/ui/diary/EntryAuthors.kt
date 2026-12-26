@@ -13,7 +13,8 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PARENT
 import ee.nano.util.displayNickname
 import ee.nano.util.ownDisplayName
 
@@ -26,8 +27,8 @@ data class EntryAuthors(
     fun nameOf(authorUid: String?, lang: AppLanguage): String? = when {
         authorUid.isNullOrBlank() -> null
         authorUid == ownUid -> ownDisplayName(ownNickname, lang)
-        authorUid in children -> displayNickname(children[authorUid], NicknameKind.CHILD, lang)
-        authorUid in parents -> displayNickname(parents[authorUid], NicknameKind.PARENT, lang)
+        authorUid in children -> displayNickname(children[authorUid], CHILD, lang)
+        authorUid in parents -> displayNickname(parents[authorUid], PARENT, lang)
         else -> AppStrings.get("entry.author.unknown", lang)
     }
 

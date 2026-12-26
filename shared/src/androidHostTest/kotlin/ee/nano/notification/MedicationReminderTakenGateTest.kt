@@ -10,7 +10,6 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.sync.RemoteDeleteQueue
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry

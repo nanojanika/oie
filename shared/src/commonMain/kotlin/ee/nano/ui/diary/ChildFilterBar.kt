@@ -4,7 +4,8 @@ import ee.nano.ui.common.describedByParent
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import ee.nano.util.ownDisplayName
 import ee.nano.util.AppLanguage
@@ -22,7 +23,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,11 +109,16 @@ private fun ChildChip(
         border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}", selected, "diary.person_chip.linked_child", lang)
+            contentDescription = personChipContentDescription(
+                "${child.avatar} ${displayNickname(child.nickname, CHILD, lang)}",
+                selected,
+                "diary.person_chip.linked_child",
+                lang
+            )
         },
         label    = {
             Text(
-                "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}",
+                "${child.avatar} ${displayNickname(child.nickname, CHILD, lang)}",
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.describedByParent()
             )
@@ -140,11 +145,16 @@ private fun DependentChip(
         border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}", selected, "diary.person_chip.managed", lang)
+            contentDescription = personChipContentDescription(
+                "${dependent.avatar} ${displayNickname(dependent.nickname, PERSON, lang)}",
+                selected,
+                "diary.person_chip.managed",
+                lang
+            )
         },
         label    = {
             Text(
-                "${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}",
+                "${dependent.avatar} ${displayNickname(dependent.nickname, PERSON, lang)}",
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.describedByParent()
             )

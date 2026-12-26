@@ -8,8 +8,11 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.ReminderType.DAYS
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.enum.TimeSlot.FULL_DAY
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -48,16 +51,16 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val medicationId        = getLong(F.MEDICATION_ID) ?: return null
     val startDate           = getString(F.START_DATE) ?: return null
     val endDate             = getString(F.END_DATE)
-    val statusStr           = getString(F.STATUS) ?: MedicationStatus.ACTIVE.name
-    val status              = enumOrNull<MedicationStatus>(statusStr) ?: MedicationStatus.ACTIVE
+    val statusStr           = getString(F.STATUS) ?: ACTIVE.name
+    val status              = enumOrNull<MedicationStatus>(statusStr) ?: ACTIVE
     val notes               = getString(F.NOTES) ?: ""
     val createdAt           = getSafeTimestamp(F.CREATED_AT)
     val reminderEnabled     = getBoolean(F.REMINDER_ENABLED) ?: false
     val reminderIntervalDays = getLong(F.REMINDER_INTERVAL_DAYS)?.toInt() ?: 1
     val reminderTime        = MedicationReminderTime.normalize(getString(F.REMINDER_TIME))
     val targetUid           = getString(F.TARGET_UID)
-    val reminderTypeStr     = getString(F.REMINDER_TYPE) ?: ReminderType.DAYS.name
-    val reminderType        = enumOrNull<ReminderType>(reminderTypeStr) ?: ReminderType.DAYS
+    val reminderTypeStr     = getString(F.REMINDER_TYPE) ?: DAYS.name
+    val reminderType        = enumOrNull<ReminderType>(reminderTypeStr) ?: DAYS
     val reminderWeekdays    = getString(F.REMINDER_WEEKDAYS) ?: ""
     return MedicationEntry(
         id                  = id,
@@ -153,8 +156,8 @@ fun medicationTakenLogToFirestore(log: MedicationTakenLog): Map<String, Any?> = 
 fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val id        = id.toLongOrNull() ?: getLong(F.ID) ?: return null
     val date      = getString(F.DATE) ?: return null
-    val timeSlotStr = getString(F.TIME_SLOT) ?: TimeSlot.FULL_DAY.name
-    val timeSlot  = enumOrNull<TimeSlot>(timeSlotStr) ?: TimeSlot.FULL_DAY
+    val timeSlotStr = getString(F.TIME_SLOT) ?: FULL_DAY.name
+    val timeSlot  = enumOrNull<TimeSlot>(timeSlotStr) ?: FULL_DAY
     val hour      = getLong(F.HOUR)?.toInt()
     val icon      = getString(F.ICON) ?: return null
     val createdAt = getSafeTimestamp(F.CREATED_AT)
@@ -235,8 +238,8 @@ fun diaryEntryWithDetailsFromFirestore(
 ): DiaryEntryWithDetails? {
     val id              = documentId.toLongOrNull() ?: data[F.ID].asLongOrNull() ?: return null
     val date            = data[F.DATE] as? String ?: return null
-    val timeSlotStr     = data[F.TIME_SLOT] as? String ?: TimeSlot.FULL_DAY.name
-    val timeSlot        = enumOrNull<TimeSlot>(timeSlotStr) ?: TimeSlot.FULL_DAY
+    val timeSlotStr     = data[F.TIME_SLOT] as? String ?: FULL_DAY.name
+    val timeSlot        = enumOrNull<TimeSlot>(timeSlotStr) ?: FULL_DAY
     val hour            = data[F.HOUR].asLongOrNull()?.toInt()
     val overallSeverity = data[F.OVERALL_SEVERITY].asLongOrNull()?.toInt() ?: 5
     val notes           = data[F.NOTES] as? String ?: ""

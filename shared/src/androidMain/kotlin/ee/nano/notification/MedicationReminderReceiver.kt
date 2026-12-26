@@ -1,7 +1,7 @@
 package ee.nano.notification
 
 import ee.nano.shared.R
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -15,16 +15,24 @@ import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.isPermissionDenied
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.VisibleForTesting
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -55,7 +63,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch(start = CoroutineStart.ATOMIC) {
             try {
-                val today = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
+                val today = DateUtils.today(ReminderEntryPoint.clock)
                 val doseDay = payload.doseDay ?: today
                 val validation = validateLocally(context, payload, today)
                 if (droppedForAccountDeletion(deletions, TAG, "Reminder ${payload.entryId}")) return@launch
@@ -107,7 +115,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal suspend fun validateLocally(
         context: Context,
         payload: ReminderPayload,
@@ -136,7 +144,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         ReminderValidation.Unavailable
     }
 
-    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal fun showNotification(context: Context, payload: ReminderPayload) {
         val lang = reminderLanguage()
         val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
@@ -192,16 +200,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val personType = payload.targetUid?.let { ReminderEntryPoint.personCache.getPersonType(it) }
         val personName = reminderPersonName(payload.targetUid, payload.targetName, personType, lang)
         val title = personName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
-        val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
-            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
-            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(lockScreenVersion(context, lang))
-            .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setDeleteIntent(dismissPending)
             .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
@@ -216,10 +224,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun lockScreenVersion(context: Context, lang: AppLanguage) =
-        androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(AppStrings.get("notif.med_public_title", lang))
-            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
 
     private fun handleDismissed(intent: Intent) {
@@ -265,7 +273,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         context     = context,
                         course      = course,
                         targetUid   = targetUid,
-                        doseDay     = doseDay ?: ee.nano.util.DateUtils.today(ReminderEntryPoint.clock),
+                        doseDay     = doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
                         sync        = TakenActionSync(
                             ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites,
                             ReminderSyncRoles.remoteDeletes, deletions,
@@ -281,10 +289,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
     private fun hasNotificationPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return androidx.core.content.ContextCompat.checkSelfPermission(
+        return ContextCompat.checkSelfPermission(
             context,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     companion object {
@@ -339,9 +347,9 @@ internal suspend fun completeTakenAction(
 internal fun reminderPersonName(targetUid: String?, targetName: String?, personType: String?, lang: AppLanguage): String? {
     if (targetUid == null || targetName == null) return targetName
     val kind = when (personType) {
-        IPersonCacheRepository.TYPE_CHILD -> NicknameKind.CHILD
-        IPersonCacheRepository.TYPE_DEPENDENT -> NicknameKind.PERSON
-        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: NicknameKind.PERSON
+        IPersonCacheRepository.TYPE_CHILD -> CHILD
+        IPersonCacheRepository.TYPE_DEPENDENT -> PERSON
+        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: PERSON
     }
     return displayNickname(targetName, kind, lang)
 }
@@ -353,7 +361,7 @@ internal suspend fun recordReminderTaken(
     course: ReminderCourseRef,
     targetUid: String?,
     sync: TakenActionSync,
-    doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
+    doseDay: String = DateUtils.today(ReminderEntryPoint.clock)
 ) {
     val refused = when {
         ReminderEntryPoint.profile.get().isInactive ||
@@ -415,16 +423,16 @@ private fun signalOpenDiary(course: MedicationEntry?) {
 }
 
 private suspend fun completeSingleDayCourse(medications: IMedicationRepository, course: MedicationEntry, targetUid: String?, sync: TakenActionSync) {
-    if (uploadsStatusChange(course, MedicationStatus.COMPLETED)) {
+    if (uploadsStatusChange(course, COMPLETED)) {
         val queue = sync.remoteDeletes
         if (queue == null) {
             AppLog.d(REMINDER_TAKEN_TAG) { "No sync roles: the completion of ${course.id} reaches Firestore with its next upload" }
         } else {
             val person = targetUid?.takeUnless { it.isBlank() || it == sync.auth?.currentUid?.value }
-            queue.queueStatusChange(course.remoteId ?: course.id, MedicationStatus.COMPLETED, course.updatedAt, person)
+            queue.queueStatusChange(course.remoteId ?: course.id, COMPLETED, course.updatedAt, person)
         }
     }
-    medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
+    medications.updateMedicationStatus(course.id, COMPLETED)
     AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${course.id} marked as COMPLETED" }
 }
 

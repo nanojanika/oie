@@ -1,10 +1,11 @@
 package ee.nano.notification
 
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.SyncState.SYNCED
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
@@ -78,7 +79,7 @@ private data class ReminderContext(
 )
 
 internal fun MedicationEntry.isReminderCandidate(today: String): Boolean =
-    reminderEnabled && statusOn(today) != MedicationStatus.COMPLETED
+    reminderEnabled && statusOn(today) != COMPLETED
 
 class ReminderSyncManager(
     private val installState: ReminderSyncInstallState,
@@ -313,9 +314,9 @@ class ReminderSyncManager(
                 medications.getActiveMedicationEntriesTarget(targetUid, today)
             }
             val staleLocalEntries = localEntries.filter { localEntry ->
-                localEntry.syncState == SyncState.SYNCED &&
+                localEntry.syncState == SYNCED &&
                     localEntry.reminderEnabled &&
-                    localEntry.statusOn(today) != MedicationStatus.COMPLETED &&
+                    localEntry.statusOn(today) != COMPLETED &&
                     localEntry.remoteId != null &&
                     localEntry.remoteId !in activeRemoteIds
             }
@@ -333,7 +334,7 @@ class ReminderSyncManager(
     }
 
     private fun scheduleSynced(reminderContext: ReminderContext, remote: MedicationEntry, adopted: MedicationEntry?, today: String) {
-        val roomWins = adopted != null && (adopted.syncState == SyncState.PENDING || adopted.updatedAt > remote.updatedAt)
+        val roomWins = adopted != null && (adopted.syncState == PENDING || adopted.updatedAt > remote.updatedAt)
         val entry = (if (roomWins) requireNotNull(adopted) else remote).withReminderTarget(reminderContext.reminderTargetUid)
         if (!entry.isReminderCandidate(today)) {
             reminders.cancelReminder(entry)
@@ -447,7 +448,7 @@ private fun List<MedicationEntry>.listedIn(list: OwnCollection?): List<Medicatio
     list?.takeIf { it.fromServer }?.let { server -> filter { (it.remoteId ?: it.id) in server.ids } } ?: this
 
 private fun MedicationEntry.isReminderDueOn(date: String): Boolean =
-    reminderEnabled && statusOn(date) != MedicationStatus.COMPLETED && isActiveOnDate(date)
+    reminderEnabled && statusOn(date) != COMPLETED && isActiveOnDate(date)
 
 internal fun MedicationEntry.withReminderTarget(targetUid: String?): MedicationEntry =
     targetUid?.let { copy(targetUid = it) } ?: this

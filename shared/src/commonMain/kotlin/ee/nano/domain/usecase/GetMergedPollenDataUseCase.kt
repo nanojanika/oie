@@ -4,7 +4,6 @@ import ee.nano.util.AppLog
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenForecastLocation
-import ee.nano.domain.model.FORECAST_PAST_DAYS
 import ee.nano.domain.model.MeasuredPollenFailure
 import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.measuredPollenFailure

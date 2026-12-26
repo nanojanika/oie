@@ -24,7 +24,9 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PARENT
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import ee.nano.ui.theme.EmojiSize
 import ee.nano.ui.theme.Spacing
@@ -49,7 +51,7 @@ fun LinkedParentRow(
             Text(parent.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(parent.nickname, NicknameKind.PARENT, lang),
+                    text  = displayNickname(parent.nickname, PARENT, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
@@ -83,7 +85,7 @@ fun LinkedChildRow(
             Text(child.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(child.nickname, NicknameKind.CHILD, lang),
+                    text  = displayNickname(child.nickname, CHILD, lang),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (child.isInactive) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
                 )
@@ -131,7 +133,7 @@ fun DependentPersonRow(
             Text(person.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(person.nickname, NicknameKind.PERSON, lang),
+                    text  = displayNickname(person.nickname, PERSON, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(

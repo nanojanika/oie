@@ -7,6 +7,10 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.ReminderType.DAYS
+import ee.nano.domain.enum.ReminderType.MONTHLY
+import ee.nano.domain.enum.ReminderType.WEEKDAYS
+import ee.nano.domain.enum.ReminderType.WEEKLY
 import ee.nano.util.DateUtils
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
@@ -37,7 +41,7 @@ data class MedicationEntry(
     @ColumnInfo(name = "reminder_interval_days") override val reminderIntervalDays: Int = 1,
     @ColumnInfo(name = "reminder_time")          val reminderTime: String = MedicationReminderTime.DEFAULT,
     @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
-    @ColumnInfo(name = "reminder_type")          override val reminderType: ReminderType = ReminderType.DAYS,
+    @ColumnInfo(name = "reminder_type")          override val reminderType: ReminderType = DAYS,
     @ColumnInfo(name = "reminder_weekdays")      override val reminderWeekdays: String = "",
     @ColumnInfo(name = "remote_id")              val remoteId: Long? = null,
     @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
@@ -90,14 +94,14 @@ fun isMedicationScheduledOn(
     val dayList = ReminderWeekdays.parse(weekdays)
 
     return when (reminderType) {
-        ReminderType.DAYS ->
+        DAYS ->
             DateUtils.daysBetween(startDate, date) % intervalDays.coerceAtLeast(1) == 0
-        ReminderType.WEEKLY ->
+        WEEKLY ->
             if (dayList.isEmpty()) DateUtils.daysBetween(startDate, date) % 7 == 0
             else LocalDate.parse(date).dayOfWeek.isoDayNumber in dayList
-        ReminderType.WEEKDAYS ->
+        WEEKDAYS ->
             dayList.isEmpty() || LocalDate.parse(date).dayOfWeek.isoDayNumber in dayList
-        ReminderType.MONTHLY -> {
+        MONTHLY -> {
             val startDay = startDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1
             val targetDay = intervalDays.takeIf { it in 1..31 } ?: startDay
             val day = LocalDate.parse(date)

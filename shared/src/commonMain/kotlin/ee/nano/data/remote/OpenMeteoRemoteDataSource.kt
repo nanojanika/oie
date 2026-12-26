@@ -1,6 +1,7 @@
 package ee.nano.data.remote
 
-import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.domain.enum.ForecastDisposition.AVAILABLE
+import ee.nano.domain.enum.ForecastDisposition.UNKNOWN
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.model.PollenForecastDay
 import ee.nano.domain.model.PollenForecastSnapshot
@@ -95,7 +96,7 @@ class OpenMeteoRemoteDataSource(
             trend = null,
             quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
             isAvailable = value != null,
-            disposition = if (value != null) ForecastDisposition.AVAILABLE else ForecastDisposition.UNKNOWN,
+            disposition = if (value != null) AVAILABLE else UNKNOWN,
             visibility = "visible",
             forecastLabel = "prognoositud",
             unavailableReason = if (value == null) "source_variable_not_available" else null

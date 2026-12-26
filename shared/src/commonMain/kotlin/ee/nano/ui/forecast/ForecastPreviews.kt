@@ -10,6 +10,9 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.ALDER
+import ee.nano.domain.enum.PollenIndicator.BIRCH
+import ee.nano.domain.enum.PollenIndicator.GRASS
 import ee.nano.domain.model.PollenForecastDay
 import ee.nano.domain.model.PollenForecastSnapshot
 import ee.nano.domain.model.PollenForecastSpecies
@@ -37,9 +40,9 @@ private val sampleForecastDay = PollenForecastDay(
     validFrom = null,
     validTo   = null,
     species   = listOf(
-        sampleSpecies(PollenIndicator.BIRCH, 2.4),
-        sampleSpecies(PollenIndicator.GRASS, 0.6),
-        sampleSpecies(PollenIndicator.ALDER, null)
+        sampleSpecies(BIRCH, 2.4),
+        sampleSpecies(GRASS, 0.6),
+        sampleSpecies(ALDER, null)
     )
 )
 

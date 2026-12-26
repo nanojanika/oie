@@ -1,6 +1,6 @@
 package ee.nano.data.repository
 
-import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.DateRangePreset.DAYS_30
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
@@ -23,9 +23,9 @@ class SelectedContextRepositoryImpl(
             activePerson = PersonTarget.Self,
             station = profileStore.getSelectedStation(),
             dateRange = DateUtils.today(clock).let { today ->
-                DateRange.of(DateUtils.addDays(today, -(DateRangePreset.DAYS_30.days - 1)), today)
+                DateRange.of(DateUtils.addDays(today, -(DAYS_30.days - 1)), today)
             },
-            dateRangePreset = DateRangePreset.DAYS_30,
+            dateRangePreset = DAYS_30,
             useCustomRange = false,
             monitoredSymptomIds = profileStore.getMonitoredSymptomIds(),
             chosenCourses = profileStore.getChosenCourses()

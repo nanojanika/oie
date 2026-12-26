@@ -26,7 +26,9 @@ import ee.nano.domain.model.PollenStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.enum.PollenTrend
+import ee.nano.domain.enum.PollenTrend.DOWN
+import ee.nano.domain.enum.PollenTrend.STABLE
+import ee.nano.domain.enum.PollenTrend.UP
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
@@ -447,10 +449,10 @@ class PollenViewModel(
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
                 val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
                 val trend = when {
-                    floatValues.size < MIN_READINGS_FOR_TREND -> PollenTrend.STABLE
-                    secondAvg > firstAvg * TREND_UP_FACTOR -> PollenTrend.UP
-                    secondAvg < firstAvg * TREND_DOWN_FACTOR -> PollenTrend.DOWN
-                    else                         -> PollenTrend.STABLE
+                    floatValues.size < MIN_READINGS_FOR_TREND -> STABLE
+                    secondAvg > firstAvg * TREND_UP_FACTOR -> UP
+                    secondAvg < firstAvg * TREND_DOWN_FACTOR -> DOWN
+                    else                         -> STABLE
                 }
 
                 PollenStats(

@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenTrend
+import ee.nano.domain.enum.PollenTrend.DOWN
+import ee.nano.domain.enum.PollenTrend.STABLE
+import ee.nano.domain.enum.PollenTrend.UP
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.PollenStats
@@ -56,9 +59,9 @@ import ee.nano.ui.theme.Spacing
 @Composable
 fun TrendArrow(trend: PollenTrend, modifier: Modifier = Modifier) {
     val (symbol, level) = when (trend) {
-        PollenTrend.UP     -> "↑" to PollenSeverity.HIGH
-        PollenTrend.DOWN   -> "↓" to PollenSeverity.LOW
-        PollenTrend.STABLE -> "→" to PollenSeverity.NONE
+        UP     -> "↑" to PollenSeverity.HIGH
+        DOWN   -> "↓" to PollenSeverity.LOW
+        STABLE -> "→" to PollenSeverity.NONE
     }
     val color = level.textColor(MaterialTheme.colorScheme)
     Text(symbol, modifier = modifier, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.Bold)

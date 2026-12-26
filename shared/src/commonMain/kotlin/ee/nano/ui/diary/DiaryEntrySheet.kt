@@ -8,6 +8,8 @@ import ee.nano.ui.common.ValueSlider
 import ee.nano.ui.theme.color
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.enum.TimeSlot.FULL_DAY
+import ee.nano.domain.enum.TimeSlot.HOURLY
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -115,7 +117,7 @@ fun DiaryEntrySheet(
 ) = key(initialData.dateStr) {
     val lang = LocalAppLanguage.current
     var timeSlot        by rememberSaveable(saver = enumStateSaver<TimeSlot>()) {
-        mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY)
+        mutableStateOf(initialData.existingEntry?.timeSlot ?: FULL_DAY)
     }
     var hour            by rememberSaveable { mutableStateOf(initialData.existingEntry?.hour) }
     val overallSeverity = initialData.existingEntry?.overallSeverity ?: 5
@@ -285,7 +287,7 @@ fun DiaryEntrySheet(
                         }
                     }
 
-                    if (timeSlot == TimeSlot.HOURLY) {
+                    if (timeSlot == HOURLY) {
                         Row(
                             modifier          = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -483,7 +485,7 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
                             text  = "${med.category.icon} $displayName  •  ${med.status.label(lang)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -652,7 +654,7 @@ internal fun buildDiaryEntryForSave(
 )
 
 internal fun hourFor(timeSlot: TimeSlot, hour: Int?): Int? =
-    if (timeSlot == TimeSlot.HOURLY) hour ?: 0 else null
+    if (timeSlot == HOURLY) hour ?: 0 else null
 
 internal fun DiaryEntry.asExistingEntryOrNull(): DiaryEntry? = takeIf { it.id != 0L }
 

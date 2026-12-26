@@ -110,7 +110,7 @@ fun DynamicSymptomMarkIcon(
             val firstId = symptoms.find { it > 0 }
             val firstSymptom = firstId?.let { id -> allSymptoms.find { it.id == id } }
             if (firstSymptom != null) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text     = firstSymptom.icon,
                         style    = MaterialTheme.typography.labelMedium,

@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import dev.gitlive.firebase.firestore.FirebaseFirestore
+import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.diaryEntryToFirestore
 import ee.nano.data.remote.quickMarkOutboxToFirestore
 import ee.nano.data.remote.quickMarkToFirestore
@@ -207,7 +208,7 @@ class DiarySyncManager(
 
     suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> {
         val documents = db.marksRoot(uid, uid, isDependent = false).collection("symptomMarks")
-            .get(dev.gitlive.firebase.firestore.Source.SERVER).await().documents
+            .get(Source.SERVER).await().documents
         var skipped = 0
         var lastError: Throwable? = null
         val marks = documents.mapNotNull { doc ->

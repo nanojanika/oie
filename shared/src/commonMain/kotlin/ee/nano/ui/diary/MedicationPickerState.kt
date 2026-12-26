@@ -6,6 +6,8 @@ import ee.nano.ui.common.LocalAppClock
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
@@ -38,7 +40,7 @@ fun rememberMedicationPickerState(
             save    = { state: MutableState<MedicationStatus> -> state.value.name },
             restore = { name: String -> mutableStateOf(MedicationStatus.valueOf(name)) }
         )
-    ) { mutableStateOf(initialEntry?.statusOn(today) ?: MedicationStatus.ACTIVE) }
+    ) { mutableStateOf(initialEntry?.statusOn(today) ?: ACTIVE) }
     val dosage = rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
 
     val showCustomMedicationDialog = rememberSaveable { mutableStateOf(false) }
@@ -129,22 +131,22 @@ class MedicationPickerState(
     fun dateStatus(today: String): MedicationStatus = medicationStatusOn(isoStart, isoEnd, today)
 
     fun statusToSave(today: String): MedicationStatus =
-        medicationStatusOn(isoStart, isoEnd, today, explicitlyCompleted = status.value == MedicationStatus.COMPLETED)
+        medicationStatusOn(isoStart, isoEnd, today, explicitlyCompleted = status.value == COMPLETED)
 
     fun isEndedByHand(today: String): Boolean =
-        status.value == MedicationStatus.COMPLETED && dateStatus(today) != MedicationStatus.COMPLETED
+        status.value == COMPLETED && dateStatus(today) != COMPLETED
 
-    fun canEndToday(today: String): Boolean = !isSingleDay.value && statusToSave(today) == MedicationStatus.ACTIVE
+    fun canEndToday(today: String): Boolean = !isSingleDay.value && statusToSave(today) == ACTIVE
 
     fun canResume(today: String): Boolean = !isSingleDay.value && isEndedByHand(today)
 
     fun endToday(today: String) {
         endDate.value = DateUtils.isoToDisplay(today)
-        status.value = MedicationStatus.COMPLETED
+        status.value = COMPLETED
     }
 
     fun resume() {
-        status.value = MedicationStatus.ACTIVE
+        status.value = ACTIVE
     }
 
     val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()

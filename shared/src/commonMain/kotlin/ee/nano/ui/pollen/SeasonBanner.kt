@@ -26,8 +26,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenTrend
+import ee.nano.domain.enum.PollenTrend.DOWN
+import ee.nano.domain.enum.PollenTrend.STABLE
+import ee.nano.domain.enum.PollenTrend.UP
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.savedCopyUpTo
@@ -130,9 +136,9 @@ fun SeasonBanner(
                         horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
                         verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        TrendLegendItem(PollenTrend.UP, AppStrings.get("legend.trend.up", lang))
-                        TrendLegendItem(PollenTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                        TrendLegendItem(PollenTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+                        TrendLegendItem(UP, AppStrings.get("legend.trend.up", lang))
+                        TrendLegendItem(DOWN, AppStrings.get("legend.trend.down", lang))
+                        TrendLegendItem(STABLE, AppStrings.get("legend.trend.stable", lang))
                     }
                 }
             }
@@ -239,10 +245,10 @@ internal fun PollenLevelLegendRow(indicator: PollenIndicator?, spacing: Dp, modi
     SeverityLegendRow(
         spacing = spacing,
         modifier = modifier,
-        last = { PollenSeverityLegendItem(PollenSeverity.HIGH, severityRangeLabel(PollenSeverity.HIGH, indicator, lang)) }
+        last = { PollenSeverityLegendItem(HIGH, severityRangeLabel(HIGH, indicator, lang)) }
     ) {
-        PollenSeverityLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, indicator, lang))
-        PollenSeverityLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, indicator, lang))
+        PollenSeverityLegendItem(LOW,      severityRangeLabel(LOW, indicator, lang))
+        PollenSeverityLegendItem(MODERATE, severityRangeLabel(MODERATE, indicator, lang))
     }
 }
 

@@ -1,5 +1,7 @@
 package ee.nano.util
 
+import kotlin.math.abs
+
 private const val ZERO = "0"
 private const val ONE = "1"
 private const val HALF = '5'
@@ -49,7 +51,7 @@ internal fun Float.toNumberFormatText(maxFractionDigits: Int, decimalSeparator: 
     val negative = this < 0f || (this == 0f && 1f / this < 0f)
     val sign = if (negative) minusSign else ""
     if (isInfinite()) return "$sign∞"
-    val magnitude = kotlin.math.abs(this)
+    val magnitude = abs(this)
     if (magnitude >= TWO_POW_54) return sign + jdkWholeDigits(magnitude)
     val rounded = DecimalText.parse(magnitude.toDouble().toString()).setScaleHalfEven(maxFractionDigits)
     val plain = rounded.toPlainString()

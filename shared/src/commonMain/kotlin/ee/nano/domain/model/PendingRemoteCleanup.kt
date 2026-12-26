@@ -2,6 +2,8 @@ package ee.nano.domain.model
 
 import androidx.room3.ColumnInfo
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
@@ -27,8 +29,8 @@ data class PendingRemoteCleanup(
         const val KIND_MEDICATION_STATUS_COMPLETED = "MEDICATION_STATUS_COMPLETED"
 
         val STATUS_KINDS: Map<String, MedicationStatus> = mapOf(
-            KIND_MEDICATION_STATUS_ACTIVE to MedicationStatus.ACTIVE,
-            KIND_MEDICATION_STATUS_COMPLETED to MedicationStatus.COMPLETED
+            KIND_MEDICATION_STATUS_ACTIVE to ACTIVE,
+            KIND_MEDICATION_STATUS_COMPLETED to COMPLETED
         )
 
         val DELETE_KINDS: Set<String> = setOf(

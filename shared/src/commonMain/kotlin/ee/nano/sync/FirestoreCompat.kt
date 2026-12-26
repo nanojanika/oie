@@ -10,6 +10,7 @@ import dev.gitlive.firebase.firestore.WriteBatch
 import ee.nano.data.remote.getLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -23,7 +24,7 @@ internal class ListenerRegistration(private val job: Job) {
 
 internal enum class MetadataChanges { INCLUDE }
 
-private fun listenerScope(): CoroutineScope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)
+private fun listenerScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
 internal fun Query.addSnapshotListener(
     listener: (QuerySnapshot?, FirebaseFirestoreException?) -> Unit,

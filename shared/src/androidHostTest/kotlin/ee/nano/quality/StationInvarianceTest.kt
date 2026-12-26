@@ -40,11 +40,8 @@ import ee.nano.testsupport.SECOND_PERSON_UID
 import ee.nano.testsupport.SeasonFixture
 import ee.nano.ui.diary.CalendarDay
 import ee.nano.ui.diary.CalendarUiState
-import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.diary.resolveActiveRemoteRecords
-import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.pollen.PollenUiState
-import ee.nano.ui.pollen.PollenViewModel
 import ee.nano.testsupport.FakeSyncRoles
 import io.mockk.coEvery
 import io.mockk.every

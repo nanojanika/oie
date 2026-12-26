@@ -2,7 +2,7 @@ package ee.nano.notification
 
 import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.di.runningApplicationScope
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -21,8 +21,11 @@ import ee.nano.sync.AccountDeletionGuard
 import ee.nano.sync.isPermissionDenied
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -72,9 +75,9 @@ internal suspend fun completeTakenAction(
 internal fun reminderPersonName(targetUid: String?, targetName: String?, personType: String?, lang: AppLanguage): String? {
     if (targetUid == null || targetName == null) return targetName
     val kind = when (personType) {
-        IPersonCacheRepository.TYPE_CHILD -> NicknameKind.CHILD
-        IPersonCacheRepository.TYPE_DEPENDENT -> NicknameKind.PERSON
-        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: NicknameKind.PERSON
+        IPersonCacheRepository.TYPE_CHILD -> CHILD
+        IPersonCacheRepository.TYPE_DEPENDENT -> PERSON
+        else -> NicknameKind.entries.firstOrNull { it.legacyFallback == targetName.trim() } ?: PERSON
     }
     return displayNickname(targetName, kind, lang)
 }
@@ -85,7 +88,7 @@ internal suspend fun recordReminderTaken(
     course: ReminderCourseRef,
     targetUid: String?,
     sync: TakenActionSync,
-    doseDay: String = ee.nano.util.DateUtils.today(ReminderEntryPoint.clock)
+    doseDay: String = DateUtils.today(ReminderEntryPoint.clock)
 ) {
     val refused = when {
         ReminderEntryPoint.profile.get().isInactive ||
@@ -147,16 +150,16 @@ private fun signalOpenDiary(course: MedicationEntry?) {
 }
 
 private suspend fun completeSingleDayCourse(medications: IMedicationRepository, course: MedicationEntry, targetUid: String?, sync: TakenActionSync) {
-    if (uploadsStatusChange(course, MedicationStatus.COMPLETED)) {
+    if (uploadsStatusChange(course, COMPLETED)) {
         val queue = sync.remoteDeletes
         if (queue == null) {
             AppLog.d(REMINDER_TAKEN_TAG) { "No sync roles: the completion of ${course.id} reaches Firestore with its next upload" }
         } else {
             val person = targetUid?.takeUnless { it.isBlank() || it == sync.auth?.currentUid?.value }
-            queue.queueStatusChange(course.remoteId ?: course.id, MedicationStatus.COMPLETED, course.updatedAt, person)
+            queue.queueStatusChange(course.remoteId ?: course.id, COMPLETED, course.updatedAt, person)
         }
     }
-    medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
+    medications.updateMedicationStatus(course.id, COMPLETED)
     AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${course.id} marked as COMPLETED" }
 }
 

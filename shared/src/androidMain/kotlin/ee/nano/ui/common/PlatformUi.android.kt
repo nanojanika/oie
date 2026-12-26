@@ -22,6 +22,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
 import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppLanguage
+import java.util.Locale
 
 actual fun monotonicNowMillis(): Long = SystemClock.elapsedRealtime()
 actual fun wallClockNowMillis(): Long = System.currentTimeMillis()
@@ -37,7 +38,7 @@ actual fun PlatformInteractionEffects(content: @Composable () -> Unit) {
     SoundEffectOnInteraction(enabled = false, content = content)
 }
 
-actual fun calendarLocale(languageTag: String): CalendarLocale = java.util.Locale.forLanguageTag(languageTag)
+actual fun calendarLocale(languageTag: String): CalendarLocale = Locale.forLanguageTag(languageTag)
 
 actual class PickerLocaleHold actual constructor(locale: CalendarLocale) : RememberObserver {
     private val hold = PickerDefaultLocale.Hold(locale)
@@ -49,14 +50,14 @@ actual class PickerLocaleHold actual constructor(locale: CalendarLocale) : Remem
 internal object PickerDefaultLocale {
     private val lock = Any()
     private var holds = 0
-    private var saved: java.util.Locale? = null
-    private var applied: java.util.Locale? = null
+    private var saved: Locale? = null
+    private var applied: Locale? = null
 
-    fun acquire(locale: java.util.Locale) = kotlin.synchronized(lock) {
-        if (holds == 0) saved = java.util.Locale.getDefault()
+    fun acquire(locale: Locale) = kotlin.synchronized(lock) {
+        if (holds == 0) saved = Locale.getDefault()
         holds++
         applied = locale
-        java.util.Locale.setDefault(locale)
+        Locale.setDefault(locale)
     }
 
     fun release() = kotlin.synchronized(lock) {
@@ -64,13 +65,13 @@ internal object PickerDefaultLocale {
         holds--
         if (holds == 0) {
             val previous = saved
-            if (previous != null && java.util.Locale.getDefault() == applied) java.util.Locale.setDefault(previous)
+            if (previous != null && Locale.getDefault() == applied) Locale.setDefault(previous)
             saved = null
             applied = null
         }
     }
 
-    class Hold(locale: java.util.Locale) : RememberObserver {
+    class Hold(locale: Locale) : RememberObserver {
         private var released = false
 
         init { acquire(locale) }

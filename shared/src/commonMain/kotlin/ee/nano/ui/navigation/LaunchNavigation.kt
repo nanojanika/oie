@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
+import ee.nano.domain.enum.NavSection.DIARY
+import ee.nano.domain.enum.NavSection.SETTINGS
 
 sealed interface LaunchNavigation {
 
@@ -29,12 +31,12 @@ internal data class LaunchTarget(
 
 internal fun LaunchNavigation.target(): LaunchTarget = when (this) {
     is LaunchNavigation.DiaryMedication -> LaunchTarget(
-        section       = NavSection.DIARY,
+        section       = DIARY,
         diarySubTab   = DiarySubTab.MEDICATION,
         selectsPerson = true,
         personUid     = targetUid
     )
-    LaunchNavigation.Settings -> LaunchTarget(section = NavSection.SETTINGS)
+    LaunchNavigation.Settings -> LaunchTarget(section = SETTINGS)
 }
 
 @Composable

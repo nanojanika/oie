@@ -1,6 +1,13 @@
 package ee.nano.domain.analysis
 
 import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.ALDER
+import ee.nano.domain.enum.PollenIndicator.BIRCH
+import ee.nano.domain.enum.PollenIndicator.GOOSEFOOT
+import ee.nano.domain.enum.PollenIndicator.GRASS
+import ee.nano.domain.enum.PollenIndicator.HAZEL
+import ee.nano.domain.enum.PollenIndicator.JUNIPER
+import ee.nano.domain.enum.PollenIndicator.MUGWORT
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.ComparisonEvidence
@@ -9,7 +16,13 @@ import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.domain.model.EffectivenessEvidence
 import ee.nano.domain.model.FilterGap
+import ee.nano.domain.model.FilterGap.INDICATOR
+import ee.nano.domain.model.FilterGap.MEDICINE
+import ee.nano.domain.model.FilterGap.NO_INDICATOR_CHOSEN
+import ee.nano.domain.model.FilterGap.SYMPTOM
 import ee.nano.domain.model.MedicationCohort
+import ee.nano.domain.model.MedicationCohort.MEDICATION
+import ee.nano.domain.model.MedicationCohort.NON_MEDICATION
 import ee.nano.domain.model.MedicationCohortStats
 import ee.nano.domain.model.PollenComparison
 import ee.nano.domain.model.ShownDay
@@ -64,12 +77,12 @@ internal class EffectivenessCalculator(
     }
 
     private fun gapsOf(filter: OverlapFilter, timeline: List<DailyEffectiveness>, comparisons: List<PollenComparison>): List<FilterGap> = buildList {
-        if (!filter.everySymptom && timeline.none { it.shown.hasSymptoms || it.shown.hasDayMark }) add(FilterGap.SYMPTOM)
-        if (!filter.everyCourse && timeline.none { it.shown.doses.group == DoseGroup.CHOSEN }) add(FilterGap.MEDICINE)
+        if (!filter.everySymptom && timeline.none { it.shown.hasSymptoms || it.shown.hasDayMark }) add(SYMPTOM)
+        if (!filter.everyCourse && timeline.none { it.shown.doses.group == DoseGroup.CHOSEN }) add(MEDICINE)
         if (filter.indicatorIds.isEmpty()) {
-            add(FilterGap.NO_INDICATOR_CHOSEN)
+            add(NO_INDICATOR_CHOSEN)
         } else if (!filter.everyIndicator && pollen.unknownDays.isEmpty() && comparisons.none { it.hasDays }) {
-            add(FilterGap.INDICATOR)
+            add(INDICATOR)
         }
     }
 
@@ -125,8 +138,8 @@ internal class EffectivenessCalculator(
         return PollenComparison(
             indicator = indicator,
             evidence = ComparisonEvidence.Comparable(
-                statsOf(MedicationCohort.MEDICATION, indicator, chosen),
-                statsOf(MedicationCohort.NON_MEDICATION, indicator, byGroup[DoseGroup.NONE].orEmpty())
+                statsOf(MEDICATION, indicator, chosen),
+                statsOf(NON_MEDICATION, indicator, byGroup[DoseGroup.NONE].orEmpty())
             ),
             leftOutDays = byGroup[DoseGroup.OTHER_ONLY].orEmpty().size,
             alsoOtherMedicineDays = chosen.count { it.facts.shown.doses.alsoOther }
@@ -171,9 +184,9 @@ internal class EffectivenessCalculator(
                 .thenBy { it.indicator.ordinal }
 
         fun priorityOf(indicator: PollenIndicator): Int = when (indicator) {
-            PollenIndicator.BIRCH, PollenIndicator.ALDER, PollenIndicator.HAZEL, PollenIndicator.JUNIPER -> TREE_PRIORITY
-            PollenIndicator.GRASS -> 2
-            PollenIndicator.MUGWORT, PollenIndicator.GOOSEFOOT -> 1
+            BIRCH, ALDER, HAZEL, JUNIPER -> TREE_PRIORITY
+            GRASS -> 2
+            MUGWORT, GOOSEFOOT -> 1
             else -> 0
         }
     }

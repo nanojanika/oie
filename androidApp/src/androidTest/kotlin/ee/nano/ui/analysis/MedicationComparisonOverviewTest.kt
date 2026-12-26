@@ -3,7 +3,6 @@ package ee.nano.ui.analysis
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -11,7 +10,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.*
-import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings

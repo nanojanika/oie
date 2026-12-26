@@ -11,7 +11,9 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
-import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.PollenPreviewTheme
@@ -19,13 +21,13 @@ import ee.nano.ui.theme.Spacing
 
 private val sampleDays = listOf(
     CalendarDay(isPadding = true),
-    CalendarDay(dateStr = "2026-05-01", dayNum = 1, pollenMaxSeverity = PollenSeverity.LOW),
-    CalendarDay(dateStr = "2026-05-02", dayNum = 2, pollenMaxSeverity = PollenSeverity.MODERATE, isToday = true),
-    CalendarDay(dateStr = "2026-05-03", dayNum = 3, pollenMaxSeverity = PollenSeverity.HIGH, hasDiaryEntry = true, symptomIcons = listOf("🤧")),
+    CalendarDay(dateStr = "2026-05-01", dayNum = 1, pollenMaxSeverity = LOW),
+    CalendarDay(dateStr = "2026-05-02", dayNum = 2, pollenMaxSeverity = MODERATE, isToday = true),
+    CalendarDay(dateStr = "2026-05-03", dayNum = 3, pollenMaxSeverity = HIGH, hasDiaryEntry = true, symptomIcons = listOf("🤧")),
     CalendarDay(
         dateStr           = "2026-05-04",
         dayNum            = 4,
-        pollenMaxSeverity = PollenSeverity.HIGH,
+        pollenMaxSeverity = HIGH,
         hasDiaryEntry     = true,
         symptomIcons      = listOf("🤧", "👁", "🫁"),
         quickMarkIcons    = listOf("🌳"),

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import ee.nano.domain.analysis.FilterableEffectiveness
 import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.model.*
+import ee.nano.domain.model.MedicationCohort.MEDICATION
+import ee.nano.domain.model.MedicationCohort.NON_MEDICATION
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.isAnalysisRangeTooLong
@@ -58,8 +60,8 @@ sealed class EffectivenessTimelineUiState {
 private fun selectedEvidenceIn(analysis: EffectivenessAnalysis, indicator: PollenIndicator, cohort: MedicationCohort): SelectedComparisonEvidence? {
     val comparison = analysis.pollenComparisons.firstOrNull { it.indicator == indicator } ?: return null
     val stats = when (cohort) {
-        MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
-        MedicationCohort.NON_MEDICATION -> comparison.evidence.nonMedicationStats
+        MEDICATION -> comparison.evidence.medicationStats
+        NON_MEDICATION -> comparison.evidence.nonMedicationStats
     }
     return SelectedComparisonEvidence(
         indicator = indicator,

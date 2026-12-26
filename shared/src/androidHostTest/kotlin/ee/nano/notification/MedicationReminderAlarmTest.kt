@@ -13,7 +13,6 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
-import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType

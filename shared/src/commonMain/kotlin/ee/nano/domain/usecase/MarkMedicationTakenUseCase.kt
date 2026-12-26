@@ -1,6 +1,6 @@
 package ee.nano.domain.usecase
 
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.canMarkTakenOn
@@ -32,8 +32,8 @@ class MarkMedicationTakenUseCase(
         remoteWrites.uploadOwnTakenFact(fact, targetUid)
 
         if (entry.startDate == entry.endDate) {
-            remoteWrites.queueMedicationStatus(entry, MedicationStatus.COMPLETED)
-            medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
+            remoteWrites.queueMedicationStatus(entry, COMPLETED)
+            medications.updateMedicationStatus(entryId, COMPLETED)
             onCourseCompleted(entry)
         }
     }

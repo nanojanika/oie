@@ -8,7 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import ee.nano.domain.enum.NavSection
+import ee.nano.domain.enum.NavSection.DIARY
+import ee.nano.domain.enum.NavSection.POLLEN
 import ee.nano.domain.model.SystemMessage
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.ProvideAppWindow
@@ -18,7 +19,7 @@ import ee.nano.ui.pollen.PollenCard
 import ee.nano.ui.pollen.samplePollenMeasurement
 import ee.nano.ui.pollen.samplePollenStats
 import ee.nano.ui.theme.PollenPreviewTheme
-import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.Spacing
 
@@ -27,15 +28,15 @@ import ee.nano.ui.theme.Spacing
 @Composable
 private fun AppBottomBarPreview() {
     PollenPreviewTheme {
-        AppBottomBar(activeSection = NavSection.DIARY, iconOnly = false, onSelect = {})
+        AppBottomBar(activeSection = DIARY, iconOnly = false, onSelect = {})
     }
 }
 
 @Preview(name = "English, font 2x", fontScale = 2f)
 @Composable
 private fun AppBottomBarEnglishPreview() {
-    PollenPreviewTheme(lang = AppLanguage.EN) {
-        AppBottomBar(activeSection = NavSection.DIARY, iconOnly = false, onSelect = {})
+    PollenPreviewTheme(lang = EN) {
+        AppBottomBar(activeSection = DIARY, iconOnly = false, onSelect = {})
     }
 }
 
@@ -43,7 +44,7 @@ private fun AppBottomBarEnglishPreview() {
 @Composable
 private fun AppBottomBarIconOnlyPreview() {
     PollenPreviewTheme {
-        AppBottomBar(activeSection = NavSection.DIARY, iconOnly = true, onSelect = {})
+        AppBottomBar(activeSection = DIARY, iconOnly = true, onSelect = {})
     }
 }
 
@@ -52,15 +53,15 @@ private fun AppBottomBarIconOnlyPreview() {
 @Composable
 private fun AppNavigationRailPreview() {
     PollenPreviewTheme {
-        AppNavigationRail(activeSection = NavSection.POLLEN, iconOnly = false, onSelect = {})
+        AppNavigationRail(activeSection = POLLEN, iconOnly = false, onSelect = {})
     }
 }
 
 @Preview(name = "English, font 2x", fontScale = 2f, heightDp = 640)
 @Composable
 private fun AppNavigationRailEnglishPreview() {
-    PollenPreviewTheme(lang = AppLanguage.EN) {
-        AppNavigationRail(activeSection = NavSection.POLLEN, iconOnly = false, onSelect = {})
+    PollenPreviewTheme(lang = EN) {
+        AppNavigationRail(activeSection = POLLEN, iconOnly = false, onSelect = {})
     }
 }
 
@@ -72,13 +73,13 @@ private fun ShellScaffoldPreview() {
         ProvideAppWindow {
             ShellScaffold(
                 navigation    = shellNavigation(rememberWindowSizeClass()),
-                activeSection = NavSection.POLLEN,
-                startSection  = NavSection.POLLEN,
+                activeSection = POLLEN,
+                startSection  = POLLEN,
                 onSelect      = {}
             ) {
                 Column {
                     AdaptiveTopBar(
-                        title         = NavSection.POLLEN.label(LocalAppLanguage.current),
+                        title         = POLLEN.label(LocalAppLanguage.current),
                         compactHeight = rememberIsCompactHeight()
                     )
                     Column(Modifier.padding(Spacing.lg)) {

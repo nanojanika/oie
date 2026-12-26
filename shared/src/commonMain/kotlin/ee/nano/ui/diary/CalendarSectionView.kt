@@ -35,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.DiarySubTab.ALLERGY
+import ee.nano.domain.enum.DiarySubTab.MEDICATION
+import ee.nano.domain.enum.DiarySubTab.SYMPTOM
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.AdaptiveTopBar
@@ -46,7 +48,8 @@ import ee.nano.ui.common.ContextMenu
 import ee.nano.ui.common.SharedContextMenus
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.AppIcons
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import ee.nano.util.ownDisplayName
 import ee.nano.util.AppLanguage
@@ -146,14 +149,14 @@ fun CalendarSectionView(
                     if (studyVariant == StudyVariant.B) {
                         UnifiedDiaryCalendar(state = state, actions = actions)
                     } else when (state.activeSubTab) {
-                        DiarySubTab.SYMPTOM -> {
+                        SYMPTOM -> {
                             SymptomMarkCalendar(
                                 state = state,
                                 actions = actions
                             )
                         }
 
-                        DiarySubTab.ALLERGY -> {
+                        ALLERGY -> {
                             when (val calendarState = state.calendarState) {
                                 is CalendarUiState.Loading -> Box(
                                     modifier         = Modifier.fillMaxSize(),
@@ -198,7 +201,7 @@ fun CalendarSectionView(
                             }
                         }
 
-                        DiarySubTab.MEDICATION -> {
+                        MEDICATION -> {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     when (val calendarState = state.calendarState) {
@@ -364,14 +367,14 @@ fun CalendarSectionView(
 }
 
 internal fun medicationPickerPersonLabel(state: CalendarSectionState, lang: AppLanguage): String = when {
-    state.selectedChildUid != null -> displayNickname(state.activeTargetName, NicknameKind.CHILD, lang)
-    state.selectedDependentId != null -> displayNickname(state.activeTargetName, NicknameKind.PERSON, lang)
+    state.selectedChildUid != null -> displayNickname(state.activeTargetName, CHILD, lang)
+    state.selectedDependentId != null -> displayNickname(state.activeTargetName, PERSON, lang)
     else -> ownDisplayName(state.activeTargetName, lang)
 }
 
 internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage): String = when (reason) {
     is DiaryReadOnlyReason.ChildInactive -> AppStrings.get("calendar.child_inactive_msg", lang)
-        .replace("{name}", displayNickname(reason.childName, NicknameKind.CHILD, lang))
+        .replace("{name}", displayNickname(reason.childName, CHILD, lang))
     DiaryReadOnlyReason.ChildLoading -> AppStrings.get("calendar.child_loading_msg", lang)
     DiaryReadOnlyReason.ChildNotLinked -> AppStrings.get("calendar.child_not_linked_msg", lang)
     DiaryReadOnlyReason.OwnAccountInactive, DiaryReadOnlyReason.None ->

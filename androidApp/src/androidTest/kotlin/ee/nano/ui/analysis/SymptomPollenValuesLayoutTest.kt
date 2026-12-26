@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.analysis.PollenValueSummary
 import ee.nano.domain.analysis.SymptomPollenSummary
-import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.theme.levelMark

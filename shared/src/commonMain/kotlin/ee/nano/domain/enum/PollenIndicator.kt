@@ -1,6 +1,7 @@
 package ee.nano.domain.enum
 
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
 
 enum class PollenIndicator(
     val id: Int,
@@ -51,8 +52,8 @@ enum class PollenIndicator(
         "Goosefoot is a family of herbaceous plants that is very common in Estonia. It blooms from July to September. Goosefoot is a weak allergen."
     );
 
-    fun displayName(lang: AppLanguage): String = if (lang == AppLanguage.EN) displayNameEn else displayNameEt
-    fun description(lang: AppLanguage): String = if (lang == AppLanguage.EN) descriptionEn else descriptionEt
+    fun displayName(lang: AppLanguage): String = if (lang == EN) displayNameEn else displayNameEt
+    fun description(lang: AppLanguage): String = if (lang == EN) descriptionEn else descriptionEt
 
     fun getThresholds(): Thresholds = when (this) {
         JUNIPER, HAZEL -> Thresholds(low = 10f, high = 80f)

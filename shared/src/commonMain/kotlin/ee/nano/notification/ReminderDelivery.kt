@@ -3,6 +3,9 @@ package ee.nano.notification
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.statusOn
+import ee.nano.notification.OccurrenceVerdict.SHOW
+import ee.nano.notification.OccurrenceVerdict.SKIP
+import ee.nano.notification.OccurrenceVerdict.STOP
 
 internal sealed interface ReminderValidation {
     data object Unavailable : ReminderValidation
@@ -44,7 +47,7 @@ private fun show(isSnooze: Boolean) = ReminderDeliveryDecision(displayNotificati
 private val SILENT_STOP = ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
 
 internal fun ReminderDeliveryDecision.verdict(): OccurrenceVerdict = when {
-    displayNotification -> OccurrenceVerdict.SHOW
-    advanceRecurrence -> OccurrenceVerdict.SKIP
-    else -> OccurrenceVerdict.STOP
+    displayNotification -> SHOW
+    advanceRecurrence -> SKIP
+    else -> STOP
 }

@@ -2,6 +2,8 @@ package ee.nano.ui.common
 
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -53,8 +55,8 @@ internal val ENGLISH_PICKER_LOCALE: CalendarLocale = calendarLocale("en-GB")
 internal val ESTONIAN_PICKER_LOCALE: CalendarLocale = calendarLocale("et-EE")
 
 internal fun datePickerLocale(lang: AppLanguage): CalendarLocale = when (lang) {
-    AppLanguage.EN -> ENGLISH_PICKER_LOCALE
-    AppLanguage.ET -> ESTONIAN_PICKER_LOCALE
+    EN -> ENGLISH_PICKER_LOCALE
+    ET -> ESTONIAN_PICKER_LOCALE
 }
 
 internal fun pickerOpeningMonthMillis(selected: Long?, today: String): Long? =
@@ -64,7 +66,7 @@ internal fun pickerOpeningMonthMillis(selected: Long?, today: String): Long? =
 fun DateInputDialog(
     title:      String,
     initialIso: String,
-    lang:       AppLanguage = AppLanguage.ET,
+    lang:       AppLanguage = ET,
     bounds:     PickerBounds = PickerBounds(),
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
@@ -196,8 +198,8 @@ fun DateInputDialog(
 }
 
 internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
-    val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
-    val dayDot = if (lang == AppLanguage.EN) "" else "."
+    val months = if (lang == EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
+    val dayDot = if (lang == EN) "" else "."
     return object : DatePickerFormatter {
         override fun formatMonthYear(monthMillis: Long?, locale: CalendarLocale): String? {
             if (monthMillis == null) return null

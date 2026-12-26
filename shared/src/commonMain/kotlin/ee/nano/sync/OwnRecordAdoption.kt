@@ -4,6 +4,8 @@ import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
+import ee.nano.domain.model.OwnAdoption.HELD
+import ee.nano.domain.model.OwnAdoption.WROTE
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnEntryIdentity
@@ -112,8 +114,8 @@ internal class OwnRecordAdoption(
         for ((record, identity) in due) {
             if (listening.latestList(session, collection) == null || !deletions.isClear()) break
             val result = tryAdopt(record, identity, deletions)
-            if (result == OwnAdoption.WROTE || result == OwnAdoption.HELD) held += heldKey(record)
-            if (result == OwnAdoption.WROTE) wrote++
+            if (result == WROTE || result == HELD) held += heldKey(record)
+            if (result == WROTE) wrote++
         }
         return wrote
     }

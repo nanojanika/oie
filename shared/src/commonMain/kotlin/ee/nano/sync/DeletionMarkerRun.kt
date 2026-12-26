@@ -1,6 +1,9 @@
 package ee.nano.sync
 
 import ee.nano.sync.AccountDeletionMarker.Phase
+import ee.nano.sync.AccountDeletionMarker.Phase.AUTH
+import ee.nano.sync.AccountDeletionMarker.Phase.LOCAL
+import ee.nano.sync.AccountDeletionMarker.Phase.REMOTE
 import ee.nano.util.AppLog
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
@@ -20,22 +23,22 @@ class DeletionMarkerRun internal constructor(private val marker: AccountDeletion
     internal fun read(): AccountDeletionMarker.State? = marker?.read()
 
     internal fun remoteStarting(uid: String) {
-        val earlier = marker?.read()?.takeIf { it.phase != Phase.REMOTE && it.uid != null }
-        if (earlier?.phase != Phase.LOCAL) marker?.write(Phase.REMOTE, uid)
+        val earlier = marker?.read()?.takeIf { it.phase != REMOTE && it.uid != null }
+        if (earlier?.phase != LOCAL) marker?.write(REMOTE, uid)
         replaced = earlier
         this.uid = uid
-        phase = Phase.REMOTE
+        phase = REMOTE
     }
 
     internal fun remoteFinished() {
         val marked = uid ?: return
-        phase = Phase.LOCAL
-        write(Phase.LOCAL, marked)
+        phase = LOCAL
+        write(LOCAL, marked)
     }
 
     internal fun wiped(uid: String) {
-        if (this.uid != null) phase = Phase.AUTH
-        write(Phase.AUTH, uid)
+        if (this.uid != null) phase = AUTH
+        write(AUTH, uid)
     }
 
     internal fun finished() {

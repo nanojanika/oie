@@ -17,9 +17,9 @@ enum class CorrelationStrength {
     fun displayName(lang: AppLanguage): String {
         return when (this) {
             NONE -> if (lang == AppLanguage.ET) "Puudub" else "None"
-            LOW -> if (lang == ee.nano.util.AppLanguage.ET) "Nõrk" else "Low"
-            MODERATE -> if (lang == ee.nano.util.AppLanguage.ET) "Mõõdukas" else "Moderate"
-            HIGH -> if (lang == ee.nano.util.AppLanguage.ET) "Tugev" else "Strong"
+            LOW -> if (lang == AppLanguage.ET) "Nõrk" else "Low"
+            MODERATE -> if (lang == AppLanguage.ET) "Mõõdukas" else "Moderate"
+            HIGH -> if (lang == AppLanguage.ET) "Tugev" else "Strong"
         }
     }
 }

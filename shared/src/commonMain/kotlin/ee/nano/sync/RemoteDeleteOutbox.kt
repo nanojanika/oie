@@ -4,8 +4,13 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.MedicationRemoteWrites
-import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncedCollection
+import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
+import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
+import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -157,12 +162,12 @@ internal class RemoteDeleteOutbox(
 }
 
 internal fun collectionOf(kind: String): SyncedCollection = when (kind) {
-    PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> SyncedCollection.QUICK_MARKS
-    PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> SyncedCollection.SYMPTOM_MARKS
-    PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> SyncedCollection.DIARY_ENTRIES
-    PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> SyncedCollection.MEDICATION_ENTRIES
-    PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD -> SyncedCollection.MEDICATION_RECORDS
-    PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG -> SyncedCollection.MEDICATION_TAKEN_LOGS
+    PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> QUICK_MARKS
+    PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> SYMPTOM_MARKS
+    PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> DIARY_ENTRIES
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> MEDICATION_ENTRIES
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD -> MEDICATION_RECORDS
+    PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG -> MEDICATION_TAKEN_LOGS
     else -> error("not a delete kind: $kind")
 }
 

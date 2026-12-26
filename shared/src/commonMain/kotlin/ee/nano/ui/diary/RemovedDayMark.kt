@@ -1,6 +1,8 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.SymptomMark
+import ee.nano.ui.diary.SymptomNoteOrigin.CHILD
+import ee.nano.ui.diary.SymptomNoteOrigin.REMOTE_OWN
 
 data class RemovedDayMark(val mark: SymptomMark, val home: Home, val alongWith: List<RemovedDayMark> = emptyList()) {
 
@@ -32,7 +34,7 @@ internal fun dayMarkIdsAtOpen(
     remoteOwnMarks: List<SymptomMark>,
     childMarks: List<SymptomMark>
 ): List<Long> = when (origin) {
-    SymptomNoteOrigin.CHILD -> childMarks
-    SymptomNoteOrigin.REMOTE_OWN -> remoteOwnMarks
+    CHILD -> childMarks
+    REMOTE_OWN -> remoteOwnMarks
     else -> emptyList()
 }.filter { it.date == date }.map { it.id }.distinct()

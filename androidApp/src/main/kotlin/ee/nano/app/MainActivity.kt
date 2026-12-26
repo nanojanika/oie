@@ -17,6 +17,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.App
 import ee.nano.R
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.enum.ThemeMode.DARK
+import ee.nano.domain.enum.ThemeMode.LIGHT
+import ee.nano.domain.enum.ThemeMode.SYSTEM
 import ee.nano.ui.navigation.AppViewModel
 import ee.nano.ui.theme.isDark
 import ee.nano.ui.theme.isDarkTheme
@@ -87,7 +90,7 @@ class MainActivity : ComponentActivity() {
 }
 
 internal fun startingWindowTheme(themeMode: ThemeMode): Int = when (themeMode) {
-    ThemeMode.SYSTEM -> R.style.Theme_Pollen_Starting_System
-    ThemeMode.LIGHT -> R.style.Theme_Pollen_Starting_Light
-    ThemeMode.DARK -> R.style.Theme_Pollen_Starting_Dark
+    SYSTEM -> R.style.Theme_Pollen_Starting_System
+    LIGHT -> R.style.Theme_Pollen_Starting_Light
+    DARK -> R.style.Theme_Pollen_Starting_Dark
 }

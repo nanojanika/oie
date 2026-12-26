@@ -1,9 +1,12 @@
 package ee.nano.domain.model
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
+import ee.nano.domain.enum.MedicationStatus.PLANNED
 
 fun MedicationEntry.statusOn(today: String): MedicationStatus =
-    medicationStatusOn(startDate, endDate, today, explicitlyCompleted = status == MedicationStatus.COMPLETED)
+    medicationStatusOn(startDate, endDate, today, explicitlyCompleted = status == COMPLETED)
 
 fun medicationStatusOn(
     startDate: String,
@@ -11,17 +14,17 @@ fun medicationStatusOn(
     today: String,
     explicitlyCompleted: Boolean = false
 ): MedicationStatus = when {
-    explicitlyCompleted -> MedicationStatus.COMPLETED
-    endDate != null && endDate < today -> MedicationStatus.COMPLETED
-    startDate > today -> MedicationStatus.PLANNED
-    else -> MedicationStatus.ACTIVE
+    explicitlyCompleted -> COMPLETED
+    endDate != null && endDate < today -> COMPLETED
+    startDate > today -> PLANNED
+    else -> ACTIVE
 }
 
 fun uploadsStatusChange(course: MedicationEntry, status: MedicationStatus): Boolean =
     course.syncState != SyncState.PENDING && status.lifecycleStep() > course.status.lifecycleStep()
 
 private fun MedicationStatus.lifecycleStep(): Int = when (this) {
-    MedicationStatus.PLANNED -> 0
-    MedicationStatus.ACTIVE -> 1
-    MedicationStatus.COMPLETED -> 2
+    PLANNED -> 0
+    ACTIVE -> 1
+    COMPLETED -> 2
 }

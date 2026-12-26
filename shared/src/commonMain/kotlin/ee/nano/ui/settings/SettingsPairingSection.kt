@@ -13,7 +13,7 @@ import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
 import ee.nano.util.displayNickname
 import ee.nano.util.fallbackOnError
 import androidx.compose.foundation.clickable
@@ -320,7 +320,7 @@ private fun UpdateChildLinkDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     AppStrings.get("settings.update_child_link_body", lang)
-                        .replace("{child}", "${pendingLink.avatar} ${displayNickname(pendingLink.nickname, NicknameKind.CHILD, lang)}")
+                        .replace("{child}", "${pendingLink.avatar} ${displayNickname(pendingLink.nickname, CHILD, lang)}")
                 )
                 if (state.linkFailed) state.linkError(lastError)?.let { LinkErrorText(it, lang) }
             }
@@ -360,7 +360,7 @@ private fun UnlinkChildDialog(
         text = {
             Text(
                 AppStrings.get(if (hasData) "settings.unlink_child_body" else "settings.unlink_child_no_data_body", lang)
-                    .replace("{name}", "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}")
+                    .replace("{name}", "${child.avatar} ${displayNickname(child.nickname, CHILD, lang)}")
             )
         },
         confirmButton = {

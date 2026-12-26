@@ -2,6 +2,8 @@ package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.enum.DatabaseOpenFailure
+import ee.nano.domain.enum.DatabaseOpenFailure.CANNOT_OPEN
+import ee.nano.domain.enum.DatabaseOpenFailure.NEEDS_UPDATE
 
 object DatabaseUpdateRules {
 
@@ -17,4 +19,4 @@ sealed interface DatabaseOpenResult {
 }
 
 internal fun failureOf(error: Exception): DatabaseOpenFailure =
-    if (DatabaseUpdateRules.needsUpdate(error)) DatabaseOpenFailure.NEEDS_UPDATE else DatabaseOpenFailure.CANNOT_OPEN
+    if (DatabaseUpdateRules.needsUpdate(error)) NEEDS_UPDATE else CANNOT_OPEN

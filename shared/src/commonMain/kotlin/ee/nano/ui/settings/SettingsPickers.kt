@@ -23,6 +23,9 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.enum.ThemeMode.DARK
+import ee.nano.domain.enum.ThemeMode.LIGHT
+import ee.nano.domain.enum.ThemeMode.SYSTEM
 import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
@@ -57,9 +60,9 @@ internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (The
     SectionLabel(AppStrings.get("settings.theme", lang))
     RadioOptions(
         options = listOf(
-            ThemeMode.SYSTEM to AppStrings.get("settings.theme_system", lang),
-            ThemeMode.LIGHT  to AppStrings.get("settings.theme_light", lang),
-            ThemeMode.DARK   to AppStrings.get("settings.theme_dark", lang)
+            SYSTEM to AppStrings.get("settings.theme_system", lang),
+            LIGHT  to AppStrings.get("settings.theme_light", lang),
+            DARK   to AppStrings.get("settings.theme_dark", lang)
         ),
         selected = themeMode,
         onSelect = onSelect

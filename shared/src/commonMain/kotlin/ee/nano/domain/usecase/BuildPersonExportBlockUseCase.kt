@@ -14,6 +14,8 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.IClock
 import ee.nano.util.AppStrings
 import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 
 class BuildPersonExportBlockUseCase(
@@ -48,11 +50,11 @@ class BuildPersonExportBlockUseCase(
         key == "self" -> selfExportName(profileStore.profileFlow.value, lang)
         key.startsWith("child:") -> key.removePrefix("child:").let { uid ->
             val listed = linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == uid }
-            withAvatar(listed?.avatar, listedOrCachedName(uid, listed?.nickname, NicknameKind.CHILD, lang))
+            withAvatar(listed?.avatar, listedOrCachedName(uid, listed?.nickname, CHILD, lang))
         }
         key.startsWith("dependent:") -> key.removePrefix("dependent:").let { id ->
             val listed = dependentsData.dependents.value.firstOrNull { it.id == id }
-            withAvatar(listed?.avatar, listedOrCachedName(id, listed?.nickname, NicknameKind.PERSON, lang))
+            withAvatar(listed?.avatar, listedOrCachedName(id, listed?.nickname, PERSON, lang))
         }
         else -> key
     }

@@ -4,6 +4,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import ee.nano.util.AppLog
@@ -166,7 +168,7 @@ class MedicationReminderScheduler(
 
     override fun cancelReminder(entryId: Long, targetUid: String?) {
         try {
-            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notifManager.cancel(MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION))
         } catch (e: Exception) {
             AppLog.w(TAG, "Failed to dismiss a notification", e) { "entry $entryId" }
@@ -252,7 +254,7 @@ class MedicationReminderScheduler(
         )
         if (legacy != null) alarmManager.cancel(legacy)
         try {
-            val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notifications.cancel(entryId.toInt())
         } catch (e: Exception) {
             AppLog.w(TAG, "Failed to dismiss a legacy notification", e) { "entry $entryId" }
@@ -309,7 +311,7 @@ class MedicationReminderScheduler(
             MedicationReminderTime.normalize(entry.reminderTime)
         ) ?: ReminderPlanning.DEFAULT_REMINDER_TIME
 
-        val todayTrigger = kotlinx.datetime.LocalDateTime(
+        val todayTrigger = LocalDateTime(
             clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
             reminderTime,
         ).toInstant(DateUtils.APP_ZONE).toEpochMilliseconds()

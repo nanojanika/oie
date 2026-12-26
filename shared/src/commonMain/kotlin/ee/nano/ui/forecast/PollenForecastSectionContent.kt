@@ -69,11 +69,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.ActiveTab.CURRENT
+import ee.nano.domain.enum.ActiveTab.HISTORY
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenForecastDay
+import ee.nano.domain.model.PollenForecastSpecies
 import ee.nano.domain.model.dayTotalOf
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.AdaptiveTopBar
@@ -83,6 +89,9 @@ import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.domain.enum.PollenTrend
+import ee.nano.domain.enum.PollenTrend.DOWN
+import ee.nano.domain.enum.PollenTrend.STABLE
+import ee.nano.domain.enum.PollenTrend.UP
 import ee.nano.ui.pollen.AllergySymptomsBadge
 import ee.nano.ui.pollen.MedicationDayBadge
 import ee.nano.ui.pollen.OhuseirePollenLevelBadge
@@ -236,7 +245,7 @@ internal fun ForecastTabs(activeTab: ActiveTab, onEvent: (ForecastEvent) -> Unit
         contentColor = TabRowDefaults.primaryContentColor
     ) {
         tabs.forEach { tab ->
-            val label = if (tab == ActiveTab.HISTORY) {
+            val label = if (tab == HISTORY) {
                 AppStrings.get("forecast.daily_forecast", lang)
             } else {
                 tab.label(lang)
@@ -336,7 +345,7 @@ private fun ForecastBody(state: ForecastScreenState, onEvent: (ForecastEvent) ->
             val markedDates = if (showSymptoms) overlays.trendMarkedDates else emptySet()
             val medicationPeriods = if (state.showMedications) overlays.medicationPeriods else emptyList()
             val symptomsByDate = if (showSymptoms) overlays.symptomsByDate else emptyMap()
-            if (state.activeTab == ActiveTab.CURRENT) {
+            if (state.activeTab == CURRENT) {
                 TrendsView(
                     state = currentState,
                     lastMeasuredDate = selectedContext.lastMeasuredDate,
@@ -656,7 +665,7 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
 }
 
 @Composable
-private fun ForecastIndicatorChip(species: ee.nano.domain.model.PollenForecastSpecies) {
+private fun ForecastIndicatorChip(species: PollenForecastSpecies) {
     val lang = LocalAppLanguage.current
     val severity = PollenSeverity.fromForecast(
         (species.value ?: 0.0).toFloat(),
@@ -755,10 +764,10 @@ private fun ForecastBannerLegend(compactHeight: Boolean, lang: AppLanguage) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SeverityLegendRow(
             spacing = if (compactHeight) 16.dp else 20.dp,
-            last = { ForecastLegendSeverityItem(PollenSeverity.HIGH, severityRangeLabel(PollenSeverity.HIGH, null, lang)) }
+            last = { ForecastLegendSeverityItem(HIGH, severityRangeLabel(HIGH, null, lang)) }
         ) {
-            ForecastLegendSeverityItem(PollenSeverity.LOW, severityRangeLabel(PollenSeverity.LOW, null, lang))
-            ForecastLegendSeverityItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, null, lang))
+            ForecastLegendSeverityItem(LOW, severityRangeLabel(LOW, null, lang))
+            ForecastLegendSeverityItem(MODERATE, severityRangeLabel(MODERATE, null, lang))
         }
 
         FlowRow(
@@ -766,9 +775,9 @@ private fun ForecastBannerLegend(compactHeight: Boolean, lang: AppLanguage) {
             horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            ForecastLegendTrendItem(PollenTrend.UP, AppStrings.get("legend.trend.up", lang))
-            ForecastLegendTrendItem(PollenTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-            ForecastLegendTrendItem(PollenTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+            ForecastLegendTrendItem(UP, AppStrings.get("legend.trend.up", lang))
+            ForecastLegendTrendItem(DOWN, AppStrings.get("legend.trend.down", lang))
+            ForecastLegendTrendItem(STABLE, AppStrings.get("legend.trend.stable", lang))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

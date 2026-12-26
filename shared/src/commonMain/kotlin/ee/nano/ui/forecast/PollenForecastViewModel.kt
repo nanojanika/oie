@@ -9,10 +9,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
-import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.domain.enum.ForecastDisposition.UNAVAILABLE
+import ee.nano.domain.enum.ForecastDisposition.UNKNOWN
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.enum.PollenTrend
+import ee.nano.domain.enum.PollenTrend.DOWN
+import ee.nano.domain.enum.PollenTrend.STABLE
+import ee.nano.domain.enum.PollenTrend.UP
 import ee.nano.domain.model.FORECAST_INDICATORS
 import ee.nano.domain.model.PollenDataPoint
 import ee.nano.domain.model.PollenForecastDay
@@ -267,10 +270,10 @@ class PollenForecastViewModel(
             val peakPoint = dataPoints.maxByOrNull { it.value }
 
             val trend = when {
-                dataPoints.size < 2 -> PollenTrend.STABLE
-                dataPoints.last().value > dataPoints.first().value + FORECAST_TREND_TOLERANCE -> PollenTrend.UP
-                dataPoints.last().value < dataPoints.first().value - FORECAST_TREND_TOLERANCE -> PollenTrend.DOWN
-                else -> PollenTrend.STABLE
+                dataPoints.size < 2 -> STABLE
+                dataPoints.last().value > dataPoints.first().value + FORECAST_TREND_TOLERANCE -> UP
+                dataPoints.last().value < dataPoints.first().value - FORECAST_TREND_TOLERANCE -> DOWN
+                else -> STABLE
             }
 
             PollenStats(
@@ -343,7 +346,7 @@ class PollenForecastViewModel(
         val presentExpected = day.species
             .filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES && it.visibility != "hidden" }
         val presentUnavailable = presentExpected
-            .filter { !it.isAvailable || it.disposition == ForecastDisposition.UNKNOWN || it.disposition == ForecastDisposition.UNAVAILABLE }
+            .filter { !it.isAvailable || it.disposition == UNKNOWN || it.disposition == UNAVAILABLE }
             .map { it.speciesKey }
         val absentExpected = EXPECTED_VISIBLE_SPECIES - presentExpected.map { it.speciesKey }.toSet()
 

@@ -1,5 +1,7 @@
 package ee.nano.util
 
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import kotlinx.datetime.DateTimeArithmeticException
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -119,7 +121,7 @@ object DateUtils {
         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     )
 
-    fun formatFullDate(iso: String, lang: AppLanguage = AppLanguage.ET): String {
+    fun formatFullDate(iso: String, lang: AppLanguage = ET): String {
         val date = if (hasPlainIsoDateShape(iso)) plainIsoDate(iso) else formatterIsoDate(iso)
         return date?.let { fullDateText(it, lang) } ?: iso
     }
@@ -153,20 +155,20 @@ object DateUtils {
     private fun formatterIsoDate(iso: String): LocalDate? = lenientIsoDate(iso.take(ISO_DATE_LENGTH))
 
     private fun fullDateText(date: LocalDate, lang: AppLanguage): String {
-        val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
-        val day = if (lang == AppLanguage.EN) "${date.day}" else "${date.day}."
+        val months = if (lang == EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
+        val day = if (lang == EN) "${date.day}" else "${date.day}."
         return "$day ${months.getOrElse(date.month.number - 1) { date.month.name }} ${date.year}"
     }
 
-    fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = AppLanguage.ET): String {
-        val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
+    fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = ET): String {
+        val months = if (lang == EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
         return "${capitalizedMonthName(months.getOrElse(month - 1) { month.toString() })} $year"
     }
 
     fun capitalizedMonthName(name: String): String = name.replaceFirstChar { it.uppercaseChar() }
 
-    fun shortMonthLabels(lang: AppLanguage = AppLanguage.ET): List<String> =
-        (if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT).map(::capitalizedMonthName)
+    fun shortMonthLabels(lang: AppLanguage = ET): List<String> =
+        (if (lang == EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT).map(::capitalizedMonthName)
 
     fun isoToShortDisplay(iso: String): String {
         return lenientIsoDate(iso.take(10))?.let { shortDisplayFormatter.format(it) } ?: iso

@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.enum.TimeSlot.FULL_DAY
+import ee.nano.domain.enum.TimeSlot.HOURLY
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
 import ee.nano.ui.common.TextInputKind
@@ -67,7 +69,7 @@ fun QuickMarkPicker(
     val lang = LocalAppLanguage.current
 
     var selectedIcon  by rememberSaveable { mutableStateOf<String?>(null) }
-    var timeSlot      by rememberSaveable(saver = enumStateSaver<TimeSlot>()) { mutableStateOf(TimeSlot.FULL_DAY) }
+    var timeSlot      by rememberSaveable(saver = enumStateSaver<TimeSlot>()) { mutableStateOf(FULL_DAY) }
     var hour          by rememberSaveable { mutableStateOf<Int?>(null) }
     var showCustomDlg by rememberSaveable { mutableStateOf(false) }
     var showHourDlg   by rememberSaveable { mutableStateOf(false) }
@@ -80,9 +82,9 @@ fun QuickMarkPicker(
                 PickerHeading(AppStrings.get("quickmark.time_period", lang))
                 TimeSlotChips(selected = timeSlot) { slot ->
                     timeSlot = slot
-                    if (slot == TimeSlot.HOURLY && hour == null) hour = startHour()
+                    if (slot == HOURLY && hour == null) hour = startHour()
                 }
-                hour?.takeIf { timeSlot == TimeSlot.HOURLY }?.let { HourButton(hour = it, onClick = { showHourDlg = true }) }
+                hour?.takeIf { timeSlot == HOURLY }?.let { HourButton(hour = it, onClick = { showHourDlg = true }) }
 
                 PickerHeading(AppStrings.get("quickmark.choose_mark", lang))
                 EmojiGrid(
@@ -96,7 +98,7 @@ fun QuickMarkPicker(
         confirmButton = {
             val icon = selectedIcon
             Button(
-                onClick = { if (icon != null) onPick(icon, timeSlot, hour.takeIf { timeSlot == TimeSlot.HOURLY }) },
+                onClick = { if (icon != null) onPick(icon, timeSlot, hour.takeIf { timeSlot == HOURLY }) },
                 enabled = icon != null,
                 shape = MaterialTheme.shapes.small
             ) {

@@ -2,6 +2,12 @@ package ee.nano.domain.model
 
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.enum.TimeSlot.DAY
+import ee.nano.domain.enum.TimeSlot.EVENING
+import ee.nano.domain.enum.TimeSlot.FULL_DAY
+import ee.nano.domain.enum.TimeSlot.HOURLY
+import ee.nano.domain.enum.TimeSlot.MORNING
+import ee.nano.domain.enum.TimeSlot.NIGHT
 import ee.nano.util.AppLanguage
 
 import androidx.room3.ColumnInfo
@@ -22,7 +28,7 @@ data class QuickMark(
     val date: String,
 
     @ColumnInfo(name = "time_slot")
-    val timeSlot: TimeSlot = TimeSlot.FULL_DAY,
+    val timeSlot: TimeSlot = FULL_DAY,
 
     @ColumnInfo(name = "hour")
     val hour: Int? = null,
@@ -47,7 +53,7 @@ data class QuickMark(
 )
 
 fun QuickMark.label(lang: AppLanguage): String {
-    val hour = hour?.takeIf { timeSlot == TimeSlot.HOURLY && it in 0..23 }
+    val hour = hour?.takeIf { timeSlot == HOURLY && it in 0..23 }
     val time = hour?.let { " ${it.toString().padStart(2, '0')}:00" }.orEmpty()
     return "$icon ${timeSlot.label(lang)}$time"
 }
@@ -61,15 +67,15 @@ val PREDEFINED_QUICK_MARK_ICONS = listOf(
 
 internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
     marks.groupBy { it.date }.mapValues { (_, day) ->
-        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
+        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == HOURLY }, { it.createdAt }))
             .map { it.label(lang) }
     }
 
 private fun QuickMark.clockHour(): Int = when (timeSlot) {
-    TimeSlot.FULL_DAY -> -1
-    TimeSlot.MORNING -> 6
-    TimeSlot.DAY -> 12
-    TimeSlot.EVENING -> 18
-    TimeSlot.NIGHT -> 22
-    TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
+    FULL_DAY -> -1
+    MORNING -> 6
+    DAY -> 12
+    EVENING -> 18
+    NIGHT -> 22
+    HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
 }

@@ -5,7 +5,6 @@ import ee.nano.domain.model.isSourceServerFailure
 import ee.nano.domain.model.savedCopyUpTo
 import ee.nano.util.IClock
 import ee.nano.domain.enum.DateRangePreset
-import ee.nano.domain.model.MAX_ANALYSIS_RANGE_DAYS
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.isAnalysisRangeTooLong
 import ee.nano.domain.repository.IAnalysisRunner

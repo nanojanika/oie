@@ -4,7 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.BIRCH
+import ee.nano.domain.enum.PollenIndicator.GRASS
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.UserProfile
@@ -13,8 +14,8 @@ import ee.nano.ui.theme.PollenPreviewTheme
 
 private val sampleMeasurements = listOf("2026-05-02" to 12, "2026-05-03" to 48, "2026-05-04" to 21).flatMap { (date, birch) ->
     listOf(
-        PollenMeasurement(measured = "$date 00:00:00", value = birch.toString(), station = PollenStation.DEFAULT.id, indicator = PollenIndicator.BIRCH.id),
-        PollenMeasurement(measured = "$date 00:00:00", value = (birch / 4).toString(), station = PollenStation.DEFAULT.id, indicator = PollenIndicator.GRASS.id)
+        PollenMeasurement(measured = "$date 00:00:00", value = birch.toString(), station = PollenStation.DEFAULT.id, indicator = BIRCH.id),
+        PollenMeasurement(measured = "$date 00:00:00", value = (birch / 4).toString(), station = PollenStation.DEFAULT.id, indicator = GRASS.id)
     )
 }
 

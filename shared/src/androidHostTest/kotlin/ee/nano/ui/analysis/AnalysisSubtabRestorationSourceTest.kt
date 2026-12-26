@@ -19,10 +19,10 @@ class AnalysisSubtabRestorationSourceTest {
         val trendsBranch = section.substringAfter("2 -> {").substringBefore("}")
         val tableBranch = section.substringAfter("1 -> {").substringBefore("2 -> {")
 
-        assertTrue(trendsBranch.contains("viewMode = AnalysisViewMode.GRAPH"))
-        assertFalse(trendsBranch.contains("viewMode = AnalysisViewMode.TABLE"))
-        assertTrue(tableBranch.contains("viewMode = AnalysisViewMode.TABLE"))
-        assertFalse(tableBranch.contains("viewMode = AnalysisViewMode.GRAPH"))
+        assertTrue(trendsBranch.contains("viewMode = GRAPH"))
+        assertFalse(trendsBranch.contains("viewMode = TABLE"))
+        assertTrue(tableBranch.contains("viewMode = TABLE"))
+        assertFalse(tableBranch.contains("viewMode = GRAPH"))
     }
 
     @Test

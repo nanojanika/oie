@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import ee.nano.notification.NotificationChannels
+import ee.nano.notification.reminderLanguage
 import ee.nano.shared.R
 
 internal class AndroidSystemNotificationPlatform(context: Context) : SystemNotificationPlatform {
@@ -19,7 +20,7 @@ internal class AndroidSystemNotificationPlatform(context: Context) : SystemNotif
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
-        NotificationChannels.ensureSystem(context, ee.nano.notification.reminderLanguage(), renameExisting = false)
+        NotificationChannels.ensureSystem(context, reminderLanguage(), renameExisting = false)
         val notification = NotificationCompat.Builder(context, NotificationChannels.SYSTEM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)

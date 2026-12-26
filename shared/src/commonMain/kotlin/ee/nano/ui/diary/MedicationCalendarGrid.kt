@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.semantics
 import ee.nano.ui.common.calendarDayDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.theme.color
 import ee.nano.domain.model.MedicationEntry

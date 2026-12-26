@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
@@ -192,7 +193,7 @@ fun BoxScope.MedicationLeftStrip(
                     drawRect(
                         color    = color.copy(alpha = MedicationStripAlpha),
                         topLeft  = Offset(xStart, 0f),
-                        size     = androidx.compose.ui.geometry.Size(stripWidthDp.toPx(), height)
+                        size     = Size(stripWidthDp.toPx(), height)
                     )
                 }
             }

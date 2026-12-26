@@ -240,8 +240,8 @@ class SettingsSectionContentSourceTest {
     @Test
     fun `diary wellbeing tab does not expose symptom selector`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt").readText()
-        val symptomBranch = source.substringAfter("DiarySubTab.SYMPTOM ->")
-            .substringBefore("DiarySubTab.ALLERGY ->")
+        val symptomBranch = source.substringAfter(" SYMPTOM ->")
+            .substringBefore(" ALLERGY ->")
 
         assertFalse("Diary wellbeing tab must not render the symptom selector", symptomBranch.contains("MonitoredSymptomSelector"))
         assertFalse("Diary wellbeing tab must not change monitored symptom selection", symptomBranch.contains("setMonitoredSymptom"))

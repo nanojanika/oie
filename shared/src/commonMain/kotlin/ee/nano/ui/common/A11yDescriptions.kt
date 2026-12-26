@@ -1,6 +1,8 @@
 package ee.nano.ui.common
 
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
+import ee.nano.domain.enum.MedicationStatus.PLANNED
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PollenDataPoint
@@ -33,9 +35,9 @@ fun calendarDayDescription(
     symptomIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
     quickMarkIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
     listOf(
-        MedicationStatus.ACTIVE    to "calendar.legend.medication",
-        MedicationStatus.COMPLETED to "entry.medications",
-        MedicationStatus.PLANNED   to "calendar.med_planned_legend"
+        ACTIVE    to "calendar.legend.medication",
+        COMPLETED to "entry.medications",
+        PLANNED   to "calendar.med_planned_legend"
     ).forEach { (status, key) ->
         val names = day.activeMedications.filter { it.status == status }
             .map { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }

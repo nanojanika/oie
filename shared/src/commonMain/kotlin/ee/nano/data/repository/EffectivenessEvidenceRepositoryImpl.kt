@@ -7,6 +7,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.model.Result
+import ee.nano.domain.model.SyncState.SYNCED
 import ee.nano.domain.usecase.PersonRecords
 import ee.nano.domain.usecase.PersonRecordsReader
 import ee.nano.sync.SyncReadinessSource
@@ -132,8 +133,8 @@ class EffectivenessEvidenceRepositoryImpl(
         medicationRepository.getAllMedications(targetUid)
     ) { courses, medications ->
         listOf(
-            courses.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED) },
-            medications.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED) }
+            courses.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED) },
+            medications.map { it.copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED) }
         )
     }.distinctUntilChanged()
 

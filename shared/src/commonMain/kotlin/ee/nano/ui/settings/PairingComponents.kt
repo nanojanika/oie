@@ -26,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.PairingStatus
+import ee.nano.sync.PairingStatus.EXPIRED
+import ee.nano.sync.PairingStatus.FAILED
+import ee.nano.sync.PairingStatus.SUCCESS
 import ee.nano.ui.theme.AppIcons
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
 import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -55,7 +58,7 @@ fun RoleChangeRequestCard(
                 Text(request.avatar, fontSize = EmojiSize.AvatarSmall)
                 Spacer(Modifier.width(Spacing.md))
                 Text(
-                    text = AppStrings.get("settings.role.request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
+                    text = AppStrings.get("settings.role.request_body", lang).replace("{name}", displayNickname(request.nickname, CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -95,7 +98,7 @@ fun AccountDeletionRequestCard(
                 Text(request.avatar, fontSize = EmojiSize.AvatarSmall)
                 Spacer(Modifier.width(Spacing.md))
                 Text(
-                    text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
+                    text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", displayNickname(request.nickname, CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -134,9 +137,9 @@ fun PairingCodeCard(
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
             containerColor = when (status) {
-                PairingStatus.SUCCESS -> MaterialTheme.colorScheme.primaryContainer
-                PairingStatus.FAILED,
-                PairingStatus.EXPIRED -> MaterialTheme.colorScheme.errorContainer
+                SUCCESS -> MaterialTheme.colorScheme.primaryContainer
+                FAILED,
+                EXPIRED -> MaterialTheme.colorScheme.errorContainer
                 else -> MaterialTheme.colorScheme.secondaryContainer
             }
         )
@@ -147,7 +150,7 @@ fun PairingCodeCard(
             verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
         ) {
             when (status) {
-                PairingStatus.SUCCESS -> {
+                SUCCESS -> {
                     Text("🎉", fontSize = EmojiSize.Display)
                     Text(
                         text = AppStrings.get("settings.pairing_success", lang),
@@ -159,8 +162,8 @@ fun PairingCodeCard(
                         Text(AppStrings.get("settings.pairing_generate_new", lang))
                     }
                 }
-                PairingStatus.FAILED -> PairingCodeEnded("⚠️", "settings.pairing_failed", lang, onRefresh, failed = true)
-                PairingStatus.EXPIRED -> PairingCodeEnded("⏰", "settings.pairing_expired", lang, onRefresh, failed = false)
+                FAILED -> PairingCodeEnded("⚠️", "settings.pairing_failed", lang, onRefresh, failed = true)
+                EXPIRED -> PairingCodeEnded("⏰", "settings.pairing_expired", lang, onRefresh, failed = false)
                 else -> PairingCodeShown(code, lang, onCopy, onRefresh)
             }
         }

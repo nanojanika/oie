@@ -23,7 +23,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.ReminderType.DAYS
+import ee.nano.domain.enum.ReminderType.MONTHLY
+import ee.nano.domain.enum.ReminderType.WEEKDAYS
+import ee.nano.domain.enum.ReminderType.WEEKLY
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.DateInputDialog
@@ -31,6 +36,9 @@ import ee.nano.ui.common.MIN_TOUCH_TARGET
 import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.diary.ReminderSwitchOnAction.REQUEST_PERMISSION
+import ee.nano.ui.diary.ReminderSwitchOnAction.SHOW_RATIONALE
+import ee.nano.ui.diary.ReminderSwitchOnAction.TURN_ON
 import ee.nano.ui.common.rememberAccessibilityAnnouncer
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -463,10 +471,10 @@ private fun StatusSection(state: MedicationPickerState, medications: List<Medica
     val lang = LocalAppLanguage.current
     val today = state.today()
 
-    val forcedStatus = state.dateStatus(today).takeIf { it != MedicationStatus.ACTIVE }
+    val forcedStatus = state.dateStatus(today).takeIf { it != ACTIVE }
     var lastForced by rememberSaveable { mutableStateOf(forcedStatus?.name) }
     if (forcedStatus?.name != lastForced) {
-        if (forcedStatus == null) state.status.value = MedicationStatus.ACTIVE
+        if (forcedStatus == null) state.status.value = ACTIVE
         lastForced = forcedStatus?.name
     }
 
@@ -546,7 +554,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                     selected = chipSelected,
                     border = outlinedFilterChipBorder(selected = chipSelected),
                     onClick  = {
-                        if (type == ReminderType.DAYS && type != state.reminderType.value &&
+                        if (type == DAYS && type != state.reminderType.value &&
                             state.reminderIntervalDays.value !in DAYS_INTERVAL_CHOICES.map { it.toString() }
                         ) {
                             state.reminderIntervalDays.value = "1"
@@ -558,7 +566,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
             }
         }
 
-        if (state.reminderType.value == ReminderType.DAYS) {
+        if (state.reminderType.value == DAYS) {
             val intervals = DAYS_INTERVAL_CHOICES
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
                 intervals.forEach { n ->
@@ -579,7 +587,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
             FieldError(state, MedicationCourseError.INTERVAL)
         }
 
-        if (state.reminderType.value == ReminderType.WEEKDAYS || state.reminderType.value == ReminderType.WEEKLY) {
+        if (state.reminderType.value == WEEKDAYS || state.reminderType.value == WEEKLY) {
             val weekdayLabels = AppStrings.weekdays(lang)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 weekdayLabels.forEachIndexed { idx, label ->
@@ -592,7 +600,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                             state.reminderWeekdays.value = if (selected)
                                 state.reminderWeekdays.value - dayNum
                             else {
-                                if (state.reminderType.value == ReminderType.WEEKLY) setOf(dayNum)
+                                if (state.reminderType.value == WEEKLY) setOf(dayNum)
                                 else state.reminderWeekdays.value + dayNum
                             }
                         },
@@ -604,7 +612,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
             FieldError(state, MedicationCourseError.WEEKDAY)
         }
 
-        if (state.reminderType.value == ReminderType.MONTHLY) {
+        if (state.reminderType.value == MONTHLY) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     text  = AppStrings.get("med.picker.monthly_day", lang),
@@ -765,9 +773,9 @@ private fun turnReminderOn(
 ) {
     permission.refresh()
     when (reminderSwitchOnAction(permission.status)) {
-        ReminderSwitchOnAction.TURN_ON            -> state.reminderEnabled.value = true
-        ReminderSwitchOnAction.REQUEST_PERMISSION -> onRequestPermission()
-        ReminderSwitchOnAction.SHOW_RATIONALE     -> onShowRationale()
+        TURN_ON            -> state.reminderEnabled.value = true
+        REQUEST_PERMISSION -> onRequestPermission()
+        SHOW_RATIONALE     -> onShowRationale()
     }
 }
 
@@ -791,8 +799,8 @@ private fun ReminderPermissionRows(
             ),
             isWarning   = true,
             onAction    = when (askAction) {
-                ReminderSwitchOnAction.REQUEST_PERMISSION -> onRequestPermission
-                ReminderSwitchOnAction.SHOW_RATIONALE     -> onShowRationale
+                REQUEST_PERMISSION -> onRequestPermission
+                SHOW_RATIONALE     -> onShowRationale
                 else                                      -> onOpenNotificationSettings
             }
         )
@@ -865,7 +873,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
         "${AppStrings.get("med.picker.single_day", lang)}$timeStr"
     } else {
         val freqText = when (state.reminderType.value) {
-            ReminderType.DAYS -> {
+            DAYS -> {
                 val n = state.reminderIntervalDays.value.toIntOrNull() ?: 1
                 when {
                     n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
@@ -873,7 +881,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
                     else -> AppStrings.getPlural("med.picker.freq_every_n", n, lang).replace("{n}", n.toString())
                 }
             }
-            ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
+            WEEKLY, WEEKDAYS -> {
                 val labels = AppStrings.weekdays(lang)
                 val sel = state.reminderWeekdays.value.sorted()
                     .mapNotNull { labels.getOrNull(it - 1) }
@@ -881,7 +889,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
                 if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
                 else sel
             }
-            ReminderType.MONTHLY -> {
+            MONTHLY -> {
                 val d = state.reminderIntervalDays.value.toIntOrNull() ?: 1
                 "${AppStrings.get("med.picker.monthly_day", lang)} $d"
             }

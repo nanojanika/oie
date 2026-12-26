@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationCategory.ANTIHISTAMINE
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.rememberDoneClearsFocus
@@ -30,11 +31,11 @@ fun AddCustomMedicationDialog(
             save = { state: MutableState<MedicationCategory> -> state.value.name },
             restore = { name: String ->
                 mutableStateOf(
-                    enumOrNull<MedicationCategory>(name) ?: MedicationCategory.ANTIHISTAMINE
+                    enumOrNull<MedicationCategory>(name) ?: ANTIHISTAMINE
                 )
             }
         )
-    ) { mutableStateOf(MedicationCategory.ANTIHISTAMINE) }
+    ) { mutableStateOf(ANTIHISTAMINE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

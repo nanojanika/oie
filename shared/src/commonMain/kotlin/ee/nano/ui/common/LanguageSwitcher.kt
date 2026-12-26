@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -70,6 +72,6 @@ fun LanguageSwitcher(
 }
 
 private val languageOptions = listOf(
-    Triple(AppLanguage.ET, "settings.lang.et", "settings.lang.et_name"),
-    Triple(AppLanguage.EN, "settings.lang.en", "settings.lang.en_name")
+    Triple(ET, "settings.lang.et", "settings.lang.et_name"),
+    Triple(EN, "settings.lang.en", "settings.lang.en_name")
 )

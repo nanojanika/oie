@@ -28,10 +28,11 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.analysis.OverlapFilter
-import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.BIRCH
+import ee.nano.domain.enum.PollenIndicator.GRASS
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.model.DailyEffectiveness
-import ee.nano.domain.model.DoseGroup
+import ee.nano.domain.model.DoseGroup.OTHER_ONLY
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
@@ -151,7 +152,7 @@ fun TimelineColumn(
                 )
             }
 
-            if (dayData.shown.doses.group == DoseGroup.OTHER_ONLY) {
+            if (dayData.shown.doses.group == OTHER_ONLY) {
                 OtherMedicineMark(Modifier.clearAndSetSemantics { testTag = "$TIMELINE_OTHER_MEDICINE_TAG-${dayData.date}" })
             } else if (dayData.isMedicationDay || dayData.isMedicationCourseActive) {
                 Icon(
@@ -245,7 +246,7 @@ internal fun timelineAccessibilityLabel(
         lang
     )
     val medicationDescription = when {
-        dayData.shown.doses.group == DoseGroup.OTHER_ONLY -> AppStrings.get("timeline.medication.other_only", lang)
+        dayData.shown.doses.group == OTHER_ONLY -> AppStrings.get("timeline.medication.other_only", lang)
         dayData.isMedicationDay -> AppStrings.get("timeline.medication.day", lang)
         dayData.isMedicationCourseActive -> AppStrings.get("timeline.medication.active_course", lang)
         else -> AppStrings.get("timeline.medication.none", lang)
@@ -303,7 +304,7 @@ private fun TimelineColumnPreview() {
             TimelineColumn(
                 dayData = DailyEffectiveness(
                     date = "2026-08-10",
-                    dominantPollen = PollenIndicator.BIRCH,
+                    dominantPollen = BIRCH,
                     pollenSeverity = PollenSeverity.HIGH,
                     hasSymptoms = true,
                     hasMarkedDay = true,
@@ -316,7 +317,7 @@ private fun TimelineColumnPreview() {
             TimelineColumn(
                 dayData = DailyEffectiveness(
                     date = "2026-08-11",
-                    dominantPollen = PollenIndicator.GRASS,
+                    dominantPollen = GRASS,
                     pollenSeverity = PollenSeverity.LOW,
                     hasSymptoms = false,
                     hasMarkedDay = false,

@@ -28,13 +28,17 @@ import ee.nano.ui.theme.nestedCardHintText
 import ee.nano.ui.analysis.OverlapFilterNames
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
+import ee.nano.domain.model.MedicationCohort.MEDICATION
+import ee.nano.domain.model.MedicationCohort.NON_MEDICATION
 import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.analysis.formatPollenAverage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
+import ee.nano.util.formatTemplate
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.ui.theme.textColor
 import ee.nano.ui.theme.subtleDivider
@@ -225,7 +229,7 @@ internal const val MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG = "medication-comp
 
 internal fun unavailableSelectedCityNote(analysis: EffectivenessAnalysis, lang: AppLanguage): String? {
     val station = analysis.failedSelectedStation ?: return null
-    return ee.nano.util.formatTemplate(
+    return formatTemplate(
         AppStrings.get("analysis.effectiveness.selected_city_unavailable", lang),
         station.name(lang),
     )
@@ -359,23 +363,23 @@ private fun DetailedComparisonSection(
             Spacer(modifier = Modifier.width(Spacing.xs))
             CohortHeader(
                 indicator = indicator,
-                cohort = MedicationCohort.MEDICATION,
+                cohort = MEDICATION,
                 icon = "💊",
                 label = summaryTexts.medicationLabel,
                 summary = "($medDayLabel, $medRatePercent%)",
-                isSelected = selectedCohort == MedicationCohort.MEDICATION,
-                onSelect = { onSelectCohort(MedicationCohort.MEDICATION) },
+                isSelected = selectedCohort == MEDICATION,
+                onSelect = { onSelectCohort(MEDICATION) },
                 modifier = Modifier.weight(0.25f)
             )
             Spacer(modifier = Modifier.width(Spacing.xs))
             CohortHeader(
                 indicator = indicator,
-                cohort = MedicationCohort.NON_MEDICATION,
+                cohort = NON_MEDICATION,
                 icon = "🧪",
                 label = AppStrings.get("analysis.effectiveness.non_medication_day", lang),
                 summary = "($nonMedDayLabel, $nonMedRatePercent%)",
-                isSelected = selectedCohort == MedicationCohort.NON_MEDICATION,
-                onSelect = { onSelectCohort(MedicationCohort.NON_MEDICATION) },
+                isSelected = selectedCohort == NON_MEDICATION,
+                onSelect = { onSelectCohort(NON_MEDICATION) },
                 modifier = Modifier.weight(0.25f)
             )
         }
@@ -393,7 +397,7 @@ private fun DetailedComparisonSection(
             Text(
                 text = if (medDenominator > 0) {
                     AppStrings.get("analysis.effectiveness.avg_pollen", lang)
-                        .replace("{value}", ee.nano.ui.analysis.formatPollenAverage(medStats.pollenAvg, lang))
+                        .replace("{value}", formatPollenAverage(medStats.pollenAvg, lang))
                         .replace("{unit}", unit)
                 } else "-",
                 style = MaterialTheme.typography.labelSmall,
@@ -409,7 +413,7 @@ private fun DetailedComparisonSection(
             Text(
                 text = if (nonMedDenominator > 0) {
                     AppStrings.get("analysis.effectiveness.avg_pollen", lang)
-                        .replace("{value}", ee.nano.ui.analysis.formatPollenAverage(nonMedStats.pollenAvg, lang))
+                        .replace("{value}", formatPollenAverage(nonMedStats.pollenAvg, lang))
                         .replace("{unit}", unit)
                 } else "-",
                 style = MaterialTheme.typography.labelSmall,

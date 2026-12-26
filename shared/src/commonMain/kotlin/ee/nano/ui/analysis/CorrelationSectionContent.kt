@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.enum.AnalysisViewMode
+import ee.nano.domain.enum.AnalysisViewMode.GRAPH
+import ee.nano.domain.enum.AnalysisViewMode.TABLE
 import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
@@ -24,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -174,10 +174,10 @@ fun AnalysisScreen(
             when (state.selectedTab) {
                 0 -> FilteredOverlapsContent(state, onEvent = onEvent)
                 1 -> {
-                    AnalysisDataContent(state = state, viewMode = AnalysisViewMode.TABLE, onEvent = onEvent)
+                    AnalysisDataContent(state = state, viewMode = TABLE, onEvent = onEvent)
                 }
                 2 -> {
-                    AnalysisDataContent(state = state, viewMode = AnalysisViewMode.GRAPH, onEvent = onEvent)
+                    AnalysisDataContent(state = state, viewMode = GRAPH, onEvent = onEvent)
                 }
             }
         }

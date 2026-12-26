@@ -1,9 +1,10 @@
 package ee.nano.ui.pollen
 
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.MaterialTheme
 import ee.nano.ui.theme.symptomMark
-import ee.nano.ui.common.ChartTextAlign
+import ee.nano.ui.common.ChartTextAlign.CENTER
 import ee.nano.ui.common.ChartTextPaint
 import ee.nano.ui.common.drawChartText
 
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
@@ -51,7 +53,7 @@ fun PollenSparkline(
 
     val maxValue = dataPoints.maxOf { it.value }.coerceAtLeast(1f)
     val padding  = 0.08f
-    val density  = androidx.compose.ui.platform.LocalDensity.current
+    val density  = LocalDensity.current
     val lang        = LocalAppLanguage.current
     val description = remember(dataPoints, markedDates, symptomsByDate, medicationPeriods, lang) {
         sparklineDescription(dataPoints, markedDates, lang, symptomsByDate, medicationPeriods)
@@ -73,13 +75,13 @@ fun PollenSparkline(
 
         val symptomPaint = ChartTextPaint().apply {
             textSize = with(density) { ChartTextSize.RowIcon.toPx() }
-            textAlign = ChartTextAlign.CENTER
+            textAlign = CENTER
             isAntiAlias = true
         }
         val markPaint = ChartTextPaint().apply {
             color = markArgb
             textSize = 10.dp.toPx()
-            textAlign = ChartTextAlign.CENTER
+            textAlign = CENTER
             isAntiAlias = true
         }
         val markHalfWidth = markPaint.measureText(MARKED_DAY_ICON) / 2f
@@ -116,7 +118,7 @@ fun PollenSparkline(
                     drawRect(
                         color    = color.copy(alpha = 0.25f),
                         topLeft  = Offset((x - halfStep).coerceAtLeast(0f), h - bandH * (medIdx + 1)),
-                        size     = androidx.compose.ui.geometry.Size((halfStep * 2).coerceAtMost(w - (x - halfStep)), bandH)
+                        size     = Size((halfStep * 2).coerceAtMost(w - (x - halfStep)), bandH)
                     )
                 }
             }

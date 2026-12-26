@@ -15,6 +15,8 @@ import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.ContextMenu.PERSON
+import ee.nano.ui.common.ContextMenu.PLACE
 import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -43,8 +45,8 @@ fun SharedContextMenus(
             ContextMenuChip(
                 value = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang),
                 nameKey = "context.person",
-                open = openMenu == ContextMenu.PERSON,
-                onOpenChanged = { onOpenMenuChanged(ContextMenu.PERSON.takeIf { _ -> it }) },
+                open = openMenu == PERSON,
+                onOpenChanged = { onOpenMenuChanged(PERSON.takeIf { _ -> it }) },
                 enabled = persons.isNotEmpty()
             ) {
                 persons.forEach { person ->
@@ -59,8 +61,8 @@ fun SharedContextMenus(
             ContextMenuChip(
                 value = selectedContext.station.name(lang),
                 nameKey = "context.place",
-                open = openMenu == ContextMenu.PLACE,
-                onOpenChanged = { onOpenMenuChanged(ContextMenu.PLACE.takeIf { _ -> it }) }
+                open = openMenu == PLACE,
+                onOpenChanged = { onOpenMenuChanged(PLACE.takeIf { _ -> it }) }
             ) {
                 PollenStation.entries.forEach { station ->
                     StationRow(station.name(lang), selected = station == selectedContext.station, onChoose = {

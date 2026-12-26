@@ -3,6 +3,10 @@ package ee.nano.ui.analysis
 import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.model.FilterGap
+import ee.nano.domain.model.FilterGap.INDICATOR
+import ee.nano.domain.model.FilterGap.MEDICINE
+import ee.nano.domain.model.FilterGap.NO_INDICATOR_CHOSEN
+import ee.nano.domain.model.FilterGap.SYMPTOM
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -48,10 +52,10 @@ internal fun activeFilterText(filter: OverlapFilter, names: OverlapFilterNames, 
 
 internal fun filterGapText(gap: FilterGap, names: OverlapFilterNames, lang: AppLanguage): String {
     val (key, chosen) = when (gap) {
-        FilterGap.SYMPTOM -> "overlaps.filter.gap.symptom" to names.symptoms.joinToString(", ")
-        FilterGap.MEDICINE -> "overlaps.filter.gap.medicine" to chosenMedicinesLabel(names, lang)
-        FilterGap.INDICATOR -> "overlaps.filter.gap.indicator" to namesOrCount(names.indicators, "overlaps.filter.indicator_count", lang)
-        FilterGap.NO_INDICATOR_CHOSEN -> "overlaps.filter.gap.no_indicator_chosen" to ""
+        SYMPTOM -> "overlaps.filter.gap.symptom" to names.symptoms.joinToString(", ")
+        MEDICINE -> "overlaps.filter.gap.medicine" to chosenMedicinesLabel(names, lang)
+        INDICATOR -> "overlaps.filter.gap.indicator" to namesOrCount(names.indicators, "overlaps.filter.indicator_count", lang)
+        NO_INDICATOR_CHOSEN -> "overlaps.filter.gap.no_indicator_chosen" to ""
     }
     return AppStrings.get(key, lang).replace("{names}", chosen)
 }
@@ -59,8 +63,8 @@ internal fun filterGapText(gap: FilterGap, names: OverlapFilterNames, lang: AppL
 internal data class FilterGapAction(val labelKey: String, val event: AnalysisEvent)
 
 internal fun filterGapAction(gaps: List<FilterGap>): FilterGapAction = when (gaps.singleOrNull()) {
-    FilterGap.SYMPTOM -> FilterGapAction("overlaps.filter.show_every_symptom", AnalysisEvent.MonitoredSymptomsCleared)
-    FilterGap.MEDICINE -> FilterGapAction("overlaps.filter.show_every_medicine", AnalysisEvent.EveryMedicationCourseShown)
-    FilterGap.INDICATOR, FilterGap.NO_INDICATOR_CHOSEN -> FilterGapAction("overlaps.filter.show_every_indicator", AnalysisEvent.AllIndicatorsSelected)
+    SYMPTOM -> FilterGapAction("overlaps.filter.show_every_symptom", AnalysisEvent.MonitoredSymptomsCleared)
+    MEDICINE -> FilterGapAction("overlaps.filter.show_every_medicine", AnalysisEvent.EveryMedicationCourseShown)
+    INDICATOR, NO_INDICATOR_CHOSEN -> FilterGapAction("overlaps.filter.show_every_indicator", AnalysisEvent.AllIndicatorsSelected)
     null -> FilterGapAction("overlaps.filter.clear", AnalysisEvent.OverlapFiltersCleared)
 }

@@ -7,6 +7,7 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
+import kotlinx.coroutines.flow.StateFlow
 
 interface IUserProfileRepository {
     fun get(): UserProfile
@@ -14,7 +15,7 @@ interface IUserProfileRepository {
     fun getLanguage(): AppLanguage
     fun setLanguage(lang: AppLanguage)
 
-    val languageFlow: kotlinx.coroutines.flow.StateFlow<AppLanguage>
+    val languageFlow: StateFlow<AppLanguage>
     fun getSelectedStation(): PollenStation
     fun setSelectedStation(stationId: Int)
     fun isSetupComplete(): Boolean
@@ -22,15 +23,15 @@ interface IUserProfileRepository {
     fun setStartView(view: StartView)
     fun setDiaryTab(tab: DiarySubTab)
 
-    val profileFlow: kotlinx.coroutines.flow.StateFlow<UserProfile>
+    val profileFlow: StateFlow<UserProfile>
 
     fun getShowSymptoms(): Boolean
     fun setShowSymptoms(show: Boolean)
-    val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
+    val showSymptomsFlow: StateFlow<Boolean>
 
     fun getThemeMode(): ThemeMode
     fun setThemeMode(mode: ThemeMode)
-    val themeModeFlow: kotlinx.coroutines.flow.StateFlow<ThemeMode>
+    val themeModeFlow: StateFlow<ThemeMode>
 
     fun getMonitoredSymptomIds(): Set<Long>
     fun setMonitoredSymptomIds(ids: Set<Long>)

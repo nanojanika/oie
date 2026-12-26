@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.ActiveTab.CURRENT
+import ee.nano.domain.enum.ActiveTab.HISTORY
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.DateRange
@@ -276,7 +276,7 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
             onRetry          = { onEvent(PollenEvent.Refresh) }
         )
         is PollenUiState.Success -> when (state.activeTab) {
-            ActiveTab.CURRENT -> CurrentTab(
+            CURRENT -> CurrentTab(
                 state             = pollen,
                 selectedPreset    = state.selectedPreset,
                 markedDates       = markedDates,
@@ -289,7 +289,7 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
                 lastMeasuredDate  = state.selectedContext.lastMeasuredDate,
                 dateRange         = state.shownPeriod?.range ?: state.selectedContext.dateRange
             )
-            ActiveTab.HISTORY -> PollenHistoryView(
+            HISTORY -> PollenHistoryView(
                 measurements      = pollen.measurements,
                 markedDates       = markedDates,
                 medicationPeriods = medicationPeriods,

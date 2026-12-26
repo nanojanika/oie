@@ -3,7 +3,9 @@ package ee.nano.sync
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.sync.AccountDeletionMarker.Phase
+import ee.nano.sync.AccountDeletionMarker.Phase.AUTH
+import ee.nano.sync.AccountDeletionMarker.Phase.LOCAL
+import ee.nano.sync.AccountDeletionMarker.Phase.REMOTE
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,12 +34,12 @@ internal class InterruptedAccountDeletion(
     suspend fun finish(state: AccountDeletionMarker.State) {
         val available = session.initFirebase()
         val uid = state.uid
-        val phase = if (uid != null && state.phase == Phase.REMOTE && available && remoteHadFinished(uid)) Phase.LOCAL else state.phase
-        if (phase == Phase.REMOTE || uid == null) {
+        val phase = if (uid != null && state.phase == REMOTE && available && remoteHadFinished(uid)) LOCAL else state.phase
+        if (phase == REMOTE || uid == null) {
             if (available) session.start() else if (uid != null) guard.markers.keptForLater = true
             return
         }
-        val wiped = phase == Phase.AUTH || wipe(uid)
+        val wiped = phase == AUTH || wipe(uid)
         if (available) {
             closeSession(uid)
             if (wiped) guard.markers.finished()

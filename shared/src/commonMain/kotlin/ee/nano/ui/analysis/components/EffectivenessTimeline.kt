@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.DoseGroup
 import ee.nano.domain.model.EffectivenessAnalysis
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.common.MarkedDayMark
@@ -185,10 +187,10 @@ private fun EffectivenessTimelinePreview() {
             pollenSeverity = PollenSeverity.HIGH,
             hasSymptoms = true,
             hasMarkedDay = true,
-            symptoms = listOf(ee.nano.domain.model.SymptomRecord(1, "sneezing", "🤧")),
+            symptoms = listOf(SymptomRecord(1, "sneezing", "🤧")),
             isMedicationDay = true,
             isMedicationCourseActive = true,
-            medications = listOf(ee.nano.domain.model.MedicationRecord(1, "Cetirizine"))
+            medications = listOf(MedicationRecord(1, "Cetirizine"))
         )
         EffectivenessTimeline(
             uiState = EffectivenessTimelineUiState.Success(

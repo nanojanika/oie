@@ -3,12 +3,16 @@ package ee.nano.ui.analysis
 import ee.nano.ui.theme.cardContainer
 import ee.nano.ui.theme.cardHintText
 import ee.nano.ui.theme.symptomMark
-import ee.nano.ui.common.ChartTextAlign
+import ee.nano.ui.common.ChartTextAlign.CENTER
+import ee.nano.ui.common.ChartTextAlign.RIGHT
 import ee.nano.ui.common.ChartTextPaint
 import ee.nano.ui.common.drawChartText
 
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
@@ -30,7 +34,9 @@ import ee.nano.ui.theme.symptomFeelingColor
 import ee.nano.ui.theme.symptomFeelingTextColor
 import ee.nano.ui.theme.color
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import kotlin.math.ceil
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -146,7 +152,7 @@ fun AnalysisLineChart(
     }
 
     val allDates = if (startDate != null && endDate != null) {
-        ee.nano.util.DateUtils.generateDateSequence(startDate, endDate).toList()
+        DateUtils.generateDateSequence(startDate, endDate).toList()
     } else {
         activeSeries.flatMap { s -> s.points.map { it.first } }
             .distinct().sorted()
@@ -242,7 +248,7 @@ fun AnalysisLineChart(
                         fun iconPaint(size: TextUnit) = ChartTextPaint().apply {
                             color       = markArgb
                             textSize    = with(density) { size.toPx() }
-                            textAlign   = ChartTextAlign.CENTER
+                            textAlign   = CENTER
                             isAntiAlias = true
                         }
                         val markedIconPaint = iconPaint(ChartTextSize.MarkedDayIcon)
@@ -250,7 +256,7 @@ fun AnalysisLineChart(
                         val rowIconPaint    = iconPaint(ChartTextSize.RowIcon)
                         val badgePaint = ChartTextPaint().apply {
                             textSize    = with(density) { ChartTextSize.BadgeDigit.toPx() }
-                            textAlign   = ChartTextAlign.CENTER
+                            textAlign   = CENTER
                             isAntiAlias = true
                             isBold = true
                         }
@@ -261,7 +267,7 @@ fun AnalysisLineChart(
                         val labelPaint  = ChartTextPaint().apply {
                             color     = axisLabelColor
                             textSize  = with(density) { xLabelSp.toPx() }
-                            textAlign = ChartTextAlign.CENTER
+                            textAlign = CENTER
                             isAntiAlias = true
                         }
                         val maxStackIcons = 3
@@ -528,7 +534,7 @@ fun AnalysisLineChart(
 
                         val labelCount  = minOf(count, if (localZoom >= 2f) count else 7)
                         val widestLabel = longestDateLabels.maxOf { labelPaint.measureText(it) }
-                        val minLabelStep = if (stepX > 0f) kotlin.math.ceil((widestLabel + 6.dp.toPx()) / stepX) else count.toFloat()
+                        val minLabelStep = if (stepX > 0f) ceil((widestLabel + 6.dp.toPx()) / stepX) else count.toFloat()
                         val step        = maxOf(count.toFloat() / labelCount, minLabelStep, 1f)
                         trendLabelIndices(count, step, minLabelStep.toInt()).forEach { i ->
                             drawChartText(drawContext.canvas, dateLabels[i], xOf(i), h - 2.dp.toPx(), labelPaint)
@@ -581,7 +587,7 @@ private fun YAxisLabels(
         val paint   = ChartTextPaint().apply {
             color       = labelColor
             textSize    = with(density) { yLabelSp.toPx() }
-            textAlign   = ChartTextAlign.RIGHT
+            textAlign   = RIGHT
             isAntiAlias = true
         }
         axis.ticks.forEach { tick ->
@@ -650,12 +656,12 @@ private fun ChartLegend(
             }
             val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()
 
-            OhusereLegendItem(PollenSeverity.LOW,      severityRangeLabel(PollenSeverity.LOW, singleIndicator, lang))
-            OhusereLegendItem(PollenSeverity.MODERATE, severityRangeLabel(PollenSeverity.MODERATE, singleIndicator, lang))
+            OhusereLegendItem(LOW,      severityRangeLabel(LOW, singleIndicator, lang))
+            OhusereLegendItem(MODERATE, severityRangeLabel(MODERATE, singleIndicator, lang))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OhusereLegendItem(
-                    PollenSeverity.HIGH,
-                    severityRangeLabel(PollenSeverity.HIGH, singleIndicator, lang),
+                    HIGH,
+                    severityRangeLabel(HIGH, singleIndicator, lang),
                     Modifier.weight(1f, fill = false)
                 )
                 SeverityInfoButton()

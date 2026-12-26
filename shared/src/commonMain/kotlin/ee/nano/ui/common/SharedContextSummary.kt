@@ -35,7 +35,8 @@ import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 
 @Composable
@@ -184,10 +185,10 @@ internal fun personLabel(
     }
     is PersonTarget.LinkedChild -> linkedChildren
         .firstOrNull { it.uid == target.uid }
-        ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.CHILD, lang)}" }
-        ?: "👤 ${displayNickname(null, NicknameKind.CHILD, lang)}"
+        ?.let { "${it.avatar} ${displayNickname(it.nickname, CHILD, lang)}" }
+        ?: "👤 ${displayNickname(null, CHILD, lang)}"
     is PersonTarget.ManagedDependent -> dependents
         .firstOrNull { it.id == target.id }
-        ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.PERSON, lang)}" }
-        ?: "👤 ${displayNickname(null, NicknameKind.PERSON, lang)}"
+        ?.let { "${it.avatar} ${displayNickname(it.nickname, PERSON, lang)}" }
+        ?: "👤 ${displayNickname(null, PERSON, lang)}"
 }

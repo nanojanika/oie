@@ -7,7 +7,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
-import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.SyncState.SYNCED
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
@@ -128,12 +128,12 @@ class PersonRecordsReader(
 }
 
 private fun mirrorContent(mirror: PersonRecords): List<Any> = listOf(
-    mirror.diaryDetails.map { it.copy(entry = it.entry.copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)) },
+    mirror.diaryDetails.map { it.copy(entry = it.entry.copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED)) },
     mirror.symptomMarks.map(SymptomMark::unstamped),
     mirror.medication.entries.map(MedicationEntry::unstamped),
     mirror.medication.records.map(MedicationRecord::unstamped)
 )
 
-private fun SymptomMark.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
-private fun MedicationEntry.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
-private fun MedicationRecord.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SyncState.SYNCED)
+private fun SymptomMark.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED)
+private fun MedicationEntry.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED)
+private fun MedicationRecord.unstamped() = copy(createdAt = 0L, updatedAt = 0L, syncState = SYNCED)

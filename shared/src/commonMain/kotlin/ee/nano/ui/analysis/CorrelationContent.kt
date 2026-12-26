@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.OverlapFilter
 import ee.nano.domain.enum.PollenIndicator
-import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationCohort
@@ -55,13 +58,15 @@ import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import ee.nano.util.formatTemplate
 import ee.nano.ui.theme.EmojiSize
+import ee.nano.ui.theme.SeverityHigh
+import ee.nano.ui.theme.SeverityLow
+import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.Spacing
 import androidx.compose.foundation.shape.CircleShape
 
@@ -244,7 +249,7 @@ internal fun CorrelationResultCard(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("recorded-patterns-ready-list"),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
         item(key = "correlation-summary") {
@@ -413,7 +418,7 @@ internal fun CorrelationEmptyContent(
         modifier = modifier
             .fillMaxSize()
             .testTag("correlation-empty-timeline-list"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         item(key = "overlaps-location-info") {
@@ -654,10 +659,10 @@ private fun ColorLegend() {
 
         SeverityLegendRow(
             spacing = 16.dp,
-            last = { LegendItem(ee.nano.ui.theme.SeverityHigh, severityRangeLabel(PollenSeverity.HIGH, null, lang)) }
+            last = { LegendItem(SeverityHigh, severityRangeLabel(HIGH, null, lang)) }
         ) {
-            LegendItem(ee.nano.ui.theme.SeverityLow, severityRangeLabel(PollenSeverity.LOW, null, lang))
-            LegendItem(ee.nano.ui.theme.SeverityModerate, severityRangeLabel(PollenSeverity.MODERATE, null, lang))
+            LegendItem(SeverityLow, severityRangeLabel(LOW, null, lang))
+            LegendItem(SeverityModerate, severityRangeLabel(MODERATE, null, lang))
         }
     }
 }

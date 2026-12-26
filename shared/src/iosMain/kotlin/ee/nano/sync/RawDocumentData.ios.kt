@@ -10,6 +10,7 @@ import dev.gitlive.firebase.firestore.NativeTimestamp
 import dev.gitlive.firebase.firestore.Transaction
 import dev.gitlive.firebase.firestore.WriteBatch
 import dev.gitlive.firebase.firestore.ios
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.addressOf
@@ -102,6 +103,6 @@ private fun nativeValue(value: Any?): Any? = when (value) {
     else -> value
 }
 
-@OptIn(kotlinx.cinterop.BetaInteropApi::class)
+@OptIn(BetaInteropApi::class)
 private fun ByteArray.toNSData(): NSData =
     if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }

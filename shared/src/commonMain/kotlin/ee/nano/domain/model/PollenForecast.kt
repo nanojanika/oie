@@ -2,11 +2,15 @@ package ee.nano.domain.model
 
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.ALDER
+import ee.nano.domain.enum.PollenIndicator.BIRCH
+import ee.nano.domain.enum.PollenIndicator.GRASS
+import ee.nano.domain.enum.PollenIndicator.MUGWORT
 
 const val FORECAST_PAST_DAYS = 14
 
 val FORECAST_INDICATORS: Set<PollenIndicator> =
-    setOf(PollenIndicator.ALDER, PollenIndicator.BIRCH, PollenIndicator.GRASS, PollenIndicator.MUGWORT)
+    setOf(ALDER, BIRCH, GRASS, MUGWORT)
 
 data class PollenForecastSnapshot(
     val locationId: String,

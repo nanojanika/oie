@@ -1,12 +1,20 @@
 package ee.nano.ui.settings
 
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.enum.UserRole.CHILD
+import ee.nano.domain.enum.UserRole.PARENT
 import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
+import ee.nano.sync.OwnDataState.FAILED
+import ee.nano.sync.OwnDataState.LOADING
+import ee.nano.sync.OwnDataState.READY
 import ee.nano.ui.common.TextInputKind
 import ee.nano.ui.common.rememberDoneClearsFocus
+import ee.nano.ui.settings.SetupDialog.DELETE_ACCOUNT
+import ee.nano.ui.settings.SetupDialog.REQUEST_DELETION
+import ee.nano.ui.settings.SetupDialog.ROLE_CHANGE
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -78,7 +86,7 @@ fun SetupScreen(
     hasLinkedParents: Boolean = false,
     linkedParentsLoaded: Boolean = true,
     hasOwnRemoteData: Boolean = false,
-    ownDataState: OwnDataState = OwnDataState.READY,
+    ownDataState: OwnDataState = READY,
     onReloadOwnData: () -> Unit = {},
     accountDeletionInProgress: Boolean = false,
     onComplete: (UserProfile) -> Unit
@@ -89,11 +97,11 @@ fun SetupScreen(
 
     var nickname by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.nickname ?: "") }
     var avatar by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
-    var role by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.role ?: UserRole.CHILD) }
+    var role by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.role ?: CHILD) }
     var openDialog by rememberSaveable(isEditMode) { mutableStateOf<SetupDialog?>(null) }
 
     val shownDialog = openDialog.takeIf {
-        if (it == SetupDialog.ROLE_CHANGE) !accountDeletionInProgress else ownDataState == OwnDataState.READY
+        if (it == ROLE_CHANGE) !accountDeletionInProgress else ownDataState == READY
     }
     SetupDialogs(shownDialog, { openDialog = null }, existingProfile, onRequestRoleChange, onRequestAccountDeletion, onDeleteAccount)
 
@@ -123,15 +131,15 @@ fun SetupScreen(
 
                 if (existingProfile != null && existingProfile.isChild) {
                     RoleChangeSection(roleChangePending, hasLinkedParents, linkedParentsLoaded, accountDeletionInProgress) {
-                        openDialog = SetupDialog.ROLE_CHANGE
+                        openDialog = ROLE_CHANGE
                     }
                 }
 
                 if (existingProfile != null) {
                     AccountDeletionSection(
                         existingProfile, hasLinkedParents, hasOwnRemoteData, ownDataState, onReloadOwnData, accountDeletionInProgress,
-                        onRequestDeletion = { openDialog = SetupDialog.REQUEST_DELETION },
-                        onDelete = { openDialog = SetupDialog.DELETE_ACCOUNT }
+                        onRequestDeletion = { openDialog = REQUEST_DELETION },
+                        onDelete = { openDialog = DELETE_ACCOUNT }
                     )
                 }
 
@@ -250,8 +258,8 @@ private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
         modifier              = Modifier.fillMaxWidth()
     ) {
         listOf(
-            UserRole.CHILD  to AppStrings.get("setup.role.child", lang),
-            UserRole.PARENT to AppStrings.get("setup.role.parent", lang)
+            CHILD  to AppStrings.get("setup.role.child", lang),
+            PARENT to AppStrings.get("setup.role.parent", lang)
         ).forEach { (r, label) ->
             FilterChip(
                 selected = selected == r,
@@ -319,8 +327,8 @@ private fun AccountDeletionSection(
     val waitingForApproval = mustAsk && profile.pendingDeletion
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         val hint = when {
-            ownDataState == OwnDataState.LOADING -> "settings.account.delete_loading"
-            ownDataState == OwnDataState.FAILED -> "settings.account.delete_load_failed"
+            ownDataState == LOADING -> "settings.account.delete_loading"
+            ownDataState == FAILED -> "settings.account.delete_load_failed"
             waitingForApproval -> "settings.account.delete_pending_approval"
             else -> null
         }
@@ -334,14 +342,14 @@ private fun AccountDeletionSection(
                 modifier = Modifier.padding(bottom = Spacing.sm)
             )
         }
-        if (ownDataState == OwnDataState.FAILED) {
+        if (ownDataState == FAILED) {
             TextButton(onClick = onReloadOwnData, enabled = !accountDeletionInProgress, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("error.retry", lang))
             }
         }
         OutlinedButton(
             onClick = { if (mustAsk) onRequestDeletion() else onDelete() },
-            enabled = ownDataState == OwnDataState.READY && !accountDeletionInProgress && !waitingForApproval,
+            enabled = ownDataState == READY && !accountDeletionInProgress && !waitingForApproval,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small

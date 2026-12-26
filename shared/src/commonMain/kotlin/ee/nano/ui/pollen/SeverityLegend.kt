@@ -29,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.enum.PollenSeverity.HIGH
+import ee.nano.domain.enum.PollenSeverity.LOW
+import ee.nano.domain.enum.PollenSeverity.MODERATE
 import ee.nano.domain.enum.Thresholds
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -50,9 +53,9 @@ fun severityRange(level: PollenSeverity, indicator: PollenIndicator): String? =
     severityRange(level, indicator.getThresholds())
 
 fun severityRange(level: PollenSeverity, thresholds: Thresholds): String? = when (level) {
-    PollenSeverity.LOW      -> "< ${formatThreshold(thresholds.low)}"
-    PollenSeverity.MODERATE -> "${formatThreshold(thresholds.low)}–${formatThreshold(thresholds.high)}"
-    PollenSeverity.HIGH     -> "> ${formatThreshold(thresholds.high)}"
+    LOW      -> "< ${formatThreshold(thresholds.low)}"
+    MODERATE -> "${formatThreshold(thresholds.low)}–${formatThreshold(thresholds.high)}"
+    HIGH     -> "> ${formatThreshold(thresholds.high)}"
     else                    -> null
 }
 
@@ -116,18 +119,18 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ThresholdRow(
                     species  = AppStrings.get("severity.thresholds.col_species", lang),
-                    low      = PollenSeverity.LOW.label(lang),
-                    moderate = PollenSeverity.MODERATE.label(lang),
-                    high     = PollenSeverity.HIGH.label(lang),
+                    low      = LOW.label(lang),
+                    moderate = MODERATE.label(lang),
+                    high     = HIGH.label(lang),
                     isHeader = true
                 )
                 HorizontalDivider()
                 PollenIndicator.entries.forEach { indicator ->
                     ThresholdRow(
                         species  = "${indicator.icon} ${indicator.displayName(lang)}",
-                        low      = severityRange(PollenSeverity.LOW, indicator).orEmpty(),
-                        moderate = severityRange(PollenSeverity.MODERATE, indicator).orEmpty(),
-                        high     = severityRange(PollenSeverity.HIGH, indicator).orEmpty()
+                        low      = severityRange(LOW, indicator).orEmpty(),
+                        moderate = severityRange(MODERATE, indicator).orEmpty(),
+                        high     = severityRange(HIGH, indicator).orEmpty()
                     )
                 }
                 val generic = PollenSeverity.GENERIC_THRESHOLDS
@@ -135,9 +138,9 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
                 ThresholdRow(
                     species  = "Σ $totalLabel",
                     spokenSpecies = totalLabel,
-                    low      = severityRange(PollenSeverity.LOW, generic).orEmpty(),
-                    moderate = severityRange(PollenSeverity.MODERATE, generic).orEmpty(),
-                    high     = severityRange(PollenSeverity.HIGH, generic).orEmpty()
+                    low      = severityRange(LOW, generic).orEmpty(),
+                    moderate = severityRange(MODERATE, generic).orEmpty(),
+                    high     = severityRange(HIGH, generic).orEmpty()
                 )
             }
 

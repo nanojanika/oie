@@ -12,7 +12,12 @@ import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.ISyncProfileStore
-import ee.nano.domain.sync.SyncedCollection
+import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
+import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
+import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -165,12 +170,12 @@ internal class FailedDeletionResend(
         )
 
         val COLLECTIONS = mapOf(
-            "quickMarks" to SyncedCollection.QUICK_MARKS,
-            "symptomMarks" to SyncedCollection.SYMPTOM_MARKS,
-            "diaryEntries" to SyncedCollection.DIARY_ENTRIES,
-            "medicationEntries" to SyncedCollection.MEDICATION_ENTRIES,
-            "medicationRecords" to SyncedCollection.MEDICATION_RECORDS,
-            "medicationTakenLogs" to SyncedCollection.MEDICATION_TAKEN_LOGS,
+            "quickMarks" to QUICK_MARKS,
+            "symptomMarks" to SYMPTOM_MARKS,
+            "diaryEntries" to DIARY_ENTRIES,
+            "medicationEntries" to MEDICATION_ENTRIES,
+            "medicationRecords" to MEDICATION_RECORDS,
+            "medicationTakenLogs" to MEDICATION_TAKEN_LOGS,
         )
     }
 }

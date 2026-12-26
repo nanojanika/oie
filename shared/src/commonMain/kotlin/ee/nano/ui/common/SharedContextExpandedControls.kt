@@ -39,6 +39,8 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.PeriodEnd.END
+import ee.nano.ui.common.PeriodEnd.START
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -183,12 +185,12 @@ fun SharedContextExpandedControls(
         }
 
         if (showDateRange && showStartDatePicker) {
-            PeriodEndPicker(PeriodEnd.START, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
+            PeriodEndPicker(START, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
                 showStartDatePicker = false
             }
         }
         if (showDateRange && showEndDatePicker) {
-            PeriodEndPicker(PeriodEnd.END, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
+            PeriodEndPicker(END, selectedContext, effectiveDateRange, shownPeriod, onSharedDateRangeChanged) {
                 showEndDatePicker = false
             }
         }
@@ -205,7 +207,7 @@ private fun PeriodEndPicker(
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val isStart = end == PeriodEnd.START
+    val isStart = end == START
     DateInputDialog(
         title = if (isStart) AppStrings.get("pollen.start_date", lang) else AppStrings.get("pollen.end_date", lang),
         initialIso = (if (isStart) seed.startIso else seed.endIso).orEmpty(),

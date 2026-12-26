@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.sync.CommandOutcome.FAILED
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,10 +21,10 @@ internal fun runRelationCommand(
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Relation command could not start", e)
-            CommandOutcome.FAILED
+            FAILED
         }
         when {
-            outcome == CommandOutcome.FAILED -> setLastError(errorKey)
+            outcome == FAILED -> setLastError(errorKey)
             lastError.value == errorKey -> setLastError(null)
         }
     }

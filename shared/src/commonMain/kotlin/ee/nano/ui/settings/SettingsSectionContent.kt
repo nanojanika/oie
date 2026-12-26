@@ -10,6 +10,8 @@ import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -205,8 +207,8 @@ internal fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage)
     SectionLabel(AppStrings.get("settings.language", lang))
 
     val langOptions = listOf(
-        Triple(AppLanguage.ET, AppStrings.get("settings.lang.et", lang), AppStrings.get("settings.lang.et_name", lang)),
-        Triple(AppLanguage.EN, AppStrings.get("settings.lang.en", lang), AppStrings.get("settings.lang.en_name", lang))
+        Triple(ET, AppStrings.get("settings.lang.et", lang), AppStrings.get("settings.lang.et_name", lang)),
+        Triple(EN, AppStrings.get("settings.lang.en", lang), AppStrings.get("settings.lang.en_name", lang))
     )
     Column(
         modifier            = Modifier.selectableGroup(),

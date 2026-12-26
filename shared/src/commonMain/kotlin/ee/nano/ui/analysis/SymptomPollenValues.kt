@@ -38,6 +38,7 @@ import ee.nano.ui.theme.nestedCardHintText
 import ee.nano.ui.theme.subtleDivider
 import ee.nano.ui.theme.textColor
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.collatorComparator
@@ -51,7 +52,7 @@ import ee.nano.ui.theme.levelMark
 private val MIN_SUB_CARD_WIDTH = 150.dp
 
 internal fun formatPollenAverage(value: Float, lang: AppLanguage): String =
-    if (lang == AppLanguage.ET) {
+    if (lang == ET) {
         value.toNumberFormatText(maxFractionDigits = 1, decimalSeparator = ',', minusSign = "\u2212")
     } else {
         value.toNumberFormatText(maxFractionDigits = 1, decimalSeparator = '.', minusSign = "-")
@@ -134,7 +135,7 @@ internal fun SymptomPollenValueSections(
 ) {
     val lang = LocalAppLanguage.current
     val markedDayName = AppStrings.get("pollen.marked_day_default", lang)
-    val symptomCollator = remember(lang) { collatorComparator(if (lang == AppLanguage.ET) "et-EE" else "en") }
+    val symptomCollator = remember(lang) { collatorComparator(if (lang == ET) "et-EE" else "en") }
 
     Column(
         modifier = modifier.fillMaxWidth(),

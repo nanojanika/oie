@@ -2,6 +2,7 @@ package ee.nano.notification
 
 import android.content.Context
 import ee.nano.domain.enum.DatabaseOpenFailure
+import ee.nano.domain.enum.DatabaseOpenFailure.CANNOT_OPEN
 import ee.nano.domain.repository.IDiaryDatabaseOpener
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,8 +24,8 @@ class DiaryDatabaseOpenerImpl(
             throw e
         } catch (e: Throwable) {
             AppLog.e(TAG, "Diary database open failed with an error", e)
-            val _ = runCatching { DatabaseUpdateNotice.show(context, DatabaseOpenFailure.CANNOT_OPEN) }
-            DatabaseOpenFailure.CANNOT_OPEN
+            val _ = runCatching { DatabaseUpdateNotice.show(context, CANNOT_OPEN) }
+            CANNOT_OPEN
         }
     }
 

@@ -12,6 +12,8 @@ import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.SyncState.SYNCED
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.sync.SyncedCollection
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +62,7 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
             is OutboxRow.Quick -> dao.getQuickMarkById(row.id)?.let { it.syncState to it.updatedAt }
             is OutboxRow.Symptom -> dao.getSymptomMarkById(row.id)?.let { it.syncState to it.updatedAt }
         }
-        return stored == (SyncState.PENDING to row.updatedAt)
+        return stored == (PENDING to row.updatedAt)
     }
 
     override suspend fun confirmSent(sent: SentRecord): Boolean = when (sent) {
@@ -88,11 +90,11 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
         return markSynced(OutboxRow.Diary(stored.entry))
     }
 
-    private fun DiaryEntry.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)
-    private fun QuickMark.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)
-    private fun SymptomMark.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)
-    private fun MedicationRecord.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)
-    private fun MedicationEntry.content() = copy(syncState = SyncState.SYNCED, updatedAt = 0)
+    private fun DiaryEntry.content() = copy(syncState = SYNCED, updatedAt = 0)
+    private fun QuickMark.content() = copy(syncState = SYNCED, updatedAt = 0)
+    private fun SymptomMark.content() = copy(syncState = SYNCED, updatedAt = 0)
+    private fun MedicationRecord.content() = copy(syncState = SYNCED, updatedAt = 0)
+    private fun MedicationEntry.content() = copy(syncState = SYNCED, updatedAt = 0)
     private fun symptomContent(rows: List<DiarySymptom>) = rows.map { it.symptomId to it.severity }.sortedBy { it.first }
     private fun allergenContent(rows: List<AllergenEntry>) =
         rows.map { Triple(it.name, it.category, it.severity) }.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))

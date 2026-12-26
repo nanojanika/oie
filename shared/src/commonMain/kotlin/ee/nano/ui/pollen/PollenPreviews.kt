@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.enum.PollenIndicator.BIRCH
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenTrend
@@ -24,11 +24,11 @@ internal val samplePollenMeasurement = PollenMeasurement(
     measured  = "2026-05-04 00:00:00",
     value     = "420",
     station   = 23,
-    indicator = PollenIndicator.BIRCH.id
+    indicator = BIRCH.id
 )
 
 internal val samplePollenStats = PollenStats(
-    indicatorId   = PollenIndicator.BIRCH.id,
+    indicatorId   = BIRCH.id,
     maxValue      = 420f,
     avgValue      = 180f,
     peakDate      = "2026-05-04",
@@ -77,8 +77,8 @@ private fun PollenScreenPreview() {
                 state = PollenScreenState(
                     pollen = PollenUiState.Success(
                         measurements       = listOf(samplePollenMeasurement),
-                        stats              = mapOf(PollenIndicator.BIRCH.id to samplePollenStats),
-                        sortedIndicatorIds = listOf(PollenIndicator.BIRCH.id),
+                        stats              = mapOf(BIRCH.id to samplePollenStats),
+                        sortedIndicatorIds = listOf(BIRCH.id),
                         station            = PollenStation.TALLINN,
                         lastMeasuredDate   = "2026-05-04"
                     ),

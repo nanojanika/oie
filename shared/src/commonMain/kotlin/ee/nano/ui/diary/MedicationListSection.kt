@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.ACTIVE
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
+import ee.nano.domain.enum.MedicationStatus.PLANNED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.standardCardBorder
@@ -60,9 +63,9 @@ fun MedicationListSection(
 
     val sorted = entries.sortedWith(
         compareBy<MedicationEntry> { when (it.statusOn(today)) {
-            MedicationStatus.ACTIVE    -> 0
-            MedicationStatus.PLANNED   -> 1
-            MedicationStatus.COMPLETED -> 2
+            ACTIVE    -> 0
+            PLANNED   -> 1
+            COMPLETED -> 2
         } }.thenByDescending { it.startDate }
     )
 
@@ -142,7 +145,7 @@ fun MedicationListSection(
             sorted.forEach { entry ->
                 val record = medMap[entry.medicationId]
                 val status = entry.statusOn(today)
-                val alpha  = if (status == MedicationStatus.COMPLETED) 0.55f else 1.0f
+                val alpha  = if (status == COMPLETED) 0.55f else 1.0f
                 val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
                 val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
                     ?: AppStrings.get("med.unknown", lang)
@@ -180,7 +183,7 @@ fun MedicationListSection(
                             val dateRange = buildString {
                                 append(DateUtils.isoToDisplay(entry.startDate))
                                 if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
-                                else if (status == MedicationStatus.ACTIVE) append(" –")
+                                else if (status == ACTIVE) append(" –")
                             }
                             Text(
                                 text  = dateRange,
@@ -273,7 +276,7 @@ internal fun courseA11yName(displayName: String, entry: MedicationEntry, status:
 }
 
 internal fun showsTakenRow(status: MedicationStatus, isTaken: Boolean, readOnly: Boolean, scheduled: Boolean): Boolean =
-    status == MedicationStatus.ACTIVE && (isTaken || (!readOnly && scheduled))
+    status == ACTIVE && (isTaken || (!readOnly && scheduled))
 
 @Composable
 internal fun MedicationStatusBadge(status: MedicationStatus, color: Color, lang: AppLanguage, modifier: Modifier = Modifier) {

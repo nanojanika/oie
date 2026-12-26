@@ -37,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import ee.nano.util.isMissingNickname
 import ee.nano.ui.theme.Spacing
@@ -120,7 +120,7 @@ private fun DeleteDependentDialog(
         text = {
             Text(
                 AppStrings.get("settings.delete_managed_body", lang)
-                    .replace("{name}", "${dep.avatar} ${displayNickname(dep.nickname, NicknameKind.PERSON, lang)}")
+                    .replace("{name}", "${dep.avatar} ${displayNickname(dep.nickname, PERSON, lang)}")
             )
         },
         confirmButton = {
@@ -202,7 +202,7 @@ private fun EditDependentDialog(
     lang: AppLanguage,
     onUpdateDependent: (String, String, String) -> Unit
 ) {
-    var editNicknameInput by rememberSaveable { mutableStateOf(if (isMissingNickname(dependent.nickname, NicknameKind.PERSON)) "" else dependent.nickname) }
+    var editNicknameInput by rememberSaveable { mutableStateOf(if (isMissingNickname(dependent.nickname, PERSON)) "" else dependent.nickname) }
     var editAvatarInput   by rememberSaveable { mutableStateOf(dependent.avatar) }
     AlertDialog(
         onDismissRequest = { state.editingDependentId = null },

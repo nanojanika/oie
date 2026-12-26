@@ -7,7 +7,6 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
-import androidx.room3.Upsert
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord

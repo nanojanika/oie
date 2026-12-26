@@ -24,6 +24,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -271,7 +272,7 @@ internal class IosMedicationReminderScheduler(
             MedicationReminderTime.normalize(entry.reminderTime)
         ) ?: ReminderPlanning.DEFAULT_REMINDER_TIME
 
-        val todayTrigger = kotlinx.datetime.LocalDateTime(
+        val todayTrigger = LocalDateTime(
             clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
             reminderTime,
         ).toInstant(DateUtils.APP_ZONE).toEpochMilliseconds()

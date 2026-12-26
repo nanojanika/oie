@@ -1,6 +1,6 @@
 package ee.nano.domain.usecase
 
-import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationStatusOn
@@ -36,9 +36,9 @@ class DeleteTakenLogsInRangeUseCase(
     }
 
     private suspend fun uncompleteOneDayCourse(entry: MedicationEntry, targetUid: String?, personName: () -> String) {
-        if (entry.startDate != entry.endDate || entry.status != MedicationStatus.COMPLETED) return
+        if (entry.startDate != entry.endDate || entry.status != COMPLETED) return
         val reset = entry.copy(status = medicationStatusOn(entry.startDate, entry.endDate, DateUtils.today(clock)))
-        if (reset.status == MedicationStatus.COMPLETED) return
+        if (reset.status == COMPLETED) return
         editCourse(reset, targetUid, personName)
     }
 }

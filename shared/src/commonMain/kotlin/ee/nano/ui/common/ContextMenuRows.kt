@@ -40,7 +40,8 @@ import ee.nano.ui.theme.dependentColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import ee.nano.util.NicknameKind
+import ee.nano.util.NicknameKind.CHILD
+import ee.nano.util.NicknameKind.PERSON
 import ee.nano.util.displayNickname
 import ee.nano.util.ownDisplayName
 
@@ -79,7 +80,7 @@ internal fun menuPersons(
         MenuPerson(
             id = child.uid,
             avatar = child.avatar,
-            name = displayNickname(child.nickname, NicknameKind.CHILD, lang),
+            name = displayNickname(child.nickname, CHILD, lang),
             typeKey = "diary.person_chip.linked_child",
             selected = active == PersonTarget.LinkedChild(child.uid),
             color = color,
@@ -91,7 +92,7 @@ internal fun menuPersons(
         MenuPerson(
             id = dependent.id,
             avatar = dependent.avatar,
-            name = displayNickname(dependent.nickname, NicknameKind.PERSON, lang),
+            name = displayNickname(dependent.nickname, PERSON, lang),
             typeKey = "diary.person_chip.managed",
             selected = active == PersonTarget.ManagedDependent(dependent.id),
             color = color,

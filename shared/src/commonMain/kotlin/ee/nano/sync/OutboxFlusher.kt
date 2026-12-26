@@ -24,7 +24,12 @@ import ee.nano.domain.sync.OutboxFlush
 import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
-import ee.nano.domain.sync.SyncedCollection
+import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
+import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
+import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
@@ -283,12 +288,12 @@ internal class OutboxFlusher(
 
     private suspend fun newerServerCopy(row: OutboxRow, uid: String): ServerCopy? {
         val (collection, remoteId) = when (row) {
-            is OutboxRow.Record -> SyncedCollection.MEDICATION_RECORDS to row.id
-            is OutboxRow.Course -> SyncedCollection.MEDICATION_ENTRIES to row.entry.canonicalId
-            is OutboxRow.Taken -> SyncedCollection.MEDICATION_TAKEN_LOGS to medicationTakenFactId(row.course.canonicalId, row.log.date)
-            is OutboxRow.Diary -> SyncedCollection.DIARY_ENTRIES to row.id
-            is OutboxRow.Quick -> SyncedCollection.QUICK_MARKS to row.id
-            is OutboxRow.Symptom -> SyncedCollection.SYMPTOM_MARKS to row.id
+            is OutboxRow.Record -> MEDICATION_RECORDS to row.id
+            is OutboxRow.Course -> MEDICATION_ENTRIES to row.entry.canonicalId
+            is OutboxRow.Taken -> MEDICATION_TAKEN_LOGS to medicationTakenFactId(row.course.canonicalId, row.log.date)
+            is OutboxRow.Diary -> DIARY_ENTRIES to row.id
+            is OutboxRow.Quick -> QUICK_MARKS to row.id
+            is OutboxRow.Symptom -> SYMPTOM_MARKS to row.id
         }
         return stamps.serverCopy(uid, collection, remoteId)?.takeIf { it.updatedAt > row.updatedAt }
     }

@@ -36,6 +36,11 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
+import ee.nano.domain.enum.NavSection.ANALYSIS
+import ee.nano.domain.enum.NavSection.DIARY
+import ee.nano.domain.enum.NavSection.POLLEN
+import ee.nano.domain.enum.NavSection.POLLEN_FORECAST
+import ee.nano.domain.enum.NavSection.SETTINGS
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.StudyVariant
@@ -179,7 +184,7 @@ fun AppShell(
                         appViewModel.setDiaryTab(newTab)
                         diarySubTabName = newTab.name
                     },
-                    onOpenDiary = { activeSectionName = NavSection.DIARY.name },
+                    onOpenDiary = { activeSectionName = DIARY.name },
                     courseFocus = courseFocus?.takeIf { it.isLive() },
                     onCourseFocused = { courseFocus = null },
                     studyVariant = studyVariant
@@ -205,7 +210,7 @@ internal fun courseFocusOf(
 }
 
 internal fun startSection(setupPending: Boolean, startView: StartView): NavSection =
-    if (setupPending) NavSection.POLLEN else startView.section
+    if (setupPending) POLLEN else startView.section
 
 internal fun sectionStateKey(section: NavSection, generations: IntArray): String =
     "${section.name}#${generations[section.ordinal]}"
@@ -276,17 +281,17 @@ private fun SectionContent(
     studyVariant:        StudyVariant
 ) {
     when (activeSection) {
-        NavSection.POLLEN          -> PollenRoute(
+        POLLEN          -> PollenRoute(
             viewModel = metroViewModel<PollenViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.POLLEN_FORECAST -> ForecastRoute(
+        POLLEN_FORECAST -> ForecastRoute(
             viewModel = metroViewModel<PollenForecastViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.DIARY           -> CalendarRoute(
+        DIARY           -> CalendarRoute(
             viewModel     = metroViewModel<CalendarViewModel>(),
             selection     = selection,
             activeSubTab  = diarySubTab,
@@ -296,7 +301,7 @@ private fun SectionContent(
             onCourseFocused = onCourseFocused,
             studyVariant  = studyVariant
         )
-        NavSection.ANALYSIS        -> AnalysisRoute(
+        ANALYSIS        -> AnalysisRoute(
             dataViewModel = metroViewModel<AnalysisDataViewModel>(),
             correlationViewModel = metroViewModel<CorrelationViewModel>(),
             timelineViewModel = metroViewModel<EffectivenessTimelineViewModel>(),
@@ -304,7 +309,7 @@ private fun SectionContent(
             onLanguageChanged = onLanguageChanged,
             onOpenDiary = onOpenDiary
         )
-        NavSection.SETTINGS        -> SettingsRoute(
+        SETTINGS        -> SettingsRoute(
             viewModel           = metroViewModel<SettingsViewModel>(),
             themeMode           = themeMode,
             onThemeModeChanged  = onThemeModeChanged,

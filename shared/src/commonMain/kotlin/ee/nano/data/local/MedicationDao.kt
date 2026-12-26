@@ -13,7 +13,8 @@ import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.SyncState.SYNCED
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.standInForRemoteCourse
 import kotlinx.coroutines.flow.Flow
@@ -119,7 +120,7 @@ interface MedicationDao {
         )
         return when {
             existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
-            existing.syncState == SyncState.PENDING && existing.updatedAt > remote.updatedAt -> AdoptedMedicationEntry(existing, inserted = false)
+            existing.syncState == PENDING && existing.updatedAt > remote.updatedAt -> AdoptedMedicationEntry(existing, inserted = false)
             adoptionChanges(existing, toSave) -> {
                 updateMedicationEntry(toSave)
                 AdoptedMedicationEntry(toSave, inserted = false)
@@ -290,16 +291,16 @@ interface MedicationDao {
 
     @Transaction
     suspend fun adoptServerMedicationRecord(id: Long, restoredStamp: Long, server: MedicationRecord): Boolean {
-        val local = getMedicationRecord(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val local = getMedicationRecord(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
         updateMedication(
-            server.copy(id = local.id, isCustom = local.isCustom, targetUid = local.targetUid, createdAt = local.createdAt, syncState = SyncState.SYNCED)
+            server.copy(id = local.id, isCustom = local.isCustom, targetUid = local.targetUid, createdAt = local.createdAt, syncState = SYNCED)
         )
         return true
     }
 
     @Transaction
     suspend fun adoptServerMedicationEntry(id: Long, restoredStamp: Long, server: MedicationEntry): Boolean {
-        val local = getMedicationEntry(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val local = getMedicationEntry(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
         updateMedicationEntry(
             server.copy(
                 id = local.id,
@@ -307,7 +308,7 @@ interface MedicationDao {
                 remoteId = local.remoteId,
                 targetUid = local.targetUid,
                 createdAt = local.createdAt,
-                syncState = SyncState.SYNCED
+                syncState = SYNCED
             )
         )
         return true
@@ -330,4 +331,4 @@ internal fun adoptedRemoteId(remoteId: Long, existing: MedicationEntry?, byRemot
 
 private fun adoptionChanges(existing: MedicationEntry, synced: MedicationEntry): Boolean =
     existing.copy(syncState = synced.syncState, updatedAt = synced.updatedAt) != synced ||
-        existing.syncState == SyncState.SYNCED && existing.updatedAt != synced.updatedAt
+        existing.syncState == SYNCED && existing.updatedAt != synced.updatedAt

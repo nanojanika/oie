@@ -4,13 +4,18 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.StartView
 import ee.nano.domain.enum.ThemeMode
+import ee.nano.domain.enum.ThemeMode.DARK
+import ee.nano.domain.enum.ThemeMode.LIGHT
 import ee.nano.domain.enum.UserRole
+import ee.nano.domain.enum.UserRole.CHILD
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.model.personTargetFromSavedKey
 import ee.nano.domain.model.toSavedKey
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,10 +75,10 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
     }
 
     override fun getLanguage(): AppLanguage =
-        if (store.getString(KEY_LANGUAGE, "et") == "en") AppLanguage.EN else AppLanguage.ET
+        if (store.getString(KEY_LANGUAGE, "et") == "en") EN else ET
 
     override fun setLanguage(lang: AppLanguage) = write {
-        store.edit { putString(KEY_LANGUAGE, if (lang == AppLanguage.EN) "en" else "et") }
+        store.edit { putString(KEY_LANGUAGE, if (lang == EN) "en" else "et") }
     }
 
     override fun save(profile: UserProfile) = write {
@@ -237,7 +242,7 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         when {
             store.contains(KEY_THEME_MODE) -> ThemeMode.fromKey(store.getString(KEY_THEME_MODE, null))
             store.contains(KEY_LEGACY_DARK_THEME) ->
-                if (store.getBoolean(KEY_LEGACY_DARK_THEME, false)) ThemeMode.DARK else ThemeMode.LIGHT
+                if (store.getBoolean(KEY_LEGACY_DARK_THEME, false)) DARK else LIGHT
             else -> ThemeMode.DEFAULT
         }
     }.getOrDefault(ThemeMode.DEFAULT)
@@ -245,7 +250,7 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
     override fun setThemeMode(mode: ThemeMode) = write {
         store.edit {
             putString(KEY_THEME_MODE, mode.key)
-            putBoolean(KEY_LEGACY_DARK_THEME, mode == ThemeMode.DARK)
+            putBoolean(KEY_LEGACY_DARK_THEME, mode == DARK)
         }
         _themeModeFlow.value = mode
     }
@@ -314,7 +319,7 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
         store.edit {
             putString(KEY_NICKNAME,    store.getString(KEY_BACKUP_NICKNAME, "") ?: "")
             putString(KEY_AVATAR,      store.getString(KEY_BACKUP_AVATAR, "🦊") ?: "🦊")
-            putString(KEY_ROLE,        store.getString(KEY_BACKUP_ROLE, UserRole.CHILD.key) ?: UserRole.CHILD.key)
+            putString(KEY_ROLE,        store.getString(KEY_BACKUP_ROLE, CHILD.key) ?: CHILD.key)
             val backupUid = store.getString(KEY_BACKUP_FIREBASE_UID, null)
             if (backupUid != null) putString(KEY_FIREBASE_UID, backupUid) else remove(KEY_FIREBASE_UID)
             val backupCode = store.getString(KEY_BACKUP_PAIRING_CODE, null)

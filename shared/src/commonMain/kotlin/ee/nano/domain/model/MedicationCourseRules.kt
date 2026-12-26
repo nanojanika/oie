@@ -1,6 +1,10 @@
 package ee.nano.domain.model
 
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.ReminderType.DAYS
+import ee.nano.domain.enum.ReminderType.MONTHLY
+import ee.nano.domain.enum.ReminderType.WEEKDAYS
+import ee.nano.domain.enum.ReminderType.WEEKLY
 import kotlinx.datetime.LocalDate
 
 enum class MedicationCourseProblem { MEDICATION, START_DATE, END_DATE, END_BEFORE_START, INTERVAL, MONTH_DAY, WEEKDAY }
@@ -37,10 +41,10 @@ fun medicationCourseProblems(
     if (schedule != null) {
         val interval = schedule.intervalDays
         when (schedule.type) {
-            ReminderType.DAYS -> if (interval == null || interval < 1) problems += MedicationCourseProblem.INTERVAL
-            ReminderType.MONTHLY -> if (interval == null || interval !in 1..31) problems += MedicationCourseProblem.MONTH_DAY
-            ReminderType.WEEKDAYS -> if (schedule.weekdays.none { it in 1..7 }) problems += MedicationCourseProblem.WEEKDAY
-            ReminderType.WEEKLY -> Unit
+            DAYS -> if (interval == null || interval < 1) problems += MedicationCourseProblem.INTERVAL
+            MONTHLY -> if (interval == null || interval !in 1..31) problems += MedicationCourseProblem.MONTH_DAY
+            WEEKDAYS -> if (schedule.weekdays.none { it in 1..7 }) problems += MedicationCourseProblem.WEEKDAY
+            WEEKLY -> Unit
         }
     }
     return problems

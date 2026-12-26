@@ -1,6 +1,11 @@
 package ee.nano.data.local
 
 import ee.nano.domain.model.*
+import ee.nano.domain.model.OwnAdoption.HELD
+import ee.nano.domain.model.OwnAdoption.SKIPPED
+import ee.nano.domain.model.OwnAdoption.WROTE
+import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.SyncState.SYNCED
 import androidx.room3.Dao
 import androidx.room3.Delete
 import androidx.room3.Insert
@@ -8,6 +13,12 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import ee.nano.domain.sync.SyncedCollection
+import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
+import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
+import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
+import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -187,27 +198,27 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Transaction
     suspend fun adoptServerQuickMark(id: Long, restoredStamp: Long, server: QuickMark): Boolean {
-        val local = getQuickMarkById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val local = getQuickMarkById(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
         return updateQuickMark(
-            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED)
+            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SYNCED)
         ) > 0
     }
 
     @Transaction
     suspend fun adoptServerSymptomMark(id: Long, restoredStamp: Long, server: SymptomMark): Boolean {
-        val local = getSymptomMarkById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val local = getSymptomMarkById(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
         updateSymptomMark(
-            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED)
+            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SYNCED)
         )
         return true
     }
 
     @Transaction
     suspend fun adoptServerDiaryEntry(id: Long, restoredStamp: Long, server: DiaryEntryWithDetails): Boolean {
-        val local = getEntryById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val local = getEntryById(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
         val symptomIds = localSymptomIds(server) ?: return markDiaryEntrySynced(id, restoredStamp) > 0
         replaceEntryRows(
-            server.entry.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED),
+            server.entry.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SYNCED),
             server.symptoms.distinctBy { it.symptomId }.map { it.copy(diaryEntryId = local.id, symptomId = symptomIds.getValue(it.symptomId)) },
             server.allergens.map { it.copy(id = 0, diaryEntryId = local.id) }
         )
@@ -272,21 +283,21 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Transaction
     suspend fun requeueSyncedRecords(targetUid: String?, collection: SyncedCollection, docIds: Set<Long>): Set<Long> =
-        if (collection == SyncedCollection.MEDICATION_TAKEN_LOGS) requeueTakenLogsOf(targetUid, docIds).toSet()
+        if (collection == MEDICATION_TAKEN_LOGS) requeueTakenLogsOf(targetUid, docIds).toSet()
         else docIds.chunked(REQUEUE_CHUNK).flatMapTo(HashSet()) { ids ->
             when (collection) {
-                SyncedCollection.SYMPTOM_MARKS -> { requeueSymptomMarksOf(targetUid, ids); pendingSymptomMarkIds(targetUid, ids) }
-                SyncedCollection.QUICK_MARKS -> { requeueQuickMarksOf(targetUid, ids); pendingQuickMarkIds(targetUid, ids) }
-                SyncedCollection.DIARY_ENTRIES -> { requeueDiaryEntriesOf(targetUid, ids); pendingDiaryEntryIds(targetUid, ids) }
-                SyncedCollection.MEDICATION_RECORDS -> { requeueCustomRecordsOf(targetUid, ids); pendingRecordIds(targetUid, ids) }
-                SyncedCollection.MEDICATION_ENTRIES -> { requeueCoursesOf(targetUid, ids); pendingCourseDocIds(targetUid, ids) }
-                SyncedCollection.MEDICATION_TAKEN_LOGS -> error("taken logs are matched by fact id above")
+                SYMPTOM_MARKS -> { requeueSymptomMarksOf(targetUid, ids); pendingSymptomMarkIds(targetUid, ids) }
+                QUICK_MARKS -> { requeueQuickMarksOf(targetUid, ids); pendingQuickMarkIds(targetUid, ids) }
+                DIARY_ENTRIES -> { requeueDiaryEntriesOf(targetUid, ids); pendingDiaryEntryIds(targetUid, ids) }
+                MEDICATION_RECORDS -> { requeueCustomRecordsOf(targetUid, ids); pendingRecordIds(targetUid, ids) }
+                MEDICATION_ENTRIES -> { requeueCoursesOf(targetUid, ids); pendingCourseDocIds(targetUid, ids) }
+                MEDICATION_TAKEN_LOGS -> error("taken logs are matched by fact id above")
             }
         }
 
     suspend fun requeueTakenLogsOf(targetUid: String?, factIds: Set<Long>): List<Long> {
         val facts = unsentOrSyncedTakenLogs(targetUid).filter { medicationTakenFactId(it.canonicalId, it.date) in factIds }
-        facts.filter { it.syncState == SyncState.SYNCED.name }.map { it.logId }.chunked(REQUEUE_CHUNK).forEach { requeueTakenLogIds(it) }
+        facts.filter { it.syncState == SYNCED.name }.map { it.logId }.chunked(REQUEUE_CHUNK).forEach { requeueTakenLogIds(it) }
         return facts.map { medicationTakenFactId(it.canonicalId, it.date) }
     }
 
@@ -438,7 +449,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
             is OwnCourseIdentity -> sweepOwnCourse(ownCourseOf(identity), identity)
             is OwnTakenIdentity -> ownCourseOf(identity.course)
                 ?.let { getMedicationTakenLogForDate(it.id, identity.date, null) }
-                ?.takeIf { it.syncState == SyncState.SYNCED }
+                ?.takeIf { it.syncState == SYNCED }
                 ?.let { deleteMedicationTakenLogById(it.id); SweptOwnRecord(identity) }
         }
     }
@@ -452,7 +463,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
         ?.let { deleteQuickMarkRow(it.id); SweptOwnRecord(identity, quickMark = it) }
 
     suspend fun sweepOwnEntry(identity: OwnEntryIdentity): SweptOwnRecord? = getEntryWithRowsForDate(identity.date, null)
-        ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SyncState.SYNCED }
+        ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SYNCED }
         ?.let { deleteSyncedOwnDiaryEntries(listOf(it.entry.id)); SweptOwnRecord(identity, entry = it) }
 
     @Transaction
@@ -460,7 +471,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
         sweepOwnCourse(getMedicationEntryByRemoteIdAndTarget(gone.docId, null)?.takeIf { isSameCourse(it, gone) }, gone)
 
     suspend fun sweepOwnCourse(row: MedicationEntry?, identity: OwnCourseIdentity): SweptOwnRecord? {
-        val course = row?.takeIf { it.syncState == SyncState.SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return null
+        val course = row?.takeIf { it.syncState == SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return null
         val logs = getMedicationTakenLogsOfEntry(course.id)
         deleteMedicationEntryById(course.id)
         val name = identity.medicationName ?: getMedicationRecord(course.medicationId)?.name
@@ -482,7 +493,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = when {
         record.mark != null -> restoreSweptMark(record.mark)
         record.quickMark != null -> (getQuickMarkById(record.quickMark.id) == null)
-            .also { free -> if (free) insertQuickMark(record.quickMark.copy(syncState = SyncState.SYNCED)) }
+            .also { free -> if (free) insertQuickMark(record.quickMark.copy(syncState = SYNCED)) }
         record.entry != null -> restoreSweptEntry(record.entry)
         record.course != null && record.identity is OwnCourseIdentity -> restoreSweptOwnCourse(record.course, record.identity, record.takenLogs)
         else -> false
@@ -495,10 +506,10 @@ interface DiaryDao : SymptomDao, MedicationDao {
         val same = listOfNotNull(byRemoteId, ownUnderId).firstOrNull { it.id != course.id && isSameCourse(it, identity) }
         val free = byRemoteId == null && getMedicationEntry(course.id) == null && getMedicationRecord(course.medicationId) != null
         when {
-            same != null -> logs.forEach { insertMedicationTakenLog(it.copy(medicationEntryId = same.id, syncState = SyncState.SYNCED)) }
+            same != null -> logs.forEach { insertMedicationTakenLog(it.copy(medicationEntryId = same.id, syncState = SYNCED)) }
             free -> {
-                insertMedicationEntry(course.copy(syncState = SyncState.SYNCED))
-                logs.forEach { insertMedicationTakenLog(it.copy(syncState = SyncState.SYNCED)) }
+                insertMedicationEntry(course.copy(syncState = SYNCED))
+                logs.forEach { insertMedicationTakenLog(it.copy(syncState = SYNCED)) }
             }
         }
         return same != null || free
@@ -514,12 +525,12 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     suspend fun restoreSweptMark(mark: SymptomMark): Boolean =
         (getSymptomMarkForDate(mark.date, null) == null && getSymptomMarkById(mark.id) == null)
-            .also { free -> if (free) insertSymptomMark(mark.copy(syncState = SyncState.SYNCED)) }
+            .also { free -> if (free) insertSymptomMark(mark.copy(syncState = SYNCED)) }
 
     suspend fun restoreSweptEntry(rows: DiaryEntryWithRows): Boolean =
         getEntriesForDate(rows.entry.date, null).isEmpty().also { free ->
             if (!free) return@also
-            insertEntry(rows.entry.copy(syncState = SyncState.SYNCED))
+            insertEntry(rows.entry.copy(syncState = SYNCED))
             rows.symptoms.forEach { insertDiarySymptom(it) }
             rows.allergens.forEach { insertAllergen(it) }
         }
@@ -527,11 +538,11 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption {
         val local = getSymptomMarkById(server.id)
-        val copy = server.copy(targetUid = null, syncState = SyncState.SYNCED)
+        val copy = server.copy(targetUid = null, syncState = SYNCED)
         return when {
-            local == null -> if (getSymptomMarkForDate(server.date, null) != null) OwnAdoption.SKIPPED else written { insertSymptomMark(copy) }
-            local.targetUid != null || local.createdAt != server.createdAt -> OwnAdoption.SKIPPED
-            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> OwnAdoption.HELD
+            local == null -> if (getSymptomMarkForDate(server.date, null) != null) SKIPPED else written { insertSymptomMark(copy) }
+            local.targetUid != null || local.createdAt != server.createdAt -> SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> HELD
             else -> written { updateSymptomMark(copy.copy(date = local.date)) }
         }
     }
@@ -539,11 +550,11 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption {
         val local = getQuickMarkById(server.id)
-        val copy = server.copy(targetUid = null, syncState = SyncState.SYNCED)
+        val copy = server.copy(targetUid = null, syncState = SYNCED)
         return when {
             local == null -> written { insertQuickMark(copy) }
-            local.targetUid != null || local.createdAt != server.createdAt || local.date != server.date -> OwnAdoption.SKIPPED
-            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> OwnAdoption.HELD
+            local.targetUid != null || local.createdAt != server.createdAt || local.date != server.date -> SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> HELD
             else -> written { updateQuickMark(copy) }
         }
     }
@@ -553,27 +564,27 @@ interface DiaryDao : SymptomDao, MedicationDao {
         val entry = server.entry
         val local = getEntryById(entry.id)
         val refusal = when {
-            local == null -> OwnAdoption.SKIPPED.takeIf { getEntriesForDate(entry.date, null).isNotEmpty() }
-            local.targetUid != null || !isSameRecord(local, entry) -> OwnAdoption.SKIPPED
-            !takesServerEdit(local.syncState, local.updatedAt, entry.updatedAt) -> OwnAdoption.HELD
+            local == null -> SKIPPED.takeIf { getEntriesForDate(entry.date, null).isNotEmpty() }
+            local.targetUid != null || !isSameRecord(local, entry) -> SKIPPED
+            !takesServerEdit(local.syncState, local.updatedAt, entry.updatedAt) -> HELD
             else -> null
         }
         val symptomIds = if (refusal == null) localSymptomIds(server) else null
-        if (symptomIds == null) return refusal ?: OwnAdoption.SKIPPED
-        val copy = entry.copy(date = local?.date ?: entry.date, targetUid = null, syncState = SyncState.SYNCED)
+        if (symptomIds == null) return refusal ?: SKIPPED
+        val copy = entry.copy(date = local?.date ?: entry.date, targetUid = null, syncState = SYNCED)
         val symptoms = server.symptoms.distinctBy { it.symptomId }.map { it.copy(diaryEntryId = entry.id, symptomId = symptomIds.getValue(it.symptomId)) }
         val allergens = server.allergens.map { it.copy(id = 0, diaryEntryId = entry.id) }
         if (local == null) insertEntryWithRows(copy, symptoms, allergens) else replaceEntryRows(copy, symptoms, allergens)
-        return OwnAdoption.WROTE
+        return WROTE
     }
 
     @Transaction
     suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption {
         val adopted = adoptMedicationEntry(server, record, null)
         return when {
-            adopted == null -> OwnAdoption.SKIPPED
-            adopted.inserted -> OwnAdoption.WROTE
-            else -> OwnAdoption.HELD
+            adopted == null -> SKIPPED
+            adopted.inserted -> WROTE
+            else -> HELD
         }
     }
 
@@ -581,9 +592,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption {
         val course = ownCourseOf(identity.course)
         return when {
-            course == null -> OwnAdoption.SKIPPED
-            getMedicationTakenLogForDate(course.id, server.date, null) != null -> OwnAdoption.HELD
-            else -> written { insertMedicationTakenLog(server.copy(id = 0, medicationEntryId = course.id, syncState = SyncState.SYNCED)) }
+            course == null -> SKIPPED
+            getMedicationTakenLogForDate(course.id, server.date, null) != null -> HELD
+            else -> written { insertMedicationTakenLog(server.copy(id = 0, medicationEntryId = course.id, syncState = SYNCED)) }
         }
     }
 
@@ -643,7 +654,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse> = gone.mapNotNull { identity ->
         val row = targetCourseOf(targetUid, identity)
-            ?.takeIf { it.syncState == SyncState.SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return@mapNotNull null
+            ?.takeIf { it.syncState == SYNCED && countUnsentTakenLogs(it.id) == 0 } ?: return@mapNotNull null
         val logs = getMedicationTakenLogsOfEntry(row.id)
         deleteMedicationEntryById(row.id)
         PendingRemoteCleanup.STATUS_KINDS.keys.forEach { deletePendingRemoteCleanups(it, identity.docId, targetUid) }
@@ -670,25 +681,25 @@ interface DiaryDao : SymptomDao, MedicationDao {
         val free = getMedicationEntry(course.id) == null && getMedicationRecord(course.medicationId) != null &&
             course.targetUid?.let { getMedicationEntryByRemoteIdAndTarget(swept.identity.docId, it) } == null
         if (!free) return false
-        insertMedicationEntry(course.copy(syncState = SyncState.SYNCED))
-        swept.takenLogs.forEach { insertMedicationTakenLog(it.copy(syncState = SyncState.SYNCED)) }
+        insertMedicationEntry(course.copy(syncState = SYNCED))
+        swept.takenLogs.forEach { insertMedicationTakenLog(it.copy(syncState = SYNCED)) }
         return true
     }
 }
 
-private fun SymptomMark.isSyncedOwn() = targetUid == null && syncState == SyncState.SYNCED
+private fun SymptomMark.isSyncedOwn() = targetUid == null && syncState == SYNCED
 
-private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SyncState.SYNCED
+private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SYNCED
 
 private fun QuickMark.sameAs(identity: OwnQuickMarkIdentity) =
     date == identity.date && icon == identity.icon && timeSlot == identity.timeSlot && hour == identity.hour
 
 private fun takesServerEdit(state: SyncState, localStamp: Long, serverStamp: Long): Boolean =
-    state == SyncState.SYNCED && serverStamp > localStamp
+    state == SYNCED && serverStamp > localStamp
 
 private inline fun written(write: () -> Unit): OwnAdoption {
     write()
-    return OwnAdoption.WROTE
+    return WROTE
 }
 
 private const val REQUEUE_CHUNK = 400

@@ -69,6 +69,10 @@ import ee.nano.ui.common.isPlatformImeVisible
 import ee.nano.ui.common.rememberAccessibilityAnnouncer
 import ee.nano.ui.common.rememberDoneClearsFocus
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.diary.MedicationCourseError.END_BEFORE_START
+import ee.nano.ui.diary.MedicationCourseError.END_DATE
+import ee.nano.ui.diary.MedicationCourseError.MEDICATION
+import ee.nano.ui.diary.MedicationCourseError.START_DATE
 import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -360,7 +364,7 @@ private fun UnifiedCourseSection(
 ) {
     val lang = LocalAppLanguage.current
     val course = fields.course
-    SectionLabel(AppStrings.get("med.picker.medication", lang), isError = MedicationCourseError.MEDICATION in errors)
+    SectionLabel(AppStrings.get("med.picker.medication", lang), isError = MEDICATION in errors)
     Text(
         text  = AppStrings.get("diary.unified.course_hint", lang),
         style = MaterialTheme.typography.bodySmall,
@@ -393,7 +397,7 @@ private fun UnifiedCourseSection(
         fallback = course.startDisplay.value,
         label = AppStrings.get("med.picker.start_label", lang),
         pickerTitle = AppStrings.get("analysis.start_date", lang),
-        error = MedicationCourseError.START_DATE.takeIf { it in errors },
+        error = START_DATE.takeIf { it in errors },
         enabled = enabled,
         tag = UNIFIED_START_FIELD_TAG
     )
@@ -402,7 +406,7 @@ private fun UnifiedCourseSection(
         fallback = course.startDisplay.value,
         label = AppStrings.get("med.picker.end_label", lang),
         pickerTitle = AppStrings.get("analysis.end_date", lang),
-        error = errors.firstOrNull { it == MedicationCourseError.END_DATE || it == MedicationCourseError.END_BEFORE_START },
+        error = errors.firstOrNull { it == END_DATE || it == END_BEFORE_START },
         enabled = enabled,
         tag = UNIFIED_END_FIELD_TAG
     )

@@ -13,7 +13,7 @@ class SurfaceInventorySourceTest {
             Triple("screen pollen", "src/commonMain/kotlin/ee/nano/ui/pollen/PollenSectionContent.kt", "fun PollenRoute("),
             Triple("screen forecast", "src/commonMain/kotlin/ee/nano/ui/forecast/PollenForecastSectionContent.kt", "fun ForecastRoute("),
             Triple("screen diary symptom", "src/commonMain/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt", "fun SymptomMarkCalendar("),
-            Triple("screen diary allergy", "src/commonMain/kotlin/ee/nano/ui/diary/CalendarSectionView.kt", "DiarySubTab.ALLERGY"),
+            Triple("screen diary allergy", "src/commonMain/kotlin/ee/nano/ui/diary/CalendarSectionView.kt", " ALLERGY ->"),
             Triple("screen diary medication", "src/commonMain/kotlin/ee/nano/ui/diary/MedicationListSection.kt", "fun MedicationListSection("),
             Triple("screen diary unified", "src/commonMain/kotlin/ee/nano/ui/diary/UnifiedDiaryCalendar.kt", "fun UnifiedDiaryCalendar("),
             Triple("screen diary catalog", "src/commonMain/kotlin/ee/nano/ui/diary/CatalogTabContent.kt", "fun MedicationCatalogSection("),

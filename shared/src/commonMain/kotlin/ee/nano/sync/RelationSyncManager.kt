@@ -10,6 +10,10 @@ import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.sync.GeneratedPairingCode
+import ee.nano.sync.CommandOutcome.DONE
+import ee.nano.sync.CommandOutcome.FAILED
+import ee.nano.sync.CommandOutcome.QUEUED
+import ee.nano.sync.CommandOutcome.SKIPPED
 import ee.nano.data.remote.childMessageToFirestore
 import ee.nano.data.remote.pairingCodeToFirestore
 import ee.nano.data.remote.parentMessageToFirestore
@@ -210,30 +214,30 @@ class RelationSyncManager(
     }
 
     suspend fun requestRoleChange(db: FirebaseFirestore, uid: String): CommandOutcome {
-        if (uid.isBlank()) { AppLog.w(TAG, "Role change request skipped: not signed in"); return CommandOutcome.SKIPPED }
+        if (uid.isBlank()) { AppLog.w(TAG, "Role change request skipped: not signed in"); return SKIPPED }
         val profile = profileStore.get()
         return scope.async {
             val parentUids: List<String>
-            var outcome = CommandOutcome.DONE
+            var outcome = DONE
             try {
                 parentUids = db.collection("users").document(uid)
                     .collection("linkedParents").get().await().documents.map { it.id }
                 if (parentUids.isEmpty()) {
                     AppLog.w(TAG, "Role change request skipped: no linked parent")
-                    return@async CommandOutcome.SKIPPED
+                    return@async SKIPPED
                 }
                 val requestRef = db.collection("roleChangeRequests").document(uid)
                 if (!requestRef.get().await().exists) {
                     val sent = sentOrQueued { requestRef.set(relationRequestToFirestore(profile.nickname, profile.avatar)) }
-                    if (!sent) outcome = CommandOutcome.QUEUED
+                    if (!sent) outcome = QUEUED
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Role change request failed", e)
-                return@async CommandOutcome.FAILED
+                return@async FAILED
             }
-            val wait = outcome == CommandOutcome.DONE
+            val wait = outcome == DONE
             parentUids.forEach { parentUid ->
                 try {
                     val ref = roleRequestMessageRef(db, parentUid, uid)
@@ -292,12 +296,12 @@ class RelationSyncManager(
     }
 
     suspend fun approveRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve role change skipped: no user"); return CommandOutcome.SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve role change skipped: no user"); return SKIPPED }
         return scope.async {
             try {
                 if (!db.collection("roleChangeRequests").document(childUid).get().await().exists) {
                     AppLog.w(TAG, "Approve role change skipped: request already decided")
-                    return@async CommandOutcome.SKIPPED
+                    return@async SKIPPED
                 }
                 val batch = db.batch()
                 val childProfileRef = db.collection("users").document(childUid)
@@ -315,12 +319,12 @@ class RelationSyncManager(
                     }
                 }
                 withdrawRoleRequestMessages(db, batch, childUid, otherParentsSnap.documents.map { it.id } + parentUid)
-                if (sentOrQueued { batch.commit() }) CommandOutcome.DONE else CommandOutcome.QUEUED
+                if (sentOrQueued { batch.commit() }) DONE else QUEUED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Approve role change failed", e)
-                CommandOutcome.FAILED
+                FAILED
             }
         }.await()
     }
@@ -354,13 +358,13 @@ class RelationSyncManager(
     }
 
     suspend fun denyRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Deny role change skipped: no user"); return CommandOutcome.SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Deny role change skipped: no user"); return SKIPPED }
         return scope.async {
             try {
                 val requestRef = db.collection("roleChangeRequests").document(childUid)
                 if (!requestRef.get().await().exists) {
                     AppLog.w(TAG, "Deny role change skipped: request already decided")
-                    return@async CommandOutcome.SKIPPED
+                    return@async SKIPPED
                 }
                 val parentUids = try {
                     db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
@@ -377,12 +381,12 @@ class RelationSyncManager(
                     childMessageToFirestore("role_denied")
                 )
                 withdrawRoleRequestMessages(db, batch, childUid, parentUids + parentUid)
-                if (sentOrQueued { batch.commit() }) CommandOutcome.DONE else CommandOutcome.QUEUED
+                if (sentOrQueued { batch.commit() }) DONE else QUEUED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Deny role change failed", e)
-                CommandOutcome.FAILED
+                FAILED
             }
         }.await()
     }
@@ -395,7 +399,7 @@ class RelationSyncManager(
         db.collection("users").document(parentUid).collection("messages").document(roleRequestMessageId(childUid))
 
     suspend fun requestAccountDeletion(db: FirebaseFirestore, uid: String): CommandOutcome {
-        if (uid.isBlank()) { AppLog.w(TAG, "Account deletion request skipped: not signed in"); return CommandOutcome.SKIPPED }
+        if (uid.isBlank()) { AppLog.w(TAG, "Account deletion request skipped: not signed in"); return SKIPPED }
         val profile = profileStore.get()
         return scope.async {
             val parentUids: List<String>
@@ -409,14 +413,14 @@ class RelationSyncManager(
                 if (!reqRef.get(Source.SERVER).await().exists) {
                     batch.set(reqRef, relationRequestToFirestore(profile.nickname, profile.avatar))
                 }
-                outcome = if (sentOrQueued { batch.commit() }) CommandOutcome.DONE else CommandOutcome.QUEUED
+                outcome = if (sentOrQueued { batch.commit() }) DONE else QUEUED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Account deletion request failed", e)
-                return@async CommandOutcome.FAILED
+                return@async FAILED
             }
-            val wait = outcome == CommandOutcome.DONE
+            val wait = outcome == DONE
             parentUids.forEach { parentUid ->
                 try {
                     val ref = accountMessageRef(db, parentUid, DELETE_REQUEST, uid)
@@ -433,13 +437,13 @@ class RelationSyncManager(
     }
 
     suspend fun approveAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String, childNickname: String?): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve account deletion skipped: no user"); return CommandOutcome.SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve account deletion skipped: no user"); return SKIPPED }
         return scope.async {
             try {
                 val requestRef = db.collection("accountDeletionRequests").document(childUid)
                 if (!requestRef.get(Source.SERVER).await().exists) {
                     AppLog.w(TAG, "Approve account deletion skipped: request already decided")
-                    return@async CommandOutcome.SKIPPED
+                    return@async SKIPPED
                 }
                 val parentUids = db.collection("users").document(childUid)
                     .collection("linkedParents").get().await().documents.map { it.id }
@@ -475,24 +479,24 @@ class RelationSyncManager(
                     )
                 }
                 (parentUids + parentUid).distinct().forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
-                if (sentOrQueued { batch.commit() }) CommandOutcome.DONE else CommandOutcome.QUEUED
+                if (sentOrQueued { batch.commit() }) DONE else QUEUED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Approve account deletion failed", e)
-                CommandOutcome.FAILED
+                FAILED
             }
         }.await()
     }
 
     suspend fun denyAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (childUid.isBlank()) { AppLog.w(TAG, "Deny account deletion skipped: no user"); return CommandOutcome.SKIPPED }
+        if (childUid.isBlank()) { AppLog.w(TAG, "Deny account deletion skipped: no user"); return SKIPPED }
         return scope.async {
             try {
                 val requestRef = db.collection("accountDeletionRequests").document(childUid)
                 if (!requestRef.get(Source.SERVER).await().exists) {
                     AppLog.w(TAG, "Deny account deletion skipped: request already decided")
-                    return@async CommandOutcome.SKIPPED
+                    return@async SKIPPED
                 }
                 val parentUids = try {
                     db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
@@ -509,12 +513,12 @@ class RelationSyncManager(
                 batch.delete(requestRef)
                 (parentUids + parentUid).filter { it.isNotBlank() }.distinct()
                     .forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
-                if (sentOrQueued { batch.commit() }) CommandOutcome.DONE else CommandOutcome.QUEUED
+                if (sentOrQueued { batch.commit() }) DONE else QUEUED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Deny account deletion failed", e)
-                CommandOutcome.FAILED
+                FAILED
             }
         }.await()
     }

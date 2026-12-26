@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import androidx.compose.animation.AnimatedVisibility
 import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.ChipWithTrailingAction
@@ -214,7 +215,7 @@ fun SymptomPicker(
                     modifier = labelModifier
                 )
             }
-            androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
+            AnimatedVisibility(visible = showInfo) {
                 Text(
                     text     = AppStrings.get("allergen.level_info", lang),
                     style    = MaterialTheme.typography.labelSmall,
