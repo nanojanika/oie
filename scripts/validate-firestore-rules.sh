@@ -51,6 +51,15 @@ require_text '|| isFreshPairingCode(resource.data)' 'pairing code lookup only wh
 require_text "&& request.time < code.createdAt + duration.value(10, 'm');" 'pairing codes expire ten minutes after their server time'
 require_text '&& request.resource.data.createdAt == request.time;' 'pairing codes stamped with the server time'
 require_text "&& request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'createdAt'])" 'pairing codes carry only their four fields'
+require_text "return d.get(key, '') is string && d.get(key, '').size() <= 100;" 'names and avatars shared between people are short texts'
+if [ "$(grep -Fc '&& hasShortProfileTexts(request.resource.data)' "$rules_file")" -ne 3 ]; then
+  echo "Missing: the short-text check on a pairing code and on a parent link's create and update" >&2
+  exit 1
+fi
+if [ "$(grep -Fc 'allow create: if isSignedIn() && isOwner(uid) && isValidRelationRequest(request.resource.data);' "$rules_file")" -ne 2 ]; then
+  echo "Missing: the shape check of a role change and an account deletion request" >&2
+  exit 1
+fi
 forbid_text 'allow write: if isSignedIn() && request.auth.uid == parentUid;' 'self-service parent link without a pairing code'
 require_text 'match /marks/{uid}/{document=**}' 'owner and linked parent marks rules'
 require_text 'match /marks/{childUid}/symptomMarks/{markId}' 'linked parent symptom mark write rules'

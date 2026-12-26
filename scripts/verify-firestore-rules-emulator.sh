@@ -185,6 +185,24 @@ expect_commit 403 child2 "$(new_code_write NEWCODE03 '' '')"
 expect_commit 403 child2 "$(new_code_write NEWCODE04 ",\"extra\":$(str x)" ',"updateTransforms":[{"fieldPath":"createdAt","setToServerValue":"REQUEST_TIME"}]')"
 expect_status 200 GET 'pairingCodes/NEWCODE01' '' parent
 
+long_text="$(printf 'x%.0s' $(seq 1 101))"
+fit_text="$(printf 'x%.0s' $(seq 1 100))"
+code_card_write() {
+  printf '{"writes":[{"update":{"name":%s,"fields":{"uid":%s,"nickname":%s,"avatar":%s}},"currentDocument":{"exists":false},"updateTransforms":[{"fieldPath":"createdAt","setToServerValue":"REQUEST_TIME"}]}]}' \
+    "$(doc_name "pairingCodes/$1")" "$(str child2)" "$2" "$3"
+}
+expect_commit 200 child2 "$(code_card_write CARDCODE1 "$(str "$fit_text")" "$(str fox)")"
+expect_commit 403 child2 "$(code_card_write CARDCODE2 "$(str "$long_text")" "$(str fox)")"
+expect_commit 403 child2 "$(code_card_write CARDCODE3 "$(str Kid2)" "$(str "$long_text")")"
+expect_commit 403 child2 "$(code_card_write CARDCODE4 '{"integerValue":"7"}' "$(str fox)")"
+expect_status 403 PATCH 'users/child2/linkedParents/newparent' "{\"fields\":{\"nickname\":{\"integerValue\":\"7\"},\"avatar\":$(str fox),\"pairingCode\":$(str LATECODE)}}" newparent
+expect_status 403 PATCH 'users/child2/linkedParents/newparent' "{\"fields\":{\"nickname\":$(str "$long_text"),\"avatar\":$(str fox),\"pairingCode\":$(str LATECODE)}}" newparent
+name_mask='?updateMask.fieldPaths=nickname'
+expect_status 200 PATCH "users/child2/linkedParents/parent$name_mask" "{\"fields\":{\"nickname\":$(str "$fit_text")}}" parent
+expect_status 403 PATCH "users/child2/linkedParents/parent$name_mask" "{\"fields\":{\"nickname\":$(str "$long_text")}}" parent
+expect_status 403 PATCH "users/child2/linkedParents/parent$name_mask" '{"fields":{"nickname":{"booleanValue":true}}}' parent
+expect_status 403 PATCH 'users/child2/linkedParents/parent?updateMask.fieldPaths=pairingCode' "{\"fields\":{\"pairingCode\":$(str "$long_text")}}" parent
+
 seed 'users/parent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'users/coparent/linkedChildren/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'users/child/linkedParents/coparent' "$(link_body)"
@@ -406,6 +424,18 @@ expect_status 404 GET 'roleChangeRequests/teen' '' teen
 expect_status 200 PATCH 'roleChangeRequests/teen' "$request_body" teen
 expect_status 200 GET 'roleChangeRequests/teen' '' teen
 expect_status 403 GET 'roleChangeRequests/teen' '' attacker
+
+request_write() {
+  printf '{"writes":[{"update":{"name":%s,"fields":{%s}},"currentDocument":{"exists":false}%s}]}' "$(doc_name "$1")" "$2" "${3:-}"
+}
+request_time=',"updateTransforms":[{"fieldPath":"timestamp","setToServerValue":"REQUEST_TIME"}]'
+for requests in roleChangeRequests accountDeletionRequests; do
+  expect_commit 403 asker "$(request_write "$requests/asker" "\"nickname\":$(str "$long_text")" "$request_time")"
+  expect_commit 403 asker "$(request_write "$requests/asker" '"nickname":{"integerValue":"7"}' "$request_time")"
+  expect_commit 403 asker "$(request_write "$requests/asker" "\"nickname\":$(str Asker),\"extra\":$(str x)" "$request_time")"
+  expect_commit 403 asker "$(request_write "$requests/asker" "\"nickname\":$(str Asker),\"timestamp\":{\"timestampValue\":\"$(utc_ago 3600)\"}")"
+  expect_commit 200 asker "$(request_write "$requests/asker" "\"nickname\":$(str Asker),\"avatar\":$(str fox)" "$request_time")"
+done
 
 expect_status 200 GET 'roleChangeRequests/child' '' parent
 expect_status 403 PATCH 'roleChangeRequests/child' "$request_body" parent

@@ -88,6 +88,18 @@ test("pairing codes are server-stamped and expire after the pairing screen's ten
   assert.match(fresh, /request\.time < code\.createdAt \+ duration\.value\(10, 'm'\)/);
 });
 
+test("names and avatars shared between people are short texts, and a child's requests carry only them and the server time", () => {
+  assert.match(blockFor("function isShortText(d, key)"), /d\.get\(key, ''\) is string && d\.get\(key, ''\)\.size\(\) <= 100/);
+  assert.match(blockFor("match /pairingCodes/{code}"), /allow create:[^;]*hasShortProfileTexts\(request\.resource\.data\)/);
+  const link = blockFor("match /users/{childUid}/linkedParents/{parentUid}");
+  assert.match(link, /allow create:[^;]*hasShortProfileTexts\(request\.resource\.data\)/);
+  assert.match(link, /allow update:[^;]*hasShortProfileTexts\(request\.resource\.data\)/);
+  assert.match(blockFor("function isValidRelationRequest(d)"), /hasOnly\(\['nickname', 'avatar', 'timestamp'\]\)[\s\S]*== request\.time/);
+  for (const requests of ["match /roleChangeRequests/{uid}", "match /accountDeletionRequests/{uid}"]) {
+    assert.match(blockFor(requests), /allow create: if isSignedIn\(\) && isOwner\(uid\) && isValidRelationRequest\(request\.resource\.data\);/);
+  }
+});
+
 test("the rules' pairing-code minutes are the pairing screen's PAIRING_CODE_LIFETIME_MS", () => {
   const controller = readFileSync(resolve(repoRoot, "shared/src/commonMain/kotlin/ee/nano/sync/PairingController.kt"), "utf8");
   const rulesMinutes = /duration\.value\((\d+), 'm'\)/.exec(blockFor("function isFreshPairingCode(code)"));

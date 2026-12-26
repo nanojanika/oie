@@ -28,6 +28,20 @@ service cloud.firestore {
         && request.time < code.createdAt + duration.value(10, 'm');
     }
 
+    function isShortText(d, key) {
+      return d.get(key, '') is string && d.get(key, '').size() <= 100;
+    }
+
+    function hasShortProfileTexts(d) {
+      return isShortText(d, 'nickname') && isShortText(d, 'avatar');
+    }
+
+    function isValidRelationRequest(d) {
+      return d.keys().hasOnly(['nickname', 'avatar', 'timestamp'])
+        && hasShortProfileTexts(d)
+        && d.get('timestamp', request.time) == request.time;
+    }
+
     function hasRoleChangeRequest(childUid) {
       return exists(/databases/$(database)/documents/roleChangeRequests/$(childUid));
     }
@@ -49,6 +63,7 @@ service cloud.firestore {
       );
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'createdAt'])
+        && hasShortProfileTexts(request.resource.data)
         && request.resource.data.createdAt == request.time;
       allow delete: if isSignedIn() && (
         resource.data.uid == request.auth.uid
@@ -128,20 +143,25 @@ service cloud.firestore {
       allow read: if isSignedIn() && isLinkedParent(childUid);
       allow create: if isSignedIn() && request.auth.uid == parentUid && parentUid != childUid
         && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'pairingCode'])
+        && hasShortProfileTexts(request.resource.data)
         && presentsChildPairingCode(childUid);
       allow update: if isSignedIn() && request.auth.uid == parentUid
-        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'pairingCode']);
+        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'pairingCode'])
+        && hasShortProfileTexts(request.resource.data)
+        && isShortText(request.resource.data, 'pairingCode');
       allow delete: if isSignedIn() && (isOwner(childUid) || request.auth.uid == parentUid);
       allow delete: if isSignedIn() && isLinkedParent(childUid) && hasRoleChangeRequest(childUid);
     }
 
     match /roleChangeRequests/{uid} {
-      allow read, create, delete: if isSignedIn() && isOwner(uid);
+      allow read, delete: if isSignedIn() && isOwner(uid);
+      allow create: if isSignedIn() && isOwner(uid) && isValidRelationRequest(request.resource.data);
       allow read, delete: if isSignedIn() && isLinkedParent(uid);
     }
 
     match /accountDeletionRequests/{uid} {
-      allow read, create, delete: if isSignedIn() && isOwner(uid);
+      allow read, delete: if isSignedIn() && isOwner(uid);
+      allow create: if isSignedIn() && isOwner(uid) && isValidRelationRequest(request.resource.data);
       allow read, delete: if isSignedIn() && isLinkedParent(uid);
     }
 
