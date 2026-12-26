@@ -25,17 +25,20 @@ class ExportCsvUseCase {
         val pollenByDate = input.measurements.groupBy { it.date }
         val people = input.people
         val allDates = buildDateList(input.dateRange, pollenByDate.keys + people.flatMap { it.dates })
-        val rows = listOf(input.headerRow(selectedIndicators, people, lang)) +
-            allDates.map { date -> input.dataRow(date, selectedIndicators, pollenByDate, people, lang) }
+        val columns = people.map { PersonColumns(it, showAllergens = it.hasAllergensOn(allDates)) }
+        val rows = listOf(input.headerRow(selectedIndicators, columns, lang)) +
+            allDates.map { date -> input.dataRow(date, selectedIndicators, pollenByDate, columns, lang) }
 
         return rows.joinToString(separator = "\n", prefix = UTF8_BOM, postfix = "\n") { row ->
             row.joinToString(",") { csvEscape(it) }
         }
     }
 
+    private class PersonColumns(val person: PersonExportBlock, val showAllergens: Boolean)
+
     private fun ExportInput.headerRow(
         selectedIndicators: List<PollenIndicator>,
-        people: List<PersonExportBlock>,
+        people: List<PersonColumns>,
         lang: AppLanguage
     ): List<String> {
         val input = this
@@ -44,18 +47,18 @@ class ExportCsvUseCase {
             add(AppStrings.get("csv.station_header", lang))
             add(AppStrings.get("analysis.data_type_header", lang))
             selectedIndicators.forEach { add(it.displayName(lang)) }
-            people.forEach { person -> addAll(person.headerCells(input, lang)) }
+            people.forEach { addAll(it.person.headerCells(input, it.showAllergens, lang)) }
         }
     }
 
-    private fun PersonExportBlock.headerCells(input: ExportInput, lang: AppLanguage): List<String> {
+    private fun PersonExportBlock.headerCells(input: ExportInput, showAllergens: Boolean, lang: AppLanguage): List<String> {
         val prefix = displayName.ifBlank { input.defaultPersonName }
-        return listOf(
+        return listOfNotNull(
             "$prefix - ${AppStrings.get("csv.symptom_header", lang)}",
             "$prefix - ${AppStrings.get("csv.marked_day_header", lang)}",
             "$prefix - ${AppStrings.get("csv.marked_day_note_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
-            "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
+            "$prefix - ${AppStrings.get("csv.allergens_header", lang)}".takeIf { showAllergens },
             "$prefix - ${AppStrings.get("csv.quick_marks_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}",
@@ -67,7 +70,7 @@ class ExportCsvUseCase {
         date: String,
         selectedIndicators: List<PollenIndicator>,
         pollenByDate: Map<String, List<PollenMeasurement>>,
-        people: List<PersonExportBlock>,
+        people: List<PersonColumns>,
         lang: AppLanguage
     ): List<String> = buildList {
         add(DateUtils.isoToDisplay(date))
@@ -85,7 +88,7 @@ class ExportCsvUseCase {
             val m = measurementsForDate.find { it.indicator == ind.id }
             add(m.formattedValue())
         }
-        people.forEach { addAll(it.dataCells(date, lang)) }
+        people.forEach { addAll(it.person.dataCells(date, it.showAllergens, lang)) }
     }
 
     private fun PollenMeasurement?.formattedValue(): String {
@@ -98,14 +101,15 @@ class ExportCsvUseCase {
         }
     }
 
-    private fun PersonExportBlock.dataCells(date: String, lang: AppLanguage): List<String> = listOf(
+    private fun PersonExportBlock.dataCells(date: String, showAllergens: Boolean, lang: AppLanguage): List<String> = listOfNotNull(
         symptomCell(date, lang),
         if (date in markedDayDates) AppStrings.get("csv.yes", lang) else AppStrings.get("csv.no", lang),
         dayMarkNotesByDate[date].orEmpty(),
         symptomsByDate[date].orEmpty().distinct().joinToString("; "),
         allergensByDate[date].orEmpty()
             .distinctBy { it.name to it.severity }
-            .joinToString("; ") { "${it.name} (${it.severity}/5)" },
+            .joinToString("; ") { "${it.name} (${it.severity}/5)" }
+            .takeIf { showAllergens },
         quickMarksByDate[date].orEmpty().joinToString("; "),
         medicationPeriods.filter { it.coversDate(date) }
             .joinToString("; ") { period ->

@@ -42,7 +42,8 @@ const val EXPORT_SELF_KEY = "self"
 data class ExportPersonOption(
     val key: String,
     val displayName: String,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val hasAllergens: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,7 +71,7 @@ fun ExportSetupSheet(
     val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(", ").ifBlank { AppStrings.get("pollen.mine", lang) }
     val groups = listOf(
         AppStrings.get("analysis.export_group_pollen", lang),
-        AppStrings.get("analysis.export_group_health", lang),
+        AppStrings.get(exportHealthGroupKey(selectedKeys, people), lang),
         AppStrings.get("analysis.export_group_med_periods", lang),
         AppStrings.get("analysis.export_group_med_taken", lang)
     ).joinToString(", ")
@@ -252,6 +253,12 @@ fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
 fun exportKeysToUse(selectedKeys: Set<String>, people: List<ExportPersonOption>, activeKey: String): Set<String> {
     val offered = people.map { it.key }.toSet()
     return selectedKeys.filterTo(LinkedHashSet()) { it in offered }.ifEmpty { linkedSetOf(activeKey) }
+}
+
+internal fun exportHealthGroupKey(selectedKeys: Set<String>, people: List<ExportPersonOption>): String {
+    val activeKey = people.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
+    val exportKeys = exportKeysToUse(selectedKeys, people, activeKey)
+    return if (people.any { it.hasAllergens && it.key in exportKeys }) "analysis.export_group_health" else "analysis.export_group_symptoms"
 }
 
 fun exportPersonOptions(

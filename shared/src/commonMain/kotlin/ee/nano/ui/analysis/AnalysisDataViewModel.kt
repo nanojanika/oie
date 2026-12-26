@@ -68,12 +68,14 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -146,7 +148,7 @@ class AnalysisDataViewModel(
     observePersonCourses: ObservePersonCoursesUseCase,
     private val pendingExports: IPendingExportFileStore,
     private val csvFiles: ICsvFileWriter,
-    ownRemoteData: OwnRemoteData,
+    private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     syncAuth: SyncAuthState,
@@ -341,6 +343,29 @@ class AnalysisDataViewModel(
             buildPersonExportBlock.displayNames(selectedKeys, lang)
         )
 
+    private val exportAllergenKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    suspend fun trackExportAllergens(startDate: String, endDate: String, keys: List<String>) {
+        exportAllergenKeys.value = emptySet()
+        keysWithAllergens(startDate, endDate, keys).collect { exportAllergenKeys.value = it }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun keysWithAllergens(startDate: String, endDate: String, keys: List<String>): Flow<Set<String>> = combine(
+        ownRemoteData.remoteOwnDiaryDetails, linkedChildrenData.childrenDiaryDetails, dependentsData.dependentDiaryDetails
+    ) { _, _, _ -> }.mapLatest {
+        try {
+            keys.filterTo(LinkedHashSet()) { key ->
+                buildPersonExportBlock(key, startDate, endDate, emptySet(), AppLanguage.ET).allergensByDate.isNotEmpty()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "export allergens unreadable", e)
+            emptySet()
+        }
+    }
+
     fun exportCsv(
         action: CsvExportAction,
         lang: AppLanguage = AppLanguage.ET,
@@ -450,7 +475,7 @@ class AnalysisDataViewModel(
 
     private val stateSources: List<StateFlow<*>> = listOf(
         _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
-        linkedChildrenData.linkedChildren, dependentsData.dependents, catalog, personCourses
+        linkedChildrenData.linkedChildren, dependentsData.dependents, catalog, personCourses, exportAllergenKeys
     ) + readiness.sources
 
     private fun stateNow(): AnalysisScreenState {
@@ -467,7 +492,8 @@ class AnalysisDataViewModel(
         linkedChildren = linkedChildrenData.linkedChildren.value,
         dependents = dependentsData.dependents.value,
         allSymptoms = catalog.value,
-        exportReadiness = readiness.now()
+        exportReadiness = readiness.now(),
+        exportAllergenKeys = exportAllergenKeys.value
     )
 
     private val _uiState = MutableStateFlow(stateNow())

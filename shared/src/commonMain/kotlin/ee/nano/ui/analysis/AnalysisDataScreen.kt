@@ -225,9 +225,13 @@ internal fun AnalysisExportHost(
         .filter { it.key in selectedKeys }
         .map { it.displayName }
         .ifEmpty { exportPeople.firstOrNull { it.key == activeExportKey }?.let { listOf(it.displayName) } ?: emptyList() }
+    val offeredKeys = exportPeople.map { it.key }
+    LaunchedEffect(viewModel, uiState.startDate, uiState.endDate, offeredKeys) {
+        viewModel.trackExportAllergens(uiState.startDate, uiState.endDate, offeredKeys)
+    }
     ExportSetupSheet(
         uiState = uiState,
-        people = exportPeople,
+        people = exportPeople.map { it.copy(hasAllergens = it.key in state.exportAllergenKeys) },
         selectedKeys = selectedKeys,
         selectedNames = selectedNames,
         fileName = remember(uiState.startDate, uiState.endDate, exportKeys, lang, state.profile, state.linkedChildren, state.dependents) {

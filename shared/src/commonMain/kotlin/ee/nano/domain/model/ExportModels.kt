@@ -25,6 +25,8 @@ data class PersonExportBlock(
         stationIdsByDate.keys
 
     val medicationTakenByDate: Map<String, List<MedicationTakenFact>> = medicationTakenLogs.groupBy { it.date }
+
+    fun hasAllergensOn(dates: Collection<String>): Boolean = dates.any { !allergensByDate[it].isNullOrEmpty() }
 }
 
 data class MedicationTakenFact(

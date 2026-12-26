@@ -3,6 +3,7 @@ package ee.nano.domain.usecase
 import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.QuickMark
@@ -60,7 +61,7 @@ class ExportCsvQuickMarksTest {
             ),
             AppLanguage.ET
         )
-        val (header, row) = csv(PersonExportBlock(displayName = "Mari", quickMarksByDate = labels), date)
+        val (header, row) = csv(PersonExportBlock(displayName = "Mari", quickMarksByDate = labels, allergensByDate = mapOf(date to listOf(AllergenEvent("Kask", 3)))), date)
 
         val allergens = header.indexOfFirst { it.endsWith("Allergeenid") }
         assertEquals("Mari - Kiirmärgised", header[allergens + 1])

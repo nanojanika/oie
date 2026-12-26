@@ -54,6 +54,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_active_person" to mapOf(AppLanguage.ET to "aktiivne", AppLanguage.EN to "active"),
     "analysis.export_group_pollen" to mapOf(AppLanguage.ET to "õietolm", AppLanguage.EN to "pollen"),
     "analysis.export_group_health" to mapOf(AppLanguage.ET to "sümptomid ja allergeenid", AppLanguage.EN to "symptoms and allergens"),
+    "analysis.export_group_symptoms" to mapOf(AppLanguage.ET to "sümptomid", AppLanguage.EN to "symptoms"),
     "analysis.export_group_med_periods" to mapOf(AppLanguage.ET to "ravimiperioodid", AppLanguage.EN to "medication periods"),
     "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),
     "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),

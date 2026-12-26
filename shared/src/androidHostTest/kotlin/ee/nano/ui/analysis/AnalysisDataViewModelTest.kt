@@ -53,6 +53,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -1159,7 +1160,8 @@ class AnalysisDataViewModelTest {
 
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN, "Kid"), csv.people())
-        assertEquals(3 + INDICATORS.size + 2 * 9, csv.header.size)
+        assertEquals(3 + INDICATORS.size + 8 + 9, csv.header.size)
+        assertEquals(listOf("Kid - Allergens"), csv.header.filter { it.endsWith(" - Allergens") })
         assertEquals("pollen-export-2-people-$START-$END.csv", event.payload.fileName)
         assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
         assertEquals("", csv.cell(D4, "$ANN - Quick marks"))
@@ -1167,6 +1169,40 @@ class AnalysisDataViewModelTest {
         val reversed = ExportCsv.parse(export(vm, linkedSetOf("child:kid", "self"), childSync()).payload.csv)
         assertEquals(listOf("Kid", ANN), reversed.people())
         assertEquals("🤧 Morning", reversed.cell(D4, "Kid - Quick marks"))
+    }
+
+    @Test
+    fun `the sheet's allergen keys are the people with a record in the period and follow the synced copy`() = runTest {
+        with(records) {
+            entries += DiaryEntry(id = 1, date = D3, createdAt = 1)
+            allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
+        }
+        val vm = loaded()
+        val sheet = launch { vm.trackExportAllergens(START, END, listOf("self", "child:kid", "dependent:$DEP")) }
+        advanceUntilIdle()
+        assertEquals(setOf("self"), vm.refreshUiState().value.exportAllergenKeys)
+
+        childSync().applyTo(roles)
+        advanceUntilIdle()
+        assertEquals(setOf("self", "child:kid"), vm.refreshUiState().value.exportAllergenKeys)
+        sheet.cancel()
+
+        val laterSheet = launch { vm.trackExportAllergens(D4, END, listOf("self", "child:kid")) }
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), vm.refreshUiState().value.exportAllergenKeys)
+        laterSheet.cancel()
+    }
+
+    @Test
+    fun `allergen records that cannot be read leave the sheet's allergen keys empty`() = runTest {
+        val vm = loaded()
+        coEvery { diaryEntries.getAllergensInRange(any(), any(), any()) } throws IllegalStateException("disk")
+
+        val sheet = launch { vm.trackExportAllergens(START, END, listOf("self")) }
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), vm.refreshUiState().value.exportAllergenKeys)
+        assertTrue(sheet.isActive)
+        sheet.cancel()
     }
 
     private suspend fun TestScope.assertPreviewIsWritten(vm: AnalysisDataViewModel, sync: SyncState, keys: Set<String>, lang: AppLanguage, expectedScope: String) {

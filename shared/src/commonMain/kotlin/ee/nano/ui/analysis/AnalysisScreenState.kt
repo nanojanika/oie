@@ -42,6 +42,7 @@ data class AnalysisScreenState(
     val timeline: TimelineScreenState = TimelineScreenState(),
     val selectedTab: Int = 0,
     val exportReadiness: ExportSyncReadiness = ExportSyncReadiness(),
+    val exportAllergenKeys: Set<String> = emptySet(),
     val medicationChoice: MedicationChoice = MedicationChoice()
 ) {
     val monitoredSymptomIds: Set<Long> get() = selectedContext.monitoredSymptomIds
