@@ -2,13 +2,17 @@ package ee.nano.ui.common
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +31,7 @@ import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.theme.AppIcons
+import ee.nano.ui.theme.Spacing
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -77,11 +82,18 @@ fun CompactSharedContextSummary(
 }
 
 @Composable
-private fun ContextChip(text: String, expanded: Boolean, onToggleExpanded: () -> Unit) {
+internal fun ContextChip(
+    text: String,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier
+) {
     AssistChip(
         onClick = onToggleExpanded,
+        modifier = modifier,
         border = outlinedAssistChipBorder(),
-        label = { CompactChipText(text) },
+        label = { CompactChipText(text, textModifier) },
         trailingIcon = {
             Icon(
                 imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
@@ -94,9 +106,19 @@ private fun ContextChip(text: String, expanded: Boolean, onToggleExpanded: () ->
 }
 
 @Composable
-private fun CompactChipText(text: String) {
+internal fun ContextValueChip(text: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = AssistChipDefaults.shape, border = outlinedAssistChipBorder()) {
+        Box(modifier = Modifier.heightIn(min = AssistChipDefaults.Height).padding(horizontal = Spacing.lg), contentAlignment = Alignment.Center) {
+            CompactChipText(text, Modifier.describedByParent())
+        }
+    }
+}
+
+@Composable
+private fun CompactChipText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
+        modifier = modifier,
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis

@@ -343,17 +343,6 @@ class CalendarUiStateTest {
     }
 
     @Test
-    fun `the header is saved and a rebuilt view model shows it expanded`() {
-        val handle = SavedStateHandle()
-        val first = viewModel(savedState = handle)
-        first.setHeaderExpanded(true)
-        assertEquals(true, handle[CalendarViewModel.KEY_HEADER])
-
-        val rebuilt = viewModel(savedState = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
-        assertTrue(rebuilt.uiState.value.headerExpanded)
-    }
-
-    @Test
     fun `taken logs load while a medication sheet is open and go when it closes`() {
         val today = DateUtils.today()
         val record = MedicationRecord(id = 7, name = "Zyrtec", createdAt = 1L)

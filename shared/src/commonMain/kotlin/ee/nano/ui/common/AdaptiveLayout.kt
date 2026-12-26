@@ -17,16 +17,13 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.window.core.layout.WindowSizeClass
 import ee.nano.util.AppLanguage
 import ee.nano.ui.theme.Spacing
@@ -87,7 +84,8 @@ fun AdaptiveTopBar(
     onLanguageChanged: ((AppLanguage) -> Unit)? = null,
     centerContent: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    titleYields: Boolean = false
 ) {
     val trailing: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,37 +103,14 @@ fun AdaptiveTopBar(
             verticalAlignment     = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                centerContent()
-            }
+            TitleAndContent(title, MaterialTheme.typography.titleMedium, titleYields, Modifier.weight(1f), centerContent)
             trailing()
         }
     } else {
         TopAppBar(
             modifier = modifier,
             title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                ) {
-                    Text(
-                        text = title,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Box(modifier = Modifier.weight(1f)) {
-                        centerContent()
-                    }
-                }
+                TitleAndContent(title, LocalTextStyle.current, titleYields, Modifier.fillMaxWidth(), centerContent)
             },
             actions = { trailing() },
             colors = TopAppBarDefaults.topAppBarColors(

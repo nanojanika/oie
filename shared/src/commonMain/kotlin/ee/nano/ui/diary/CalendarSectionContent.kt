@@ -59,7 +59,6 @@ fun CalendarRoute(
         state = state,
         onLanguageChanged = onLanguageChanged,
         onSubTabChanged = onSubTabChanged,
-        onUpdateHeader = viewModel::setHeaderExpanded,
         setShowMedicationPicker = { showMedicationPicker = it },
         setEditingEntryId = { editingEntryId = it },
         setSelectedDateForEntry = { selectedDateForEntry = it },
@@ -115,7 +114,6 @@ fun rememberCalendarSectionActions(
     state: CalendarSectionState,
     onLanguageChanged: (AppLanguage) -> Unit,
     onSubTabChanged: (DiarySubTab) -> Unit,
-    onUpdateHeader: (Boolean) -> Unit,
     setShowMedicationPicker: (Boolean) -> Unit,
     setEditingEntryId: (Long?) -> Unit,
     setSelectedDateForEntry: (String?) -> Unit,
@@ -130,7 +128,6 @@ fun rememberCalendarSectionActions(
     state = state,
     onLanguageChanged = onLanguageChanged,
     onSubTabChanged = onSubTabChanged,
-    onUpdateHeader = onUpdateHeader,
     setShowMedicationPicker = setShowMedicationPicker,
     setEditingEntryId = setEditingEntryId,
     setSelectedDateForEntry = setSelectedDateForEntry,
@@ -146,7 +143,6 @@ internal fun buildCalendarSectionActions(
     state: CalendarSectionState,
     onLanguageChanged: (AppLanguage) -> Unit,
     onSubTabChanged: (DiarySubTab) -> Unit,
-    onUpdateHeader: (Boolean) -> Unit,
     setShowMedicationPicker: (Boolean) -> Unit,
     setEditingEntryId: (Long?) -> Unit,
     setSelectedDateForEntry: (String?) -> Unit,
@@ -165,7 +161,6 @@ internal fun buildCalendarSectionActions(
             }
         },
         onSubTabChanged = onSubTabChanged,
-        onUpdateHeader = onUpdateHeader,
         onSymptomDayTap = { dateStr, onRemoved ->
             if (!state.isInactive) {
                 val childUid = state.selectedChildUid
@@ -334,8 +329,6 @@ internal fun buildCalendarSectionActions(
         onLanguageChanged = onLanguageChanged,
 
         onPersonTargetChanged = { targetId -> selection.selectPerson(targetId) },
-        onDateRangePresetChanged = { preset -> selection.selectPreset(preset) },
-        onSharedDateRangeChanged = { start, end, useCustom -> selection.setRange(start, end, useCustom) },
         onSelectedStationChanged = { station -> selection.selectStation(station) },
 
         onAddCustomSymptom = { name, icon -> if (!state.isInactive) viewModel.addCustomSymptom(name, icon) },

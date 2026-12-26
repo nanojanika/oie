@@ -185,12 +185,6 @@ class CalendarViewModel(
 
     val localSymptomMarks: StateFlow<List<SymptomMark>> = dayMarkState.localSymptomMarks
 
-    val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_HEADER, false)
-
-    fun setHeaderExpanded(expanded: Boolean) {
-        savedState[KEY_HEADER] = expanded
-    }
-
     private val takenLogs = MutableStateFlow<List<MedicationTakenLog>>(emptyList())
     private var takenLogsShown = false
     private var takenLogsFor: List<String>? = null
@@ -211,7 +205,7 @@ class CalendarViewModel(
         dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails, dependentsData.dependentQuickMarks,
         dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords, dependentsData.dependentMedicationTakenLogs,
         calendarState, selectedDay, allSymptoms, allCustomIcons, allMedications, allMedicationEntries, takenEntryIdsToday,
-        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, headerExpanded, takenLogs, medicationState.takenTodayBy
+        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, takenLogs, medicationState.takenTodayBy
     )
 
     private fun syncedNow() = CalendarSyncedInputs(
@@ -255,7 +249,6 @@ class CalendarViewModel(
         localQuickMarkIds = localQuickMarkIds.value,
         localMarkedDates = symptomMarkedDates.value,
         localMarks = localSymptomMarks.value,
-        headerExpanded = headerExpanded.value,
         medicationTakenLogs = takenLogs.value,
         takenTodayBy = medicationState.takenTodayBy.value
     )
@@ -796,8 +789,6 @@ class CalendarViewModel(
         internal const val KEY_DAY_OPENING = "calendar.selectedDayOpening"
 
         internal const val KEY_LAST_OPENING = "calendar.lastOpening"
-
-        internal const val KEY_HEADER = "calendar.headerExpanded"
 
         fun resolveTakenEntryIds(
             logs: List<MedicationTakenLog>,

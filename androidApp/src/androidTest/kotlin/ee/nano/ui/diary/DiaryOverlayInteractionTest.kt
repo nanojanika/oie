@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -54,12 +57,12 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenSeverity
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
-import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -315,13 +318,18 @@ class DiaryOverlayInteractionTest {
     @Test
     fun symptomCalendarRestoresInvokerFocusForEveryDialogExit() {
         val date = "2026-09-03"
-        val mark = SymptomMark(id = 7, date = date, notes = "existing", createdAt = 42)
+        var mark by mutableStateOf(SymptomMark(id = 7, date = date, notes = "existing", createdAt = 42))
+        var keptNote: String? = null
+        var removals = 0
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
                 MaterialTheme {
                     SymptomMarkCalendar(
                         state = symptomCalendarState(date, mark),
-                        actions = noOpCalendarActions()
+                        actions = noOpCalendarActions().copy(
+                            onUpdateSymptomMarkNote = { _, note, _, ref, _ -> if (ref?.marked == false) keptNote = note },
+                            onRemoveSymptomMark = { _, _ -> removals++ }
+                        )
                     )
                 }
             }
@@ -349,8 +357,20 @@ class DiaryOverlayInteractionTest {
 
         openDialog()
         composeRule.onNodeWithTag("symptom-note-delete").performClick()
-        composeRule.onNodeWithTag("symptom-note-delete-confirm").performClick()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
         assertInvokerFocused()
+        composeRule.runOnIdle {
+            assertEquals("existing", keptNote)
+            assertEquals(0, removals)
+            mark = mark.copy(notes = "")
+        }
+
+        openDialog()
+        composeRule.onNodeWithTag("symptom-note-delete").performClick()
+        composeRule.onNodeWithTag("symptom-note-delete-confirm").performClick()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertInvokerFocused()
+        composeRule.runOnIdle { assertEquals(1, removals) }
 
         openDialog()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -472,7 +492,7 @@ class DiaryOverlayInteractionTest {
 
         composeRule.onNodeWithTag("symptom-day-$symptomDate").assertIsDisplayed()
         composeRule.onNode(
-            hasText(MARKED_DAY_ICON) and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
+            hasTestTag(MARKED_DAY_DOT_TAG) and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
             useUnmergedTree = true
         ).assertExists()
         composeRule.onNode(
@@ -481,7 +501,7 @@ class DiaryOverlayInteractionTest {
         ).assertDoesNotExist()
         composeRule.onNodeWithTag("symptom-day-$diaryDate").assertIsDisplayed()
         composeRule.onNode(
-            hasText(MARKED_DAY_ICON) and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
+            hasTestTag(MARKED_DAY_DOT_TAG) and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
             useUnmergedTree = true
         ).assertDoesNotExist()
         composeRule.onNode(
@@ -599,7 +619,80 @@ class DiaryOverlayInteractionTest {
         }
 
         composeRule.onNodeWithTag("symptom-day-2026-09-03").assertIsDisplayed()
-        composeRule.onNodeWithText(MARKED_DAY_ICON).assertIsDisplayed()
+        composeRule.onNodeWithTag(MARKED_DAY_DOT_TAG, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theKeyboardOpensThePersonMenuMovesBetweenRowsAndChooses() {
+        val chosen = mutableListOf<String?>()
+        showDiaryHeader(noOpCalendarActions().copy(onPersonTargetChanged = { chosen += it }))
+        val keys = InstrumentationRegistry.getInstrumentation()
+        keys.setInTouchMode(false)
+
+        composeRule.onNodeWithContentDescription("Person 🦊 Mari").requestFocus()
+        keys.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        composeRule.onNodeWithTag("context-menu").assertIsDisplayed()
+        moveFocusTo("🐻 Child, linked child, not selected")
+        keys.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+
+        composeRule.onNodeWithTag("context-menu").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(listOf<String?>("child-1"), chosen) }
+        composeRule.onNodeWithContentDescription("Person 🦊 Mari").assertIsFocused()
+
+        keys.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        composeRule.onNodeWithTag("context-menu").assertIsDisplayed()
+        keys.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+        composeRule.onNodeWithTag("context-menu").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(1, chosen.size) }
+        keys.setInTouchMode(true)
+    }
+
+    @Test
+    fun aTapOnADayOutsideAnOpenMenuOnlyClosesTheMenu() {
+        val touched = mutableListOf<String>()
+        showDiaryHeader(
+            noOpCalendarActions().copy(
+                onSymptomDayTap = { day, _ -> touched += day },
+                onToggleSymptomMark = { day, _, _ -> touched += day },
+                onPersonTargetChanged = { touched += "person" }
+            )
+        )
+        val day = composeRule.onNodeWithTag("symptom-day-2026-09-03")
+        val bounds = day.fetchSemanticsNode().boundsInWindow
+        composeRule.onNodeWithContentDescription("Person 🦊 Mari").performClick()
+        composeRule.onNodeWithTag("context-menu").assertIsDisplayed()
+
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("input tap ${bounds.center.x.toInt()} ${(bounds.bottom - 2).toInt()}").close()
+        composeRule.waitUntil(MENU_TIMEOUT_MS) { composeRule.onAllNodesWithTag("context-menu").fetchSemanticsNodes().isEmpty() }
+        composeRule.runOnIdle { assertEquals(emptyList<String>(), touched) }
+
+        day.performClick()
+        composeRule.runOnIdle { assertEquals(listOf("2026-09-03"), touched) }
+    }
+
+    private fun moveFocusTo(row: String) {
+        repeat(MENU_ROWS) {
+            val focused = composeRule.onNodeWithContentDescription(row).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused)
+            if (focused == true) return
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithContentDescription(row).assertIsFocused()
+    }
+
+    private fun showDiaryHeader(actions: CalendarSectionActions) = composeRule.setContent {
+        CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+            MaterialTheme {
+                CalendarSectionView(
+                    state = symptomCalendarState("2026-09-03", SymptomMark(date = "2026-09-03")).copy(
+                        activeProfile = UserProfile(nickname = "Mari", avatar = "🦊"),
+                        linkedChildren = listOf(LinkedChild("child-1", "Child", "🐻", 0))
+                    ),
+                    actions = actions
+                )
+            }
+        }
     }
 
     private fun symptomCalendarState(date: String, mark: SymptomMark) = CalendarSectionState(
@@ -633,7 +726,6 @@ class DiaryOverlayInteractionTest {
         localEntryIds = emptySet(),
         mergedTakenIds = emptySet(),
         currentDay = date,
-        headerExpanded = false,
         useRemoteOwnData = false,
         showMedicationPicker = false,
         editingEntryId = null,
@@ -660,7 +752,6 @@ class DiaryOverlayInteractionTest {
         onNavigateToMonth = { _, _ -> },
         onDayTap = {},
         onSubTabChanged = {},
-        onUpdateHeader = {},
         onSymptomDayTap = { _, _ -> },
         onDeleteRemoteSymptomMark = { _, _, _, _ -> },
         onSymptomDayLongPress = { _, _, _, _ -> false },
@@ -684,8 +775,6 @@ class DiaryOverlayInteractionTest {
         onDismissDiarySheet = {},
         onLanguageChanged = {},
         onPersonTargetChanged = {},
-        onDateRangePresetChanged = {},
-        onSharedDateRangeChanged = { _, _, _ -> },
         onSelectedStationChanged = {},
         onAddCustomSymptom = { _, _ -> },
         onAddCustomIcon = {},
@@ -716,4 +805,8 @@ class DiaryOverlayInteractionTest {
         }
     }
 
+    private companion object {
+        const val MENU_TIMEOUT_MS = 5_000L
+        const val MENU_ROWS = 3
+    }
 }

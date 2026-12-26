@@ -39,6 +39,7 @@ class SurfaceInventorySourceTest {
             Triple("dialog system message", "src/commonMain/kotlin/ee/nano/ui/navigation/SystemMessageDialog.kt", "fun SystemMessageDialog("),
             Triple("menu language", "src/commonMain/kotlin/ee/nano/ui/common/LanguageSwitcher.kt", "fun LanguageSwitcher("),
             Triple("menu person", "src/commonMain/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt", "fun SharedContextExpandedControls("),
+            Triple("menu diary context", "src/commonMain/kotlin/ee/nano/ui/common/SharedContextMenus.kt", "fun SharedContextMenus("),
             Triple("menu indicator", "src/commonMain/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt", "fun IndicatorSelector(")
         )
 

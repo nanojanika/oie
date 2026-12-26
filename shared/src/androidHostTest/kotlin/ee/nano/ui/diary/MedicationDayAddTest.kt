@@ -104,7 +104,6 @@ class MedicationDayAddTest {
                 state = state,
                 onLanguageChanged = {},
                 onSubTabChanged = {},
-                onUpdateHeader = {},
                 setShowMedicationPicker = { showPicker = it },
                 setEditingEntryId = { editingEntryId = it },
                 setSelectedDateForEntry = { dateForEntry = it },

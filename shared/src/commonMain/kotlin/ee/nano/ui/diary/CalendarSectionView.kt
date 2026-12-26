@@ -1,10 +1,5 @@
 package ee.nano.ui.diary
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +29,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,8 +42,8 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.StudyVariant
 import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.AdaptiveTopBar
-import ee.nano.ui.common.CompactSharedContextSummary
-import ee.nano.ui.common.SharedContextExpandedControls
+import ee.nano.ui.common.ContextMenu
+import ee.nano.ui.common.SharedContextMenus
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.AppIcons
 import ee.nano.util.NicknameKind
@@ -67,6 +65,7 @@ fun CalendarSectionView(
     val compactHeight = rememberIsCompactHeight()
     val screenPadding = if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING
     val lang = LocalAppLanguage.current
+    var openMenu by rememberSaveable(stateSaver = ContextMenu.Saver) { mutableStateOf<ContextMenu?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
@@ -75,19 +74,20 @@ fun CalendarSectionView(
             title = AppStrings.get("calendar.title", lang),
             compactHeight = compactHeight,
             centerContent = {
-                CompactSharedContextSummary(
+                SharedContextMenus(
                     selectedContext = state.selectedContext,
                     profile = state.activeProfile,
                     linkedChildren = state.linkedChildren,
                     dependents = state.dependents,
-                    showPlace = true,
-                    showPeriod = false,
-                    expanded = state.headerExpanded,
-                    onToggleExpanded = { actions.onUpdateHeader(!state.headerExpanded) }
+                    openMenu = openMenu,
+                    onOpenMenuChanged = { openMenu = it },
+                    onPersonTargetChanged = actions.onPersonTargetChanged,
+                    onSelectedStationChanged = actions.onSelectedStationChanged
                 )
             },
             scrollBehavior = scrollBehavior,
-            onLanguageChanged = actions.onLanguageChanged
+            onLanguageChanged = actions.onLanguageChanged,
+            titleYields = true
         )
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -140,25 +140,6 @@ fun CalendarSectionView(
                             }
                         }
                     }
-                }
-
-                AnimatedVisibility(
-                    visible = state.headerExpanded,
-                    enter   = expandVertically() + fadeIn(),
-                    exit    = shrinkVertically() + fadeOut()
-                ) {
-                    SharedContextExpandedControls(
-                        selectedContext = state.selectedContext,
-                        profile = state.activeProfile,
-                        linkedChildren = state.linkedChildren,
-                        dependents = state.dependents,
-                        onPersonTargetChanged = actions.onPersonTargetChanged,
-                        onDateRangePresetChanged = actions.onDateRangePresetChanged,
-                        onSharedDateRangeChanged = actions.onSharedDateRangeChanged,
-                        onSelectedStationChanged = actions.onSelectedStationChanged,
-                        showPlace = true,
-                        showDateRange = false
-                    )
                 }
 
                 Box(modifier = Modifier.weight(1f)) {

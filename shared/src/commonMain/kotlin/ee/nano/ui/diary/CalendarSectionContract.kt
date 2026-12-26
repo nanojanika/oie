@@ -15,7 +15,6 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.CustomIcon
 import ee.nano.util.AppLanguage
@@ -46,7 +45,6 @@ data class CalendarSectionState(
     val localEntryIds: Set<Long> = emptySet(),
     val mergedTakenIds: Set<Long> = emptySet(),
     val currentDay: String = "",
-    val headerExpanded: Boolean = false,
     val useRemoteOwnData: Boolean = false,
     val showMedicationPicker: Boolean = false,
     val editingEntryId: Long? = null,
@@ -86,7 +84,6 @@ data class CalendarSectionActions(
     val onNavigateToMonth: (Int, Int) -> Unit,
     val onDayTap: (String) -> Unit,
     val onSubTabChanged: (DiarySubTab) -> Unit,
-    val onUpdateHeader: (Boolean) -> Unit,
     val onSymptomDayTap: (String, (RemovedDayMark) -> Unit) -> Unit,
     val onDeleteRemoteSymptomMark: (RemovedDayMark.Home, String, Long, Set<Long>) -> Unit,
     val onSymptomDayLongPress: (String, String, Int, SymptomMark?) -> Boolean,
@@ -111,8 +108,6 @@ data class CalendarSectionActions(
     val onLanguageChanged: (AppLanguage) -> Unit,
 
     val onPersonTargetChanged: (String?) -> Unit,
-    val onDateRangePresetChanged: (DateRangePreset) -> Unit,
-    val onSharedDateRangeChanged: (String, String, Boolean) -> Unit,
     val onSelectedStationChanged: (PollenStation) -> Unit,
 
     val onAddCustomSymptom: (String, String) -> Unit,

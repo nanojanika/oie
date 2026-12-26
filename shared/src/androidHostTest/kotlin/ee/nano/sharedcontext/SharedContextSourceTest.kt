@@ -55,7 +55,10 @@ class SharedContextSourceTest {
             .map { it.name }
             .filterNot { it == "SharedContextExpandedControls.kt" || it == "CommonStrings.kt" }
             .toList()
-        assertEquals("the explanation is rendered outside the expanded controls", emptyList<String>(), otherUsers)
+        assertEquals("the explanation is rendered outside the expanded controls and the location menu", listOf("SharedContextMenus.kt"), otherUsers)
+        val menus = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextMenus.kt").readText()
+        assertEquals("the location menu must explain the choice exactly once", 1, Regex(Regex.escape(key)).findAll(menus).count())
+        assertTrue("the explanation must follow the station rows", menus.indexOf(key) > menus.indexOf("onSelectedStationChanged(station)"))
 
         assertTrue(
             "the explanation must sit directly under an `if (showPlace)` guard",
@@ -134,7 +137,9 @@ class SharedContextSourceTest {
         assertTrue(summary.contains("fun CompactSharedContextSummary("))
         assertTrue(pollen.contains("CompactSharedContextSummary("))
         assertTrue(analysis.contains("CompactSharedContextSummary("))
-        assertTrue(diary.contains("CompactSharedContextSummary("))
+        assertTrue(diary.contains("SharedContextMenus("))
+        assertFalse(diary.contains("CompactSharedContextSummary("))
+        assertFalse("the diary has no panel that could move the calendar", diary.contains("SharedContextExpandedControls("))
         assertTrue(forecast.contains("CompactSharedContextSummary("))
         assertTrue(forecast.contains("showPeriod = false"))
         assertFalse(forecast.contains("ForecastDaySelector("))
@@ -149,7 +154,6 @@ class SharedContextSourceTest {
         val screens = listOf(
             "src/main/kotlin/ee/nano/ui/pollen/PollenSectionContent.kt",
             "src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt",
-            "src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt",
             "src/main/kotlin/ee/nano/ui/forecast/PollenForecastSectionContent.kt"
         ).associateWith { sourceFile(it).readText() }
 
@@ -161,6 +165,23 @@ class SharedContextSourceTest {
             assertFalse(path, source.contains("expand_header"))
             assertFalse(path, source.contains("collapse_header"))
             assertFalse(path, source.contains("AppIcons.ExpandMore"))
+        }
+    }
+
+    @Test
+    fun `the diary header opens a menu per chip and keeps no expanded state`() {
+        val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt").readText()
+        val menuPersons = sourceFile("src/main/kotlin/ee/nano/ui/common/ContextMenuRows.kt").readText()
+
+        assertFalse(diary.contains("onToggleExpanded = {"))
+        assertFalse(diary.contains("AnimatedVisibility"))
+        assertFalse(diary.contains("AppIcons.ExpandMore"))
+        assertTrue(diary.contains("onPersonTargetChanged = actions.onPersonTargetChanged"))
+        assertTrue(diary.contains("onSelectedStationChanged = actions.onSelectedStationChanged"))
+        assertTrue(menuPersons.contains("takeIf { shouldShowOwnPersonChip(profile) }"))
+        val diaryStateHolders = listOf("CalendarViewModel.kt", "CalendarScreenState.kt", "CalendarSectionContract.kt", "CalendarSectionContent.kt")
+        diaryStateHolders.forEach { name ->
+            assertFalse(name, sourceFile("src/main/kotlin/ee/nano/ui/diary/$name").readText().contains("headerExpanded", ignoreCase = true))
         }
     }
 

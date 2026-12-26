@@ -31,6 +31,8 @@ import ee.nano.ui.theme.dependentColor
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.common.outlinedFilterChipBorder
 
+internal const val PERSON_FILL_ALPHA = 0.20f
+
 @Composable
 fun ChildFilterBar(
     linkedChildren: List<LinkedChild>,
@@ -117,7 +119,7 @@ private fun ChildChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = personColor.accent.copy(alpha = 0.20f),
+            selectedContainerColor = personColor.accent.copy(alpha = PERSON_FILL_ALPHA),
             selectedLabelColor     = personColor.label,
             containerColor         = MaterialTheme.colorScheme.surfaceVariant,
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,7 +150,7 @@ private fun DependentChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = personColor.accent.copy(alpha = 0.20f),
+            selectedContainerColor = personColor.accent.copy(alpha = PERSON_FILL_ALPHA),
             selectedLabelColor     = personColor.label,
             containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
@@ -156,7 +158,8 @@ private fun DependentChip(
     )
 }
 
-private fun personChipContentDescription(label: String, selected: Boolean, typeKey: String, lang: AppLanguage): String {
-    val state = AppStrings.get(if (selected) "diary.person_chip.selected" else "diary.person_chip.not_selected", lang)
-    return "$label, ${AppStrings.get(typeKey, lang)}, $state"
-}
+internal fun personChipContentDescription(label: String, selected: Boolean, typeKey: String, lang: AppLanguage): String =
+    chipContentDescription("$label, ${AppStrings.get(typeKey, lang)}", selected, lang)
+
+internal fun chipContentDescription(label: String, selected: Boolean, lang: AppLanguage): String =
+    "$label, ${AppStrings.get(if (selected) "diary.person_chip.selected" else "diary.person_chip.not_selected", lang)}"

@@ -135,7 +135,6 @@ class StudyVariantEquivalenceTest {
             state = state,
             onLanguageChanged = {},
             onSubTabChanged = {},
-            onUpdateHeader = {},
             setShowMedicationPicker = {},
             setEditingEntryId = {},
             setSelectedDateForEntry = {},

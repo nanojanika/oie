@@ -149,7 +149,7 @@ class CalendarWeekViewTest {
         label.assertTextEquals("19.–25.")
     }
 
-    private companion object {
+    internal companion object {
         const val TODAY = "2026-10-25"
 
         fun ready(year: Int, month: Int) = CalendarUiState.Ready(year, month, "$month/$year", monthDays(year, month))

@@ -63,7 +63,6 @@ internal data class CalendarLocalInputs(
     val localQuickMarkIds: Set<Long> = emptySet(),
     val localMarkedDates: Set<String> = emptySet(),
     val localMarks: List<SymptomMark> = emptyList(),
-    val headerExpanded: Boolean = false,
     val medicationTakenLogs: List<MedicationTakenLog> = emptyList(),
     val takenTodayBy: Map<Long, String?> = emptyMap()
 )
@@ -119,7 +118,6 @@ internal fun buildCalendarSectionState(
         remoteOwnSymptomDates = if (useRemoteOwnData) synced.own.symptomMarks.filter { it.marked }.map { it.date }.toSet() else emptySet(),
         rawRemoteOwnSymptomMarks = synced.own.symptomMarks,
         currentDay = local.currentDay,
-        headerExpanded = local.headerExpanded,
         useRemoteOwnData = useRemoteOwnData,
         selectedChildUid = person.childUid,
         selectedDependentId = person.dependentId,

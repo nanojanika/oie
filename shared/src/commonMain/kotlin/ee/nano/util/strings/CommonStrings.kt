@@ -109,6 +109,8 @@ internal val CommonStrings = mapOf(
     "context.summary_cd" to mapOf(AppLanguage.ET to "Valitud kontekst", AppLanguage.EN to "Selected context"),
     "context.open_options" to mapOf(AppLanguage.ET to "Ava valikud", AppLanguage.EN to "Open options"),
     "context.close_options" to mapOf(AppLanguage.ET to "Sulge valikud", AppLanguage.EN to "Close options"),
+    "context.menu_open" to mapOf(AppLanguage.ET to "menüü, avatud", AppLanguage.EN to "menu, open"),
+    "context.menu_closed" to mapOf(AppLanguage.ET to "menüü, suletud", AppLanguage.EN to "menu, closed"),
     "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest"),
     "sync.write_rejected" to mapOf(
         AppLanguage.ET to "Muudatust ei salvestatud: server keeldus sellest (puudub õigus).",
