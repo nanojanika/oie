@@ -14,6 +14,7 @@ import ee.nano.testsupport.testDatabaseBuilder
 import ee.nano.testsupport.testDatabasePath
 import ee.nano.testsupport.testDriver
 import ee.nano.testsupport.virtualTimeAppScope
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -191,7 +192,7 @@ class PollenRepositorySavedCopyTest : PlatformDatabaseTest() {
             failure?.invoke()
             if (failsForRangeEnding?.let(range::endsWith) == true) partFailure?.invoke()
             val ids = indicators.split(",").map { it.toInt() }.toSet()
-            val (start, end) = range.split(",").map { checkNotNull(ee.nano.util.DateUtils.displayToIso(it)) }
+            val (start, end) = range.split(",").map { checkNotNull(DateUtils.displayToIso(it)) }
             return rows.filter { it.station == stations.toInt() && it.indicator in ids && it.measured.take(10) in start..end }
         }
     }

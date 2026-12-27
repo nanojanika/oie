@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import android.app.Application
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -35,7 +36,7 @@ class EntryAuthorShownTest {
         parents = listOf(LinkedParent(uid = PARENT, nickname = "Ema", avatar = "👩"))
     )
 
-    private fun show(content: @androidx.compose.runtime.Composable () -> Unit) = composeRule.setContent {
+    private fun show(content: @Composable () -> Unit) = composeRule.setContent {
         CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET, LocalEntryAuthors provides childView) {
             PollenPreviewTheme { ProvideAppWindow { content() } }
         }

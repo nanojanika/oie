@@ -25,13 +25,17 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class FirestoreListenerManagerTest {
 
-    @get:org.junit.Rule
+    @get:Rule
     val appLog = AppLogRule()
 
     private val nativeDb = mockk<NativeFirebaseFirestore>(relaxed = true)
@@ -683,9 +687,9 @@ class FirestoreListenerManagerTest {
     fun `concurrent setters remove every replaced registration exactly once`() {
         val threads = 8
         val perThread = 200
-        val removed = java.util.concurrent.atomic.AtomicInteger()
-        val all = java.util.Collections.synchronizedList(mutableListOf<ListenerRegistration>())
-        val start = java.util.concurrent.CountDownLatch(1)
+        val removed = AtomicInteger()
+        val all = Collections.synchronizedList(mutableListOf<ListenerRegistration>())
+        val start = CountDownLatch(1)
         val workers = (1..threads).map {
             Thread {
                 start.await()

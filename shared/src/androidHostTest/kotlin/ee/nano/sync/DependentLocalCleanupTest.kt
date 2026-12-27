@@ -1,15 +1,19 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeLocalDataWipe
+import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.LocalRow
 import ee.nano.testsupport.LocalTable
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
+import ee.nano.util.IClock
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,13 +45,13 @@ class DependentLocalCleanupTest {
     private var cancelReminders: suspend (String) -> Unit = {}
     private var deleteFailure: Exception? = null
     private val toListAgain = mutableSetOf<String>()
-    private val personCache = ee.nano.testsupport.FakePersonCacheRepository()
+    private val personCache = FakePersonCacheRepository()
     private var now = 1_000L
     private var holds: RemovedDependentHolds? = null
 
     private fun holding() {
-        holds = RemovedDependentHolds(personCache, object : ee.nano.util.IClock {
-            override fun nowInstant(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(now)
+        holds = RemovedDependentHolds(personCache, object : IClock {
+            override fun nowInstant(): Instant = Instant.fromEpochMilliseconds(now)
         }, replanReminders = { hookCalls += "replan" })
     }
 
@@ -67,7 +71,7 @@ class DependentLocalCleanupTest {
 
     private fun runCleanupTest(body: suspend TestScope.() -> Unit) = runTest {
         manager = ProfileSyncManager(this, profileStore)
-        val failingWipe = object : ee.nano.domain.repository.ILocalDataWipe by wipe {
+        val failingWipe = object : ILocalDataWipe by wipe {
             override suspend fun deleteAllForTarget(targetUid: String) {
                 hookCalls += "wipe:$targetUid"
                 deleteFailure?.let { throw it }

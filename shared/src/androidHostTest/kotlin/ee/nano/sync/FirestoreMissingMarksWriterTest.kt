@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -70,7 +71,7 @@ class FirestoreMissingMarksWriterTest {
 
         assertEquals(listOf("marks/u/quickMarks/2", "marks/u/dependents/listed/quickMarks/3"), set)
         assertEquals(WriteBackOutcome(2, setOf("marks/u/dependents/gone/quickMarks/4", "marks/u/dependents/deleting/quickMarks/5")), outcome)
-        assertEquals("the SDK's own values", mapOf("i" to "marks/u/quickMarks/2", "at" to com.google.firebase.Timestamp(1L, 2)), setData["marks/u/quickMarks/2"])
+        assertEquals("the SDK's own values", mapOf("i" to "marks/u/quickMarks/2", "at" to Timestamp(1L, 2)), setData["marks/u/quickMarks/2"])
     }
 
     @Test

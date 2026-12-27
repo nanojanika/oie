@@ -23,7 +23,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -55,7 +55,7 @@ class PendingRemoteCleanupFlusherTest {
 
     private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
         val release = CompletableDeferred<Unit>()
-        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        backgroundScope.launch(start = UNDISPATCHED) {
             guard.runIfFree(Unit) {
                 release.await()
                 if (finish) guard.remoteFinished()

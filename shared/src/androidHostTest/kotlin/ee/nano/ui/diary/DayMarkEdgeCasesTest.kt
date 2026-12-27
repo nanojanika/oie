@@ -26,6 +26,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.DiaryEntryWithRows
+import ee.nano.domain.model.UserProfile
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -33,6 +34,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -67,7 +69,7 @@ class DayMarkEdgeCasesTest {
         diaryEntries.answerTransactionsWithSteps(pendingCleanups)
         Dispatchers.setMain(dispatcher)
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
-        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
     }

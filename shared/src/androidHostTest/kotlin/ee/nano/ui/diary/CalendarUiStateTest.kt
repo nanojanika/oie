@@ -15,6 +15,8 @@ import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakePollenRepository
@@ -65,7 +67,7 @@ class CalendarUiStateTest {
     private fun viewModel(
         medications: FakeMedicationRepository = FakeMedicationRepository(),
         savedState: SavedStateHandle = SavedStateHandle(),
-        diaryEntries: ee.nano.domain.repository.IDiaryEntryRepository = ee.nano.testsupport.FakeDiaryEntryRepository()
+        diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository()
     ) = calendarViewModel(
         diaryEntries = diaryEntries,
         medications = medications,

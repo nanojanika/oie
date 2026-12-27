@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import android.graphics.Color
 import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,9 +18,9 @@ internal actual fun FullScreenSheetSystemBars() {
     SideEffect {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.statusBarColor = Color.TRANSPARENT
             @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
         }
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = lightBackground

@@ -40,12 +40,7 @@ internal object MeasuredPollenSeed {
             SavedPollenMeasurement(station.id, indicator.id, date, "$date 00:00:00", value, remoteId = null, savedAt = savedAt)
     }
 
-    private fun isIsoDay(text: String): Boolean = try {
-        LocalDate.parse(text)
-        true
-    } catch (_: IllegalArgumentException) {
-        false
-    }
+    private fun isIsoDay(text: String): Boolean = LocalDate.Formats.ISO.parseOrNull(text) != null
 }
 
 class SeededMeasuredPollenCache internal constructor(

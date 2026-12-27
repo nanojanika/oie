@@ -135,7 +135,7 @@ class SaveDiaryEntryUseCaseTest {
     @Test
     fun `a fold whose upload read fails still queues the cleanup of the synced entry`() = runTest {
         entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "local"))
-        val brokenCatalog = object : ee.nano.domain.repository.ISymptomCatalogRepository by catalog {
+        val brokenCatalog = object : ISymptomCatalogRepository by catalog {
             override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = throw IllegalStateException("catalogue unreadable")
         }
         val useCase = SaveDiaryEntryUseCase(entries, catalog, remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog), flush, dayLocks, clock)

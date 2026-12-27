@@ -34,6 +34,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -71,7 +72,7 @@ class MedicationChoiceInViewsTest {
 
     @After
     fun tearDown() {
-        opened.forEach { it.viewModelScope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+        opened.forEach { it.viewModelScope.coroutineContext[Job]?.cancel() }
         Dispatchers.resetMain()
     }
 

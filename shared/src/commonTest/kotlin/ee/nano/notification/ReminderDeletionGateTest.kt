@@ -5,6 +5,7 @@ import ee.nano.testsupport.AppLogRecorder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -96,7 +97,7 @@ class ReminderDeletionGateTest {
         assertEquals(listOf("taken written", "deletion reads"), order)
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.holding(block: () -> Unit) {
+    private suspend fun TestScope.holding(block: () -> Unit) {
         val release = CompletableDeferred<Unit>()
         val deletion = async { guard.runIfFree(Unit) { release.await() } }
         runCurrent()

@@ -1,6 +1,7 @@
 package ee.nano.data.repository
 
 import ee.nano.data.repository.contract.InMemoryDiaryDatabase
+import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
@@ -94,7 +95,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         listOf<suspend () -> Unit>(
             { diaryEntries.insertDiarySymptom(DiarySymptom(id, 3, severity = null)) },
             { diaryEntries.deleteDiarySymptom(id, 3) },
-            { diaryEntries.insertAllergen(AllergenEntry(diaryEntryId = id, name = "Kask", category = ee.nano.domain.enum.AllergenCategory.FOOD, severity = 2)) },
+            { diaryEntries.insertAllergen(AllergenEntry(diaryEntryId = id, name = "Kask", category = AllergenCategory.FOOD, severity = 2)) },
             { diaryEntries.deleteAllergensByEntry(id) },
             { diaryEntries.deleteDiarySymptomsByEntry(id) },
         ).forEach { write ->

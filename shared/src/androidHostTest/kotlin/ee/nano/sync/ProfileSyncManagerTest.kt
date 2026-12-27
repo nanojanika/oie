@@ -43,14 +43,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.math.absoluteValue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedDeque
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executor
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileSyncManagerTest {
 
-    @get:org.junit.Rule
+    @get:Rule
     val appLog = AppLogRule()
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
@@ -1389,8 +1393,8 @@ class ProfileSyncManagerTest {
         val userDoc = mockk<DocumentReference>()
         val profileColl = mockk<CollectionReference>()
         val profileDoc = mockk<DocumentReference>()
-        var live = java.util.concurrent.ConcurrentHashMap.newKeySet<ListenerRegistration>()
-        val listeners = java.util.concurrent.ConcurrentLinkedDeque<EventListener<DocumentSnapshot>>()
+        var live = ConcurrentHashMap.newKeySet<ListenerRegistration>()
+        val listeners = ConcurrentLinkedDeque<EventListener<DocumentSnapshot>>()
         every { db.collection("users") } returns users
         every { users.document(PARENT) } returns userDoc
         every { userDoc.collection("profile") } returns profileColl
@@ -1405,11 +1409,11 @@ class ProfileSyncManagerTest {
         }
         val error = FakeFirestore.firestoreError("UNAVAILABLE")
         repeat(RACE_ROUNDS) { round ->
-            live = java.util.concurrent.ConcurrentHashMap.newKeySet()
+            live = ConcurrentHashMap.newKeySet()
             val raced = ProfileSyncManager(TestScope(), profileStore)
             raced.listenToOwnProfile(commonDb(db), PARENT) {}
             listeners.last.onEvent(null, error)
-            val barrier = java.util.concurrent.CyclicBarrier(2)
+            val barrier = CyclicBarrier(2)
             val other = kotlin.concurrent.thread { barrier.await(); raced.listenToOwnProfile(commonDb(db), PARENT) {} }
             barrier.await()
             raced.retryStoppedListeners()

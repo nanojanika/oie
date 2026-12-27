@@ -57,6 +57,7 @@ import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.analysis.DayValue
 import ee.nano.domain.analysis.IndicatorCorrelation
 import ee.nano.domain.analysis.PollenValueSummary
+import ee.nano.domain.analysis.SymptomFrequency
 import ee.nano.domain.analysis.SymptomPollenSummary
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenIndicator
@@ -561,7 +562,7 @@ class RecordedPatternsRenderBenchmarkTest {
                     dominantTriggers = PollenIndicator.entries.toList(),
                     dominantStrength = CorrelationStrength.MODERATE,
                     dominantCount = 30,
-                    symptomFrequency = listOf(ee.nano.domain.analysis.SymptomFrequency(symptom, 45, 20, 25)),
+                    symptomFrequency = listOf(SymptomFrequency(symptom, 45, 20, 25)),
                     allergenFrequency = listOf(AllergenCount("Dust", AllergenCategory.DUST, 30)),
                     timeOfDayPattern = emptyMap(),
                     totalEntries = 90,

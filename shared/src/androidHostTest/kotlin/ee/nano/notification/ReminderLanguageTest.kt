@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.local.keyValueStore
 import ee.nano.domain.enum.ReminderType
+import ee.nano.shared.R
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.startReceiverGraph
 import ee.nano.testsupport.stopReceiverGraph
@@ -94,8 +95,8 @@ class ReminderLanguageTest {
         assertEquals("Medication reminders", manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID).name)
         val posted = shadowOf(manager).allNotifications.single()
         assertEquals("Taken", posted.actions.single().title)
-        assertEquals("the app's own icons", ee.nano.shared.R.drawable.ic_notification, posted.smallIcon.resId)
-        assertEquals(ee.nano.shared.R.drawable.ic_notification_taken, posted.actions.single().getIcon().resId)
+        assertEquals("the app's own icons", R.drawable.ic_notification, posted.smallIcon.resId)
+        assertEquals(R.drawable.ic_notification_taken, posted.actions.single().getIcon().resId)
         assertEquals("the channel no longer sets lock-screen visibility, so the reminder does", Notification.VISIBILITY_PRIVATE, posted.visibility)
         assertEquals("Medication reminder", posted.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals("", shadowOf(posted.deleteIntent).savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME))

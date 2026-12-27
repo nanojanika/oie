@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.sync.AccountDeletionGuard
@@ -28,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.TransitionHandler.Companion.USE_OFFSET_BEFORE
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,7 +71,7 @@ class ReminderDuringAccountDeletionTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
         app = ApplicationProvider.getApplicationContext()
         val today = Clock.System.now().toLocalDateTime(DateUtils.APP_ZONE).date
-        clock = TestClock(today.atTime(12, 0).toInstant(DateUtils.APP_ZONE))
+        clock = TestClock(today.atTime(12, 0).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE))
         startReceiverGraph(app, clock)
         bindReceiverSyncRoles(roles)
         scheduler = receiverScheduler()
@@ -288,7 +290,7 @@ class ReminderDuringAccountDeletionTest {
 
     private fun payload(entryId: Long) = ReminderPayload(
         entryId = entryId, medicationId = 7L, medicationName = "Zyrtec", notes = "", triggerMillis = clock.now.toEpochMilliseconds(),
-        targetUid = null, targetName = null, isSnooze = false, reminderType = ee.nano.domain.enum.ReminderType.DAYS,
+        targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.DAYS,
         reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = DateUtils.daysAgo(1), endDate = null,
         remoteId = entryId, doseDay = DateUtils.today(clock), snoozeCount = 0
     )

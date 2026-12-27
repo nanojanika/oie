@@ -1,10 +1,12 @@
 package ee.nano.notification
 
+import android.app.AlarmManager
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.virtualTimeAppScope
@@ -22,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,7 +76,7 @@ class RemovePersonRemindersTest {
 
     @Test
     fun `a replan from room arms no course of a dependent held after a remote removal`() = runTest {
-        val cache = ee.nano.testsupport.FakePersonCacheRepository().apply { holdRemovedDependent("held", 1L) }
+        val cache = FakePersonCacheRepository().apply { holdRemovedDependent("held", 1L) }
         val replanning = MedicationReminderScheduler(context, medications, cache, TestClock("2026-10-10T08:00:00Z"), virtualTimeAppScope())
         coEvery { medications.getActiveMedicationEntries(any()) } returns listOf(
             MedicationEntry(id = 5, medicationId = 1, startDate = DAY, targetUid = "held", reminderEnabled = true, reminderTime = "20:00"),
@@ -83,7 +86,7 @@ class RemovePersonRemindersTest {
 
         replanning.rescheduleAllRemindersAndAwait()
 
-        val alarms = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+        val alarms = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
         assertEquals("only the listed dependent's course", 1, alarms.size)
     }
 

@@ -6,6 +6,8 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.EN
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.collatorComparator
@@ -18,7 +20,7 @@ import kotlinx.datetime.plus
 
 class ExportCsvUseCase {
 
-    operator fun invoke(input: ExportInput, lang: AppLanguage = AppLanguage.ET): String {
+    operator fun invoke(input: ExportInput, lang: AppLanguage = ET): String {
         val selectedIndicators = PollenIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
@@ -166,7 +168,7 @@ class ExportCsvUseCase {
         private val estonianCollator: Comparator<String> by lazy { collatorComparator("et") }
 
         private fun collator(lang: AppLanguage): Comparator<String> = when (lang) {
-            AppLanguage.EN -> englishCollator
+            EN -> englishCollator
             else -> estonianCollator
         }
 

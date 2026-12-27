@@ -1,5 +1,6 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.MedicationStatus.ACTIVE
 import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.enum.MedicationStatus.PLANNED
@@ -8,7 +9,7 @@ import kotlin.test.assertEquals
 
 class StatusChangeUploadRuleTest {
 
-    private fun course(stored: ee.nano.domain.enum.MedicationStatus, syncState: SyncState = SyncState.SYNCED) =
+    private fun course(stored: MedicationStatus, syncState: SyncState = SyncState.SYNCED) =
         MedicationEntry(id = 1, medicationId = 1, startDate = "2026-06-01", status = stored, syncState = syncState)
 
     @Test

@@ -6,6 +6,11 @@ import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import java.text.NumberFormat
+import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -92,9 +97,9 @@ class SymptomPollenPresentationTest {
     @Test
     fun `the cached average formatter gives a fresh formatter's text on every thread`() {
         val values = (0..2000).map { it * 0.37f } + listOf(0.05f, 0.15f, 12.45f, 1_000_000f)
-        val failures = java.util.concurrent.atomic.AtomicInteger()
-        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
-        val start = java.util.concurrent.CountDownLatch(1)
+        val failures = AtomicInteger()
+        val errors = ConcurrentLinkedQueue<Throwable>()
+        val start = CountDownLatch(1)
         val threads = (1..4).map {
             Thread {
                 try {
@@ -134,14 +139,14 @@ class SymptomPollenPresentationTest {
     }
 
     private fun freshFormat(value: Float, lang: AppLanguage): String =
-        java.text.NumberFormat.getNumberInstance(localeFor(lang)).apply {
+        NumberFormat.getNumberInstance(localeFor(lang)).apply {
             minimumFractionDigits = 0
             maximumFractionDigits = 1
             isGroupingUsed = false
         }.format(value.toDouble())
 
-    private fun localeFor(lang: AppLanguage): java.util.Locale =
-        if (lang == AppLanguage.ET) java.util.Locale.forLanguageTag("et-EE") else java.util.Locale.ENGLISH
+    private fun localeFor(lang: AppLanguage): Locale =
+        if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
 
     private fun regexAccessibilityText(symptomName: String, pollenValue: PollenValueSummary, lang: AppLanguage): String {
         val countBreakdown = AppStrings.getPlural("analysis.count_with_breakdown", pollenValue.totalCount, lang)

@@ -1,6 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SyncState
@@ -92,7 +93,7 @@ class SyncMedicationStatusesUseCaseTest {
 
     @Test
     fun `a status change goes to the course's person under its canonical id, not for an unsent edit`() = runBlocking {
-        sync.dependents.value = listOf(ee.nano.domain.model.DependentPerson(id = "dep", nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
+        sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
         val adopted = MedicationEntry(id = 1, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", remoteId = 900, targetUid = "dep", createdAt = 1L, updatedAt = 5L)
         val edited = MedicationEntry(id = 2, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", syncState = SyncState.PENDING, createdAt = 1L)
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(adopted, edited))

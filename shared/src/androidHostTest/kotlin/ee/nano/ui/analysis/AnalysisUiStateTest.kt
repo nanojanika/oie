@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.sync.MARK_COLLECTIONS
 import ee.nano.testsupport.daysAgo
 import ee.nano.testsupport.today
 import androidx.lifecycle.viewModelScope
@@ -104,11 +105,11 @@ class AnalysisUiStateTest {
         assertFalse(vm.uiState.value.exportReadiness.isSynced(childKey))
 
         sync.linkedChildrenLoaded.value = true
-        ee.nano.sync.MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "$childKey:$it" }
+        MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "$childKey:$it" }
 
         assertTrue(vm.uiState.value.exportReadiness.isSynced(childKey))
         assertFalse("own data waits for its own six collections", vm.uiState.value.exportReadiness.isSynced("self"))
-        ee.nano.sync.MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "self:$it" }
+        MARK_COLLECTIONS.forEach { sync.settledListenerKeys.value = sync.settledListenerKeys.value + "self:$it" }
         assertTrue("without any linked parent", vm.uiState.value.exportReadiness.isSynced("self"))
         sync.currentUid.value = null
         assertTrue("signed out nothing is waited for", vm.uiState.value.exportReadiness.allSynced(listOf("self", childKey)))

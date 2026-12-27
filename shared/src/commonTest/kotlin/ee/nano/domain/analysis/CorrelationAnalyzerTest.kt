@@ -1,5 +1,6 @@
 package ee.nano.domain.analysis
 
+import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
@@ -154,7 +155,7 @@ class CorrelationAnalyzerTest {
             entries = listOf(entry),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
-            allergens = listOf(ee.nano.domain.model.AllergenEntry(id = 1, diaryEntryId = 1, name = "Peanut", category = ee.nano.domain.enum.AllergenCategory.FOOD)),
+            allergens = listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Peanut", category = AllergenCategory.FOOD)),
             pollenMeasurements = listOf(measured("2026-06-01T10:00:00Z", "30", PollenIndicator.BIRCH.id))
         )
         assertEquals(0, result.totalSymptomDays)

@@ -21,6 +21,7 @@ class NoDeviceZoneDateSourceTest {
         Regex("""\bDateFormat\s*\.\s*get\w*Instance\b"""),
         Regex("""\b(LocalDate|LocalDateTime|LocalTime|ZonedDateTime|OffsetDateTime|OffsetTime|YearMonth|Year|MonthDay)\s*\.\s*now\s*\(\s*\)"""),
         Regex("""\bTimeZone\s*(\.|::)\s*currentSystemDefault\b"""),
+        Regex("""\bcurrentTimeZone\b"""),
         Regex("""\bNSTimeZone\s*\.\s*(systemTimeZone|localTimeZone|defaultTimeZone)\b"""),
         Regex("""\bNSCalendar\s*\.\s*(currentCalendar|autoupdatingCurrentCalendar)\b"""),
         Regex("""\bNSDateFormatter\s*\(""")
@@ -88,11 +89,12 @@ class NoDeviceZoneDateSourceTest {
             val d = NSTimeZone.localTimeZone
             val e = NSCalendar.currentCalendar
             val f = NSDateFormatter()
-            val g = TimeZone.of("Europe/Tallinn")
-            val h = Clock.System.todayIn(DateUtils.APP_ZONE)
-            // val i = TimeZone.currentSystemDefault()
-            val j = "NSTimeZone.localTimeZone"
+            val g = TimeZoneContext.System.currentTimeZone()
+            val h = TimeZoneContext.System.get("Europe/Tallinn")
+            val i = Clock.System.todayIn(DateUtils.APP_ZONE)
+            // val j = TimeZone.currentSystemDefault()
+            val k = "NSTimeZone.localTimeZone"
         """.trimIndent()
-        assertEquals((1..6).toList(), violations(kmp))
+        assertEquals((1..7).toList(), violations(kmp))
     }
 }

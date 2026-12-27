@@ -1,6 +1,8 @@
 package ee.nano.sync
 
 import android.app.Application
+import dev.gitlive.firebase.auth.FirebaseAuth
+import dev.gitlive.firebase.firestore.FirebaseFirestore
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.repository.DayMarkRepositoryImpl
 import ee.nano.data.repository.LocalDataWipeImpl
@@ -40,9 +42,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
@@ -86,9 +90,9 @@ class IdentitySwitchTidyUpTest {
     }
 
     @get:Rule
-    val tmp = org.junit.rules.TemporaryFolder()
+    val tmp = TemporaryFolder()
 
-    private val backup by lazy { DeletedMarksBackup(java.io.File(tmp.root, DeletedMarksBackup.DIR_NAME).path) }
+    private val backup by lazy { DeletedMarksBackup(File(tmp.root, DeletedMarksBackup.DIR_NAME).path) }
 
     private val writtenBack = mutableListOf<Map<String, Map<String, Any?>>>()
     private var writeAnswer: suspend () -> Unit = {}
@@ -457,8 +461,8 @@ class IdentitySwitchTidyUpTest {
         fake.seed("users/uid-b/dependents/dep", mapOf("deleting" to true))
         val firebase = object : IFirebaseProvider {
             override val isAvailable = true
-            override val auth: dev.gitlive.firebase.auth.FirebaseAuth get() = error("not used")
-            override val firestore: dev.gitlive.firebase.firestore.FirebaseFirestore = fake.db
+            override val auth: FirebaseAuth get() = error("not used")
+            override val firestore: FirebaseFirestore = fake.db
         }
 
         FirestoreDependentAdoption(firebase).adopt("uid-b", "dep", "Vanaema", "👵")

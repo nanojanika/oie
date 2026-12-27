@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -95,7 +96,7 @@ class CalendarViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
-        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())

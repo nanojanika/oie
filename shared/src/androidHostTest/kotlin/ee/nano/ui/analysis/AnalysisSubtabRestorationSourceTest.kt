@@ -33,10 +33,10 @@ class AnalysisSubtabRestorationSourceTest {
 
         assertTrue(screen.contains("MonitoredSymptomSelector("))
         assertTrue(screen.contains("IndicatorSelector("))
-        assertTrue(screen.contains("viewMode == AnalysisViewMode.GRAPH"))
+        assertTrue(screen.contains("viewMode == GRAPH"))
         assertTrue(screen.contains("AnalysisLineChart("))
         assertTrue(screen.contains("else -> AnalysisDataTable("))
-        assertTrue(screen.contains("showZoomControls = viewMode == AnalysisViewMode.GRAPH"))
+        assertTrue(screen.contains("showZoomControls = viewMode == GRAPH"))
         assertTrue(screen.contains("ActionBar("))
         assertTrue(screen.contains("ExportSetupSheet("))
 

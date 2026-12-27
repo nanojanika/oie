@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -793,7 +794,7 @@ class DiaryOverlayInteractionTest {
         onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
     )
 
-    private fun outsideDialogCoordinates(view: android.view.View): FloatArray {
+    private fun outsideDialogCoordinates(view: View): FloatArray {
         val location = IntArray(2).also(view::getLocationOnScreen)
         val display = view.resources.displayMetrics
         return when {

@@ -1,9 +1,11 @@
 package ee.nano.notification
 
+import ee.nano.shared.R
 import ee.nano.testsupport.bindReceiverMedications
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -28,6 +30,7 @@ import io.mockk.Called
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -98,7 +101,7 @@ class DatabaseUpdateNoticeTest {
 
         val posted = checkNotNull(notice())
         assertEquals("the system channel", NotificationChannels.SYSTEM_CHANNEL_ID, posted.channelId)
-        assertEquals(ee.nano.shared.R.drawable.ic_notification, posted.smallIcon.resId)
+        assertEquals(R.drawable.ic_notification, posted.smallIcon.resId)
         assertNotNull(manager.getNotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID))
         @Suppress("DEPRECATION")
         assertEquals("heads-up below Android 8", Notification.PRIORITY_HIGH, posted.priority)
@@ -109,7 +112,7 @@ class DatabaseUpdateNoticeTest {
     @Test
     fun `with the system channel blocked the notice falls back to the medication channel`() {
         manager.createNotificationChannel(
-            android.app.NotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID, "System", NotificationManager.IMPORTANCE_NONE)
+            NotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID, "System", NotificationManager.IMPORTANCE_NONE)
         )
 
         assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
@@ -139,9 +142,9 @@ class DatabaseUpdateNoticeTest {
     fun `a lock file Room3 cannot create posts the could-not-open notice, not the update one`() {
         receiverProfileStore().setLanguage(AppLanguage.EN)
         val db = app.getDatabasePath("pollen_diary.db")
-        val lock = java.io.File(db.path + ".lck")
+        val lock = File(db.path + ".lck")
         lock.deleteRecursively()
-        assertTrue(java.io.File(lock, "blocker").let { it.parentFile!!.mkdirs() && it.createNewFile() })
+        assertTrue(File(lock, "blocker").let { it.parentFile!!.mkdirs() && it.createNewFile() })
         try {
             assertNull(DatabaseUpdateNotice.openOrNotify(app))
 

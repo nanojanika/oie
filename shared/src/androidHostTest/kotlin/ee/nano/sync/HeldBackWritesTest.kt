@@ -6,6 +6,7 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_TAKEN_LOG
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakePendingCleanupRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.withLock
@@ -125,7 +126,7 @@ class HeldBackWritesTest {
     @Test
     fun `a write is issued under the write order, behind a delete holding it`() = runTest {
         val held = held()
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
         backgroundScope.launch { order.lock.withLock { release.await() } }
         held.write("upload")
         listDependent()

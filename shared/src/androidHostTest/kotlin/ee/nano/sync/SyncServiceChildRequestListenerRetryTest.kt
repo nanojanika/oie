@@ -2,6 +2,8 @@ package ee.nano.sync
 
 import android.content.Context
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FieldValue
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.UserProfile
@@ -52,8 +54,8 @@ class SyncServiceChildRequestListenerRetryTest {
         every { Log.w(any(), any<String>()) } returns 0
         every { profileStore.get() } returns UserProfile()
         every { context.noBackupFilesDir } returns folder.root
-        val auth = mockk<com.google.firebase.auth.FirebaseAuth>(relaxed = true)
-        val user = mockk<com.google.firebase.auth.FirebaseUser>(relaxed = true)
+        val auth = mockk<FirebaseAuth>(relaxed = true)
+        val user = mockk<FirebaseUser>(relaxed = true)
         every { user.uid } returns UID
         every { user.isAnonymous } returns true
         every { auth.currentUser } returns user

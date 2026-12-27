@@ -216,7 +216,7 @@ class PollenViewModelTest {
         val repository = FakePollenRepository(rawData)
         val viewModel = pollenViewModel(repository = repository, profileStore = FakeUserProfileRepository())
         
-        viewModel.selectPreset(ee.nano.domain.enum.DateRangePreset.DAYS_7)
+        viewModel.selectPreset(DateRangePreset.DAYS_7)
         advanceUntilIdle()
         
         val state = viewModel.pollenState.value as PollenUiState.Success

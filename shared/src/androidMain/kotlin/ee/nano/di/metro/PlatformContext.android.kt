@@ -1,3 +1,5 @@
 package ee.nano.di.metro
 
-actual typealias PlatformContext = android.content.Context
+import android.content.Context
+
+actual typealias PlatformContext = Context

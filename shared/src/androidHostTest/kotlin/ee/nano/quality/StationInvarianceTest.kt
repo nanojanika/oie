@@ -453,9 +453,9 @@ class StationInvarianceTest {
         val profileStore = mockk<IUserProfileRepository>(relaxed = true)
         every { profileStore.getSelectedStation() } returns selected
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
-        every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
-        val sync = ee.nano.testsupport.FakeSyncRoles().apply {
+        val sync = FakeSyncRoles().apply {
             remoteOwnSymptomMarks.value = externalMarks
         }
         val viewModel = pollenViewModel(repository = FixedPollenRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore, sync = sync)
@@ -537,7 +537,7 @@ class StationInvarianceTest {
 
             val profileStore = mockk<IUserProfileRepository>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
-            every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
+            every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
             val viewModel = calendarViewModel(
                 medications = medications,
@@ -605,8 +605,8 @@ class StationInvarianceTest {
             coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)
-            every { profileStore.get() } returns ee.nano.domain.model.UserProfile()
-            every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
+            every { profileStore.get() } returns UserProfile()
+            every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
             every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
             every { profileStore.getSelectedStation() } returns selected
 

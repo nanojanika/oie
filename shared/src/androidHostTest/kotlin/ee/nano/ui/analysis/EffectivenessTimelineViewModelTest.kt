@@ -7,6 +7,7 @@ import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.*
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.enum.PollenSeverity
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.PollenIndicator
 import io.mockk.*
@@ -380,7 +381,7 @@ class EffectivenessTimelineViewModelTest {
         val day = DailyEffectiveness(
             date = selectedContextFlow.value.dateRange.startIso!!,
             dominantPollen = null,
-            pollenSeverity = ee.nano.domain.enum.PollenSeverity.NONE,
+            pollenSeverity = PollenSeverity.NONE,
             hasSymptoms = true,
             hasMarkedDay = true,
             symptoms = emptyList(),
@@ -421,7 +422,7 @@ class EffectivenessTimelineViewModelTest {
         val day = DailyEffectiveness(
             date = "2026-06-01",
             dominantPollen = null,
-            pollenSeverity = ee.nano.domain.enum.PollenSeverity.NONE,
+            pollenSeverity = PollenSeverity.NONE,
             hasSymptoms = false,
             symptoms = emptyList(),
             isMedicationDay = false,
@@ -453,7 +454,7 @@ class EffectivenessTimelineViewModelTest {
             val day = DailyEffectiveness(
                 date = "2026-06-01",
                 dominantPollen = null,
-                pollenSeverity = ee.nano.domain.enum.PollenSeverity.NONE,
+                pollenSeverity = PollenSeverity.NONE,
                 hasSymptoms = true,
                 symptoms = emptyList(),
                 isMedicationDay = false,
@@ -482,7 +483,7 @@ class EffectivenessTimelineViewModelTest {
     private fun timelineDay(shownSymptom: Boolean = true) = DailyEffectiveness(
         date = "2026-06-01",
         dominantPollen = null,
-        pollenSeverity = ee.nano.domain.enum.PollenSeverity.NONE,
+        pollenSeverity = PollenSeverity.NONE,
         hasSymptoms = shownSymptom,
         symptoms = emptyList(),
         isMedicationDay = false,

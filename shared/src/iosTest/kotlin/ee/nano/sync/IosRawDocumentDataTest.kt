@@ -3,6 +3,7 @@ package ee.nano.sync
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import platform.darwin.NSObject
 
 class IosRawDocumentDataTest {
 
@@ -37,7 +38,7 @@ class IosRawDocumentDataTest {
         )
         @Suppress("UNCHECKED_CAST")
         val native = rawDocumentDataOf(kept).native as Map<Any?, Any?>
-        val withUnknown = RawDocumentData(native + ("ref" to platform.darwin.NSObject()))
+        val withUnknown = RawDocumentData(native + ("ref" to NSObject()))
 
         assertEquals(kept + ("ref" to null), withUnknown.readable())
         assertTrue(runCatching { withUnknown.kept() }.exceptionOrNull() is IllegalArgumentException)

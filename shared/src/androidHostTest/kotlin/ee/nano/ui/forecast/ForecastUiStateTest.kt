@@ -3,9 +3,11 @@ package ee.nano.ui.forecast
 import androidx.lifecycle.SavedStateHandle
 import ee.nano.testsupport.today
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.ForecastDisposition
 import ee.nano.domain.enum.PollenForecastLocation
 import ee.nano.domain.enum.PollenStation
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.PollenForecastDay
@@ -77,7 +79,7 @@ class ForecastUiStateTest {
 
     @Test
     fun `the first value is built from the sources of now, before anyone collects`() {
-        sync.linkedChildren.value = listOf(ee.nano.domain.model.LinkedChild("kid", "Mia", "🐱", 0))
+        sync.linkedChildren.value = listOf(LinkedChild("kid", "Mia", "🐱", 0))
         context.transformContext { it.copy(activePerson = PersonTarget.LinkedChild("kid"), monitoredSymptomIds = setOf(3L)) }
 
         val state = viewModel().uiState.value
@@ -157,12 +159,12 @@ class ForecastUiStateTest {
         vm.collect()
         vm.onScreenShown()
         vm.setHeaderExpanded(true)
-        vm.setTab(ee.nano.domain.enum.ActiveTab.HISTORY)
+        vm.setTab(ActiveTab.HISTORY)
         profile.setShowSymptoms(true)
 
         val state = vm.uiState.value
         assertTrue(state.headerExpanded)
-        assertEquals(ee.nano.domain.enum.ActiveTab.HISTORY, state.activeTab)
+        assertEquals(ActiveTab.HISTORY, state.activeTab)
         assertTrue(state.showSymptoms)
         assertTrue(state.forecast is PollenForecastUiState.Content)
     }

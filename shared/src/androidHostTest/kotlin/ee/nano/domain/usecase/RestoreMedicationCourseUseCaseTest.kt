@@ -5,6 +5,7 @@ import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.RemovedMedicationCourse
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
@@ -58,7 +59,7 @@ class RestoreMedicationCourseUseCaseTest {
         DeleteMedicationCourseUseCase(medications, reminders, router).deleteRestorably(entry, targetUid)
     }
 
-    private fun restore(medications: IMedicationRepository, removed: ee.nano.domain.model.RemovedMedicationCourse) = runBlocking {
+    private fun restore(medications: IMedicationRepository, removed: RemovedMedicationCourse) = runBlocking {
         RestoreMedicationCourseUseCase(medications, reminders, router)(removed) { "Mari" }
     }
 

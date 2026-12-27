@@ -3,6 +3,7 @@ package ee.nano.testsupport
 import ee.nano.quality.prepare
 import ee.nano.quality.viewModelBases
 import ee.nano.quality.viewModelClasses
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,7 +47,7 @@ class ViewModelFactoriesTest {
         return Regex("""\b(?:$names)\s*\(|::(?:$names)\b""").findAll(code)
     }
 
-    private fun kotlinFiles(roots: List<String>): List<Pair<String, java.io.File>> {
+    private fun kotlinFiles(roots: List<String>): List<Pair<String, File>> {
         val root = checkNotNull(repoFile("shared/src").parentFile?.parentFile)
         return roots.map { repoPath(it) }.filter { it.isDirectory }
             .flatMap { it.walkTopDown() }

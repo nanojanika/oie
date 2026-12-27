@@ -14,7 +14,7 @@ import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.NonCancellable
@@ -36,7 +36,7 @@ internal class RemoteDeleteOutbox(
     private val liveSends = HashMap<Long, Deferred<Exception?>>()
 
     fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = UNDISPATCHED) {
             val tombstone = PendingRemoteCleanup.tombstone(kind, remoteId, targetUid, clock())
             var rowId: Long? = null
             val sending = order.withLock {
@@ -63,7 +63,7 @@ internal class RemoteDeleteOutbox(
                 }
             }
         }
-        sends.forEach { scope.launch(start = CoroutineStart.UNDISPATCHED) { settle(it.tombstone, it.rowId, it.sending) } }
+        sends.forEach { scope.launch(start = UNDISPATCHED) { settle(it.tombstone, it.rowId, it.sending) } }
     }
 
     private class LiveSend(val tombstone: PendingRemoteCleanup, val rowId: Long, val sending: Deferred<Exception?>)
@@ -88,7 +88,7 @@ internal class RemoteDeleteOutbox(
     }
 
     fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = UNDISPATCHED) {
             try {
                 dropRemoteDelete(kind, remoteId, targetUid)
             } finally {
@@ -104,7 +104,7 @@ internal class RemoteDeleteOutbox(
     }
 
     fun forgetRemoteDeleteUnlessKept(kind: String, remoteId: Long, targetUid: String?, keptBeside: List<Long>, upload: () -> Unit) {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = UNDISPATCHED) {
             order.withLock {
                 val kept = keptBeside.isNotEmpty() && try {
                     val queued = pendingCleanups.getPendingRemoteCleanups()
@@ -142,7 +142,7 @@ internal class RemoteDeleteOutbox(
 
     private fun issue(kind: String, uid: String, remoteId: Long, targetUid: String?): Deferred<Exception?> {
         writes.order.noteDeleteIssued(Tombstone(kind, targetUid, remoteId))
-        return scope.async(start = CoroutineStart.UNDISPATCHED) {
+        return scope.async(start = UNDISPATCHED) {
             try {
                 writes.send(kind, uid, remoteId)
                 null

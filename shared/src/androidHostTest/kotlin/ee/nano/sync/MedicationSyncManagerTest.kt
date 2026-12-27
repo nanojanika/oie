@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import ee.nano.testsupport.AppLogRule
 import ee.nano.util.DefaultClock
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
@@ -29,12 +30,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MedicationSyncManagerTest {
 
-    @get:org.junit.Rule
+    @get:Rule
     val appLog = AppLogRule()
 
     private val fake = FakeFirestore()
@@ -453,6 +455,6 @@ class MedicationSyncManagerTest {
         val takenLog = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenByUid = ME)
         val FACT_ID = medicationTakenFactId(51L, "2026-05-04")
         const val RECORDED = 1_758_000_000_123L
-        val RECORDED_TIMESTAMP = com.google.firebase.Timestamp(1_758_000_000L, 123_000_000)
+        val RECORDED_TIMESTAMP = Timestamp(1_758_000_000L, 123_000_000)
     }
 }

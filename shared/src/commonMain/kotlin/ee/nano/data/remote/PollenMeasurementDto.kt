@@ -25,11 +25,7 @@ fun PollenMeasurementDto.toDomain(): PollenMeasurement? {
     )
 }
 
-private fun startsWithIsoDay(measured: String): Boolean = try {
-    LocalDate.parse(measured.take(ISO_DATE_LENGTH))
-    true
-} catch (_: IllegalArgumentException) {
-    false
-}
+private fun startsWithIsoDay(measured: String): Boolean =
+    LocalDate.Formats.ISO.parseOrNull(measured.take(ISO_DATE_LENGTH)) != null
 
 private const val ISO_DATE_LENGTH = 10

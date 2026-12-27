@@ -22,7 +22,7 @@ import ee.nano.data.remote.profileCardToFirestore
 import ee.nano.data.remote.relationRequestToFirestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -565,7 +565,7 @@ class RelationSyncManager(
 
 internal fun CoroutineScope.issueWithoutWaiting(write: suspend () -> Unit) {
     var failure: Exception? = null
-    launch(start = CoroutineStart.UNDISPATCHED) {
+    launch(start = UNDISPATCHED) {
         try {
             write()
         } catch (e: CancellationException) {

@@ -11,6 +11,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
 import ee.nano.testsupport.FakePollenRepository
 import ee.nano.testsupport.FakeSyncRoles
@@ -142,7 +143,7 @@ class PollenUiStateTest {
     fun `a first visit reuses what start-up loaded, and Refresh asks afresh`() = runTest(dispatcher) {
         var calls = 0
         var freshCalls = 0
-        val counting = object : ee.nano.domain.repository.IPollenRepository by repository {
+        val counting = object : IPollenRepository by repository {
             override suspend fun getPollenData(range: String, station: PollenStation): List<PollenMeasurement> {
                 calls++
                 return repository.getPollenData(range, station)

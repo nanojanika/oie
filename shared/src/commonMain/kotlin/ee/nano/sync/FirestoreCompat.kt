@@ -9,7 +9,7 @@ import dev.gitlive.firebase.firestore.Timestamp
 import dev.gitlive.firebase.firestore.WriteBatch
 import ee.nano.data.remote.getLong
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +35,7 @@ private fun Query.addSnapshotListener(
     listener: (QuerySnapshot?, FirebaseFirestoreException?) -> Unit,
 ): ListenerRegistration {
     val scope = listenerScope()
-    val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    val job = scope.launch(start = UNDISPATCHED) {
         snapshots(includeMetadataChanges)
             .catch { error ->
                 val firestoreError = error as? FirebaseFirestoreException
@@ -61,7 +61,7 @@ private fun DocumentReference.addSnapshotListener(
     listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit,
 ): ListenerRegistration {
     val scope = listenerScope()
-    val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    val job = scope.launch(start = UNDISPATCHED) {
         snapshots(includeMetadataChanges)
             .catch { error ->
                 val firestoreError = error as? FirebaseFirestoreException

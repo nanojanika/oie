@@ -4,6 +4,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
@@ -48,7 +49,7 @@ class CalendarCatalogSharingTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
-        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns symptoms
         every { symptomCatalog.getAllCustomIcons() } returns icons
         every { medications.getAllMedications(any()) } returns medicationRecords

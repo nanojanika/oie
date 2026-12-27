@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import androidx.lifecycle.ViewModel
 import ee.nano.data.local.UserProfileStore
 import ee.nano.testsupport.daysAgo
 import ee.nano.testsupport.today
@@ -462,7 +463,7 @@ class SyncViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         val before = sync.calls.toList()
 
-        androidx.lifecycle.ViewModel::class.java.getDeclaredMethod("onCleared")
+        ViewModel::class.java.getDeclaredMethod("onCleared")
             .apply { isAccessible = true }
             .invoke(viewModel)
         dispatcher.scheduler.advanceUntilIdle()

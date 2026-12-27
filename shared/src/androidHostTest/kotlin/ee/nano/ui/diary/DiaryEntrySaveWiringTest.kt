@@ -12,6 +12,7 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -22,6 +23,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -55,7 +57,7 @@ class DiaryEntrySaveWiringTest {
         diaryEntries.answerTransactionsWithSteps()
         Dispatchers.setMain(testDispatcher)
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
-        every { profileStore.profileFlow } returns kotlinx.coroutines.flow.MutableStateFlow(ee.nano.domain.model.UserProfile())
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())

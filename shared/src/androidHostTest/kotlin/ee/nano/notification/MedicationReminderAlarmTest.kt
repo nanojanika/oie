@@ -52,8 +52,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.atTime
 import kotlinx.datetime.plus
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.TransitionHandler.Companion.USE_OFFSET_BEFORE
+import java.time.ZoneId
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -186,8 +189,8 @@ class MedicationReminderAlarmTest {
         scheduler.scheduleReminder(entry(id = 20L, reminderTime = "08:00"), "Zyrtec", isCustom = false)
 
         val trigger = Instant.fromEpochMilliseconds(alarms().single().triggerAtMs)
-        assertEquals(LocalTime(8, 0), trigger.toLocalDateTime(kotlinx.datetime.TimeZone.of("Europe/Tallinn")).time)
-        assertNotEquals(LocalTime(8, 0), trigger.toLocalDateTime(kotlinx.datetime.TimeZone.of(DEVICE_ZONE)).time)
+        assertEquals(LocalTime(8, 0), trigger.toLocalDateTime(TimeZoneContext.System.get("Europe/Tallinn")).time)
+        assertNotEquals(LocalTime(8, 0), trigger.toLocalDateTime(TimeZoneContext.System.get(DEVICE_ZONE)).time)
     }
 
     @Test
@@ -326,7 +329,7 @@ class MedicationReminderAlarmTest {
         assertEquals(
             setOf(LocalTime(8, 0), LocalTime(20, 30)),
             alarms().map {
-                Instant.fromEpochMilliseconds(it.triggerAtMs).toLocalDateTime(kotlinx.datetime.TimeZone.of("Europe/Tallinn")).time
+                Instant.fromEpochMilliseconds(it.triggerAtMs).toLocalDateTime(TimeZoneContext.System.get("Europe/Tallinn")).time
             }.toSet()
         )
     }
@@ -334,7 +337,7 @@ class MedicationReminderAlarmTest {
     @Test
     fun `a zone change shortly after a delivered reminder does not deliver it again`() {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
-        val tenMinutesAgo = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Tallinn")).minusMinutes(10)
+        val tenMinutesAgo = java.time.LocalTime.now(ZoneId.of("Europe/Tallinn")).minusMinutes(10)
         val stored = entry(id = 0L, medicationId = medId, startDate = DateUtils.daysAgo(2))
             .copy(reminderTime = "%02d:%02d".format(tenMinutesAgo.hour, tenMinutesAgo.minute))
         val entryId = insertEntry(stored)
@@ -736,7 +739,7 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `a reminder dismissed too close to midnight is not snoozed into the next day`() {
-        clock.now = clock.now.toLocalDateTime(DateUtils.APP_ZONE).date.atTime(23, 45).toInstant(DateUtils.APP_ZONE)
+        clock.now = clock.now.toLocalDateTime(DateUtils.APP_ZONE).date.atTime(23, 45).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE)
 
         assertFalse(scheduler.snoozeReminder(shown(25L)))
         assertTrue(alarms().isEmpty())
@@ -824,7 +827,7 @@ class MedicationReminderAlarmTest {
         val takenIntent = shadowOf(shadowOf(notificationManager).getNotification(notificationCode).actions.single().actionIntent).savedIntent
         assertEquals(doseDay, takenIntent.getStringExtra(MedicationReminderReceiver.EXTRA_DOSE_DAY))
 
-        clock.now = LocalDate.parse(doseDay).plus(1, DateTimeUnit.DAY).atTime(0, 5).toInstant(DateUtils.APP_ZONE)
+        clock.now = LocalDate.parse(doseDay).plus(1, DateTimeUnit.DAY).atTime(0, 5).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE)
         val nextDay = DateUtils.today(clock)
         receive(MedicationReminderReceiver(), takenIntent)
 
@@ -898,7 +901,7 @@ class MedicationReminderAlarmTest {
     private fun TestClock.millis(): Long = now.toEpochMilliseconds()
 
     private fun clockAtTallinnNoon() {
-        clock.now = clock.now.toLocalDateTime(DateUtils.APP_ZONE).date.atTime(12, 0).toInstant(DateUtils.APP_ZONE)
+        clock.now = clock.now.toLocalDateTime(DateUtils.APP_ZONE).date.atTime(12, 0).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE)
     }
 
     private fun snooze(entryId: Long): Boolean {

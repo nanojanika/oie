@@ -29,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.ChildLinkPreview
@@ -39,7 +40,7 @@ import ee.nano.domain.sync.GeneratedPairingCode
 @OptIn(ExperimentalCoroutinesApi::class)
 class RelationSyncManagerTest {
 
-    @get:org.junit.Rule
+    @get:Rule
     val appLog = AppLogRule()
 
     private val fake = FakeFirestore()

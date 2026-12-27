@@ -5,6 +5,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
@@ -131,7 +132,7 @@ class MarkMedicationTakenUseCaseTest {
     @Test
     fun `a course id with no stored course marks nothing, uploads nothing and completes nothing`() {
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)))
-        val missing = object : ee.nano.domain.repository.IMedicationRepository by medications {
+        val missing = object : IMedicationRepository by medications {
             override suspend fun getMedicationEntry(id: Long): MedicationEntry? = null
         }
 

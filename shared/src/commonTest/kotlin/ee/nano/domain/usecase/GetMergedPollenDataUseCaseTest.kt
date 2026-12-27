@@ -5,6 +5,7 @@ import ee.nano.domain.model.MeasuredPollenFailure
 import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.enum.ForecastDisposition
+import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
 import ee.nano.testsupport.today
 import ee.nano.domain.enum.PollenForecastLocation
@@ -32,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalAtomicApi::class)
 class GetMergedPollenDataUseCaseTest {
@@ -81,7 +83,7 @@ class GetMergedPollenDataUseCaseTest {
     }
 
     private val birch = 48
-    private fun day(offset: Int) = ee.nano.util.DateUtils.addDays(ee.nano.util.DateUtils.today(), offset)
+    private fun day(offset: Int) = DateUtils.addDays(DateUtils.today(), offset)
     private fun measured(date: String, value: String = "10.0") =
         PollenMeasurement(measured = "$date 12:00:00", value = value, station = 23, indicator = birch)
     private fun forecastFor(vararg dates: String) = createSnapshot(dates.first(), birch, 99.0).let { base ->
@@ -120,7 +122,7 @@ class GetMergedPollenDataUseCaseTest {
 
         assertEquals(mapOf(day(-6) to false), result)
         assertTrue(mockPollenRepo.lastRange.endsWith(
-            ee.nano.util.DateUtils.isoToApiFormat(day(0))
+            DateUtils.isoToApiFormat(day(0))
         ), "the lookup must run on to today")
     }
 
@@ -421,7 +423,7 @@ class GetMergedPollenDataUseCaseTest {
     @Test
     fun `forStations keeps the measured rows the single-station merge keeps`() = runTest {
         val today = "2026-07-20"
-        val clock = TestClock(kotlin.time.Instant.parse("${today}T09:00:00Z"))
+        val clock = TestClock(Instant.parse("${today}T09:00:00Z"))
         mockPollenRepo.dataByStation[PollenStation.TARTU] = listOf(
             PollenMeasurement(measured = "2026-07-20 12:00:00", value = "0", station = 25, indicator = 48),
             PollenMeasurement(measured = "2026-07-19 12:00:00", value = "0", station = 25, indicator = 48),

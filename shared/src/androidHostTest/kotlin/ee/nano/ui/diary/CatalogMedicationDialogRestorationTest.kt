@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -105,7 +106,7 @@ class CatalogMedicationDialogRestorationTest {
         composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Catalog(
         medications: List<MedicationRecord>,
         onAdd: (MedicationRecord) -> Unit = {},

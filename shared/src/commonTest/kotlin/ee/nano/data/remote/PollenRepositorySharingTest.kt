@@ -23,6 +23,7 @@ import ee.nano.util.DateUtils
 import kotlinx.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -442,7 +443,7 @@ class PollenRepositorySharingTest {
             val answer = gate
             try {
                 return answer.await()
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 cancelled++
                 throw e
             }

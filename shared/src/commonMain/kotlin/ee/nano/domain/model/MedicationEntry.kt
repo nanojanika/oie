@@ -70,12 +70,7 @@ fun MedicationSchedule.dayKeyedBounds(): Pair<String, String?>? {
     return (start to end).takeIf { isIsoDay(start) && (end == null || isIsoDay(end)) }
 }
 
-private fun isIsoDay(text: String): Boolean = text.length == ISO_DAY_LENGTH && try {
-    LocalDate.parse(text, DateUtils.isoFormatter)
-    true
-} catch (_: IllegalArgumentException) {
-    false
-}
+private fun isIsoDay(text: String): Boolean = text.length == ISO_DAY_LENGTH && DateUtils.isoFormatter.parseOrNull(text) != null
 
 private const val ISO_DAY_LENGTH = 10
 

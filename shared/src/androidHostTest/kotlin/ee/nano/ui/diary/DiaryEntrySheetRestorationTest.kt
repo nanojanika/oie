@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.SaverScope
@@ -97,7 +98,7 @@ class DiaryEntrySheetRestorationTest {
         assertEquals(picked.toList(), restored.toList())
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Sheet(data: DiaryInitialData, onSave: (DiaryEntry, List<DiarySymptom>) -> Unit) {
         CompositionLocalProvider(LocalAppLanguage provides lang) {
             MaterialTheme {

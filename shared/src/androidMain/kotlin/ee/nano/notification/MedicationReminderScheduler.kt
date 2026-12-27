@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.TransitionHandler.Companion.USE_OFFSET_BEFORE
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 
@@ -314,7 +315,7 @@ class MedicationReminderScheduler(
         val todayTrigger = LocalDateTime(
             clock.nowInstant().toLocalDateTime(DateUtils.APP_ZONE).date,
             reminderTime,
-        ).toInstant(DateUtils.APP_ZONE).toEpochMilliseconds()
+        ).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE).toEpochMilliseconds()
 
         scheduleNextReminder(entry, medicationName, todayTrigger, personName, isCustom)
     }

@@ -62,6 +62,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import ee.nano.domain.model.SymptomRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,7 +156,7 @@ class SymptomPollenValuesLayoutTest {
                 config.getOrNull(SemanticsProperties.StateDescription),
                 config.isMergingSemanticsOfDescendants,
                 config.map { it.key.name }.sorted(),
-                "%.1f,%.1f,%.1f,%.1f".format(java.util.Locale.ROOT, bounds.left, bounds.top, bounds.right, bounds.bottom)
+                "%.1f,%.1f,%.1f,%.1f".format(Locale.ROOT, bounds.left, bounds.top, bounds.right, bounds.bottom)
             ).joinToString(" / ")
             node.children.forEach(::visit)
         }
@@ -163,7 +164,7 @@ class SymptomPollenValuesLayoutTest {
         return out
     }
 
-    private data class Case(val width: androidx.compose.ui.unit.Dp, val fontScale: Float, val lang: AppLanguage, val symptoms: Int)
+    private data class Case(val width: Dp, val fontScale: Float, val lang: AppLanguage, val symptoms: Int)
 
     private companion object {
         const val OLD = 0

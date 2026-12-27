@@ -1,6 +1,7 @@
 package ee.nano.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))
         }
-        val transparent = android.graphics.Color.TRANSPARENT
+        val transparent = Color.TRANSPARENT
         if (darkTheme) {
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.dark(transparent),

@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -184,7 +185,7 @@ class UnifiedEntrySheetTest {
         var hostState by mutableStateOf(baseState)
         showHost({ hostState }, undo)
 
-        composeRule.onNodeWithTag(UNIFIED_MARKED_DAY_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch))
+        composeRule.onNodeWithTag(UNIFIED_MARKED_DAY_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
         composeRule.onNodeWithTag(UNIFIED_MARKED_DAY_TAG).performClick()
         composeRule.onNodeWithTag(UNIFIED_SAVE_TAG).performClick()
         composeRule.waitForIdle()

@@ -16,6 +16,7 @@ import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.SystemMessage
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.notification.NotificationChannels
+import ee.nano.shared.R
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.navigation.LaunchNavigation
 import org.junit.After
@@ -66,7 +67,7 @@ class SystemMessageNotifierLaunchTest {
             val kindId = checkNotNull(Shared.systemNotificationKindId(type))
             val notification = checkNotNull(shadowOf(manager).getNotification("kid", kindId))
             assertEquals(NotificationChannels.SYSTEM_CHANNEL_ID, notification.channelId)
-            assertEquals("the app's own small icon", ee.nano.shared.R.drawable.ic_notification, notification.smallIcon.resId)
+            assertEquals("the app's own small icon", R.drawable.ic_notification, notification.smallIcon.resId)
             val tap = shadowOf(checkNotNull(notification.contentIntent))
             assertTrue("the tap's PendingIntent is immutable", tap.isImmutable)
             assertTrue(tap.isActivity)

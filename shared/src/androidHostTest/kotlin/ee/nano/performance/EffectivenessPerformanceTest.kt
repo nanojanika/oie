@@ -15,6 +15,7 @@ import ee.nano.testsupport.SEASON_START_DATE
 import ee.nano.testsupport.SeasonFixture
 import ee.nano.testsupport.repoFile
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -135,7 +136,7 @@ class EffectivenessPerformanceTest {
         (values[values.size / 2 - 1] + values[values.size / 2]) / 2.0
     }
 
-    private fun Double.format(): String = "%.3f".format(java.util.Locale.ROOT, this)
+    private fun Double.format(): String = "%.3f".format(Locale.ROOT, this)
 
     private fun assertBaselineSourceIsPinned() {
         val source = repoFile("shared/src/commonMain/kotlin/ee/nano/domain/analysis/CorrelationAnalyzer.kt")

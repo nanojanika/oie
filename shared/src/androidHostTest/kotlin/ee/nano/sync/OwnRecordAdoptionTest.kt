@@ -21,7 +21,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -99,7 +102,7 @@ class OwnRecordAdoptionTest {
     fun `nothing is adopted while an account deletion runs - all of it once the guard is released`() {
         val guard = AccountDeletionGuard()
         adoption(guard = guard)
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
         val deletion = scope.launch { guard.runIfFree(false) { release.await(); false } }
         own.start(UID, TODAY)
         fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
@@ -116,11 +119,11 @@ class OwnRecordAdoptionTest {
     @Test
     fun `an adoption pass a deletion overtakes stops before its next write`() {
         val guard = AccountDeletionGuard()
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
-        var deletion: kotlinx.coroutines.Job? = null
+        val release = CompletableDeferred<Unit>()
+        var deletion: Job? = null
         wipe.adoption = {
             if (deletion == null) {
-                deletion = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { guard.runIfFree(false) { release.await(); false } }
+                deletion = scope.launch(start = UNDISPATCHED) { guard.runIfFree(false) { release.await(); false } }
             }
             OwnAdoption.WROTE
         }
@@ -144,7 +147,7 @@ class OwnRecordAdoptionTest {
         wipe.adoption = {
             if (!deleted) {
                 deleted = true
-                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { guard.runIfFree(false) { false } }
+                scope.launch(start = UNDISPATCHED) { guard.runIfFree(false) { false } }
             }
             OwnAdoption.WROTE
         }

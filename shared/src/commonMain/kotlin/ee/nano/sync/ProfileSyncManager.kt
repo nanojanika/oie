@@ -1,4 +1,4 @@
-@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class, kotlin.uuid.ExperimentalUuidApi::class)
+@file:OptIn(ExperimentalAtomicApi::class, ExperimentalUuidApi::class)
 
 package ee.nano.sync
 
@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlin.math.absoluteValue
 import ee.nano.util.AppLog

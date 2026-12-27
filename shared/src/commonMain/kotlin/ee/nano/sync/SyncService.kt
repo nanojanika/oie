@@ -30,7 +30,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -310,7 +310,7 @@ class SyncService internal constructor(
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog, remoteOnly: Boolean) {
         val fact = Tombstone(KIND_DELETE_MEDICATION_TAKEN_LOG, uid, medicationTakenFactId(log.medicationEntryId, log.date))
         liveWrite(uid, fact, remoteOnly, log.copy(updatedAt = sendTime(0L))) { current, isDep, sent ->
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            scope.launch(start = UNDISPATCHED) {
                 try {
                     medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, sent, isDep)
                     _uploaded.tryEmit(SentRecord.TakenFact(log.medicationEntryId, log.date))

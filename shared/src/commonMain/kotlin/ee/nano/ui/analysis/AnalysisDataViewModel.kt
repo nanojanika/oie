@@ -1,4 +1,4 @@
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+@file:OptIn(ExperimentalUuidApi::class)
 
 package ee.nano.ui.analysis
 
@@ -8,9 +8,9 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.medicationChoiceOf
 import ee.nano.domain.usecase.ObservePersonCoursesUseCase
 import ee.nano.domain.model.MeasuredPollenFailure
-import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppLanguage.ET
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DiaryEntry
@@ -79,6 +79,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val TAG = "AnalysisDataViewModel"
@@ -356,7 +357,7 @@ class AnalysisDataViewModel(
     ) { _, _, _ -> }.mapLatest {
         try {
             keys.filterTo(LinkedHashSet()) { key ->
-                buildPersonExportBlock(key, startDate, endDate, emptySet(), AppLanguage.ET).allergensByDate.isNotEmpty()
+                buildPersonExportBlock(key, startDate, endDate, emptySet(), ET).allergensByDate.isNotEmpty()
             }
         } catch (e: CancellationException) {
             throw e
@@ -368,7 +369,7 @@ class AnalysisDataViewModel(
 
     fun exportCsv(
         action: CsvExportAction,
-        lang: AppLanguage = AppLanguage.ET,
+        lang: AppLanguage = ET,
         selectedKeys: Set<String> = setOf("self")
     ) {
         val state = _dataState.value

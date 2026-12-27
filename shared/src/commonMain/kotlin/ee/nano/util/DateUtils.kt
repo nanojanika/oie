@@ -7,6 +7,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.format.DateTimeComponents
@@ -45,7 +46,7 @@ object DateUtils {
         alternativeParsing({ offsetHours() }) { offset(UtcOffset.Formats.ISO) }
     }
 
-    val APP_ZONE: TimeZone = TimeZone.of("Europe/Tallinn")
+    val APP_ZONE: TimeZone = TimeZoneContext.System.get("Europe/Tallinn")
 
     fun today(clock: IClock): String =
         isoFormatter.format(clock.nowInstant().toLocalDateTime(APP_ZONE).date)

@@ -1,4 +1,4 @@
-@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+@file:OptIn(ExperimentalAtomicApi::class)
 
 package ee.nano.sync
 
@@ -19,6 +19,8 @@ import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.sync.SyncedCollection
+import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
+import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndUpdate
 
 internal class PendingRemoteCleanupFlusher(
@@ -219,7 +222,7 @@ internal class PendingRemoteCleanupFlusher(
                     diaryEntries.getEntryWithRows(survivor.id)?.let { now ->
                         val symptomIds = now.symptoms.map { it.symptomId }.toSet()
                         val records = symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
-                        sendUnlessSuperseded(uid, SyncedCollection.DIARY_ENTRIES, now.entry.id, now.entry.updatedAt) {
+                        sendUnlessSuperseded(uid, DIARY_ENTRIES, now.entry.id, now.entry.updatedAt) {
                             diaryWrites.uploadDiaryEntryFullAwait(uid, now.entry, now.symptoms, now.allergens, records)
                         }
                     }
@@ -245,7 +248,7 @@ internal class PendingRemoteCleanupFlusher(
                     }
                     if (merged != fresh) dayMarks.updateSymptomMark(merged)
                     val sent = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
-                    sendUnlessSuperseded(uid, SyncedCollection.SYMPTOM_MARKS, sent.id, sent.updatedAt) { diaryWrites.uploadSymptomMarkAwait(uid, sent) }
+                    sendUnlessSuperseded(uid, SYMPTOM_MARKS, sent.id, sent.updatedAt) { diaryWrites.uploadSymptomMarkAwait(uid, sent) }
                 }
                 plan.loserIds.forEach { diaryWrites.deleteSymptomMarkRemoteAwait(uid, it) }
             }
@@ -277,7 +280,7 @@ internal class PendingRemoteCleanupFlusher(
         }
     }
 
-    private suspend fun serverStamp(uid: String, entryId: Long): Long? = stamps.serverUpdatedAt(uid, SyncedCollection.DIARY_ENTRIES, entryId)
+    private suspend fun serverStamp(uid: String, entryId: Long): Long? = stamps.serverUpdatedAt(uid, DIARY_ENTRIES, entryId)
 
     private suspend fun restoredCopyStamp(tombstone: PendingRemoteCleanup, uid: String): Long? =
         if (restoreCheck.needsCheck(tombstone.survivorId)) stamps.serverUpdatedAt(uid, collectionOf(tombstone.kind), tombstone.loserId) else null

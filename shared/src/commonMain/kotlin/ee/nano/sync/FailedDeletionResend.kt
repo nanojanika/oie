@@ -24,7 +24,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,7 +139,7 @@ internal class FailedDeletionResend(
     private fun writeBack(db: FirebaseFirestore, paths: List<String>) {
         val batch = db.batch()
         paths.forEach { path -> read.getValue(path).let { (ref, data) -> batch.setRaw(ref, data) } }
-        val commit = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        val commit = scope.launch(start = UNDISPATCHED) {
             try {
                 batch.commit()
                 documents.forget(paths)

@@ -7,6 +7,7 @@ import ee.nano.testsupport.TestClock
 import ee.nano.util.DateUtils
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.TransitionHandler.Companion.USE_OFFSET_BEFORE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -304,7 +305,7 @@ class ReminderPlanningRegressionTest {
     ): Long {
         val parts = date.split("-").map(String::toInt)
         return LocalDateTime(parts[0], parts[1], parts[2], hour, minute, second, millisecond * 1_000_000)
-            .toInstant(DateUtils.APP_ZONE)
+            .toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE)
             .toEpochMilliseconds()
     }
 

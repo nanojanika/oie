@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,8 +168,8 @@ class AppNavigationTest {
 
     private fun itemsLeftToRight() = composeRule.onAllNodesSorted { it.boundsInRoot.left }
 
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesSorted(
-        position: (androidx.compose.ui.semantics.SemanticsNode) -> Float
+    private fun ComposeContentTestRule.onAllNodesSorted(
+        position: (SemanticsNode) -> Float
     ) = onAllNodes(isSelectable()).fetchSemanticsNodes().sortedBy(position)
 
     private fun label(section: NavSection, lang: AppLanguage) = AppStrings.get(section.labelKey, lang)

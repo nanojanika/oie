@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
@@ -311,7 +312,7 @@ class ForecastViewsTest {
     private fun anyDayTotal(lang: AppLanguage) =
         hasContentDescription(AppStrings.get("severity.day_total_cd", lang).substringBefore("{total}"), substring = true)
 
-    private fun setContent(lang: AppLanguage, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun setContent(lang: AppLanguage, content: @Composable () -> Unit) {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme { content() }

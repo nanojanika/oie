@@ -272,9 +272,9 @@ data class SeasonFixture(
         ).mapValues { (_, records) ->
             records.map {
                 when (it) {
-                    is ee.nano.domain.model.DiaryEntry -> it.stationId
-                    is ee.nano.domain.model.SymptomMark -> it.stationId
-                    is ee.nano.domain.model.QuickMark -> it.stationId
+                    is DiaryEntry -> it.stationId
+                    is SymptomMark -> it.stationId
+                    is QuickMark -> it.stationId
                     else -> error("unexpected record type")
                 }
             }.toSet()

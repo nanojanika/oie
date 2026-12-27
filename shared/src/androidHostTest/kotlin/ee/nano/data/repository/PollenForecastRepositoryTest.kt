@@ -17,7 +17,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -107,7 +107,7 @@ class PollenForecastRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         val repo = repository(TestClock(tenAm)) { gate.await(); snapshot }
 
-        val results = (1..3).map { async(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("tartu") } }
+        val results = (1..3).map { async(start = UNDISPATCHED) { repo.getLatestForecast("tartu") } }
         assertEquals(1, calls["tartu"])
         gate.complete(Unit)
 
@@ -138,7 +138,7 @@ class PollenForecastRepositoryTest {
         val repo = repository(TestClock(tenAm)) { gate.await(); throw IOException("offline") }
 
         val results = (1..3).map {
-            async(start = CoroutineStart.UNDISPATCHED) { runCatching { repo.getLatestForecast("tartu") } }
+            async(start = UNDISPATCHED) { runCatching { repo.getLatestForecast("tartu") } }
         }
         gate.complete(Unit)
 
@@ -157,7 +157,7 @@ class PollenForecastRepositoryTest {
         val repo = repository(TestClock(tenAm), timeout = 100.milliseconds) { awaitCancellation() }
 
         val results = (1..3).map {
-            async(start = CoroutineStart.UNDISPATCHED) { runCatching { repo.getLatestForecast("johvi") } }
+            async(start = UNDISPATCHED) { runCatching { repo.getLatestForecast("johvi") } }
         }
         val failures = withTimeout(5_000) { results.awaitAll() }.map { it.exceptionOrNull() }
 
@@ -176,8 +176,8 @@ class PollenForecastRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         val repo = repository(TestClock(tenAm)) { gate.await(); snapshot }
 
-        val cancelled = launch(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
-        val waiting = async(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
+        val cancelled = launch(start = UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
+        val waiting = async(start = UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
         cancelled.cancelAndJoin()
         gate.complete(Unit)
 
@@ -208,9 +208,9 @@ class PollenForecastRepositoryTest {
         val repo = repository(TestClock(tenAm)) { CompletableDeferred<PollenForecastSnapshot>().also { gates += it }.await() }
         val newer = mockk<PollenForecastSnapshot>()
 
-        val first = async(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("tallinn") }
+        val first = async(start = UNDISPATCHED) { repo.getLatestForecast("tallinn") }
         repo.invalidate("tallinn")
-        val refreshed = async(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("tallinn") }
+        val refreshed = async(start = UNDISPATCHED) { repo.getLatestForecast("tallinn") }
         assertEquals(2, calls["tallinn"])
 
         gates[1].complete(newer)

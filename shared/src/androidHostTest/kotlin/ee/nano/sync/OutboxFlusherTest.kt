@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.domain.model.statusOn
+import ee.nano.util.DateUtils
 import ee.nano.util.DefaultClock
 import ee.nano.testsupport.today
 import ee.nano.domain.sync.RemoteDeleteQueue
@@ -12,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.repository.DayMarkRepositoryImpl
 import ee.nano.data.repository.DiaryEntryRepositoryImpl
+import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.MonotonicRowStamp
 import ee.nano.data.repository.OutboxRepositoryImpl
@@ -44,7 +46,7 @@ import ee.nano.testsupport.RobolectricSdk
 import ee.nano.testsupport.closedRestoreCheck
 import ee.nano.testsupport.openRestoreCheck
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -105,7 +107,7 @@ class OutboxFlusherTest {
 
     private fun TestScope.deletion(finish: Boolean = false, wipeFailed: Boolean = false): CompletableDeferred<Unit> {
         val release = CompletableDeferred<Unit>()
-        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        backgroundScope.launch(start = UNDISPATCHED) {
             guard.runIfFree(Unit) {
                 release.await()
                 if (finish) guard.remoteFinished()
@@ -207,7 +209,7 @@ class OutboxFlusherTest {
     @Test
     fun `a one-day course completed while its upload was on the way queues that status, derived from the copy just written`() = outboxTest {
         sync.currentUid.value = ME
-        val today = ee.nano.util.DateUtils.today()
+        val today = DateUtils.today()
         medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
         val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = today, endDate = today, remoteId = 77))
         sync.duringAwait = { call ->
@@ -987,7 +989,7 @@ class OutboxFlusherTest {
         val wipe = CompletableDeferred<Unit>()
         restartAfterDeletion(AccountDeletionMarker.Phase.LOCAL) {
             wipe.await()
-            ee.nano.data.repository.LocalDataWipeImpl(dao).clearAllUserData()
+            LocalDataWipeImpl(dao).clearAllUserData()
             guard.localWiped(ME)
             guard.markers.finished()
         }

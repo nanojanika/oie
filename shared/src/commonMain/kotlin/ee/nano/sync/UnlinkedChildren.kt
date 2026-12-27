@@ -1,4 +1,4 @@
-@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+@file:OptIn(ExperimentalAtomicApi::class)
 
 package ee.nano.sync
 
@@ -8,6 +8,7 @@ import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 

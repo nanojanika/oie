@@ -1,7 +1,15 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.enum.AnalysisViewMode
+import ee.nano.domain.enum.AnalysisViewMode.GRAPH
+import ee.nano.domain.enum.AnalysisViewMode.TABLE
 import ee.nano.domain.enum.PollenIndicator
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.analysis.CsvExportAction.SAVE
+import ee.nano.ui.analysis.CsvExportAction.SHARE
+import ee.nano.ui.analysis.SaveOutcome.CANCELLED
+import ee.nano.ui.analysis.SaveOutcome.FAILED
+import ee.nano.ui.analysis.SaveOutcome.SAVED
 import ee.nano.ui.common.CheckboxMenuItem
 import ee.nano.ui.common.MedicationSelector
 import ee.nano.ui.common.MonitoredSymptomSelector
@@ -114,13 +122,13 @@ fun AnalysisDataContent(
         }
 
         ActionBar(
-            onExport    = if (viewMode == AnalysisViewMode.TABLE) ({ onEvent(AnalysisEvent.ExportRequested) }) else null,
+            onExport    = if (viewMode == TABLE) ({ onEvent(AnalysisEvent.ExportRequested) }) else null,
             modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
             zoomLevel   = uiState.zoomLevel,
             onZoomIn    = { onEvent(AnalysisEvent.ZoomIn) },
             onZoomOut   = { onEvent(AnalysisEvent.ZoomOut) },
             onZoomReset = { onEvent(AnalysisEvent.ZoomReset) },
-            showZoomControls = viewMode == AnalysisViewMode.GRAPH,
+            showZoomControls = viewMode == GRAPH,
             compactHeight = compactHeight
         )
     }
@@ -246,11 +254,11 @@ internal fun AnalysisExportHost(
         onDismiss = onCloseSheet,
         onSave = {
             onCloseSheet()
-            viewModel.exportCsv(CsvExportAction.SAVE, lang, exportKeys)
+            viewModel.exportCsv(SAVE, lang, exportKeys)
         },
         onShare = {
             onCloseSheet()
-            viewModel.exportCsv(CsvExportAction.SHARE, lang, exportKeys)
+            viewModel.exportCsv(SHARE, lang, exportKeys)
         }
     )
 }
@@ -266,11 +274,11 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
     platform = rememberCsvExportPlatform { destination ->
         if (destination == null) {
             viewModel.discardPendingSave()
-            tell(SaveOutcome.CANCELLED)
+            tell(CANCELLED)
         } else {
             viewModel.savePendingTo(destination) { saved ->
                 if (!saved) {
-                    tell(SaveOutcome.FAILED)
+                    tell(FAILED)
                 } else {
                     platform.confirmSaved(destination) { outcome ->
                         viewModel.settleSave(destination, outcome)
@@ -304,9 +312,9 @@ private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
 }
 
 internal fun saveOutcomeMessageKey(outcome: SaveOutcome): Pair<String, Boolean> = when (outcome) {
-    SaveOutcome.SAVED -> "analysis.export_save_success" to false
-    SaveOutcome.CANCELLED -> "analysis.export_save_cancelled" to false
-    SaveOutcome.FAILED -> "analysis.export_save_failed" to true
+    SAVED -> "analysis.export_save_success" to false
+    CANCELLED -> "analysis.export_save_cancelled" to false
+    FAILED -> "analysis.export_save_failed" to true
 }
 
 @Composable
@@ -385,7 +393,7 @@ private fun DataContentArea(
     uiState:      AnalysisDataUiState,
     viewMode:     AnalysisViewMode,
     monitoredSymptomIds: Set<Long>,
-    allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
+    allSymptoms:  List<SymptomRecord>,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
     largeWindow:  Boolean         = false
@@ -459,7 +467,7 @@ private fun DataContentArea(
                     }
                 }
 
-                viewMode == AnalysisViewMode.GRAPH -> {
+                viewMode == GRAPH -> {
                     val colorScheme = MaterialTheme.colorScheme
                     val series = buildChartSeries(
                         uiState, lang,
@@ -498,7 +506,7 @@ private fun DataContentArea(
 
 internal fun buildChartSeries(
     uiState: AnalysisDataUiState,
-    lang: ee.nano.util.AppLanguage,
+    lang: AppLanguage,
     seriesColor: (PollenIndicator) -> Color,
     sumColor: Color
 ): List<ChartSeries> {

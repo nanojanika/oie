@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import android.content.Context
 import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.StartView
 import ee.nano.testsupport.AppLogRule
 import ee.nano.data.local.UserProfileStore
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
@@ -41,11 +43,13 @@ import ee.nano.testsupport.syncService
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.SystemMessage
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceRoleTest {
 
-    @get:org.junit.Rule
+    @get:Rule
     val appLog = AppLogRule()
 
     private val context = mockk<Context>(relaxed = true)
@@ -300,9 +304,9 @@ class SyncServiceRoleTest {
         assertEquals(SystemNotificationKind(1006, "notif.role_denied_title", "notif.role_denied_body"), systemNotificationKind("role_denied"))
         assertEquals(null, systemNotificationKind("unknown"))
         kinds.forEach { kind ->
-            listOf(ee.nano.util.AppLanguage.ET, ee.nano.util.AppLanguage.EN).forEach { lang ->
-                assertTrue(ee.nano.util.AppStrings.get(kind.titleKey, lang) != kind.titleKey)
-                assertTrue(ee.nano.util.AppStrings.get(kind.bodyKey, lang) != kind.bodyKey)
+            listOf(AppLanguage.ET, AppLanguage.EN).forEach { lang ->
+                assertTrue(AppStrings.get(kind.titleKey, lang) != kind.titleKey)
+                assertTrue(AppStrings.get(kind.bodyKey, lang) != kind.bodyKey)
             }
         }
         assertEquals(setOf("removal", "delete_approved", "role_denied"), DIALOG_MESSAGE_TYPES)
@@ -485,8 +489,8 @@ class SyncServiceRoleTest {
         val own = statusDocument(parentDocument, 51L)
         val dependent = statusDocument(dependentDocument, 900L)
 
-        syncService.uploadMedicationStatusAwait(parentUid, 51L, ee.nano.domain.enum.MedicationStatus.COMPLETED, 70L)
-        syncService.uploadMedicationStatusAwait(dependentId, 900L, ee.nano.domain.enum.MedicationStatus.ACTIVE, 80L)
+        syncService.uploadMedicationStatusAwait(parentUid, 51L, MedicationStatus.COMPLETED, 70L)
+        syncService.uploadMedicationStatusAwait(dependentId, 900L, MedicationStatus.ACTIVE, 80L)
 
         verify(exactly = 1) { own.update(mapOf<String, Any>("status" to "COMPLETED", "statusBase" to 70L)) }
         verify(exactly = 1) { dependent.update(mapOf<String, Any>("status" to "ACTIVE", "statusBase" to 80L)) }

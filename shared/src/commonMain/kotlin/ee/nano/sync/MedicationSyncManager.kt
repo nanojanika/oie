@@ -11,7 +11,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -112,7 +112,7 @@ class MedicationSyncManager(
 
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
         val doc = db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = UNDISPATCHED) {
             try {
                 doc.set(medicationRecordToFirestore(record)).await()
                 onSent(SentRecord.Record(record))
@@ -142,7 +142,7 @@ class MedicationSyncManager(
         record: MedicationRecord?,
         isDependent: Boolean
     ) {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = UNDISPATCHED) {
             try {
                 writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record)
                 onSent(SentRecord.Course(entry))

@@ -455,12 +455,12 @@ class FirestoreMappersTest {
         listOf(0L, -1_001L, Long.MAX_VALUE).forEach { bad ->
             assertEquals(
                 "createdAt=$bad",
-                dev.gitlive.firebase.firestore.FieldValue.serverTimestamp,
+                FieldValue.serverTimestamp,
                 symptomMarkToFirestore(SymptomMark(id = 1L, date = "2026-06-01", createdAt = bad))["createdAt"]
             )
             assertEquals(
                 "createdAt=$bad",
-                dev.gitlive.firebase.firestore.FieldValue.serverTimestamp,
+                FieldValue.serverTimestamp,
                 diaryEntryToFirestore(DiaryEntry(id = 1L, date = "2026-06-01", createdAt = bad), emptyList(), emptyList())["createdAt"]
             )
         }

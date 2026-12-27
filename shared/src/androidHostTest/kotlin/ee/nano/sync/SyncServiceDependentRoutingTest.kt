@@ -33,7 +33,7 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -325,7 +325,7 @@ class SyncServiceDependentRoutingTest {
         service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
         scope.runCurrent()
         val release = CompletableDeferred<Unit>()
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { guard.runIfFree(Unit) { release.await() } }
+        scope.launch(start = UNDISPATCHED) { guard.runIfFree(Unit) { release.await() } }
 
         serverListsDependent()
         scope.runCurrent()
@@ -341,7 +341,7 @@ class SyncServiceDependentRoutingTest {
         val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
         serverListsDependent()
         val release = CompletableDeferred<Unit>()
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { guard.runIfFree(Unit) { release.await(); guard.remoteFinished() } }
+        scope.launch(start = UNDISPATCHED) { guard.runIfFree(Unit) { release.await(); guard.remoteFinished() } }
 
         service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
         currentUid().value = "new-anonymous"

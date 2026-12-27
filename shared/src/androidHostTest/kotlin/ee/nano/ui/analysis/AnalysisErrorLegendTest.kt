@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -64,7 +65,7 @@ class AnalysisErrorLegendTest {
         assertThresholdsSheetOpens()
     }
 
-    private fun show(content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun show(content: @Composable () -> Unit) {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme { content() }

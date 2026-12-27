@@ -13,6 +13,7 @@ import kotlinx.datetime.atTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.TransitionHandler.Companion.USE_OFFSET_BEFORE
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -56,7 +57,7 @@ object ReminderPlanning {
         while (true) {
             val iso = date.toString()
             if (end != null && iso > end) return null
-            val at = date.atTime(reminderTime).toInstant(DateUtils.APP_ZONE).toEpochMilliseconds()
+            val at = date.atTime(reminderTime).toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE).toEpochMilliseconds()
             if (at >= notBeforeMillis && isValidOccurrenceDate(entry, iso)) return at
             date = date.plus(1, DateTimeUnit.DAY)
         }
@@ -70,7 +71,7 @@ object ReminderPlanning {
         return try {
             val endOfLastDay = LocalDate.parse(endDate)
                 .atTime(LAST_NANOSECOND_OF_DAY)
-                .toInstant(DateUtils.APP_ZONE)
+                .toInstant(DateUtils.APP_ZONE, USE_OFFSET_BEFORE)
             triggerAtMillis > endOfLastDay.toEpochMilliseconds()
         } catch (_: IllegalArgumentException) {
             false
