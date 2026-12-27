@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -118,6 +119,7 @@ class SyncService internal constructor(
     override val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
     override val failedListenerKeys: StateFlow<Set<String>> get() = listenerManager.failedKeys
     override val ownRecordsListened: StateFlow<Boolean?> get() = ownRecords.listened
+    override val ownRowsSwept: Flow<Unit> get() = ownDeletionSweep.rowsChanged
     override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
     override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }

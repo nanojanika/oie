@@ -23,6 +23,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.ILocalDataWipe
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import kotlinx.coroutines.sync.Mutex
@@ -243,13 +244,16 @@ class OwnRecordsListenersTest {
     @Test
     fun `a swept record comes back when its document does with the same identity, not with another`() {
         val wipe = FakeLocalDataWipe().apply { swept = { SweptOwnRecord(it, mark = SymptomMark(id = it.docId, date = "2026-10-05", createdAt = 5L)) } }
-        OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
+        val sweep = OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
+        var rowsChanged = 0
+        scope.launch { sweep.rowsChanged.collect { rowsChanged++ } }
         own.start(UID, TODAY)
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
         fake.remove("marks/$UID/symptomMarks/5")
         fake.emit("marks/$UID/symptomMarks")
         assertEquals(1, wipe.ownDeletions.size)
+        assertEquals(1, rowsChanged)
 
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 6L))
         fake.emit("marks/$UID/symptomMarks")
@@ -258,6 +262,7 @@ class OwnRecordsListenersTest {
         fake.seed("marks/$UID/symptomMarks/5", mapOf("date" to "2026-10-05", "createdAt" to 5L))
         fake.emit("marks/$UID/symptomMarks")
         assertEquals(listOf(5L), wipe.restored.map { it.mark?.id })
+        assertEquals(2, rowsChanged)
     }
 
     @Test

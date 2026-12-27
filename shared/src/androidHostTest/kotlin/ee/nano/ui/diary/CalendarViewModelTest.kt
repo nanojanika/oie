@@ -54,6 +54,7 @@ import ee.nano.ui.common.UndoController
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -339,6 +340,34 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(setOf(42L), viewModel.takenEntryIdsToday.value)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a mark and a dose deleted on another device leave the calendar without a loading state`() {
+        val mark = SymptomMark(id = 7L, date = "2026-08-13", createdAt = 1L)
+        val log = MedicationTakenLog(id = 91, medicationEntryId = 42, date = "2026-08-14")
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns listOf(mark)
+        coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(log)
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, todayProvider = { "2026-08-14" },
+            profileStore = UserProfileStore(profilePrefs))
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(setOf("2026-08-13"), viewModel.symptomMarkedDates.value)
+        assertEquals(setOf(42L), viewModel.takenEntryIdsToday.value)
+        var shownWhileReading: CalendarUiState? = null
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } coAnswers {
+            shownWhileReading = viewModel.calendarState.value
+            emptyList()
+        }
+        coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns emptyList()
+
+        CoroutineScope(testDispatcher).launch { sync.ownRowsSwept.emit(Unit) }
+        testDispatcher.scheduler.runCurrent()
+
+        assertTrue(shownWhileReading is CalendarUiState.Ready)
+        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
+        assertTrue(viewModel.localSymptomMarks.value.isEmpty())
+        assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
     }
 
     @Test(timeout = 30_000)

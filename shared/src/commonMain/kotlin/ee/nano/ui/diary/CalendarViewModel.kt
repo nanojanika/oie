@@ -348,6 +348,13 @@ class CalendarViewModel(
             }
         }
         viewModelScope.launch {
+            ownRemoteData.ownRowsSwept.collect {
+                loadCalendar(showLoading = false)
+                medicationState.refreshTakenToday()
+                reloadTakenLogs()
+            }
+        }
+        viewModelScope.launch {
             medicationChanges.changes.collect {
                 medicationState.reloadAfterExternalTaken()
                 setTakenLogsShown(takenLogsShown)
@@ -733,12 +740,12 @@ class CalendarViewModel(
         }
     }
 
-    private fun loadCalendar() {
+    private fun loadCalendar(showLoading: Boolean = true) {
         if (updateCurrentDayIfNeeded()) return
         loadJob?.cancel()
         val shown = session.shownMonth()
         loadJob = viewModelScope.launch {
-            _calendarState.value = CalendarUiState.Loading
+            if (showLoading) _calendarState.value = CalendarUiState.Loading
 
             val pollenForMonth = monthGrid.loadPollenForMonth(shown)
             refreshOpenDayPollen(shown)

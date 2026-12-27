@@ -13,6 +13,10 @@ import ee.nano.domain.sync.OwnCollection
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,6 +34,9 @@ internal class OwnDeletionSweep(
     private val identitySwitchPending = holds.identitySwitchPending
     private val sweepable = own.forSweep
     private val swept = LinkedHashMap<OwnDocIdentity, SweptOwnRecord>()
+    private val _rowsChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val rowsChanged: SharedFlow<Unit> = _rowsChanged.asSharedFlow()
 
     init {
         scope.launch { own.removedDocuments.collect { if (it.isNotEmpty()) sweep() } }
@@ -49,7 +56,7 @@ internal class OwnDeletionSweep(
         }
         if (gone.isNotEmpty()) {
             try {
-                wipe.deleteSyncedOwnRecords(gone).forEach(::removed)
+                wipe.deleteSyncedOwnRecords(gone).onEach(::removed).also { if (it.isNotEmpty()) _rowsChanged.tryEmit(Unit) }
                 AppLog.i(TAG) { "Removed records deleted on another device: ${gone.size} checked" }
             } catch (e: CancellationException) {
                 throw e
@@ -58,7 +65,10 @@ internal class OwnDeletionSweep(
             }
         }
         val removedAny = adoptedCoursesGone(session, ownUid).count { deleteAdoptedCourse(session, it) } > 0
-        if (removedAny) restoreReturned(own.collections.value)
+        if (removedAny) {
+            _rowsChanged.tryEmit(Unit)
+            restoreReturned(own.collections.value)
+        }
     }
 
     private suspend fun adoptedCoursesGone(session: Int, ownUid: String): List<OwnCourseIdentity> {
@@ -115,7 +125,10 @@ internal class OwnDeletionSweep(
         swept.values.filter { it.isBackIn(returned) }.forEach { record ->
             swept.remove(record.identity)
             try {
-                if (wipe.restoreSweptOwnRecord(record)) AppLog.i(TAG) { "Restored a record undone on another device" }
+                if (wipe.restoreSweptOwnRecord(record)) {
+                    _rowsChanged.tryEmit(Unit)
+                    AppLog.i(TAG) { "Restored a record undone on another device" }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

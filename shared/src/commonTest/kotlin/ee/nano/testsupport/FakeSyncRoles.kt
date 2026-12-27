@@ -84,6 +84,7 @@ internal class FakeSyncRoles :
     override val remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
     override val remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     override val remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
+    override val ownRowsSwept = MutableSharedFlow<Unit>()
 
     override val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     override val linkedChildrenLoaded = MutableStateFlow(false)

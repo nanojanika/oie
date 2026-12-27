@@ -7,6 +7,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface OwnRemoteData {
@@ -17,4 +18,5 @@ interface OwnRemoteData {
     val remoteOwnQuickMarks: StateFlow<List<QuickMark>>
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>>
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>>
+    val ownRowsSwept: Flow<Unit>
 }

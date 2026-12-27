@@ -407,6 +407,24 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `a later list or a failed unlink keeps the child's live name and avatar over the link's older copy`() = runManagerTest {
+        listenToTwoChildren()
+        fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari-Liis", "avatar" to "🐼"))
+        fake.emit("users/$CHILD/profile/data")
+
+        fake.seed("users/$PARENT/linkedChildren/$CHILD2", mapOf("nickname" to "Jüri", "isInactive" to true))
+        fake.emit("users/$PARENT/linkedChildren")
+
+        val live = LinkedChild(CHILD, "Mari-Liis", "🐼", childColor(CHILD))
+        assertEquals(live, manager.linkedChildren.value.single { it.uid == CHILD })
+        assertTrue(manager.linkedChildren.value.single { it.uid == CHILD2 }.isInactive)
+
+        manager.removeLinkedChild(CHILD)
+        assertTrue(manager.endUnlink(CHILD, failed = true))
+        assertEquals(live, manager.linkedChildren.value.single { it.uid == CHILD })
+    }
+
+    @Test
     fun `linked children count as loaded from the first snapshot or error until clear`() = runManagerTest {
         manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, {})
         assertFalse(manager.linkedChildrenLoaded.value)

@@ -70,6 +70,7 @@ class ProfileSyncManager(
     private var linkedParentsListener: ListenerRegistration? = null
     private var ownProfileListener: ListenerRegistration? = null
     private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
+    private val liveChildNames = mutableMapOf<String, Pair<String, String>>()
     private val listenerLock = SynchronizedObject()
 
     private val unlinkingHere = mutableSetOf<String>()
@@ -122,6 +123,7 @@ class ProfileSyncManager(
             ownProfileListener = null
             linkedChildProfileListeners.values.forEach { it.remove() }
             linkedChildProfileListeners.clear()
+            liveChildNames.clear()
             linkedChildrenDb = null
         }
     }
@@ -226,13 +228,14 @@ class ProfileSyncManager(
                     val listed = snap.documents.map { it.toLinkedChild() }
                     val children = synchronized(listenerLock) {
                         lastListedChildren = listed
-                        val kept = listed.filter { it.uid !in unlinkingHere }
+                        val kept = listed.filter { it.uid !in unlinkingHere }.map(::withLiveName)
                         val childIds = kept.map { it.uid }.toSet()
                         if (confirmed) linkedChildProfileListeners.keys.toList()
                             .filter { it !in childIds }
                             .forEach { removedUid ->
                                 retry.cancel(childProfileKey(removedUid))
                                 linkedChildProfileListeners.remove(removedUid)?.remove()
+                                liveChildNames.remove(removedUid)
                                 onChildRequestsListenerRemove(removedUid)
                             }
                         kept
@@ -252,6 +255,9 @@ class ProfileSyncManager(
             linkedChildrenListener = reg
         }
     }
+
+    private fun withLiveName(child: LinkedChild): LinkedChild =
+        liveChildNames[child.uid]?.let { (nickname, avatar) -> child.copy(nickname = nickname, avatar = avatar) } ?: child
 
     private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String): Unit = synchronized(listenerLock) {
         if (linkedChildProfileListeners.containsKey(childUid)) return
@@ -274,6 +280,7 @@ class ProfileSyncManager(
                 val nickname = doc.getTextOrNull(F.NICKNAME) ?: return@addSnapshotListener
                 val avatar = doc.getTextOrNull(F.AVATAR) ?: "🦊"
                 val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
+                synchronized(listenerLock) { if (linkedChildProfileListeners[childUid] === thisReg[0]) liveChildNames[childUid] = nickname to avatar }
                 _linkedChildren.update { children ->
                     children.map { if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it }
                 }
@@ -585,7 +592,7 @@ class ProfileSyncManager(
         if (!failed) return false
         val child = lastListedChildren.find { it.uid == uid } ?: return false
         if (_linkedChildren.value.any { it.uid == uid }) return false
-        _linkedChildren.update { list -> list + child }
+        _linkedChildren.update { list -> list + withLiveName(child) }
         linkedChildrenDb?.let { listenToLinkedChildProfile(it, uid) }
         true
     }
