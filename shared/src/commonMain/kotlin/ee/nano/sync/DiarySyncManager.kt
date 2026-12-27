@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.diaryEntryToFirestore
@@ -21,6 +22,7 @@ import ee.nano.util.AppLog
 class DiarySyncManager(
     private val scope: CoroutineScope,
     private val onSent: (SentRecord) -> Unit = {},
+    private val onSuperseded: () -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
@@ -144,17 +146,16 @@ class DiarySyncManager(
         isDependent: Boolean,
         isCorrection: Boolean = false
     ) {
-        val root = db.marksRoot(currentUid, uid, isDependent)
+        val doc = db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val doc = root.collection("quickMarks").document(mark.id.toString())
                 val payload = quickMarkToFirestore(mark, isCorrection)
                 if (isCorrection) doc.set(payload, merge = true).await() else doc.set(payload).await()
                 onSent(SentRecord.Quick(mark))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWriteFailure("QuickMark upload failed", e)
+                logWriteFailure("QuickMark upload failed", e, doc, mark.updatedAt)
             }
         }
     }
@@ -169,16 +170,15 @@ class DiarySyncManager(
     }
 
     fun uploadSymptomMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) {
+        val doc = db.marksRoot(currentUid, uid, isDependent).collection("symptomMarks").document(mark.id.toString())
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                db.marksRoot(currentUid, uid, isDependent)
-                    .collection("symptomMarks").document(mark.id.toString())
-                    .setKeepingForeignAuthor(symptomMarkToFirestore(mark), currentUid)
+                doc.setKeepingForeignAuthor(symptomMarkToFirestore(mark), currentUid)
                 onSent(SentRecord.Symptom(mark))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWriteFailure("SymptomMark upload failed", e)
+                logWriteFailure("SymptomMark upload failed", e, doc, mark.updatedAt)
             }
         }
     }
@@ -228,22 +228,30 @@ class DiarySyncManager(
         symptomRecords: List<SymptomRecord>,
         isDependent: Boolean
     ) {
-        val root = db.marksRoot(currentUid, uid, isDependent)
+        val doc = db.marksRoot(currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                root.collection("diaryEntries").document(entry.id.toString())
-                    .setKeepingForeignAuthor(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords), currentUid)
+                doc.setKeepingForeignAuthor(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords), currentUid)
                 onSent(SentRecord.Diary(entry, symptoms, allergens))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWriteFailure("DiaryEntry upload failed", e)
+                logWriteFailure("DiaryEntry upload failed", e, doc, entry.updatedAt)
             }
         }
     }
 
     fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) =
         uploadSymptomMark(db, parentUid, dependentId, mark, isDependent = true)
+
+    private suspend fun logWriteFailure(what: String, e: Exception, doc: DocumentReference, stamp: Long) {
+        if (e.isPermissionDenied() && doc.holdsNewerThan(stamp)) {
+            AppLog.i(TAG) { "$what: the server holds a newer edit" }
+            onSuperseded()
+        } else {
+            logWriteFailure(what, e)
+        }
+    }
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)

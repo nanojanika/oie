@@ -476,6 +476,42 @@ class OutboxFlusherTest {
     }
 
     @Test
+    fun `an edit refused because the server holds a newer one takes that one without the write-rejected card`() = outboxTest {
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY, notes = "kell 10.00", createdAt = 600))
+        sync.awaitFailure = FakeFirestore.permissionDenied()
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, 70L) to
+                ServerCopy.Symptom(SymptomMark(id = 70, date = DAY, notes = "kell 10.05", createdAt = 600, updatedAt = 9_000))
+        )
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher().drain())
+
+        val stored = dao.getSymptomMarkById(70)!!
+        assertEquals(listOf("kell 10.05", 9_000L, SyncState.SYNCED), listOf(stored.notes, stored.updatedAt, stored.syncState))
+        assertFalse(sync.writeRejected.value)
+        assertEquals(1, sync.rowsReplacedReports)
+    }
+
+    @Test
+    fun `a live write that lost to a newer edit makes the queue send its row and take the server's copy`() = outboxTest {
+        sync.currentUid.value = ME
+        flusher().start()
+        runCurrent()
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY, notes = "vana", createdAt = 600))
+        sync.awaitFailure = FakeFirestore.permissionDenied()
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, 70L) to
+                ServerCopy.Symptom(SymptomMark(id = 70, date = DAY, notes = "uus", createdAt = 600, updatedAt = 9_000))
+        )
+
+        sync.superseded.tryEmit(Unit)
+        runCurrent()
+
+        assertEquals("uus", dao.getSymptomMarkById(70)!!.notes)
+    }
+
+    @Test
     fun `a restored row whose newer server copy cannot be read is not written but marked synced, so the newer copy wins`() = outboxTest {
         val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
         val stamp = dao.getQuickMarksForDate(DAY, null).single().updatedAt

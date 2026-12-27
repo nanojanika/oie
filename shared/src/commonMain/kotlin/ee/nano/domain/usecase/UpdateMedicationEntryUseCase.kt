@@ -22,7 +22,8 @@ class UpdateMedicationEntryUseCase(
         val stored = medications.getMedicationEntry(edited.id)
         val entry = edited.copy(
             remoteId = edited.remoteId ?: stored?.remoteId,
-            createdAt = stored?.createdAt?.takeIf { it > 0L } ?: edited.createdAt
+            createdAt = stored?.createdAt?.takeIf { it > 0L } ?: edited.createdAt,
+            updatedAt = maxOf(edited.updatedAt, stored?.updatedAt ?: 0L)
         )
         medications.updateMedicationEntry(entry)
         reminderScheduler.cancelReminder(stored ?: entry)

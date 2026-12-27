@@ -218,10 +218,10 @@ internal class PendingRemoteCleanupFlusher(
                 if (survivor != null && !(restored && newerOnServer(serverStamp(uid, survivor.id)))) {
                     diaryEntries.getEntryWithRows(survivor.id)?.let { now ->
                         val symptomIds = now.symptoms.map { it.symptomId }.toSet()
-                        diaryWrites.uploadDiaryEntryFullAwait(
-                            uid, now.entry, now.symptoms, now.allergens,
-                            symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
-                        )
+                        val records = symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
+                        sendUnlessSuperseded(uid, SyncedCollection.DIARY_ENTRIES, now.entry.id, now.entry.updatedAt) {
+                            diaryWrites.uploadDiaryEntryFullAwait(uid, now.entry, now.symptoms, now.allergens, records)
+                        }
                     }
                 }
                 if (cleanup.loserId != cleanup.survivorId && !(restored && newerOnServer(serverStamp(uid, cleanup.loserId)))) {
@@ -232,19 +232,37 @@ internal class PendingRemoteCleanupFlusher(
                 if (cleanup.targetUid != null) return true
                 val remoteMarks = diaryWrites.fetchSymptomMarks(uid)
                 val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), remoteMarks)
-                val serverStamps = remoteMarks.associate { it.id to it.updatedAt }
+                val serverMarks = remoteMarks.associateBy { it.id }
                 plan.survivors.forEach { planned ->
                     val fresh = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
-                    if (restoreCheck.needsCheck(fresh.updatedAt) && (serverStamps[fresh.id] ?: 0L) > fresh.updatedAt) return@forEach
-                    val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
+                    val newer = serverMarks[fresh.id]?.takeIf { it.updatedAt > fresh.updatedAt }
+                    if (newer != null && restoreCheck.needsCheck(fresh.updatedAt)) return@forEach
+                    val merged = if (newer == null) {
+                        fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
+                    } else {
+                        val otherNotes = remoteMarks.filter { it.id in plan.loserIds && it.date == fresh.date }.sortedBy { it.createdAt }.map { it.notes }
+                        newer.copy(date = fresh.date, targetUid = null, notes = DayRecordMerge.notes(listOf(newer.notes) + otherNotes))
+                    }
                     if (merged != fresh) dayMarks.updateSymptomMark(merged)
-                    diaryWrites.uploadSymptomMarkAwait(uid, merged)
+                    val sent = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
+                    sendUnlessSuperseded(uid, SyncedCollection.SYMPTOM_MARKS, sent.id, sent.updatedAt) { diaryWrites.uploadSymptomMarkAwait(uid, sent) }
                 }
                 plan.loserIds.forEach { diaryWrites.deleteSymptomMarkRemoteAwait(uid, it) }
             }
             else -> return false
         }
         return true
+    }
+
+    private suspend fun sendUnlessSuperseded(uid: String, collection: SyncedCollection, id: Long, stamp: Long, send: suspend () -> Unit) {
+        try {
+            send()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!e.isPermissionDenied() || (stamps.serverUpdatedAt(uid, collection, id) ?: 0L) <= stamp) throw e
+            AppLog.i(SYNC_VIEW_MODEL_LOG_TAG) { "merged ${collection.name} $id not sent: the server holds a newer edit" }
+        }
     }
 
     private suspend fun sendStatusChange(change: PendingRemoteCleanup, uid: String) {

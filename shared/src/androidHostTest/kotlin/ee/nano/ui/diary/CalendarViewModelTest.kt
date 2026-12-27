@@ -361,7 +361,7 @@ class CalendarViewModelTest {
         }
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns emptyList()
 
-        CoroutineScope(testDispatcher).launch { sync.ownRowsSwept.emit(Unit) }
+        CoroutineScope(testDispatcher).launch { sync.savedRowsChanged.emit(Unit) }
         testDispatcher.scheduler.runCurrent()
 
         assertTrue(shownWhileReading is CalendarUiState.Ready)

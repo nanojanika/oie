@@ -7,13 +7,14 @@ import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SyncState
+import ee.nano.domain.model.editStampAfter
 import ee.nano.domain.repository.IDiaryEntryRepository
 
 class DiaryEntryRepositoryImpl(
     private val dao: DiaryDao,
     private val stamp: RowStamp = RowStamp.System
 ) : IDiaryEntryRepository {
-    private fun DiaryEntry.pending() = copy(syncState = SyncState.PENDING, updatedAt = stamp.next())
+    private fun DiaryEntry.pending() = copy(syncState = SyncState.PENDING, updatedAt = editStampAfter(stamp.next(), updatedAt))
     private suspend fun <T> entryRows(entryId: Long, change: suspend () -> T): T {
         var result: Any? = null
         dao.changeEntryRows(entryId, stamp.next()) { result = change() }

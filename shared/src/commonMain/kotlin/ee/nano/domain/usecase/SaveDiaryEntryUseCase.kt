@@ -91,7 +91,8 @@ class SaveDiaryEntryUseCase(
             hour            = form.hour,
             overallSeverity = form.overallSeverity,
             notes           = form.notes,
-            stationId       = form.stationId
+            stationId       = form.stationId,
+            updatedAt       = maxOf(local.updatedAt, form.existingEntry?.updatedAt ?: 0L)
         ),
         symptoms = form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) },
         allergens = form.allergens.map { it.copy(diaryEntryId = local.id, id = 0) }

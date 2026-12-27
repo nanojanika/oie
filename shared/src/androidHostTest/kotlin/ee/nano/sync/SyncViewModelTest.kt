@@ -399,8 +399,9 @@ class SyncViewModelTest {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
         val local = SymptomMark(id = 1, date = TEST_DATE, notes = "hommik")
         coEvery { dayMarks.getAllSelfSymptomMarks() } returns listOf(local)
-        coEvery { dayMarks.getSymptomMarkById(1) } returns local
-        coEvery { dayMarks.updateSymptomMark(any()) } returns Unit
+        var stored = local
+        coEvery { dayMarks.getSymptomMarkById(1) } answers { stored }
+        coEvery { dayMarks.updateSymptomMark(any()) } answers { stored = firstArg() }
         sync.fetchedSymptomMarks = mapOf("parent" to listOf(local, SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu")))
 
         createViewModel()

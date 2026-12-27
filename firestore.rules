@@ -211,7 +211,7 @@ service cloud.firestore {
     match /marks/{uid}/{document=**} {
       allow read, delete: if isSignedIn() && isOwner(uid);
       allow create: if isSignedIn() && isOwner(uid) && namesNoOtherAuthor();
-      allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy() && namesNoOtherAuthor();
+      allow update: if isSignedIn() && isOwner(uid) && keepsNewerCourseCopy() && keepsNewerEdit() && namesNoOtherAuthor();
 
       allow read: if isSignedIn() && isLinkedParent(uid);
     }
@@ -224,6 +224,13 @@ service cloud.firestore {
       return !isStatusBaseWrite()
         || (request.resource.data.statusBase == resource.data.get('updatedAt', 0)
           && resource.data.get('status', '') != 'COMPLETED');
+    }
+
+    function keepsNewerEdit() {
+      let written = request.resource.data.get('updatedAt', null);
+      let stored = resource.data.get('updatedAt', null);
+      return request.resource.data.keys().hasAny(['takenByUid'])
+        || !(written is int) || !(stored is int) || written >= stored;
     }
 
     function isStatusBaseWrite() {
@@ -378,29 +385,37 @@ service cloud.firestore {
     }
 
     match /marks/{childUid}/symptomMarks/{markId} {
-      allow create, update: if canParentWrite(childUid) && isValidSymptomMark(request.resource.data, writtenKeys());
+      allow create: if canParentWrite(childUid) && isValidSymptomMark(request.resource.data, writtenKeys());
+      allow update: if canParentWrite(childUid) && isValidSymptomMark(request.resource.data, writtenKeys())
+        && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/quickMarks/{markId} {
-      allow create, update: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys());
+      allow create: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys());
+      allow update: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys())
+        && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/diaryEntries/{entryId} {
-      allow create, update: if canParentWrite(childUid) && isValidDiaryEntry(request.resource.data, writtenKeys());
+      allow create: if canParentWrite(childUid) && isValidDiaryEntry(request.resource.data, writtenKeys());
+      allow update: if canParentWrite(childUid) && isValidDiaryEntry(request.resource.data, writtenKeys())
+        && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/medicationEntries/{entryId} {
       allow create: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys());
       allow update: if canParentWrite(childUid) && isValidMedicationEntry(request.resource.data, writtenKeys())
-        && keepsNewerCourseCopy();
+        && keepsNewerCourseCopy() && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 
     match /marks/{childUid}/medicationRecords/{recordId} {
-      allow create, update: if canParentWrite(childUid) && isValidMedicationRecord(request.resource.data, writtenKeys());
+      allow create: if canParentWrite(childUid) && isValidMedicationRecord(request.resource.data, writtenKeys());
+      allow update: if canParentWrite(childUid) && isValidMedicationRecord(request.resource.data, writtenKeys())
+        && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 

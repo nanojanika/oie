@@ -348,7 +348,7 @@ class CalendarViewModel(
             }
         }
         viewModelScope.launch {
-            ownRemoteData.ownRowsSwept.collect {
+            ownRemoteData.savedRowsChanged.collect {
                 loadCalendar(showLoading = false)
                 medicationState.refreshTakenToday()
                 reloadTakenLogs()
@@ -447,7 +447,7 @@ class CalendarViewModel(
             _selectedDay.value = DiaryInitialData(
                 dateStr                = dateStr,
                 displayDate            = DateUtils.isoToDisplay(dateStr),
-                existingEntry          = existingEntry,
+                existingEntry          = if (showsRemote) existingEntry?.copy(updatedAt = remoteDetail.entry.updatedAt) else existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens       = allergens,
                 pollenSummary          = monthGrid.pollenForDay(dateStr, session.station),

@@ -16,7 +16,7 @@ class SaveMedicationRecordUseCase(
         val tagged = medication.copy(targetUid = targetUid)
         val existing = catalog.getMedicationByName(tagged.name, tagged.targetUid)
         val stored = if (existing != null) {
-            tagged.copy(id = existing.id).also { catalog.updateMedication(it) }
+            tagged.copy(id = existing.id, updatedAt = maxOf(tagged.updatedAt, existing.updatedAt)).also { catalog.updateMedication(it) }
         } else {
             catalog.insertMedicationWithFreshId(if (tagged.id == 0L) tagged.copy(id = newRecordId(), createdAt = clock.nowMillis()) else tagged)
         }

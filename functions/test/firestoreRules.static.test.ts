@@ -29,12 +29,12 @@ test("owner and linked-parent rules keep their private semantics", () => {
   assert.match(usersBlock, /allow write:\s*if isSignedIn\(\) && isOwner\(uid\) && !isOwnProfileDoc\(uid\);/);
   assert.match(marksBlock, /allow read,\s*delete:\s*if isSignedIn\(\) && isOwner\(uid\);/);
   assert.match(marksBlock, /allow create:\s*if isSignedIn\(\) && isOwner\(uid\) && namesNoOtherAuthor\(\);/);
-  assert.match(marksBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && keepsNewerCourseCopy\(\) && namesNoOtherAuthor\(\);/);
+  assert.match(marksBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && keepsNewerCourseCopy\(\) && keepsNewerEdit\(\) && namesNoOtherAuthor\(\);/);
   assert.match(marksBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(uid\);/);
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
   assert.match(
     linkedParentMarksWriteBlock,
-    /allow create, update:\s*if canParentWrite\(childUid\) && isValidSymptomMark\(request\.resource\.data, writtenKeys\(\)\);/,
+    /allow update:\s*if canParentWrite\(childUid\) && isValidSymptomMark\(request\.resource\.data, writtenKeys\(\)\)\s*&& keepsNewerEdit\(\);/,
   );
   assert.match(linkedParentMarksWriteBlock, /allow delete:\s*if canParentWrite\(childUid\);/);
   assert.match(
@@ -53,8 +53,14 @@ test("only a marked automatic status change is checked against the stored copy, 
   assert.match(guard, /resource\.data\.get\('status', ''\) != 'COMPLETED'/);
   assert.match(marked, /request\.resource\.data\.keys\(\)\.hasAny\(\['statusBase'\]\)/);
   assert.match(marked, /hasOnly\(\['status', 'statusBase'\]\)/);
-  assert.match(parentCourseBlock, /allow update:[^;]*keepsNewerCourseCopy\(\);/);
+  assert.match(parentCourseBlock, /allow update:[^;]*keepsNewerCourseCopy\(\) && keepsNewerEdit\(\);/);
   assert.match(blockFor("function isValidMedicationEntry(d, ks)"), /optionalInt\(d, ks, 'statusBase'/);
+});
+
+test("an edit older than the stored copy is refused, a dose is not compared", () => {
+  const guard = blockFor("function keepsNewerEdit()");
+  assert.match(guard, /hasAny\(\['takenByUid'\]\)/);
+  assert.match(guard, /!\(written is int\) \|\| !\(stored is int\) \|\| written >= stored;/);
 });
 
 test("pairing codes can be fetched by exact code but never listed, and only owner or linked parent deletes", () => {
@@ -159,9 +165,11 @@ test("every parent write into a child's six mark collections is shape-checked, d
   };
   for (const [collection, check] of Object.entries(checks)) {
     const body = blockFor(`match /marks/{childUid}/${collection}`);
-    const writes = collection.startsWith("medicationEntries")
-      ? `allow create:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);\\s*allow update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\)\\s*&& keepsNewerCourseCopy\\(\\);`
-      : `allow create, update:\\s*if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\);`;
+    const checked = `if canParentWrite\\(childUid\\) && ${check}\\(request\\.resource\\.data, writtenKeys\\(\\)\\)`;
+    const guard = collection.startsWith("medicationEntries") ? "keepsNewerCourseCopy\\(\\) && keepsNewerEdit" : "keepsNewerEdit";
+    const writes = collection.startsWith("medicationTakenLogs")
+      ? `allow create, update:\\s*${checked};`
+      : `allow create:\\s*${checked};\\s*allow update:\\s*${checked}\\s*&& ${guard}\\(\\);`;
     assert.match(body, new RegExp(writes), collection);
     assert.doesNotMatch(body, /allow write/, `${collection}: no unchecked write`);
     assert.match(rules, new RegExp(`function ${check}\\(d, ks\\) \\{\\s*return ks\\.hasOnly\\(`), `${check} starts with an allowlist`);

@@ -8,6 +8,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.SavedMedicationEntry
 import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.editStampAfter
 import ee.nano.domain.repository.IMedicationRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -15,8 +16,8 @@ class MedicationRepositoryImpl(
     private val dao: MedicationDao,
     private val stamp: RowStamp = RowStamp.System
 ) : IMedicationRepository {
-    private fun MedicationRecord.pending() = copy(syncState = PENDING, updatedAt = stamp.next())
-    private fun MedicationEntry.pending() = copy(syncState = PENDING, updatedAt = stamp.next())
+    private fun MedicationRecord.pending() = copy(syncState = PENDING, updatedAt = editStampAfter(stamp.next(), updatedAt))
+    private fun MedicationEntry.pending() = copy(syncState = PENDING, updatedAt = editStampAfter(stamp.next(), updatedAt))
     private fun MedicationTakenLog.pending() = copy(syncState = PENDING, updatedAt = stamp.next())
 
     override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication.pending())

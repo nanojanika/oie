@@ -405,12 +405,42 @@ for path in 'marks/owner26/medicationEntries/c1:owner26' 'marks/owner26/dependen
   seed "$course_doc" "$(course COMPLETED 300)"
   expect_status 403 PATCH "$course_doc$marker_mask" "$(status_marker ACTIVE 300)" "$writer"
   seed "$course_doc" "$(course ACTIVE 500)"
-  expect_status 200 PATCH "$course_doc" "$(course COMPLETED 400)" "$writer"
-  expect_status 200 PATCH "$course_doc?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt" \
+  expect_status 403 PATCH "$course_doc" "$(course COMPLETED 400)" "$writer"
+  expect_status 403 PATCH "$course_doc?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt" \
     "{\"fields\":{\"status\":$(str ACTIVE),\"updatedAt\":$(int 300)}}" "$writer"
-  expect_status 200 PATCH "$course_doc$marker_mask" "$(status_marker COMPLETED 300)" "$writer"
+  expect_status 200 PATCH "$course_doc?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt" \
+    "{\"fields\":{\"status\":$(str ACTIVE),\"updatedAt\":$(int 550)}}" "$writer"
+  expect_status 200 PATCH "$course_doc$marker_mask" "$(status_marker COMPLETED 550)" "$writer"
   expect_status 200 PATCH "$course_doc" "$(course ACTIVE 600)" "$writer"
 done
+stamped() {
+  case "$1" in
+    quickMarks) field=icon ;;
+    medicationRecords) field=name ;;
+    *) field=notes ;;
+  esac
+  if [ "$1" = medicationRecords ]; then day=''; else day="\"date\":$(str 2026-10-09),"; fi
+  printf '{"fields":{%s"%s":%s,"updatedAt":%s}}' "$day" "$field" "$(str "$3")" "$(int "$2")"
+}
+for collection in symptomMarks quickMarks diaryEntries medicationRecords; do
+  newest="marks/child/$collection/newest"
+  expect_status 200 PATCH "$newest" "$(stamped "$collection" 1000 parent)" parent
+  expect_status 403 PATCH "$newest" "$(stamped "$collection" 900 child)" child
+  expect_status 200 PATCH "$newest" "$(stamped "$collection" 1100 child)" child
+  expect_status 403 PATCH "$newest" "$(stamped "$collection" 1000 parent)" parent
+  expect_status 200 PATCH "$newest" "$(stamped "$collection" 1100 child)" child
+  expect_status 200 PATCH "$newest" "$(stamped "$collection" 1200 parent)" parent
+done
+unstamped="{\"fields\":{\"date\":$(str 2026-10-09)}}"
+seed 'marks/child/symptomMarks/newest-unstamped' "$unstamped"
+expect_status 200 PATCH 'marks/child/symptomMarks/newest-unstamped' "$(stamped symptomMarks 5 parent)" parent
+expect_status 200 PATCH 'marks/child/symptomMarks/newest-unstamped' "$unstamped" child
+dose() {
+  printf '{"fields":{"medicationEntryId":%s,"date":%s,"takenByUid":%s,"updatedAt":%s}}' "$(int 42)" "$(str 2026-10-09)" "$(str "$1")" "$(int "$2")"
+}
+expect_status 200 PATCH 'marks/child/medicationTakenLogs/newest' "$(dose parent 1000)" parent
+expect_status 200 PATCH 'marks/child/medicationTakenLogs/newest' "$(dose child 900)" child
+
 expect_status 403 PATCH "marks/owner26/medicationEntries/c1$marker_mask" "$(status_marker COMPLETED 600)" attacker
 
 request_body="{\"fields\":{\"nickname\":$(str Teen)}}"

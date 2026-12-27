@@ -92,6 +92,7 @@ internal class OutboxFlusher(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch { diaryWrites.uploaded.collect(::confirm) }
+        scope.launch { diaryWrites.superseded.collect { flushOutbox() } }
         scope.launch {
             combine(
                 syncAuth.currentUid,
@@ -196,9 +197,7 @@ internal class OutboxFlusher(
             val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return outcome
             val newer = if (restoreCheck.needsCheck(row.updatedAt)) newerServerCopy(row, uid) else null
             if (newer != null) {
-                outcome = if (outbox.adoptServerCopy(row, newer)) SendOutcome.SUPERSEDED else SendOutcome.CHANGED
-                AppLog.i(TAG) { "restored ${row::class.simpleName} ${row.id} not sent: the server holds a newer copy, kept in Room ($outcome)" }
-                if (outcome == SendOutcome.SUPERSEDED && row is OutboxRow.Course) replanAdoptedCourse(row)
+                outcome = adopt(row, newer)
                 return outcome
             }
             val write = prepare(row, uid, ownUid)
@@ -214,8 +213,8 @@ internal class OutboxFlusher(
         } catch (e: Exception) {
             AppLog.w(TAG, "outbox ${row::class.simpleName} send failed", e) { "row ${row.id}" }
             if (e.isPermissionDenied()) {
-                outcome = SendOutcome.REJECTED
-                diaryWrites.reportWriteRejected()
+                outcome = adoptIfSuperseded(row, ownUid) ?: SendOutcome.REJECTED
+                if (outcome == SendOutcome.REJECTED) diaryWrites.reportWriteRejected()
             } else {
                 outcome = SendOutcome.FAILED
                 scheduleRetry()
@@ -225,6 +224,27 @@ internal class OutboxFlusher(
             if (outcome == SendOutcome.CHANGED || outcome == SendOutcome.SUPERSEDED) flushOutbox()
         }
         return outcome
+    }
+
+    private suspend fun adopt(row: OutboxRow, newer: ServerCopy): SendOutcome {
+        val outcome = if (outbox.adoptServerCopy(row, newer)) SendOutcome.SUPERSEDED else SendOutcome.CHANGED
+        AppLog.i(TAG) { "${row::class.simpleName} ${row.id}: the server holds a newer copy, kept in Room ($outcome)" }
+        if (outcome == SendOutcome.SUPERSEDED) {
+            if (row is OutboxRow.Course) replanAdoptedCourse(row)
+            diaryWrites.reportRowsReplaced()
+        }
+        return outcome
+    }
+
+    private suspend fun adoptIfSuperseded(row: OutboxRow, ownUid: String): SendOutcome? = try {
+        writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData)
+            ?.let { uid -> newerServerCopy(row, uid) }
+            ?.let { newer -> adopt(row, newer) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "the server's copy of a refused row could not be kept", e)
+        null
     }
 
     private suspend fun writeAndMark(row: OutboxRow, write: suspend () -> Unit, deletions: AccountDeletionGuard.Since, ownUid: String): SendOutcome {

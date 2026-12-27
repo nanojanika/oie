@@ -656,6 +656,39 @@ class PendingRemoteCleanupFlusherTest {
     }
 
     @Test
+    fun `a day merge that lost to a newer edit of the survivor is done and still deletes the loser`() = runTest {
+        diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04", notes = "merged", updatedAt = NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
+        sync.serverStamps = mapOf(Triple("me", SyncedCollection.DIARY_ENTRIES, 5L) to Long.MAX_VALUE)
+        sync.duringAwait = { call -> if (call.name == "uploadDiaryEntryFullAwait") throw FakeFirestore.permissionDenied() }
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals("deleteDiaryEntryRemoteAwait", sync.calls.last().name)
+        assertTrue(queue.cleanups.isEmpty())
+        assertFalse(sync.writeRejected.value)
+    }
+
+    @Test
+    fun `a self-mark reconcile merges into the server's newer edit, not into this device's older note`() = runTest {
+        dayMarks = FakeDayMarkRepository(symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-04", notes = "old", createdAt = 1L, updatedAt = NOW)))
+        sync.fetchedSymptomMarks = mapOf(
+            "me" to listOf(
+                SymptomMark(id = 1L, date = "2026-05-04", notes = "edited later", createdAt = 1L, updatedAt = NOW + 5),
+                SymptomMark(id = 2L, date = "2026-05-04", notes = "copy", createdAt = 2L, updatedAt = NOW - 5)
+            )
+        )
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0L, survivorId = 0L))
+
+        flusher().flushPendingRemoteCleanups().join()
+
+        val uploaded = sync.calls.single { it.name == "uploadSymptomMarkAwait" }.args[1] as SymptomMark
+        assertEquals("edited later\ncopy", uploaded.notes)
+        assertTrue("the merged mark is not older than the server's", uploaded.updatedAt >= NOW + 5)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
     fun `a restored day merge keeps a newer server survivor and a loser written after the merge`() = runTest {
         restoreCheck = openRestoreCheck(installedAt = NOW + 1)
         diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-04", notes = "merged", updatedAt = NOW))

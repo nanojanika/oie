@@ -84,7 +84,7 @@ internal class FakeSyncRoles :
     override val remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
     override val remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     override val remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
-    override val ownRowsSwept = MutableSharedFlow<Unit>()
+    override val savedRowsChanged = MutableSharedFlow<Unit>()
 
     override val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     override val linkedChildrenLoaded = MutableStateFlow(false)
@@ -155,6 +155,9 @@ internal class FakeSyncRoles :
     override fun dismissWriteRejected() { calls += Call("dismissWriteRejected"); writeRejected.value = false }
 
     override val uploaded = MutableSharedFlow<SentRecord>(extraBufferCapacity = 16)
+    override val superseded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    var rowsReplacedReports = 0
+    override fun reportRowsReplaced() { rowsReplacedReports++ }
 
     var duringAwait: suspend (Call) -> Unit = {}
 

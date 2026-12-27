@@ -24,6 +24,7 @@ class MedicationSyncManager(
     private val scope: CoroutineScope,
     private val clock: IClock,
     private val onSent: (SentRecord) -> Unit = {},
+    private val onSuperseded: () -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
@@ -110,16 +111,15 @@ class MedicationSyncManager(
     }
 
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
+        val doc = db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                db.marksRoot(currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
-                    .set(medicationRecordToFirestore(record))
-                    .await()
+                doc.set(medicationRecordToFirestore(record)).await()
                 onSent(SentRecord.Record(record))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWriteFailure("MedicationRecord upload failed", e)
+                logWriteFailure("MedicationRecord upload failed", e, doc, record.updatedAt)
             }
         }
     }
@@ -149,7 +149,8 @@ class MedicationSyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWriteFailure("MedicationEntry upload failed", e)
+                val doc = db.marksRoot(currentUid, uid, isDependent).collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
+                logWriteFailure("MedicationEntry upload failed", e, doc, entry.updatedAt)
             }
         }
     }
@@ -204,6 +205,15 @@ class MedicationSyncManager(
 
     suspend fun deleteMedicationTakenLogRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, logId: Long, isDependent: Boolean) {
         db.marksRoot(currentUid, uid, isDependent).collection("medicationTakenLogs").document(logId.toString()).delete().await()
+    }
+
+    private suspend fun logWriteFailure(what: String, e: Exception, doc: DocumentReference, stamp: Long) {
+        if (e.isPermissionDenied() && doc.holdsNewerThan(stamp)) {
+            AppLog.i(TAG) { "$what: the server holds a newer edit" }
+            onSuperseded()
+        } else {
+            logWriteFailure(what, e)
+        }
     }
 
     private fun logWriteFailure(what: String, e: Exception) {

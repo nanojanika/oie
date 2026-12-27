@@ -25,6 +25,10 @@ import ee.nano.domain.sync.OwnCollection
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -61,6 +65,8 @@ internal class OwnRecordAdoption(
 
     private fun takenIdentityOf(log: MedicationTakenLog, list: OwnCollection): OwnTakenIdentity? =
         listening.deliveredCourses()[log.medicationEntryId]?.takeIf { log.id in list.ids }?.let { OwnTakenIdentity(log.id, it, log.date) }
+    private val _rowsChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val rowsChanged: SharedFlow<Unit> = _rowsChanged.asSharedFlow()
     private var heldSession: Int? = null
     private val held = HashSet<HeldRecord>()
 
@@ -91,7 +97,10 @@ internal class OwnRecordAdoption(
         }
         val wrote = kinds.sumOf { it.adoptListed(session, tombstones, deletions) }
         if (!deletions.isClear()) retryOnRelease()
-        if (wrote > 0) AppLog.i(TAG) { "Kept $wrote records another writer made for this account" }
+        if (wrote > 0) {
+            _rowsChanged.tryEmit(Unit)
+            AppLog.i(TAG) { "Kept $wrote records another writer made for this account" }
+        }
     }
 
     private var retryPending = false

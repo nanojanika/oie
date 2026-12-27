@@ -18,5 +18,5 @@ interface OwnRemoteData {
     val remoteOwnQuickMarks: StateFlow<List<QuickMark>>
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>>
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>>
-    val ownRowsSwept: Flow<Unit>
+    val savedRowsChanged: Flow<Unit>
 }

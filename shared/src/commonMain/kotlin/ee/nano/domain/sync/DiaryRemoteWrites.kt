@@ -15,6 +15,8 @@ interface DiaryRemoteWrites {
 
     val uploaded: Flow<SentRecord>
 
+    val superseded: Flow<Unit>
+
     fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false)
 
     suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)
@@ -30,5 +32,6 @@ interface DiaryRemoteWrites {
     fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark)
 
     fun reportWriteRejected()
+    fun reportRowsReplaced()
     fun dismissWriteRejected()
 }

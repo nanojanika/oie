@@ -4,14 +4,15 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState.PENDING
+import ee.nano.domain.model.editStampAfter
 import ee.nano.domain.repository.IDayMarkRepository
 
 class DayMarkRepositoryImpl(
     private val dao: DiaryDao,
     private val stamp: RowStamp = RowStamp.System
 ) : IDayMarkRepository {
-    private fun QuickMark.pending() = copy(syncState = PENDING, updatedAt = stamp.next())
-    private fun SymptomMark.pending() = copy(syncState = PENDING, updatedAt = stamp.next())
+    private fun QuickMark.pending() = copy(syncState = PENDING, updatedAt = editStampAfter(stamp.next(), updatedAt))
+    private fun SymptomMark.pending() = copy(syncState = PENDING, updatedAt = editStampAfter(stamp.next(), updatedAt))
 
     override suspend fun insertQuickMark(mark: QuickMark): Long = dao.insertQuickMark(mark.pending())
     override suspend fun updateQuickMark(mark: QuickMark): Int = dao.updateQuickMark(mark.pending())

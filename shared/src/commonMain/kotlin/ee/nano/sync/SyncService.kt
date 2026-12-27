@@ -32,7 +32,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -70,8 +72,11 @@ class SyncService internal constructor(
     private val _writeRejected = MutableStateFlow(false)
     private val _uploaded = MutableSharedFlow<SentRecord>(extraBufferCapacity = UPLOADED_BUFFER)
     override val uploaded: SharedFlow<SentRecord> = _uploaded.asSharedFlow()
-    private val diaryManager = DiarySyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
-    private val medicationManager = MedicationSyncManager(scope, clock, _uploaded::tryEmit) { _writeRejected.value = true }
+    private val _superseded = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val superseded: SharedFlow<Unit> = _superseded.asSharedFlow()
+    private val rowsReplaced = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val diaryManager = DiarySyncManager(scope, _uploaded::tryEmit, { _superseded.tryEmit(Unit) }) { _writeRejected.value = true }
+    private val medicationManager = MedicationSyncManager(scope, clock, _uploaded::tryEmit, { _superseded.tryEmit(Unit) }) { _writeRejected.value = true }
     private val relationManager = RelationSyncManager(scope, profileStore)
 
     private val tombstones = queuedTombstones(pendingCleanups, scope)
@@ -119,7 +124,7 @@ class SyncService internal constructor(
     override val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
     override val failedListenerKeys: StateFlow<Set<String>> get() = listenerManager.failedKeys
     override val ownRecordsListened: StateFlow<Boolean?> get() = ownRecords.listened
-    override val ownRowsSwept: Flow<Unit> get() = ownDeletionSweep.rowsChanged
+    override val savedRowsChanged: Flow<Unit> get() = merge(ownDeletionSweep.rowsChanged, ownRecordAdoption.rowsChanged, rowsReplaced)
     override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
     override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
@@ -269,13 +274,13 @@ class SyncService internal constructor(
     }
 
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) =
-        liveWrite(uid, Tombstone(KIND_DELETE_QUICK_MARK, uid, mark.id), false, mark.copy(updatedAt = sendTime()))
+        liveWrite(uid, Tombstone(KIND_DELETE_QUICK_MARK, uid, mark.id), false, mark.copy(updatedAt = sendTime(mark.updatedAt)))
             { c, d, m -> diaryManager.uploadQuickMark(dbOrThrow(), c, uid, m, d, isCorrection) }
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadQuickMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
     override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) =
         awaitedWrite(uid) { current, isDep -> diaryManager.deleteQuickMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
     override fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean) =
-        liveWrite(uid, Tombstone(KIND_DELETE_SYMPTOM_MARK, uid, mark.id), remoteOnly, mark.copy(updatedAt = sendTime()))
+        liveWrite(uid, Tombstone(KIND_DELETE_SYMPTOM_MARK, uid, mark.id), remoteOnly, mark.copy(updatedAt = sendTime(mark.updatedAt)))
             { c, d, m -> diaryManager.uploadSymptomMark(dbOrThrow(), c, uid, m, d) }
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
@@ -287,13 +292,13 @@ class SyncService internal constructor(
     override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) =
         awaitedWrite(uid) { current, isDep -> diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) =
-        liveWrite(uid, Tombstone(KIND_DELETE_MEDICATION_RECORD, uid, record.id), false, record.copy(updatedAt = sendTime()))
+        liveWrite(uid, Tombstone(KIND_DELETE_MEDICATION_RECORD, uid, record.id), false, record.copy(updatedAt = sendTime(record.updatedAt)))
             { c, d, r -> medicationManager.uploadMedicationRecord(dbOrThrow(), c, uid, r, d) }
     override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationRecordAwait(dbOrThrow(), current, uid, record, isDep) }
     override suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long) =
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationRecordRemoteAwait(dbOrThrow(), current, uid, recordId, isDep) }
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?, remoteOnly: Boolean) =
-        liveWrite(uid, Tombstone(KIND_DELETE_MEDICATION_ENTRY, uid, entry.canonicalId), remoteOnly, entry.copy(updatedAt = sendTime()))
+        liveWrite(uid, Tombstone(KIND_DELETE_MEDICATION_ENTRY, uid, entry.canonicalId), remoteOnly, entry.copy(updatedAt = sendTime(entry.updatedAt)))
             { c, d, e -> medicationManager.uploadMedicationEntry(dbOrThrow(), c, uid, e, record, d) }
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationEntryAwait(dbOrThrow(), current, uid, entry, record, isDep) }
@@ -304,7 +309,7 @@ class SyncService internal constructor(
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationEntryRemoteAwait(dbOrThrow(), current, uid, entryId, isDep) }
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog, remoteOnly: Boolean) {
         val fact = Tombstone(KIND_DELETE_MEDICATION_TAKEN_LOG, uid, medicationTakenFactId(log.medicationEntryId, log.date))
-        liveWrite(uid, fact, remoteOnly, log.copy(updatedAt = sendTime())) { current, isDep, sent ->
+        liveWrite(uid, fact, remoteOnly, log.copy(updatedAt = sendTime(0L))) { current, isDep, sent ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, sent, isDep)
@@ -329,7 +334,7 @@ class SyncService internal constructor(
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) = uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
     override fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
-        liveWrite(uid, Tombstone(KIND_DELETE_DIARY_ENTRY, uid, entry.id), false, entry.copy(updatedAt = sendTime()))
+        liveWrite(uid, Tombstone(KIND_DELETE_DIARY_ENTRY, uid, entry.id), false, entry.copy(updatedAt = sendTime(entry.updatedAt)))
             { c, d, e -> diaryManager.uploadDiaryEntryFull(dbOrThrow(), c, uid, e, s, a, sr, d) }
 
     override suspend fun generatePairingCode() = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
@@ -565,7 +570,7 @@ class SyncService internal constructor(
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (dependentCleanup.skipDeletingDependent(dId)) return
         accountDeletionGuard.since().issueIfClear {
-            diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime()))
+            diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime(mark.updatedAt)))
         }
     }
     override fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
@@ -682,6 +687,8 @@ class SyncService internal constructor(
 
     override fun reportWriteRejected() { _writeRejected.value = true }
 
+    override fun reportRowsReplaced() { rowsReplaced.tryEmit(Unit) }
+
     override suspend fun isInactiveLinkedChild(uid: String): Boolean? {
         if (!linkedChildrenLoaded.value && isAvailable.value) {
             withTimeoutOrNull(FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
@@ -691,7 +698,7 @@ class SyncService internal constructor(
     }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
-    private fun sendTime(): Long = clock.nowMillis()
+    private fun sendTime(seen: Long): Long = editStampAfter(clock.nowMillis(), seen)
 
     private fun listenToPersonCourses(target: SyncTarget, uid: String, publish: (List<MedicationEntry>) -> Unit) =
         personCourses.listen(listenerManager, dbOrThrow(), currentUid.value, target,
