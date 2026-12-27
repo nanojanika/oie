@@ -122,6 +122,20 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `a course and its doses are stored together - under a fresh id when its own is taken`() = runTest {
+        val medicationId = insertRecord(record("Aerius"))
+        val first = repository.insertMedicationEntryWithFreshId(course(medicationId, DAY))
+
+        val restored = repository.insertCourseWithTakenLogs(
+            course(medicationId, OTHER_DAY, id = first.id), listOf(log(first.id, DAY), log(first.id, OTHER_DAY))
+        )
+
+        assertTrue(restored.id != first.id)
+        assertEquals(listOf(DAY, OTHER_DAY), listOf(DAY, OTHER_DAY).filter { repository.getMedicationTakenLogForDate(restored.id, it, null) != null })
+        assertNull(repository.getMedicationTakenLogForDate(first.id, DAY, null))
+    }
+
+    @Test
     fun `adopting a record returns its own id - else a same-named one of the person - else inserts it for the person`() = runTest {
         val builtIn = insertRecord(record("Zyrtec"))
         val childs = insertRecord(record("Lapse", isCustom = true, targetUid = "child"))

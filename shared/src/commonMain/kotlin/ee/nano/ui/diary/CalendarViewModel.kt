@@ -41,6 +41,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
 import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
 import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
 import ee.nano.domain.usecase.EditDayMarkUseCase
@@ -89,6 +90,7 @@ class CalendarViewModel(
     private val markTaken: MarkMedicationTakenUseCase,
     private val updateMedicationEntry: UpdateMedicationEntryUseCase,
     private val deleteMedicationCourse: DeleteMedicationCourseUseCase,
+    private val restoreMedicationCourse: RestoreMedicationCourseUseCase,
     private val saveMedicationRecord: SaveMedicationRecordUseCase,
     private val deleteMedicationRecord: DeleteMedicationRecordUseCase,
     private val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
@@ -141,7 +143,10 @@ class CalendarViewModel(
 
     private val medicationState = CalendarMedicationState(
         viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken,
-        MedicationWrites(updateMedicationEntry, deleteMedicationCourse, saveMedicationRecord, deleteMedicationRecord, deleteTakenLogsInRange),
+        MedicationWrites(
+            updateMedicationEntry, deleteMedicationCourse, restoreMedicationCourse,
+            saveMedicationRecord, deleteMedicationRecord, deleteTakenLogsInRange
+        ),
         profileStore, todayProvider, remoteWrites,
         onDayChanged = ::onDayChanged,
         onTakenLogsChanged = ::reloadTakenLogs

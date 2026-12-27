@@ -16,20 +16,13 @@ class RecordedPollenStations(
 ) : UsedPollenStations {
 
     override suspend fun since(startIso: String): Set<PollenStation> {
-        val people = listOf<String?>(null) + dao.getRowTargets()
-        val stationIds = people.flatMap { person ->
-            dao.getEntriesInRange(startIso, LAST_DAY, person).map { it.stationId } +
-                dao.getSymptomMarksInRange(startIso, LAST_DAY, person).filter { it.marked }.map { it.stationId } +
-                dao.getQuickMarksInRange(startIso, LAST_DAY, person).map { it.stationId }
-        }
+        val stationIds = dao.getEveryonesEntriesSince(startIso).map { it.stationId } +
+            dao.getEveryonesSymptomMarksSince(startIso).map { it.stationId } +
+            dao.getEveryonesQuickMarksSince(startIso).map { it.stationId }
         return stationIds.mapTo(mutableSetOf(profile.getSelectedStation())) { PollenStation.fromIdOrDefault(it) }
     }
 
     override suspend fun firstRecordDay(): String? = dao.getFirstRecordDate()
-
-    private companion object {
-        const val LAST_DAY = "9999-12-31"
-    }
 }
 
 data class YearFillMark(val filledOn: String, val settledThrough: String, val settledFrom: String = filledOn.take(YEAR) + "-01-01") {

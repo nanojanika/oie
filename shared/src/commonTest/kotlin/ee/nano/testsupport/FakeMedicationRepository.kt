@@ -125,6 +125,12 @@ internal class FakeMedicationRepository(
         return SavedMedicationEntry(insertMedicationEntryWithFreshId(fresh), replaced = null)
     }
 
+    override suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry {
+        val stored = insertMedicationEntryWithFreshId(entry)
+        takenLogs.forEach { insertMedicationTakenLog(it.copy(medicationEntryId = stored.id)) }
+        return stored
+    }
+
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry {
         var candidate = entry
         repeat(FRESH_ID_ATTEMPTS) {

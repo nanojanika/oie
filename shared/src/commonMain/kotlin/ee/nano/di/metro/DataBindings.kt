@@ -98,8 +98,12 @@ object DatabaseBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideMeasuredPollenCache(database: DiaryDatabase, clock: IClock): MeasuredPollenCache =
-        SeededMeasuredPollenCache(RoomMeasuredPollenCache(database.measuredPollenDao(), clock), database.measuredPollenDao(), clock)
+    fun provideMeasuredPollenCache(
+        database: DiaryDatabase,
+        clock: IClock,
+        @Named(DEFAULT_DISPATCHER) parsing: CoroutineDispatcher,
+    ): MeasuredPollenCache =
+        SeededMeasuredPollenCache(RoomMeasuredPollenCache(database.measuredPollenDao(), clock), database.measuredPollenDao(), clock, parsing)
 
     @Provides
     @SingleIn(AppScope::class)

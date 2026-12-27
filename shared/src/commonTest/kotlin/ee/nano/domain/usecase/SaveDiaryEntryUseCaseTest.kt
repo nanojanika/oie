@@ -341,6 +341,10 @@ class SaveDiaryEntryUseCaseTest {
 private object PassThroughRemoteDeletes : RemoteDeleteQueue {
     override fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) = Unit
 
+    override suspend fun deleteRowsAndQueue(kind: String, targetUid: String?, sendTo: () -> String?, deleteRows: suspend () -> List<Long>) {
+        val _ = deleteRows()
+    }
+
     override fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) = upload()
 
     override suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) = Unit

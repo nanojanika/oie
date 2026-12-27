@@ -6,6 +6,7 @@ import dev.gitlive.firebase.firestore.FirestoreExceptionCode
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.WriteBatch
 import ee.nano.data.remote.getString
+import ee.nano.data.remote.getTextOrNull
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.repository.ISyncProfileStore
@@ -177,8 +178,8 @@ class RelationSyncManager(
             ChildLinkPreview(
                 code = upperCode,
                 childUid = childUid,
-                nickname = codeDoc.getString("nickname") ?: "",
-                avatar = codeDoc.getString("avatar") ?: "🦊",
+                nickname = codeDoc.getTextOrNull("nickname") ?: "",
+                avatar = codeDoc.getTextOrNull("avatar") ?: "🦊",
                 isAlreadyLinked = alreadyLinked
             )
         } catch (e: CancellationException) {

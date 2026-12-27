@@ -40,6 +40,7 @@ import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.LoadMeasuredPollenUseCase
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.PersonRecordsReader
+import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.SaveMedicationRecordUseCase
@@ -105,6 +106,13 @@ object UseCaseBindings {
         reminderScheduler: IMedicationReminderScheduler,
         remoteWrites: RemoteWriteRouter,
     ): DeleteMedicationCourseUseCase = DeleteMedicationCourseUseCase(medications, reminderScheduler, remoteWrites)
+
+    @Provides
+    fun provideRestoreMedicationCourse(
+        medications: IMedicationRepository,
+        reminderScheduler: IMedicationReminderScheduler,
+        remoteWrites: RemoteWriteRouter,
+    ): RestoreMedicationCourseUseCase = RestoreMedicationCourseUseCase(medications, reminderScheduler, remoteWrites)
 
     @Provides
     fun provideSaveMedicationRecord(

@@ -187,6 +187,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
             AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
         }
     } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
         AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed", e)
         if (e.isPermissionDenied()) medicationWrites?.reportWriteRejected()
     }

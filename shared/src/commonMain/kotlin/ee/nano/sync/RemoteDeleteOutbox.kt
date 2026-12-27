@@ -40,24 +40,49 @@ internal class RemoteDeleteOutbox(
             val tombstone = PendingRemoteCleanup.tombstone(kind, remoteId, targetUid, clock())
             var rowId: Long? = null
             val sending = order.withLock {
-                rowId = insertOrNull(tombstone)
+                rowId = attempt("tombstone $kind not queued") { insertPendingRemoteCleanup(tombstone) }
                 sendTo?.let { issue(kind, it, remoteId, targetUid) }?.also { send -> rowId?.let { liveSends[it] = send } }
             } ?: return@launch
-            val failure = try {
-                sending.await()
-            } finally {
-                withContext(NonCancellable) { rowId?.let { order.withLock { liveSends.remove(it) } } }
+            settle(tombstone, rowId, sending)
+        }
+    }
+
+    suspend fun deleteRowsAndQueue(kind: String, targetUid: String?, sendTo: () -> String?, deleteRows: suspend () -> List<Long>) {
+        val sends = order.withLock {
+            val tombstones = mutableListOf<PendingRemoteCleanup>()
+            val rowIds = pendingCleanups.insertPendingRemoteCleanupsAfter {
+                tombstones += deleteRows().map { PendingRemoteCleanup.tombstone(kind, it, targetUid, clock()) }
+                tombstones
             }
-            when (failure) {
-                null -> {
-                    rowId?.let { deleteRow(it) }
-                    onSent(null)
+            val uid = if (rowIds.isEmpty()) null else sendTo()
+            if (uid == null) {
+                emptyList()
+            } else {
+                tombstones.zip(rowIds) { tombstone, rowId ->
+                    LiveSend(tombstone, rowId, issue(kind, uid, tombstone.loserId, targetUid)).also { liveSends[rowId] = it.sending }
                 }
-                else -> {
-                    log("remote delete $kind failed", failure) { "id $remoteId" }
-                    if (rowId == null) order.withLock { insertOrNull(tombstone) }
-                    onSent(failure)
-                }
+            }
+        }
+        sends.forEach { scope.launch(start = CoroutineStart.UNDISPATCHED) { settle(it.tombstone, it.rowId, it.sending) } }
+    }
+
+    private class LiveSend(val tombstone: PendingRemoteCleanup, val rowId: Long, val sending: Deferred<Exception?>)
+
+    private suspend fun settle(tombstone: PendingRemoteCleanup, rowId: Long?, sending: Deferred<Exception?>) {
+        val failure = try {
+            sending.await()
+        } finally {
+            withContext(NonCancellable) { rowId?.let { order.withLock { liveSends.remove(it) } } }
+        }
+        when (failure) {
+            null -> {
+                rowId?.let { attempt("tombstone not removed") { deletePendingRemoteCleanup(it) } }
+                onSent(null)
+            }
+            else -> {
+                log("remote delete ${tombstone.kind} failed", failure) { "id ${tombstone.loserId}" }
+                if (rowId == null) order.withLock { attempt("tombstone ${tombstone.kind} not queued") { insertPendingRemoteCleanup(tombstone) } }
+                onSent(failure)
             }
         }
     }
@@ -73,16 +98,8 @@ internal class RemoteDeleteOutbox(
     }
 
     suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) {
-        order.withLock { dropLocked(kind, remoteId, targetUid) }
-    }
-
-    private suspend fun dropLocked(kind: String, remoteId: Long, targetUid: String?) {
-        try {
-            pendingCleanups.deletePendingRemoteCleanups(kind, remoteId, targetUid)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log("tombstone $kind not dropped", e) { "id $remoteId" }
+        val _ = order.withLock {
+            attempt("tombstone $kind not dropped", { "id $remoteId" }) { deletePendingRemoteCleanups(kind, remoteId, targetUid) }
         }
     }
 
@@ -99,7 +116,7 @@ internal class RemoteDeleteOutbox(
                     false
                 }
                 if (kept) return@withLock
-                dropLocked(kind, remoteId, targetUid)
+                val _ = attempt("tombstone $kind not dropped", { "id $remoteId" }) { deletePendingRemoteCleanups(kind, remoteId, targetUid) }
                 upload()
             }
         }
@@ -137,23 +154,13 @@ internal class RemoteDeleteOutbox(
         }
     }
 
-    private suspend fun insertOrNull(tombstone: PendingRemoteCleanup): Long? = try {
-        pendingCleanups.insertPendingRemoteCleanup(tombstone)
+    private suspend fun <T> attempt(what: String, detail: (() -> String)? = null, action: suspend IPendingCleanupRepository.() -> T): T? = try {
+        pendingCleanups.action()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        log("tombstone ${tombstone.kind} not queued", e)
+        log(what, e, detail)
         null
-    }
-
-    private suspend fun deleteRow(id: Long) {
-        try {
-            pendingCleanups.deletePendingRemoteCleanup(id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log("tombstone not removed", e)
-        }
     }
 
     private fun log(what: String, e: Exception, detail: (() -> String)? = null) {

@@ -45,6 +45,7 @@ import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
 import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
 import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
 import ee.nano.domain.usecase.EditDayMarkUseCase
@@ -284,6 +285,7 @@ class CalendarViewModelFactory(
     private val markTaken: MarkMedicationTakenUseCase,
     private val updateMedicationEntry: UpdateMedicationEntryUseCase,
     private val deleteMedicationCourse: DeleteMedicationCourseUseCase,
+    private val restoreMedicationCourse: RestoreMedicationCourseUseCase,
     private val saveMedicationRecord: SaveMedicationRecordUseCase,
     private val deleteMedicationRecord: DeleteMedicationRecordUseCase,
     private val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
@@ -309,6 +311,7 @@ class CalendarViewModelFactory(
         pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, saveDiaryEntry = saveDiaryEntry,
         toggleDayMark = toggleDayMark, saveMedicationCourse = saveMedicationCourse, markTaken = markTaken,
         updateMedicationEntry = updateMedicationEntry, deleteMedicationCourse = deleteMedicationCourse,
+        restoreMedicationCourse = restoreMedicationCourse,
         saveMedicationRecord = saveMedicationRecord, deleteMedicationRecord = deleteMedicationRecord,
         deleteTakenLogsInRange = deleteTakenLogsInRange, editDayMark = editDayMark, changeQuickMark = changeQuickMark,
         deleteDiaryEntry = deleteDiaryEntry, editSymptomCatalog = editSymptomCatalog, remoteWrites = remoteWrites,

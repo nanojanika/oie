@@ -20,8 +20,7 @@ class RestoreMedicationCourseUseCase(
         val person = course.targetUid ?: removed.targetUid
         return withContext(NonCancellable) {
             remoteWrites.dropMedicationEntryDelete(course.remoteId ?: course.id, person)
-            val restored = medications.insertMedicationEntryWithFreshId(course)
-            removed.takenLogs.forEach { medications.insertMedicationTakenLog(it.copy(medicationEntryId = restored.id)) }
+            val restored = medications.insertCourseWithTakenLogs(course, removed.takenLogs)
             remoteWrites.uploadMedicationEntry(restored, person, record)
             val canonicalId = restored.remoteId ?: restored.id
             removed.takenLogs.forEach { log ->

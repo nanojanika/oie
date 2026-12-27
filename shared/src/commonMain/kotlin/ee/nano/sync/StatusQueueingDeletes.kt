@@ -20,6 +20,9 @@ internal class StatusQueueingDeletes(
     override fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) =
         deletes.queueRemoteDelete(kind, remoteId, targetUid, sendTo)
 
+    override suspend fun deleteRowsAndQueue(kind: String, targetUid: String?, sendTo: () -> String?, deleteRows: suspend () -> List<Long>) =
+        deletes.deleteRowsAndQueue(kind, targetUid, sendTo, deleteRows)
+
     override fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) =
         deletes.forgetRemoteDelete(kind, remoteId, targetUid, upload)
 

@@ -26,10 +26,10 @@ class DeleteTakenLogsInRangeUseCase(
     ): List<MedicationTakenLog> {
         val entry = medications.getMedicationEntry(entryId)
         val canonicalEntryId = entry?.remoteId ?: entryId
-        val deleted = medications.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid).onEach { log ->
-            val factId = medicationTakenFactId(canonicalEntryId, log.date)
-            remoteWrites.deleteMedicationTakenLogRemote(factId, targetUid)
-            if (log.id != factId) remoteWrites.deleteMedicationTakenLogRemote(log.id, targetUid)
+        val deleted = mutableListOf<MedicationTakenLog>()
+        remoteWrites.deleteMedicationTakenLogs(targetUid) {
+            deleted += medications.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
+            deleted.flatMap { log -> setOf(medicationTakenFactId(canonicalEntryId, log.date), log.id) }
         }
         if (entry != null && deleted.any { it.date == entry.startDate }) uncompleteOneDayCourse(entry, targetUid, personName)
         return deleted

@@ -88,6 +88,13 @@ interface MedicationDao {
     }
 
     @Transaction
+    suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry {
+        val stored = insertMedicationEntryWithFreshId(entry)
+        takenLogs.forEach { insertMedicationTakenLog(it.copy(medicationEntryId = stored.id)) }
+        return stored
+    }
+
+    @Transaction
     suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry {
         val existing = getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
         if (existing != null) {
@@ -276,6 +283,12 @@ interface MedicationDao {
 
     @Query("SELECT * FROM medication_taken_log WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
     suspend fun getPendingMedicationTakenLogs(): List<MedicationTakenLog>
+
+    @Query(
+        "SELECT * FROM medication_entries WHERE id IN " +
+            "(SELECT medication_entry_id FROM medication_taken_log WHERE sync_state = 'PENDING')"
+    )
+    suspend fun getCoursesWithPendingTakenLogs(): List<MedicationEntry>
 
     @Query("UPDATE medication_records SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markMedicationRecordSynced(id: Long, updatedAt: Long): Int

@@ -14,8 +14,7 @@ class DeleteMedicationRecordUseCase(
 
     suspend operator fun invoke(record: MedicationRecord, targetUid: String?) {
         cancelRemindersReferencing(record)
-        medications.deleteMedication(record)
-        remoteWrites.deleteMedicationRecordRemote(record.id, record.targetUid ?: targetUid)
+        remoteWrites.deleteMedicationRecord(record.id, record.targetUid ?: targetUid) { medications.deleteMedication(record) }
     }
 
     private suspend fun cancelRemindersReferencing(record: MedicationRecord) {

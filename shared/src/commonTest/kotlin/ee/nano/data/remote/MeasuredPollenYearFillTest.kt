@@ -20,6 +20,7 @@ import ee.nano.testsupport.testDatabasePath
 import ee.nano.testsupport.testDriver
 import ee.nano.testsupport.virtualTimeAppScope
 import ee.nano.util.DateUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.job
@@ -67,7 +68,7 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
     ): PollenRepository {
         appScope = virtualTimeAppScope(testScheduler)
         val room = RoomMeasuredPollenCache(db.measuredPollenDao(), clock)
-        val savedCopy = SeededMeasuredPollenCache(room, db.measuredPollenDao(), clock, seed)
+        val savedCopy = SeededMeasuredPollenCache(room, db.measuredPollenDao(), clock, Dispatchers.Unconfined, seed)
         val setup = MeasuredPollenYearFillSetup(
             savedCopy,
             RecordedPollenStations(db.diaryDao(), FakeUserProfileRepository(selected)),

@@ -6,8 +6,10 @@ import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.SavedPollenMeasurement
 import ee.nano.util.AppLog
 import ee.nano.util.IClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
@@ -50,11 +52,12 @@ class SeededMeasuredPollenCache internal constructor(
     private val savedCopy: MeasuredPollenCache,
     private val dao: MeasuredPollenDao,
     private val clock: IClock,
+    private val parsing: CoroutineDispatcher,
     private val seed: List<String>
 ) : MeasuredPollenCache {
 
-    constructor(savedCopy: MeasuredPollenCache, dao: MeasuredPollenDao, clock: IClock) :
-        this(savedCopy, dao, clock, MeasuredPollenSeedData.chunks)
+    constructor(savedCopy: MeasuredPollenCache, dao: MeasuredPollenDao, clock: IClock, parsing: CoroutineDispatcher) :
+        this(savedCopy, dao, clock, parsing, MeasuredPollenSeedData.chunks)
 
     private val adding = Mutex()
 
@@ -75,7 +78,7 @@ class SeededMeasuredPollenCache internal constructor(
         adding.withLock {
             if (added) return
             try {
-                val rows = MeasuredPollenSeed.parse(seed, clock.nowMillis())
+                val rows = withContext(parsing) { MeasuredPollenSeed.parse(seed, clock.nowMillis()) }
                 val new = dao.addMissingMeasuredPollen(rows).count { it != NOT_ADDED }
                 AppLog.i(TAG) { "Measured pollen seed: $new of ${rows.size} values were missing and were added" }
             } catch (e: CancellationException) {

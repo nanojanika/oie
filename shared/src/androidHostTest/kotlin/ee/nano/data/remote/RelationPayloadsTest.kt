@@ -11,9 +11,11 @@ import ee.nano.domain.model.CHILD_COLOR_COUNT
 import ee.nano.domain.model.DEPENDENT_COLOR_COUNT
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.toDependentPerson
 import ee.nano.sync.toLinkedChild
+import ee.nano.sync.toLinkedParent
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -83,6 +85,34 @@ class RelationPayloadsTest {
             parentMessageToFirestore("child_deletion_approved", "kid", null)
         )
         assertEquals(mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to now), relationRequestToFirestore("Mari", "🐻"))
+    }
+
+    @Test
+    fun `a name or avatar that cannot be read is taken as missing`() {
+        val native = mockk<NativeDocumentSnapshot>()
+        every { native.id } returns "kid"
+        every { native.get(any<String>()) } throws ClassCastException("not text")
+        every { native.get(any<String>(), any<NativeDocumentSnapshot.ServerTimestampBehavior>()) } answers {
+            if (firstArg<String>() in setOf("nickname", "avatar")) throw ClassCastException("not text") else null
+        }
+        val broken = DocumentSnapshot.invoke(native)
+
+        assertEquals(LinkedParent("kid", "", "👤"), broken.toLinkedParent())
+        assertEquals("" to "🦊", broken.toLinkedChild().let { it.nickname to it.avatar })
+        assertEquals("" to "🦊", broken.toRoleChangeRequest().let { it.nickname to it.avatar })
+        assertEquals("" to "🦊", broken.toAccountDeletionRequest().let { it.nickname to it.avatar })
+    }
+
+    @Test
+    fun `texts shared with other people fit the rules' 100 characters, a person's own profile stays whole`() {
+        val long = "a".repeat(99) + "🐻🐻"
+        val cut = "a".repeat(99)
+
+        assertEquals(cut, linkedParentToFirestore(long, "🐻", "ABC123")["nickname"])
+        assertEquals(cut, pairingCodeToFirestore("kid", long, "🐻")["nickname"])
+        assertEquals(cut, relationRequestToFirestore(long, "🐻")["nickname"])
+        assertEquals(cut, parentMessageToFirestore("role_request", "kid", long)["childNickname"])
+        assertEquals(long, ownProfileToFirestore(long, "🐻", role = null)["nickname"])
     }
 
     private companion object {

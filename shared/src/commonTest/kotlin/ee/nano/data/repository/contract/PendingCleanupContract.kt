@@ -106,4 +106,20 @@ abstract class PendingCleanupContract : RepositoryContract<IPendingCleanupReposi
 
         assertEquals(listOf(otherKind, otherId), repository.getPendingRemoteCleanups().map { it.id })
     }
+
+    @Test
+    fun `the tombstones of a change are queued in order after it ran - and a failing change queues none`() = runTest {
+        val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
+        var queuedBeforeChange: Int? = null
+        val ids = repository.insertPendingRemoteCleanupsAfter {
+            queuedBeforeChange = repository.getPendingRemoteCleanups().size
+            listOf(4L, 5L).map { PendingRemoteCleanup.tombstone(quick, it, null, 1L) }
+        }
+
+        assertEquals(0, queuedBeforeChange)
+        assertEquals(ids.zip(listOf(4L, 5L)), repository.getPendingRemoteCleanups().map { it.id to it.loserId })
+
+        assertFailsWith<IllegalStateException> { repository.insertPendingRemoteCleanupsAfter { error("the row could not be deleted") } }
+        assertEquals(ids, repository.getPendingRemoteCleanups().map { it.id })
+    }
 }

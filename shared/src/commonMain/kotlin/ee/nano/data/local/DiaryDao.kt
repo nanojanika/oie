@@ -360,6 +360,15 @@ interface DiaryDao : SymptomDao, MedicationDao {
     )
     suspend fun getRowTargets(): List<String>
 
+    @Query("SELECT * FROM diary_entries WHERE date >= :startDate")
+    suspend fun getEveryonesEntriesSince(startDate: String): List<DiaryEntry>
+
+    @Query("SELECT * FROM symptom_marks WHERE date >= :startDate AND marked = 1")
+    suspend fun getEveryonesSymptomMarksSince(startDate: String): List<SymptomMark>
+
+    @Query("SELECT * FROM quick_marks WHERE date >= :startDate")
+    suspend fun getEveryonesQuickMarksSince(startDate: String): List<QuickMark>
+
     @Query(
         "SELECT MIN(date) FROM (SELECT MIN(date) AS date FROM diary_entries" +
             " UNION ALL SELECT MIN(date) FROM symptom_marks UNION ALL SELECT MIN(date) FROM quick_marks)"
@@ -368,6 +377,10 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Insert
     suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
+
+    @Transaction
+    suspend fun insertPendingRemoteCleanupsAfter(change: suspend () -> List<PendingRemoteCleanup>): List<Long> =
+        change().map { insertPendingRemoteCleanup(it) }
 
     @Query("SELECT * FROM pending_remote_cleanups ORDER BY id ASC")
     suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup>

@@ -26,6 +26,7 @@ interface IMedicationCatalog {
 
 interface IMedicationCourses {
     suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
+    suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry
 
     suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry
 

@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 interface IPendingCleanupRepository {
     suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
 
+    suspend fun insertPendingRemoteCleanupsAfter(change: suspend () -> List<PendingRemoteCleanup>): List<Long>
+
     suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup>
 
     suspend fun deletePendingRemoteCleanup(id: Long)

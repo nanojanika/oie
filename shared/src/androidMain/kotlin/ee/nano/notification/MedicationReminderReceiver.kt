@@ -140,6 +140,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             ReminderEntryPoint.personCache.getPersonType(payload.targetUid) == null
         if (personRemoved) ReminderValidation.PersonRemoved else ReminderValidation.Available(localEntry, taken)
     } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
         AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
         ReminderValidation.Unavailable
     }
@@ -458,6 +459,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
             AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
         }
     } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
         AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed", e)
         if (e.isPermissionDenied()) medicationWrites?.reportWriteRejected()
     }

@@ -13,9 +13,8 @@ class DeleteMedicationCourseUseCase(
 ) {
 
     suspend operator fun invoke(entry: MedicationEntry, targetUid: String?) {
-        medications.deleteMedicationEntry(entry)
+        remoteWrites.deleteMedicationEntry(entry.remoteId ?: entry.id, entry.targetUid ?: targetUid) { medications.deleteMedicationEntry(entry) }
         reminderScheduler.cancelDeletedReminder(entry)
-        remoteWrites.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: targetUid)
     }
 
     suspend fun deleteRestorably(entry: MedicationEntry, targetUid: String?): RemovedMedicationCourse? {

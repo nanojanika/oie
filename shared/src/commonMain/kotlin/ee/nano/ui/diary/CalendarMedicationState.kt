@@ -137,12 +137,10 @@ internal class CalendarMedicationState(
         }
     }
 
-    private val restoreCourse = RestoreMedicationCourseUseCase(medications, reminderScheduler, remoteWrites)
-
     fun restoreMedicationCourse(removed: RemovedMedicationCourse, onApplied: (Boolean) -> Unit) {
         scope.launch {
             val applied = try {
-                restoreCourse(removed, ::personName)
+                writes.restoreMedicationCourse(removed, ::personName)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -341,6 +339,7 @@ internal class CalendarMedicationState(
 internal class MedicationWrites(
     val updateMedicationEntry: UpdateMedicationEntryUseCase,
     val deleteMedicationCourse: DeleteMedicationCourseUseCase,
+    val restoreMedicationCourse: RestoreMedicationCourseUseCase,
     val saveMedicationRecord: SaveMedicationRecordUseCase,
     val deleteMedicationRecord: DeleteMedicationRecordUseCase,
     val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,

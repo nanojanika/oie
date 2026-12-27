@@ -10,7 +10,6 @@ class DeleteDiaryEntryUseCase(
 ) {
 
     suspend operator fun invoke(entry: DiaryEntry, targetUid: String?) {
-        diaryEntries.deleteEntry(entry)
-        remoteWrites.deleteDiaryEntryRemote(entry.id, targetUid)
+        remoteWrites.deleteDiaryEntry(entry.id, targetUid) { diaryEntries.deleteEntry(entry) }
     }
 }

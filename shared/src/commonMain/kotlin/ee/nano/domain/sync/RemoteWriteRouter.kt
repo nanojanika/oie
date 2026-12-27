@@ -82,6 +82,12 @@ class RemoteWriteRouter(
         upload(KIND_QUICK, mark.id, targetUid) { diaryWrites.uploadQuickMark(it, mark, isCorrection = true) }
     }
 
+    suspend fun deleteSymptomMark(markId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
+        deleteRowAndQueue(KIND_SYMPTOM, markId, targetUid?.ifBlank { null }, deleteRow)
+
+    suspend fun deleteQuickMark(markId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
+        deleteRowAndQueue(KIND_QUICK, markId, targetUid, deleteRow)
+
     fun deleteQuickMarkRemote(markId: Long, targetUid: String?) {
         deleteRemote(KIND_QUICK, markId, targetUid)
     }
@@ -109,6 +115,9 @@ class RemoteWriteRouter(
         uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, targetUid)
     }
 
+    suspend fun deleteDiaryEntry(entryId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
+        deleteRowAndQueue(KIND_DIARY, entryId, targetUid, deleteRow)
+
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String?) {
         deleteRemote(KIND_DIARY, entryId, targetUid)
     }
@@ -123,6 +132,9 @@ class RemoteWriteRouter(
         remoteDeletes.queueStatusChange(course.remoteId ?: course.id, status, course.updatedAt, person(course.targetUid))
     }
 
+    suspend fun deleteMedicationEntry(entryId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
+        deleteRowAndQueue(KIND_COURSE, entryId, targetUid, deleteRow)
+
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String?) {
         deleteRemote(KIND_COURSE, entryId, targetUid)
     }
@@ -133,6 +145,9 @@ class RemoteWriteRouter(
     fun uploadMedicationRecord(record: MedicationRecord, targetUid: String?) {
         upload(KIND_RECORD, record.id, targetUid) { medicationWrites.uploadMedicationRecord(it, record) }
     }
+
+    suspend fun deleteMedicationRecord(recordId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
+        deleteRowAndQueue(KIND_RECORD, recordId, targetUid, deleteRow)
 
     fun deleteMedicationRecordRemote(recordId: Long, targetUid: String?) {
         deleteRemote(KIND_RECORD, recordId, targetUid)
@@ -163,6 +178,9 @@ class RemoteWriteRouter(
         val factId = medicationTakenFactId(log.medicationEntryId, log.date)
         return shown.filter { it.medicationEntryId == log.medicationEntryId && it.date == log.date && it.id != factId }.map { it.id }
     }
+
+    suspend fun deleteMedicationTakenLogs(targetUid: String?, deleteRows: suspend () -> List<Long>): Unit =
+        person(targetUid).let { person -> remoteDeletes.deleteRowsAndQueue(KIND_TAKEN, person, { sendTo(person) }, deleteRows) }
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String?) {
         deleteRemote(KIND_TAKEN, logId, targetUid)
@@ -262,10 +280,22 @@ class RemoteWriteRouter(
 
     private fun deleteRemote(kind: String, remoteId: Long, targetUid: String?): Boolean {
         val person = person(targetUid)
-        val ownUid = syncAuth.currentUid.value
-        val sendTo = if (ownUid != null && canWriteFor(person) && isListed(person)) person ?: ownUid else null
+        val sendTo = sendTo(person)
         remoteDeletes.queueRemoteDelete(kind, remoteId, person, sendTo)
         return sendTo != null
+    }
+
+    private suspend fun deleteRowAndQueue(kind: String, remoteId: Long, targetUid: String?, deleteRow: suspend () -> Unit) {
+        val person = person(targetUid)
+        remoteDeletes.deleteRowsAndQueue(kind, person, { sendTo(person) }) {
+            deleteRow()
+            listOf(remoteId)
+        }
+    }
+
+    private fun sendTo(person: String?): String? {
+        val ownUid = syncAuth.currentUid.value
+        return if (ownUid != null && canWriteFor(person) && isListed(person)) person ?: ownUid else null
     }
 
     private fun upload(

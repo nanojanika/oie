@@ -37,8 +37,8 @@ class ToggleDayMarkUseCase(
         }
     }
 
-    private fun onSymptomMarkToggled(targetUid: String?, mark: SymptomMark?, deletedMarkId: Long?) {
-        remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), mark, deletedMarkId)
+    private fun onSymptomMarkToggled(targetUid: String?, mark: SymptomMark) {
+        remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), mark, null)
     }
 
     private suspend fun toggleLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int): SymptomMark? {
@@ -48,8 +48,7 @@ class ToggleDayMarkUseCase(
             !existingMark.marked -> markAgain(existingMark, note, targetUid)
             existingMark.notes.isNotBlank() -> keepNoteOnly(existingMark, targetUid)
             else -> {
-                dayMarks.deleteSymptomMark(existingMark)
-                onSymptomMarkToggled(targetUid, null, existingMark.id)
+                remoteWrites.deleteSymptomMark(existingMark.id, targetUid) { dayMarks.deleteSymptomMark(existingMark) }
                 return existingMark
             }
         }
@@ -59,7 +58,7 @@ class ToggleDayMarkUseCase(
     private suspend fun keepNoteOnly(mark: SymptomMark, targetUid: String?) {
         val noteKept = mark.copy(marked = false)
         dayMarks.updateSymptomMark(noteKept)
-        onSymptomMarkToggled(targetUid, noteKept, null)
+        onSymptomMarkToggled(targetUid, noteKept)
     }
 
     private suspend fun markWithLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int) {
@@ -75,7 +74,7 @@ class ToggleDayMarkUseCase(
         val withNote = if (note.isBlank()) existing else existing.copy(notes = DayRecordMerge.notes(listOf(existing.notes, note)))
         if (withNote != existing) {
             dayMarks.updateSymptomMark(withNote)
-            onSymptomMarkToggled(targetUid, withNote, null)
+            onSymptomMarkToggled(targetUid, withNote)
         }
     }
 
@@ -83,7 +82,7 @@ class ToggleDayMarkUseCase(
         val notes = if (note.isBlank()) noteOnly.notes else DayRecordMerge.notes(listOf(noteOnly.notes, note))
         val marked = noteOnly.copy(notes = notes, marked = true)
         dayMarks.updateSymptomMark(marked)
-        onSymptomMarkToggled(targetUid, marked, null)
+        onSymptomMarkToggled(targetUid, marked)
     }
 
     private suspend fun insertLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int) {
@@ -97,6 +96,6 @@ class ToggleDayMarkUseCase(
             if (!DayRecordConstraints.isOneMarkPerDateViolation(e)) throw e
             return
         }
-        onSymptomMarkToggled(targetUid, mark.copy(id = id), null)
+        onSymptomMarkToggled(targetUid, mark.copy(id = id))
     }
 }

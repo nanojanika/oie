@@ -29,8 +29,7 @@ class EditDayMarkUseCase(
             ?: return@withDayLock false
         val updated = existing.copy(notes = note, stationId = stationId, marked = marked ?: existing.marked)
         if (!updated.marked && updated.notes.isBlank()) {
-            dayMarks.deleteSymptomMark(existing)
-            remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), null, existing.id)
+            remoteWrites.deleteSymptomMark(existing.id, targetUid) { dayMarks.deleteSymptomMark(existing) }
             return@withDayLock true
         }
         dayMarks.updateSymptomMark(updated)
@@ -40,8 +39,7 @@ class EditDayMarkUseCase(
 
     suspend fun removePlainMark(dateStr: String, markId: Long, targetUid: String?): Unit = dayLocks.withDayLock(dateStr, targetUid) {
         val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { it.id == markId } ?: return@withDayLock
-        dayMarks.deleteSymptomMark(existing)
-        remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), null, existing.id)
+        remoteWrites.deleteSymptomMark(existing.id, targetUid) { dayMarks.deleteSymptomMark(existing) }
     }
 
     suspend fun restoreMark(mark: SymptomMark, targetUid: String?): Boolean = dayLocks.withDayLock(mark.date, targetUid) {

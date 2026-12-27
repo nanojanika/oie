@@ -31,6 +31,9 @@ internal class FakePendingCleanupRepository : IPendingCleanupRepository {
         return id
     }
 
+    override suspend fun insertPendingRemoteCleanupsAfter(change: suspend () -> List<PendingRemoteCleanup>): List<Long> =
+        change().map { insertPendingRemoteCleanup(it) }
+
     override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> {
         calls += Call("getPendingRemoteCleanups")
         return cleanups

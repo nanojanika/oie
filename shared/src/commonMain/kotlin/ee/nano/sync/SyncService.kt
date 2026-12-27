@@ -357,7 +357,7 @@ class SyncService internal constructor(
                 .set(linkedChildToFirestore(preview.nickname, preview.avatar)).await()
             try {
                 db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
-                    .set(profileCardToFirestore(profileStore.get().nickname, profileStore.get().avatar, pairingCode = preview.code)).await()
+                    .set(linkedParentToFirestore(profileStore.get().nickname, profileStore.get().avatar, pairingCode = preview.code)).await()
             } catch (e: FirebaseFirestoreException) {
                 relationManager.undoHalfLink(db, parentUid, preview, e) { authManager.setLastError(it) }
                 return null

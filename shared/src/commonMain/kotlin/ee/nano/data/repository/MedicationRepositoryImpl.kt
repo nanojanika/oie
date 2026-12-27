@@ -31,6 +31,8 @@ class MedicationRepositoryImpl(
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry.pending())
+    override suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry =
+        dao.insertCourseWithTakenLogs(entry.pending(), takenLogs.map { it.pending() })
     override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry = dao.saveMedicationEntryByMatch(entry.pending())
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry.pending())

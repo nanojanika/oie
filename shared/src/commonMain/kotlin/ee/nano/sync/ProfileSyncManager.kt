@@ -11,8 +11,10 @@ import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.getBoolean
 import ee.nano.data.remote.getString
+import ee.nano.data.remote.getTextOrNull
 import ee.nano.data.remote.FirestoreFields as F
 import ee.nano.data.remote.ownProfileToFirestore
+import ee.nano.data.remote.linkedParentToFirestore
 import ee.nano.data.remote.profileCardToFirestore
 import ee.nano.domain.enum.UserRole
 import ee.nano.domain.model.*
@@ -178,7 +180,7 @@ class ProfileSyncManager(
             AppLog.w(TAG, "Linked profile copy update failed", e)
             return
         }
-        val fields = profileCardToFirestore(nickname, avatar)
+        val fields = linkedParentToFirestore(nickname, avatar)
         snapshot.documents.forEach { doc ->
             try {
                 db.collection("users").document(doc.id)
@@ -269,8 +271,8 @@ class ProfileSyncManager(
                 if (doc == null) return@addSnapshotListener
                 if (!doc.metadata.isFromCache) retry.delivered(childProfileKey(childUid))
                 if (!doc.exists) return@addSnapshotListener
-                val nickname = doc.getString(F.NICKNAME) ?: return@addSnapshotListener
-                val avatar = doc.getString(F.AVATAR) ?: "🦊"
+                val nickname = doc.getTextOrNull(F.NICKNAME) ?: return@addSnapshotListener
+                val avatar = doc.getTextOrNull(F.AVATAR) ?: "🦊"
                 val isInactive = doc.getBoolean(F.IS_INACTIVE) ?: false
                 _linkedChildren.update { children ->
                     children.map { if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it }
@@ -311,13 +313,7 @@ class ProfileSyncManager(
                     _hasLinkedParents.value = hasParents
                     _linkedParentsLoaded.value = true
                     _linkedParentsSettled.value = true
-                    _linkedParentsList.value = snap.documents.map { doc ->
-                        LinkedParent(
-                            uid = doc.id,
-                            nickname = doc.getString(F.NICKNAME) ?: "",
-                            avatar = doc.getString(F.AVATAR) ?: "👤"
-                        )
-                    }
+                    _linkedParentsList.value = snap.documents.map { it.toLinkedParent() }
                     if (hasParents) {
                         onHasParents(ownUid)
                     } else {
@@ -608,11 +604,14 @@ class ProfileSyncManager(
 internal fun DocumentSnapshot.toLinkedChild(): LinkedChild =
     LinkedChild(
         uid = id,
-        nickname = getString(F.NICKNAME) ?: "",
-        avatar = getString(F.AVATAR) ?: "🦊",
+        nickname = getTextOrNull(F.NICKNAME) ?: "",
+        avatar = getTextOrNull(F.AVATAR) ?: "🦊",
         colorIndex = id.hashCode().absoluteValue % CHILD_COLOR_COUNT,
         isInactive = getBoolean(F.IS_INACTIVE) ?: false
     )
+
+internal fun DocumentSnapshot.toLinkedParent(): LinkedParent =
+    LinkedParent(uid = id, nickname = getTextOrNull(F.NICKNAME) ?: "", avatar = getTextOrNull(F.AVATAR) ?: "👤")
 
 internal fun DocumentSnapshot.toDependentPerson(): DependentPerson =
     DependentPerson(

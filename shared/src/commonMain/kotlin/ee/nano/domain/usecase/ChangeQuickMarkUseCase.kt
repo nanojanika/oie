@@ -30,7 +30,6 @@ class ChangeQuickMarkUseCase(
     }
 
     suspend fun delete(mark: QuickMark, targetUid: String?) {
-        dayMarks.deleteQuickMark(mark)
-        remoteWrites.deleteQuickMarkRemote(mark.id, mark.targetUid ?: targetUid)
+        remoteWrites.deleteQuickMark(mark.id, mark.targetUid ?: targetUid) { dayMarks.deleteQuickMark(mark) }
     }
 }

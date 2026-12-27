@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 
 class PendingCleanupRepositoryImpl(private val dao: DiaryDao) : IPendingCleanupRepository {
     override suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long = dao.insertPendingRemoteCleanup(cleanup)
+    override suspend fun insertPendingRemoteCleanupsAfter(change: suspend () -> List<PendingRemoteCleanup>): List<Long> =
+        dao.insertPendingRemoteCleanupsAfter(change)
     override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> = dao.getPendingRemoteCleanups()
     override suspend fun deletePendingRemoteCleanup(id: Long) = dao.deletePendingRemoteCleanup(id)
     override fun observePendingRemoteCleanups(): Flow<List<PendingRemoteCleanup>> = dao.observePendingRemoteCleanups()

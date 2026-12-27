@@ -23,8 +23,9 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
     override suspend fun getPendingRows(): List<OutboxRow> = buildList {
         dao.getPendingMedicationRecords().mapTo(this) { OutboxRow.Record(it) }
         dao.getPendingMedicationEntries().mapTo(this) { OutboxRow.Course(it) }
+        val coursesOfPendingLogs = dao.getCoursesWithPendingTakenLogs().associateBy { it.id }
         dao.getPendingMedicationTakenLogs().forEach { log ->
-            dao.getMedicationEntry(log.medicationEntryId)?.let { course -> add(OutboxRow.Taken(log, course)) }
+            coursesOfPendingLogs[log.medicationEntryId]?.let { course -> add(OutboxRow.Taken(log, course)) }
         }
         dao.getPendingDiaryEntries().mapTo(this) { OutboxRow.Diary(it) }
         dao.getPendingQuickMarks().mapTo(this) { OutboxRow.Quick(it) }

@@ -15,6 +15,7 @@ import ee.nano.testsupport.testDatabaseBuilder
 import ee.nano.testsupport.testDatabasePath
 import ee.nano.testsupport.testDriver
 import ee.nano.testsupport.virtualTimeAppScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -47,7 +48,7 @@ class MeasuredPollenSeedTest : PlatformDatabaseTest() {
 
     private fun room() = RoomMeasuredPollenCache(db.measuredPollenDao(), clock)
 
-    private fun seeded(vararg chunks: String) = SeededMeasuredPollenCache(room(), dao, clock, chunks.toList())
+    private fun seeded(vararg chunks: String) = SeededMeasuredPollenCache(room(), dao, clock, Dispatchers.Unconfined, chunks.toList())
 
     private suspend fun saved(): List<List<Any?>> =
         RoomSql(db).rows("SELECT station, indicator, date, value, remote_id FROM measured_pollen ORDER BY station, date, indicator")

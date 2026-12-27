@@ -315,6 +315,36 @@ class PendingRemoteCleanupFlusherTest {
     }
 
     @Test
+    fun `rows deleted with their tombstones are sent at once, and a refused send keeps its tombstone`() = runTest {
+        sync.awaitFailure = IllegalStateException("offline")
+        val queued = flusher().remoteDeletes
+        queued.deleteRowsAndQueue(quick, null, { "me" }) { listOf(9L) }
+        runCurrent()
+        assertEquals(listOf(9L), queue.cleanups.map { it.loserId })
+
+        sync.awaitFailure = null
+        queued.deleteRowsAndQueue(quick, null, { "me" }) { listOf(10L, 11L) }
+        runCurrent()
+
+        assertEquals(listOf(9L, 10L, 11L), sync.calls.filter { it.name == "deleteQuickMarkRemoteAwait" }.map { it.args[1] })
+        assertEquals(listOf(9L), queue.cleanups.map { it.loserId })
+    }
+
+    @Test
+    fun `a delete that fails or finds no rows queues and sends nothing`() = runTest {
+        val queued = flusher().remoteDeletes
+        var asked = false
+        queued.deleteRowsAndQueue(quick, null, { asked = true; "me" }) { emptyList() }
+        val failure = runCatching { queued.deleteRowsAndQueue(quick, null, { "me" }) { error("the row could not be deleted") } }.exceptionOrNull()
+        runCurrent()
+
+        assertFalse("nobody is asked where to send nothing", asked)
+        assertTrue(failure is IllegalStateException)
+        assertTrue(sync.calls.isEmpty())
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
     fun `a delete made while signed out is sent on the next sign-in`() = runTest {
         sync.currentUid.value = null
         val flusher = flusher(scope = backgroundScope).also { it.start() }

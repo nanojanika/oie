@@ -16,6 +16,7 @@ import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
+import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
 import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
 import ee.nano.domain.usecase.DeleteTakenLogsInRangeUseCase
 import ee.nano.domain.usecase.EditDayMarkUseCase
@@ -65,6 +66,7 @@ internal fun calendarViewModel(
     markTaken = MarkMedicationTakenUseCase(medications, remoteWrites, writeClock),
     updateMedicationEntry = UpdateMedicationEntryUseCase(medications, reminderScheduler, remoteWrites),
     deleteMedicationCourse = DeleteMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
+    restoreMedicationCourse = RestoreMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
     saveMedicationRecord = SaveMedicationRecordUseCase(medications, remoteWrites, writeClock),
     deleteMedicationRecord = DeleteMedicationRecordUseCase(medications, reminderScheduler, remoteWrites),
     deleteTakenLogsInRange = DeleteTakenLogsInRangeUseCase(

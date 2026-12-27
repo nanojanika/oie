@@ -1,8 +1,6 @@
 package ee.nano.sync
 
 import dev.gitlive.firebase.firestore.FirebaseFirestore
-import ee.nano.data.remote.FirestoreFields as F
-import ee.nano.data.remote.getString
 import ee.nano.domain.model.LinkedParent
 import ee.nano.util.AppLog
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -35,9 +33,7 @@ internal class CoParentListeners(
             }
             if (snap == null) return@addSnapshotListener
             onDelivered(childUid)
-            val parents = snap.documents.map { doc ->
-                LinkedParent(uid = doc.id, nickname = doc.getString(F.NICKNAME).orEmpty(), avatar = doc.getString(F.AVATAR) ?: DEFAULT_PARENT_AVATAR)
-            }
+            val parents = snap.documents.map { it.toLinkedParent() }
             _parentsOfChildren.update { it + (childUid to parents) }
         }
         thisReg[0] = reg
@@ -62,6 +58,5 @@ internal class CoParentListeners(
 
     private companion object {
         const val TAG = "CoParentListeners"
-        const val DEFAULT_PARENT_AVATAR = "👤"
     }
 }
