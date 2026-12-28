@@ -253,6 +253,7 @@ class SharedContextSourceTest {
             "androidApp/src/main/kotlin",
         )
 
-        val SYNC_VIEW_MODEL_USE = Regex("""import ee\.nano\.sync\.SyncViewModel|:\s*SyncViewModel\b|<SyncViewModel>|\bee\.nano\.sync\.SyncViewModel\b|\bSyncViewModel\s*\(""")
+        val SYNC_VIEW_MODEL_USE =
+            Regex("""import ee\.nano\.sync\.SyncViewModel|:\s*SyncViewModel\b|<SyncViewModel>|\bee\.nano\.sync\.SyncViewModel\b|\bSyncViewModel\s*\(""")
     }
 }

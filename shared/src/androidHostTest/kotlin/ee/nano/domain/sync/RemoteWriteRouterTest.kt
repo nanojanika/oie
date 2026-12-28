@@ -56,7 +56,11 @@ class RemoteWriteRouterTest {
     private val scheduler = TestCoroutineScheduler()
     private val clock = TestClock(CREATED_AT)
     private val router = remoteWriteRouter(
-        sync, profile, personCache, catalog, currentStationId = { 23 },
+        sync,
+        profile,
+        personCache,
+        catalog,
+        currentStationId = { 23 },
         remoteDeletes = remoteCleanupFlusher(sync, profile, queue, scope = virtualTimeAppScope(scheduler), clock = { DELETED_AT }).remoteDeletes,
         clock = clock,
     )
@@ -152,7 +156,12 @@ class RemoteWriteRouterTest {
         router.toggleDependentSymptomMark("dep", DAY)
 
         val created = Instant.parse(CREATED_AT).toEpochMilliseconds()
-        assertEquals(listOf("uploadSymptomMark" to "child", "uploadDependentSymptomMark" to "dep"), sync.calls.map { it.name to it.args.first { a -> a == "child" || a == "dep" } })
+        assertEquals(
+            listOf("uploadSymptomMark" to "child", "uploadDependentSymptomMark" to "dep"),
+            sync.calls.map {
+                it.name to it.args.first { a -> a == "child" || a == "dep" }
+            }
+        )
         val stamps = sync.calls.map { call -> call.args.filterIsInstance<SymptomMark>().single().createdAt }
         assertEquals("read at each write", listOf(created, created + 60_000), stamps)
     }
@@ -307,7 +316,11 @@ class RemoteWriteRouterTest {
             override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> = gate.await().let { queue.getPendingRemoteCleanups() }
         }
         val gatedRouter = remoteWriteRouter(
-            sync, profile, personCache, catalog, currentStationId = { 23 },
+            sync,
+            profile,
+            personCache,
+            catalog,
+            currentStationId = { 23 },
             remoteDeletes = remoteCleanupFlusher(sync, profile, gated, scope = virtualTimeAppScope(scheduler), clock = { DELETED_AT }).remoteDeletes,
         )
         val factId = medicationTakenFactId(3L, DAY)
@@ -357,7 +370,13 @@ class RemoteWriteRouterTest {
             listOf(
                 PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY, loserId = 2L, survivorId = DELETED_AT),
                 PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9L, survivorId = DELETED_AT, targetUid = "dep"),
-                PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, loserId = 3L, survivorId = DELETED_AT, targetUid = "child"),
+                PendingRemoteCleanup(
+                    id = 3,
+                    kind = PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY,
+                    loserId = 3L,
+                    survivorId = DELETED_AT,
+                    targetUid = "child"
+                ),
             ),
             queue.cleanups
         )
@@ -422,7 +441,11 @@ class RemoteWriteRouterTest {
         advance(1)
         assertEquals(listOf(send, send), sync.calls)
         assertEquals(1, appLog.count(SYNC_VIEW_MODEL_LOG_TAG) { it.startsWith("remote cleanup DELETE_SYMPTOM_MARK failed") })
-        assertEquals("the tombstone stays queued", listOf(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK to null), queue.cleanups.map { it.kind to it.targetUid })
+        assertEquals(
+            "the tombstone stays queued",
+            listOf(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK to null),
+            queue.cleanups.map { it.kind to it.targetUid }
+        )
 
         advance(59_999)
         assertEquals(listOf(send, send), sync.calls)

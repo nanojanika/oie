@@ -70,11 +70,17 @@ fun TrendArrow(trend: PollenTrend, modifier: Modifier = Modifier) {
 @Composable
 internal fun StatLabel(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.cardHintText(0.45f))
-        Text(value, style = MaterialTheme.typography.bodySmall,
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.cardHintText(0.45f)
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f))
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+        )
     }
 }
 
@@ -106,42 +112,41 @@ private fun parseMeasuredTime(measured: String): LocalDateTime? {
 
 @Composable
 fun PollenCard(
-    measurement:       PollenMeasurement,
-    modifier:          Modifier = Modifier,
-    stats:             PollenStats? = null,
-    markedDates:       Set<String>  = emptySet(),
+    measurement: PollenMeasurement,
+    modifier: Modifier = Modifier,
+    stats: PollenStats? = null,
+    markedDates: Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptomsByDate:    Map<String, List<String>> = emptyMap(),
+    symptomsByDate: Map<String, List<String>> = emptyMap(),
     timeLabelOverride: String? = null
 ) {
-    val lang      = LocalAppLanguage.current
+    val lang = LocalAppLanguage.current
     val indicator = PollenIndicator.fromId(measurement.indicator)
-    val severity  = PollenSeverity.fromMeasured(measurement.concentration, indicator)
+    val severity = PollenSeverity.fromMeasured(measurement.concentration, indicator)
     val timeLabel = timeLabelOverride ?: formatMeasuredTime(measurement.measured, lang)
 
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
 
     StandardCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.lg)) {
-
             FlowRow(
-                modifier              = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 itemVerticalAlignment = Alignment.CenterVertically,
-                verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Row(
-                    verticalAlignment    = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Text(indicator?.icon ?: "🌿", fontSize = EmojiSize.Card)
                     val name: @Composable (Modifier) -> Unit = { nameModifier ->
                         Text(
-                            text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
-                            style      = MaterialTheme.typography.titleMedium,
+                            text = indicator?.displayName(lang) ?: "${measurement.indicator}",
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines   = 1,
-                            overflow   = TextOverflow.Ellipsis,
-                            modifier   = nameModifier
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = nameModifier
                         )
                     }
                     if (indicator == null) {
@@ -150,16 +155,16 @@ fun PollenCard(
                         LabelledInfoButton(
                             description = AppStrings.get("pollen.info_about", lang)
                                 .replace("{name}", indicator.displayName(lang)),
-                            onClick     = { descriptionExpanded = !descriptionExpanded },
-                            modifier    = Modifier.weight(1f, fill = false),
-                            expanded    = descriptionExpanded,
-                            label       = name
+                            onClick = { descriptionExpanded = !descriptionExpanded },
+                            modifier = Modifier.weight(1f, fill = false),
+                            expanded = descriptionExpanded,
+                            label = name
                         )
                     }
                 }
                 Row(
-                    modifier             = Modifier.weight(1f),
-                    verticalAlignment    = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
                 ) {
                     if (stats != null) TrendArrow(stats.trend)
@@ -169,13 +174,13 @@ fun PollenCard(
 
             AnimatedVisibility(
                 visible = descriptionExpanded,
-                enter   = expandVertically() + fadeIn(),
-                exit    = shrinkVertically() + fadeOut()
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
                 Text(
-                    text     = indicator?.description(lang) ?: "",
-                    style    = MaterialTheme.typography.bodySmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    text = indicator?.description(lang) ?: "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
                     modifier = Modifier.padding(top = Spacing.sm)
                 )
             }
@@ -183,18 +188,18 @@ fun PollenCard(
             Spacer(Modifier.height(14.dp))
 
             Row(
-                verticalAlignment     = Alignment.Bottom,
+                verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Text(
-                    text       = measurement.value,
-                    style      = MaterialTheme.typography.measurementValue,
-                    color      = severity.textColor(MaterialTheme.colorScheme)
+                    text = measurement.value,
+                    style = MaterialTheme.typography.measurementValue,
+                    color = severity.textColor(MaterialTheme.colorScheme)
                 )
                 Text(
-                    text     = AppStrings.get("season.unit", lang),
-                    style    = MaterialTheme.typography.bodyMedium,
-                    color    = MaterialTheme.colorScheme.cardHintText(0.45f),
+                    text = AppStrings.get("season.unit", lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.cardHintText(0.45f),
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
@@ -206,7 +211,7 @@ fun PollenCard(
                 val unit = AppStrings.get("season.unit", lang)
                 Spacer(Modifier.height(10.dp))
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     val average = fixedDecimal(stats.avgValue, 1).let { if (lang == AppLanguage.ET) it.replace('.', ',') else it }
@@ -221,14 +226,14 @@ fun PollenCard(
             if (stats != null && stats.dataPoints.size >= 2) {
                 Spacer(Modifier.height(Spacing.md))
                 PollenSparkline(
-                    dataPoints           = stats.dataPoints,
-                    lineColor            = severity.color,
-                    indicator            = indicator,
-                    markedDates          = markedDates,
-                    medicationPeriods    = medicationPeriods,
-                    useSeverityColoring  = true,
-                    symptomsByDate       = symptomsByDate,
-                    modifier             = Modifier.fillMaxWidth().height(52.dp)
+                    dataPoints = stats.dataPoints,
+                    lineColor = severity.color,
+                    indicator = indicator,
+                    markedDates = markedDates,
+                    medicationPeriods = medicationPeriods,
+                    useSeverityColoring = true,
+                    symptomsByDate = symptomsByDate,
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
                 )
             }
 
@@ -236,7 +241,7 @@ fun PollenCard(
                 Spacer(Modifier.height(Spacing.sm))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(
-                        text  = timeLabel,
+                        text = timeLabel,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.cardHintText(0.45f)
                     )

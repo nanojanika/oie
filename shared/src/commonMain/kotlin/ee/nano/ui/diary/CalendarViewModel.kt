@@ -134,12 +134,23 @@ class CalendarViewModel(
     )
 
     private val medicationState = CalendarMedicationState(
-        viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken,
+        viewModelScope,
+        session,
+        medications,
+        reminderScheduler,
+        saveMedicationCourse,
+        markTaken,
         MedicationWrites(
-            updateMedicationEntry, deleteMedicationCourse, restoreMedicationCourse,
-            saveMedicationRecord, deleteMedicationRecord, deleteTakenLogsInRange
+            updateMedicationEntry,
+            deleteMedicationCourse,
+            restoreMedicationCourse,
+            saveMedicationRecord,
+            deleteMedicationRecord,
+            deleteTakenLogsInRange
         ),
-        profileStore, todayProvider, remoteWrites,
+        profileStore,
+        todayProvider,
+        remoteWrites,
         onDayChanged = ::onDayChanged,
         onTakenLogsChanged = ::reloadTakenLogs
     )
@@ -166,13 +177,22 @@ class CalendarViewModel(
         medicationState.setExternalMedicationData(entries, records)
 
     private val monthGrid = CalendarMonthGrid(
-        today = { currentDay.value }, diaryEntries, symptomCatalog, dayMarks, medications, pollenRepo,
+        today = { currentDay.value },
+        diaryEntries,
+        symptomCatalog,
+        dayMarks,
+        medications,
+        pollenRepo,
         externalMedicationEntries = { medicationState.externalMedicationEntries },
         externalMedicationRecords = { medicationState.externalMedicationRecords }
     )
 
     private val dayMarkState = CalendarDayMarkState(
-        viewModelScope, session, monthGrid, toggleDayMark, editDayMark,
+        viewModelScope,
+        session,
+        monthGrid,
+        toggleDayMark,
+        editDayMark,
         currentStationId = ::currentStationId
     )
 
@@ -211,20 +231,29 @@ class CalendarViewModel(
         dependents = dependentsData.dependents.value,
         own = with(ownRemoteData) {
             OwnSyncedRows(
-                remoteOwnSymptomMarks.value, remoteOwnDiaryDetails.value,
-                remoteOwnMedicationEntries.value, remoteOwnMedicationRecords.value, remoteOwnMedicationTakenLogs.value
+                remoteOwnSymptomMarks.value,
+                remoteOwnDiaryDetails.value,
+                remoteOwnMedicationEntries.value,
+                remoteOwnMedicationRecords.value,
+                remoteOwnMedicationTakenLogs.value
             )
         },
         children = with(linkedChildrenData) {
             SyncedPersonMaps(
-                childrenSymptomMarks.value, childrenDiaryDetails.value,
-                childrenMedicationEntries.value, childrenMedicationRecords.value, childrenMedicationTakenLogs.value
+                childrenSymptomMarks.value,
+                childrenDiaryDetails.value,
+                childrenMedicationEntries.value,
+                childrenMedicationRecords.value,
+                childrenMedicationTakenLogs.value
             )
         },
         dependentRows = with(dependentsData) {
             SyncedPersonMaps(
-                dependentSymptomMarks.value, dependentDiaryDetails.value,
-                dependentMedicationEntries.value, dependentMedicationRecords.value, dependentMedicationTakenLogs.value
+                dependentSymptomMarks.value,
+                dependentDiaryDetails.value,
+                dependentMedicationEntries.value,
+                dependentMedicationRecords.value,
+                dependentMedicationTakenLogs.value
             )
         },
         writeRejected = diaryWrites.writeRejected.value,
@@ -402,10 +431,14 @@ class CalendarViewModel(
             val remoteDetail = localEntry?.let { local -> dayDetails.firstOrNull { isSameRecord(local, it.entry) } } ?: dayDetails.firstOrNull()
             val existingEntry = localEntry ?: remoteDetail?.entry
 
-            val showsRemote = remoteDetail != null && (localEntry == null || (
-                isSameRecord(localEntry, remoteDetail.entry) &&
-                    localEntry.syncState != SyncState.PENDING && remoteDetail.entry.updatedAt > localEntry.updatedAt))
-            val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
+            val showsRemote = remoteDetail != null && (
+                localEntry == null || (
+                    isSameRecord(localEntry, remoteDetail.entry) &&
+                        localEntry.syncState != SyncState.PENDING && remoteDetail.entry.updatedAt > localEntry.updatedAt
+                    )
+                )
+            val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                            else null
             val selectedSymptoms: Map<Long, Int?> = when {
                 showsRemote && catalogue != null ->
                     catalogue.symptomsOf(remoteDetail)
@@ -428,16 +461,16 @@ class CalendarViewModel(
 
             ensureActive()
             _selectedDay.value = DiaryInitialData(
-                dateStr                = dateStr,
-                displayDate            = DateUtils.isoToDisplay(dateStr),
-                existingEntry          = if (showsRemote) existingEntry?.copy(updatedAt = remoteDetail.entry.updatedAt) else existingEntry,
+                dateStr = dateStr,
+                displayDate = DateUtils.isoToDisplay(dateStr),
+                existingEntry = if (showsRemote) existingEntry?.copy(updatedAt = remoteDetail.entry.updatedAt) else existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
-                initialAllergens       = allergens,
-                pollenSummary          = monthGrid.pollenForDay(dateStr, session.station),
-                activeMedications      = activeMedications,
-                stationId              = existingEntry?.stationId ?: currentStationId(),
-                syncedSymptomRecords   = catalogue?.addedRecords.orEmpty(),
-                opening                = opening
+                initialAllergens = allergens,
+                pollenSummary = monthGrid.pollenForDay(dateStr, session.station),
+                activeMedications = activeMedications,
+                stationId = existingEntry?.stationId ?: currentStationId(),
+                syncedSymptomRecords = catalogue?.addedRecords.orEmpty(),
+                opening = opening
             )
             savedState[KEY_DAY] = dateStr
             savedState[KEY_DAY_PERSON] = targetUid
@@ -463,10 +496,10 @@ class CalendarViewModel(
         return medicationEntries.mapNotNull { entry ->
             val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
             MedicationDayInfo(
-                entryId  = entry.id,
+                entryId = entry.id,
                 category = record.category,
-                status   = entry.statusOn(today),
-                name     = record.name,
+                status = entry.statusOn(today),
+                name = record.name,
                 isCustom = record.isCustom
             )
         }
@@ -605,16 +638,12 @@ class CalendarViewModel(
         SymptomMarkRoute.CHILD -> {
             val uid = requireNotNull(childUid)
             val live = linkedChildrenData.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
-            remoteWrites.updateChildSymptomMark(
-                uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live)
-            )
+            remoteWrites.updateChildSymptomMark(uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live))
         }
         SymptomMarkRoute.DEPENDENT -> {
             val id = requireNotNull(dependentId)
             val live = dependentsData.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
-            remoteWrites.uploadDependentSymptomMark(
-                id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live)
-            )
+            remoteWrites.uploadDependentSymptomMark(id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, now).authoredIfNew(openedMark ?: live))
         }
         SymptomMarkRoute.NONE -> false
     }
@@ -672,15 +701,15 @@ class CalendarViewModel(
     private var savingOpening: Int? = null
 
     fun saveEntry(
-        dateStr:          String,
-        existingEntry:    DiaryEntry?,
-        timeSlot:         TimeSlot,
-        hour:             Int?,
-        overallSeverity:  Int,
-        notes:            String,
+        dateStr: String,
+        existingEntry: DiaryEntry?,
+        timeSlot: TimeSlot,
+        hour: Int?,
+        overallSeverity: Int,
+        notes: String,
         selectedSymptoms: Map<Long, Int?>,
-        allergens:        List<AllergenEntry>,
-        stationId:        Int,
+        allergens: List<AllergenEntry>,
+        stationId: Int,
         syncedSymptomRecords: List<SymptomRecord> = emptyList()
     ) {
         val opening = _selectedDay.value?.opening
@@ -689,8 +718,18 @@ class CalendarViewModel(
         forgetSavedDay()
         viewModelScope.launch {
             val targetUid = session.activeTargetUid
-            val form = SaveDiaryEntryUseCase.EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
-                selectedSymptoms, allergens, stationId, targetUid)
+            val form = SaveDiaryEntryUseCase.EntryForm(
+                dateStr,
+                existingEntry,
+                timeSlot,
+                hour,
+                overallSeverity,
+                notes,
+                selectedSymptoms,
+                allergens,
+                stationId,
+                targetUid
+            )
             saveDiaryEntry(form, syncedSymptomRecords)
             _selectedDay.value = null
             loadCalendar()
@@ -718,7 +757,9 @@ class CalendarViewModel(
             refreshOpenDayPollen(shown)
             medicationState.syncMedicationStatuses()
 
-            val datesWithEntries = fallbackOnError(emptyList(), "Dates with diary entries for the month") { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()
+            val datesWithEntries = fallbackOnError(emptyList(), "Dates with diary entries for the month") {
+                diaryEntries.getDatesWithEntries(shown.key, shown.targetUid)
+            }.toSet()
             val symptomMarks = monthGrid.loadSymptomMarksForMonth(shown)
             val monthDiary = monthGrid.loadMonthDiary(shown)
             val medicationData = monthGrid.loadMedicationDataForMonth(shown)
@@ -735,11 +776,11 @@ class CalendarViewModel(
                 medicationData.records
             )
             _calendarState.value = CalendarUiState.Ready(
-                year       = shown.month.year,
-                month      = shown.month.month.ordinal + 1,
+                year = shown.month.year,
+                month = shown.month.month.ordinal + 1,
                 monthLabel = DateUtils.formatMonthLabel(shown.month.year, shown.month.month.ordinal + 1),
-                days       = days,
-                entries    = monthDiary.entries
+                days = days,
+                entries = monthDiary.entries
             )
         }
     }
@@ -776,7 +817,7 @@ class CalendarViewModel(
 
         fun medicationLogMatchesEntry(log: MedicationTakenLog, entry: MedicationEntry): Boolean {
             return log.medicationEntryId == entry.id ||
-                    (entry.remoteId != null && log.medicationEntryId == entry.remoteId)
+                (entry.remoteId != null && log.medicationEntryId == entry.remoteId)
         }
     }
 }

@@ -185,7 +185,18 @@ class DiarySyncManagerTest {
         val cases: List<Pair<String, (DiarySyncManager) -> Unit>> = listOf(
             "marks/$CHILD/symptomMarks/21" to { m -> m.uploadSymptomMark(db, ME, CHILD, symptomMark, isDependent = false) },
             "marks/$ME/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, ME, entry, symptoms, allergens, records, isDependent = false) },
-            "marks/$ME/dependents/$DEP/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, DEP, entry, symptoms, allergens, records, isDependent = true) },
+            "marks/$ME/dependents/$DEP/diaryEntries/31" to { m ->
+                m.uploadDiaryEntryFull(
+                    db,
+                    ME,
+                    DEP,
+                    entry,
+                    symptoms,
+                    allergens,
+                    records,
+                    isDependent = true
+                )
+            },
             "marks/$ME/dependents/$DEP/symptomMarks/21" to { m -> m.uploadDependentSymptomMark(db, ME, DEP, symptomMark) }
         )
         cases.forEach { (path, write) ->
@@ -287,9 +298,11 @@ class DiarySyncManagerTest {
             val details = listOf(DiaryEntryWithDetails(entry, symptoms, allergens, records))
             val children = (1..DELIVERIES).map { "kid$it" }
 
-            inParallel(children.flatMap { child ->
-                listOf({ manager.setChildrenSymptomMarks(child, listOf(symptomMark)) }, { manager.setChildrenDiaryDetails(child, details) })
-            })
+            inParallel(
+                children.flatMap { child ->
+                    listOf({ manager.setChildrenSymptomMarks(child, listOf(symptomMark)) }, { manager.setChildrenDiaryDetails(child, details) })
+                }
+            )
 
             assertEquals(children.toSet(), manager.childrenSymptomMarks.value.keys)
             assertEquals(children.toSet(), manager.childrenDiaryDetails.value.keys)
@@ -327,7 +340,12 @@ class DiarySyncManagerTest {
         val pool = Executors.newFixedThreadPool(THREADS)
         try {
             val start = CountDownLatch(1)
-            val futures = tasks.map { task -> pool.submit { start.await(); task() } }
+            val futures = tasks.map { task ->
+                pool.submit {
+                    start.await()
+                    task()
+                }
+            }
             start.countDown()
             futures.forEach { it.get(10, TimeUnit.SECONDS) }
         } finally {
@@ -418,8 +436,13 @@ class DiarySyncManagerTest {
         )
 
         val entry = DiaryEntry(
-            id = 31L, date = "2026-05-03", timeSlot = TimeSlot.MORNING, overallSeverity = 7,
-            notes = "windy", createdAt = CREATED_AT, stationId = 23
+            id = 31L,
+            date = "2026-05-03",
+            timeSlot = TimeSlot.MORNING,
+            overallSeverity = 7,
+            notes = "windy",
+            createdAt = CREATED_AT,
+            stationId = 23
         )
         val symptoms = listOf(DiarySymptom(31L, symptomId = 4L, severity = 2), DiarySymptom(31L, symptomId = 5L, severity = 3))
         val allergens = listOf(AllergenEntry(diaryEntryId = 31L, name = "Kass", category = AllergenCategory.ANIMAL, severity = 4))

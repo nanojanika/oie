@@ -203,10 +203,10 @@ internal class IosReminderNotificationDelegate : NSObject(), UNUserNotificationC
             completeTakenAction(
                 work = {
                     recordReminderTaken(
-                        course    = course,
+                        course = course,
                         targetUid = shown.targetUid,
-                        doseDay   = shown.doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
-                        sync      = TakenActionSync(
+                        doseDay = shown.doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
+                        sync = TakenActionSync(
                             ReminderSyncRoles.auth,
                             ReminderSyncRoles.linkedChildren,
                             ReminderSyncRoles.medicationWrites,

@@ -65,7 +65,10 @@ private val INSIGNIFICANT_DIGITS = intArrayOf(0, 0, 0, 0, 1, 1, 1, 2, 2)
 
 private val N_5_BITS = intArrayOf(0, 3, 5, 7, 10, 12, 14, 17, 19, 21, 24, 26, 28, 31, 33, 35, 38, 40, 42, 45, 47, 49, 52, 54, 56, 59, 61)
 
-private val LONG_5_POW = LongArray(27).also { powers -> powers[0] = 1L; for (i in 1 until 27) powers[i] = powers[i - 1] * 5 }
+private val LONG_5_POW = LongArray(27).also { powers ->
+    powers[0] = 1L
+    for (i in 1 until 27) powers[i] = powers[i - 1] * 5
+}
 
 private fun jdkWholeDigits(value: Float): String {
     val bits = value.toRawBits()

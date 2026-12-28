@@ -29,7 +29,10 @@ class FakeOutboxRepository : IOutboxRepository {
         requeueFailure?.let { throw it }
         requeueCalls += targetUid to collection
         val asked = docIds.map { Record(targetUid, collection, it) }
-        asked.filter { it in synced }.forEach { synced -= it; pending += it }
+        asked.filter { it in synced }.forEach {
+            synced -= it
+            pending += it
+        }
         return asked.filter { it in pending }.mapTo(HashSet()) { it.docId }
     }
 }

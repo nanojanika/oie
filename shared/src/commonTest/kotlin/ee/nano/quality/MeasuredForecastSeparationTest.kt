@@ -59,7 +59,9 @@ class MeasuredForecastSeparationTest {
         forecast.byLocation[PollenForecastLocation.TALLINN.locationId] = snapshot(date, PollenIndicator.BIRCH.id, 77.0)
 
         val result = useCase(repo, forecast).forStations(
-            setOf(PollenIndicator.BIRCH.id), date, date,
+            setOf(PollenIndicator.BIRCH.id),
+            date,
+            date,
             listOf(PollenStation.TALLINN, PollenStation.TARTU)
         )
 
@@ -107,7 +109,9 @@ class MeasuredForecastSeparationTest {
         forecast.byLocation[PollenForecastLocation.TARTU.locationId] = snapshot(date, PollenIndicator.BIRCH.id, 33.0)
 
         val result = useCase(repo, forecast).forStations(
-            setOf(PollenIndicator.BIRCH.id), date, date,
+            setOf(PollenIndicator.BIRCH.id),
+            date,
+            date,
             listOf(PollenStation.TALLINN, PollenStation.TARTU)
         )
 
@@ -143,7 +147,10 @@ class MeasuredForecastSeparationTest {
         forecast.byLocation[PollenForecastLocation.TALLINN.locationId] = snapshot(date, PollenIndicator.BIRCH.id, 77.0)
 
         val result = useCase(repo, forecast).forStations(
-            setOf(PollenIndicator.BIRCH.id), date, date, listOf(PollenStation.PARNU, PollenStation.TALLINN)
+            setOf(PollenIndicator.BIRCH.id),
+            date,
+            date,
+            listOf(PollenStation.PARNU, PollenStation.TALLINN)
         )
 
         assertTrue(result.failedStations.isEmpty(), "an empty success is not a failure")
@@ -181,7 +188,8 @@ class MeasuredForecastSeparationTest {
         val locations = stations.map { PollenForecastLocation.fromStation(it) }
 
         assertEquals(
-            stations.size, locations.toSet().size,
+            stations.size,
+            locations.toSet().size,
             "every station must map to a distinct forecast location"
         )
         stations.forEach { station ->

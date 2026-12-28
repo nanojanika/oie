@@ -414,10 +414,16 @@ class PollenRepositorySharingTest {
             failure = { IOException("failed", it) }
         )
         val fetched = mutableListOf<String>()
-        suspend fun get(key: String) = fetches.get(key) { fetched += key; key }.value
+        suspend fun get(key: String) = fetches.get(key) {
+            fetched += key
+            key
+        }.value
 
-        get("a"); get("b"); get("c")
-        get("c"); get("b")
+        get("a")
+        get("b")
+        get("c")
+        get("c")
+        get("b")
         get("a")
 
         assertEquals(listOf("a", "b", "c", "a"), fetched)

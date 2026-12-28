@@ -53,8 +53,15 @@ class CalendarViewModelSavedStateTest {
     private fun CalendarViewModel.settle(): CalendarViewModel = also { dispatcher.scheduler.runCurrent() }
 
     private fun CalendarViewModel.saveFullDay(date: String) = saveEntry(
-        dateStr = date, existingEntry = null, timeSlot = TimeSlot.FULL_DAY, hour = null, overallSeverity = 5,
-        notes = "", selectedSymptoms = emptyMap(), allergens = emptyList(), stationId = PollenStation.DEFAULT.id,
+        dateStr = date,
+        existingEntry = null,
+        timeSlot = TimeSlot.FULL_DAY,
+        hour = null,
+        overallSeverity = 5,
+        notes = "",
+        selectedSymptoms = emptyMap(),
+        allergens = emptyList(),
+        stationId = PollenStation.DEFAULT.id,
     )
 
     @Test
@@ -70,9 +77,12 @@ class CalendarViewModelSavedStateTest {
                 fake.replaceEntryRows(entry, symptoms, allergens).also { writes++ }
         }
         val vm = calendarViewModel(
-            diaryEntries = diary, pollenRepo = FakePollenRepository(emptyList()),
-            reminderScheduler = FakeMedicationReminderScheduler(), profileStore = FakeUserProfileRepository(),
-            todayProvider = { DATE }, savedState = SavedStateHandle(),
+            diaryEntries = diary,
+            pollenRepo = FakePollenRepository(emptyList()),
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            profileStore = FakeUserProfileRepository(),
+            todayProvider = { DATE },
+            savedState = SavedStateHandle(),
         ).settle()
         vm.selectDay(DATE)
         vm.settle()

@@ -43,10 +43,19 @@ internal class LocalRecordsHarness(
     private val dayLocks = DayWriteLocks()
 
     val router: RemoteWriteRouter get() = RemoteWriteRouter(
-        syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profile,
-        personCache = FakePersonCacheRepository(profile), ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync,
-        listenerSettlement = sync, remoteDeletes = UploadingRemoteDeletes, symptomCatalog = symptomCatalog,
-        currentStationId = { profile.getSelectedStation().id }, clock = clock,
+        syncAuth = sync,
+        diaryWrites = sync,
+        medicationWrites = sync,
+        profileStore = profile,
+        personCache = FakePersonCacheRepository(profile),
+        ownRemoteData = sync,
+        linkedChildrenData = sync,
+        dependentsData = sync,
+        listenerSettlement = sync,
+        remoteDeletes = UploadingRemoteDeletes,
+        symptomCatalog = symptomCatalog,
+        currentStationId = { profile.getSelectedStation().id },
+        clock = clock,
     )
 
     val toggleDayMark get() = ToggleDayMarkUseCase(dayMarks, router, dayLocks, clock)
@@ -94,8 +103,16 @@ internal class LocalRecordsHarness(
     suspend fun saveEntry(date: String, targetUid: String? = null, notes: String = "", existing: DiaryEntry? = null) =
         saveDiaryEntry(
             SaveDiaryEntryUseCase.EntryForm(
-                dateStr = date, existingEntry = existing, timeSlot = TimeSlot.FULL_DAY, hour = null, overallSeverity = 5, notes = notes,
-                symptoms = emptyMap(), allergens = emptyList(), stationId = profile.getSelectedStation().id, targetUid = targetUid
+                dateStr = date,
+                existingEntry = existing,
+                timeSlot = TimeSlot.FULL_DAY,
+                hour = null,
+                overallSeverity = 5,
+                notes = notes,
+                symptoms = emptyMap(),
+                allergens = emptyList(),
+                stationId = profile.getSelectedStation().id,
+                targetUid = targetUid
             ),
             emptyList()
         )
@@ -104,7 +121,11 @@ internal class LocalRecordsHarness(
 
     suspend fun saveCourse(startDate: String, targetUid: String? = null, endDate: String? = null): MedicationEntry {
         val requested = MedicationEntry(
-            medicationId = firstMedicationId(), startDate = startDate, endDate = endDate, status = MedicationStatus.ACTIVE, targetUid = targetUid
+            medicationId = firstMedicationId(),
+            startDate = startDate,
+            endDate = endDate,
+            status = MedicationStatus.ACTIVE,
+            targetUid = targetUid
         )
         check(saveMedicationCourse(requested, null, targetUid = { targetUid }, personName = { "" }).isEmpty())
         return courses(targetUid).single { it.startDate == startDate }

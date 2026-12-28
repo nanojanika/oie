@@ -106,7 +106,15 @@ abstract class LocalDataWipeContract : RepositoryContract<ILocalDataWipe>() {
     fun `a person's course deleted elsewhere goes only when SYNCED - theirs - the same course and without an unsent dose - and comes back`() = runTest {
         val record = seedRecord("Aerius", CHILD)
         fun row(id: Long, remoteId: Long?, targetUid: String?, state: SyncState = SyncState.SYNCED) =
-            MedicationEntry(id = id, medicationId = record, startDate = COURSE_DATE, createdAt = 100, remoteId = remoteId, targetUid = targetUid, syncState = state)
+            MedicationEntry(
+                id = id,
+                medicationId = record,
+                startDate = COURSE_DATE,
+                createdAt = 100,
+                remoteId = remoteId,
+                targetUid = targetUid,
+                syncState = state
+            )
         fun log(id: Long, courseId: Long, state: SyncState) = MedicationTakenLog(id = id, medicationEntryId = courseId, date = COURSE_DATE, syncState = state)
         seedCourse(row(1, remoteId = 9, targetUid = CHILD), listOf(log(61, 1, SyncState.SYNCED)))
         seedCourse(row(2, remoteId = 9, targetUid = DEP))

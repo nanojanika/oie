@@ -126,7 +126,8 @@ class AtomicStateFlowUpdateSourceTest {
     private fun String.indentWidth() = takeWhile { it == ' ' || it == '\t' }.length
 
     private companion object {
-        val DECLARATION = Regex("""\b(\w+)\s*(?::\s*(?:kotlinx\.coroutines\.flow\.)?MutableStateFlow\b|=\s*(?:kotlinx\.coroutines\.flow\.)?MutableStateFlow\s*[<(])""")
+        val DECLARATION =
+            Regex("""\b(\w+)\s*(?::\s*(?:kotlinx\.coroutines\.flow\.)?MutableStateFlow\b|=\s*(?:kotlinx\.coroutines\.flow\.)?MutableStateFlow\s*[<(])""")
         val ASSIGNMENT = Regex("""(?<![\w.])((?:this\.)?\w+)\.value\s*(\+\+|--|[-+*/%]=|=(?!=))""")
         val FUNCTION = Regex("""(?:^|\s)fun\s""")
     }

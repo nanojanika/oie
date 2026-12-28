@@ -71,8 +71,13 @@ class PersonCourseDeletionReminderTest {
         every { user.isAnonymous } returns true
         every { auth.currentUser } returns user
         syncService = syncService(
-            context = context, scope = testScope, profileStore = profileStore, medications = medications,
-            localDataWipe = wipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, fake.db)
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = wipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, fake.db)
         )
     }
 

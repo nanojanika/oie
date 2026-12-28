@@ -57,7 +57,11 @@ class OwnRecordsListenersTest {
     private val listeners = FirestoreListenerManager()
     private val clock = TestClock("${TODAY}T09:00:00Z")
     private val own = OwnRecordsListeners(
-        scope, listeners, { fake.db }, OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {}), OwnInstall(install, clock),
+        scope,
+        listeners,
+        { fake.db },
+        OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {}),
+        OwnInstall(install, clock),
         OwnRecordsListeners.linkedParents(parentsSettled, hasParents)
     )
 
@@ -178,7 +182,14 @@ class OwnRecordsListenersTest {
     fun `the Room check keeps an adopted course the account deletion deleted`() {
         val repo = FakeMedicationRepository()
         val accountDeletion = AccountDeletionDocuments()
-        OwnDeletionSweep(scope, own, FakeLocalDataWipe(medications = repo), FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds(accountDeletion) { false })
+        OwnDeletionSweep(
+            scope,
+            own,
+            FakeLocalDataWipe(medications = repo),
+            FakeMedicationReminderScheduler(),
+            Mutex(),
+            OwnSweepHolds(accountDeletion) { false }
+        )
         val deletedByAccount = repo.course(id = 501, remoteId = 9)
         repo.course(id = 502, remoteId = 10)
         accountDeletion.deleting(listOf("$COURSES/9"))
@@ -371,9 +382,19 @@ class OwnRecordsListenersTest {
         var failDelete = true
         val wipe = object : ILocalDataWipe by fakeWipe {
             override suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> =
-                if (failRead) { failRead = false; error("database locked") } else fakeWipe.syncedAdoptedOwnCourses()
+                if (failRead) {
+                    failRead = false
+                    error("database locked")
+                } else {
+                    fakeWipe.syncedAdoptedOwnCourses()
+                }
             override suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? =
-                if (failDelete) { failDelete = false; error("database locked") } else fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
+                if (failDelete) {
+                    failDelete = false
+                    error("database locked")
+                } else {
+                    fakeWipe.deleteSyncedAdoptedOwnCourse(gone)
+                }
         }
         OwnDeletionSweep(scope, own, wipe, FakeMedicationReminderScheduler(), Mutex(), OwnSweepHolds { false })
         repo.course(id = 500, remoteId = 8)
@@ -510,10 +531,23 @@ class OwnRecordsListenersTest {
 
     private fun courseDoc(createdAt: Long) = mapOf("medicationId" to RECORD, "startDate" to START, "createdAt" to createdAt)
 
-    private fun FakeMedicationRepository.course(id: Long, remoteId: Long?, state: SyncState = SyncState.SYNCED, createdAt: Long = id): MedicationEntry = runBlocking {
+    private fun FakeMedicationRepository.course(
+        id: Long,
+        remoteId: Long?,
+        state: SyncState = SyncState.SYNCED,
+        createdAt: Long = id
+    ): MedicationEntry = runBlocking {
         if (getMedicationRecord(RECORD) == null) insertMedicationWithFreshId(MedicationRecord(id = RECORD, name = "Aerius"))
         insertMedicationEntryWithFreshId(
-            MedicationEntry(id = id, medicationId = RECORD, startDate = START, createdAt = createdAt, remoteId = remoteId, reminderEnabled = true, syncState = state)
+            MedicationEntry(
+                id = id,
+                medicationId = RECORD,
+                startDate = START,
+                createdAt = createdAt,
+                remoteId = remoteId,
+                reminderEnabled = true,
+                syncState = state
+            )
         )
     }
 

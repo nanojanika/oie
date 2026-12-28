@@ -34,70 +34,76 @@ private fun stationIdOrDefault(raw: Long?): Int =
     PollenStation.fromIdOrDefault(raw?.toInt() ?: PollenStation.DEFAULT.id).id
 
 fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
-    val id        = id.toLongOrNull() ?: getLong(F.ID) ?: return null
-    val date      = getString(F.DATE) ?: return null
-    val notes     = getString(F.NOTES) ?: ""
+    val id = id.toLongOrNull() ?: getLong(F.ID) ?: return null
+    val date = getString(F.DATE) ?: return null
+    val notes = getString(F.NOTES) ?: ""
     val createdAt = getSafeTimestamp(F.CREATED_AT)
     val stationId = stationIdOrDefault(getLong(F.STATION))
     return SymptomMark(
-        id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf(),
-        authorUid = getString(F.AUTHOR_UID), marked = getBoolean(F.MARKED) ?: true
+        id = id,
+        date = date,
+        notes = notes,
+        createdAt = createdAt,
+        stationId = stationId,
+        updatedAt = updatedAtOf(),
+        authorUid = getString(F.AUTHOR_UID),
+        marked = getBoolean(F.MARKED) ?: true
     )
 }
 
 fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
-    val id                  = id.toLongOrNull() ?: getLong(F.ID) ?: return null
-    val medicationId        = getLong(F.MEDICATION_ID) ?: return null
-    val startDate           = getString(F.START_DATE) ?: return null
-    val endDate             = getString(F.END_DATE)
-    val statusStr           = getString(F.STATUS) ?: ACTIVE.name
-    val status              = enumOrNull<MedicationStatus>(statusStr) ?: ACTIVE
-    val notes               = getString(F.NOTES) ?: ""
-    val createdAt           = getSafeTimestamp(F.CREATED_AT)
-    val reminderEnabled     = getBoolean(F.REMINDER_ENABLED) ?: false
+    val id = id.toLongOrNull() ?: getLong(F.ID) ?: return null
+    val medicationId = getLong(F.MEDICATION_ID) ?: return null
+    val startDate = getString(F.START_DATE) ?: return null
+    val endDate = getString(F.END_DATE)
+    val statusStr = getString(F.STATUS) ?: ACTIVE.name
+    val status = enumOrNull<MedicationStatus>(statusStr) ?: ACTIVE
+    val notes = getString(F.NOTES) ?: ""
+    val createdAt = getSafeTimestamp(F.CREATED_AT)
+    val reminderEnabled = getBoolean(F.REMINDER_ENABLED) ?: false
     val reminderIntervalDays = getLong(F.REMINDER_INTERVAL_DAYS)?.toInt() ?: 1
-    val reminderTime        = MedicationReminderTime.normalize(getString(F.REMINDER_TIME))
-    val targetUid           = getString(F.TARGET_UID)
-    val reminderTypeStr     = getString(F.REMINDER_TYPE) ?: DAYS.name
-    val reminderType        = enumOrNull<ReminderType>(reminderTypeStr) ?: DAYS
-    val reminderWeekdays    = getString(F.REMINDER_WEEKDAYS) ?: ""
+    val reminderTime = MedicationReminderTime.normalize(getString(F.REMINDER_TIME))
+    val targetUid = getString(F.TARGET_UID)
+    val reminderTypeStr = getString(F.REMINDER_TYPE) ?: DAYS.name
+    val reminderType = enumOrNull<ReminderType>(reminderTypeStr) ?: DAYS
+    val reminderWeekdays = getString(F.REMINDER_WEEKDAYS) ?: ""
     return MedicationEntry(
-        id                  = id,
-        medicationId        = medicationId,
-        startDate           = startDate,
-        endDate             = endDate,
-        status              = status,
-        notes               = notes,
-        createdAt           = createdAt,
-        reminderEnabled     = reminderEnabled,
+        id = id,
+        medicationId = medicationId,
+        startDate = startDate,
+        endDate = endDate,
+        status = status,
+        notes = notes,
+        createdAt = createdAt,
+        reminderEnabled = reminderEnabled,
         reminderIntervalDays = reminderIntervalDays,
-        reminderTime        = reminderTime,
-        targetUid           = targetUid,
-        reminderType        = reminderType,
-        reminderWeekdays    = reminderWeekdays,
-        remoteId            = id,
-        updatedAt           = updatedAtOf(),
-        authorUid           = getString(F.AUTHOR_UID)
+        reminderTime = reminderTime,
+        targetUid = targetUid,
+        reminderType = reminderType,
+        reminderWeekdays = reminderWeekdays,
+        remoteId = id,
+        updatedAt = updatedAtOf(),
+        authorUid = getString(F.AUTHOR_UID)
     )
 }
 
 fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
-    val id          = id.toLongOrNull() ?: getLong(F.ID) ?: return null
-    val name        = getString(F.NAME) ?: return null
-    val dosage      = getString(F.DOSAGE) ?: ""
+    val id = id.toLongOrNull() ?: getLong(F.ID) ?: return null
+    val name = getString(F.NAME) ?: return null
+    val dosage = getString(F.DOSAGE) ?: ""
     val categoryStr = getString(F.CATEGORY) ?: MedicationCategory.ANTIHISTAMINE.name
-    val category    = enumOrNull<MedicationCategory>(categoryStr) ?: MedicationCategory.OTHER
-    val icon        = getString(F.ICON) ?: ""
-    val isCustom    = getBoolean(F.IS_CUSTOM) ?: false
-    val targetUid   = getString(F.TARGET_UID)
-    val createdAt   = getSafeTimestamp(F.CREATED_AT)
+    val category = enumOrNull<MedicationCategory>(categoryStr) ?: MedicationCategory.OTHER
+    val icon = getString(F.ICON) ?: ""
+    val isCustom = getBoolean(F.IS_CUSTOM) ?: false
+    val targetUid = getString(F.TARGET_UID)
+    val createdAt = getSafeTimestamp(F.CREATED_AT)
     return MedicationRecord(
-        id        = id,
-        name      = name,
-        dosage    = dosage,
-        category  = category,
-        icon      = icon,
-        isCustom  = isCustom,
+        id = id,
+        name = name,
+        dosage = dosage,
+        category = category,
+        icon = icon,
+        isCustom = isCustom,
         targetUid = targetUid,
         createdAt = createdAt,
         updatedAt = updatedAtOf()
@@ -105,18 +111,18 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
 }
 
 fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
-    val id                = id.toLongOrNull() ?: getLong(F.ID) ?: return null
+    val id = id.toLongOrNull() ?: getLong(F.ID) ?: return null
     val medicationEntryId = getLong(F.MEDICATION_ENTRY_ID) ?: return null
-    val date              = getString(F.DATE) ?: return null
-    val takenAt           = getSafeTimestamp(F.TAKEN_AT)
-    val takenByUid        = getString(F.TAKEN_BY_UID)
+    val date = getString(F.DATE) ?: return null
+    val takenAt = getSafeTimestamp(F.TAKEN_AT)
+    val takenByUid = getString(F.TAKEN_BY_UID)
     return MedicationTakenLog(
-        id                = id,
+        id = id,
         medicationEntryId = medicationEntryId,
-        date              = date,
-        takenAt           = takenAt,
-        takenByUid        = takenByUid,
-        updatedAt         = updatedAtOf()
+        date = date,
+        takenAt = takenAt,
+        takenByUid = takenByUid,
+        updatedAt = updatedAtOf()
     )
 }
 
@@ -193,7 +199,7 @@ fun diaryEntryToFirestore(
             }
         }
     },
-    F.ALLERGENS        to allergens.map { allergen ->
+    F.ALLERGENS to allergens.map { allergen ->
         mapOf(
             F.NAME     to allergen.name,
             F.CATEGORY to allergen.category.name,
@@ -206,26 +212,26 @@ fun diaryEntryWithDetailsFromFirestore(
     documentId: String,
     data: Map<String, Any?>
 ): DiaryEntryWithDetails? {
-    val id              = documentId.toLongOrNull() ?: data[F.ID].asLongOrNull() ?: return null
-    val date            = data[F.DATE] as? String ?: return null
-    val timeSlotStr     = data[F.TIME_SLOT] as? String ?: FULL_DAY.name
-    val timeSlot        = enumOrNull<TimeSlot>(timeSlotStr) ?: FULL_DAY
-    val hour            = data[F.HOUR].asLongOrNull()?.toInt()
+    val id = documentId.toLongOrNull() ?: data[F.ID].asLongOrNull() ?: return null
+    val date = data[F.DATE] as? String ?: return null
+    val timeSlotStr = data[F.TIME_SLOT] as? String ?: FULL_DAY.name
+    val timeSlot = enumOrNull<TimeSlot>(timeSlotStr) ?: FULL_DAY
+    val hour = data[F.HOUR].asLongOrNull()?.toInt()
     val overallSeverity = data[F.OVERALL_SEVERITY].asLongOrNull()?.toInt() ?: 5
-    val notes           = data[F.NOTES] as? String ?: ""
+    val notes = data[F.NOTES] as? String ?: ""
     val createdAt = data[F.CREATED_AT].asLongOrNull() ?: Clock.System.now().toEpochMilliseconds()
     val stationId = stationIdOrDefault(data[F.STATION].asLongOrNull())
     val entry = DiaryEntry(
-        id              = id,
-        date            = date,
-        timeSlot        = timeSlot,
-        hour            = hour,
+        id = id,
+        date = date,
+        timeSlot = timeSlot,
+        hour = hour,
         overallSeverity = overallSeverity,
-        notes           = notes,
-        createdAt       = createdAt,
-        stationId       = stationId,
-        updatedAt       = data[F.UPDATED_AT].asLongOrNull()?.takeIf { it > 0 } ?: 0L,
-        authorUid       = (data[F.AUTHOR_UID] as? String)?.takeIf { it.isNotBlank() }
+        notes = notes,
+        createdAt = createdAt,
+        stationId = stationId,
+        updatedAt = data[F.UPDATED_AT].asLongOrNull()?.takeIf { it > 0 } ?: 0L,
+        authorUid = (data[F.AUTHOR_UID] as? String)?.takeIf { it.isNotBlank() }
     )
     val symptoms = (data[F.SYMPTOMS] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null
@@ -233,8 +239,8 @@ fun diaryEntryWithDetailsFromFirestore(
         val severity = item[F.SEVERITY].asLongOrNull()?.takeIf { it in 1L..5L }?.toInt()
         DiarySymptom(
             diaryEntryId = id,
-            symptomId    = symptomId,
-            severity     = severity
+            symptomId = symptomId,
+            severity = severity
         )
     }
     val symptomRecords = (data[F.SYMPTOMS] as? List<*>).orEmpty().mapNotNull { raw ->
@@ -253,9 +259,9 @@ fun diaryEntryWithDetailsFromFirestore(
         val severity = item[F.SEVERITY].asLongOrNull()?.toInt() ?: 3
         AllergenEntry(
             diaryEntryId = id,
-            name         = name,
-            category     = category,
-            severity     = severity
+            name = name,
+            category = category,
+            severity = severity
         )
     }
     return DiaryEntryWithDetails(entry, symptoms, allergens, symptomRecords)

@@ -125,17 +125,17 @@ fun AccountDeletionRequestCard(
 
 @Composable
 fun PairingCodeCard(
-    code:      String,
-    status:    PairingStatus,
-    onCopy:    () -> Unit,
-    modifier:  Modifier = Modifier,
+    code: String,
+    status: PairingStatus,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier,
     onRefresh: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = when (status) {
                 SUCCESS -> MaterialTheme.colorScheme.primaryContainer
                 FAILED,
@@ -145,9 +145,9 @@ fun PairingCodeCard(
         )
     ) {
         Column(
-            modifier              = Modifier.padding(Spacing.lg),
-            horizontalAlignment   = Alignment.CenterHorizontally,
-            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
+            modifier = Modifier.padding(Spacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             when (status) {
                 SUCCESS -> {
@@ -192,17 +192,17 @@ private fun PairingCodeEnded(emoji: String, messageKey: String, lang: AppLanguag
 @Composable
 private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit, onRefresh: () -> Unit) {
     Text(
-        text       = AppStrings.get("settings.sharing_code_label", lang),
-        style      = MaterialTheme.typography.labelMedium,
-        color      = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
+        text = AppStrings.get("settings.sharing_code_label", lang),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
     )
     Text(
-        text       = code,
-        style      = MaterialTheme.typography.pairingCode,
-        color      = MaterialTheme.colorScheme.onSecondaryContainer
+        text = code,
+        style = MaterialTheme.typography.pairingCode,
+        color = MaterialTheme.colorScheme.onSecondaryContainer
     )
     Text(
-        text  = AppStrings.get("settings.sharing_code_desc", lang),
+        text = AppStrings.get("settings.sharing_code_desc", lang),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
         textAlign = TextAlign.Center

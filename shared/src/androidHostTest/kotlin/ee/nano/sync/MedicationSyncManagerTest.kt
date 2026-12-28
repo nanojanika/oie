@@ -443,14 +443,29 @@ class MedicationSyncManagerTest {
         const val DEP = "dep1"
 
         val record = MedicationRecord(
-            id = 41L, name = "Zyrtec", dosage = "10 mg", category = MedicationCategory.NASAL_SPRAY,
-            icon = "👃", isCustom = true, targetUid = CHILD, createdAt = RECORDED
+            id = 41L,
+            name = "Zyrtec",
+            dosage = "10 mg",
+            category = MedicationCategory.NASAL_SPRAY,
+            icon = "👃",
+            isCustom = true,
+            targetUid = CHILD,
+            createdAt = RECORDED
         )
         val entry = MedicationEntry(
-            id = 51L, medicationId = 41L, startDate = "2026-05-01", endDate = "2026-05-31",
-            status = MedicationStatus.ACTIVE, notes = "after breakfast", reminderEnabled = true,
-            reminderIntervalDays = 2, reminderTime = "08:30", targetUid = CHILD,
-            reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "1,3", createdAt = RECORDED
+            id = 51L,
+            medicationId = 41L,
+            startDate = "2026-05-01",
+            endDate = "2026-05-31",
+            status = MedicationStatus.ACTIVE,
+            notes = "after breakfast",
+            reminderEnabled = true,
+            reminderIntervalDays = 2,
+            reminderTime = "08:30",
+            targetUid = CHILD,
+            reminderType = ReminderType.WEEKDAYS,
+            reminderWeekdays = "1,3",
+            createdAt = RECORDED
         )
         val takenLog = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenByUid = ME)
         val FACT_ID = medicationTakenFactId(51L, "2026-05-04")

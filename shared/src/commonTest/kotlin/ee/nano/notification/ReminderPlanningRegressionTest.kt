@@ -19,7 +19,7 @@ class ReminderPlanningRegressionTest {
     @Test
     fun `initial scheduling has 1-hour grace period for missed reminders`() {
         val daily = entry(startDate = "2026-08-01", reminderTime = "09:30")
-        
+
         assertEquals(
             millis("2026-08-12", 9, 30),
             ReminderPlanning.initialValidOccurrence(
@@ -255,7 +255,9 @@ class ReminderPlanningRegressionTest {
         assertEquals(
             millis("2026-08-11", 8, 0),
             ReminderPlanning.initialValidOccurrence(
-                daily, millis("2026-08-11", 6, 0), lastFiredMillis = fired
+                daily,
+                millis("2026-08-11", 6, 0),
+                lastFiredMillis = fired
             )
         )
     }

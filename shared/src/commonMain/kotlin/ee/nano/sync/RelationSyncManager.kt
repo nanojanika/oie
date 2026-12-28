@@ -82,8 +82,11 @@ class RelationSyncManager(
                 publishPairingCodeInProfile(db, currentUid, profile, code)
             } catch (e: Exception) {
                 withContext(NonCancellable) {
-                    try { db.collection("pairingCodes").document(code).delete().await() }
-                    catch (cleanup: Exception) { AppLog.w(TAG, "Withdrawing an unsaved pairing code failed", cleanup) }
+                    try {
+                        db.collection("pairingCodes").document(code).delete().await()
+                    } catch (cleanup: Exception) {
+                        AppLog.w(TAG, "Withdrawing an unsaved pairing code failed", cleanup)
+                    }
                 }
                 throw e
             }
@@ -138,7 +141,13 @@ class RelationSyncManager(
         }
     }
 
-    suspend fun previewChildByCode(db: FirebaseFirestore, parentUid: String, code: String, linkedChildren: List<LinkedChild>, onLastError: (String?) -> Unit): ChildLinkPreview? {
+    suspend fun previewChildByCode(
+        db: FirebaseFirestore,
+        parentUid: String,
+        code: String,
+        linkedChildren: List<LinkedChild>,
+        onLastError: (String?) -> Unit
+    ): ChildLinkPreview? {
         val upperCode = code.uppercase()
         return try {
             val codeDoc = try {
@@ -215,7 +224,10 @@ class RelationSyncManager(
     }
 
     suspend fun requestRoleChange(db: FirebaseFirestore, uid: String): CommandOutcome {
-        if (uid.isBlank()) { AppLog.w(TAG, "Role change request skipped: not signed in"); return SKIPPED }
+        if (uid.isBlank()) {
+            AppLog.w(TAG, "Role change request skipped: not signed in")
+            return SKIPPED
+        }
         val profile = profileStore.get()
         return scope.async {
             val parentUids: List<String>
@@ -297,7 +309,10 @@ class RelationSyncManager(
     }
 
     suspend fun approveRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve role change skipped: no user"); return SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) {
+            AppLog.w(TAG, "Approve role change skipped: no user")
+            return SKIPPED
+        }
         return scope.async {
             try {
                 if (!db.collection("roleChangeRequests").document(childUid).get().await().exists) {
@@ -354,12 +369,18 @@ class RelationSyncManager(
         } catch (e: Exception) {
             if (!e.isPermissionDenied()) throw e
             AppLog.i(TAG) { "The child already removed the link; unlinking without the message" }
-            db.batch().apply { delete(ownLink); delete(childLink) }.commit().await()
+            db.batch().apply {
+                delete(ownLink)
+                delete(childLink)
+            }.commit().await()
         }
     }
 
     suspend fun denyRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Deny role change skipped: no user"); return SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) {
+            AppLog.w(TAG, "Deny role change skipped: no user")
+            return SKIPPED
+        }
         return scope.async {
             try {
                 val requestRef = db.collection("roleChangeRequests").document(childUid)
@@ -400,7 +421,10 @@ class RelationSyncManager(
         db.collection("users").document(parentUid).collection("messages").document(roleRequestMessageId(childUid))
 
     suspend fun requestAccountDeletion(db: FirebaseFirestore, uid: String): CommandOutcome {
-        if (uid.isBlank()) { AppLog.w(TAG, "Account deletion request skipped: not signed in"); return SKIPPED }
+        if (uid.isBlank()) {
+            AppLog.w(TAG, "Account deletion request skipped: not signed in")
+            return SKIPPED
+        }
         val profile = profileStore.get()
         return scope.async {
             val parentUids: List<String>
@@ -438,7 +462,10 @@ class RelationSyncManager(
     }
 
     suspend fun approveAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String, childNickname: String?): CommandOutcome {
-        if (parentUid.isBlank() || childUid.isBlank()) { AppLog.w(TAG, "Approve account deletion skipped: no user"); return SKIPPED }
+        if (parentUid.isBlank() || childUid.isBlank()) {
+            AppLog.w(TAG, "Approve account deletion skipped: no user")
+            return SKIPPED
+        }
         return scope.async {
             try {
                 val requestRef = db.collection("accountDeletionRequests").document(childUid)
@@ -454,17 +481,20 @@ class RelationSyncManager(
                 }
                 val coParents = linkedParentUids.filter { it != parentUid }
                 coParents.forEach { pUid ->
-                    try { sentOrQueued { accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid).delete() } }
-                    catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { AppLog.w(TAG, "Clearing an old approval message failed", e) }
+                    try {
+                        sentOrQueued {
+                            accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid).delete()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.w(TAG, "Clearing an old approval message failed", e)
+                    }
                 }
                 val batch = db.batch()
                 val childProfileRef = db.collection("users").document(childUid)
                     .collection("profile").document("data")
-                batch.update(childProfileRef, mapOf(
-                    "isInactive" to true,
-                    "pendingDeletion" to true
-                ))
+                batch.update(childProfileRef, mapOf("isInactive" to true, "pendingDeletion" to true))
                 linkedParentUids.forEach { pUid ->
                     val linkRef = db.collection("users").document(pUid)
                         .collection("linkedChildren").document(childUid)
@@ -491,7 +521,10 @@ class RelationSyncManager(
     }
 
     suspend fun denyAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String): CommandOutcome {
-        if (childUid.isBlank()) { AppLog.w(TAG, "Deny account deletion skipped: no user"); return SKIPPED }
+        if (childUid.isBlank()) {
+            AppLog.w(TAG, "Deny account deletion skipped: no user")
+            return SKIPPED
+        }
         return scope.async {
             try {
                 val requestRef = db.collection("accountDeletionRequests").document(childUid)
@@ -529,7 +562,10 @@ class RelationSyncManager(
             scope.issueWithoutWaiting(write)
             return false
         }
-        return withTimeoutOrNull(WRITE_TIMEOUT_MS) { write(); true } ?: false
+        return withTimeoutOrNull(WRITE_TIMEOUT_MS) {
+            write()
+            true
+        } ?: false
     }
 
     private fun accountMessageRef(db: FirebaseFirestore, inboxUid: String, type: String, childUid: String) =

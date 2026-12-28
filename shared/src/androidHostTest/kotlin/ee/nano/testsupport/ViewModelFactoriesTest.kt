@@ -40,8 +40,10 @@ class ViewModelFactoriesTest {
     private val typeAlias = Regex("""\btypealias\s+(\w+)\s*=\s*[\w.]*?\b(\w+)\b(?!\s*[.<])""")
 
     private fun constructions(code: String): Sequence<MatchResult> {
-        val aliases = (aliasImport.findAll(code).map { it.groupValues[1] to it.groupValues[2] } +
-            typeAlias.findAll(code).map { it.groupValues[2] to it.groupValues[1] })
+        val aliases = (
+            aliasImport.findAll(code).map { it.groupValues[1] to it.groupValues[2] } +
+                typeAlias.findAll(code).map { it.groupValues[2] to it.groupValues[1] }
+            )
             .filter { (name, _) -> name in guarded }.map { (_, alias) -> alias }
         val names = (guarded + aliases).joinToString("|")
         return Regex("""\b(?:$names)\s*\(|::(?:$names)\b""").findAll(code)

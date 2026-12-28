@@ -23,7 +23,7 @@ data class UserProfile(
     val pendingDeletion: Boolean = false
 ) {
     val isParent: Boolean get() = role == PARENT
-    val isChild:  Boolean get() = role == CHILD
+    val isChild: Boolean get() = role == CHILD
 
     val isSetUp: Boolean get() = nickname.isNotBlank()
 

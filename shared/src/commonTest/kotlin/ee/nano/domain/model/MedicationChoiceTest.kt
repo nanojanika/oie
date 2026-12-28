@@ -17,8 +17,13 @@ class MedicationChoiceTest {
     private val known = PersonCourses(mari, all)
 
     private fun course(id: Long, name: String, start: String, end: String?) = MedicationPeriodDisplay(
-        medicationName = name, category = MedicationCategory.ANTIHISTAMINE, startDate = start, endDate = end,
-        status = MedicationStatus.ACTIVE, isCustom = false, courseId = id
+        medicationName = name,
+        category = MedicationCategory.ANTIHISTAMINE,
+        startDate = start,
+        endDate = end,
+        status = MedicationStatus.ACTIVE,
+        isCustom = false,
+        courseId = id
     )
 
     private fun context(vararg ids: Long, person: PersonTarget = mari) = ids.fold(SelectedAppContext(activePerson = person)) { context, id ->

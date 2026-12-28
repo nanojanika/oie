@@ -60,7 +60,7 @@ class EffectivenessEvidenceRepositoryImplTest {
     private lateinit var evidenceErrors: MutableStateFlow<Map<String, Map<String, String>>>
     private lateinit var availableFlow: MutableStateFlow<Boolean>
     private lateinit var currentUidFlow: MutableStateFlow<String?>
-    
+
     private lateinit var repository: EffectivenessEvidenceRepositoryImpl
 
     @After
@@ -72,9 +72,13 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         repository = EffectivenessEvidenceRepositoryImpl(
             PersonRecordsReader(diaryEntries, dayMarks, medicationRepo, pendingCleanups, sync, sync),
-            symptomCatalog, medicationRepo, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync)
+            symptomCatalog,
+            medicationRepo,
+            syncAuth,
+            linkedChildrenData,
+            SyncReadinessSource(sync, sync, sync, sync)
         )
-        
+
         diaryDetails = MutableStateFlow(emptyMap())
         symptomMarks = MutableStateFlow(emptyMap())
         medicationLogs = MutableStateFlow(emptyMap())
@@ -83,7 +87,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         evidenceErrors = MutableStateFlow(emptyMap())
         availableFlow = MutableStateFlow(true)
         currentUidFlow = MutableStateFlow("user_123")
-        
+
         every { linkedChildrenData.childrenDiaryDetails } returns diaryDetails
         every { linkedChildrenData.childrenSymptomMarks } returns symptomMarks
         every { linkedChildrenData.childrenMedicationTakenLogs } returns medicationLogs
@@ -146,7 +150,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         val evidence = (result as Result.Success).data
         assertEquals(listOf(course), evidence.medicationEntries)
         assertEquals(listOf(record), evidence.medicationRecords)
-        
+
         coVerify(exactly = 0) { diaryEntries.getEntriesInRange(any(), any(), childUid) }
     }
 
@@ -208,7 +212,13 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         val evidence = evidence(repository, PersonTarget.LinkedChild(childUid))
 
-        assertEquals("the catalog and this phone's records for the child, as CorrelationViewModel's local layer", listOf(1L, 6L), evidence.medicationRecords.map { it.id }.sorted())
+        assertEquals(
+            "the catalog and this phone's records for the child, as CorrelationViewModel's local layer",
+            listOf(1L, 6L),
+            evidence.medicationRecords.map {
+                it.id
+            }.sorted()
+        )
         val pollen = mockk<IPollenRepository>()
         coEvery { pollen.getPollenData(any(), any()) } returns emptyList()
         val day = (GetEffectivenessTimelineUseCase(pollen, repository)("2026-06-01", "2026-06-01", PersonTarget.LinkedChild(childUid)) as Result.Success)
@@ -292,11 +302,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         medicationEntries.value = mapOf(childUid to emptyList())
         medicationRecords.value = mapOf(childUid to emptyList())
 
-        val result = repository.getEvidenceInRange(
-            "2026-06-01",
-            "2026-06-10",
-            PersonTarget.LinkedChild(childUid)
-        ) as Result.Success
+        val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild(childUid)) as Result.Success
 
         assertEquals("Kohandatud sümptom", result.data.symptomRecords.single { it.id == 11L }.nameEt)
         assertEquals("Märgitud sümptom", result.data.symptomRecords.single { it.id == 12L }.nameEt)
@@ -336,7 +342,11 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     private fun merging(medications: FakeMedicationRepository = FakeMedicationRepository()) = EffectivenessEvidenceRepositoryImpl(
         PersonRecordsReader(roomDiary, roomMarks, medications, roomCleanups, sync, sync),
-        roomCatalog, medications, syncAuth, linkedChildrenData, SyncReadinessSource(sync, sync, sync, sync)
+        roomCatalog,
+        medications,
+        syncAuth,
+        linkedChildrenData,
+        SyncReadinessSource(sync, sync, sync, sync)
     )
 
     private fun TestScope.changesOf(repository: EffectivenessEvidenceRepositoryImpl, target: PersonTarget): List<Unit> {
@@ -394,12 +404,21 @@ class EffectivenessEvidenceRepositoryImplTest {
             takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-06-02"))
         )
         val spray = MedicationRecord(id = 77L, name = "Nina sprei")
-        sync.remoteOwnMedicationEntries.value = listOf(adopted.copy(id = 900L, remoteId = null), MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-04"))
+        sync.remoteOwnMedicationEntries.value = listOf(
+            adopted.copy(id = 900L, remoteId = null),
+            MedicationEntry(id = 901L, medicationId = 77L, startDate = "2026-06-04")
+        )
         sync.remoteOwnMedicationRecords.value = listOf(spray)
 
         val evidence = evidence(merging(medications), PersonTarget.Self)
 
-        assertEquals("the courses running in the range, the adopted one once", listOf("2026-05-20", "2026-06-04"), evidence.medicationEntries.map { it.startDate }.sorted())
+        assertEquals(
+            "the courses running in the range, the adopted one once",
+            listOf("2026-05-20", "2026-06-04"),
+            evidence.medicationEntries.map {
+                it.startDate
+            }.sorted()
+        )
         val names = evidence.medicationRecords.associate { it.id to it.name }
         assertEquals(listOf("Nina sprei", "Tilgad"), evidence.medicationEntries.map { names.getValue(it.medicationId) }.sorted())
     }

@@ -34,8 +34,23 @@ class MedicationCourseEntryTest {
             "a past course asks for a reminder it cannot have" to pickerState(clock, 3L, "2026-04-01", "2026-04-10", reminderEnabled = true),
             "a single day" to pickerState(clock, 3L, "2026-05-15", "2026-05-15", isSingleDay = true),
             "an edited course keeps its ids and person" to pickerState(clock, 7L, existing.startDate, existing.endDate, initialEntry = existing),
-            "an edited course marked completed" to pickerState(clock, 7L, existing.startDate, existing.endDate, initialEntry = existing, status = MedicationStatus.COMPLETED),
-            "weekday schedule" to pickerState(clock, 3L, "2026-05-04", null, reminderEnabled = true, reminderType = ReminderType.WEEKDAYS, weekdays = setOf(1, 3, 5)),
+            "an edited course marked completed" to pickerState(
+                clock,
+                7L,
+                existing.startDate,
+                existing.endDate,
+                initialEntry = existing,
+                status = MedicationStatus.COMPLETED
+            ),
+            "weekday schedule" to pickerState(
+                clock,
+                3L,
+                "2026-05-04",
+                null,
+                reminderEnabled = true,
+                reminderType = ReminderType.WEEKDAYS,
+                weekdays = setOf(1, 3, 5)
+            ),
             "an interval below one" to pickerState(clock, 3L, "2026-05-04", null, reminderInterval = "0"),
             "an interval that is no number" to pickerState(clock, 3L, "2026-05-04", null, reminderInterval = "x"),
             "a dosage note and an odd time" to pickerState(clock, 3L, "2026-05-04", null, dosage = "2 tilka", reminderTime = "7:5")

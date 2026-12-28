@@ -35,8 +35,12 @@ class NewCourseNeverOverwritesTest : PlatformDatabaseTest() {
 
     private suspend fun add(startDate: String, endDate: String?, targetUid: String?, notes: String) {
         val requested = MedicationEntry(
-            medicationId = records.firstMedicationId(), startDate = startDate, endDate = endDate,
-            status = MedicationStatus.ACTIVE, notes = notes, targetUid = targetUid
+            medicationId = records.firstMedicationId(),
+            startDate = startDate,
+            endDate = endDate,
+            status = MedicationStatus.ACTIVE,
+            notes = notes,
+            targetUid = targetUid
         )
         assertEquals(emptySet(), records.saveMedicationCourse(requested, null, targetUid = { targetUid }, personName = { "" }))
     }

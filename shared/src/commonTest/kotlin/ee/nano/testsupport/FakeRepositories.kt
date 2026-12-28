@@ -34,7 +34,6 @@ internal class FakeForecastRepository(
     }
 }
 
-
 internal class FakeUserProfileRepository(
     private val station: PollenStation = PollenStation.TALLINN
 ) : IUserProfileRepository {
@@ -112,7 +111,6 @@ internal class FakePersonCacheRepository(
     override fun holdRemovedDependent(uid: String, sinceMillis: Long) { held[uid] = sinceMillis }
     override fun releaseRemovedDependent(uid: String) { held.remove(uid) }
 }
-
 
 internal class FakePollenRepository(var data: List<PollenMeasurement>) : IPollenRepository {
     var lastStation: PollenStation? = null

@@ -88,19 +88,19 @@ sealed class PollenUiState {
 }
 
 class PollenViewModel(
-    private val loadMeasured:       LoadMeasuredPollenUseCase,
-    private val diaryEntries:       IDiaryEntryRepository,
-    private val symptomCatalog:     ISymptomCatalogRepository,
-    private val dayMarks:           IDayMarkRepository,
-    private val medications:        IMedicationRepository,
-    private val profileStore:       IUserProfileRepository,
-    private val contextRepo:        ISelectedContextRepository,
+    private val loadMeasured: LoadMeasuredPollenUseCase,
+    private val diaryEntries: IDiaryEntryRepository,
+    private val symptomCatalog: ISymptomCatalogRepository,
+    private val dayMarks: IDayMarkRepository,
+    private val medications: IMedicationRepository,
+    private val profileStore: IUserProfileRepository,
+    private val contextRepo: ISelectedContextRepository,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
-    observePersonCourses:           ObservePersonCoursesUseCase,
-    ownRemoteData:                  OwnRemoteData,
+    observePersonCourses: ObservePersonCoursesUseCase,
+    ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData:     DependentsData,
-    private val savedState:         SavedStateHandle
+    private val dependentsData: DependentsData,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     internal companion object {
@@ -243,8 +243,8 @@ class PollenViewModel(
         val range = DateRange.of(start, end)
         if (_useCustomRange.value && _customStartDate.value == range.startIso && _customEndDate.value == range.endIso) return
         _customStartDate.value = range.startIso
-        _customEndDate.value   = range.endIso
-        _useCustomRange.value  = true
+        _customEndDate.value = range.endIso
+        _useCustomRange.value = true
         fetch(refresh = false)
     }
 
@@ -310,11 +310,11 @@ class PollenViewModel(
 
                 val data = rawData.filter { it.date in effectiveStart..effectiveEnd }
 
-                val stats   = computeStats(data)
-                val sorted  = sortIndicators(stats)
+                val stats = computeStats(data)
+                val sorted = sortIndicators(stats)
                 _pollenState.value = PollenUiState.Success(data, stats, sorted, station, lastMeasuredIso, latestKnown = latest.known)
 
-                if (showSymptoms.value)    loadSymptomMarks()
+                if (showSymptoms.value) loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: CancellationException) {
                 throw e
@@ -376,7 +376,6 @@ class PollenViewModel(
                 ensureActive()
                 _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
                 _symptomsByDate.value = symptomsMap
-
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -421,7 +420,6 @@ class PollenViewModel(
         return _activeRangeStart.value to _activeRangeEnd.value
     }
 
-
     private fun computeStats(measurements: List<PollenMeasurement>): Map<Int, PollenStats> {
         return measurements
             .groupBy { it.indicator }
@@ -446,7 +444,7 @@ class PollenViewModel(
                 val peakDate = DateUtils.isoToDisplay(peakPair?.date ?: "")
 
                 val mid = floatValues.size / 2
-                val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
+                val firstAvg = if (mid > 0) floatValues.take(mid).average() else 0.0
                 val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
                 val trend = when {
                     floatValues.size < MIN_READINGS_FOR_TREND -> STABLE
@@ -456,20 +454,19 @@ class PollenViewModel(
                 }
 
                 PollenStats(
-                    indicatorId  = indicatorId,
-                    maxValue     = maxVal,
-                    avgValue     = avgVal,
-                    peakDate     = peakDate,
+                    indicatorId = indicatorId,
+                    maxValue = maxVal,
+                    avgValue = avgVal,
+                    peakDate = peakDate,
                     totalReadings = readings.size,
-                    trend        = trend,
-                    dataPoints   = dataPoints
+                    trend = trend,
+                    dataPoints = dataPoints
                 )
             }
     }
 
     private fun sortIndicators(stats: Map<Int, PollenStats>): List<Int> =
         stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
-
 
     private val stateSources: List<StateFlow<*>> = listOf(
         _pollenState, _activeTab, headerExpanded, _selectedPreset, _selectedStation, _useCustomRange, _customStartDate,

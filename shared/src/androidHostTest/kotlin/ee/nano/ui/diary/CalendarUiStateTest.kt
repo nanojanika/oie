@@ -161,10 +161,15 @@ class CalendarUiStateTest {
         assertEquals(listOf(today), own.allMedicationDates)
 
         val local = MedicationEntry(id = 3, remoteId = 900, medicationId = 7, startDate = today, endDate = today, createdAt = 1L)
-        val withRoom = buildCalendarSectionState(synced, CalendarLocalInputs(currentDay = today, allMedicationEntries = listOf(local), allMedications = listOf(record)))
+        val withRoom =
+            buildCalendarSectionState(synced, CalendarLocalInputs(currentDay = today, allMedicationEntries = listOf(local), allMedications = listOf(record)))
         assertEquals(listOf(local), withRoom.mergedEntries)
 
-        val child = buildCalendarSectionState(synced.copy(context = SelectedAppContext(activePerson = PersonTarget.LinkedChild("c1"))), CalendarLocalInputs(currentDay = today))
+        val child =
+            buildCalendarSectionState(
+                synced.copy(context = SelectedAppContext(activePerson = PersonTarget.LinkedChild("c1"))),
+                CalendarLocalInputs(currentDay = today)
+            )
         assertFalse(child.useRemoteOwnData)
         assertEquals(emptySet<String>(), child.remoteOwnSymptomDates)
     }
@@ -176,7 +181,9 @@ class CalendarUiStateTest {
         val cough = SymptomRecord(id = 2, nameEt = "Köha", icon = "😮‍💨")
         val room = DiaryEntry(id = 77, date = today, createdAt = 5)
         fun synced(createdAt: Long, symptom: Long) = DiaryEntryWithDetails(
-            DiaryEntry(id = 77, date = today, createdAt = createdAt), listOf(DiarySymptom(77, symptom)), emptyList()
+            DiaryEntry(id = 77, date = today, createdAt = createdAt),
+            listOf(DiarySymptom(77, symptom)),
+            emptyList()
         )
         val synced = CalendarSyncedInputs(own = OwnSyncedRows(diaryDetails = listOf(synced(5, 1), synced(6, 2))))
         val local = CalendarLocalInputs(
@@ -194,7 +201,10 @@ class CalendarUiStateTest {
     @Test
     fun `a last-result cache computes once per key`() {
         var computed = 0
-        val cache = LastResult<Int, Int> { computed++; it * 2 }
+        val cache = LastResult<Int, Int> {
+            computed++
+            it * 2
+        }
 
         assertEquals(4, cache(2))
         assertEquals(4, cache(2))

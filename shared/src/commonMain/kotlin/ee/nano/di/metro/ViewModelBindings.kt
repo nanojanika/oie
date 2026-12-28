@@ -94,8 +94,17 @@ object ViewModelBindings {
         analysisRunner: IAnalysisRunner,
         clock: IClock,
     ): ViewModel = CorrelationViewModel(
-        diaryEntries, symptomCatalog, dayMarks, medications, getMergedPollenData, contextRepo, ownRemoteData,
-        linkedChildrenData, dependentsData, analysisRunner, clock,
+        diaryEntries,
+        symptomCatalog,
+        dayMarks,
+        medications,
+        getMergedPollenData,
+        contextRepo,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        analysisRunner,
+        clock,
     )
 
     @Provides
@@ -132,8 +141,15 @@ object ViewModelBindings {
         relationCommands: RelationCommands,
         accountCommands: AccountCommands,
     ): ViewModel = SettingsViewModel(
-        profiles, contextRepo, syncAuth, linkedChildrenData, linkedParentsData, dependentsData, relationsState,
-        relationCommands, accountCommands,
+        profiles,
+        contextRepo,
+        syncAuth,
+        linkedChildrenData,
+        linkedParentsData,
+        dependentsData,
+        relationsState,
+        relationCommands,
+        accountCommands,
     )
 
     @Provides
@@ -150,8 +166,15 @@ object ViewModelBindings {
         relationCommands: RelationCommands,
         accountCommands: AccountCommands,
     ): ViewModel = ProfileEditorViewModel(
-        profiles, contextRepo, syncAuth, ownRemoteData, linkedParentsData, listenerSettlement, relationsState,
-        relationCommands, accountCommands,
+        profiles,
+        contextRepo,
+        syncAuth,
+        ownRemoteData,
+        linkedParentsData,
+        listenerSettlement,
+        relationsState,
+        relationCommands,
+        accountCommands,
     )
 
     @Provides
@@ -179,8 +202,19 @@ class PollenViewModelFactory(
     private val dependentsData: DependentsData,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): PollenViewModel = PollenViewModel(
-        loadMeasured, diaryEntries, symptomCatalog, dayMarks, medications, profileStore, contextRepo, updateMeasuredDate,
-        observePersonCourses, ownRemoteData, linkedChildrenData, dependentsData, extras.createSavedStateHandle(),
+        loadMeasured,
+        diaryEntries,
+        symptomCatalog,
+        dayMarks,
+        medications,
+        profileStore,
+        contextRepo,
+        updateMeasuredDate,
+        observePersonCourses,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        extras.createSavedStateHandle(),
     )
 }
 
@@ -200,8 +234,16 @@ class PollenForecastViewModelFactory(
     private val clock: IClock,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): PollenForecastViewModel = PollenForecastViewModel(
-        repository, profileRepository, contextRepo, symptomCatalog, linkedChildrenData, dependentsData, loadOverlays,
-        observePersonCourses, extras.createSavedStateHandle(), clock,
+        repository,
+        profileRepository,
+        contextRepo,
+        symptomCatalog,
+        linkedChildrenData,
+        dependentsData,
+        loadOverlays,
+        observePersonCourses,
+        extras.createSavedStateHandle(),
+        clock,
     )
 }
 
@@ -230,9 +272,25 @@ class AnalysisDataViewModelFactory(
     private val listenerSettlement: ListenerSettlement,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): AnalysisDataViewModel = AnalysisDataViewModel(
-        diaryEntries, symptomCatalog, dayMarks, medications, profileStore, clock, getMergedPollenData, exportCsvUseCase,
-        buildPersonExportBlock, contextRepo, observePersonCourses, pendingExports, csvFiles, ownRemoteData, linkedChildrenData, dependentsData,
-        syncAuth, listenerSettlement, extras.createSavedStateHandle(),
+        diaryEntries,
+        symptomCatalog,
+        dayMarks,
+        medications,
+        profileStore,
+        clock,
+        getMergedPollenData,
+        exportCsvUseCase,
+        buildPersonExportBlock,
+        contextRepo,
+        observePersonCourses,
+        pendingExports,
+        csvFiles,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        syncAuth,
+        listenerSettlement,
+        extras.createSavedStateHandle(),
     )
 }
 
@@ -258,9 +316,22 @@ class SyncViewModelFactory(
     private val clock: IClock,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): SyncViewModel = SyncViewModel(
-        profileStore, personCache, symptomCatalog, contextRepo, syncAuth, ownRemoteData, linkedChildrenData,
-        dependentsData, linkedParentsData, listenerSettlement, diaryWrites, writes, updateMeasuredDate, loadMeasured,
-        clock, extras.createSavedStateHandle(),
+        profileStore,
+        personCache,
+        symptomCatalog,
+        contextRepo,
+        syncAuth,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        linkedParentsData,
+        listenerSettlement,
+        diaryWrites,
+        writes,
+        updateMeasuredDate,
+        loadMeasured,
+        clock,
+        extras.createSavedStateHandle(),
     )
 }
 
@@ -302,18 +373,37 @@ class CalendarViewModelFactory(
     private val medicationChanges: MedicationChangeSignal,
 ) : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): CalendarViewModel = CalendarViewModel(
-        diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications,
-        pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, saveDiaryEntry = saveDiaryEntry,
-        toggleDayMark = toggleDayMark, saveMedicationCourse = saveMedicationCourse, markTaken = markTaken,
-        updateMedicationEntry = updateMedicationEntry, deleteMedicationCourse = deleteMedicationCourse,
+        diaryEntries = diaryEntries,
+        symptomCatalog = symptomCatalog,
+        dayMarks = dayMarks,
+        medications = medications,
+        pollenRepo = pollenRepo,
+        reminderScheduler = reminderScheduler,
+        saveDiaryEntry = saveDiaryEntry,
+        toggleDayMark = toggleDayMark,
+        saveMedicationCourse = saveMedicationCourse,
+        markTaken = markTaken,
+        updateMedicationEntry = updateMedicationEntry,
+        deleteMedicationCourse = deleteMedicationCourse,
         restoreMedicationCourse = restoreMedicationCourse,
-        saveMedicationRecord = saveMedicationRecord, deleteMedicationRecord = deleteMedicationRecord,
-        deleteTakenLogsInRange = deleteTakenLogsInRange, editDayMark = editDayMark,
-        deleteDiaryEntry = deleteDiaryEntry, editSymptomCatalog = editSymptomCatalog, remoteWrites = remoteWrites,
-        profileStore = profileStore, contextRepo = contextRepo, syncAuth = syncAuth, ownRemoteData = ownRemoteData,
-        linkedChildrenData = linkedChildrenData, dependentsData = dependentsData, linkedParentsData = linkedParentsData,
-        listenerSettlement = listenerSettlement, diaryWrites = diaryWrites,
-        todayProvider = { DateUtils.today(clock) }, savedState = extras.createSavedStateHandle(),
+        saveMedicationRecord = saveMedicationRecord,
+        deleteMedicationRecord = deleteMedicationRecord,
+        deleteTakenLogsInRange = deleteTakenLogsInRange,
+        editDayMark = editDayMark,
+        deleteDiaryEntry = deleteDiaryEntry,
+        editSymptomCatalog = editSymptomCatalog,
+        remoteWrites = remoteWrites,
+        profileStore = profileStore,
+        contextRepo = contextRepo,
+        syncAuth = syncAuth,
+        ownRemoteData = ownRemoteData,
+        linkedChildrenData = linkedChildrenData,
+        dependentsData = dependentsData,
+        linkedParentsData = linkedParentsData,
+        listenerSettlement = listenerSettlement,
+        diaryWrites = diaryWrites,
+        todayProvider = { DateUtils.today(clock) },
+        savedState = extras.createSavedStateHandle(),
         medicationChanges = medicationChanges,
     )
 }

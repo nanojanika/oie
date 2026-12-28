@@ -84,8 +84,12 @@ class SymptomPollenPresentationTest {
         for (lang in AppLanguage.entries) for (indicator in PollenIndicator.entries) for (name in names) {
             for (average in averages) for (count in counts) {
                 val value = PollenValueSummary(
-                    indicator, average, totalCount = count, medicatedCount = count / 2,
-                    nonMedicatedCount = count - count / 2, exposedCount = count + 1
+                    indicator,
+                    average,
+                    totalCount = count,
+                    medicatedCount = count / 2,
+                    nonMedicatedCount = count - count / 2,
+                    exposedCount = count + 1
                 )
                 assertEquals(regexAccessibilityText(name, value, lang), pollenValueAccessibilityText(name, value, lang))
                 checked++

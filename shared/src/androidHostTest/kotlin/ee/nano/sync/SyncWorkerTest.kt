@@ -70,7 +70,10 @@ class SyncWorkerTest {
             .setWorkerFactory(SyncWorkerFactory(drains, awaitReady = { events += "ready" }, stopSafetyNet = { events += "stop" }))
             .build()
 
-    private fun drain(result: DrainResult) = BacklogDrain { events += "drain"; result }
+    private fun drain(result: DrainResult) = BacklogDrain {
+        events += "drain"
+        result
+    }
 
     @Test
     fun `a clear backlog is a success that keeps the periodic run`() = runTest {
@@ -141,8 +144,22 @@ class SyncWorkerTest {
         val sync = FakeSyncRoles().apply { currentUid.value = "me" }
         queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 9L, null, 1L))
         val flusher = PendingRemoteCleanupFlusher(
-            backgroundScope, queue, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
-            FakeUserProfileRepository(), sync, sync, sync, sync, closedRestoreCheck(), clock = { 1L }, deletionGuard = AccountDeletionGuard()
+            backgroundScope,
+            queue,
+            FakeDiaryEntryRepository(),
+            FakeSymptomCatalogRepository(),
+            FakeDayMarkRepository(),
+            sync,
+            sync,
+            sync,
+            FakeUserProfileRepository(),
+            sync,
+            sync,
+            sync,
+            sync,
+            closedRestoreCheck(),
+            clock = { 1L },
+            deletionGuard = AccountDeletionGuard()
         )
 
         sync.awaitFailure = IllegalStateException("offline")
@@ -169,7 +186,14 @@ class SyncWorkerTest {
             DayMarkRepositoryImpl(dao, stamp).insertSymptomMark(SymptomMark(id = 70, date = "2026-06-15"))
             DayMarkRepositoryImpl(dao, stamp).insertSymptomMark(SymptomMark(id = 71, date = "2026-06-15", targetUid = "kid"))
             val outbox = OutboxRepositoryImpl(dao)
-            val flusher = outboxFlusher(outbox, DiaryEntryRepositoryImpl(dao, stamp), SymptomCatalogRepositoryImpl(dao), MedicationRepositoryImpl(dao, stamp), sync, backgroundScope + flusherJob)
+            val flusher = outboxFlusher(
+                outbox,
+                DiaryEntryRepositoryImpl(dao, stamp),
+                SymptomCatalogRepositoryImpl(dao),
+                MedicationRepositoryImpl(dao, stamp),
+                sync,
+                backgroundScope + flusherJob
+            )
 
             sync.awaitFailure = IllegalStateException("offline")
             assertEquals(ListenableWorker.Result.retry(), worker(listOf(flusher)).doWork())
@@ -201,5 +225,23 @@ class SyncWorkerTest {
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles,
         scope: CoroutineScope
-    ) = OutboxFlusher(scope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck(), FakeMedicationReminderScheduler(), io.mockk.mockk(relaxed = true), DefaultClock(), AccountDeletionGuard())
+    ) = OutboxFlusher(
+        scope,
+        outbox,
+        diary,
+        symptoms,
+        medications,
+        sync,
+        sync,
+        sync,
+        FakeUserProfileRepository(),
+        sync,
+        sync,
+        sync,
+        closedRestoreCheck(),
+        FakeMedicationReminderScheduler(),
+        io.mockk.mockk(relaxed = true),
+        DefaultClock(),
+        AccountDeletionGuard()
+    )
 }

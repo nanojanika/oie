@@ -53,9 +53,9 @@ internal fun SpeciesLevelChip(
             { Text(text = icon, fontSize = EmojiSize.SpeciesChip, modifier = Modifier.describedByParent()) },
             {
                 Text(
-                    text     = name,
-                    style    = MaterialTheme.typography.labelSmall,
-                    color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag(SPECIES_CHIP_NAME_TAG).describedByParent()
@@ -64,13 +64,13 @@ internal fun SpeciesLevelChip(
             {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(
-                        text       = value,
-                        style      = MaterialTheme.typography.labelSmall,
+                        text = value,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color      = textColor,
-                        maxLines   = 1,
-                        softWrap   = false,
-                        modifier   = Modifier.testTag(SPECIES_CHIP_VALUE_TAG).describedByParent()
+                        color = textColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag(SPECIES_CHIP_VALUE_TAG).describedByParent()
                     )
                     LevelWord(severity, Modifier.testTag(SPECIES_CHIP_LEVEL_TAG).describedByParent())
                 }
@@ -91,13 +91,13 @@ internal const val TOTAL_CHIP_LEVEL_TAG = "total-chip-level"
 internal fun LevelWord(severity: PollenSeverity, modifier: Modifier = Modifier) {
     if (severity == PollenSeverity.NONE) return
     Text(
-        text       = severity.label(LocalAppLanguage.current),
-        style      = MaterialTheme.typography.labelSmall,
+        text = severity.label(LocalAppLanguage.current),
+        style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
-        color      = severity.textColor(MaterialTheme.colorScheme),
-        maxLines   = 1,
-        softWrap   = false,
-        modifier   = modifier
+        color = severity.textColor(MaterialTheme.colorScheme),
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
     )
 }
 

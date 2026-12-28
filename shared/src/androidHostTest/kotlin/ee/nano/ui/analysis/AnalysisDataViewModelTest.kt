@@ -81,7 +81,6 @@ class AnalysisDataViewModelTest {
 
     private val fixedClock = TestClock("2026-08-14T00:00:00Z")
 
-
     private class RecordingPollenRepository(private val fixture: SeasonFixture) : IPollenRepository {
         val requestedStations = mutableListOf<PollenStation>()
         override suspend fun getPollenData(range: String, station: PollenStation): List<PollenMeasurement> {
@@ -183,8 +182,23 @@ class AnalysisDataViewModelTest {
 
     private fun realUseCase() = GetMergedPollenDataUseCase(pollenRepo, NoForecastRepository, fixedClock)
 
-    private fun viewModel(useCase: GetMergedPollenDataUseCase = realUseCase(), contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore)) =
-        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedPollenData = useCase, contextRepo = contextRepo)
+    private fun viewModel(
+        useCase: GetMergedPollenDataUseCase = realUseCase(),
+        contextRepo: ISelectedContextRepository = selectedContextRepository(profileStore)
+    ) =
+        analysisDataViewModel(
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            medications = medications,
+            pendingCleanups = pendingCleanups,
+            profileStore = profileStore,
+            personCache = profileStore,
+            sync = roles,
+            clock = fixedClock,
+            getMergedPollenData = useCase,
+            contextRepo = contextRepo
+        )
 
     private fun TestScope.loaded(
         useCase: GetMergedPollenDataUseCase = realUseCase(),
@@ -217,10 +231,18 @@ class AnalysisDataViewModelTest {
     }
 
     private fun ownEntry(id: Long, date: String, symptoms: List<Pair<Long, Int?>> = emptyList(), allergens: List<AllergenEvent> = emptyList()) =
-        PlacedDiaryEntry(DiaryEntry(id = id, date = date, createdAt = 50), symptoms.map { (symptomId, feeling) -> DiarySymptom(id, symptomId, feeling) }, allergens)
+        PlacedDiaryEntry(
+            DiaryEntry(id = id, date = date, createdAt = 50),
+            symptoms.map { (symptomId, feeling) -> DiarySymptom(id, symptomId, feeling) },
+            allergens
+        )
 
     private fun AnalysisDataUiState.recordFields() = listOf(
-        symptomMarkedDates, symptomSeverityByDate, healthEventsByDate, medicationPeriods, symptomIdsByDate
+        symptomMarkedDates,
+        symptomSeverityByDate,
+        healthEventsByDate,
+        medicationPeriods,
+        symptomIdsByDate
     )
 
     private fun measurement(date: String, value: String) =
@@ -282,39 +304,41 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a failing pollen load sets loadFailed, logs, keeps the last data and recovers on retry`() = runTest { recordingAppLog { lines ->
-        seedOwnRecords()
-        val useCase = mockk<GetMergedPollenDataUseCase>()
-        var fail = false
-        var rows = listOf(measurement(D1, "5"))
-        coEvery { useCase.withMeasuredStatus(any(), any(), any(), any()) } answers {
-            if (fail) throw IllegalStateException("boom") else MergedPollen(rows)
+    fun `a failing pollen load sets loadFailed, logs, keeps the last data and recovers on retry`() = runTest {
+        recordingAppLog { lines ->
+            seedOwnRecords()
+            val useCase = mockk<GetMergedPollenDataUseCase>()
+            var fail = false
+            var rows = listOf(measurement(D1, "5"))
+            coEvery { useCase.withMeasuredStatus(any(), any(), any(), any()) } answers {
+                if (fail) throw IllegalStateException("boom") else MergedPollen(rows)
+            }
+            val vm = loaded(useCase)
+            val before = vm.dataState.value
+
+            records.symptomMarks += SymptomMark(id = 40, date = D5)
+            fail = true
+            vm.fetchData()
+            advanceUntilIdle()
+            val failed = vm.dataState.value
+            assertTrue(failed.loadFailed)
+            assertFalse(failed.isLoading)
+            assertEquals(listOf(measurement(D1, "5")), failed.measurements)
+            assertEquals(setOf(D2), failed.symptomMarkedDates)
+            assertEquals(before.recordFields(), failed.recordFields())
+            assertTrue(lines.any { it.priority == Log.WARN && it.tag == "AnalysisDataViewModel" && it.error != null })
+
+            fail = false
+            rows = listOf(measurement(D2, "7"))
+            vm.fetchData()
+            advanceUntilIdle()
+            val retried = vm.dataState.value
+            assertFalse(retried.loadFailed)
+            assertFalse(retried.isLoading)
+            assertEquals(rows, retried.measurements)
+            assertEquals(setOf(D2, D5), retried.symptomMarkedDates)
         }
-        val vm = loaded(useCase)
-        val before = vm.dataState.value
-
-        records.symptomMarks += SymptomMark(id = 40, date = D5)
-        fail = true
-        vm.fetchData()
-        advanceUntilIdle()
-        val failed = vm.dataState.value
-        assertTrue(failed.loadFailed)
-        assertFalse(failed.isLoading)
-        assertEquals(listOf(measurement(D1, "5")), failed.measurements)
-        assertEquals(setOf(D2), failed.symptomMarkedDates)
-        assertEquals(before.recordFields(), failed.recordFields())
-        assertTrue(lines.any { it.priority == Log.WARN && it.tag == "AnalysisDataViewModel" && it.error != null })
-
-        fail = false
-        rows = listOf(measurement(D2, "7"))
-        vm.fetchData()
-        advanceUntilIdle()
-        val retried = vm.dataState.value
-        assertFalse(retried.loadFailed)
-        assertFalse(retried.isLoading)
-        assertEquals(rows, retried.measurements)
-        assertEquals(setOf(D2, D5), retried.symptomMarkedDates)
-    } }
+    }
 
     @Test
     fun `a second fetch cancels the suspended first so only the second result lands`() = runTest {
@@ -818,15 +842,26 @@ class AnalysisDataViewModelTest {
             allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
         }
         pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 9, survivorId = 1))
-        pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP))
+        pendingCleanups.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP)
+        )
         val sync = syncState(
             remoteOwnDiaryDetails = listOf(
-                DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI), emptyList(),
-                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 1))),
-                DiaryEntryWithDetails(DiaryEntry(id = 9, date = D3, createdAt = 2, stationId = JOHVI), emptyList(),
-                    listOf(AllergenEntry(id = 9, diaryEntryId = 9, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))),
-                DiaryEntryWithDetails(DiaryEntry(id = 7, date = D5, createdAt = 3, stationId = PARNU), emptyList(),
-                    listOf(AllergenEntry(id = 7, diaryEntryId = 7, name = "Tolm", category = AllergenCategory.DUST, severity = 4)))
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI),
+                    emptyList(),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 1))
+                ),
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 9, date = D3, createdAt = 2, stationId = JOHVI),
+                    emptyList(),
+                    listOf(AllergenEntry(id = 9, diaryEntryId = 9, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                ),
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 7, date = D5, createdAt = 3, stationId = PARNU),
+                    emptyList(),
+                    listOf(AllergenEntry(id = 7, diaryEntryId = 7, name = "Tolm", category = AllergenCategory.DUST, severity = 4))
+                )
             )
         )
         val vm = loaded()
@@ -882,15 +917,17 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a failing repository read during export emits a failure event and logs it`() = runTest { recordingAppLog { lines ->
-        val vm = loaded()
-        coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
+    fun `a failing repository read during export emits a failure event and logs it`() = runTest {
+        recordingAppLog { lines ->
+            val vm = loaded()
+            coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
 
-        val event = exportEvent(vm, setOf("self"), syncState())
+            val event = exportEvent(vm, setOf("self"), syncState())
 
-        assertEquals(CsvExportEvent.Failed, event)
-        assertTrue(lines.any { it.message == "csv export failed" && it.error is IllegalStateException })
-    } }
+            assertEquals(CsvExportEvent.Failed, event)
+            assertTrue(lines.any { it.message == "csv export failed" && it.error is IllegalStateException })
+        }
+    }
 
     @Test
     fun `an export finished while nobody collects reaches the next collector once`() = runTest {
@@ -909,7 +946,19 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = clock, getMergedPollenData = realUseCase())
+        val vm =
+            analysisDataViewModel(
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                medications = medications,
+                pendingCleanups = pendingCleanups,
+                profileStore = profileStore,
+                personCache = profileStore,
+                sync = roles,
+                clock = clock,
+                getMergedPollenData = realUseCase()
+            )
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
@@ -929,7 +978,20 @@ class AnalysisDataViewModelTest {
     fun `the export renders through the injected use case in the requested language`() = runTest {
         val exportCsvUseCase = mockk<ExportCsvUseCase>()
         every { exportCsvUseCase.invoke(any(), any()) } returns "stub\n"
-        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedPollenData = realUseCase(), exportCsvUseCase = exportCsvUseCase)
+        val vm =
+            analysisDataViewModel(
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                medications = medications,
+                pendingCleanups = pendingCleanups,
+                profileStore = profileStore,
+                personCache = profileStore,
+                sync = roles,
+                clock = fixedClock,
+                getMergedPollenData = realUseCase(),
+                exportCsvUseCase = exportCsvUseCase
+            )
         advanceUntilIdle()
 
         val payload = export(vm, setOf("self"), syncState()).payload
@@ -1007,18 +1069,20 @@ class AnalysisDataViewModelTest {
     fun `child export reads every diary entry of a day`() = runTest {
         val sync = syncState(
             names = mapOf("kid" to "Kid"),
-            childrenDiaryDetails = mapOf("kid" to listOf(
-                DiaryEntryWithDetails(
-                    DiaryEntry(id = 1, date = D3, createdAt = 1),
-                    listOf(DiarySymptom(1, 1, 3)),
-                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3))
-                ),
-                DiaryEntryWithDetails(
-                    DiaryEntry(id = 2, date = D3, createdAt = 2),
-                    emptyList(),
-                    listOf(AllergenEntry(id = 2, diaryEntryId = 2, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+            childrenDiaryDetails = mapOf(
+                "kid" to listOf(
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 1, date = D3, createdAt = 1),
+                        listOf(DiarySymptom(1, 1, 3)),
+                        listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3))
+                    ),
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 2, date = D3, createdAt = 2),
+                        emptyList(),
+                        listOf(AllergenEntry(id = 2, diaryEntryId = 2, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                    )
                 )
-            ))
+            )
         )
         val vm = loaded()
 
@@ -1034,15 +1098,17 @@ class AnalysisDataViewModelTest {
         val sync = syncState(
             names = mapOf("kid" to "Kid"),
             childrenSymptomMarks = mapOf("kid" to listOf(SymptomMark(id = 1, date = D3), SymptomMark(id = 2, date = D4))),
-            childrenDiaryDetails = mapOf("kid" to listOf(
-                DiaryEntryWithDetails(
-                    DiaryEntry(id = 1, date = D3, createdAt = 1),
-                    listOf(DiarySymptom(1, 77, 3), DiarySymptom(1, 42, 5)),
-                    emptyList(),
-                    listOf(custom, childsOwnTest)
-                ),
-                DiaryEntryWithDetails(DiaryEntry(id = 2, date = D4, createdAt = 2), listOf(DiarySymptom(2, 42, null)), emptyList(), listOf(childsOwnTest))
-            ))
+            childrenDiaryDetails = mapOf(
+                "kid" to listOf(
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 1, date = D3, createdAt = 1),
+                        listOf(DiarySymptom(1, 77, 3), DiarySymptom(1, 42, 5)),
+                        emptyList(),
+                        listOf(custom, childsOwnTest)
+                    ),
+                    DiaryEntryWithDetails(DiaryEntry(id = 2, date = D4, createdAt = 2), listOf(DiarySymptom(2, 42, null)), emptyList(), listOf(childsOwnTest))
+                )
+            )
         )
         val vm = loaded()
         vm.updateMonitoredSymptomIds(setOf(1L))
@@ -1071,20 +1137,28 @@ class AnalysisDataViewModelTest {
         }
         val sync = syncState(
             names = mapOf(DEP to "Dep"),
-            dependentSymptomMarks = mapOf(DEP to listOf(
-                SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = PARNU),
-                SymptomMark(id = 6, date = D4, targetUid = DEP, stationId = PARNU),
-                SymptomMark(id = 20, date = D5, targetUid = DEP, stationId = PARNU)
-            )),
-            dependentDiaryDetails = mapOf(DEP to listOf(
-                DiaryEntryWithDetails(
-                    DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = JOHVI),
-                    listOf(DiarySymptom(7, 1, 4)),
-                    listOf(AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 5))
-                ),
-                DiaryEntryWithDetails(DiaryEntry(id = 8, date = D6, createdAt = 2, targetUid = DEP, stationId = JOHVI), emptyList(), emptyList()),
-                DiaryEntryWithDetails(DiaryEntry(id = 9, date = D5, createdAt = 3, targetUid = DEP, stationId = PollenStation.TALLINN.id), emptyList(), emptyList())
-            ))
+            dependentSymptomMarks = mapOf(
+                DEP to listOf(
+                    SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = PARNU),
+                    SymptomMark(id = 6, date = D4, targetUid = DEP, stationId = PARNU),
+                    SymptomMark(id = 20, date = D5, targetUid = DEP, stationId = PARNU)
+                )
+            ),
+            dependentDiaryDetails = mapOf(
+                DEP to listOf(
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = JOHVI),
+                        listOf(DiarySymptom(7, 1, 4)),
+                        listOf(AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 5))
+                    ),
+                    DiaryEntryWithDetails(DiaryEntry(id = 8, date = D6, createdAt = 2, targetUid = DEP, stationId = JOHVI), emptyList(), emptyList()),
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 9, date = D5, createdAt = 3, targetUid = DEP, stationId = PollenStation.TALLINN.id),
+                        emptyList(),
+                        emptyList()
+                    )
+                )
+            )
         )
         val vm = loaded()
 
@@ -1123,15 +1197,19 @@ class AnalysisDataViewModelTest {
 
         val sync = syncState(
             names = mapOf(DEP to "Dep"),
-            dependentMedicationEntries = mapOf(DEP to listOf(
-                MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D3, targetUid = DEP, createdAt = 0),
-                MedicationEntry(id = 6, medicationId = 5, startDate = D6, endDate = null, targetUid = DEP, createdAt = 0)
-            )),
+            dependentMedicationEntries = mapOf(
+                DEP to listOf(
+                    MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D3, targetUid = DEP, createdAt = 0),
+                    MedicationEntry(id = 6, medicationId = 5, startDate = D6, endDate = null, targetUid = DEP, createdAt = 0)
+                )
+            ),
             dependentMedicationRecords = mapOf(DEP to listOf(MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0))),
-            dependentMedicationTakenLogs = mapOf(DEP to listOf(
-                MedicationTakenLog(id = 900, medicationEntryId = 5, date = D3, takenAt = 0),
-                MedicationTakenLog(id = 901, medicationEntryId = 6, date = D6, takenAt = 0)
-            ))
+            dependentMedicationTakenLogs = mapOf(
+                DEP to listOf(
+                    MedicationTakenLog(id = 900, medicationEntryId = 5, date = D3, takenAt = 0),
+                    MedicationTakenLog(id = 901, medicationEntryId = 6, date = D6, takenAt = 0)
+                )
+            )
         )
         val merged = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals("Sõltlaseravim 02.06.2026–03.06.2026 Active", merged.cell(D3, "Dep - Medication periods"))
@@ -1193,7 +1271,13 @@ class AnalysisDataViewModelTest {
         sheet.cancel()
     }
 
-    private suspend fun TestScope.assertPreviewIsWritten(vm: AnalysisDataViewModel, sync: SyncState, keys: Set<String>, lang: AppLanguage, expectedScope: String) {
+    private suspend fun TestScope.assertPreviewIsWritten(
+        vm: AnalysisDataViewModel,
+        sync: SyncState,
+        keys: Set<String>,
+        lang: AppLanguage,
+        expectedScope: String
+    ) {
         sync.applyTo(roles)
         val previewed = vm.exportFileName(START, END, keys, lang)
         val written = export(vm, keys, sync, lang = lang).payload.fileName
@@ -1272,23 +1356,29 @@ class AnalysisDataViewModelTest {
             remoteOwnMedicationRecords = listOf(MedicationRecord(id = 60, name = "Peegelravim", createdAt = 0)),
             remoteOwnMedicationEntries = listOf(MedicationEntry(id = 61, medicationId = 60, startDate = D2, endDate = D4, createdAt = 0)),
             remoteOwnMedicationTakenLogs = listOf(MedicationTakenLog(id = 62, medicationEntryId = 61, date = D3, takenAt = 0)),
-            childrenSymptomMarks = mapOf("kid" to listOf(
-                SymptomMark(id = 1, date = D2, notes = "köhib, öösel", stationId = JOHVI),
-                SymptomMark(id = 2, date = D6, notes = "ainult märkus", stationId = TARTU, marked = false)
-            )),
-            childrenDiaryDetails = mapOf("kid" to listOf(
-                DiaryEntryWithDetails(
-                    DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
-                    listOf(DiarySymptom(50, 1, 3)),
-                    listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+            childrenSymptomMarks = mapOf(
+                "kid" to listOf(
+                    SymptomMark(id = 1, date = D2, notes = "köhib, öösel", stationId = JOHVI),
+                    SymptomMark(id = 2, date = D6, notes = "ainult märkus", stationId = TARTU, marked = false)
                 )
-            )),
+            ),
+            childrenDiaryDetails = mapOf(
+                "kid" to listOf(
+                    DiaryEntryWithDetails(
+                        DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
+                        listOf(DiarySymptom(50, 1, 3)),
+                        listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                    )
+                )
+            ),
             childrenMedicationEntries = mapOf("kid" to listOf(MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0))),
             childrenMedicationRecords = mapOf("kid" to listOf(MedicationRecord(id = 41, name = "Lapseravim", createdAt = 0))),
             childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0))),
             dependentSymptomMarks = mapOf(DEP to listOf(SymptomMark(id = 5, date = D5, targetUid = DEP, stationId = PARNU))),
             dependentMedicationRecords = mapOf(DEP to listOf(MedicationRecord(id = 70, name = "Sõltlase peegel", targetUid = DEP, createdAt = 0))),
-            dependentMedicationEntries = mapOf(DEP to listOf(MedicationEntry(id = 71, medicationId = 70, startDate = D3, endDate = D5, targetUid = DEP, createdAt = 0))),
+            dependentMedicationEntries = mapOf(
+                DEP to listOf(MedicationEntry(id = 71, medicationId = 70, startDate = D3, endDate = D5, targetUid = DEP, createdAt = 0))
+            ),
             dependentMedicationTakenLogs = mapOf(DEP to listOf(MedicationTakenLog(id = 72, medicationEntryId = 71, date = D4, takenAt = 0)))
         )
         val vm = loaded()
@@ -1337,16 +1427,16 @@ class AnalysisDataViewModelTest {
             "kid" to listOf(SymptomMark(id = 1, date = D2, stationId = JOHVI), SymptomMark(id = 2, date = OUT_AFTER)),
             "other" to listOf(SymptomMark(id = 3, date = D3))
         ),
-        childrenDiaryDetails = mapOf("kid" to listOf(
-            DiaryEntryWithDetails(
-                DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
-                listOf(DiarySymptom(50, 1, 3)),
-                listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+        childrenDiaryDetails = mapOf(
+            "kid" to listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
+                    listOf(DiarySymptom(50, 1, 3)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                )
             )
-        )),
-        childrenMedicationEntries = mapOf("kid" to listOf(
-            MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0)
-        )),
+        ),
+        childrenMedicationEntries = mapOf("kid" to listOf(MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0))),
         childrenMedicationRecords = mapOf("kid" to listOf(MedicationRecord(id = 41, name = "Lapseravim", createdAt = 0))),
         childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0)))
     )
@@ -1420,7 +1510,11 @@ class AnalysisDataViewModelTest {
         }
 
         val vm = analysisDataViewModel(
-            profileStore = profileStore, sync = roles, clock = clock, getMergedPollenData = realUseCase(), contextRepo = contextRepo,
+            profileStore = profileStore,
+            sync = roles,
+            clock = clock,
+            getMergedPollenData = realUseCase(),
+            contextRepo = contextRepo,
         )
 
         assertEquals("2026-04-16", vm.dataState.value.startDate)

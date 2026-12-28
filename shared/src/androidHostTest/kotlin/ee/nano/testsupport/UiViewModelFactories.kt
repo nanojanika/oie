@@ -31,7 +31,7 @@ internal fun <R> settingsViewModel(
     contextRepo: ISelectedContextRepository = selectedContextRepository(profiles),
     sync: R,
 ) where R : SyncAuthState, R : LinkedChildrenData, R : LinkedParentsData, R : DependentsData,
-        R : RelationsState, R : RelationCommands, R : AccountCommands = SettingsViewModel(
+      R : RelationsState, R : RelationCommands, R : AccountCommands = SettingsViewModel(
     profiles = profiles,
     contextRepo = contextRepo,
     syncAuth = sync,

@@ -79,7 +79,11 @@ class OneAppZoneTest {
     fun `a measured time reads like the lenient parser before it`() {
         assertEquals("24:00 is 00:00 the next day", measured("01.06.2026, 00:00"), formatMeasuredTime("2026-05-31 24:00:00", AppLanguage.ET))
         assertEquals("one-digit fields", measured("01.05.2026, 07:05"), formatMeasuredTime("2026-5-1 7:5:0", AppLanguage.ET))
-        assertEquals("English uses the same shape", "${AppStrings.get("season.measured", AppLanguage.EN)}10.05.2026, 13:00", formatMeasuredTime("2026-05-10 13:00:00", AppLanguage.EN))
+        assertEquals(
+            "English uses the same shape",
+            "${AppStrings.get("season.measured", AppLanguage.EN)}10.05.2026, 13:00",
+            formatMeasuredTime("2026-05-10 13:00:00", AppLanguage.EN)
+        )
     }
 
     @Test

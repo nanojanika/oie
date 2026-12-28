@@ -57,7 +57,11 @@ class AuthSyncManager(
         clearRemoteDataFlows()
         _currentUid.value = null
         scope.launch {
-            try { auth?.signOut() } catch (e: Exception) { AppLog.w(TAG, "Sign-out before the new anonymous session failed", e) }
+            try {
+                auth?.signOut()
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Sign-out before the new anonymous session failed", e)
+            }
             onAnonymousSignIn()
         }
     }
@@ -115,7 +119,10 @@ class AuthSyncManager(
             return false
         }
         return try {
-            withTimeoutOrNull(AUTH_DELETE_TIMEOUT_MS) { user.delete().await(); true }
+            withTimeoutOrNull(AUTH_DELETE_TIMEOUT_MS) {
+                user.delete().await()
+                true
+            }
                 ?: false.also { AppLog.w(TAG, "Deleting the anonymous user timed out; signing out only") }
         } catch (e: CancellationException) {
             throw e

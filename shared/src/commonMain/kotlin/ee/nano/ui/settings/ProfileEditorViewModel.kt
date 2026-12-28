@@ -41,7 +41,13 @@ class ProfileEditorViewModel(
 ) : ViewModel() {
 
     private val accountDeletion = AccountDeletionController(
-        viewModelScope, accountCommands, profiles, linkedParentsData, ::hasOwnRemoteDataNow, ::ownDataStateNow, contextRepo
+        viewModelScope,
+        accountCommands,
+        profiles,
+        linkedParentsData,
+        ::hasOwnRemoteDataNow,
+        ::ownDataStateNow,
+        contextRepo
     )
 
     private val deletion = MutableStateFlow(DeletionPhase.IDLE)
@@ -51,8 +57,11 @@ class ProfileEditorViewModel(
     @Volatile private var profileWhileOthersDelete: UserProfile? = null
 
     private val ownDataLists: List<StateFlow<List<*>>> = listOf(
-        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryEntries,
-        ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
+        ownRemoteData.remoteOwnSymptomMarks,
+        ownRemoteData.remoteOwnDiaryEntries,
+        ownRemoteData.remoteOwnMedicationEntries,
+        ownRemoteData.remoteOwnMedicationRecords,
+        ownRemoteData.remoteOwnMedicationTakenLogs,
     )
 
     private val stateSources: List<StateFlow<*>> = listOf(
@@ -64,8 +73,12 @@ class ProfileEditorViewModel(
     ) + ownDataLists
 
     private fun ownDataStateNow(): OwnDataState = AccountDeletionReadiness(
-        syncAuth.currentUid.value != null, linkedParentsData.linkedParentsSettled.value, linkedParentsData.linkedParentsLoaded.value,
-        linkedParentsData.hasLinkedParents.value, listenerSettlement.settledListenerKeys.value, listenerSettlement.failedListenerKeys.value
+        syncAuth.currentUid.value != null,
+        linkedParentsData.linkedParentsSettled.value,
+        linkedParentsData.linkedParentsLoaded.value,
+        linkedParentsData.hasLinkedParents.value,
+        listenerSettlement.settledListenerKeys.value,
+        listenerSettlement.failedListenerKeys.value
     ).state
 
     private fun hasOwnRemoteDataNow(): Boolean =
@@ -140,7 +153,10 @@ class ProfileEditorViewModel(
         val role = if (profiles.isSetupComplete()) stored.role else profile.role
         profiles.save(
             profile.copy(
-                nickname = name, role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion,
+                nickname = name,
+                role = role,
+                isInactive = stored.isInactive,
+                pendingDeletion = stored.pendingDeletion,
                 firebaseUid = profile.firebaseUid ?: stored.firebaseUid
             )
         )

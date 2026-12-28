@@ -36,7 +36,10 @@ class SyncCopySourceTest {
         val offenders = productionSourcesUnder("sync").asSequence().flatMap { file ->
             val code = kotlinWithoutComments(file.readText())
             literal.findAll(code).onEach { checked++ }
-                .filter { val text = it.groupValues[1]; estonianLetter.containsMatchIn(text) || text in estonianOnlyCopy }
+                .filter {
+                    val text = it.groupValues[1]
+                    estonianLetter.containsMatchIn(text) || text in estonianOnlyCopy
+                }
                 .map { "${file.name}:${code.substring(0, it.range.first).count { c -> c == '\n' } + 1} ${it.value}" }
         }.toList()
 

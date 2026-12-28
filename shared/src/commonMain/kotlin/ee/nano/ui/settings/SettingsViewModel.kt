@@ -77,7 +77,8 @@ class SettingsViewModel(
     )
 
     private fun childrenWithData(): Set<String> = listOf(
-        linkedChildrenData.childrenDiaryEntries.value, linkedChildrenData.childrenSymptomMarks.value,
+        linkedChildrenData.childrenDiaryEntries.value,
+        linkedChildrenData.childrenSymptomMarks.value,
         linkedChildrenData.childrenMedicationEntries.value,
     ).flatMap { byChild -> byChild.filterValues { it.isNotEmpty() }.keys }.toSet()
 

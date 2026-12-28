@@ -15,7 +15,10 @@ class OkHttpQueryEncodingJvmTest {
         PollenStation.entries.forEach { add(it.stationId) }
         addAll(listOf("01.06.2026,02.06.2026", "08.09.2026,07.10.2026", "01.08.2026,31.08.2026", "25.09.2026,07.10.2026", "01.01.2026,31.12.2026"))
         addAll(listOf(PollenRepository.MEASURED_INDICATORS, "48,49", "48", "*", "POLLEN"))
-        PollenForecastLocation.entries.forEach { add(it.latitude.toString()); add(it.longitude.toString()) }
+        PollenForecastLocation.entries.forEach {
+            add(it.latitude.toString())
+            add(it.longitude.toString())
+        }
         addAll(listOf("alder_pollen,birch_pollen,grass_pollen,mugwort_pollen", "cams_europe", "Europe/Tallinn", "unixtime", "4", "14"))
     }
 

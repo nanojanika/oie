@@ -75,8 +75,8 @@ internal class CalendarMonthGrid(
 
     suspend fun loadMedicationDataForMonth(shown: ShownMonth): MedicationDataResult {
         val monthStart = shown.start
-        val monthEnd   = shown.end
-        val targetUid  = shown.targetUid
+        val monthEnd = shown.end
+        val targetUid = shown.targetUid
 
         val entries = fallbackOnError(emptyList(), "Month medication courses") {
             val local = if (targetUid != null) {
@@ -100,12 +100,12 @@ internal class CalendarMonthGrid(
     }
 
     fun buildCalendarDays(
-        shown:              ShownMonth,
-        pollenData:         List<PollenMeasurement>,
-        datesWithEntries:   Set<String>,
-        symptomIconsByDate:  Map<String, List<String>> = emptyMap(),
-        medicationEntries:  List<MedicationEntry>     = emptyList(),
-        medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
+        shown: ShownMonth,
+        pollenData: List<PollenMeasurement>,
+        datesWithEntries: Set<String>,
+        symptomIconsByDate: Map<String, List<String>> = emptyMap(),
+        medicationEntries: List<MedicationEntry> = emptyList(),
+        medicationRecords: Map<Long, MedicationRecord> = emptyMap()
     ): List<CalendarDay> {
         val todayStr = today()
 
@@ -129,22 +129,22 @@ internal class CalendarMonthGrid(
                 .mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationDayInfo(
-                        entryId  = entry.id,
+                        entryId = entry.id,
                         category = record.category,
-                        status   = entry.statusOn(todayStr),
-                        name     = record.name,
+                        status = entry.statusOn(todayStr),
+                        name = record.name,
                         isCustom = record.isCustom
                     )
                 }
 
             cells += CalendarDay(
-                dateStr            = dateStr,
-                dayNum             = day,
-                pollenMaxSeverity  = maxPollenSeverityByDate[dateStr] ?: PollenSeverity.NONE,
-                hasDiaryEntry      = dateStr in datesWithEntries,
-                isToday            = dateStr == todayStr,
-                symptomIcons       = symptomIconsByDate[dateStr] ?: emptyList(),
-                activeMedications  = activeMeds
+                dateStr = dateStr,
+                dayNum = day,
+                pollenMaxSeverity = maxPollenSeverityByDate[dateStr] ?: PollenSeverity.NONE,
+                hasDiaryEntry = dateStr in datesWithEntries,
+                isToday = dateStr == todayStr,
+                symptomIcons = symptomIconsByDate[dateStr] ?: emptyList(),
+                activeMedications = activeMeds
             )
         }
 

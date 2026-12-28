@@ -75,7 +75,10 @@ class AnalysisOrchestratorTest {
             running++
             maxRunning = maxOf(maxRunning, running)
             order += "$name start"
-            try { block() } finally { order += "$name end"; running-- }
+            try { block() } finally {
+                order += "$name end"
+                running--
+            }
         }
 
         orchestrator.loadAnalysis { fetch("A") { withContext(NonCancellable) { gate.await() } } }
@@ -96,7 +99,11 @@ class AnalysisOrchestratorTest {
         val gate = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
 
-        orchestrator.loadAnalysis { order += "A start"; withContext(NonCancellable) { gate.await() }; order += "A end" }
+        orchestrator.loadAnalysis {
+            order += "A start"
+            withContext(NonCancellable) { gate.await() }
+            order += "A end"
+        }
         runCurrent()
         orchestrator.loadAnalysis { order += "B" }
         runCurrent()

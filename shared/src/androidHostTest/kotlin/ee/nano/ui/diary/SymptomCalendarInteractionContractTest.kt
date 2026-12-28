@@ -270,13 +270,7 @@ class SymptomCalendarInteractionContractTest {
 
     @Test
     fun `an existing mark is corrected to the station the card was showing`() {
-        val existing = SymptomMark(
-            id = 7,
-            date = date,
-            notes = "vana",
-            createdAt = 111L,
-            stationId = PollenStation.TALLINN.id
-        )
+        val existing = SymptomMark(id = 7, date = date, notes = "vana", createdAt = 111L, stationId = PollenStation.TALLINN.id)
 
         val result = buildSymptomMarkForUpload(
             existing = existing,
@@ -368,8 +362,12 @@ class SymptomCalendarInteractionContractTest {
         val opened = SymptomMark(id = 7, date = date, notes = "vana", createdAt = 111L, stationId = PollenStation.TALLINN.id)
 
         val result = resolveSymptomMarkForSave(
-            opened = opened, live = null, date = date, note = "uus",
-            stationId = PollenStation.TARTU.id, now = 999L
+            opened = opened,
+            live = null,
+            date = date,
+            note = "uus",
+            stationId = PollenStation.TARTU.id,
+            now = 999L
         )
 
         assertEquals(7L, result.id)
@@ -382,8 +380,12 @@ class SymptomCalendarInteractionContractTest {
         val live = SymptomMark(id = 5, date = date, notes = "teise seadme märkus", createdAt = 50L, stationId = PollenStation.JOHVI.id)
 
         val result = resolveSymptomMarkForSave(
-            opened = null, live = live, date = date, note = "uus",
-            stationId = PollenStation.DEFAULT.id, now = 999L
+            opened = null,
+            live = live,
+            date = date,
+            note = "uus",
+            stationId = PollenStation.DEFAULT.id,
+            now = 999L
         )
 
         assertEquals(5L, result.id)
@@ -394,8 +396,12 @@ class SymptomCalendarInteractionContractTest {
     @Test
     fun `a new child mark with none appearing is new at the card's station`() {
         val result = resolveSymptomMarkForSave(
-            opened = null, live = null, date = date, note = "uus",
-            stationId = PollenStation.KURESSAARE.id, now = 999L
+            opened = null,
+            live = null,
+            date = date,
+            note = "uus",
+            stationId = PollenStation.KURESSAARE.id,
+            now = 999L
         )
 
         assertTrue("a random record id, not the clock", result.id > 0L && result.id != 999L)

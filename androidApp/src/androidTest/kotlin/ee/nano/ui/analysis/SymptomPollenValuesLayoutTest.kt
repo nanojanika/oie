@@ -178,8 +178,12 @@ class SymptomPollenValuesLayoutTest {
         }
         val MARKED_DAY_VALUES = PollenIndicator.entries.mapIndexed { index, indicator ->
             PollenValueSummary(
-                indicator, 3.5f + index * 41.25f, totalCount = 30 - index, medicatedCount = 10 - index,
-                nonMedicatedCount = 20, exposedCount = 80
+                indicator,
+                3.5f + index * 41.25f,
+                totalCount = 30 - index,
+                medicatedCount = 10 - index,
+                nonMedicatedCount = 20,
+                exposedCount = 80
             )
         }
         val SUMMARIES = listOf(
@@ -187,7 +191,10 @@ class SymptomPollenValuesLayoutTest {
             SymptomPollenSummary(SymptomRecord(id = 2, nameEt = "Köha", icon = "😷"), emptyList(), 2, 1, 1),
             SymptomPollenSummary(
                 SymptomRecord(id = 3, nameEt = "Very long custom allergy symptom {pollen}", icon = "", isCustom = true),
-                MARKED_DAY_VALUES.take(3).map { it.copy(medicatedCount = 0) }, 3, 0, 3
+                MARKED_DAY_VALUES.take(3).map { it.copy(medicatedCount = 0) },
+                3,
+                0,
+                3
             )
         )
     }
@@ -236,7 +243,6 @@ private fun preSpeedUpAccessibilityText(
     return "$base$levelPart ($countBreakdown, $exposureInfo)"
 }
 
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PreSpeedUpSymptomPollenValueSections(
@@ -261,7 +267,7 @@ private fun PreSpeedUpSymptomPollenValueSections(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = Spacing.xs)
         )
-        
+
         Box(
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -293,19 +299,19 @@ private fun PreSpeedUpSymptomPollenValueSections(
         val localizedSummaries = allergySymptomPollenValues.sortedWith { left, right ->
             val countComparison = right.totalCount.compareTo(left.totalCount)
             if (countComparison != 0) return@sortedWith countComparison
-            
+
             val leftAverageSum = left.pollenValues.sumOf { it.averageValue.toDouble() }
             val rightAverageSum = right.pollenValues.sumOf { it.averageValue.toDouble() }
             val avgComparison = rightAverageSum.compareTo(leftAverageSum)
             if (avgComparison != 0) return@sortedWith avgComparison
-            
+
             val nameComparison = symptomCollator.compare(
                 AppStrings.translateSymptomName(left.symptom.nameEt, lang),
                 AppStrings.translateSymptomName(right.symptom.nameEt, lang)
             )
             if (nameComparison != 0) nameComparison else left.symptom.id.compareTo(right.symptom.id)
         }
-        
+
         if (localizedSummaries.isEmpty()) {
             Text(
                 text = AppStrings.get("analysis.no_symptoms_logged", lang),
@@ -389,7 +395,7 @@ private fun PreSpeedUpSymptomPollenValueSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clearAndSetSemantics {
-                        contentDescription = "$symptomName, " + 
+                        contentDescription = "$symptomName, " +
                             AppStrings.getPlural("analysis.count_with_breakdown", totalCount, lang)
                                 .replace("{total}", totalCount.toString())
                                 .replace("{medicated}", medicatedCount.toString())

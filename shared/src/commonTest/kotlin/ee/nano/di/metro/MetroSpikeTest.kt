@@ -43,13 +43,19 @@ class MetroSpikeTest {
 
 @DependencyGraph
 interface QualifierGraph {
-    @Named("first") val first: String
+    @Named("first")
+    val first: String
 
-    @Named("second") val second: String
+    @Named("second")
+    val second: String
 
-    @Provides @Named("first") fun provideFirst(): String = "first"
+    @Provides
+    @Named("first")
+    fun provideFirst(): String = "first"
 
-    @Provides @Named("second") fun provideSecond(): String = "second"
+    @Provides
+    @Named("second")
+    fun provideSecond(): String = "second"
 }
 
 abstract class SpikeScope private constructor()

@@ -397,17 +397,26 @@ interface DiaryDao : SymptomDao, MedicationDao {
             is OwnTakenIdentity -> ownCourseOf(identity.course)
                 ?.let { getMedicationTakenLogForDate(it.id, identity.date, null) }
                 ?.takeIf { it.syncState == SYNCED }
-                ?.let { deleteMedicationTakenLogById(it.id); SweptOwnRecord(identity) }
+                ?.let {
+                    deleteMedicationTakenLogById(it.id)
+                    SweptOwnRecord(identity)
+                }
         }
     }
 
     suspend fun sweepOwnMark(identity: OwnMarkIdentity): SweptOwnRecord? = getSymptomMarkById(identity.docId)
         ?.takeIf { it.isSyncedOwn() && it.date == identity.date && it.createdAt == identity.createdAt }
-        ?.let { deleteSymptomMarkRow(it.id); SweptOwnRecord(identity, mark = it) }
+        ?.let {
+            deleteSymptomMarkRow(it.id)
+            SweptOwnRecord(identity, mark = it)
+        }
 
     suspend fun sweepOwnEntry(identity: OwnEntryIdentity): SweptOwnRecord? = getEntryWithRowsForDate(identity.date, null)
         ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SYNCED }
-        ?.let { deleteSyncedOwnDiaryEntries(listOf(it.entry.id)); SweptOwnRecord(identity, entry = it) }
+        ?.let {
+            deleteSyncedOwnDiaryEntries(listOf(it.entry.id))
+            SweptOwnRecord(identity, entry = it)
+        }
 
     @Transaction
     suspend fun deleteSyncedAdoptedOwnCourse(gone: OwnCourseIdentity): SweptOwnRecord? =

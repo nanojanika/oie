@@ -40,15 +40,15 @@ class DateInputDialogDayTapTest {
         composeRule.setContent {
             if (open) {
                 DateInputDialog(
-                    title      = "Alguskuupäev",
+                    title = "Alguskuupäev",
                     initialIso = initialIso,
-                    lang       = AppLanguage.ET,
-                    bounds     = bounds,
-                    onConfirm  = { iso ->
+                    lang = AppLanguage.ET,
+                    bounds = bounds,
+                    onConfirm = { iso ->
                         confirmed += iso
                         open = false
                     },
-                    onDismiss  = {
+                    onDismiss = {
                         dismissed++
                         open = false
                     }

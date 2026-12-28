@@ -62,8 +62,12 @@ class MedicationDayRuleTest {
             MedicationEntry(id = 2, medicationId = ZYRTEC.id, startDate = "2026-06-20", endDate = null),
             MedicationEntry(id = 3, medicationId = ZYRTEC.id, startDate = "2026-06-08", endDate = "2026-06-16", reminderIntervalDays = 3),
             MedicationEntry(
-                id = 4, medicationId = ZYRTEC.id, startDate = "2026-06-06", endDate = "2026-06-19",
-                reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "6,7"
+                id = 4,
+                medicationId = ZYRTEC.id,
+                startDate = "2026-06-06",
+                endDate = "2026-06-19",
+                reminderType = ReminderType.WEEKDAYS,
+                reminderWeekdays = "6,7"
             )
         )
         val expected = listOf(
@@ -114,7 +118,8 @@ class MedicationDayRuleTest {
 
     @Test
     fun `Päevik, the reminders and the Analüüs overlays mark the days both cards count`() = runTest {
-        val timestamped = MedicationEntry(id = 1, medicationId = ZYRTEC.id, startDate = "2026-06-07T22:30:00Z", endDate = "2026-06-20T21:30:00Z", reminderIntervalDays = 2)
+        val timestamped =
+            MedicationEntry(id = 1, medicationId = ZYRTEC.id, startDate = "2026-06-07T22:30:00Z", endDate = "2026-06-20T21:30:00Z", reminderIntervalDays = 2)
         val period = medicationPeriodsOf(listOf(timestamped), mapOf(ZYRTEC.id to ZYRTEC), today = start).single()
         val counted = medicationDayCourses(listOf(timestamped), start, end).keys.toList()
 

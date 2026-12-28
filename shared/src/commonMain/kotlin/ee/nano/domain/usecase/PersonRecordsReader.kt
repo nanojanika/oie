@@ -42,13 +42,17 @@ class PersonRecordsReader(
 
     fun mirrorContentChanges(dependentId: String?): Flow<List<Any>> = if (dependentId == null) {
         combine(
-            ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnSymptomMarks,
-            ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords
+            ownRemoteData.remoteOwnDiaryDetails,
+            ownRemoteData.remoteOwnSymptomMarks,
+            ownRemoteData.remoteOwnMedicationEntries,
+            ownRemoteData.remoteOwnMedicationRecords
         ) { _, _, _, _ -> mirrorContentNow(null) }
     } else {
         combine(
-            dependentsData.dependentDiaryDetails, dependentsData.dependentSymptomMarks,
-            dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords
+            dependentsData.dependentDiaryDetails,
+            dependentsData.dependentSymptomMarks,
+            dependentsData.dependentMedicationEntries,
+            dependentsData.dependentMedicationRecords
         ) { _, _, _, _ -> mirrorContentNow(dependentId) }
     }.distinctUntilChanged()
 

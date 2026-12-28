@@ -22,8 +22,13 @@ class DailySummaryBottomSheetTest {
     @Test
     fun `a day without a dose says none was scheduled, or names the course that runs without one`() {
         val day = DailyEffectiveness(
-            date = "2026-06-09", dominantPollen = null, pollenSeverity = PollenSeverity.NONE, hasSymptoms = false,
-            symptoms = emptyList(), isMedicationDay = false, medications = emptyList()
+            date = "2026-06-09",
+            dominantPollen = null,
+            pollenSeverity = PollenSeverity.NONE,
+            hasSymptoms = false,
+            symptoms = emptyList(),
+            isMedicationDay = false,
+            medications = emptyList()
         )
         val running = day.copy(isMedicationCourseActive = true, runningMedications = listOf(MedicationRecord(id = 1, name = "Tsetirisiin (Zyrtec)")))
 

@@ -145,9 +145,7 @@ class LoadForecastMarkOverlaysUseCase(
             marks = linkedChildrenData.childrenSymptomMarks.value[uid],
             entries = linkedChildrenData.childrenDiaryEntries.value[uid],
             details = childDetails,
-            medicationPeriods = medicationPeriods(
-                uid, linkedChildrenData.childrenMedicationEntries.value[uid], linkedChildrenData.childrenMedicationRecords.value[uid], filter
-            )
+            medicationPeriods = medicationPeriods(uid, linkedChildrenData.childrenMedicationEntries.value[uid], linkedChildrenData.childrenMedicationRecords.value[uid], filter)
         )
 
     private suspend fun dependentOverlays(depId: String, dependentDetails: List<DiaryEntryWithDetails>?, filter: OverlayFilter) =
@@ -155,9 +153,7 @@ class LoadForecastMarkOverlaysUseCase(
             marks = dependentsData.dependentSymptomMarks.value[depId],
             entries = dependentDetails?.map { it.entry },
             details = dependentDetails,
-            medicationPeriods = medicationPeriods(
-                depId, dependentsData.dependentMedicationEntries.value[depId], dependentsData.dependentMedicationRecords.value[depId], filter
-            )
+            medicationPeriods = medicationPeriods(depId, dependentsData.dependentMedicationEntries.value[depId], dependentsData.dependentMedicationRecords.value[depId], filter)
         )
 
     private suspend fun selfOverlays(ownRemoteDetails: List<DiaryEntryWithDetails>, filter: OverlayFilter): ForecastMarkOverlays {
@@ -171,9 +167,7 @@ class LoadForecastMarkOverlaysUseCase(
         return ForecastMarkOverlays(
             trendMarkedDates = local.trendMarkedDates + remote.trendMarkedDates,
             symptomsByDate = mergeDistinctByDate(local.symptomsByDate, remote.symptomsByDate),
-            medicationPeriods = medicationPeriods(
-                null, ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value, filter
-            )
+            medicationPeriods = medicationPeriods(null, ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value, filter)
         )
     }
 

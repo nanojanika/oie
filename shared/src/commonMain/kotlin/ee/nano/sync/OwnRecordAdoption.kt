@@ -46,16 +46,36 @@ internal class OwnRecordAdoption(
     private val diary = mirror.diary
     private val medication = mirror.medication
     private val kinds = listOf(
-        AdoptedKind("symptomMarks", KIND_DELETE_SYMPTOM_MARK, { diary.remoteOwnSymptomMarks.value }, { it.id to it.updatedAt },
-            listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }) { mark, _ -> wipe.adoptOwnSymptomMark(mark) },
-        AdoptedKind("diaryEntries", KIND_DELETE_DIARY_ENTRY, { diary.remoteOwnDiaryDetails.value }, { it.entry.id to it.entry.updatedAt },
-            listedAs = { entry, list -> entry.identity().takeIf { it in list.identities } }) { entry, _ -> wipe.adoptOwnDiaryEntry(entry) },
-        AdoptedKind(OWN_COURSE_COLLECTION, KIND_DELETE_MEDICATION_ENTRY, { medication.remoteOwnMedicationEntries.value }, { it.canonicalId to it.updatedAt },
-            listedAs = { course, list -> list.courseIdentityOf(course) }) { course, _ ->
+        AdoptedKind(
+            "symptomMarks",
+            KIND_DELETE_SYMPTOM_MARK,
+            { diary.remoteOwnSymptomMarks.value },
+            { it.id to it.updatedAt },
+            listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }
+        ) { mark, _ -> wipe.adoptOwnSymptomMark(mark) },
+        AdoptedKind(
+            "diaryEntries",
+            KIND_DELETE_DIARY_ENTRY,
+            { diary.remoteOwnDiaryDetails.value },
+            { it.entry.id to it.entry.updatedAt },
+            listedAs = { entry, list -> entry.identity().takeIf { it in list.identities } }
+        ) { entry, _ -> wipe.adoptOwnDiaryEntry(entry) },
+        AdoptedKind(
+            OWN_COURSE_COLLECTION,
+            KIND_DELETE_MEDICATION_ENTRY,
+            { medication.remoteOwnMedicationEntries.value },
+            { it.canonicalId to it.updatedAt },
+            listedAs = { course, list -> list.courseIdentityOf(course) }
+        ) { course, _ ->
             wipe.adoptOwnCourse(course, medication.remoteOwnMedicationRecords.value.firstOrNull { it.id == course.medicationId })
         },
-        AdoptedKind("medicationTakenLogs", KIND_DELETE_MEDICATION_TAKEN_LOG, { medication.remoteOwnMedicationTakenLogs.value }, { it.id to it.updatedAt },
-            listedAs = { log, list -> takenIdentityOf(log, list) }) { log, identity -> wipe.adoptOwnTakenLog(log, identity as OwnTakenIdentity) },
+        AdoptedKind(
+            "medicationTakenLogs",
+            KIND_DELETE_MEDICATION_TAKEN_LOG,
+            { medication.remoteOwnMedicationTakenLogs.value },
+            { it.id to it.updatedAt },
+            listedAs = { log, list -> takenIdentityOf(log, list) }
+        ) { log, identity -> wipe.adoptOwnTakenLog(log, identity as OwnTakenIdentity) },
     )
 
     private fun takenIdentityOf(log: MedicationTakenLog, list: OwnCollection): OwnTakenIdentity? =
@@ -68,8 +88,12 @@ internal class OwnRecordAdoption(
     init {
         scope.launch {
             combine(
-                own.collections, diary.remoteOwnSymptomMarks, diary.remoteOwnDiaryDetails,
-                medication.remoteOwnMedicationEntries, medication.remoteOwnMedicationRecords, medication.remoteOwnMedicationTakenLogs
+                own.collections,
+                diary.remoteOwnSymptomMarks,
+                diary.remoteOwnDiaryDetails,
+                medication.remoteOwnMedicationEntries,
+                medication.remoteOwnMedicationRecords,
+                medication.remoteOwnMedicationTakenLogs
             ) { }.collect { adopt() }
         }
     }
@@ -156,4 +180,3 @@ private fun OwnCollection.courseIdentityOf(course: MedicationEntry): OwnDocIdent
     identities.firstOrNull { it is OwnCourseIdentity && it.docId == course.canonicalId && it.createdAt == course.createdAt }
 
 private data class HeldRecord(val collection: String, val id: Long, val updatedAt: Long)
-

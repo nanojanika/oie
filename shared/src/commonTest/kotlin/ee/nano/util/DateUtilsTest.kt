@@ -118,8 +118,10 @@ class DateUtilsTest {
         assertEquals("01.01.0001", DateUtils.isoToDisplay("0000-01-01"), "year 0 is a date, written as its year of era")
         assertEquals("31.12.9999", DateUtils.isoToDisplay("9999-12-31"))
         assertEquals("01.09.2026", DateUtils.isoToDisplay("2026-09-01Z"), "the first ten characters count")
-        listOf("2026-09-32", "2026-13-11", "2026-00-10", "2026-01-00", "+2026-09-01", "-0001-01-01", "2026-9-01", "2026-09-1",
-            "2026/09/01", "2026-0a-01", "", "invalid", "2026-08").forEach { iso ->
+        listOf(
+            "2026-09-32", "2026-13-11", "2026-00-10", "2026-01-00", "+2026-09-01", "-0001-01-01", "2026-9-01", "2026-09-1",
+            "2026/09/01", "2026-0a-01", "", "invalid", "2026-08"
+        ).forEach { iso ->
             assertEquals(iso, DateUtils.isoToDisplay(iso), "not a date, so as is: $iso")
             assertEquals(iso, DateUtils.isoToShortDisplay(iso), "not a date, so as is: $iso")
             assertNull(DateUtils.isoToUtcMillis(iso), "not a date, so no millis: $iso")
@@ -138,9 +140,11 @@ class DateUtilsTest {
         assertEquals("+12026-05-28", DateUtils.displayToIso("28.05.+12026"), "a fifth digit needs the plus, as EXCEEDS_PAD read it")
         assertEquals("+12026-05-28", DateUtils.displayToIso("28.05.+0000012026"), "leading zeros count towards the width only")
         assertEquals("+999999999-05-28", DateUtils.displayToIso("28.05.+999999999"), "the largest year of era")
-        listOf("32.01.2026", "00.01.2026", "28.00.2026", "28.13.2026", "28.05.0000", "28.05.12026", "28.05.+2026", "28.05.-2026",
+        listOf(
+            "32.01.2026", "00.01.2026", "28.00.2026", "28.13.2026", "28.05.0000", "28.05.12026", "28.05.+2026", "28.05.-2026",
             "28.05.+1000000000", "28.5.2026", "8.05.2026", "28.05.2026x", "28.05.202", " 28.05.2026", "28.05.2026 ", "28-05-2026",
-            "28.05.0000000000000000001", "28.05.+00000000000000000001", "", "invalid").forEach { display ->
+            "28.05.0000000000000000001", "28.05.+00000000000000000001", "", "invalid"
+        ).forEach { display ->
             assertNull(DateUtils.displayToIso(display), "not a display date: [$display]")
         }
     }
@@ -157,7 +161,11 @@ class DateUtilsTest {
     @Test
     fun `generateDateSequence walks both bounds inclusive and yields nothing for an empty or reversed or unparsable range`() {
         assertEquals(listOf("2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"), DateUtils.generateDateSequence("2026-02-27", "2026-03-02").toList())
-        assertEquals(listOf("2026-07-02"), DateUtils.generateDateSequence("2026-07-02", "2026-07-02 01:00:00").toList(), "the first ten characters of a bound count")
+        assertEquals(
+            listOf("2026-07-02"),
+            DateUtils.generateDateSequence("2026-07-02", "2026-07-02 01:00:00").toList(),
+            "the first ten characters of a bound count"
+        )
         assertEquals(listOf("2026-02-28", "2026-03-01"), DateUtils.generateDateSequence("2026-02-30", "2026-03-01").toList(), "a lenient bound")
         assertEquals(emptyList(), DateUtils.generateDateSequence("2026-03-02", "2026-02-27").toList(), "reversed")
         assertEquals(emptyList(), DateUtils.generateDateSequence("", "2026-02-27").toList())
@@ -174,7 +182,11 @@ class DateUtilsTest {
         assertEquals("2026-05-28 13:15:00", DateUtils.parseIsoUtcInstantToBasis("2026-05-28t10:15:00z"), "lowercase t and z")
         assertEquals("2026-05-28 13:15:00", DateUtils.parseIsoUtcInstantToBasis("2026-05-28T10:15:00.5Z"), "a fraction is dropped")
         assertEquals("2026-03-29 04:00:00", DateUtils.parseIsoUtcInstantToBasis("2026-03-29T01:00:00Z"), "just after the spring change")
-        assertEquals("2026-03-29 00:30:00", DateUtils.parseIsoUtcInstantToBasis("2026-03-29T00:30:00+02"), "an hour-only offset is read: 22:30Z, still winter time")
+        assertEquals(
+            "2026-03-29 00:30:00",
+            DateUtils.parseIsoUtcInstantToBasis("2026-03-29T00:30:00+02"),
+            "an hour-only offset is read: 22:30Z, still winter time"
+        )
         assertNull(DateUtils.parseIsoUtcInstantToBasis("2026-03-29T24:00:00Z"), "24:00:00 is not a time")
         assertNull(DateUtils.parseIsoUtcInstantToBasis("2026-06-30T23:59:60Z"), "a leap second is not a time")
         assertNull(DateUtils.parseIsoUtcInstantToBasis("2026-05-28T10:15:00"), "no offset is not an instant")

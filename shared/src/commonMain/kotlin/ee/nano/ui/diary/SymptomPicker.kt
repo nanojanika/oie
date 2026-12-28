@@ -80,14 +80,14 @@ private const val MID_SCALE_SEVERITY = 3
 
 @Composable
 fun SymptomPicker(
-    allSymptoms:      List<SymptomRecord>,
+    allSymptoms: List<SymptomRecord>,
     selectedSymptoms: Map<Long, Int?>,
-    onToggle:         (symptomId: Long, severity: Int?) -> Unit,
-    onAddCustom:      (nameEt: String, icon: String) -> Unit,
-    onEditCustom:     (SymptomRecord) -> Unit,
-    onDeleteCustom:   (SymptomRecord) -> Unit,
-    modifier:         Modifier = Modifier,
-    enabled:          Boolean = true
+    onToggle: (symptomId: Long, severity: Int?) -> Unit,
+    onAddCustom: (nameEt: String, icon: String) -> Unit,
+    onEditCustom: (SymptomRecord) -> Unit,
+    onDeleteCustom: (SymptomRecord) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -110,10 +110,10 @@ fun SymptomPicker(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text       = AppStrings.get("symptom.title", lang),
-                style      = MaterialTheme.typography.labelMedium,
+                text = AppStrings.get("symptom.title", lang),
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
             )
         }
 
@@ -124,8 +124,8 @@ fun SymptomPicker(
                 FilterChip(
                     selected = false,
                     border = outlinedFilterChipBorder(selected = false),
-                    onClick  = { showAddDialog = true },
-                    label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
+                    onClick = { showAddDialog = true },
+                    label = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                     }
@@ -140,8 +140,8 @@ fun SymptomPicker(
                     FilterChip(
                         selected = isSelected,
                         border = outlinedFilterChipBorder(selected = isSelected, enabled = enabled),
-                        enabled  = enabled,
-                        onClick  = {
+                        enabled = enabled,
+                        onClick = {
                             if (longPressed) {
                                 longPressed = false
                             } else if (isSelected) {
@@ -156,7 +156,7 @@ fun SymptomPicker(
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
                         modifier = if (!enabled || !symptom.isCustom) Modifier else Modifier
                             .pointerInput(symptom) {
@@ -188,12 +188,12 @@ fun SymptomPicker(
                 }
                 if (symptom.isCustom && enabled) {
                     ChipWithTrailingAction(
-                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
-                                        "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                        onAction      = { symptomToEditId = symptom.id },
-                        onLongAction  = { symptomToEditId = symptom.id },
+                        actionLabel = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
+                            "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
+                        onAction = { symptomToEditId = symptom.id },
+                        onLongAction = { symptomToEditId = symptom.id },
                         actionTestTag = "symptom-edit-${symptom.id}",
-                        chip          = chip
+                        chip = chip
                     )
                 } else {
                     chip()
@@ -204,22 +204,22 @@ fun SymptomPicker(
         if (selectedSymptoms.isNotEmpty()) {
             LabelledInfoButton(
                 description = AppStrings.get("allergen.level_info_button", lang),
-                onClick     = { showInfo = !showInfo },
-                modifier    = Modifier.testTag("symptom-strength-info"),
-                expanded    = showInfo
+                onClick = { showInfo = !showInfo },
+                modifier = Modifier.testTag("symptom-strength-info"),
+                expanded = showInfo
             ) { labelModifier ->
                 Text(
-                    text     = AppStrings.get("symptom.strength_heading", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    text = AppStrings.get("symptom.strength_heading", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
                     modifier = labelModifier
                 )
             }
             AnimatedVisibility(visible = showInfo) {
                 Text(
-                    text     = AppStrings.get("allergen.level_info", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    color    = MaterialTheme.colorScheme.primary,
+                    text = AppStrings.get("allergen.level_info", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = Spacing.xs)
                 )
             }
@@ -228,35 +228,35 @@ fun SymptomPicker(
         selectedSymptoms.forEach { (sid, sev) ->
             val symptom = allSymptoms.find { it.id == sid } ?: return@forEach
             Row(
-                modifier          = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 Text(
-                    text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                    style    = MaterialTheme.typography.bodySmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                    text = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
                     modifier = Modifier.weight(0.4f)
                 )
                 val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
                 val feelingText = sev?.let { "$it/5" } ?: AppStrings.get("symptom.not_rated", lang)
                 ValueSlider(
-                    value         = (sev ?: MID_SCALE_SEVERITY).toFloat(),
+                    value = (sev ?: MID_SCALE_SEVERITY).toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
-                    enabled       = enabled,
-                    valueRange    = 1f..5f,
-                    steps         = 3,
-                    modifier      = Modifier.weight(0.6f).semantics {
+                    enabled = enabled,
+                    valueRange = 1f..5f,
+                    steps = 3,
+                    modifier = Modifier.weight(0.6f).semantics {
                         contentDescription = sliderName
-                        stateDescription   = feelingText
+                        stateDescription = feelingText
                     },
-                    colors        = SliderDefaults.colors(
-                        thumbColor       = MaterialTheme.colorScheme.primary,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
                 Text(
-                    text  = feelingText,
+                    text = feelingText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -266,7 +266,7 @@ fun SymptomPicker(
 
     if (showAddDialog && enabled) {
         SymptomEditDialog(
-            title     = AppStrings.get("symptom.add_dialog", lang),
+            title = AppStrings.get("symptom.add_dialog", lang),
             initialIcon = suggestedSymptomIcon,
             onConfirm = { name, icon ->
                 onAddCustom(name, icon)
@@ -279,33 +279,33 @@ fun SymptomPicker(
     symptomToEdit?.takeIf { enabled }?.let { symptom ->
         key(symptom.id) {
             SymptomEditDialog(
-                title          = AppStrings.get("symptom.edit_dialog", lang),
-                initialName    = symptom.nameEt,
-                initialIcon    = symptom.icon,
-                onConfirm      = { name, icon ->
+                title = AppStrings.get("symptom.edit_dialog", lang),
+                initialName = symptom.nameEt,
+                initialIcon = symptom.icon,
+                onConfirm = { name, icon ->
                     onEditCustom(symptom.copy(nameEt = name, icon = icon))
                     symptomToEditId = null
                 },
-                onDismiss      = { symptomToEditId = null },
-                onDelete       = { symptomToDeleteId = symptom.id }
+                onDismiss = { symptomToEditId = null },
+                onDelete = { symptomToDeleteId = symptom.id }
             )
         }
     }
 
     symptomToDelete?.takeIf { enabled }?.let { symptom ->
         DeleteConfirmDialog(
-            title        = AppStrings.get("catalog.delete_sym_title", lang),
-            body         = AppStrings.get("catalog.delete_sym_body", lang),
+            title = AppStrings.get("catalog.delete_sym_title", lang),
+            body = AppStrings.get("catalog.delete_sym_body", lang),
             confirmLabel = AppStrings.get("action.delete", lang),
-            cancelLabel  = AppStrings.get("action.cancel", lang),
-            onConfirm    = {
+            cancelLabel = AppStrings.get("action.cancel", lang),
+            onConfirm = {
                 if (symptomToDeleteId == symptom.id) {
                     symptomToDeleteId = null
                     symptomToEditId = null
                     onDeleteCustom(symptom)
                 }
             },
-            onDismiss    = { symptomToDeleteId = null },
+            onDismiss = { symptomToDeleteId = null },
             testTagPrefix = "symptom-delete"
         )
     }
@@ -313,12 +313,12 @@ fun SymptomPicker(
 
 @Composable
 private fun SymptomEditDialog(
-    title:         String,
-    initialName:   String = "",
-    initialIcon:   String = "🌿",
-    onConfirm:     (name: String, icon: String) -> Unit,
-    onDismiss:     () -> Unit,
-    onDelete:      (() -> Unit)? = null
+    title: String,
+    initialName: String = "",
+    initialIcon: String = "🌿",
+    onConfirm: (name: String, icon: String) -> Unit,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
     var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
@@ -328,52 +328,52 @@ private fun SymptomEditDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, fontWeight = FontWeight.Bold) },
-        text  = {
+        text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 OutlinedTextField(
-                    value         = name,
+                    value = name,
                     onValueChange = { name = it },
                     keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
-                    label         = { Text(AppStrings.get("symptom.name_label", lang)) },
-                    singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth()
+                    label = { Text(AppStrings.get("symptom.name_label", lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
-                    text       = AppStrings.get("symptom.choose_emoji", lang),
-                    style      = MaterialTheme.typography.labelMedium,
+                    text = AppStrings.get("symptom.choose_emoji", lang),
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
 
                 FlowRow(modifier = Modifier.selectableGroup()) {
                     SYMPTOM_EMOJIS.forEach { emoji ->
                         EmojiButton(
-                            emoji    = emoji,
+                            emoji = emoji,
                             selected = emoji == icon,
-                            onClick  = { pickedIcon = emoji }
+                            onClick = { pickedIcon = emoji }
                         )
                     }
                 }
 
                 OutlinedTextField(
-                    value         = icon,
+                    value = icon,
                     onValueChange = { pickedIcon = it },
                     keyboardOptions = TextInputKind.EMOJI.keyboardOptions,
                     keyboardActions = rememberDoneClearsFocus(),
-                    label         = { Text(AppStrings.get("symptom.icon_label", lang)) },
-                    singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth()
+                    label = { Text(AppStrings.get("symptom.icon_label", lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 if (onDelete != null) {
                     Spacer(Modifier.height(Spacing.sm))
                     TextButton(
                         onClick = onDelete,
-                        colors  = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.small
                     ) {
@@ -403,9 +403,9 @@ private fun SymptomEditDialog(
 
 @Composable
 private fun EmojiButton(
-    emoji:    String,
+    emoji: String,
     selected: Boolean,
-    onClick:  () -> Unit
+    onClick: () -> Unit
 ) {
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer
              else MaterialTheme.colorScheme.surfaceVariant
@@ -421,8 +421,8 @@ private fun EmojiButton(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text      = emoji,
-            fontSize  = EmojiSize.Control,
+            text = emoji,
+            fontSize = EmojiSize.Control,
             textAlign = TextAlign.Center
         )
     }

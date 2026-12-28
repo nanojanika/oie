@@ -55,10 +55,10 @@ class MarkMedicationTakenUseCase(
         private const val TAG = "MarkMedicationTaken"
 
         fun takenFact(canonicalEntryId: Long, date: String, takenByUid: String?) = MedicationTakenLog(
-            id                = medicationTakenFactId(canonicalEntryId, date),
+            id = medicationTakenFactId(canonicalEntryId, date),
             medicationEntryId = canonicalEntryId,
-            date              = date,
-            takenByUid        = takenByUid
+            date = date,
+            takenByUid = takenByUid
         )
     }
 }

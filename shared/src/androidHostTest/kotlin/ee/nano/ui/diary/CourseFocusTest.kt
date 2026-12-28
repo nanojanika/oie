@@ -108,12 +108,18 @@ class CourseFocusTest {
                         MedicationListSection(
                             entries = entries,
                             medications = listOf(MedicationRecord(id = 1, name = "Mymed", isCustom = true)),
-                            onEdit = {}, onDelete = {}, onAdd = {}, today = "2026-05-03",
+                            onEdit = {},
+                            onDelete = {},
+                            onAdd = {},
+                            today = "2026-05-03",
                             highlight = rememberCourseHighlight(
                                 focus = tap,
                                 focused = focusedCourse(entries, entries.map { it.id }.toSet(), tap, null),
                                 shownTargetUid = null,
-                                onFocusShown = { shown++; tap = null }
+                                onFocusShown = {
+                                    shown++
+                                    tap = null
+                                }
                             )
                         )
                     }
@@ -140,8 +146,12 @@ class CourseFocusTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
                     MedicationListSection(
-                        entries = listOf(ownRoom3), medications = emptyList(),
-                        onEdit = {}, onDelete = {}, onAdd = {}, today = "2026-05-03",
+                        entries = listOf(ownRoom3),
+                        medications = emptyList(),
+                        onEdit = {},
+                        onDelete = {},
+                        onAdd = {},
+                        today = "2026-05-03",
                         highlight = rememberCourseHighlight(
                             focus = tap,
                             focused = focusedCourse(listOf(ownRoom3), setOf(3), tap, person),
@@ -170,8 +180,12 @@ class CourseFocusTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
                     MedicationListSection(
-                        entries = emptyList(), medications = emptyList(),
-                        onEdit = {}, onDelete = {}, onAdd = {}, today = "2026-05-03",
+                        entries = emptyList(),
+                        medications = emptyList(),
+                        onEdit = {},
+                        onDelete = {},
+                        onAdd = {},
+                        today = "2026-05-03",
                         highlight = rememberCourseHighlight(tap, focused = ownRoom3, shownTargetUid = null, onFocusShown = { shown++ })
                     )
                 }

@@ -12,9 +12,9 @@ import ee.nano.ui.theme.labelExtraSmall
 internal fun TabLabel(text: String, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.labelLarge
     Text(
-        text     = text,
+        text = text,
         modifier = modifier,
-        style    = style,
+        style = style,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,

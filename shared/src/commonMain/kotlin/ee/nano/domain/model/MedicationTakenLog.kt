@@ -1,7 +1,5 @@
 package ee.nano.domain.model
 
-
-
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -14,10 +12,10 @@ import kotlin.time.Clock
     tableName = "medication_taken_log",
     foreignKeys = [
         ForeignKey(
-            entity        = MedicationEntry::class,
+            entity = MedicationEntry::class,
             parentColumns = ["id"],
-            childColumns  = ["medication_entry_id"],
-            onDelete      = ForeignKey.CASCADE
+            childColumns = ["medication_entry_id"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
@@ -26,13 +24,26 @@ import kotlin.time.Clock
     ]
 )
 data class MedicationTakenLog(
-    @PrimaryKey(autoGenerate = true)            val id: Long = 0,
-    @ColumnInfo(name = "medication_entry_id")   val medicationEntryId: Long,
-    @ColumnInfo(name = "date")                  val date: String,
-    @ColumnInfo(name = "taken_at")              val takenAt: Long = Clock.System.now().toEpochMilliseconds(),
-    @ColumnInfo(name = "taken_by_uid")          val takenByUid: String? = null,
-    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
-    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+
+    @ColumnInfo(name = "medication_entry_id")
+    val medicationEntryId: Long,
+
+    @ColumnInfo(name = "date")
+    val date: String,
+
+    @ColumnInfo(name = "taken_at")
+    val takenAt: Long = Clock.System.now().toEpochMilliseconds(),
+
+    @ColumnInfo(name = "taken_by_uid")
+    val takenByUid: String? = null,
+
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED")
+    val syncState: SyncState = SyncState.SYNCED,
+
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    val updatedAt: Long = 0L
 )
 
 fun medicationTakenFactId(canonicalEntryId: Long, date: String): Long {

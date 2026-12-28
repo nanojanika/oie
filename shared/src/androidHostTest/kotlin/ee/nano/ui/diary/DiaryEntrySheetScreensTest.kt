@@ -58,7 +58,12 @@ class DiaryEntrySheetScreensTest(private val qualifiers: String, private val fon
 
     private val symptom = SymptomRecord(id = 7, nameEt = "Testsümptom", icon = "🧪", isCustom = true)
     private val entry = DiaryEntry(
-        id = 31L, date = "2026-05-04", timeSlot = TimeSlot.EVENING, notes = "Silmad sügelesid", stationId = 25, createdAt = 500L
+        id = 31L,
+        date = "2026-05-04",
+        timeSlot = TimeSlot.EVENING,
+        notes = "Silmad sügelesid",
+        stationId = 25,
+        createdAt = 500L
     )
     private val saved = mutableListOf<Pair<DiaryEntry, List<DiarySymptom>>>()
     private val deleted = mutableListOf<Long>()
@@ -108,14 +113,21 @@ class DiaryEntrySheetScreensTest(private val qualifiers: String, private val fon
         PollenPreviewTheme(lang) {
             DiaryEntrySheet(
                 initialData = DiaryInitialData(
-                    dateStr = entry.date, displayDate = entry.date, existingEntry = entry,
-                    initialSelectedSymptoms = mapOf(symptom.id to 4), initialAllergens = emptyList(), pollenSummary = emptyList(),
+                    dateStr = entry.date,
+                    displayDate = entry.date,
+                    existingEntry = entry,
+                    initialSelectedSymptoms = mapOf(symptom.id to 4),
+                    initialAllergens = emptyList(),
+                    pollenSummary = emptyList(),
                     stationId = entry.stationId
                 ),
                 allSymptoms = listOf(symptom),
                 onSave = { written, symptoms, _ -> saved += written to symptoms },
                 onDelete = { deleted += it },
-                onAddCustomSymptom = { _, _ -> }, onUpdateSymptomRecord = {}, onDeleteSymptomRecord = {}, onDismiss = {},
+                onAddCustomSymptom = { _, _ -> },
+                onUpdateSymptomRecord = {},
+                onDeleteSymptomRecord = {},
+                onDismiss = {},
                 readOnlyMessage = readOnlyMessage
             )
         }

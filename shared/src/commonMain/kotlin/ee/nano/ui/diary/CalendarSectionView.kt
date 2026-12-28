@@ -71,7 +71,6 @@ fun CalendarSectionView(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
-
         AdaptiveTopBar(
             title = AppStrings.get("calendar.title", lang),
             compactHeight = compactHeight,
@@ -156,7 +155,7 @@ fun CalendarSectionView(
                         ALLERGY -> {
                             when (val calendarState = state.calendarState) {
                                 is CalendarUiState.Loading -> Box(
-                                    modifier         = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -170,13 +169,13 @@ fun CalendarSectionView(
                                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                 ) {
                                     CalendarGrid(
-                                        state            = calendarState,
-                                        extraDiaryDates  = state.activeRemoteDiaryDates,
+                                        state = calendarState,
+                                        extraDiaryDates = state.activeRemoteDiaryDates,
                                         extraSymptomIcons = state.activeRemoteSymptomIconsByDate,
-                                        onPrev           = { actions.onNavigateMonth(-1) },
-                                        onNext           = { actions.onNavigateMonth(1) },
-                                        onDayTap         = { actions.onDayTap(it) },
-                                        onMonthSelected  = { y, m -> actions.onNavigateToMonth(y, m) }
+                                        onPrev = { actions.onNavigateMonth(-1) },
+                                        onNext = { actions.onNavigateMonth(1) },
+                                        onDayTap = { actions.onDayTap(it) },
+                                        onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                                     )
 
                                     Column(
@@ -202,15 +201,13 @@ fun CalendarSectionView(
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     when (val calendarState = state.calendarState) {
                                         is CalendarUiState.Loading -> Box(
-                                            modifier         = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                                         }
 
-                                        is CalendarUiState.Ready -> Column(
-                                            modifier = Modifier.fillMaxSize()
-                                        ) {
+                                        is CalendarUiState.Ready -> Column(modifier = Modifier.fillMaxSize()) {
                                             Column(
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -219,13 +216,13 @@ fun CalendarSectionView(
                                                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                             ) {
                                                 MedicationCalendarGrid(
-                                                    state                = calendarState,
-                                                    today                = state.currentDay,
+                                                    state = calendarState,
+                                                    today = state.currentDay,
                                                     extraMedicationEntries = state.mergedEntries.filter { it.id !in state.localEntryIds },
                                                     extraMedicationRecords = state.mergedRemoteRecordMap,
-                                                    onPrev          = { actions.onNavigateMonth(-1) },
-                                                    onNext          = { actions.onNavigateMonth(1) },
-                                                    onDayTap        = { actions.onDayMedicationsTap(it) },
+                                                    onPrev = { actions.onNavigateMonth(-1) },
+                                                    onNext = { actions.onNavigateMonth(1) },
+                                                    onDayTap = { actions.onDayMedicationsTap(it) },
                                                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                                                 )
                                                 Column(
@@ -236,25 +233,28 @@ fun CalendarSectionView(
                                                     MedicationCalendarLegend()
                                                     Spacer(Modifier.height(Spacing.sm))
                                                     MedicationListSection(
-                                                        entries        = state.mergedEntries,
-                                                        medications    = state.mergedMedications,
-                                                        onEdit         = { actions.onEditMedicationEntry(it.id, it.targetUid) },
-                                                        onDelete       = { actions.onDeleteMedicationEntry(it) },
-                                                        onAdd          = { actions.onAddMedicationEntry(null) },
-                                                        today          = state.currentDay,
-                                                        takenToday     = state.mergedTakenIds,
-                                                        onMarkTaken    = { actions.onMarkMedicationTaken(it) },
-                                                        onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
+                                                        entries = state.mergedEntries,
+                                                        medications = state.mergedMedications,
+                                                        onEdit = { actions.onEditMedicationEntry(it.id, it.targetUid) },
+                                                        onDelete = { actions.onDeleteMedicationEntry(it) },
+                                                        onAdd = { actions.onAddMedicationEntry(null) },
+                                                        today = state.currentDay,
+                                                        takenToday = state.mergedTakenIds,
+                                                        onMarkTaken = { actions.onMarkMedicationTaken(it) },
+                                                        onUnmarkTaken = { actions.onUnmarkMedicationTaken(it) },
                                                         onManageTakenLogs = if (state.isInactive) null
                                                                             else actions.onManageTakenLogsTap,
-                                                        readOnly       = state.isInactive,
-                                                        highlight      = rememberCourseHighlight(
-                                                            focus          = state.courseFocus,
-                                                            focused        = focusedCourse(
-                                                                state.mergedEntries, state.localEntryIds, state.courseFocus, state.activeTargetUid
+                                                        readOnly = state.isInactive,
+                                                        highlight = rememberCourseHighlight(
+                                                            focus = state.courseFocus,
+                                                            focused = focusedCourse(
+                                                                state.mergedEntries,
+                                                                state.localEntryIds,
+                                                                state.courseFocus,
+                                                                state.activeTargetUid
                                                             ),
                                                             shownTargetUid = state.activeTargetUid,
-                                                            onFocusShown   = actions.onCourseFocused
+                                                            onFocusShown = actions.onCourseFocused
                                                         )
                                                     )
                                                     MedicationCatalogSection(
@@ -273,17 +273,17 @@ fun CalendarSectionView(
 
                                 if (state.showManageTakenLogs && !state.isInactive) {
                                     MedicationTakenLogManagementOverlay(
-                                        entries                      = state.mergedEntries,
-                                        medications                  = state.mergedMedications,
-                                        calendarState                = state.calendarState,
-                                        localEntryIds                = state.localEntryIds,
-                                        activeTargetUid              = state.activeTargetUid,
-                                        selectedChildUid             = state.selectedChildUid,
+                                        entries = state.mergedEntries,
+                                        medications = state.mergedMedications,
+                                        calendarState = state.calendarState,
+                                        localEntryIds = state.localEntryIds,
+                                        activeTargetUid = state.activeTargetUid,
+                                        selectedChildUid = state.selectedChildUid,
                                         activeRemoteMedicationTakenLogs = state.activeRemoteMedicationTakenLogs,
-                                        onMarkTaken                  = actions.onMarkMedicationTakenOnDate,
-                                        onUnmarkTaken                = actions.onUnmarkMedicationTakenOnDate,
-                                        onDismiss                    = { actions.onDismissManageTakenLogs() },
-                                        onDeleteAllLogsInRange       = actions.onDeleteAllTakenLogsInRange,
+                                        onMarkTaken = actions.onMarkMedicationTakenOnDate,
+                                        onUnmarkTaken = actions.onUnmarkMedicationTakenOnDate,
+                                        onDismiss = { actions.onDismissManageTakenLogs() },
+                                        onDeleteAllLogsInRange = actions.onDeleteAllTakenLogsInRange,
                                         onLoadTakenLogsForEntryInRange = actions.onLoadTakenLogsForEntryInRange
                                     )
                                 }
@@ -296,40 +296,40 @@ fun CalendarSectionView(
                                         FullScreenSheetSystemBars()
                                         CompositionLocalProvider(LocalTodayDose provides todayDoseOf(state, actions)) {
                                             MedicationPickerSheet(
-                                                medications    = state.mergedMedications,
-                                                initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
-                                                initialDate    = state.selectedDateForEntry,
+                                                medications = state.mergedMedications,
+                                                initialEntry = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
+                                                initialDate = state.selectedDateForEntry,
                                                 initialSingleDay = state.selectedDateForEntry != null,
                                                 targetPersonName = medicationPickerPersonLabel(state, lang),
-                                                onSave         = { actions.onSaveMedicationEntry(it) },
-                                                onDelete       = { actions.onDeleteMedicationEntry(it) },
+                                                onSave = { actions.onSaveMedicationEntry(it) },
+                                                onDelete = { actions.onDeleteMedicationEntry(it) },
                                                 onAddCustomMedication = { actions.onAddCustomMedication(it) },
-                                                onDismiss      = { actions.onDismissMedicationPicker() }
+                                                onDismiss = { actions.onDismissMedicationPicker() }
                                             )
                                         }
                                     }
                                 }
 
                                 if (state.showDayMedicationsDialog && state.selectedDateStr != null) {
-                                        MedicationDayBottomSheet(
-                                            allDates = state.allMedicationDates,
-                                            initialDate = state.selectedDateStr,
-                                            mergedEntries = state.mergedEntries,
-                                            medications = state.mergedRemoteRecordMap,
-                                            localEntryIds = state.localEntryIds,
-                                            medicationTakenLogs = state.medicationTakenLogs,
-                                            activeRemoteMedicationTakenLogs = state.activeRemoteMedicationTakenLogs,
-                                            selectedChildUid = state.selectedChildUid,
-                                            onMarkTaken = actions.onMarkMedicationTakenOnDate,
-                                            onUnmarkTaken = actions.onUnmarkMedicationTakenOnDate,
-                                            onEdit = actions.onEditMedicationEntry,
-                                            onDelete = { actions.onDeleteMedicationEntry(it) },
-                                            onLanguageChanged = actions.onLanguageChanged,
-                                            onDismiss = { actions.onDismissDayMedications() },
-                                            today = state.currentDay,
-                                            readOnly = state.isInactive,
-                                            onAddMedication = { date -> actions.onAddMedicationEntry(date) }
-                                        )
+                                    MedicationDayBottomSheet(
+                                        allDates = state.allMedicationDates,
+                                        initialDate = state.selectedDateStr,
+                                        mergedEntries = state.mergedEntries,
+                                        medications = state.mergedRemoteRecordMap,
+                                        localEntryIds = state.localEntryIds,
+                                        medicationTakenLogs = state.medicationTakenLogs,
+                                        activeRemoteMedicationTakenLogs = state.activeRemoteMedicationTakenLogs,
+                                        selectedChildUid = state.selectedChildUid,
+                                        onMarkTaken = actions.onMarkMedicationTakenOnDate,
+                                        onUnmarkTaken = actions.onUnmarkMedicationTakenOnDate,
+                                        onEdit = actions.onEditMedicationEntry,
+                                        onDelete = { actions.onDeleteMedicationEntry(it) },
+                                        onLanguageChanged = actions.onLanguageChanged,
+                                        onDismiss = { actions.onDismissDayMedications() },
+                                        today = state.currentDay,
+                                        readOnly = state.isInactive,
+                                        onAddMedication = { date -> actions.onAddMedicationEntry(date) }
+                                    )
                                 }
                             }
                         }
@@ -339,20 +339,22 @@ fun CalendarSectionView(
         }
     }
 
-    state.selectedDay?.let { data -> key(data.opening, state.activeTargetUid) {
-        DiaryEntrySheet(
-            initialData = data,
-            allSymptoms = state.allSymptoms + data.syncedSymptomRecords,
-            onSave = actions.onSaveDiaryEntry,
-            onDelete = actions.onDeleteDiaryEntry,
-            onAddCustomSymptom = actions.onAddCustomSymptom,
-            onUpdateSymptomRecord = actions.onUpdateSymptomRecord,
-            onDeleteSymptomRecord = actions.onDeleteSymptomRecord,
-            onDismiss   = { actions.onDismissDiarySheet() },
-            readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null,
-            personLabel = medicationPickerPersonLabel(state, lang)
-        )
-    } }
+    state.selectedDay?.let { data ->
+        key(data.opening, state.activeTargetUid) {
+            DiaryEntrySheet(
+                initialData = data,
+                allSymptoms = state.allSymptoms + data.syncedSymptomRecords,
+                onSave = actions.onSaveDiaryEntry,
+                onDelete = actions.onDeleteDiaryEntry,
+                onAddCustomSymptom = actions.onAddCustomSymptom,
+                onUpdateSymptomRecord = actions.onUpdateSymptomRecord,
+                onDeleteSymptomRecord = actions.onDeleteSymptomRecord,
+                onDismiss = { actions.onDismissDiarySheet() },
+                readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null,
+                personLabel = medicationPickerPersonLabel(state, lang)
+            )
+        }
+    }
 }
 
 private fun todayDoseOf(state: CalendarSectionState, actions: CalendarSectionActions) = TodayDose(
@@ -383,15 +385,15 @@ internal fun DiaryTabRow(activeSubTab: DiarySubTab, onSubTabChanged: (DiarySubTa
     val lang = LocalAppLanguage.current
     SecondaryTabRow(
         selectedTabIndex = DiarySubTab.entries.indexOf(activeSubTab),
-        modifier         = modifier,
-        containerColor   = MaterialTheme.colorScheme.surface,
-        contentColor     = TabRowDefaults.primaryContentColor
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = TabRowDefaults.primaryContentColor
     ) {
         DiarySubTab.entries.forEach { tab ->
             Tab(
                 selected = tab == activeSubTab,
-                onClick  = { onSubTabChanged(tab) },
-                text     = { TabLabel(tab.label(lang)) }
+                onClick = { onSubTabChanged(tab) },
+                text = { TabLabel(tab.label(lang)) }
             )
         }
     }

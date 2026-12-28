@@ -123,7 +123,9 @@ class MedicationDayAddTest {
     }
 
     private fun addAction(lang: AppLanguage = AppLanguage.ET): SemanticsNodeInteraction =
-        composeRule.onNode(hasContentDescription(AppStrings.get("med.add_for_day.a11y", lang).replace("{date}", SPOKEN_DAY.getValue(lang))) and hasClickAction())
+        composeRule.onNode(
+            hasContentDescription(AppStrings.get("med.add_for_day.a11y", lang).replace("{date}", SPOKEN_DAY.getValue(lang))) and hasClickAction()
+        )
 
     private fun addActionCount() = composeRule.onAllNodes(hasText(AppStrings.get("med.add_for_day", AppLanguage.ET))).fetchSemanticsNodes().size +
         composeRule.onAllNodes(hasContentDescription("Lisa ravim", substring = true)).fetchSemanticsNodes().size
@@ -158,7 +160,8 @@ class MedicationDayAddTest {
 
         assertEquals(
             "the day sheet and the list below the calendar both say there is no course",
-            2, composeRule.onAllNodes(hasText(AppStrings.get("med.no_medications", AppLanguage.ET))).fetchSemanticsNodes().size
+            2,
+            composeRule.onAllNodes(hasText(AppStrings.get("med.no_medications", AppLanguage.ET))).fetchSemanticsNodes().size
         )
         addAction().assertExists()
         composeRule.onNode(hasText(AppStrings.get("med.add_for_day", AppLanguage.ET))).assertExists()

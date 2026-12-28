@@ -54,12 +54,12 @@ class ReminderSectionPermissionTest {
                         val state = rememberMedicationPickerState()
                         LaunchedEffect(Unit) { if (reminderOn) state.reminderEnabled.value = true }
                         ReminderSection(
-                            state                      = state,
-                            permission                 = permission,
-                            onRequestPermission        = { requests++ },
-                            onShowRationale            = { rationales++ },
+                            state = state,
+                            permission = permission,
+                            onRequestPermission = { requests++ },
+                            onShowRationale = { rationales++ },
                             onOpenNotificationSettings = { notificationSettings++ },
-                            onOpenAlarmSettings        = { alarmSettings++ }
+                            onOpenAlarmSettings = { alarmSettings++ }
                         )
                     }
                 }

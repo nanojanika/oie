@@ -14,8 +14,15 @@ internal fun kotlinWithoutComments(code: String): String {
         var j = start
         while (j < code.length) {
             when {
-                code.startsWith("/*", j) -> { depth++; j += 2 }
-                code.startsWith("*/", j) -> { depth--; j += 2; if (depth == 0) return j }
+                code.startsWith("/*", j) -> {
+                    depth++
+                    j += 2
+                }
+                code.startsWith("*/", j) -> {
+                    depth--
+                    j += 2
+                    if (depth == 0) return j
+                }
                 else -> j++
             }
         }

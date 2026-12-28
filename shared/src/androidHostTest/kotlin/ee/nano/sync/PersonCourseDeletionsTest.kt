@@ -48,7 +48,10 @@ class PersonCourseDeletionsTest {
     }
     private val reminders = object : IMedicationReminderScheduler by fakeReminders {
         override fun cancelDeletedReminder(entry: MedicationEntry) {
-            if (failNextCancel) { failNextCancel = false; error("alarm service gone") }
+            if (failNextCancel) {
+                failNextCancel = false
+                error("alarm service gone")
+            }
             fakeReminders.cancelDeletedReminder(entry)
         }
     }
@@ -57,7 +60,10 @@ class PersonCourseDeletionsTest {
     private var onPublish: () -> Unit = {}
 
     private fun listen() = deletions.listen(
-        listeners, fake.db, UID, SyncTarget.Child(KID),
+        listeners,
+        fake.db,
+        UID,
+        SyncTarget.Child(KID),
         PersonCourseSource(KID, DiarySyncManager(scope), MedicationSyncManager(scope, DefaultClock())) { onPublish() }
     )
 
@@ -116,7 +122,12 @@ class PersonCourseDeletionsTest {
         fake.remove("$PATH/$C")
         fake.remove("$PATH/$OTHER")
         fake.emit(PATH)
-        beforeDelete = { if (it.docId == C) { fake.seed("$PATH/$OTHER", course()); fake.emit(PATH) } }
+        beforeDelete = {
+            if (it.docId == C) {
+                fake.seed("$PATH/$OTHER", course())
+                fake.emit(PATH)
+            }
+        }
         sync()
         assertEquals(listOf(OTHER), medications.entries.map { it.remoteId })
 
@@ -144,7 +155,10 @@ class PersonCourseDeletionsTest {
         sync()
         fake.remove("$PATH/$C")
         fake.emit(PATH)
-        beforeDelete = { fake.seed("$PATH/$C", course()); fake.emit(PATH) }
+        beforeDelete = {
+            fake.seed("$PATH/$C", course())
+            fake.emit(PATH)
+        }
 
         sync()
 
@@ -296,9 +310,12 @@ class PersonCourseDeletionsTest {
 
         assertEquals(listOf(deletedByAccount.id), medications.entries.map { it.id })
         assertTrue(Call.CancelDeletedEntry(goneElsewhere) in fakeReminders.calls)
-        assertTrue("the kept course keeps its alarm", fakeReminders.calls.none {
-            it == Call.CancelDeletedEntry(deletedByAccount) || it == Call.CancelDeletedId(C, KID)
-        })
+        assertTrue(
+            "the kept course keeps its alarm",
+            fakeReminders.calls.none {
+                it == Call.CancelDeletedEntry(deletedByAccount) || it == Call.CancelDeletedId(C, KID)
+            }
+        )
 
         fake.seed("$PATH/$LATER", course())
         fake.emit(PATH)
@@ -330,8 +347,13 @@ class PersonCourseDeletionsTest {
         if (medications.getMedicationRecord(RECORD) == null) medications.insertMedicationWithFreshId(MedicationRecord(id = RECORD, name = "Aerius"))
         medications.insertMedicationEntryWithFreshId(
             MedicationEntry(
-                medicationId = RECORD, startDate = START, createdAt = CREATED, remoteId = remoteId, targetUid = KID,
-                reminderEnabled = reminder, syncState = state
+                medicationId = RECORD,
+                startDate = START,
+                createdAt = CREATED,
+                remoteId = remoteId,
+                targetUid = KID,
+                reminderEnabled = reminder,
+                syncState = state
             )
         )
     }

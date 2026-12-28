@@ -60,19 +60,19 @@ class MedicationListSectionReadOnlyTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     MedicationListSection(
-                        entries       = listOf(takenEntry, openEntry),
-                        medications   = listOf(
+                        entries = listOf(takenEntry, openEntry),
+                        medications = listOf(
                             MedicationRecord(id = 10L, name = "Zyrtec"),
                             MedicationRecord(id = 11L, name = "Aerius")
                         ),
-                        onEdit        = {},
-                        onDelete      = {},
-                        onAdd         = {},
-                        today         = DateUtils.today(DefaultClock()),
-                        takenToday    = setOf(takenEntry.id),
-                        onMarkTaken   = {},
+                        onEdit = {},
+                        onDelete = {},
+                        onAdd = {},
+                        today = DateUtils.today(DefaultClock()),
+                        takenToday = setOf(takenEntry.id),
+                        onMarkTaken = {},
                         onUnmarkTaken = {},
-                        readOnly      = readOnly
+                        readOnly = readOnly
                     )
                 }
             }

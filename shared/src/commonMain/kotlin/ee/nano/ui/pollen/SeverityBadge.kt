@@ -36,12 +36,12 @@ import org.jetbrains.compose.resources.vectorResource
 fun OhuseirePollenLevelBadge(
     severity: PollenSeverity,
     modifier: Modifier = Modifier,
-    sizeDp:   Int      = 22
+    sizeDp: Int = 22
 ) {
     val bgColor = severity.style.badgeColor
     val icon = severity.style.badgeIcon
     Box(
-        modifier         = modifier
+        modifier = modifier
             .size(sizeDp.dp)
             .clip(CircleShape)
             .background(bgColor),
@@ -49,10 +49,10 @@ fun OhuseirePollenLevelBadge(
     ) {
         if (icon != null) {
             Icon(
-                imageVector        = vectorResource(icon),
+                imageVector = vectorResource(icon),
                 contentDescription = null,
-                tint               = Color.White,
-                modifier           = Modifier.size((sizeDp * 0.55f).dp)
+                tint = Color.White,
+                modifier = Modifier.size((sizeDp * 0.55f).dp)
             )
         } else {
             Box(
@@ -69,24 +69,24 @@ fun OhuseirePollenLevelBadge(
 fun SeverityBadge(severity: PollenSeverity, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         OhuseirePollenLevelBadge(severity = severity, sizeDp = 20)
         Surface(
-            shape    = MaterialTheme.shapes.small,
-            color    = severity.color.copy(alpha = SeverityTints.Badge),
+            shape = MaterialTheme.shapes.small,
+            color = severity.color.copy(alpha = SeverityTints.Badge),
             modifier = Modifier.wrapContentSize()
         ) {
             Text(
-                text       = severity.label(lang),
-                style      = MaterialTheme.typography.labelSmall,
+                text = severity.label(lang),
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color      = severity.textColor(MaterialTheme.colorScheme),
-                maxLines   = 1,
-                softWrap   = false,
-                modifier   = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                color = severity.textColor(MaterialTheme.colorScheme),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }
     }

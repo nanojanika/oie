@@ -77,7 +77,7 @@ internal fun TableFeelingBadge(feeling: Int, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text  = "$feeling",
+            text = "$feeling",
             color = symptomFeelingTextColor(feeling),
             style = MaterialTheme.typography.feelingBadgeDigit
         )

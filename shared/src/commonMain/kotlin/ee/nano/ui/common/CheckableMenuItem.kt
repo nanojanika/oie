@@ -36,8 +36,8 @@ internal fun CheckboxMenuItem(label: String, checked: Boolean, modifier: Modifie
                 Text(label, style = MaterialTheme.typography.labelSmall)
             }
         },
-        onClick        = onClick,
-        modifier       = modifier.checkableMenuItem(checked),
+        onClick = onClick,
+        modifier = modifier.checkableMenuItem(checked),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     )
 }

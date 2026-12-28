@@ -11,13 +11,15 @@ import kotlin.test.assertNull
 class EntryAuthorsTest {
 
     private val parentView = EntryAuthors.of(
-        ownUid = "parent", ownNickname = "Ema",
+        ownUid = "parent",
+        ownNickname = "Ema",
         children = listOf(LinkedChild(uid = "kid", nickname = "Mari", avatar = "🧒", colorIndex = 0)),
         parents = emptyList()
     )
 
     private val childView = EntryAuthors.of(
-        ownUid = "kid", ownNickname = "Mari",
+        ownUid = "kid",
+        ownNickname = "Mari",
         children = emptyList(),
         parents = listOf(LinkedParent(uid = "parent", nickname = "Ema", avatar = "👩"))
     )

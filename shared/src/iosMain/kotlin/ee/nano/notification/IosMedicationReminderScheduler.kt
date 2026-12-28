@@ -405,7 +405,9 @@ internal class IosMedicationReminderScheduler(
         }
         val alarmIdentity = ReminderAlarmIdentity.id(payload.targetUid, payload.entryId, ReminderAlarmIdentity.Purpose.ALARM)
         val candidates = settled.windowShowings(
-            now, alarmIdentity, advance,
+            now,
+            alarmIdentity,
+            advance,
             verdict = { _, day -> decideReminderDelivery(validator.validate(day), isSnooze = false, today = day).verdict() },
             showing = { trigger, day -> payload.copy(triggerMillis = trigger, isSnooze = false, doseDay = day, snoozeCount = 0) },
         ).toMutableList()
@@ -487,20 +489,26 @@ internal class IosMedicationReminderScheduler(
                 looked = true
                 if (!databaseOpen) {
                     lookupFailed = true
-                } else try {
-                    local = medications.getMedicationEntryByFlexibleId(payload.remoteId ?: payload.entryId, payload.targetUid)
-                        ?: medications.findCourseByMatch(
-                            ReminderCourseRef(
-                                payload.entryId, payload.remoteId, payload.medicationId, payload.startDate,
-                                medicationName = payload.medicationName, isCustom = payload.isCustom
-                            ),
-                            payload.targetUid
-                        )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
-                    lookupFailed = true
+                } else {
+                    try {
+                        local = medications.getMedicationEntryByFlexibleId(payload.remoteId ?: payload.entryId, payload.targetUid)
+                            ?: medications.findCourseByMatch(
+                                ReminderCourseRef(
+                                    payload.entryId,
+                                    payload.remoteId,
+                                    payload.medicationId,
+                                    payload.startDate,
+                                    medicationName = payload.medicationName,
+                                    isCustom = payload.isCustom
+                                ),
+                                payload.targetUid
+                            )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
+                        lookupFailed = true
+                    }
                 }
             }
             return local

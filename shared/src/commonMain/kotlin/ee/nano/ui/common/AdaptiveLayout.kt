@@ -95,12 +95,12 @@ fun AdaptiveTopBar(
     }
     if (compactHeight) {
         Row(
-            modifier              = modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets)
                 .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
-            verticalAlignment     = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             TitleAndContent(title, MaterialTheme.typography.titleMedium, titleYields, Modifier.weight(1f), centerContent)
@@ -114,7 +114,7 @@ fun AdaptiveTopBar(
             },
             actions = { trailing() },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor         = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.surface,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
             ),
             scrollBehavior = scrollBehavior

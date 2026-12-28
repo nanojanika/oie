@@ -63,7 +63,10 @@ class ContextChipToggleTest {
                     CompactSharedContextSummary(
                         selectedContext = context,
                         expanded = expanded,
-                        onToggleExpanded = { toggles++; expanded = !expanded },
+                        onToggleExpanded = {
+                            toggles++
+                            expanded = !expanded
+                        },
                         profile = profile,
                         showPlace = true,
                         showPeriod = showPeriod

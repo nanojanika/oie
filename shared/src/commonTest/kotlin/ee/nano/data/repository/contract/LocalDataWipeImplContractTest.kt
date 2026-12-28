@@ -74,7 +74,9 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     }
 
     override suspend fun seedStatusChange(courseId: Long, targetUid: String?) {
-        database.dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_MEDICATION_STATUS_ACTIVE, loserId = courseId, survivorId = 0, targetUid = targetUid))
+        database.dao.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_MEDICATION_STATUS_ACTIVE, loserId = courseId, survivorId = 0, targetUid = targetUid)
+        )
     }
 
     override suspend fun courseIds(): List<Long> = database.firstColumn("SELECT id FROM medication_entries").map { it!!.toLong() }
@@ -146,14 +148,22 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         val dao = database.dao
         val recordId = dao.insertMedication(MedicationRecord(name = "Aerius", isCustom = true))
         dao.insertMedicationEntry(MedicationEntry(id = 9, medicationId = recordId, startDate = DATE, createdAt = 100, syncState = SyncState.SYNCED))
-        dao.insertMedicationEntry(MedicationEntry(id = 21, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(
+            MedicationEntry(id = 21, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED)
+        )
         dao.insertMedicationTakenLog(MedicationTakenLog(id = 61, medicationEntryId = 21, date = DATE, syncState = SyncState.SYNCED))
-        dao.insertMedicationEntry(MedicationEntry(id = 22, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 31, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(
+            MedicationEntry(id = 22, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 31, syncState = SyncState.SYNCED)
+        )
         dao.insertMedicationTakenLog(MedicationTakenLog(id = 62, medicationEntryId = 22, date = DATE, syncState = SyncState.PENDING))
 
         assertEquals(null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(9, 100, DATE, null)), "made here: no remote id")
         assertEquals(null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(31, 100, DATE, null)), "an unsent dose")
-        assertEquals(emptyList<SweptOwnRecord>(), repository.deleteSyncedOwnRecords(listOf(OwnCourseIdentity(31, 100, DATE, null))), "an unsent dose, seen and missed too")
+        assertEquals(
+            emptyList<SweptOwnRecord>(),
+            repository.deleteSyncedOwnRecords(listOf(OwnCourseIdentity(31, 100, DATE, null))),
+            "an unsent dose, seen and missed too"
+        )
         assertEquals(null, repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 200, "2026-08-01", null)), "another course under the id")
         val swept = requireNotNull(repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 100, DATE, null)))
         assertEquals(listOf("9", "22"), database.firstColumn("SELECT id FROM medication_entries ORDER BY id"))
@@ -167,13 +177,17 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"), "nothing queued for the server")
 
         val again = requireNotNull(repository.deleteSyncedAdoptedOwnCourse(OwnCourseIdentity(30, 100, DATE, null)))
-        dao.insertMedicationEntry(MedicationEntry(id = 40, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(
+            MedicationEntry(id = 40, medicationId = recordId, startDate = DATE, createdAt = 100, remoteId = 30, syncState = SyncState.SYNCED)
+        )
         assertEquals(true, repository.restoreSweptOwnRecord(again))
         assertEquals(listOf("40"), database.firstColumn("SELECT medication_entry_id FROM medication_taken_log WHERE id = 61"))
         assertEquals(listOf("9", "22", "30", "40"), database.firstColumn("SELECT id FROM medication_entries ORDER BY id"))
 
         dao.deleteMedicationEntryById(40)
-        dao.insertMedicationEntry(MedicationEntry(id = 41, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, remoteId = 30, syncState = SyncState.SYNCED))
+        dao.insertMedicationEntry(
+            MedicationEntry(id = 41, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, remoteId = 30, syncState = SyncState.SYNCED)
+        )
         assertEquals(false, repository.restoreSweptOwnRecord(again))
         dao.deleteMedicationEntryById(41)
         dao.insertMedicationEntry(MedicationEntry(id = 21, medicationId = recordId, startDate = "2026-08-01", createdAt = 300, syncState = SyncState.SYNCED))
@@ -188,7 +202,10 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(OwnAdoption.WROTE, repository.adoptOwnSymptomMark(parents))
         assertEquals(OwnAdoption.HELD, repository.adoptOwnSymptomMark(parents), "the same stamp again")
         assertEquals(OwnAdoption.WROTE, repository.adoptOwnSymptomMark(parents.copy(notes = "ema 2", updatedAt = 320)))
-        assertEquals(listOf("31:ema 2:SYNCED:320"), database.firstColumn("SELECT id || ':' || notes || ':' || sync_state || ':' || updated_at FROM symptom_marks"))
+        assertEquals(
+            listOf("31:ema 2:SYNCED:320"),
+            database.firstColumn("SELECT id || ':' || notes || ':' || sync_state || ':' || updated_at FROM symptom_marks")
+        )
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"), "nothing queued for the server")
 
         dao.insertSymptomMark(SymptomMark(id = 32, date = "2026-10-18", createdAt = 100, updatedAt = 900, syncState = SyncState.PENDING))
@@ -196,7 +213,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnSymptomMark(SymptomMark(id = 32, date = "2026-10-18", createdAt = 200, updatedAt = 950)))
         assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnSymptomMark(SymptomMark(id = 33, date = "2026-10-18", createdAt = 300)))
         assertEquals(listOf("31", "32"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
-
 
         dao.insertSymptom(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
         val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
@@ -233,10 +249,17 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
 
         val identity = OwnTakenIdentity(medicationTakenFactId(9, DATE), OwnCourseIdentity(9, 900, DATE, "Lapse siirup"), DATE)
         val dose = MedicationTakenLog(id = identity.docId, medicationEntryId = 9, date = DATE, takenByUid = "ema", updatedAt = 920)
-        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnTakenLog(dose, identity.copy(course = OwnCourseIdentity(9, 1, "2026-01-01", null))), "another course")
+        assertEquals(
+            OwnAdoption.SKIPPED,
+            repository.adoptOwnTakenLog(dose, identity.copy(course = OwnCourseIdentity(9, 1, "2026-01-01", null))),
+            "another course"
+        )
         assertEquals(OwnAdoption.WROTE, repository.adoptOwnTakenLog(dose, identity))
         assertEquals(OwnAdoption.HELD, repository.adoptOwnTakenLog(dose, identity))
-        assertEquals(listOf("$rowId:ema:SYNCED"), database.firstColumn("SELECT medication_entry_id || ':' || taken_by_uid || ':' || sync_state FROM medication_taken_log"))
+        assertEquals(
+            listOf("$rowId:ema:SYNCED"),
+            database.firstColumn("SELECT medication_entry_id || ':' || taken_by_uid || ':' || sync_state FROM medication_taken_log")
+        )
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"), "nothing queued for the server")
         assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
@@ -263,7 +286,11 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"))
         assertEquals(listOf(null), database.firstColumn("SELECT target_uid FROM medication_entries"))
         assertEquals(listOf(null), database.firstColumn("SELECT target_uid FROM medication_records WHERE id = $shared"))
-        assertEquals(listOf("PENDING"), database.firstColumn("SELECT sync_state FROM medication_records WHERE id = $shared"), "handed over, it goes to self's namespace")
+        assertEquals(
+            listOf("PENDING"),
+            database.firstColumn("SELECT sync_state FROM medication_records WHERE id = $shared"),
+            "handed over, it goes to self's namespace"
+        )
         assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
 

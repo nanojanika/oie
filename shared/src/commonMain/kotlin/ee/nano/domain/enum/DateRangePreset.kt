@@ -14,7 +14,13 @@ enum class DateRangePreset(val labelEt: String, val labelEn: String, val days: I
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
     fun toRange(today: String, extraDays: Int = 0): String {
-        val formatter = LocalDate.Format { day(); char('.'); monthNumber(); char('.'); year() }
+        val formatter = LocalDate.Format {
+            day()
+            char('.')
+            monthNumber()
+            char('.')
+            year()
+        }
         val end = LocalDate.parse(today)
         val start = end.minus(days + extraDays, DateTimeUnit.DAY)
         return "${formatter.format(start)},${formatter.format(end)}"

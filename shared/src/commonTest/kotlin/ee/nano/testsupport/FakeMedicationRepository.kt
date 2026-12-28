@@ -153,9 +153,11 @@ internal class FakeMedicationRepository(
             return adopted
         } catch (e: Throwable) {
             recordRows = recordsBefore
-            entryRows.clear(); entryRows.putAll(entriesBefore)
+            entryRows.clear()
+            entryRows.putAll(entriesBefore)
             entryWrites.value++
-            lastRecordId = lastIdsBefore.first; lastEntryId = lastIdsBefore.second
+            lastRecordId = lastIdsBefore.first
+            lastEntryId = lastIdsBefore.second
             inTransaction = false
             throw e
         }
@@ -180,11 +182,17 @@ internal class FakeMedicationRepository(
         )
         return when {
             existing == null -> {
-                nextCourseInsertFailure?.let { nextCourseInsertFailure = null; throw it }
+                nextCourseInsertFailure?.let {
+                    nextCourseInsertFailure = null
+                    throw it
+                }
                 AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
             }
             existing.syncState == SyncState.PENDING && existing.updatedAt > remote.updatedAt -> AdoptedMedicationEntry(existing, inserted = false)
-            existing != toSave -> { updateMedicationEntry(toSave); AdoptedMedicationEntry(toSave, inserted = false) }
+            existing != toSave -> {
+                updateMedicationEntry(toSave)
+                AdoptedMedicationEntry(toSave, inserted = false)
+            }
             else -> AdoptedMedicationEntry(existing, inserted = false)
         }
     }

@@ -18,4 +18,3 @@ class DatabaseGateViewModel(opener: IDiaryDatabaseOpener) : ViewModel() {
         }
     }
 }
-

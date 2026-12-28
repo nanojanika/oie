@@ -35,16 +35,36 @@ class ReminderDeletionGateTest {
         assertFalse(takenActionForeign(shownForUid = null, signedInNow = "me", deletions = guard.since(), hasRoomCourse = false), "no deletion yet")
         assertEquals("stored", reminderAccountUid(null, "stored"))
 
-        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); true })
+        assertTrue(
+            guard.runIfFree(false) {
+                guard.remoteFinished()
+                true
+            }
+        )
         assertTrue(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = false), "a surviving notification")
         assertFalse(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = true))
-        assertFalse(takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = false), "the next account's synced course")
+        assertFalse(
+            takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = false),
+            "the next account's synced course"
+        )
         assertFalse(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = null, hasRoomCourse = false), "no guard never refuses")
-        assertTrue(takenActionForeign(shownForUid = "old", signedInNow = null, deletions = guard.since(), hasRoomCourse = false), "nobody signed in yet after it")
+        assertTrue(
+            takenActionForeign(shownForUid = "old", signedInNow = null, deletions = guard.since(), hasRoomCourse = false),
+            "nobody signed in yet after it"
+        )
 
-        assertTrue(guard.runIfFree(false) { guard.remoteFinished(); guard.localWipeFailed(); true })
+        assertTrue(
+            guard.runIfFree(false) {
+                guard.remoteFinished()
+                guard.localWipeFailed()
+                true
+            }
+        )
         assertTrue(takenActionForeign(shownForUid = null, signedInNow = "new", deletions = guard.since(), hasRoomCourse = true), "its wipe failed")
-        assertTrue(takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = true), "also one shown for the next account")
+        assertTrue(
+            takenActionForeign(shownForUid = "new", signedInNow = "new", deletions = guard.since(), hasRoomCourse = true),
+            "also one shown for the next account"
+        )
     }
 
     @Test
@@ -85,9 +105,20 @@ class ReminderDeletionGateTest {
     fun `a deletion starting while the taken action writes waits for it before reading`() = runTest {
         val release = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
-        val taken = async { runTakenUnlessDeleting(guard.since(), TAG) { release.await(); order += "taken written" } }
+        val taken = async {
+            runTakenUnlessDeleting(guard.since(), TAG) {
+                release.await()
+                order += "taken written"
+            }
+        }
         runCurrent()
-        val deletion = async { guard.runIfFree(false) { guard.awaitWritesBeforeReading { }; order += "deletion reads"; true } }
+        val deletion = async {
+            guard.runIfFree(false) {
+                guard.awaitWritesBeforeReading { }
+                order += "deletion reads"
+                true
+            }
+        }
         runCurrent()
         assertTrue(order.isEmpty())
 

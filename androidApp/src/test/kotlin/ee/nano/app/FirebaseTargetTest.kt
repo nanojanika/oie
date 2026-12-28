@@ -192,7 +192,10 @@ class FirebaseTargetTest {
     @Test
     fun `without firebase the app starts offline and resolves no target, so no marker is written`() {
         var resolved = 0
-        val resolve = { flags: BuildFlags -> resolved++; flags }
+        val resolve = { flags: BuildFlags ->
+            resolved++
+            flags
+        }
         listOf(
             BuildFlags.PRODUCTION,
             BuildFlags(debug = true, useFirebaseEmulators = true, firebaseEmulatorHost = "10.0.2.2", firebaseDebugProduction = true),

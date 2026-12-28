@@ -1,7 +1,5 @@
 package ee.nano.domain.model
 
-
-
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -27,7 +25,12 @@ import androidx.room3.Index
     indices = [Index("diary_entry_id"), Index("symptom_id")]
 )
 data class DiarySymptom(
-    @ColumnInfo(name = "diary_entry_id") val diaryEntryId: Long,
-    @ColumnInfo(name = "symptom_id")     val symptomId: Long,
-    @ColumnInfo(name = "severity")       val severity: Int? = null
+    @ColumnInfo(name = "diary_entry_id")
+    val diaryEntryId: Long,
+
+    @ColumnInfo(name = "symptom_id")
+    val symptomId: Long,
+
+    @ColumnInfo(name = "severity")
+    val severity: Int? = null
 )

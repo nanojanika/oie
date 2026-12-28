@@ -156,7 +156,16 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `saving a new entry inserts it and links symptoms to the room assigned id`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(profilePrefs)).apply {
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            profileStore = UserProfileStore(profilePrefs)
+        ).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -195,7 +204,17 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `an unrated symptom is saved as not rated`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(profilePrefs))
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = FakeMedicationReminderScheduler(),
+                profileStore = UserProfileStore(profilePrefs)
+            )
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         val insertedSymptoms = mutableListOf<DiarySymptom>()
@@ -222,7 +241,16 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry known only remotely is inserted rather than updated`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(profilePrefs)).apply {
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            profileStore = UserProfileStore(profilePrefs)
+        ).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -255,7 +283,16 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry present locally is updated in place`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(profilePrefs)).apply {
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            profileStore = UserProfileStore(profilePrefs)
+        ).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -356,7 +393,17 @@ class DiaryEntrySaveWiringTest {
     @Test
     fun `a new entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns PollenStation.TARTU
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = FakeMedicationReminderScheduler(),
+                profileStore = profileStore
+            )
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
@@ -400,7 +447,17 @@ class DiaryEntrySaveWiringTest {
             stationId = PollenStation.TALLINN.id
         )
         every { profileStore.getSelectedStation() } returns PollenStation.KURESSAARE
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = FakeMedicationReminderScheduler(),
+                profileStore = profileStore
+            )
         testDispatcher.scheduler.runCurrent()
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(existing)

@@ -45,8 +45,11 @@ class SyncReadinessSource(
     private val listenerSettlement: ListenerSettlement
 ) {
     val sources: List<StateFlow<*>> = listOf(
-        syncAuth.currentUid, listenerSettlement.ownRecordsListened, linkedChildrenData.linkedChildrenLoaded,
-        dependentsData.dependentsSettled, listenerSettlement.settledListenerKeys
+        syncAuth.currentUid,
+        listenerSettlement.ownRecordsListened,
+        linkedChildrenData.linkedChildrenLoaded,
+        dependentsData.dependentsSettled,
+        listenerSettlement.settledListenerKeys
     )
 
     fun now(): ExportSyncReadiness = ExportSyncReadiness(

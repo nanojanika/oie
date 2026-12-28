@@ -43,9 +43,9 @@ internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
 
 class SyncViewModel(
     private val profileStore: IUserProfileRepository,
-    private val personCache:  IPersonCacheRepository,
+    private val personCache: IPersonCacheRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
-    private val contextRepo:  ISelectedContextRepository,
+    private val contextRepo: ISelectedContextRepository,
     private val syncAuth: SyncAuthState,
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
@@ -70,19 +70,19 @@ class SyncViewModel(
 
     val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext
 
-    val currentUid:           StateFlow<String?>                        = syncAuth.currentUid
-    val linkedChildren:       StateFlow<List<LinkedChild>>              = linkedChildrenData.linkedChildren
-    val linkedChildrenLoaded: StateFlow<Boolean>                        = linkedChildrenData.linkedChildrenLoaded
-    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = linkedChildrenData.childrenDiaryEntries
+    val currentUid: StateFlow<String?> = syncAuth.currentUid
+    val linkedChildren: StateFlow<List<LinkedChild>> = linkedChildrenData.linkedChildren
+    val linkedChildrenLoaded: StateFlow<Boolean> = linkedChildrenData.linkedChildrenLoaded
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = linkedChildrenData.childrenDiaryEntries
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = linkedChildrenData.childrenDiaryDetails
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = linkedChildrenData.childrenSymptomMarks
-    val dependents:           StateFlow<List<DependentPerson>>          = dependentsData.dependents
+    val dependents: StateFlow<List<DependentPerson>> = dependentsData.dependents
     val linkedParentsSettled: StateFlow<Boolean> get() = linkedParentsData.linkedParentsSettled
-    val dependentsSettled:    StateFlow<Boolean> get() = dependentsData.dependentsSettled
-    val settledListenerKeys:  StateFlow<Set<String>> get() = listenerSettlement.settledListenerKeys
+    val dependentsSettled: StateFlow<Boolean> get() = dependentsData.dependentsSettled
+    val settledListenerKeys: StateFlow<Set<String>> get() = listenerSettlement.settledListenerKeys
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = dependentsData.dependentSymptomMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = dependentsData.dependentDiaryDetails
-    val writeRejected:        StateFlow<Boolean>                        = diaryWrites.writeRejected
+    val writeRejected: StateFlow<Boolean> = diaryWrites.writeRejected
 
     val hasLinkedParents: StateFlow<Boolean> = linkedParentsData.hasLinkedParents
 
@@ -95,7 +95,6 @@ class SyncViewModel(
     val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = ownRemoteData.remoteOwnMedicationRecords
 
     val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = ownRemoteData.remoteOwnMedicationTakenLogs
-
 
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = ownRemoteData.remoteOwnDiaryEntries
 
@@ -132,14 +131,14 @@ class SyncViewModel(
         val normalizedStart = range.startIso ?: start
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
-        _sharedEndDate.value   = normalizedEnd
+        _sharedEndDate.value = normalizedEnd
         contextRepo.transformContext { it.copy(dateRange = range, useCustomRange = useCustom) }
     }
 
     fun setDateRangePreset(preset: DateRangePreset) {
         val newRange = presetRange(preset, DateUtils.today(clock))
         _sharedStartDate.value = newRange.startIso
-        _sharedEndDate.value   = newRange.endIso
+        _sharedEndDate.value = newRange.endIso
         contextRepo.transformContext { it.copy(dateRangePreset = preset, useCustomRange = false, dateRange = newRange) }
     }
 

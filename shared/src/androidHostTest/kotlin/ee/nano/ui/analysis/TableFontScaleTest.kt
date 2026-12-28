@@ -42,7 +42,9 @@ class TableFontScaleTest {
         assertWhole(composeRule.onNodeWithText("15.05.2026", useUnmergedTree = true))
         assertWhole(composeRule.onNodeWithText(AppStrings.get("csv.date_header", AppLanguage.ET), useUnmergedTree = true))
         assertNotCut(composeRule.onNodeWithText("${PollenIndicator.BIRCH.icon} ${PollenIndicator.BIRCH.displayName(AppLanguage.ET)}", useUnmergedTree = true))
-        assertNotCut(composeRule.onNodeWithText("${PollenIndicator.ALTERNARIA.icon} ${PollenIndicator.ALTERNARIA.displayName(AppLanguage.ET)}", useUnmergedTree = true))
+        assertNotCut(
+            composeRule.onNodeWithText("${PollenIndicator.ALTERNARIA.icon} ${PollenIndicator.ALTERNARIA.displayName(AppLanguage.ET)}", useUnmergedTree = true)
+        )
     }
 
     @Test

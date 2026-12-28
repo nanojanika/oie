@@ -169,7 +169,8 @@ class DayWriteUseCasesTest {
     private val cleanups = FakePendingCleanupRepository()
     private val profiles = FakeUserProfileRepository()
     private val tombstoningRouter = remoteWriteRouter(
-        sync, profiles,
+        sync,
+        profiles,
         remoteDeletes = remoteCleanupFlusher(sync, profiles, pendingCleanups = cleanups, scope = virtualTimeAppScope(), clock = clock::nowMillis).remoteDeletes
     )
     private val removedMark = SymptomMark(id = 5L, date = DAY, createdAt = 111L, stationId = 3)

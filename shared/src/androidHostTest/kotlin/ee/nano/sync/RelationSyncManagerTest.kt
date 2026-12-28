@@ -102,7 +102,8 @@ class RelationSyncManagerTest {
             listOf(
                 Write(Op.SET, "pairingCodes/$CODE", codePayload),
                 Write(
-                    Op.SET, "users/$KID/profile/data",
+                    Op.SET,
+                    "users/$KID/profile/data",
                     mapOf("nickname" to "Mari", "avatar" to "🐻", "pairingCode" to CODE),
                     merge = true
                 )
@@ -372,11 +373,20 @@ class RelationSyncManagerTest {
         val issued = mutableListOf<String>()
         val never = CompletableDeferred<Unit>()
 
-        issueWithoutWaiting { issued += "first"; never.await() }
-        issueWithoutWaiting { issued += "second"; never.await() }
+        issueWithoutWaiting {
+            issued += "first"
+            never.await()
+        }
+        issueWithoutWaiting {
+            issued += "second"
+            never.await()
+        }
         assertEquals("issued in call order, before the caller goes on", listOf("first", "second"), issued)
 
-        issueWithoutWaiting { yield(); issued += "late" }
+        issueWithoutWaiting {
+            yield()
+            issued += "late"
+        }
         advanceUntilIdle()
         assertEquals(listOf("first", "second"), issued)
     }
@@ -709,8 +719,10 @@ class RelationSyncManagerTest {
             listOf(
                 Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to true), batched = true),
                 Write(
-                    Op.SET, "accountDeletionRequests/$KID",
-                    mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to serverTimestamp), batched = true
+                    Op.SET,
+                    "accountDeletionRequests/$KID",
+                    mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to serverTimestamp),
+                    batched = true
                 ),
                 Write(Op.DELETE, "users/$PARENT/messages/delete_request_$KID"),
                 Write(Op.SET, "users/$PARENT/messages/delete_request_$KID", deleteRequestMessage()),
@@ -781,11 +793,14 @@ class RelationSyncManagerTest {
                 Write(Op.UPDATE, "users/$OTHER_PARENT/linkedChildren/$KID", mapOf("isInactive" to true), batched = true),
                 Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true),
                 Write(
-                    Op.SET, "users/$KID/messages/$AUTO_ID",
-                    mapOf("type" to "delete_approved", "timestamp" to serverTimestamp), batched = true
+                    Op.SET,
+                    "users/$KID/messages/$AUTO_ID",
+                    mapOf("type" to "delete_approved", "timestamp" to serverTimestamp),
+                    batched = true
                 ),
                 Write(
-                    Op.SET, "users/$OTHER_PARENT/messages/child_deletion_approved_$KID",
+                    Op.SET,
+                    "users/$OTHER_PARENT/messages/child_deletion_approved_$KID",
                     mapOf(
                         "type" to "child_deletion_approved", "childUid" to KID,
                         "timestamp" to serverTimestamp

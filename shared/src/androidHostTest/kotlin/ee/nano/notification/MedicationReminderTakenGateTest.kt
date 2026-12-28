@@ -85,7 +85,9 @@ class MedicationReminderTakenGateTest {
         val entryId = runBlocking {
             val medId = dao().insertMedication(MedicationRecord(name = "Zyrtec"))
             val today = DateUtils.today(clock)
-            dao().insertMedicationEntry(MedicationEntry(medicationId = medId, startDate = today, endDate = today, targetUid = CHILD, remoteId = 900L, updatedAt = 33L))
+            dao().insertMedicationEntry(
+                MedicationEntry(medicationId = medId, startDate = today, endDate = today, targetUid = CHILD, remoteId = 900L, updatedAt = 33L)
+            )
         }
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
         val remoteDeletes = mockk<RemoteDeleteQueue>(relaxed = true)
@@ -94,7 +96,14 @@ class MedicationReminderTakenGateTest {
             statusWhenQueued = dao().getMedicationEntry(entryId)?.status
         }
 
-        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId, remoteId = 900L), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)) }
+        runBlocking {
+            recordReminderTaken(
+                app,
+                ReminderCourseRef(entryId, remoteId = 900L),
+                CHILD,
+                sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)
+            )
+        }
 
         assertEquals(MedicationStatus.COMPLETED, runBlocking { dao().getMedicationEntry(entryId) }?.status)
         assertEquals("queued while Room still held the old status", MedicationStatus.ACTIVE, statusWhenQueued)
@@ -177,7 +186,14 @@ class MedicationReminderTakenGateTest {
         val remoteDeletes = mockk<RemoteDeleteQueue>(relaxed = true)
         val today = DateUtils.today(clock)
 
-        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)) }
+        runBlocking {
+            recordReminderTaken(
+                app,
+                ReminderCourseRef(entryId),
+                CHILD,
+                sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)
+            )
+        }
 
         coVerifyOrder {
             remoteDeletes.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(entryId, today), CHILD)

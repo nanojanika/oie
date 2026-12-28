@@ -57,19 +57,19 @@ class DeleteConfirmationsTest {
     @Composable
     private fun DayCard(note: String = "", marked: Boolean = true) = Themed {
         SymptomMarkNoteDialog(
-            date               = DATE,
-            text               = note,
-            existingLocalMark  = SymptomMark(id = shownMarkId.longValue, date = DATE, notes = note, createdAt = 1, marked = marked),
+            date = DATE,
+            text = note,
+            existingLocalMark = SymptomMark(id = shownMarkId.longValue, date = DATE, notes = note, createdAt = 1, marked = marked),
             existingRemoteMark = null,
-            isChildContext     = false,
-            stationId          = PollenStation.DEFAULT.id,
-            onStationChange    = {},
-            onTextChange       = {},
-            onSave             = {},
-            onDelete           = { dayCardDeletes++ },
-            onDismiss          = {},
-            marked             = marked,
-            onRemoveMark       = { marksRemoved += it }
+            isChildContext = false,
+            stationId = PollenStation.DEFAULT.id,
+            onStationChange = {},
+            onTextChange = {},
+            onSave = {},
+            onDelete = { dayCardDeletes++ },
+            onDismiss = {},
+            marked = marked,
+            onRemoveMark = { marksRemoved += it }
         )
     }
 
@@ -157,12 +157,12 @@ class DeleteConfirmationsTest {
     @Composable
     private fun Picker() = Themed {
         SymptomPicker(
-            allSymptoms      = listOf(SymptomRecord(id = 7, nameEt = "Minu sümptom", icon = "🌀", isCustom = true)),
+            allSymptoms = listOf(SymptomRecord(id = 7, nameEt = "Minu sümptom", icon = "🌀", isCustom = true)),
             selectedSymptoms = emptyMap(),
-            onToggle         = { _, _ -> },
-            onAddCustom      = { _, _ -> },
-            onEditCustom     = {},
-            onDeleteCustom   = { deletedSymptoms += it.id }
+            onToggle = { _, _ -> },
+            onAddCustom = { _, _ -> },
+            onEditCustom = {},
+            onDeleteCustom = { deletedSymptoms += it.id }
         )
     }
 
@@ -216,18 +216,18 @@ class DeleteConfirmationsTest {
     @Composable
     private fun DoseManager(logDates: List<String>) = Themed {
         MedicationTakenLogManagementOverlay(
-            entries                         = listOf(MedicationEntry(id = 4L, medicationId = 5L, startDate = "2000-01-01")),
-            medications                     = listOf(MedicationRecord(id = 5L, name = "Zyrtec")),
-            calendarState                   = CalendarUiState.Loading,
-            localEntryIds                   = setOf(4L),
-            activeTargetUid                 = null,
-            selectedChildUid                = null,
+            entries = listOf(MedicationEntry(id = 4L, medicationId = 5L, startDate = "2000-01-01")),
+            medications = listOf(MedicationRecord(id = 5L, name = "Zyrtec")),
+            calendarState = CalendarUiState.Loading,
+            localEntryIds = setOf(4L),
+            activeTargetUid = null,
+            selectedChildUid = null,
             activeRemoteMedicationTakenLogs = emptyList(),
-            onMarkTaken                     = { _, _ -> },
-            onUnmarkTaken                   = { _, _, date -> unmarked += date },
-            onDismiss                       = {},
-            onDeleteAllLogsInRange          = { _, start, end -> unmarked += logDates.filter { it in start..end } },
-            onLoadTakenLogsForEntryInRange  = { entryId, _, _ ->
+            onMarkTaken = { _, _ -> },
+            onUnmarkTaken = { _, _, date -> unmarked += date },
+            onDismiss = {},
+            onDeleteAllLogsInRange = { _, start, end -> unmarked += logDates.filter { it in start..end } },
+            onLoadTakenLogsForEntryInRange = { entryId, _, _ ->
                 CompletableDeferred<Unit>().also { loads += it }.await()
                 logDates.map { MedicationTakenLog(id = it.takeLast(2).toLong(), medicationEntryId = entryId, date = it) }
             }

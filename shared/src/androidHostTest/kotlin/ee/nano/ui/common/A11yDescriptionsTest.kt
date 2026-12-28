@@ -22,7 +22,8 @@ class A11yDescriptionsTest {
     @Test
     fun `day cell and sparkline read a custom medication as typed and translate a predefined one`() {
         val day = CalendarDay(
-            dateStr = "2026-05-28", dayNum = 28,
+            dateStr = "2026-05-28",
+            dayNum = 28,
             activeMedications = listOf(
                 med("Loratadiiin (Claritin)"),
                 med("Loratadiiin (Claritin)", status = MedicationStatus.PLANNED, isCustom = true)
@@ -34,7 +35,11 @@ class A11yDescriptionsTest {
 
         val points = listOf(PollenDataPoint("2026-05-01", 1f), PollenDataPoint("2026-05-02", 2f))
         fun period(isCustom: Boolean) = MedicationPeriodDisplay(
-            "Loratadiiin (Claritin)", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE,
+            "Loratadiiin (Claritin)",
+            MedicationCategory.ANTIHISTAMINE,
+            "2026-05-01",
+            null,
+            MedicationStatus.ACTIVE,
             isCustom = isCustom
         )
         assertEquals(
@@ -46,8 +51,11 @@ class A11yDescriptionsTest {
     @Test
     fun `marked day today with high pollen and a medication reads as one estonian sentence`() {
         val day = CalendarDay(
-            dateStr = "2026-05-28", dayNum = 28, pollenMaxSeverity = PollenSeverity.HIGH,
-            isToday = true, activeMedications = listOf(med("Zyrtec"))
+            dateStr = "2026-05-28",
+            dayNum = 28,
+            pollenMaxSeverity = PollenSeverity.HIGH,
+            isToday = true,
+            activeMedications = listOf(med("Zyrtec"))
         )
         assertEquals(
             "28. mai 2026, Täna, Päevamärge, Kõrge õietolm, Aktiivne ravim: Zyrtec",
@@ -61,7 +69,8 @@ class A11yDescriptionsTest {
         assertEquals(
             "28 May 2026, Low pollen, Diary entry, 🤧 😷",
             calendarDayDescription(
-                day, AppLanguage.EN,
+                day,
+                AppLanguage.EN,
                 hasDiaryEntry = true,
                 symptomIcons = listOf("🤧", "😷", "🤧")
             )
@@ -71,7 +80,8 @@ class A11yDescriptionsTest {
     @Test
     fun `planned medications are named apart from active ones`() {
         val day = CalendarDay(
-            dateStr = "2026-05-28", dayNum = 28,
+            dateStr = "2026-05-28",
+            dayNum = 28,
             activeMedications = listOf(med("Zyrtec"), med("Nasonex", MedicationStatus.PLANNED))
         )
         assertEquals(
@@ -92,7 +102,8 @@ class A11yDescriptionsTest {
     @Test
     fun `a finished course is not read as active`() {
         val day = CalendarDay(
-            dateStr = "2026-05-28", dayNum = 28,
+            dateStr = "2026-05-28",
+            dayNum = 28,
             activeMedications = listOf(med("Nasonex", MedicationStatus.PLANNED), med("Zyrtec", MedicationStatus.COMPLETED), med("Aerius"))
         )
         assertEquals(
@@ -117,16 +128,19 @@ class A11yDescriptionsTest {
     fun `analysis chart says when a peak is forecast and ignores points outside the period`() {
         val series = listOf(
             ChartSeries(
-                null, "Total",
+                null,
+                "Total",
                 listOf("2026-04-20" to 500f, "2026-05-01" to 1f, "2026-05-02" to 9f),
-                Color.Gray, forecastDates = setOf("2026-05-02")
+                Color.Gray,
+                forecastDates = setOf("2026-05-02")
             )
         )
         assertEquals(
             "Pollen chart 1 May 2026 – 2 May 2026. Vertical axis: pollen concentration, particles/m³. " +
                 "Total: highest 9 (2 May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
             analysisChartDescription(
-                series, listOf("2026-05-01", "2026-05-02"),
+                series,
+                listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
                 symptomSeverityByDate = mapOf("2026-05-02" to 5),
                 showSymptoms = true,
@@ -143,7 +157,15 @@ class A11yDescriptionsTest {
     @Test
     fun `sparkline summary gives days, lowest, highest, latest and marked days`() {
         val points = (1..14).map { d ->
-            PollenDataPoint("2026-05-%02d".format(d), when (d) { 3 -> 3f; 7 -> 120f; 14 -> 45f; else -> 10f })
+            PollenDataPoint(
+                "2026-05-%02d".format(d),
+                when (d) {
+                    3 -> 3f
+                    7 -> 120f
+                    14 -> 45f
+                    else -> 10f
+                }
+            )
         }
         assertEquals(
             "Õietolmu graafik, 14 päeva: vähim 3, suurim 120, viimane 45 tk/m³",
@@ -176,7 +198,8 @@ class A11yDescriptionsTest {
                 "Kask: suurim 88 (2. mai 2026). " +
                 "Kokku: suurim 12 (1. mai 2026). Märgitud päevi: 1, suurim sümptomi tunne 4/5",
             analysisChartDescription(
-                series, dates,
+                series,
+                dates,
                 markedDates = setOf("2026-05-02", "2026-04-30"),
                 symptomSeverityByDate = mapOf("2026-05-01" to 2, "2026-05-03" to 4, "2026-04-30" to 5, "2026-05-02" to 7),
                 showSymptoms = true,
@@ -191,7 +214,8 @@ class A11yDescriptionsTest {
         assertEquals(
             "Pollen chart 1 May 2026 – 2 May 2026. Vertical axis: pollen concentration, particles/m³. Total: highest 2 (2 May 2026)",
             analysisChartDescription(
-                series, listOf("2026-05-01", "2026-05-02"),
+                series,
+                listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
                 symptomSeverityByDate = mapOf("2026-05-01" to 3),
                 showSymptoms = false,
@@ -235,7 +259,9 @@ class A11yDescriptionsTest {
         assertEquals(
             "Õietolmu graafik, 2 päeva: vähim 1, suurim 2, viimane 2 tk/m³, sümptomiga päevi: 1, ravimid: Cetirizine",
             sparklineDescription(
-                points, emptySet(), AppLanguage.ET,
+                points,
+                emptySet(),
+                AppLanguage.ET,
                 symptomsByDate = mapOf("2026-05-02" to listOf("🤧 Aevastamine")),
                 medicationPeriods = listOf(
                     MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE, isCustom = false)

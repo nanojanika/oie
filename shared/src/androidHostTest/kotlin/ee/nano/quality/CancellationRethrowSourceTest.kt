@@ -63,7 +63,11 @@ class CancellationRethrowSourceTest {
 
     private fun unguarded(text: String): List<Site> {
         val code = withoutStringContents(kotlinWithoutComments(text))
-        return (broadCatch.findAll(code).filterNot { followsCancellationRethrow(code, it.range.first) || startsWithActiveCheck(code, it) } + runCatching.findAll(code))
+        return (
+            broadCatch.findAll(code).filterNot {
+                followsCancellationRethrow(code, it.range.first) || startsWithActiveCheck(code, it)
+            } + runCatching.findAll(code)
+            )
             .map { match ->
                 val before = code.substring(0, match.range.first)
                 Site(before.count { it == '\n' } + 1, functionName.findAll(before).lastOrNull()?.groupValues?.get(1) ?: "<top>")

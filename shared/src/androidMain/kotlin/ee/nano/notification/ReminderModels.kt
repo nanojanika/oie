@@ -99,4 +99,3 @@ internal fun Intent.putReminderPayload(payload: ReminderPayload): Intent = apply
     putExtra(MedicationReminderReceiver.EXTRA_SNOOZE_COUNT, payload.snoozeCount)
     payload.accountUid?.let { putExtra(MedicationReminderReceiver.EXTRA_ACCOUNT_UID, it) }
 }
-

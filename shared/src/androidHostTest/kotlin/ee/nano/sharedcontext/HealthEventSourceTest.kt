@@ -17,7 +17,7 @@ class HealthEventSourceTest {
         assertTrue(loader.contains("HealthEventAggregator.build("))
         assertTrue(loader.contains("allergensByDate ="))
         assertTrue(viewModel.contains("exportCsvUseCase(input, lang)"))
-        assertTrue(screen.contains("healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap()"))
+        assertTrue(screen.contains("healthEventsByDate = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap()"))
         assertTrue(screen.contains("if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet()"))
     }
 
@@ -30,14 +30,14 @@ class HealthEventSourceTest {
         assertTrue(feed.contains("remoteOwnDiaryDetails"))
         assertTrue(feed.contains("AllergenEvent(allergen.name, allergen.severity, allergen.category)"))
         assertTrue(viewModel.contains("setExternalSymptomData("))
-        assertTrue(viewModel.contains("data.externalMarks, data.externalEntries, data.childAllergensByDate"))
+        assertTrue(viewModel.replace(Regex("""\s+"""), " ").contains("data.externalMarks, data.externalEntries, data.childAllergensByDate"))
     }
 
     @Test
     fun `analysis chart draws allergen markers without replacing symptom x marker`() {
         val chart = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisLineChart.kt").readText()
 
-        assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
+        assertTrue(chart.contains("healthEventsByDate: Map<String, HealthEvent>"))
         assertTrue(chart.contains("val icons = healthEventIcons(event, allSymptoms)"))
         assertTrue(chart.contains("val isMarkedDay = event?.hasMarkedDay == true"))
         assertTrue(chart.contains("?: MARKED_DAY_ICON"))

@@ -30,22 +30,22 @@ import ee.nano.ui.theme.bodyExtraSmall
 
 @Composable
 fun MedicationCalendarGrid(
-    state:                   CalendarUiState.Ready,
-    today:                   String,
-    modifier:                Modifier                   = Modifier,
-    extraMedicationEntries:  List<MedicationEntry>      = emptyList(),
-    extraMedicationRecords:  Map<Long, MedicationRecord> = emptyMap(),
-    onPrev:          () -> Unit,
-    onNext:          () -> Unit,
-    onDayTap:        (String) -> Unit,
+    state: CalendarUiState.Ready,
+    today: String,
+    modifier: Modifier = Modifier,
+    extraMedicationEntries: List<MedicationEntry> = emptyList(),
+    extraMedicationRecords: Map<Long, MedicationRecord> = emptyMap(),
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onDayTap: (String) -> Unit,
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     CalendarMonthLayout(
-        state           = state,
-        onPrev          = onPrev,
-        onNext          = onNext,
+        state = state,
+        onPrev = onPrev,
+        onNext = onNext,
         onMonthSelected = onMonthSelected,
-        modifier        = modifier
+        modifier = modifier
     ) { day, cellModifier, weekdayLabel ->
         val extraMeds: List<MedicationDayInfo> = if (!day.isPadding && extraMedicationEntries.isNotEmpty()) {
             extraMedicationEntries
@@ -53,38 +53,38 @@ fun MedicationCalendarGrid(
                 .mapNotNull { entry ->
                     val record = extraMedicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationDayInfo(
-                        entryId  = entry.id,
+                        entryId = entry.id,
                         category = record.category,
-                        status   = entry.statusOn(today),
-                        name     = record.name,
+                        status = entry.statusOn(today),
+                        name = record.name,
                         isCustom = record.isCustom
                     )
                 }
         } else emptyList()
-        val dayWithExtra = if (extraMeds.isNotEmpty())
-            day.copy(activeMedications = day.activeMedications + extraMeds)
-        else day
+        val dayWithExtra =
+            if (extraMeds.isNotEmpty()) day.copy(activeMedications = day.activeMedications + extraMeds)
+            else day
         MedicationDayCell(
-            day          = dayWithExtra,
-            modifier     = cellModifier,
+            day = dayWithExtra,
+            modifier = cellModifier,
             weekdayLabel = weekdayLabel,
-            onClick      = { if (!day.isPadding) onDayTap(day.dateStr) }
+            onClick = { if (!day.isPadding) onDayTap(day.dateStr) }
         )
     }
 }
 
 @Composable
 fun MedicationDayCell(
-    day:      CalendarDay,
+    day: CalendarDay,
     modifier: Modifier = Modifier,
     weekdayLabel: String? = null,
-    onClick:  () -> Unit
+    onClick: () -> Unit
 ) {
-    val lang           = LocalAppLanguage.current
-    val cellLayout     = rememberCalendarCellLayout()
-    val compactHeight  = cellLayout.compactHeight
-    val cellRatio      = cellLayout.ratio
-    val interactions   = remember { MutableInteractionSource() }
+    val lang = LocalAppLanguage.current
+    val cellLayout = rememberCalendarCellLayout()
+    val compactHeight = cellLayout.compactHeight
+    val cellRatio = cellLayout.ratio
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .calendarDaySlot(cellRatio, weekRow = weekdayLabel != null)
@@ -97,9 +97,8 @@ fun MedicationDayCell(
             .calendarDayInset(compactHeight)
             .clip(MaterialTheme.shapes.small)
             .then(
-                if (day.isToday) Modifier.border(
-                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small
-                ) else Modifier
+                if (day.isToday) Modifier.border(SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+                else Modifier
             )
             .indication(interactions, LocalIndication.current),
         contentAlignment = Alignment.Center
@@ -113,12 +112,11 @@ fun MedicationDayCell(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text      = day.dayNum.toString(),
-                    style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
+                    text = day.dayNum.toString(),
+                    style = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                    color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
-                    modifier  = Modifier.describedByParent()
+                    color = if (day.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.describedByParent()
                 )
                 if (day.activeMedications.isNotEmpty()) {
                     Text(text = "💊", fontSize = EmojiSize.CellLarge, modifier = Modifier.describedByParent())

@@ -55,7 +55,10 @@ class PollenForecastRepository(
         var created: Deferred<PollenForecastSnapshot?>? = null
         val request = synchronized(lock) {
             inFlight[locationId]
-                ?: scope.async(start = CoroutineStart.LAZY) { load(locationId) }.also { inFlight[locationId] = it; created = it }
+                ?: scope.async(start = CoroutineStart.LAZY) { load(locationId) }.also {
+                    inFlight[locationId] = it
+                    created = it
+                }
         }
         created?.let { deferred ->
             deferred.invokeOnCompletion {

@@ -334,7 +334,10 @@ class FakeFirestore {
             if (l.isDocument) {
                 deliveringError = error != null
                 try {
-                    (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache, pendingWrites) else null, error)
+                    (l.listener as EventListener<DocumentSnapshot>).onEvent(
+                        if (error == null) documentSnapshot(path, fromCache, pendingWrites) else null,
+                        error
+                    )
                 } finally {
                     deliveringError = false
                 }

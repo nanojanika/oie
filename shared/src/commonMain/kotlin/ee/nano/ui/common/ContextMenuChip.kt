@@ -79,7 +79,10 @@ internal fun ContextMenuChip(
                 .semantics {
                     contentDescription = spoken
                     stateDescription = state
-                    onClick(label = action) { onOpenChanged(!open); true }
+                    onClick(label = action) {
+                        onOpenChanged(!open)
+                        true
+                    }
                 },
             textModifier = Modifier.describedByParent()
         )

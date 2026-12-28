@@ -61,17 +61,32 @@ class DoseTakenAnnouncementTest {
     private fun showDaySheet() = show {
         var taken by remember { mutableStateOf(emptySet<Long>()) }
         MedicationDayContent(
-            dateStr = TODAY, entries = listOf(course), medications = mapOf(7L to medicine), localEntryIds = setOf(9L),
-            takenEntryIds = taken, onMarkTaken = { taken = taken + it }, onUnmarkTaken = { taken = taken - it },
-            onEdit = {}, onDelete = {}, lang = AppLanguage.ET, today = TODAY
+            dateStr = TODAY,
+            entries = listOf(course),
+            medications = mapOf(7L to medicine),
+            localEntryIds = setOf(9L),
+            takenEntryIds = taken,
+            onMarkTaken = { taken = taken + it },
+            onUnmarkTaken = { taken = taken - it },
+            onEdit = {},
+            onDelete = {},
+            lang = AppLanguage.ET,
+            today = TODAY
         )
     }
 
     private fun showCourseList() = show {
         var taken by remember { mutableStateOf(emptySet<Long>()) }
         MedicationListSection(
-            entries = listOf(course), medications = listOf(medicine), onEdit = {}, onDelete = {}, onAdd = {}, today = TODAY,
-            takenToday = taken, onMarkTaken = { taken = taken + it }, onUnmarkTaken = { taken = taken - it }
+            entries = listOf(course),
+            medications = listOf(medicine),
+            onEdit = {},
+            onDelete = {},
+            onAdd = {},
+            today = TODAY,
+            takenToday = taken,
+            onMarkTaken = { taken = taken + it },
+            onUnmarkTaken = { taken = taken - it }
         )
     }
 
@@ -79,7 +94,11 @@ class DoseTakenAnnouncementTest {
         val mark = composeRule.onNodeWithText("Märgi võetuks").fetchSemanticsNode().id
         composeRule.onNodeWithText("Märgi võetuks").performClick()
         composeRule.waitForIdle()
-        assertEquals("Märgi võtmata is a new node, so the screen reader loses its place", mark, composeRule.onNodeWithText("Märgi võtmata").fetchSemanticsNode().id)
+        assertEquals(
+            "Märgi võtmata is a new node, so the screen reader loses its place",
+            mark,
+            composeRule.onNodeWithText("Märgi võtmata").fetchSemanticsNode().id
+        )
         composeRule.onNodeWithText("Märgi võtmata").performClick()
         composeRule.waitForIdle()
         assertEquals("Märgi võetuks is a new node after undo", mark, composeRule.onNodeWithText("Märgi võetuks").fetchSemanticsNode().id)

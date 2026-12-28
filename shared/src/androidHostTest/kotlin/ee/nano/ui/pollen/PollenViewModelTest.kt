@@ -56,9 +56,9 @@ class PollenViewModelTest {
         val dayBefore = DateUtils.daysAgo(2)
 
         val rawData = listOf(
-            PollenMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${yesterday} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${today} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+            PollenMeasurement(measured = "$dayBefore 01:00:00", value = "10", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$yesterday 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$today 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
         )
 
         val repository = FakePollenRepository(rawData)
@@ -78,20 +78,20 @@ class PollenViewModelTest {
     fun `fetchPollenData includes Ei tuvastatud for past dates`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
         val dayBefore = DateUtils.daysAgo(2)
-        
+
         val rawData = listOf(
-            PollenMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${yesterday} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+            PollenMeasurement(measured = "$dayBefore 01:00:00", value = "10", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$yesterday 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
         )
-        
+
         val repository = FakePollenRepository(rawData)
         val viewModel = pollenViewModel(repository = repository, profileStore = FakeUserProfileRepository())
-        
+
         viewModel.fetchPollenData()
         advanceUntilIdle()
-        
+
         val state = viewModel.pollenState.value as PollenUiState.Success
-        
+
         assertEquals(yesterday, state.lastMeasuredDate)
     }
 
@@ -119,7 +119,8 @@ class PollenViewModelTest {
     fun `an ohuseire 5xx marks the error as the source being down and names it in the message`() = runTest {
         listOf(503 to true, 404 to false).forEach { (status, sourceDown) ->
             val failure = RemoteFetchException(
-                RemoteErrorKind.SERVER, "Ohuseire fetch failed",
+                RemoteErrorKind.SERVER,
+                "Ohuseire fetch failed",
                 RemoteFetchException(RemoteErrorKind.SERVER, "HTTP $status", httpStatus = status)
             )
             val repository = object : IPollenRepository {
@@ -161,20 +162,20 @@ class PollenViewModelTest {
     fun `fetchPollenData treats 0 as a measurement for identifying latest day`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
         val dayBefore = DateUtils.daysAgo(2)
-        
+
         val rawData = listOf(
-            PollenMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44)
+            PollenMeasurement(measured = "$dayBefore 01:00:00", value = "10", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$yesterday 01:00:00", value = "0", station = 23, indicator = 44)
         )
-        
+
         val repository = FakePollenRepository(rawData)
         val viewModel = pollenViewModel(repository = repository, profileStore = FakeUserProfileRepository())
-        
+
         viewModel.fetchPollenData()
         advanceUntilIdle()
-        
+
         val state = viewModel.pollenState.value as PollenUiState.Success
-        
+
         assertEquals(yesterday, state.lastMeasuredDate)
     }
 
@@ -185,9 +186,9 @@ class PollenViewModelTest {
         val dayBefore = DateUtils.daysAgo(2)
 
         val rawData = listOf(
-            PollenMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44),
-            PollenMeasurement(measured = "${today} 01:00:00", value = "5", station = 23, indicator = 44)
+            PollenMeasurement(measured = "$dayBefore 01:00:00", value = "10", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$yesterday 01:00:00", value = "0", station = 23, indicator = 44),
+            PollenMeasurement(measured = "$today 01:00:00", value = "5", station = 23, indicator = 44)
         )
 
         val repository = FakePollenRepository(rawData)
@@ -206,24 +207,24 @@ class PollenViewModelTest {
     fun `fetchPollenData snaps to last measured date for 7 days preset`() = runTest {
         val today = DateUtils.today()
         val lastMeasured = DateUtils.addDays(today, -5)
-        
+
         val rawData = (0..20).map { offset ->
             val date = DateUtils.addDays(today, -offset)
             val value = if (date <= lastMeasured) "10" else " "
-            PollenMeasurement(measured = "${date} 01:00:00", value = value, station = 23, indicator = 44)
+            PollenMeasurement(measured = "$date 01:00:00", value = value, station = 23, indicator = 44)
         }
-        
+
         val repository = FakePollenRepository(rawData)
         val viewModel = pollenViewModel(repository = repository, profileStore = FakeUserProfileRepository())
-        
+
         viewModel.selectPreset(DateRangePreset.DAYS_7)
         advanceUntilIdle()
-        
+
         val state = viewModel.pollenState.value as PollenUiState.Success
-        
+
         assertEquals(7, state.measurements.size)
         assertEquals(lastMeasured, state.measurements.maxOf { it.measured.take(10) })
-        
+
         val expectedStart = DateUtils.addDays(lastMeasured, -6)
         assertEquals(expectedStart, state.measurements.minOf { it.measured.take(10) })
         assertEquals(lastMeasured, state.lastMeasuredDate)
@@ -259,7 +260,6 @@ class PollenViewModelTest {
         assertEquals(PollenStation.TARTU, viewModel.selectedStation.value)
         assertEquals(PollenStation.TARTU, repository.lastStation)
     }
-
 
     @Test
     fun `the city follows the shared context and a load publishes its last measured date there`() = runTest {
@@ -331,7 +331,10 @@ class PollenViewModelTest {
         val viewModel = pollenViewModel(repository = repository, profileStore = profile, contextRepo = customContext(profile, "2026-08-01", "2026-08-20"))
         advanceUntilIdle()
 
-        assertEquals(setOf(LoadMeasuredPollenUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today()), "01.08.2026,20.08.2026"), repository.ranges.toSet())
+        assertEquals(
+            setOf(LoadMeasuredPollenUseCase.rangeOf(DateRangePreset.DAYS_7, null, DateUtils.today()), "01.08.2026,20.08.2026"),
+            repository.ranges.toSet()
+        )
         assertEquals(2, repository.ranges.size)
         assertEquals(true, viewModel.useCustomRange.value)
         assertEquals(DateRangePreset.DAYS_7, viewModel.selectedPreset.value)
@@ -346,7 +349,9 @@ class PollenViewModelTest {
         val future = DateUtils.addDays(today, 4)
         val context = customContext(profile, start, future)
         val viewModel = pollenViewModel(
-            repository = repository, profileStore = profile, contextRepo = context,
+            repository = repository,
+            profileStore = profile,
+            contextRepo = context,
             loadMeasured = LoadMeasuredPollenUseCase(repository, today = { today })
         )
         advanceUntilIdle()

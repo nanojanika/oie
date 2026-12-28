@@ -98,8 +98,23 @@ class OutboxFlusherTest {
     }
 
     private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
-        backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders, io.mockk.mockk(relaxed = true), DefaultClock(), guard
+        backgroundScope,
+        queue,
+        diaryEntries,
+        SymptomCatalogRepositoryImpl(dao),
+        medications,
+        sync,
+        sync,
+        sync,
+        profile,
+        sync,
+        sync,
+        sync,
+        restoreCheck,
+        reminders,
+        io.mockk.mockk(relaxed = true),
+        DefaultClock(),
+        guard
     )
 
     private var guard = AccountDeletionGuard()
@@ -210,14 +225,30 @@ class OutboxFlusherTest {
         sync.currentUid.value = ME
         val today = DateUtils.today()
         medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
-        val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = today, endDate = today, remoteId = 77))
+        val course =
+            medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = today, endDate = today, remoteId = 77))
         sync.duringAwait = { call ->
             if (call.name == "uploadMedicationEntryAwait") medications.updateMedicationStatus(course.id, MedicationStatus.COMPLETED)
         }
         val statusQueue = io.mockk.mockk<RemoteDeleteQueue>(relaxed = true)
         val flusher = OutboxFlusher(
-            backgroundScope, outbox, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-            sync, sync, sync, profile, sync, sync, sync, closedRestoreCheck(), reminders, statusQueue, DefaultClock(), guard
+            backgroundScope,
+            outbox,
+            diaryEntries,
+            SymptomCatalogRepositoryImpl(dao),
+            medications,
+            sync,
+            sync,
+            sync,
+            profile,
+            sync,
+            sync,
+            sync,
+            closedRestoreCheck(),
+            reminders,
+            statusQueue,
+            DefaultClock(),
+            guard
         )
 
         flusher.flushOutbox().join()
@@ -315,7 +346,11 @@ class OutboxFlusherTest {
         runCurrent()
 
         val stored = dao.getMedicationEntry(course.id)!!
-        assertEquals("the outbox's write is the one the server keeps", rowStamp, (sent("uploadMedicationEntryAwait").single().args[1] as MedicationEntry).updatedAt)
+        assertEquals(
+            "the outbox's write is the one the server keeps",
+            rowStamp,
+            (sent("uploadMedicationEntryAwait").single().args[1] as MedicationEntry).updatedAt
+        )
         assertEquals(SyncState.SYNCED to rowStamp, stored.syncState to stored.updatedAt)
     }
 
@@ -424,7 +459,13 @@ class OutboxFlusherTest {
         runCurrent()
 
         assertTrue(sync.writeRejected.value)
-        assertEquals("the refused row is not sent again by a later pass or a timer", listOf(11L, 70L), sent("uploadSymptomMarkAwait").map { (it.args[1] as SymptomMark).id }.sorted())
+        assertEquals(
+            "the refused row is not sent again by a later pass or a timer",
+            listOf(11L, 70L),
+            sent("uploadSymptomMarkAwait").map {
+                (it.args[1] as SymptomMark).id
+            }.sorted()
+        )
         assertEquals(listOf("Symptom" to 70L, "Symptom" to 71L), pending())
     }
 
@@ -611,7 +652,17 @@ class OutboxFlusherTest {
         val markId = dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY, notes = "vana", createdAt = 600))
         sync.serverCopies = mapOf(
             Triple(ME, SyncedCollection.SYMPTOM_MARKS, otherId) to
-                ServerCopy.Symptom(SymptomMark(id = otherId, date = "2026-01-01", notes = "🌧", createdAt = 9_999, stationId = 2, targetUid = "server", updatedAt = SERVER_STAMP)),
+                ServerCopy.Symptom(
+                    SymptomMark(
+                        id = otherId,
+                        date = "2026-01-01",
+                        notes = "🌧",
+                        createdAt = 9_999,
+                        stationId = 2,
+                        targetUid = "server",
+                        updatedAt = SERVER_STAMP
+                    )
+                ),
             Triple(ME, SyncedCollection.SYMPTOM_MARKS, markId) to
                 ServerCopy.Symptom(SymptomMark(id = markId, date = "2026-01-01", notes = "uus", createdAt = 9_999, updatedAt = SERVER_STAMP))
         )
@@ -640,7 +691,12 @@ class OutboxFlusherTest {
         diaryEntries.insertDiarySymptom(DiarySymptom(entryId, 3, severity = 2))
         val server = DiaryEntryWithDetails(
             entry = DiaryEntry(id = entryId, date = DAY, notes = "suvi", overallSeverity = 2, createdAt = 9_999, updatedAt = SERVER_STAMP),
-            symptoms = listOf(DiarySymptom(entryId, 3, severity = 4), DiarySymptom(entryId, 900), DiarySymptom(entryId, 901, severity = 1), DiarySymptom(entryId, 902)),
+            symptoms = listOf(
+                DiarySymptom(entryId, 3, severity = 4),
+                DiarySymptom(entryId, 900),
+                DiarySymptom(entryId, 901, severity = 1),
+                DiarySymptom(entryId, 902)
+            ),
             allergens = listOf(AllergenEntry(id = 5, diaryEntryId = entryId, name = "Kask", category = AllergenCategory.OTHER, severity = 4)),
             symptomRecords = listOf(
                 SymptomRecord(id = 3, nameEt = "Nohu (server)", icon = "🤧"),
@@ -705,10 +761,28 @@ class OutboxFlusherTest {
         val factId = medicationTakenFactId(77, DAY)
         sync.serverCopies = mapOf(
             Triple(ME, SyncedCollection.MEDICATION_RECORDS, record.id) to ServerCopy.Record(
-                MedicationRecord(id = record.id, name = "Oma 2", dosage = "5 mg", isCustom = false, targetUid = "server", createdAt = 9_999, updatedAt = SERVER_STAMP)
+                MedicationRecord(
+                    id = record.id,
+                    name = "Oma 2",
+                    dosage = "5 mg",
+                    isCustom = false,
+                    targetUid = "server",
+                    createdAt = 9_999,
+                    updatedAt = SERVER_STAMP
+                )
             ),
             Triple(ME, SyncedCollection.MEDICATION_ENTRIES, 77L) to ServerCopy.Course(
-                MedicationEntry(id = 77, medicationId = 4_000, startDate = DAY, notes = "uus", reminderEnabled = true, reminderTime = "08:30", remoteId = 77, createdAt = 9_999, updatedAt = SERVER_STAMP)
+                MedicationEntry(
+                    id = 77,
+                    medicationId = 4_000,
+                    startDate = DAY,
+                    notes = "uus",
+                    reminderEnabled = true,
+                    reminderTime = "08:30",
+                    remoteId = 77,
+                    createdAt = 9_999,
+                    updatedAt = SERVER_STAMP
+                )
             ),
             Triple(ME, SyncedCollection.MEDICATION_TAKEN_LOGS, factId) to ServerCopy.Taken(
                 MedicationTakenLog(id = factId, medicationEntryId = 77, date = DAY, takenAt = 1_500, takenByUid = "other", updatedAt = SERVER_STAMP)
@@ -720,13 +794,29 @@ class OutboxFlusherTest {
 
         assertEquals(listOf("serverCopy", "serverCopy", "serverCopy"), sync.callNames())
         assertEquals(
-            MedicationRecord(id = record.id, name = "Oma 2", dosage = "5 mg", isCustom = true, createdAt = 500, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            MedicationRecord(
+                id = record.id,
+                name = "Oma 2",
+                dosage = "5 mg",
+                isCustom = true,
+                createdAt = 500,
+                syncState = SyncState.SYNCED,
+                updatedAt = SERVER_STAMP
+            ),
             dao.getMedicationRecord(record.id)
         )
         assertEquals(
             MedicationEntry(
-                id = 50, medicationId = 40, startDate = DAY, notes = "uus", reminderEnabled = true, reminderTime = "08:30", remoteId = 77, createdAt = 500,
-                syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP
+                id = 50,
+                medicationId = 40,
+                startDate = DAY,
+                notes = "uus",
+                reminderEnabled = true,
+                reminderTime = "08:30",
+                remoteId = 77,
+                createdAt = 500,
+                syncState = SyncState.SYNCED,
+                updatedAt = SERVER_STAMP
             ),
             dao.getMedicationEntry(50)
         )

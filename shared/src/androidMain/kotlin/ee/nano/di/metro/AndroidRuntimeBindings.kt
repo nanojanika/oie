@@ -59,7 +59,11 @@ internal object AndroidRuntimeBindings {
         scope: CoroutineScope,
         deletionGuard: AccountDeletionGuard,
     ): MedicationReminderScheduler = MedicationReminderScheduler(
-        context = context.applicationContext, medications = medications, personCache = personCache, clock = clock, scope = scope,
+        context = context.applicationContext,
+        medications = medications,
+        personCache = personCache,
+        clock = clock,
+        scope = scope,
         deletionGuard = deletionGuard
     )
 

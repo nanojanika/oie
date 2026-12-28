@@ -91,7 +91,11 @@ class ReminderPlanningDstTest {
         assertEquals(1792886400000L, occurrenceAt("2026-10-25", "03:00", startOfSwitchDay), "2026-10-25T00:00:00Z = 03:00+03:00")
         assertEquals(1792889940000L, occurrenceAt("2026-10-25", "03:59", startOfSwitchDay), "2026-10-25T00:59:00Z = 03:59+03:00")
         assertEquals(1792893600000L, occurrenceAt("2026-10-25", "04:00", startOfSwitchDay), "2026-10-25T02:00:00Z = 04:00+02:00")
-        assertEquals(2 * HOUR, occurrenceAt("2026-10-25", "04:00", startOfSwitchDay) - occurrenceAt("2026-10-25", "03:00", startOfSwitchDay), "two hours of UTC between 03:00 and 04:00")
+        assertEquals(
+            2 * HOUR,
+            occurrenceAt("2026-10-25", "04:00", startOfSwitchDay) - occurrenceAt("2026-10-25", "03:00", startOfSwitchDay),
+            "two hours of UTC between 03:00 and 04:00"
+        )
     }
 
     @Test
@@ -112,7 +116,7 @@ class ReminderPlanningDstTest {
     @Test
     fun `a weekly course on Sundays crosses both switches on the switch Sundays`() {
         val spring = entry(startDate = "2026-03-22", type = ReminderType.WEEKLY, weekdays = "7", reminderTime = "08:00")
-        val s1 = assertNotNull(ReminderPlanning.nextValidOccurrence(spring, 1774130400000L ))
+        val s1 = assertNotNull(ReminderPlanning.nextValidOccurrence(spring, 1774130400000L))
         assertEquals(1774159200000L, s1, "2026-03-22T06:00:00Z = 08:00+02:00")
         val s2 = assertNotNull(ReminderPlanning.nextValidOccurrenceAfterTrigger(spring, s1, s1))
         assertEquals(1774760400000L, s2, "2026-03-29T05:00:00Z = 08:00+03:00, the switch Sunday")
@@ -122,7 +126,7 @@ class ReminderPlanningDstTest {
         assertEquals(7 * DAY, s3 - s2)
 
         val autumn = entry(startDate = "2026-10-18", type = ReminderType.WEEKLY, reminderTime = "03:30")
-        val a1 = assertNotNull(ReminderPlanning.nextValidOccurrence(autumn, 1792270800000L ))
+        val a1 = assertNotNull(ReminderPlanning.nextValidOccurrence(autumn, 1792270800000L))
         assertEquals(1792283400000L, a1, "2026-10-18T00:30:00Z = 03:30+03:00")
         val a2 = assertNotNull(ReminderPlanning.nextValidOccurrenceAfterTrigger(autumn, a1, a1))
         assertEquals(1792888200000L, a2, "2026-10-25T00:30:00Z = 03:30+03:00, the first pass on the switch Sunday")
@@ -135,7 +139,7 @@ class ReminderPlanningDstTest {
     @Test
     fun `a monthly course at half past three lands in the gap and in the overlap`() {
         val spring = entry(startDate = "2026-01-29", type = ReminderType.MONTHLY, interval = 29, reminderTime = "03:30")
-        val m1 = assertNotNull(ReminderPlanning.nextValidOccurrence(spring, 1769896800000L ))
+        val m1 = assertNotNull(ReminderPlanning.nextValidOccurrence(spring, 1769896800000L))
         assertEquals(1772242200000L, m1, "2026-02-28T01:30:00Z = 03:30+02:00, day 29 clamped to 28 February")
         val m2 = assertNotNull(ReminderPlanning.nextValidOccurrenceAfterTrigger(spring, m1, m1))
         assertEquals(1774747800000L, m2, "2026-03-29T01:30:00Z = 04:30+03:00, the gap moves it")
@@ -143,11 +147,11 @@ class ReminderPlanningDstTest {
         assertEquals(1777422600000L, m3, "2026-04-29T00:30:00Z = 03:30+03:00")
 
         val autumn = entry(startDate = "2026-09-25", type = ReminderType.MONTHLY, interval = 25, reminderTime = "03:30")
-        val n1 = assertNotNull(ReminderPlanning.nextValidOccurrence(autumn, 1790802000000L ))
+        val n1 = assertNotNull(ReminderPlanning.nextValidOccurrence(autumn, 1790802000000L))
         assertEquals(1792888200000L, n1, "2026-10-25T00:30:00Z = 03:30+03:00")
         val n2 = assertNotNull(ReminderPlanning.nextValidOccurrenceAfterTrigger(autumn, n1, n1))
         assertEquals(1795570200000L, n2, "2026-11-25T01:30:00Z = 03:30+02:00")
-        assertEquals(1790296200000L, ReminderPlanning.nextValidOccurrence(autumn, 1788210000000L ), "2026-09-25T00:30:00Z = 03:30+03:00")
+        assertEquals(1790296200000L, ReminderPlanning.nextValidOccurrence(autumn, 1788210000000L), "2026-09-25T00:30:00Z = 03:30+03:00")
     }
 
     @Test
@@ -186,7 +190,10 @@ class ReminderPlanningDstTest {
         assertTrue(ReminderPlanning.isPastCourseEnd(endsBeforeOverlap, 1792875600000L), "00:00+03:00 on 25 October")
         assertFalse(ReminderPlanning.isPastCourseEnd(entry(startDate = "2026-03-01"), Long.MAX_VALUE))
         assertFalse(ReminderPlanning.isPastCourseEnd(entry(startDate = "2026-03-01", endDate = "bad"), Long.MAX_VALUE))
-        assertFalse(ReminderPlanning.isPastCourseEnd(entry(startDate = "2026-03-01", endDate = "2026-02-30"), Long.MAX_VALUE), "java's strict ISO parse rejected 30 February too")
+        assertFalse(
+            ReminderPlanning.isPastCourseEnd(entry(startDate = "2026-03-01", endDate = "2026-02-30"), Long.MAX_VALUE),
+            "java's strict ISO parse rejected 30 February too"
+        )
     }
 
     @Test
@@ -206,7 +213,10 @@ class ReminderPlanningDstTest {
     }
 
     private fun occurrenceAt(date: String, reminderTime: String, notBefore: Long): Long =
-        assertNotNull(ReminderPlanning.nextValidOccurrence(entry(startDate = date, endDate = date, reminderTime = reminderTime), notBefore), "$date $reminderTime")
+        assertNotNull(
+            ReminderPlanning.nextValidOccurrence(entry(startDate = date, endDate = date, reminderTime = reminderTime), notBefore),
+            "$date $reminderTime"
+        )
 
     private fun entry(
         startDate: String,

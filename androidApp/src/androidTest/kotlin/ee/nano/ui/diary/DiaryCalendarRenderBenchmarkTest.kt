@@ -201,7 +201,13 @@ class DiaryCalendarRenderBenchmarkTest {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (marked) {
                             val size = with(LocalDensity.current) { 14.dp.toSp() }
-                            Text(text = MARKED_DAY_ICON, color = MaterialTheme.colorScheme.symptomMark, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = MARKED_DAY_ICON,
+                                color = MaterialTheme.colorScheme.symptomMark,
+                                fontSize = size,
+                                lineHeight = size,
+                                fontWeight = FontWeight.Bold
+                            )
                         } else {
                             Text(
                                 text = day.dayNum.toString(),

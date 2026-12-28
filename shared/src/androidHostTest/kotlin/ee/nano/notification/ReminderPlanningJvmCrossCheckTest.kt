@@ -82,7 +82,9 @@ class ReminderPlanningJvmCrossCheckTest {
     )
 
     private fun describe(course: MedicationEntry, time: String, millis: Long): String =
-        "${course.reminderType} every ${course.reminderIntervalDays} [${course.reminderWeekdays}] until ${course.endDate} at $time, from ${Instant.ofEpochMilli(millis)}"
+        "${course.reminderType} every ${course.reminderIntervalDays} [${course.reminderWeekdays}] until ${course.endDate} at $time, from ${Instant.ofEpochMilli(
+            millis
+        )}"
 
     @Test
     fun `nextValidOccurrence is pollen's for every hour of both switch windows at thirteen times of day`() {

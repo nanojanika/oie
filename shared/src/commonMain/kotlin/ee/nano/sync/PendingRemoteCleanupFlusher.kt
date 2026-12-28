@@ -68,8 +68,11 @@ internal class PendingRemoteCleanupFlusher(
     private val flushAfterDeletion = AtomicBoolean(false)
 
     private val deleteOutbox = RemoteDeleteOutbox(
-        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
-        SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
+        scope,
+        pendingCleanups,
+        RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
+        SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp),
+        clock,
         onSent = { failure -> if (failure == null) retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
     )
 
@@ -162,7 +165,11 @@ internal class PendingRemoteCleanupFlusher(
             leftForDeletion()
             return DrainResult.LEFT
         }
-        val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val pending = try {
+            pendingCleanups.getPendingRemoteCleanups()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             logCleanupFailure("pending remote cleanups unreadable", e)
             return DrainResult.RETRY
         }

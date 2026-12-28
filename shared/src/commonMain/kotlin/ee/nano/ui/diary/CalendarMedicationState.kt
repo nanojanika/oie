@@ -242,9 +242,9 @@ internal class CalendarMedicationState(
     }
 
     suspend fun loadTakenLogsForEntryInRange(
-        entryId:   Long,
+        entryId: Long,
         startDate: String,
-        endDate:   String
+        endDate: String
     ): List<MedicationTakenLog> =
         fallbackOnError(emptyList(), "Medication courses for the day sheet") {
             medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)

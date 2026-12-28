@@ -11,7 +11,9 @@ class PickerSeedRangeTest {
     @Test
     fun `a preset shows the context's range, not one day more`() {
         val context = SelectedAppContext(
-            dateRangePreset = DateRangePreset.DAYS_30, useCustomRange = false, dateRange = DateRange("2026-09-17", "2026-10-16"),
+            dateRangePreset = DateRangePreset.DAYS_30,
+            useCustomRange = false,
+            dateRange = DateRange("2026-09-17", "2026-10-16"),
         )
 
         assertEquals(DateRange("2026-09-17", "2026-10-16"), pickerSeedRange(context, today = "2026-10-16"))

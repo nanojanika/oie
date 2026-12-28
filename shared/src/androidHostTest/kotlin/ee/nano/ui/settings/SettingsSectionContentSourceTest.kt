@@ -255,7 +255,7 @@ class SettingsSectionContentSourceTest {
         val syncServiceSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
 
         assertTrue(settingsSource.contains("settings.edit_managed_title"))
-        assertTrue(settingsSource.contains("onEdit    = { state.editingDependentId = dep.id }"))
+        assertTrue(settingsSource.contains("onEdit = { state.editingDependentId = dep.id }"))
         assertTrue(settingsSource.contains("onEvent(SettingsEvent.UpdateDependent("))
         assertTrue(settingsVmSource.contains("is SettingsEvent.UpdateDependent -> updateDependent("))
         assertTrue(settingsVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
@@ -317,7 +317,14 @@ class SettingsSectionContentSourceTest {
     }
 
     private fun settingsSource(): String =
-        listOf("SettingsSectionContent", "SettingsPickers", "SettingsAccountSection", "SettingsPairingSection", "SettingsDependentsSection", "SettingsSourcesSection")
+        listOf(
+            "SettingsSectionContent",
+            "SettingsPickers",
+            "SettingsAccountSection",
+            "SettingsPairingSection",
+            "SettingsDependentsSection",
+            "SettingsSourcesSection"
+        )
             .joinToString("\n") { sourceFile("src/main/kotlin/ee/nano/ui/settings/$it.kt").readText() }
 
     private fun sourceFile(relativePath: String): File {

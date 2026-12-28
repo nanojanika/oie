@@ -97,7 +97,10 @@ class FirestoreListenerManagerTest {
         assertEquals(listOf(listOf("A", "C")), delivery.updates)
         assertEquals(1, delivery.cleared)
         assertTrue(delivery.errors.isEmpty())
-        assertEquals(1, appLog.lines.count { it.tag == "FirestoreListenerManager" && "self:symptomMarks/b" in it.message && it.error is IllegalArgumentException })
+        assertEquals(
+            1,
+            appLog.lines.count { it.tag == "FirestoreListenerManager" && "self:symptomMarks/b" in it.message && it.error is IllegalArgumentException }
+        )
     }
 
     @Test
@@ -197,13 +200,19 @@ class FirestoreListenerManagerTest {
         every { requests.document("child1") } returns requestDoc
         every { requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>()) } answers {
             if (racer.get() == null) {
-                val t = Thread { try { listen() } catch (e: Throwable) { racerFailure.set(e) } }
+                val t = Thread {
+                    try {
+                        listen()
+                    } catch (e: Throwable) {
+                        racerFailure.set(e)
+                    }
+                }
                 racer.set(t)
                 t.start()
                 val deadline = System.currentTimeMillis() + 5_000
                 while (t.state != Thread.State.BLOCKED && t.state != Thread.State.TERMINATED &&
                     System.currentTimeMillis() < deadline
-                ) Thread.sleep(1)
+                    ) Thread.sleep(1)
             }
             registration
         }
@@ -363,13 +372,17 @@ class FirestoreListenerManagerTest {
         every { marks.document(childUid) } returns childDoc
         every { childDoc.collection("symptomMarks") } returns childCollection
         every { childCollection.firestore } returns nativeDb
-        every { childCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns childRegistration
+        every {
+            childCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>())
+        } returns childRegistration
         every { marks.document(parentUid) } returns parentDoc
         every { parentDoc.collection("dependents") } returns dependents
         every { dependents.document(dependentId) } returns depDoc
         every { depDoc.collection("symptomMarks") } returns depCollection
         every { depCollection.firestore } returns nativeDb
-        every { depCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns dependentRegistration
+        every {
+            depCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>())
+        } returns dependentRegistration
 
         manager.listenToCollection(
             db = db,
@@ -405,7 +418,9 @@ class FirestoreListenerManagerTest {
         val requestDoc = documentMock()
         every { nativeDb.collection("roleChangeRequests") } returns requests
         every { requests.document("child1") } returns requestDoc
-        every { requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>()) } returns registration
+        every {
+            requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>())
+        } returns registration
 
         manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
         manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
@@ -447,7 +462,9 @@ class FirestoreListenerManagerTest {
         val sharedRegistration = mockk<ListenerRegistration>(relaxed = true)
         every { nativeDb.collection("roleChangeRequests") } returns requests
         every { requests.document("child1") } returns requestDoc
-        every { requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>()) } returns registration
+        every {
+            requestDoc.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeDocumentSnapshot>>())
+        } returns registration
 
         manager.setPairingCodeListener(sharedRegistration)
         manager.setMessagesListener(sharedRegistration)
@@ -553,8 +570,14 @@ class FirestoreListenerManagerTest {
         val fake = FakeFirestore()
         val events = mutableListOf<String>()
         manager.listenToCollection(
-            db = fake.db, currentUid = "u1", target = SyncTarget.Self, collection = "symptomMarks", mapper = { it.id },
-            onError = {}, onUpdate = { events += "update" }, onSnapshot = { fromServer, _ -> if (fromServer) events += "server" }
+            db = fake.db,
+            currentUid = "u1",
+            target = SyncTarget.Self,
+            collection = "symptomMarks",
+            mapper = { it.id },
+            onError = {},
+            onUpdate = { events += "update" },
+            onSnapshot = { fromServer, _ -> if (fromServer) events += "server" }
         )
 
         fake.emit("marks/u1/symptomMarks", fromCache = true)
@@ -647,7 +670,10 @@ class FirestoreListenerManagerTest {
         lateinit var register: () -> Unit
         register = {
             manager.listenToCollection(fake.db, "u1", SyncTarget.Self, "symptomMarks", { it.id }, {
-                if (!relistened) { relistened = true; register() }
+                if (!relistened) {
+                    relistened = true
+                    register()
+                }
             }, {}, { _, _ -> })
         }
         register()

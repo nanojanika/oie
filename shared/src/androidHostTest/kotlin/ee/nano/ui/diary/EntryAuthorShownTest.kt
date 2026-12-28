@@ -32,7 +32,9 @@ class EntryAuthorShownTest {
     val composeRule = createComposeRule()
 
     private val childView = EntryAuthors.of(
-        ownUid = CHILD, ownNickname = "Mari", children = emptyList(),
+        ownUid = CHILD,
+        ownNickname = "Mari",
+        children = emptyList(),
         parents = listOf(LinkedParent(uid = PARENT, nickname = "Ema", avatar = "👩"))
     )
 
@@ -52,12 +54,20 @@ class EntryAuthorShownTest {
     private fun showEntry(existing: DiaryEntry?) = show {
         DiaryEntrySheet(
             initialData = DiaryInitialData(
-                dateStr = DAY, displayDate = "17.10.2026", existingEntry = existing,
-                initialSelectedSymptoms = emptyMap(), initialAllergens = emptyList(), pollenSummary = emptyList()
+                dateStr = DAY,
+                displayDate = "17.10.2026",
+                existingEntry = existing,
+                initialSelectedSymptoms = emptyMap(),
+                initialAllergens = emptyList(),
+                pollenSummary = emptyList()
             ),
-            allSymptoms = emptyList(), onSave = { _, _, _ -> }, onDelete = {},
+            allSymptoms = emptyList(),
+            onSave = { _, _, _ -> },
+            onDelete = {},
             onAddCustomSymptom = { _, _ -> },
-            onUpdateSymptomRecord = {}, onDeleteSymptomRecord = {}, onDismiss = {},
+            onUpdateSymptomRecord = {},
+            onDeleteSymptomRecord = {},
+            onDismiss = {},
             personLabel = "Mari"
         )
     }
@@ -65,8 +75,11 @@ class EntryAuthorShownTest {
     private fun showCourse(initial: MedicationEntry?) = show {
         MedicationPickerSheet(
             medications = listOf(MedicationRecord(id = 7L, name = "Proovirohi", isCustom = true)),
-            initialEntry = initial, targetPersonName = "Mari",
-            onSave = {}, onAddCustomMedication = {}, onDismiss = {}
+            initialEntry = initial,
+            targetPersonName = "Mari",
+            onSave = {},
+            onAddCustomMedication = {},
+            onDismiss = {}
         )
     }
 

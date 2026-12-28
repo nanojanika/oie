@@ -79,7 +79,8 @@ class DependentIdsServerConfirmationTest {
         Tasks.await(
             firestore.collection("users").document(uid).collection("dependents").document(DEP)
                 .set(mapOf("nickname" to "Vanaema", "avatar" to "👵")),
-            WAIT_S, TimeUnit.SECONDS
+            WAIT_S,
+            TimeUnit.SECONDS
         )
 
         Tasks.await(firestore.disableNetwork(), WAIT_S, TimeUnit.SECONDS)
@@ -103,16 +104,23 @@ class DependentIdsServerConfirmationTest {
     }
 
     private fun knownIdsOnlyStore(): ISyncProfileStore = Proxy.newProxyInstance(
-        ISyncProfileStore::class.java.classLoader, arrayOf(ISyncProfileStore::class.java)
+        ISyncProfileStore::class.java.classLoader,
+        arrayOf(ISyncProfileStore::class.java)
     ) { _, method, args ->
         @Suppress("UNCHECKED_CAST")
         when (method.name) {
             "getKnownDependentIds" -> known[args[0] as String] ?: emptySet<String>()
-            "setKnownDependentIds" -> { known[args[0] as String] = (args[1] as Set<String>).toSet(); Unit }
+            "setKnownDependentIds" -> {
+                known[args[0] as String] = (args[1] as Set<String>).toSet()
+                Unit
+            }
             "toString" -> "knownIdsOnlyStore"
             "hashCode" -> System.identityHashCode(known)
             "equals" -> false
-            else -> { unexpectedStoreCalls += method.name; null }
+            else -> {
+                unexpectedStoreCalls += method.name
+                null
+            }
         }
     } as ISyncProfileStore
 

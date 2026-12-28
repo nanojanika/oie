@@ -436,11 +436,14 @@ class PollenForecastViewModelTest {
         val context = selectedContextRepository(profile)
         val snapshot = forecastSnapshot(days = listOf(forecastDay("2026-07-09"), forecastDay("2026-07-10"), forecastDay("2026-07-11")))
         val viewModel = pollenForecastViewModel(
-            repository = FakeForecastRepository(snapshot = snapshot), profileRepository = profile, contextRepo = context,
+            repository = FakeForecastRepository(snapshot = snapshot),
+            profileRepository = profile,
+            contextRepo = context,
         )
         viewModel.onScreenShown()
         val withoutDate = pollenForecastViewModel(
-            repository = FakeForecastRepository(snapshot = snapshot), profileRepository = FakeUserProfileRepository(PollenStation.TALLINN),
+            repository = FakeForecastRepository(snapshot = snapshot),
+            profileRepository = FakeUserProfileRepository(PollenStation.TALLINN),
         ).apply { onScreenShown() }
 
         context.updateContext(context.selectedContext.value.copy(lastMeasuredDate = "2026-07-09"))
@@ -700,10 +703,7 @@ class PollenForecastViewModelTest {
                 )
             )
         )
-        val viewModel = pollenForecastViewModel(
-            repository = repository,
-            profileRepository = FakeUserProfileRepository()
-        )
+        val viewModel = pollenForecastViewModel(repository = repository, profileRepository = FakeUserProfileRepository())
 
         viewModel.onScreenShown()
 

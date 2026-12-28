@@ -14,8 +14,15 @@ internal fun kotlinWithoutComments(code: String): String {
         var j = start
         while (j < code.length) {
             when {
-                code.startsWith("/*", j) -> { depth++; j += 2 }
-                code.startsWith("*/", j) -> { depth--; j += 2; if (depth == 0) return j }
+                code.startsWith("/*", j) -> {
+                    depth++
+                    j += 2
+                }
+                code.startsWith("*/", j) -> {
+                    depth--
+                    j += 2
+                    if (depth == 0) return j
+                }
                 else -> j++
             }
         }
@@ -78,20 +85,45 @@ internal fun kotlinWithoutCommentsAndLiterals(src: String, keepTemplateCode: Boo
         while (i < src.length) {
             val c = src[i]
             when {
-                src.startsWith("//", i) -> { val end = src.indexOf('\n', i).let { if (it < 0) src.length else it }; blank(i, end); i = end }
-                src.startsWith("/*", i) -> { val end = src.indexOf("*/", i + 2).let { if (it < 0) src.length else it + 2 }; blank(i, end); i = end }
+                src.startsWith("//", i) -> {
+                    val end = src.indexOf('\n', i).let { if (it < 0) src.length else it }
+                    blank(i, end)
+                    i = end
+                }
+                src.startsWith("/*", i) -> {
+                    val end = src.indexOf("*/", i + 2).let { if (it < 0) src.length else it + 2 }
+                    blank(i, end)
+                    i = end
+                }
                 src.startsWith("\"\"\"", i) -> i = literal(i, i + 3, raw = true) + 3
                 c == '"' -> i = literal(i, i + 1, raw = false) + 1
                 c == '\'' -> {
                     val end = src.indexOf('\'', if (src.getOrNull(i + 1) == '\\') i + 3 else i + 2)
-                    if (end > 0 && end - i <= 8) { blank(i + 1, end); i = end + 1 } else i++
+                    if (end > 0 && end - i <= 8) {
+                        blank(i + 1, end)
+                        i = end + 1
+                    } else {
+                        i++
+                    }
                 }
                 c == '`' -> {
                     val end = src.indexOf('`', i + 1)
-                    if (end > 0 && src.substring(i + 1, end).none { it == '\n' }) { blank(i + 1, end); i = end + 1 } else i++
+                    if (end > 0 && src.substring(i + 1, end).none { it == '\n' }) {
+                        blank(i + 1, end)
+                        i = end + 1
+                    } else {
+                        i++
+                    }
                 }
-                untilBrace && c == '{' -> { depth++; i++ }
-                untilBrace && c == '}' -> { if (depth == 0) return i + 1; depth--; i++ }
+                untilBrace && c == '{' -> {
+                    depth++
+                    i++
+                }
+                untilBrace && c == '}' -> {
+                    if (depth == 0) return i + 1
+                    depth--
+                    i++
+                }
                 else -> i++
             }
         }

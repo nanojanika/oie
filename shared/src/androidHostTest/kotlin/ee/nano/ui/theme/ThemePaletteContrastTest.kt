@@ -70,7 +70,9 @@ class ThemePaletteContrastTest {
     @Test
     fun `chart axis labels read at 4,5 to 1 in both schemes`() {
         schemes.forEach { (name, scheme) ->
-            (scheme.backdrops() + ("card" to scheme.cardContainer)).forEach { (bgName, bg) -> assertAtLeast(4.5f, scheme.chartAxisLabel, bg, "$name axis on $bgName") }
+            (scheme.backdrops() + ("card" to scheme.cardContainer)).forEach { (bgName, bg) ->
+                assertAtLeast(4.5f, scheme.chartAxisLabel, bg, "$name axis on $bgName")
+            }
         }
     }
 

@@ -118,29 +118,29 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
 
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ThresholdRow(
-                    species  = AppStrings.get("severity.thresholds.col_species", lang),
-                    low      = LOW.label(lang),
+                    species = AppStrings.get("severity.thresholds.col_species", lang),
+                    low = LOW.label(lang),
                     moderate = MODERATE.label(lang),
-                    high     = HIGH.label(lang),
+                    high = HIGH.label(lang),
                     isHeader = true
                 )
                 HorizontalDivider()
                 PollenIndicator.entries.forEach { indicator ->
                     ThresholdRow(
-                        species  = "${indicator.icon} ${indicator.displayName(lang)}",
-                        low      = severityRange(LOW, indicator).orEmpty(),
+                        species = "${indicator.icon} ${indicator.displayName(lang)}",
+                        low = severityRange(LOW, indicator).orEmpty(),
                         moderate = severityRange(MODERATE, indicator).orEmpty(),
-                        high     = severityRange(HIGH, indicator).orEmpty()
+                        high = severityRange(HIGH, indicator).orEmpty()
                     )
                 }
                 val generic = PollenSeverity.GENERIC_THRESHOLDS
                 val totalLabel = AppStrings.get("severity.thresholds.row_total", lang)
                 ThresholdRow(
-                    species  = "Σ $totalLabel",
+                    species = "Σ $totalLabel",
                     spokenSpecies = totalLabel,
-                    low      = severityRange(LOW, generic).orEmpty(),
+                    low = severityRange(LOW, generic).orEmpty(),
                     moderate = severityRange(MODERATE, generic).orEmpty(),
-                    high     = severityRange(HIGH, generic).orEmpty()
+                    high = severityRange(HIGH, generic).orEmpty()
                 )
             }
 

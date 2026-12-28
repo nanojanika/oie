@@ -10,12 +10,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 
 internal inline fun <reified T : Enum<T>> enumStateSaver(): Saver<MutableState<T>, String> = Saver(
-    save    = { state -> state.value.name },
+    save = { state -> state.value.name },
     restore = { name -> enumValues<T>().firstOrNull { it.name == name }?.let { mutableStateOf(it) } }
 )
 
 internal fun <T : Any> setStateSaver(): Saver<MutableState<Set<T>>, Any> = Saver(
-    save    = { state -> ArrayList<Any>(state.value) },
+    save = { state -> ArrayList<Any>(state.value) },
     restore = { saved ->
         @Suppress("UNCHECKED_CAST")
         mutableStateOf((saved as List<T>).toCollection(LinkedHashSet()))

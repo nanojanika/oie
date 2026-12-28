@@ -53,11 +53,11 @@ class GetMergedPollenDataUseCaseTest {
     fun `precedence measured value wins over forecast for same date and indicator`() = runTest {
         val date = "2026-07-20"
         val birchIndicatorId = 48
-        
+
         mockPollenRepo.data = listOf(
             PollenMeasurement(measured = "$date 12:00:00", value = "10.0", station = 23, indicator = birchIndicatorId)
         )
-        
+
         mockForecastRepo.snapshot = createSnapshot(date, birchIndicatorId, 20.0)
 
         val result = useCase(setOf(birchIndicatorId), date, date, PollenStation.TALLINN)
@@ -71,7 +71,7 @@ class GetMergedPollenDataUseCaseTest {
     fun `fallback forecast used when measured data is missing for date up to today`() = runTest {
         val date = "2026-07-20"
         val indicatorId = 48
-        
+
         mockPollenRepo.data = emptyList()
         mockForecastRepo.snapshot = createSnapshot(date, indicatorId, 25.0)
 
@@ -121,9 +121,12 @@ class GetMergedPollenDataUseCaseTest {
         val result = useCase(setOf(birch), day(-6), day(-3), PollenStation.TARTU).byDate()
 
         assertEquals(mapOf(day(-6) to false), result)
-        assertTrue(mockPollenRepo.lastRange.endsWith(
-            DateUtils.isoToApiFormat(day(0))
-        ), "the lookup must run on to today")
+        assertTrue(
+            mockPollenRepo.lastRange.endsWith(
+                DateUtils.isoToApiFormat(day(0))
+            ),
+            "the lookup must run on to today"
+        )
     }
 
     @Test
@@ -190,7 +193,9 @@ class GetMergedPollenDataUseCaseTest {
     }
 
     private fun ohuseire500() = RemoteFetchException(
-        RemoteErrorKind.SERVER, "Ohuseire fetch failed", RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500)
+        RemoteErrorKind.SERVER,
+        "Ohuseire fetch failed",
+        RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500)
     )
 
     @Test
@@ -251,7 +256,9 @@ class GetMergedPollenDataUseCaseTest {
         mockPollenRepo.dataByStation[PollenStation.TARTU] = emptyList()
 
         val result = useCase.forStations(
-            setOf(48), date, date,
+            setOf(48),
+            date,
+            date,
             listOf(PollenStation.TARTU, PollenStation.TARTU, PollenStation.TARTU)
         )
 
@@ -287,7 +294,9 @@ class GetMergedPollenDataUseCaseTest {
         mockPollenRepo.failingStations += PollenStation.TARTU
 
         val result = useCase.forStations(
-            setOf(48), date, date,
+            setOf(48),
+            date,
+            date,
             listOf(PollenStation.TALLINN, PollenStation.TARTU)
         )
 
@@ -394,7 +403,9 @@ class GetMergedPollenDataUseCaseTest {
         mockForecastRepo.snapshotsByLocation["tartu"] = createSnapshot(date, 48, 99.0)
 
         val result = useCase.forStations(
-            setOf(48), date, date,
+            setOf(48),
+            date,
+            date,
             listOf(PollenStation.TALLINN, PollenStation.TARTU)
         )
 
@@ -465,7 +476,7 @@ class GetMergedPollenDataUseCaseTest {
     }
 
     private fun createSnapshot(date: String, indicatorId: Int, value: Double): PollenForecastSnapshot {
-        val speciesKey = when(indicatorId) {
+        val speciesKey = when (indicatorId) {
             48 -> "BIRCH"
             51 -> "ALDER"
             49 -> "GRASS"

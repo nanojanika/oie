@@ -107,7 +107,10 @@ class SymptomMarkCalendarTest {
             noteUpdates += Triple(date, note, ref?.marked)
             onApplied(true)
         },
-        onSymptomDayLongPress = { _, _, _, opened -> childSaves += opened; true }
+        onSymptomDayLongPress = { _, _, _, opened ->
+            childSaves += opened
+            true
+        }
     )
 
     private fun hasClickLabel(label: String) = SemanticsMatcher("click label $label") {

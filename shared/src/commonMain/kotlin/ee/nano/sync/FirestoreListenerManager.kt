@@ -86,8 +86,12 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(accountDeletionListeners, childUid,
-            db.collection("accountDeletionRequests").document(childUid), listener)
+        listenToDocumentOnce(
+            accountDeletionListeners,
+            childUid,
+            db.collection("accountDeletionRequests").document(childUid),
+            listener
+        )
     }
 
     fun removeAccountDeletionListener(childUid: String) {
@@ -99,8 +103,12 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(roleChangeRequestListeners, childUid,
-            db.collection("roleChangeRequests").document(childUid), listener)
+        listenToDocumentOnce(
+            roleChangeRequestListeners,
+            childUid,
+            db.collection("roleChangeRequests").document(childUid),
+            listener
+        )
     }
 
     fun removeRoleChangeRequestListener(childUid: String) {
@@ -112,8 +120,12 @@ internal class FirestoreListenerManager {
         ownUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(ownRoleChangeRequestListeners, ownUid,
-            db.collection("roleChangeRequests").document(ownUid), listener)
+        listenToDocumentOnce(
+            ownRoleChangeRequestListeners,
+            ownUid,
+            db.collection("roleChangeRequests").document(ownUid),
+            listener
+        )
     }
 
     private fun listenToDocumentOnce(
@@ -228,12 +240,18 @@ internal class FirestoreListenerManager {
             pairingCodeListener = null
             messagesListener?.remove()
             messagesListener = null
-            childListeners.values.forEach { it.remove() }; childListeners.clear()
-            dependentListeners.values.forEach { it.remove() }; dependentListeners.clear()
-            ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
-            accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
-            roleChangeRequestListeners.values.forEach { it.remove() }; roleChangeRequestListeners.clear()
-            ownRoleChangeRequestListeners.values.forEach { it.remove() }; ownRoleChangeRequestListeners.clear()
+            childListeners.values.forEach { it.remove() }
+            childListeners.clear()
+            dependentListeners.values.forEach { it.remove() }
+            dependentListeners.clear()
+            ownRemoteListeners.values.forEach { it.remove() }
+            ownRemoteListeners.clear()
+            accountDeletionListeners.values.forEach { it.remove() }
+            accountDeletionListeners.clear()
+            roleChangeRequestListeners.values.forEach { it.remove() }
+            roleChangeRequestListeners.clear()
+            ownRoleChangeRequestListeners.values.forEach { it.remove() }
+            ownRoleChangeRequestListeners.clear()
             _settledKeys.value = emptySet()
             _failedKeys.value = emptySet()
         }

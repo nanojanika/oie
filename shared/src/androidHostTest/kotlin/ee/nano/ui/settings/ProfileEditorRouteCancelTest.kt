@@ -77,7 +77,10 @@ class ProfileEditorRouteCancelTest {
     fun `while an account deletion clears the stored profile the editor stays the edit form`() {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            remote.await()
+        }
         val viewModel = show()
 
         composeRule.runOnUiThread { viewModel.onEvent(ProfileEditorEvent.DeleteAccount) }

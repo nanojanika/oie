@@ -48,7 +48,10 @@ internal suspend fun deleteInBatches(
         beforeCommit(chunk)
         val batch = db.batch()
         chunk.forEach { batch.delete(it) }
-        withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { batch.commit().await(); true }
+        withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+            batch.commit().await()
+            true
+        }
             ?: throw IOException("Delete batch timed out")
     }
 }
@@ -102,7 +105,10 @@ internal fun chunkGroups(groups: List<BatchGroup>, limit: Int = MAX_BATCH_WRITES
     val chunks = mutableListOf<MutableList<BatchGroup>>()
     var writes = 0
     groups.forEach { group ->
-        if (chunks.isEmpty() || writes + group.size > limit) { chunks += mutableListOf<BatchGroup>(); writes = 0 }
+        if (chunks.isEmpty() || writes + group.size > limit) {
+            chunks += mutableListOf<BatchGroup>()
+            writes = 0
+        }
         chunks.last() += group
         writes += group.size
     }
@@ -115,7 +121,10 @@ private suspend fun commitGroups(db: FirebaseFirestore, chunk: List<BatchGroup>,
         group.deletes.forEach { batch.delete(it) }
         if (withMessages) group.message?.let { (ref, data) -> batch.set(ref, data) }
     }
-    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { batch.commit().await(); true } ?: throw IOException("Delete batch timed out")
+    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+        batch.commit().await()
+        true
+    } ?: throw IOException("Delete batch timed out")
 }
 
 internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {

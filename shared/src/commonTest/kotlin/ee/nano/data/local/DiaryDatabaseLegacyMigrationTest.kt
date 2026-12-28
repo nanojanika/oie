@@ -100,10 +100,12 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     fun `a course recorded at version 4 gets disabled reminder defaults and keeps its fields`() = runTest {
         legacyDatabase(version = 4) { v ->
             if (v == 1) seedVersion1()
-            if (v == 4) execSQL(
-                "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
-                    "VALUES (1, 2, '2026-05-01', '2026-05-10', 'COMPLETED', 'hommikul', 5000)"
-            )
+            if (v == 4) {
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
+                        "VALUES (1, 2, '2026-05-01', '2026-05-10', 'COMPLETED', 'hommikul', 5000)"
+                )
+            }
         }
 
         val db = openProduction()
@@ -199,9 +201,12 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(FRESH_MEDICATIONS, db.rows(
-            "SELECT name, category, icon, is_custom, dosage FROM medication_records WHERE is_custom = 0 ORDER BY id"
-        ))
+        assertEquals(
+            FRESH_MEDICATIONS,
+            db.rows(
+                "SELECT name, category, icon, is_custom, dosage FROM medication_records WHERE is_custom = 0 ORDER BY id"
+            )
+        )
         assertEquals(
             listOf(listOf("Feksofenadiiin", "120 mg")),
             db.rows("SELECT name, dosage FROM medication_records WHERE is_custom = 1")
@@ -286,7 +291,9 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
                 execSQL(entrySql(id = 10, date = "2026-05-01", notes = "  kevad ", severity = 9, createdAt = 5000, targetUid = null))
                 execSQL(entrySql(id = 11, date = "2026-05-01", notes = "õhtu", severity = 2, createdAt = 4000, targetUid = null))
                 execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (10, 1, 5), (10, 2, NULL), (11, 13, NULL), (11, 3, 1)")
-                execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (5, 10, 'Kass', 'ANIMAL', 4), (6, 11, 'Kask', 'FOOD', 2), (7, 11, 'Kass', 'ANIMAL', 1)")
+                execSQL(
+                    "INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (5, 10, 'Kass', 'ANIMAL', 4), (6, 11, 'Kask', 'FOOD', 2), (7, 11, 'Kass', 'ANIMAL', 1)"
+                )
                 execSQL(entrySql(id = 21, date = "2026-05-01", notes = "b", severity = 3, createdAt = 700, targetUid = "child-a"))
                 execSQL(entrySql(id = 20, date = "2026-05-01", notes = "a", severity = 1, createdAt = 700, targetUid = "child-a"))
                 execSQL(entrySql(id = 30, date = "2026-05-01", notes = "", severity = 5, createdAt = 100, targetUid = "child-b"))
@@ -321,9 +328,17 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             ),
             db.rows("SELECT kind, loser_id, survivor_id, target_uid FROM pending_remote_cleanups ORDER BY id")
         )
-        assertConstraintFails(db, entrySql(id = 40, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = null), DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+        assertConstraintFails(
+            db,
+            entrySql(id = 40, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = null),
+            DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE
+        )
         assertConstraintFails(db, "UPDATE diary_entries SET date = '2026-05-01' WHERE id = 2", DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
-        assertConstraintFails(db, entrySql(id = 41, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-a"), "UNIQUE constraint failed: diary_entries")
+        assertConstraintFails(
+            db,
+            entrySql(id = 41, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-a"),
+            "UNIQUE constraint failed: diary_entries"
+        )
         assertConstraintFails(
             db,
             "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
@@ -344,9 +359,13 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         legacyDatabase(version = 16) { v ->
             if (v == 1) seedVersion1()
             if (v == 15) {
-                execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23)")
+                execSQL(
+                    "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23)"
+                )
                 execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (4, '2026-05-04', '', 4000, 'child-a', 23)")
-                execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, NULL, 5000)")
+                execSQL(
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, NULL, 5000)"
+                )
                 execSQL(
                     "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                         "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays) VALUES (6, 50, '2026-05-01', 'ACTIVE', '', 6000, 0, 1, '08:00', 'DAYS', '')"
@@ -376,9 +395,15 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         legacyDatabase(version = 17) { v ->
             if (v == 1) seedVersion1()
             if (v == 16) {
-                execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23, 'PENDING', 3500)")
-                execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (4, '2026-05-03', 'HOURLY', 14, '💧', 4000, 'child-a', 23, 'SYNCED', 4000)")
-                execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)")
+                execSQL(
+                    "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23, 'PENDING', 3500)"
+                )
+                execSQL(
+                    "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (4, '2026-05-03', 'HOURLY', 14, '💧', 4000, 'child-a', 23, 'SYNCED', 4000)"
+                )
+                execSQL(
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)"
+                )
                 execSQL(
                     "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                         "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays, target_uid) VALUES (6, 50, '2026-05-01', 'ACTIVE', '', 6000, 0, 1, '08:00', 'DAYS', '', 'child-a')"
@@ -393,8 +418,13 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
                     listOf(listOf(0L, "date"), listOf(1L, "target_uid")),
                     rows("SELECT seqno, name FROM pragma_index_info('index_quick_marks_date_target_uid') ORDER BY seqno")
                 )
-                assertEquals(listOf(listOf(0L)), rows("SELECT \"unique\" FROM pragma_index_list('quick_marks') WHERE name = 'index_quick_marks_date_target_uid'"))
-                execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
+                assertEquals(
+                    listOf(listOf(0L)),
+                    rows("SELECT \"unique\" FROM pragma_index_list('quick_marks') WHERE name = 'index_quick_marks_date_target_uid'")
+                )
+                execSQL(
+                    "INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)"
+                )
             }
         }
 
@@ -412,14 +442,22 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         legacyDatabase(version = 17) { v ->
             if (v == 1) seedVersion1()
             if (v == 17) {
-                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500)")
-                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (8, '2026-05-03', '', 4000, 'child-a', 6, 'SYNCED', 4000)")
-                execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)")
+                execSQL(
+                    "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500)"
+                )
+                execSQL(
+                    "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (8, '2026-05-03', '', 4000, 'child-a', 6, 'SYNCED', 4000)"
+                )
+                execSQL(
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)"
+                )
                 execSQL(
                     "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                         "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays, target_uid) VALUES (6, 50, '2026-05-01', 'ACTIVE', 'hommikul', 6000, 0, 1, '08:00', 'DAYS', '', 'child-a')"
                 )
-                execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (9, 6, '2026-05-02', 7000, 'parent-uid')")
+                execSQL(
+                    "INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (9, 6, '2026-05-02', 7000, 'parent-uid')"
+                )
             }
         }
 
@@ -427,7 +465,10 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         assertEquals(21, db.version())
         assertEquals(
-            listOf(listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null), listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)),
+            listOf(
+                listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null),
+                listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)
+            ),
             db.rows("SELECT id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid FROM symptom_marks ORDER BY id")
         )
         assertEquals(
@@ -484,7 +525,9 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         legacyDatabase(version = 19) { v ->
             if (v == 1) seedVersion1()
             if (v == 19) {
-                execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'SYNCED', 3500)")
+                execSQL(
+                    "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'SYNCED', 3500)"
+                )
             }
         }
 
@@ -623,17 +666,27 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     private fun SQLiteConnection.rows(sql: String): List<List<Any?>> = prepare(sql).use { it.allRows() }
 
     private fun SQLiteConnection.seedVersion20() {
-        execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES ('2026-05-03', 'HOURLY', 9, '🤧', 8100, NULL, 23, 'PENDING', 8100)")
+        execSQL(
+            "INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES ('2026-05-03', 'HOURLY', 9, '🤧', 8100, NULL, 23, 'PENDING', 8100)"
+        )
         execSQL("INSERT INTO custom_icons (icon) VALUES ('🌼')")
-        execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid, marked) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500, 'parent', 0), (8, '2026-05-03', '', 3100, 'child-a', 8, 'SYNCED', 3600, NULL, 1)")
-        execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (50, 'Oma', '5 mg', 'OTHER', '💊', 1, 'child-a', 5000, 'PENDING', 5100)")
+        execSQL(
+            "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid, marked) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500, 'parent', 0), (8, '2026-05-03', '', 3100, 'child-a', 8, 'SYNCED', 3600, NULL, 1)"
+        )
+        execSQL(
+            "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (50, 'Oma', '5 mg', 'OTHER', '💊', 1, 'child-a', 5000, 'PENDING', 5100)"
+        )
         execSQL(
             "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, reminder_interval_days, reminder_time, " +
                 "reminder_type, reminder_weekdays, target_uid, remote_id, sync_state, updated_at) VALUES (6, 50, '2026-05-01', 'ACTIVE', 'hommikul', 6000, 1, 2, '07:30', 'DAYS', '', 'child-a', 60, 'SYNCED', 6100)"
         )
-        execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid, sync_state, updated_at) VALUES (9, 6, '2026-05-02', 7000, 'parent', 'PENDING', 7100)")
+        execSQL(
+            "INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid, sync_state, updated_at) VALUES (9, 6, '2026-05-02', 7000, 'parent', 'PENDING', 7100)"
+        )
         execSQL("INSERT INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '3', NULL, 1000)")
-        execSQL("INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES ('DELETE_SYMPTOM_MARK', 91, 0, NULL), ('DELETE_QUICK_MARK', 92, 0, NULL), ('DELETE_DIARY_ENTRY', 93, 0, 'child-a'), ('DELETE_QUICK_MARK', 94, 0, 'child-a')")
+        execSQL(
+            "INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES ('DELETE_SYMPTOM_MARK', 91, 0, NULL), ('DELETE_QUICK_MARK', 92, 0, NULL), ('DELETE_DIARY_ENTRY', 93, 0, 'child-a'), ('DELETE_QUICK_MARK', 94, 0, 'child-a')"
+        )
     }
 
     private suspend fun legacyDatabase(version: Int, seed: SQLiteConnection.(atVersion: Int) -> Unit) {

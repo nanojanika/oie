@@ -101,7 +101,10 @@ class PreviewConventionSourceTest {
             setOf("Good", "GoodExpression", "Public", "Internal", "PlainTheme", "NoTheme", "WithGraph", "ByMultiPreview"),
             scan.previews.keys
         )
-        assertEquals(listOf("imports the DI graph"), scan("import ee.nano.di.metro.appGraph\n@Preview\n@Composable\nprivate fun A() { PollenPreviewTheme { } }").problems)
+        assertEquals(
+            listOf("imports the DI graph"),
+            scan("import ee.nano.di.metro.appGraph\n@Preview\n@Composable\nprivate fun A() { PollenPreviewTheme { } }").problems
+        )
         assertEquals(listOf("unparsed preview at line 1"), scan("@Preview\nval notAFunction = 1").problems)
     }
 

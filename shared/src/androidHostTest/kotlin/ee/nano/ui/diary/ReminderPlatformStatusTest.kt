@@ -84,7 +84,10 @@ class ReminderPlatformStatusTest {
     @Test
     fun `a resume reads the platform again`() {
         var platform = ReminderPlatformStatus(
-            permissionGranted = false, showRationale = false, notificationsAvailable = false, exactAlarmsAllowed = false
+            permissionGranted = false,
+            showRationale = false,
+            notificationsAvailable = false,
+            exactAlarmsAllowed = false
         )
         lateinit var state: NotificationPermissionState
         composeRule.setContent { state = rememberNotificationPermissionState { platform } }

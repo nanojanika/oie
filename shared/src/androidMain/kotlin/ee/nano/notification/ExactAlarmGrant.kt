@@ -29,4 +29,3 @@ internal object ExactAlarmGrant {
         return wasAllowed && !allowedNow
     }
 }
-

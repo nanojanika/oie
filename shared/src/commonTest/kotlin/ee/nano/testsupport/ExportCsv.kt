@@ -41,21 +41,32 @@ internal class ExportCsv(val header: List<String>, val rows: List<List<String>>)
             while (i < text.length) {
                 val c = text[i]
                 when {
-                    quoted && c == '"' && text.getOrNull(i + 1) == '"' -> { cell.append('"'); i++ }
+                    quoted && c == '"' && text.getOrNull(i + 1) == '"' -> {
+                        cell.append('"')
+                        i++
+                    }
                     c == '"' -> quoted = !quoted
                     quoted -> cell.append(c)
-                    c == ',' -> { cells += cell.toString(); cell.clear() }
+                    c == ',' -> {
+                        cells += cell.toString()
+                        cell.clear()
+                    }
                     c == '\r' && text.getOrNull(i + 1) == '\n' -> Unit
                     c == '\n' -> {
-                        cells += cell.toString(); cell.clear()
-                        records += cells; cells = mutableListOf()
+                        cells += cell.toString()
+                        cell.clear()
+                        records += cells
+                        cells = mutableListOf()
                     }
                     else -> cell.append(c)
                 }
                 i++
             }
             require(!quoted) { "unterminated quoted field" }
-            if (cell.isNotEmpty() || cells.isNotEmpty()) { cells += cell.toString(); records += cells }
+            if (cell.isNotEmpty() || cells.isNotEmpty()) {
+                cells += cell.toString()
+                records += cells
+            }
             return ExportCsv(records.first(), records.drop(1))
         }
     }

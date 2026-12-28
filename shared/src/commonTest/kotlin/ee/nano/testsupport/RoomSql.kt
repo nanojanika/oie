@@ -33,12 +33,14 @@ class RoomSql(private val db: RoomDatabase) {
 
 fun SQLiteStatement.allRows(): List<List<Any?>> = buildList {
     while (step()) {
-        add((0 until getColumnCount()).map { i ->
-            when (getColumnType(i)) {
-                SQLITE_DATA_NULL -> null
-                SQLITE_DATA_INTEGER -> getLong(i)
-                else -> getText(i)
+        add(
+            (0 until getColumnCount()).map { i ->
+                when (getColumnType(i)) {
+                    SQLITE_DATA_NULL -> null
+                    SQLITE_DATA_INTEGER -> getLong(i)
+                    else -> getText(i)
+                }
             }
-        })
+        )
     }
 }

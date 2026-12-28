@@ -17,7 +17,7 @@ internal fun launchNavigationOf(intent: Intent): LaunchNavigation? = when {
     intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_GOTO_DIARY_MED, false) ->
         LaunchNavigation.DiaryMedication(
             targetUid = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID),
-            entryId   = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L),
+            entryId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L),
             entryIdIsRemote = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID_IS_REMOTE, false)
         )
     intent.getBooleanExtra(SystemNotificationContract.EXTRA_OPEN_SETTINGS, false) -> LaunchNavigation.Settings

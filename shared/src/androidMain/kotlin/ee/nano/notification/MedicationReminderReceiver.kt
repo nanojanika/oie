@@ -128,8 +128,12 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             payload.targetUid
         ) ?: medications.findCourseByMatch(
             ReminderCourseRef(
-                payload.entryId, payload.remoteId, payload.medicationId, payload.startDate,
-                medicationName = payload.medicationName, isCustom = payload.isCustom
+                payload.entryId,
+                payload.remoteId,
+                payload.medicationId,
+                payload.startDate,
+                medicationName = payload.medicationName,
+                isCustom = payload.isCustom
             ),
             payload.targetUid
         )
@@ -239,9 +243,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleTaken(context: Context, intent: Intent) {
-        val entryId   = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
+        val entryId = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
         val targetUid = intent.getStringExtra(EXTRA_TARGET_UID)
-        val doseDay   = intent.getStringExtra(EXTRA_DOSE_DAY)
+        val doseDay = intent.getStringExtra(EXTRA_DOSE_DAY)
         val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
             ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
             ?.takeIf { it >= 0L }
@@ -271,13 +275,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             completeTakenAction(
                 work = {
                     recordReminderTaken(
-                        context     = context,
-                        course      = course,
-                        targetUid   = targetUid,
-                        doseDay     = doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
-                        sync        = TakenActionSync(
-                            ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites,
-                            ReminderSyncRoles.remoteDeletes, deletions,
+                        context = context,
+                        course = course,
+                        targetUid = targetUid,
+                        doseDay = doseDay ?: DateUtils.today(ReminderEntryPoint.clock),
+                        sync = TakenActionSync(
+                            ReminderSyncRoles.auth,
+                            ReminderSyncRoles.linkedChildren,
+                            ReminderSyncRoles.medicationWrites,
+                            ReminderSyncRoles.remoteDeletes,
+                            deletions,
                             shownForUid = intent.getStringExtra(EXTRA_ACCOUNT_UID)
                         )
                     )
@@ -313,7 +320,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_IS_SNOOZE   = "isSnooze"
         const val EXTRA_GOTO_DIARY_MED = "gotoDiaryMed"
         const val EXTRA_ENTRY_ID_IS_REMOTE = "entryIdIsRemote"
-        
+
         const val EXTRA_REMINDER_TYPE = "reminderType"
         const val EXTRA_REMINDER_TIME = "reminderTime"
         const val EXTRA_INTERVAL_DAYS = "intervalDays"
@@ -447,11 +454,11 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
                 val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
                 val log = MedicationTakenLog(
-                    id                = medicationTakenFactId(canonicalEntryId, today),
+                    id = medicationTakenFactId(canonicalEntryId, today),
                     medicationEntryId = canonicalEntryId,
-                    date              = today,
-                    takenAt           = takenAt,
-                    takenByUid        = currentUid
+                    date = today,
+                    takenAt = takenAt,
+                    takenByUid = currentUid
                 )
                 sendUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log) }
             }

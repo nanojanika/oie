@@ -141,9 +141,12 @@ internal class FakeDiaryEntryRepository(
         try {
             return block()
         } catch (e: Throwable) {
-            entryRows.clear(); entryRows.putAll(entriesBefore)
-            symptomRows.clear(); symptomRows.putAll(symptomsBefore)
-            allergenRows.clear(); allergenRows.putAll(allergensBefore)
+            entryRows.clear()
+            entryRows.putAll(entriesBefore)
+            symptomRows.clear()
+            symptomRows.putAll(symptomsBefore)
+            allergenRows.clear()
+            allergenRows.putAll(allergensBefore)
             lastEntryId = lastEntryIdBefore
             lastAllergenId = lastAllergenIdBefore
             throw e

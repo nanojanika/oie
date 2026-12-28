@@ -72,7 +72,10 @@ class SaveMedicationCourseUseCaseTest {
             requested,
             record,
             targetUid,
-            personName = { personNameReads++; "Mari" },
+            personName = {
+                personNameReads++
+                "Mari"
+            },
         ).also { noteUploads() }
     }
 
@@ -97,8 +100,12 @@ class SaveMedicationCourseUseCaseTest {
         val problems = save(
             medications,
             MedicationEntry(
-                medicationId = 3L, startDate = DAY, endDate = "2026-05-01",
-                reminderEnabled = true, reminderType = ReminderType.DAYS, reminderIntervalDays = 0,
+                medicationId = 3L,
+                startDate = DAY,
+                endDate = "2026-05-01",
+                reminderEnabled = true,
+                reminderType = ReminderType.DAYS,
+                reminderIntervalDays = 0,
             ),
         )
 
@@ -184,7 +191,12 @@ class SaveMedicationCourseUseCaseTest {
         val remoteCustom = MedicationRecord(id = 50L, name = "Lapse siirup", isCustom = true, targetUid = "child")
         val medications = FakeMedicationRepository()
 
-        save(medications, MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true), record = remoteCustom, targetUid = { "child" })
+        save(
+            medications,
+            MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true),
+            record = remoteCustom,
+            targetUid = { "child" }
+        )
 
         val adopted = medications.records.single()
         assertEquals("Lapse siirup" to "child", adopted.name to adopted.targetUid)
@@ -192,7 +204,11 @@ class SaveMedicationCourseUseCaseTest {
         assertEquals(adopted.id, course.medicationId)
         assertEquals("child", course.targetUid)
         assertEquals(listOf(Call.Schedule(course, "Lapse siirup", "Mari", isCustom = true)), reminders.calls)
-        assertEquals("the course goes to its person with the adopted record", FakeSyncRoles.Call("uploadMedicationEntry", listOf("child", course, adopted)), sync.calls.single())
+        assertEquals(
+            "the course goes to its person with the adopted record",
+            FakeSyncRoles.Call("uploadMedicationEntry", listOf("child", course, adopted)),
+            sync.calls.single()
+        )
     }
 
     @Test
@@ -209,7 +225,11 @@ class SaveMedicationCourseUseCaseTest {
     fun `the reminder is named by the course's own record`() {
         val childsOwn = MedicationRecord(id = 6L, name = "Lapse oma", isCustom = true, targetUid = "child")
 
-        save(FakeMedicationRepository(records = listOf(childsOwn)), MedicationEntry(medicationId = 6L, startDate = DAY, targetUid = "child", reminderEnabled = true), targetUid = { "child" })
+        save(
+            FakeMedicationRepository(records = listOf(childsOwn)),
+            MedicationEntry(medicationId = 6L, startDate = DAY, targetUid = "child", reminderEnabled = true),
+            targetUid = { "child" }
+        )
         assertEquals("Lapse oma", (reminders.calls.single() as Call.Schedule).medicationName)
 
         reminders.calls.clear()
@@ -228,7 +248,12 @@ class SaveMedicationCourseUseCaseTest {
             medications,
             MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true),
             record = remoteCustom,
-            targetUid = { person.also { reads += it; person = null } },
+            targetUid = {
+                person.also {
+                    reads += it
+                    person = null
+                }
+            },
         )
 
         assertEquals(listOf("child"), reads)

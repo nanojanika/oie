@@ -100,25 +100,20 @@ fun SetupScreen(
     var role by rememberSaveable(isEditMode) { mutableStateOf(existingProfile?.role ?: CHILD) }
     var openDialog by rememberSaveable(isEditMode) { mutableStateOf<SetupDialog?>(null) }
 
-    val shownDialog = openDialog.takeIf {
-        if (it == ROLE_CHANGE) !accountDeletionInProgress else ownDataState == READY
-    }
+    val shownDialog = openDialog.takeIf { if (it == ROLE_CHANGE) !accountDeletionInProgress else ownDataState == READY }
     SetupDialogs(shownDialog, { openDialog = null }, existingProfile, onRequestRoleChange, onRequestAccountDeletion, onDeleteAccount)
 
     PlatformBackHandler(enabled = onCancel != null) { onCancel?.invoke() }
 
     Surface(
         modifier = modifier.fillMaxSize().semantics { paneTitle = title },
-        color    = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             onCancel?.let { SetupTopBar(onBack = it, title = title.takeIf { isEditMode }) }
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Spacing.xl),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -137,7 +132,12 @@ fun SetupScreen(
 
                 if (existingProfile != null) {
                     AccountDeletionSection(
-                        existingProfile, hasLinkedParents, hasOwnRemoteData, ownDataState, onReloadOwnData, accountDeletionInProgress,
+                        existingProfile,
+                        hasLinkedParents,
+                        hasOwnRemoteData,
+                        ownDataState,
+                        onReloadOwnData,
+                        accountDeletionInProgress,
                         onRequestDeletion = { openDialog = REQUEST_DELETION },
                         onDelete = { openDialog = DELETE_ACCOUNT }
                     )
@@ -163,22 +163,22 @@ fun SetupScreen(
 private fun SetupTopBar(onBack: () -> Unit, title: String?) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier          = Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                imageVector        = Icons.AutoMirrored.Filled.ArrowBack,
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = AppStrings.get("setup.back", lang)
             )
         }
         if (title != null) {
             Text(
-                text       = title,
-                modifier   = Modifier.semantics { heading() },
-                style      = MaterialTheme.typography.titleLarge,
+                text = title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -192,17 +192,17 @@ private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean, title: String) 
     if (!isEditMode) Text("🌸", fontSize = EmojiSize.Splash)
     if (!(isEditMode && hasTopBar)) {
         Text(
-            text       = title,
-            modifier   = Modifier.semantics { heading() },
-            style      = MaterialTheme.typography.headlineMedium,
+            text = title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            textAlign  = TextAlign.Center
+            textAlign = TextAlign.Center
         )
     }
     Text(
-        text      = AppStrings.get(if (isEditMode) "setup.edit_subtitle" else "setup.subtitle", lang),
-        style     = MaterialTheme.typography.bodyLarge,
-        color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+        text = AppStrings.get(if (isEditMode) "setup.edit_subtitle" else "setup.subtitle", lang),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
         textAlign = TextAlign.Center
     )
     Spacer(Modifier.height(Spacing.sm))
@@ -212,14 +212,14 @@ private fun SetupHeader(isEditMode: Boolean, hasTopBar: Boolean, title: String) 
 private fun NicknameField(nickname: String, onChange: (String) -> Unit) {
     val lang = LocalAppLanguage.current
     OutlinedTextField(
-        value         = nickname,
+        value = nickname,
         onValueChange = onChange,
         keyboardOptions = TextInputKind.PERSON_NAME.keyboardOptions,
         keyboardActions = rememberDoneClearsFocus(),
-        label         = { Text(AppStrings.get("setup.your_name", lang)) },
-        placeholder   = { Text(AppStrings.get("setup.name_placeholder", lang)) },
-        singleLine    = true,
-        modifier      = Modifier.fillMaxWidth()
+        label = { Text(AppStrings.get("setup.your_name", lang)) },
+        placeholder = { Text(AppStrings.get("setup.name_placeholder", lang)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
     )
 }
 
@@ -227,15 +227,15 @@ private fun NicknameField(nickname: String, onChange: (String) -> Unit) {
 private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
     val lang = LocalAppLanguage.current
     Text(
-        text       = AppStrings.get("setup.choose_avatar", lang),
-        style      = MaterialTheme.typography.titleSmall,
+        text = AppStrings.get("setup.choose_avatar", lang),
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-        modifier   = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        modifier              = Modifier.fillMaxWidth().selectableGroup()
+        modifier = Modifier.fillMaxWidth().selectableGroup()
     ) {
         AVATAR_OPTIONS.forEach { emoji ->
             AvatarOption(emoji = emoji, selected = emoji == selected, onClick = { onSelect(emoji) })
@@ -247,15 +247,15 @@ private fun AvatarPicker(selected: String, onSelect: (String) -> Unit) {
 private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
     val lang = LocalAppLanguage.current
     Text(
-        text       = AppStrings.get("setup.role_question", lang),
-        style      = MaterialTheme.typography.titleSmall,
+        text = AppStrings.get("setup.role_question", lang),
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-        modifier   = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        modifier              = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
     ) {
         listOf(
             CHILD  to AppStrings.get("setup.role.child", lang),
@@ -264,11 +264,11 @@ private fun RoleChooser(selected: UserRole, onSelect: (UserRole) -> Unit) {
             FilterChip(
                 selected = selected == r,
                 border = outlinedFilterChipBorder(selected = selected == r),
-                onClick  = { onSelect(r) },
-                label    = { Text(label) },
-                colors   = FilterChipDefaults.filterChipColors(
+                onClick = { onSelect(r) },
+                label = { Text(label) },
+                colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             )
         }
@@ -371,24 +371,24 @@ private fun AccountDeletionSection(
 private fun SetupActions(isEditMode: Boolean, saveEnabled: Boolean, onSave: () -> Unit, onCancel: (() -> Unit)?) {
     val lang = LocalAppLanguage.current
     Button(
-        onClick  = onSave,
-        enabled  = saveEnabled,
+        onClick = onSave,
+        enabled = saveEnabled,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small
     ) {
         Text(
-            text  = AppStrings.get(if (isEditMode) "setup.save_btn" else "setup.start_btn", lang),
+            text = AppStrings.get(if (isEditMode) "setup.save_btn" else "setup.start_btn", lang),
             style = MaterialTheme.typography.titleMedium
         )
     }
     if (onCancel != null) {
         TextButton(
-            onClick  = onCancel,
+            onClick = onCancel,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small
         ) {
             Text(
-                text  = AppStrings.get("setup.cancel_btn", lang),
+                text = AppStrings.get("setup.cancel_btn", lang),
                 style = MaterialTheme.typography.titleMedium
             )
         }
@@ -397,9 +397,9 @@ private fun SetupActions(isEditMode: Boolean, saveEnabled: Boolean, onSave: () -
 
 @Composable
 private fun AvatarOption(
-    emoji:    String,
+    emoji: String,
     selected: Boolean,
-    onClick:  () -> Unit
+    onClick: () -> Unit
 ) {
     val borderColor = avatarOptionBorderColor(selected, MaterialTheme.colorScheme)
     val bgColor     = if (selected) MaterialTheme.colorScheme.primaryContainer

@@ -35,7 +35,8 @@ class AccountDeletionGuard(
     internal val writeBacks = WriteBacks()
     val running: StateFlow<Boolean> = runningState.asStateFlow()
 
-    @Volatile @PublishedApi internal var remoteUnfinished = false
+    @Volatile @PublishedApi
+    internal var remoteUnfinished = false
 
     @Volatile var accountDeleted = false
         private set

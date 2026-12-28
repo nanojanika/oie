@@ -236,9 +236,17 @@ class AccessibilityTargetsTest {
         val entry = MedicationEntry(id = 5, medicationId = 1, startDate = "2026-05-01", endDate = "2026-05-10")
         show {
             MedicationDayContent(
-                dateStr = "2026-05-03", entries = listOf(entry), medications = mapOf(1L to med),
-                localEntryIds = setOf(5L), takenEntryIds = emptySet(), onMarkTaken = {}, onUnmarkTaken = {},
-                onEdit = {}, onDelete = {}, lang = lang, today = "2026-05-03"
+                dateStr = "2026-05-03",
+                entries = listOf(entry),
+                medications = mapOf(1L to med),
+                localEntryIds = setOf(5L),
+                takenEntryIds = emptySet(),
+                onMarkTaken = {},
+                onUnmarkTaken = {},
+                onEdit = {},
+                onDelete = {},
+                lang = lang,
+                today = "2026-05-03"
             )
         }
         val course = courseA11yName("Mymed", entry, MedicationStatus.ACTIVE, lang)

@@ -37,9 +37,17 @@ class UserProfileStorePrefsParityTest {
 
         store.save(
             UserProfile(
-                nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-a", pairingCode = "ABCD1234",
-                startView = StartView.POLLEN, diaryTab = DiarySubTab.MEDICATION, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
-                isInactive = true, pendingDeletion = true,
+                nickname = "Mari",
+                avatar = "🐱",
+                role = UserRole.PARENT,
+                firebaseUid = "uid-a",
+                pairingCode = "ABCD1234",
+                startView = StartView.POLLEN,
+                diaryTab = DiarySubTab.MEDICATION,
+                selectedStation = PollenStation.TARTU.id,
+                showSymptoms = false,
+                isInactive = true,
+                pendingDeletion = true,
             )
         )
         store.setFirebaseUid("uid-b")
@@ -98,8 +106,15 @@ class UserProfileStorePrefsParityTest {
         val restarted = UserProfileStore(SharedPreferencesStore(prefs()))
         assertEquals(
             UserProfile(
-                nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-b", pairingCode = "WXYZ5678",
-                startView = StartView.POLLEN, diaryTab = DiarySubTab.MEDICATION, selectedStation = PollenStation.TARTU.id, showSymptoms = false,
+                nickname = "Mari",
+                avatar = "🐱",
+                role = UserRole.PARENT,
+                firebaseUid = "uid-b",
+                pairingCode = "WXYZ5678",
+                startView = StartView.POLLEN,
+                diaryTab = DiarySubTab.MEDICATION,
+                selectedStation = PollenStation.TARTU.id,
+                showSymptoms = false,
             ),
             restarted.get()
         )
@@ -139,8 +154,17 @@ class UserProfileStorePrefsParityTest {
 
         assertEquals(
             UserProfile(
-                nickname = "Mari", avatar = "🐱", role = UserRole.PARENT, firebaseUid = "uid-a", pairingCode = "ABCD1234",
-                startView = StartView.POLLEN, diaryTab = DiarySubTab.SYMPTOM, selectedStation = 25, showSymptoms = false, isInactive = true, pendingDeletion = true,
+                nickname = "Mari",
+                avatar = "🐱",
+                role = UserRole.PARENT,
+                firebaseUid = "uid-a",
+                pairingCode = "ABCD1234",
+                startView = StartView.POLLEN,
+                diaryTab = DiarySubTab.SYMPTOM,
+                selectedStation = 25,
+                showSymptoms = false,
+                isInactive = true,
+                pendingDeletion = true,
             ),
             store.get()
         )

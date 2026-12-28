@@ -64,12 +64,12 @@ internal fun pickerOpeningMonthMillis(selected: Long?, today: String): Long? =
 
 @Composable
 fun DateInputDialog(
-    title:      String,
+    title: String,
     initialIso: String,
-    lang:       AppLanguage = ET,
-    bounds:     PickerBounds = PickerBounds(),
-    onConfirm:  (String) -> Unit,
-    onDismiss:  () -> Unit
+    lang: AppLanguage = ET,
+    bounds: PickerBounds = PickerBounds(),
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val compactHeight = rememberIsCompactHeight()
     val formatter = remember(lang) { datePickerFormatter(lang) }
@@ -81,28 +81,29 @@ fun DateInputDialog(
     remember(pickerLocale) { PickerLocaleHold(pickerLocale) }
 
     val datePickerState = rememberSaveable(
-        lang, initialIso,
+        lang,
+        initialIso,
         saver = Saver(
-            save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
+            save = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->
                 val selected = millis.takeIf { it != Long.MIN_VALUE }
                 DatePickerState(
-                    locale                      = pickerLocale,
-                    initialSelectedDateMillis   = selected,
+                    locale = pickerLocale,
+                    initialSelectedDateMillis = selected,
                     initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, openingFallbackDay),
-                    initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
-                    selectableDates             = selectableDates
+                    initialDisplayMode = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
+                    selectableDates = selectableDates
                 )
             }
         )
     ) {
         val selected = DateUtils.isoToUtcMillis(initialIso)
         DatePickerState(
-            locale                      = pickerLocale,
-            initialSelectedDateMillis   = selected,
+            locale = pickerLocale,
+            initialSelectedDateMillis = selected,
             initialDisplayedMonthMillis = pickerOpeningMonthMillis(selected, openingFallbackDay),
-            initialDisplayMode          = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
-            selectableDates             = selectableDates
+            initialDisplayMode = if (compactHeight) DisplayMode.Input else DisplayMode.Picker,
+            selectableDates = selectableDates
         )
     }
     LaunchedEffect(compactHeight) {
@@ -143,10 +144,10 @@ fun DateInputDialog(
         }
     }
     DatePickerFrame(
-        paneTitle        = title,
-        locale           = pickerLocale,
+        paneTitle = title,
+        locale = pickerLocale,
         onDismissRequest = onDismiss,
-        confirmButton    = {
+        confirmButton = {
             if (datePickerState.displayMode == DisplayMode.Input) {
                 TextButton(
                     enabled = canConfirmSelection,
@@ -159,39 +160,39 @@ fun DateInputDialog(
                 ) { Text(AppStrings.get("datepicker.ok", lang)) }
             }
         },
-        dismissButton    = {
+        dismissButton = {
             TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
         if (datePickerState.displayMode == DisplayMode.Picker) {
             DatePickerCalendar(
-                state       = datePickerState,
-                title       = title,
-                lang        = lang,
-                today       = DateUtils.today(clock),
-                formatter   = formatter,
-                locale      = pickerLocale,
+                state = datePickerState,
+                title = title,
+                lang = lang,
+                today = DateUtils.today(clock),
+                formatter = formatter,
+                locale = pickerLocale,
                 onDayChosen = { millis ->
                     datePickerState.selectedDateMillis = millis
                     currentOnConfirm(DateUtils.utcMillisToIso(millis))
                     currentOnDismiss()
                 },
-                headline    = headline
+                headline = headline
             )
         } else {
             DatePicker(
-                state          = datePickerState,
+                state = datePickerState,
                 focusRequester = null,
-                title          = {
+                title = {
                     Text(
-                        text     = title,
+                        text = title,
                         modifier = Modifier.padding(start = Spacing.xl, top = Spacing.lg),
-                        style    = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge
                     )
                 },
-                headline       = headline,
+                headline = headline,
                 showModeToggle = true,
-                dateFormatter  = formatter
+                dateFormatter = formatter
             )
         }
     }
@@ -227,35 +228,35 @@ fun utcMillisToIso(millis: Long): String = DateUtils.utcMillisToIso(millis)
 
 @Composable
 fun MonthYearPickerDialog(
-    initialYear:  Int,
+    initialYear: Int,
     initialMonth: Int,
-    onConfirm:    (year: Int, month: Int) -> Unit,
-    onDismiss:    () -> Unit
+    onConfirm: (year: Int, month: Int) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val monthNames = DateUtils.shortMonthLabels(lang)
 
-    var selectedYear  by rememberSaveable { mutableStateOf(initialYear) }
+    var selectedYear by rememberSaveable { mutableStateOf(initialYear) }
     var selectedMonth by rememberSaveable { mutableStateOf(initialMonth.coerceIn(1, 12)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = null,
-        text  = {
+        text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
-                    verticalAlignment     = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { selectedYear-- }) {
                         Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_year", lang))
                     }
                     Text(
-                        text       = selectedYear.toString(),
-                        style      = MaterialTheme.typography.titleMedium,
+                        text = selectedYear.toString(),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        textAlign  = TextAlign.Center
+                        textAlign = TextAlign.Center
                     )
                     IconButton(onClick = { selectedYear++ }) {
                         Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_year", lang))
@@ -264,26 +265,26 @@ fun MonthYearPickerDialog(
 
                 monthNames.chunked(4).forEachIndexed { rowIdx, row ->
                     Row(
-                        modifier              = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         row.forEachIndexed { colIdx, name ->
-                            val monthNum  = rowIdx * 4 + colIdx + 1
+                            val monthNum = rowIdx * 4 + colIdx + 1
                             val isSelected = monthNum == selectedMonth
                             FilterChip(
                                 selected = isSelected,
                                 border = outlinedFilterChipBorder(selected = isSelected),
-                                onClick  = { selectedMonth = monthNum },
-                                label    = {
+                                onClick = { selectedMonth = monthNum },
+                                label = {
                                     Text(
-                                        text      = name,
-                                        style     = MaterialTheme.typography.labelSmall,
+                                        text = name,
+                                        style = MaterialTheme.typography.labelSmall,
                                         textAlign = TextAlign.Center
                                     )
                                 },
-                                colors   = FilterChipDefaults.filterChipColors(
+                                colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
@@ -303,31 +304,31 @@ fun MonthYearPickerDialog(
 
 @Composable
 fun MonthNavigationHeader(
-    year:             Int,
-    month:            Int,
-    monthLabel:       String,
-    onPrev:           () -> Unit,
-    onNext:           () -> Unit,
-    modifier:         Modifier = Modifier,
-    onMonthSelected:  (year: Int, month: Int) -> Unit
+    year: Int,
+    month: Int,
+    monthLabel: String,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    onMonthSelected: (year: Int, month: Int) -> Unit
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
 
     if (showPicker) {
         MonthYearPickerDialog(
-            initialYear  = year,
+            initialYear = year,
             initialMonth = month,
-            onConfirm    = { y, m ->
+            onConfirm = { y, m ->
                 onMonthSelected(y, m)
                 showPicker = false
             },
-            onDismiss    = { showPicker = false }
+            onDismiss = { showPicker = false }
         )
     }
 
     Row(
-        modifier              = modifier.fillMaxWidth(),
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         val lang = LocalAppLanguage.current
@@ -335,14 +336,14 @@ fun MonthNavigationHeader(
             Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
         }
         Text(
-            text       = monthLabel,
-            style      = MaterialTheme.typography.titleMedium,
+            text = monthLabel,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            textAlign  = TextAlign.Center,
-            modifier   = Modifier
+            textAlign = TextAlign.Center,
+            modifier = Modifier
                 .weight(1f)
                 .clickable(
-                    role         = Role.Button,
+                    role = Role.Button,
                     onClickLabel = AppStrings.get("calendar.choose_month", lang)
                 ) { showPicker = true }
         )

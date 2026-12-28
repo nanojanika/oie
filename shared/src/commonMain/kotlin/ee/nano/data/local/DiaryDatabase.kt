@@ -13,7 +13,7 @@ import ee.nano.domain.model.*
 import kotlin.time.Clock
 
 @Database(
-    entities  = [
+    entities = [
         DiaryEntry::class,
         SymptomRecord::class,
         DiarySymptom::class,
@@ -25,7 +25,7 @@ import kotlin.time.Clock
         PendingRemoteCleanup::class,
         SavedPollenMeasurement::class
     ],
-    version   = 21,
+    version = 21,
     exportSchema = true
 )
 @ColumnTypeConverters(DiaryConverters::class)
@@ -45,10 +45,31 @@ abstract class DiaryDatabase : RoomDatabase() {
             driver: SQLiteDriver,
         ): DiaryDatabase =
             builder
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
-            .addCallback(PrepopulateCallback())
-            .setDriver(driver)
-            .build()
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10,
+                    MIGRATION_10_11,
+                    MIGRATION_11_12,
+                    MIGRATION_12_13,
+                    MIGRATION_13_14,
+                    MIGRATION_14_15,
+                    MIGRATION_15_16,
+                    MIGRATION_16_17,
+                    MIGRATION_17_18,
+                    MIGRATION_18_19,
+                    MIGRATION_19_20,
+                    MIGRATION_20_21
+                )
+                .addCallback(PrepopulateCallback())
+                .setDriver(driver)
+                .build()
 
         @Suppress("MagicNumber")
         val MIGRATION_20_21 = object : Migration(20, 21) {
@@ -318,7 +339,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                 newSymptoms.forEach { (name, icon) ->
                     connection.execSQL(
                         "INSERT INTO symptom_records (name_et, icon, is_custom) SELECT ?, ?, 0 " +
-                        "WHERE NOT EXISTS (SELECT 1 FROM symptom_records WHERE TRIM(name_et) = ?)",
+                            "WHERE NOT EXISTS (SELECT 1 FROM symptom_records WHERE TRIM(name_et) = ?)",
                         arrayOf(name, icon, name)
                     )
                 }
@@ -393,7 +414,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeIcon = icon.replace("'", "''")
                     connection.execSQL(
                         "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
-                        "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
+                            "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }
             }
@@ -499,7 +520,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeIcon = icon.replace("'", "''")
                     connection.execSQL(
                         "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
-                        "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
+                            "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }
             }

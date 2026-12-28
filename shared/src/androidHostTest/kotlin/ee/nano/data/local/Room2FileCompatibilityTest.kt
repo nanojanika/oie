@@ -118,8 +118,22 @@ class Room2FileCompatibilityTest {
         assertEquals(8, dao.getAllMedicationsUnfilteredOnce().count { !it.isCustom })
         assertEquals(
             MedicationEntry(
-                1, OWN_RECORD, "2026-05-01", null, MedicationStatus.ACTIVE, "hommikul", 6000, true, 1, "08:30", null,
-                ReminderType.WEEKDAYS, "MON,WED", null, SyncState.SYNCED, 6000
+                1,
+                OWN_RECORD,
+                "2026-05-01",
+                null,
+                MedicationStatus.ACTIVE,
+                "hommikul",
+                6000,
+                true,
+                1,
+                "08:30",
+                null,
+                ReminderType.WEEKDAYS,
+                "MON,WED",
+                null,
+                SyncState.SYNCED,
+                6000
             ),
             dao.getMedicationEntry(1)
         )
@@ -164,7 +178,10 @@ class Room2FileCompatibilityTest {
 
     @Test
     fun `the open re-creates guard triggers the file lost, through the callback`() = runBlocking {
-        onFixture { execSQL("DROP TRIGGER diary_entries_one_self_entry_per_date_insert"); execSQL("DROP TRIGGER symptom_marks_one_self_mark_per_date_update") }
+        onFixture {
+            execSQL("DROP TRIGGER diary_entries_one_self_entry_per_date_insert")
+            execSQL("DROP TRIGGER symptom_marks_one_self_mark_per_date_update")
+        }
 
         val sqlite = RoomSql(database())
 

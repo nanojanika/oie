@@ -79,12 +79,12 @@ fun AppShell(
     launchNavigation: LaunchNavigation? = null,
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
-    val syncVm:         SyncViewModel           = metroViewModel()
-    val appViewModel:   AppViewModel            = metroViewModel()
+    val syncVm: SyncViewModel = metroViewModel()
+    val appViewModel: AppViewModel = metroViewModel()
 
-    val profile         by appViewModel.profile.collectAsStateWithLifecycle()
+    val profile by appViewModel.profile.collectAsStateWithLifecycle()
     val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
-    val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
+    val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
     val accountDeletionRunning by appViewModel.accountDeletionRunning.collectAsStateWithLifecycle()
 
     NotificationCategoriesLanguageEffect(currentLanguage)
@@ -95,8 +95,8 @@ fun AppShell(
     val homeSection = startSection(setupPending = !profile.isSetUp, startView = profile.resolvedStartView)
 
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
-    var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
-    var showEditProfile   by rememberSaveable { mutableStateOf(false) }
+    var diarySubTabName by rememberSaveable { mutableStateOf(initialSubTabName) }
+    var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var courseFocus by rememberSaveable(stateSaver = CourseFocus.Saver) { mutableStateOf<CourseFocus?>(null) }
     LaunchedEffect(courseFocus?.token) {
         val focus = courseFocus ?: return@LaunchedEffect
@@ -140,56 +140,58 @@ fun AppShell(
     }
 
     val activeSection = NavSection.valueOf(activeSectionName)
-    val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
+    val diarySubTab = DiarySubTab.valueOf(diarySubTabName)
 
     val undoController = rememberAppUndoController()
 
     ProvideAppWindow {
-    CompositionLocalProvider(
-        LocalAppLanguage provides currentLanguage,
-        LocalUndoController provides undoController,
-        LocalAppClock provides appViewModel.clock
-    ) {
-        val navigation = shellNavigation(rememberWindowSizeClass())
+        CompositionLocalProvider(
+            LocalAppLanguage provides currentLanguage,
+            LocalUndoController provides undoController,
+            LocalAppClock provides appViewModel.clock
+        ) {
+            val navigation = shellNavigation(rememberWindowSizeClass())
 
-        val systemMessages by appViewModel.systemMessages.collectAsStateWithLifecycle()
-        val dismissedMessageIds by appViewModel.dismissedMessageIds.collectAsStateWithLifecycle()
-        dialogSystemMessage(systemMessages, dismissedMessageIds)?.let { SystemMessageDialog(it, onDismiss = appViewModel::dismissSystemMessage) }
+            val systemMessages by appViewModel.systemMessages.collectAsStateWithLifecycle()
+            val dismissedMessageIds by appViewModel.dismissedMessageIds.collectAsStateWithLifecycle()
+            dialogSystemMessage(systemMessages, dismissedMessageIds)?.let { SystemMessageDialog(it, onDismiss = appViewModel::dismissSystemMessage) }
 
-        if (showEditProfile) {
-            PlatformBackHandler { showEditProfile = false }
-            ProfileEditorRoute(viewModel = metroViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
-        } else AccountDeletionGate(running = accountDeletionRunning) {
-            ShellScaffold(
-                navigation    = navigation,
-                activeSection = activeSection,
-                startSection  = homeSection,
-                onSelect      = { activeSectionName = it.name },
-                sectionKey    = sectionStateKey(activeSection, sectionGenerations),
-                sectionStates = sectionStates
-            ) {
-                SectionContent(
-                    activeSection       = activeSection,
-                    diarySubTab         = diarySubTab,
-                    onDiarySubTabChanged = { diarySubTabName = it.name },
-                    selection           = selection,
-                    onEditProfile       = { showEditProfile = true },
-                    onLanguageChanged   = appViewModel::setLanguage,
-                    themeMode           = themeMode,
-                    onThemeModeChanged  = appViewModel::setThemeMode,
-                    onStartViewChanged  = appViewModel::setStartView,
-                    onDiaryTabChanged   = { newTab ->
-                        appViewModel.setDiaryTab(newTab)
-                        diarySubTabName = newTab.name
-                    },
-                    onOpenDiary = { activeSectionName = DIARY.name },
-                    courseFocus = courseFocus?.takeIf { it.isLive() },
-                    onCourseFocused = { courseFocus = null }
-                )
+            if (showEditProfile) {
+                PlatformBackHandler { showEditProfile = false }
+                ProfileEditorRoute(viewModel = metroViewModel<ProfileEditorViewModel>(), onClose = { showEditProfile = false })
+            } else {
+                AccountDeletionGate(running = accountDeletionRunning) {
+                    ShellScaffold(
+                        navigation = navigation,
+                        activeSection = activeSection,
+                        startSection = homeSection,
+                        onSelect = { activeSectionName = it.name },
+                        sectionKey = sectionStateKey(activeSection, sectionGenerations),
+                        sectionStates = sectionStates
+                    ) {
+                        SectionContent(
+                            activeSection = activeSection,
+                            diarySubTab = diarySubTab,
+                            onDiarySubTabChanged = { diarySubTabName = it.name },
+                            selection = selection,
+                            onEditProfile = { showEditProfile = true },
+                            onLanguageChanged = appViewModel::setLanguage,
+                            themeMode = themeMode,
+                            onThemeModeChanged = appViewModel::setThemeMode,
+                            onStartViewChanged = appViewModel::setStartView,
+                            onDiaryTabChanged = { newTab ->
+                                appViewModel.setDiaryTab(newTab)
+                                diarySubTabName = newTab.name
+                            },
+                            onOpenDiary = { activeSectionName = DIARY.name },
+                            courseFocus = courseFocus?.takeIf { it.isLive() },
+                            onCourseFocused = { courseFocus = null }
+                        )
+                    }
+                }
             }
         }
     }
-}
 }
 
 internal fun courseFocusOf(
@@ -219,14 +221,14 @@ internal fun SaveableStateHolder.restartSections(sections: Collection<NavSection
 
 @Composable
 internal fun ShellScaffold(
-    navigation:    ShellNavigation,
+    navigation: ShellNavigation,
     activeSection: NavSection,
-    startSection:  NavSection,
-    onSelect:      (NavSection) -> Unit,
-    modifier:      Modifier = Modifier,
-    sectionKey:    String = activeSection.name,
+    startSection: NavSection,
+    onSelect: (NavSection) -> Unit,
+    modifier: Modifier = Modifier,
+    sectionKey: String = activeSection.name,
     sectionStates: SaveableStateHolder = rememberSaveableStateHolder(),
-    section:       @Composable () -> Unit
+    section: @Composable () -> Unit
 ) {
     PlatformBackHandler(enabled = activeSection != startSection) { onSelect(startSection) }
     Scaffold(
@@ -262,22 +264,22 @@ internal fun Modifier.shellContentPadding(innerPadding: PaddingValues): Modifier
 
 @Composable
 private fun SectionContent(
-    activeSection:       NavSection,
-    diarySubTab:         DiarySubTab,
+    activeSection: NavSection,
+    diarySubTab: DiarySubTab,
     onDiarySubTabChanged: (DiarySubTab) -> Unit,
-    selection:           SharedSelectionActions,
-    onEditProfile:       () -> Unit,
-    onLanguageChanged:   (AppLanguage) -> Unit,
-    themeMode:           ThemeMode,
-    onThemeModeChanged:  (ThemeMode) -> Unit,
-    onStartViewChanged:  (StartView) -> Unit,
-    onDiaryTabChanged:   (DiarySubTab) -> Unit,
-    onOpenDiary:         () -> Unit,
-    courseFocus:         CourseFocus?,
-    onCourseFocused:     () -> Unit
+    selection: SharedSelectionActions,
+    onEditProfile: () -> Unit,
+    onLanguageChanged: (AppLanguage) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChanged: (ThemeMode) -> Unit,
+    onStartViewChanged: (StartView) -> Unit,
+    onDiaryTabChanged: (DiarySubTab) -> Unit,
+    onOpenDiary: () -> Unit,
+    courseFocus: CourseFocus?,
+    onCourseFocused: () -> Unit
 ) {
     when (activeSection) {
-        POLLEN          -> PollenRoute(
+        POLLEN -> PollenRoute(
             viewModel = metroViewModel<PollenViewModel>(),
             selection = selection,
             onLanguageChanged = onLanguageChanged
@@ -287,16 +289,16 @@ private fun SectionContent(
             selection = selection,
             onLanguageChanged = onLanguageChanged
         )
-        DIARY           -> CalendarRoute(
-            viewModel     = metroViewModel<CalendarViewModel>(),
-            selection     = selection,
-            activeSubTab  = diarySubTab,
+        DIARY -> CalendarRoute(
+            viewModel = metroViewModel<CalendarViewModel>(),
+            selection = selection,
+            activeSubTab = diarySubTab,
             onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged,
-            courseFocus   = courseFocus,
+            courseFocus = courseFocus,
             onCourseFocused = onCourseFocused
         )
-        ANALYSIS        -> AnalysisRoute(
+        ANALYSIS -> AnalysisRoute(
             dataViewModel = metroViewModel<AnalysisDataViewModel>(),
             correlationViewModel = metroViewModel<CorrelationViewModel>(),
             timelineViewModel = metroViewModel<EffectivenessTimelineViewModel>(),
@@ -304,14 +306,14 @@ private fun SectionContent(
             onLanguageChanged = onLanguageChanged,
             onOpenDiary = onOpenDiary
         )
-        SETTINGS        -> SettingsRoute(
-            viewModel           = metroViewModel<SettingsViewModel>(),
-            themeMode           = themeMode,
-            onThemeModeChanged  = onThemeModeChanged,
-            onEditProfile       = onEditProfile,
-            onLanguageChanged   = onLanguageChanged,
-            onStartViewChanged  = onStartViewChanged,
-            onDiaryTabChanged   = onDiaryTabChanged
+        SETTINGS -> SettingsRoute(
+            viewModel = metroViewModel<SettingsViewModel>(),
+            themeMode = themeMode,
+            onThemeModeChanged = onThemeModeChanged,
+            onEditProfile = onEditProfile,
+            onLanguageChanged = onLanguageChanged,
+            onStartViewChanged = onStartViewChanged,
+            onDiaryTabChanged = onDiaryTabChanged
         )
     }
 }

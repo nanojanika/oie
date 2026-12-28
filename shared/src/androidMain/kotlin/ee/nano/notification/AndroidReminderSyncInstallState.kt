@@ -14,4 +14,3 @@ internal class AndroidReminderSyncInstallState(
 
     override fun markReminderReplanDone() = marker.markDone()
 }
-

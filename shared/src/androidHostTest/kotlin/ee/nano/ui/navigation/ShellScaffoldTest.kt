@@ -155,7 +155,13 @@ class ShellScaffoldTest {
             if (editorOpen) {
                 Text("editor")
             } else {
-                ShellScaffold(navigation = ShellNavigation.BAR, activeSection = NavSection.ANALYSIS, startSection = NavSection.POLLEN, onSelect = {}, sectionStates = sectionStates) {
+                ShellScaffold(
+                    navigation = ShellNavigation.BAR,
+                    activeSection = NavSection.ANALYSIS,
+                    startSection = NavSection.POLLEN,
+                    onSelect = {},
+                    sectionStates = sectionStates
+                ) {
                     var taps by rememberSaveable { mutableIntStateOf(0) }
                     Button(onClick = { taps++ }) { Text("taps $taps") }
                 }
@@ -174,8 +180,12 @@ class ShellScaffoldTest {
         show {
             val sectionStates = rememberSaveableStateHolder()
             ShellScaffold(
-                navigation = ShellNavigation.BAR, activeSection = NavSection.DIARY, startSection = NavSection.DIARY, onSelect = {},
-                sectionKey = sectionStateKey(NavSection.DIARY, generations), sectionStates = sectionStates
+                navigation = ShellNavigation.BAR,
+                activeSection = NavSection.DIARY,
+                startSection = NavSection.DIARY,
+                onSelect = {},
+                sectionKey = sectionStateKey(NavSection.DIARY, generations),
+                sectionStates = sectionStates
             ) {
                 var taps by rememberSaveable { mutableIntStateOf(0) }
                 Button(onClick = { taps++ }) { Text("taps $taps") }

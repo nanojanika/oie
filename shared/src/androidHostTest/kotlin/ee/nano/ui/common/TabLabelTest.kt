@@ -36,8 +36,10 @@ class TabLabelTest {
 
     private fun assertWhole(text: String) {
         val layout = layoutOf(text)
-        assertTrue("$text: ${layout.lineCount} lines, ellipsized ${layout.isLineEllipsized(0)}, overflow ${layout.hasVisualOverflow}",
-            layout.lineCount == 1 && !layout.isLineEllipsized(0) && !layout.hasVisualOverflow)
+        assertTrue(
+            "$text: ${layout.lineCount} lines, ellipsized ${layout.isLineEllipsized(0)}, overflow ${layout.hasVisualOverflow}",
+            layout.lineCount == 1 && !layout.isLineEllipsized(0) && !layout.hasVisualOverflow
+        )
     }
 
     @Test

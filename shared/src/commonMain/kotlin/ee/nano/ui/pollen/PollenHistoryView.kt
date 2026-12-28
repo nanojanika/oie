@@ -56,14 +56,14 @@ import androidx.compose.ui.platform.testTag
 
 @Composable
 fun PollenHistoryView(
-    measurements:      List<PollenMeasurement>,
-    modifier:          Modifier = Modifier,
-    markedDates:       Set<String> = emptySet(),
+    measurements: List<PollenMeasurement>,
+    modifier: Modifier = Modifier,
+    markedDates: Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptomsByDate:    Map<String, List<String>> = emptyMap(),
-    lastMeasuredDate:  String? = null,
-    dateRange:         DateRange? = null,
-    station:           PollenStation = PollenStation.DEFAULT
+    symptomsByDate: Map<String, List<String>> = emptyMap(),
+    lastMeasuredDate: String? = null,
+    dateRange: DateRange? = null,
+    station: PollenStation = PollenStation.DEFAULT
 ) {
     val lang = LocalAppLanguage.current
     val readingsByDayNewestFirst = measurements
@@ -91,7 +91,7 @@ fun PollenHistoryView(
 
             item {
                 Text(
-                    text  = AppStrings.get("history.daily_readings", lang),
+                    text = AppStrings.get("history.daily_readings", lang),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     fontWeight = FontWeight.SemiBold,
@@ -103,17 +103,17 @@ fun PollenHistoryView(
                 val pairs = readingsByDayNewestFirst.chunked(2)
                 items(pairs, key = { it.first().key }) { pair ->
                     Row(
-                        modifier              = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         pair.forEach { (dateIso, readings) ->
                             Box(modifier = Modifier.weight(1f)) {
                                 DayCard(
-                                    dateIso           = dateIso,
-                                    readings          = readings,
-                                    isMarked          = dateIso in markedDates,
+                                    dateIso = dateIso,
+                                    readings = readings,
+                                    isMarked = dateIso in markedDates,
                                     medicationPeriods = medicationPeriods,
-                                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
+                                    symptoms = symptomsByDate[dateIso] ?: emptyList()
                                 )
                             }
                         }
@@ -123,11 +123,11 @@ fun PollenHistoryView(
             } else {
                 items(readingsByDayNewestFirst, key = { it.key }) { (dateIso, readings) ->
                     DayCard(
-                        dateIso           = dateIso,
-                        readings          = readings,
-                        isMarked          = dateIso in markedDates,
+                        dateIso = dateIso,
+                        readings = readings,
+                        isMarked = dateIso in markedDates,
                         medicationPeriods = medicationPeriods,
-                        symptoms          = symptomsByDate[dateIso] ?: emptyList()
+                        symptoms = symptomsByDate[dateIso] ?: emptyList()
                     )
                 }
             }
@@ -141,34 +141,33 @@ private val TWO_COLUMN_MIN_WIDTH = 600.dp
 
 @Composable
 private fun DayCard(
-    dateIso:           String,
-    readings:          List<PollenMeasurement>,
-    isMarked:          Boolean = false,
+    dateIso: String,
+    readings: List<PollenMeasurement>,
+    isMarked: Boolean = false,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptoms:          List<String> = emptyList()
+    symptoms: List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
-    val displayDate   = DateUtils.isoToDisplay(dateIso)
-    val totalIndex    = readings.dayTotal()
+    val displayDate = DateUtils.isoToDisplay(dateIso)
+    val totalIndex = readings.dayTotal()
     val totalSeverity = readings.totalSeverity()
 
     StandardCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Spacing.md)) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    verticalAlignment    = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text       = displayDate,
-                        style      = MaterialTheme.typography.titleSmall,
+                        text = displayDate,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color      = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (isMarked) {
                         MarkedDayBadge()
@@ -198,7 +197,7 @@ private fun DayCard(
 
                 if (readings.all { (it.concentration ?: 0f) == 0f }) {
                     Text(
-                        text  = AppStrings.get("severity.none", lang),
+                        text = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.cardHintText(0.40f)
                     )
@@ -222,11 +221,11 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
     ) {
         OhuseirePollenLevelBadge(severity = severity, sizeDp = 14, modifier = Modifier.describedByParent())
         Text(
-            text       = "Σ $total",
-            style      = MaterialTheme.typography.labelSmall,
+            text = "Σ $total",
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color      = severity.textColor(MaterialTheme.colorScheme),
-            modifier   = Modifier.describedByParent()
+            color = severity.textColor(MaterialTheme.colorScheme),
+            modifier = Modifier.describedByParent()
         )
         LevelWord(severity, Modifier.testTag(TOTAL_CHIP_LEVEL_TAG).describedByParent())
     }
@@ -236,23 +235,23 @@ private fun TotalIndexChip(total: Int, severity: PollenSeverity) {
 private fun IndicatorChip(measurement: PollenMeasurement) {
     val lang = LocalAppLanguage.current
     val indicator = PollenIndicator.fromId(measurement.indicator)
-    val severity  = PollenSeverity.fromMeasured(measurement.concentration, indicator)
+    val severity = PollenSeverity.fromMeasured(measurement.concentration, indicator)
 
     SpeciesLevelChip(
-        icon     = indicator?.icon ?: "🌿",
-        name     = indicator?.displayName(lang) ?: AppStrings.get("timeline.pollen.unknown", lang),
-        value    = measurement.value,
+        icon = indicator?.icon ?: "🌿",
+        name = indicator?.displayName(lang) ?: AppStrings.get("timeline.pollen.unknown", lang),
+        value = measurement.value,
         severity = severity
     )
 }
 
 @Composable
 internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>, modifier: Modifier = Modifier) {
-    val visible  = medications.take(2)
+    val visible = medications.take(2)
     val overflow = medications.size - visible.size
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
     ) {
         visible.forEach { med ->
@@ -262,17 +261,17 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>, modi
                 color = color.copy(alpha = 0.12f)
             ) {
                 Text(
-                    text     = med.category.icon,
-                    style    = MaterialTheme.typography.labelSmall,
+                    text = med.category.icon,
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 3.dp, vertical = Spacing.xxs)
                 )
             }
         }
         if (overflow > 0) {
             Text(
-                text     = "+$overflow",
-                style    = MaterialTheme.typography.labelExtraSmall,
-                color    = MedicationGrey
+                text = "+$overflow",
+                style = MaterialTheme.typography.labelExtraSmall,
+                color = MedicationGrey
             )
         }
     }
@@ -287,10 +286,10 @@ internal fun MarkedDayBadge(modifier: Modifier = Modifier) {
         color = markColor.copy(alpha = MarkedDayBadgeTintAlpha)
     ) {
         Text(
-            text     = MARKED_DAY_ICON,
-            style    = MaterialTheme.typography.titleSmall,
+            text = MARKED_DAY_ICON,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
-            color    = markColor,
+            color = markColor,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = Spacing.xxs)
         )
     }

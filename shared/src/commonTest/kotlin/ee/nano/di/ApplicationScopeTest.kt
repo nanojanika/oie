@@ -47,8 +47,16 @@ class ApplicationScopeTest {
     @Test
     fun `an uncaught failure is logged and the other children keep running`() {
         var siblingTicks = 0
-        val sibling = scope.launch { repeat(3) { delay(1_000); siblingTicks++ } }
-        val failing = scope.launch { delay(500); error("boom") }
+        val sibling = scope.launch {
+            repeat(3) {
+                delay(1_000)
+                siblingTicks++
+            }
+        }
+        val failing = scope.launch {
+            delay(500)
+            error("boom")
+        }
 
         scheduler.advanceUntilIdle()
 

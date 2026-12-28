@@ -50,9 +50,13 @@ class DependentLocalCleanupTest {
     private var holds: RemovedDependentHolds? = null
 
     private fun holding() {
-        holds = RemovedDependentHolds(personCache, object : IClock {
-            override fun nowInstant(): Instant = Instant.fromEpochMilliseconds(now)
-        }, replanReminders = { hookCalls += "replan" })
+        holds = RemovedDependentHolds(
+            personCache,
+            object : IClock {
+                override fun nowInstant(): Instant = Instant.fromEpochMilliseconds(now)
+            },
+            replanReminders = { hookCalls += "replan" }
+        )
     }
 
     private lateinit var manager: ProfileSyncManager
@@ -79,12 +83,20 @@ class DependentLocalCleanupTest {
             }
         }
         cleanup = DependentLocalCleanup(
-            this, manager, failingWipe,
+            this,
+            manager,
+            failingWipe,
             DependentLocalCleanup.Hooks(
                 removeListeners = { hookCalls += "removeListeners:$it" },
-                cancelReminders = { hookCalls += "cancelReminders:$it"; cancelReminders(it) },
+                cancelReminders = {
+                    hookCalls += "cancelReminders:$it"
+                    cancelReminders(it)
+                },
                 forgetSyncedData = { hookCalls += "forgetSyncedData:$it" },
-                db = { dbReads++; fake.db },
+                db = {
+                    dbReads++
+                    fake.db
+                },
                 setLastError = { errors += it },
                 toListAgain = { it in toListAgain },
             ),

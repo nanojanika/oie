@@ -66,11 +66,20 @@ class ForecastUiStateTest {
     private val sync = FakeSyncRoles()
 
     private fun viewModel(
-        repository: FakeForecastRepository = FakeForecastRepository(snapshotsByLocation = PollenForecastLocation.entries.associate { it.locationId to snapshot(it.locationId) }),
+        repository: FakeForecastRepository = FakeForecastRepository(
+            snapshotsByLocation = PollenForecastLocation.entries.associate {
+                it.locationId to snapshot(it.locationId)
+            }
+        ),
         dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
         savedState: SavedStateHandle = SavedStateHandle()
     ) = pollenForecastViewModel(
-        repository = repository, profileRepository = profile, contextRepo = context, dayMarks = dayMarks, sync = sync, savedState = savedState
+        repository = repository,
+        profileRepository = profile,
+        contextRepo = context,
+        dayMarks = dayMarks,
+        sync = sync,
+        savedState = savedState
     )
 
     private fun PollenForecastViewModel.collect() {
@@ -127,7 +136,10 @@ class ForecastUiStateTest {
     fun `entry and Refresh reload the overlays`() {
         var loads = 0
         val dayMarks = mockk<IDayMarkRepository>()
-        coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers { loads++; emptyList() }
+        coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers {
+            loads++
+            emptyList()
+        }
         val vm = viewModel(dayMarks = dayMarks)
         vm.collect()
         vm.onScreenShown()
@@ -279,19 +291,41 @@ class ForecastUiStateTest {
     }
 
     private fun snapshot(locationId: String) = PollenForecastSnapshot(
-        locationId = locationId, locationName = locationId, source = "Open-Meteo/CAMS", runId = null,
-        modelRunAt = "${today}T08:00:00Z", validFrom = null, validTo = null, aggregationMethod = null, thresholdVersion = null,
-        coverageStatus = null, partial = false, speciesDispositions = emptyMap(),
-        missingSpecies = emptyList(), failedSpecies = emptyList(), failedLocations = emptyList(),
+        locationId = locationId,
+        locationName = locationId,
+        source = "Open-Meteo/CAMS",
+        runId = null,
+        modelRunAt = "${today}T08:00:00Z",
+        validFrom = null,
+        validTo = null,
+        aggregationMethod = null,
+        thresholdVersion = null,
+        coverageStatus = null,
+        partial = false,
+        speciesDispositions = emptyMap(),
+        missingSpecies = emptyList(),
+        failedSpecies = emptyList(),
+        failedLocations = emptyList(),
         days = listOf(day(today), day(tomorrow))
     )
 
     private fun day(date: String) = PollenForecastDay(
-        date = date, validFrom = null, validTo = null,
+        date = date,
+        validFrom = null,
+        validTo = null,
         species = listOf(
             PollenForecastSpecies(
-                speciesKey = "BIRCH", labelEt = "Kask", labelEn = "Birch", value = 12.0, unit = "grains/m3", trend = null,
-                quality = null, isAvailable = true, disposition = ForecastDisposition.AVAILABLE, visibility = "visible", forecastLabel = null
+                speciesKey = "BIRCH",
+                labelEt = "Kask",
+                labelEn = "Birch",
+                value = 12.0,
+                unit = "grains/m3",
+                trend = null,
+                quality = null,
+                isAvailable = true,
+                disposition = ForecastDisposition.AVAILABLE,
+                visibility = "visible",
+                forecastLabel = null
             )
         )
     )

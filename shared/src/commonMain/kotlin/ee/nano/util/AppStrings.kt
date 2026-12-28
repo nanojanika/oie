@@ -32,18 +32,18 @@ object AppStrings {
         return if (count != 1 && strings.containsKey(pluralKey)) get(pluralKey, lang) else get(key, lang)
     }
 
-    private val strings: Map<String, Map<AppLanguage, String>> = 
-        NavStrings + 
-        ForecastStrings + 
-        PollenStrings + 
-        DiaryStrings + 
-        MedicationStrings + 
-        AnalysisStrings + 
-        SettingsStrings + 
-        CommonStrings + 
-        NotificationStrings + 
-        EffectivenessStrings +
-        OverlapFilterStrings
+    private val strings: Map<String, Map<AppLanguage, String>> =
+        NavStrings +
+            ForecastStrings +
+            PollenStrings +
+            DiaryStrings +
+            MedicationStrings +
+            AnalysisStrings +
+            SettingsStrings +
+            CommonStrings +
+            NotificationStrings +
+            EffectivenessStrings +
+            OverlapFilterStrings
 
     fun weekdays(lang: AppLanguage): List<String> =
         if (lang == AppLanguage.EN) listOf("M", "T", "W", "T", "F", "S", "S")

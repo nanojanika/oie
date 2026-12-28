@@ -176,6 +176,7 @@ class SeverityThresholdsSheetTest {
 
     private fun rotateToLandscape() {
         val activity = composeRule.activity
+
         @Suppress("DEPRECATION")
         val rotation = activity.windowManager.defaultDisplay.rotation
         val sideways = rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270

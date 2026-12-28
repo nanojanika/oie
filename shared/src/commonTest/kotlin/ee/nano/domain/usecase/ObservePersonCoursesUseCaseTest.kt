@@ -28,7 +28,8 @@ class ObservePersonCoursesUseCaseTest {
     @Test
     fun `past - current and coming courses are listed - the newest start first`() = runTest {
         val medications = FakeMedicationRepository(
-            listOf(drops), listOf(course(1L, "2024-05-01", "2024-06-01"), course(2L, "2027-05-01"), course(4L, "2026-12-01"))
+            listOf(drops),
+            listOf(course(1L, "2024-05-01", "2024-06-01"), course(2L, "2027-05-01"), course(4L, "2026-12-01"))
         )
 
         assertEquals(listOf(2L, 4L, 1L), courses(medications).courses.map { it.courseId })

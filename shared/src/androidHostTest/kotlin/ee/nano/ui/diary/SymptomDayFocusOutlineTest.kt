@@ -55,7 +55,15 @@ class SymptomDayFocusOutlineTest {
         inputModes = LocalInputModeManager.current
         MaterialTheme {
             Row(Modifier.width(240.dp).background(Color.White)) {
-                SymptomDayCell(day = day, isMarked = false, isReadOnly = readOnly.value, modifier = Modifier.weight(1f), focusRequester = requester, onClick = {}, onLongClick = {})
+                SymptomDayCell(
+                    day = day,
+                    isMarked = false,
+                    isReadOnly = readOnly.value,
+                    modifier = Modifier.weight(1f),
+                    focusRequester = requester,
+                    onClick = {},
+                    onLongClick = {}
+                )
                 SymptomDayCell(day = other, isMarked = false, isReadOnly = readOnly.value, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
             }
         }
@@ -68,8 +76,11 @@ class SymptomDayFocusOutlineTest {
         val full = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         composeRule.runOnUiThread { root.draw(Canvas(full)) }
         val crop = Bitmap.createBitmap(
-            full, cell.left.roundToInt(), cell.top.roundToInt(),
-            (cell.width.roundToInt()).coerceAtLeast(1), (cell.height.roundToInt()).coerceAtLeast(1)
+            full,
+            cell.left.roundToInt(),
+            cell.top.roundToInt(),
+            (cell.width.roundToInt()).coerceAtLeast(1),
+            (cell.height.roundToInt()).coerceAtLeast(1)
         ).asImageBitmap().toPixelMap()
         var dark = 0
         for (y in 0 until crop.height) for (x in 0 until crop.width) {

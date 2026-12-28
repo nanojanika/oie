@@ -200,9 +200,21 @@ class LaunchNavigationOnceTest {
     }
 
     private fun reminderPayload() = ReminderPayload(
-        entryId = 7L, medicationId = 1L, medicationName = "", notes = "", triggerMillis = 0L,
-        targetUid = "child-uid", targetName = "Mia", isSnooze = false, reminderType = ReminderType.entries.first(),
-        reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null,
+        entryId = 7L,
+        medicationId = 1L,
+        medicationName = "",
+        notes = "",
+        triggerMillis = 0L,
+        targetUid = "child-uid",
+        targetName = "Mia",
+        isSnooze = false,
+        reminderType = ReminderType.entries.first(),
+        reminderTime = "08:00",
+        intervalDays = 1,
+        weekdays = "",
+        startDate = null,
+        endDate = null,
+        remoteId = null,
         isCustom = false
     )
 

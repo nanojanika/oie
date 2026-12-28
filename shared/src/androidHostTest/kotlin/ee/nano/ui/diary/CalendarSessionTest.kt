@@ -116,7 +116,11 @@ class CalendarSessionTest {
     fun `switching the person runs the person hook first, a renamed person reloads without it, and no change does nothing`() {
         val order = mutableListOf<String>()
         lateinit var tracked: CalendarSession
-        tracked = CalendarSession(today = { "2026-05-15" }, station = PollenStation.TARTU, reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" })
+        tracked = CalendarSession(
+            today = { "2026-05-15" },
+            station = PollenStation.TARTU,
+            reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" }
+        )
         val hook = { order += "person changed from ${tracked.activeTargetUid}" }
 
         tracked.setActiveTarget("child", "Mia", hook)

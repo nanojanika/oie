@@ -94,15 +94,15 @@ class SetupScreenTitleSemanticsTest {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
                     SetupScreen(
-                        existingProfile          = existingProfile,
-                        onCancel                 = if (withCancel) ({}) else null,
-                        onRequestRoleChange      = {},
-                        onDeleteAccount          = {},
+                        existingProfile = existingProfile,
+                        onCancel = if (withCancel) ({}) else null,
+                        onRequestRoleChange = {},
+                        onDeleteAccount = {},
                         onRequestAccountDeletion = {},
-                        hasLinkedParents         = allSections,
-                        linkedParentsLoaded      = true,
-                        hasOwnRemoteData         = allSections,
-                        ownDataState             = OwnDataState.READY
+                        hasLinkedParents = allSections,
+                        linkedParentsLoaded = true,
+                        hasOwnRemoteData = allSections,
+                        ownDataState = OwnDataState.READY
                     ) {}
                 }
             }

@@ -83,8 +83,13 @@ class RowOpensOnTapTest {
     fun `a course in the list opens from its whole row, and marking a dose does not open it`() {
         show {
             MedicationListSection(
-                entries = listOf(course), medications = listOf(med), onEdit = { opened++ }, onDelete = {}, onAdd = {},
-                today = "2026-05-03", onMarkTaken = { taken++ }
+                entries = listOf(course),
+                medications = listOf(med),
+                onEdit = { opened++ },
+                onDelete = {},
+                onAdd = {},
+                today = "2026-05-03",
+                onMarkTaken = { taken++ }
             )
         }
         assertRowOpens("Mymed", "action.edit")
@@ -99,9 +104,17 @@ class RowOpensOnTapTest {
     fun `a course in the day sheet opens from its whole row, and marking a dose does not open it`() {
         show {
             MedicationDayContent(
-                dateStr = "2026-05-03", entries = listOf(course), medications = mapOf(1L to med),
-                localEntryIds = setOf(5L), takenEntryIds = emptySet(), onMarkTaken = { taken++ }, onUnmarkTaken = {},
-                onEdit = { opened++ }, onDelete = { deleted++ }, lang = lang, today = "2026-05-03"
+                dateStr = "2026-05-03",
+                entries = listOf(course),
+                medications = mapOf(1L to med),
+                localEntryIds = setOf(5L),
+                takenEntryIds = emptySet(),
+                onMarkTaken = { taken++ },
+                onUnmarkTaken = {},
+                onEdit = { opened++ },
+                onDelete = { deleted++ },
+                lang = lang,
+                today = "2026-05-03"
             )
         }
         assertRowOpens("Mymed", "action.edit")
@@ -149,8 +162,13 @@ class RowOpensOnTapTest {
     fun `a read-only course does not react to a tap`() {
         show {
             MedicationListSection(
-                entries = listOf(course), medications = listOf(med), onEdit = { opened++ }, onDelete = {}, onAdd = {},
-                today = "2026-05-03", readOnly = true
+                entries = listOf(course),
+                medications = listOf(med),
+                onEdit = { opened++ },
+                onDelete = {},
+                onAdd = {},
+                today = "2026-05-03",
+                readOnly = true
             )
         }
         assertInert("Mymed")

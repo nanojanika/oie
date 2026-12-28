@@ -55,7 +55,9 @@ class SymptomPollenValuesTest {
                                 SymptomPollenSummary(
                                     sneezing,
                                     listOf(PollenValueSummary(PollenIndicator.BIRCH, 12.5f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1)),
-                                    totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1
+                                    totalCount = 1,
+                                    medicatedCount = 0,
+                                    nonMedicatedCount = 1
                                 )
                             )
                         )
@@ -65,14 +67,20 @@ class SymptomPollenValuesTest {
         }
 
         composeRule.onNodeWithText("Päevamärge õietolmu päevadel").assertIsDisplayed()
-        
+
         val markedDayHeaderDesc = "Päevamärge, 1 kord: 0 ravimiga, 1 ravimita"
         composeRule.onNodeWithContentDescription(markedDayHeaderDesc, substring = true).assertIsDisplayed()
-        
+
         composeRule.onNodeWithContentDescription("Aevastamine, 1 kord:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Köha, 2 korda", substring = true).assertIsDisplayed()
-        
-        val markedDayPollenDesc = pollenValueAccessibilityText("Päevamärge", PollenValueSummary(PollenIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET, withLevel = true)
+
+        val markedDayPollenDesc =
+            pollenValueAccessibilityText(
+                "Päevamärge",
+                PollenValueSummary(PollenIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1),
+                AppLanguage.ET,
+                withLevel = true
+            )
         composeRule.onNodeWithContentDescription(markedDayPollenDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Aevastamine, 1 kord: 0 ravimiga, 1 ravimita"

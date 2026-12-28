@@ -11,8 +11,9 @@ class DiaryDatabaseMigrationRegistrationTest {
         repoFile("shared/src/commonMain/kotlin/ee/nano/data/local/DiaryDatabase.kt").readText()
     }
 
-    private val registrationLine by lazy {
-        source.lineSequence().first { it.contains(".addMigrations(") }
+    private val registeredMigrations by lazy {
+        val afterCall = source.substringAfter(".addMigrations(", missingDelimiterValue = "")
+        Regex("""MIGRATION_\d+_\d+""").findAll(afterCall.substringBefore(")")).map { it.value }.toSet()
     }
 
     private val declaredVersion by lazy {
@@ -36,7 +37,7 @@ class DiaryDatabaseMigrationRegistrationTest {
                 "$name is declared but never passed to addMigrations(...). Room would find no " +
                     "migration path and every device upgrading through that step would crash at " +
                     "database open.",
-                registrationLine.contains(name)
+                name in registeredMigrations
             )
         }
     }

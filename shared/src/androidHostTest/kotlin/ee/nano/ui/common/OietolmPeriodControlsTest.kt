@@ -56,7 +56,9 @@ class OietolmPeriodControlsTest {
     private val today = "2026-10-16"
 
     private val context = SelectedAppContext(
-        dateRangePreset = DateRangePreset.DAYS_7, dateRange = DateRange("2026-10-10", today), lastMeasuredDate = "2026-10-12"
+        dateRangePreset = DateRangePreset.DAYS_7,
+        dateRange = DateRange("2026-10-10", today),
+        lastMeasuredDate = "2026-10-12"
     )
 
     private val changes = mutableListOf<Triple<String, String, Boolean>>()
@@ -203,7 +205,11 @@ class OietolmPeriodControlsTest {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
                     CompactSharedContextSummary(
-                        selectedContext = custom, expanded = false, onToggleExpanded = {}, showPlace = false, showPerson = false,
+                        selectedContext = custom,
+                        expanded = false,
+                        onToggleExpanded = {},
+                        showPlace = false,
+                        showPerson = false,
                         shownPeriod = ShownPeriod(DateRange("2026-10-01", today), today)
                     )
                 }

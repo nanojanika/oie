@@ -217,9 +217,15 @@ class AppStringsTest {
 
     @Test
     fun `threshold numbers never live in the string table`() {
-        listOf("legend.severity.low", "legend.severity.moderate", "legend.severity.high",
-               "analysis.color_legend.low", "analysis.color_legend.mod",
-               "analysis.color_legend.high", "analysis.color_legend.very_high").forEach { key ->
+        listOf(
+            "legend.severity.low",
+            "legend.severity.moderate",
+            "legend.severity.high",
+            "analysis.color_legend.low",
+            "analysis.color_legend.mod",
+            "analysis.color_legend.high",
+            "analysis.color_legend.very_high"
+        ).forEach { key ->
             assertEquals(key, AppStrings.get(key, AppLanguage.ET))
         }
     }

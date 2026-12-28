@@ -49,9 +49,11 @@ object ReminderPlanning {
         entry.dayKeyedBounds()?.let { (_, end) -> nextOccurrenceUntil(entry, end, notBeforeMillis) }
 
     private fun nextOccurrenceUntil(entry: MedicationEntry, end: String?, notBeforeMillis: Long): Long? {
-        val reminderTime = (MedicationReminderTime.parseOrNull(
-            MedicationReminderTime.normalize(entry.reminderTime)
-        ) ?: DEFAULT_REMINDER_TIME).let { LocalTime(it.hour, it.minute) }
+        val reminderTime = (
+            MedicationReminderTime.parseOrNull(
+                MedicationReminderTime.normalize(entry.reminderTime)
+            ) ?: DEFAULT_REMINDER_TIME
+            ).let { LocalTime(it.hour, it.minute) }
 
         var date = Instant.fromEpochMilliseconds(notBeforeMillis).toLocalDateTime(DateUtils.APP_ZONE).date
         while (true) {

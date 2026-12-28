@@ -48,22 +48,22 @@ import ee.nano.ui.theme.Spacing
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MedicationDayBottomSheet(
-    allDates:       List<String>,
-    initialDate:    String?,
-    mergedEntries:  List<MedicationEntry>,
-    medications:    Map<Long, MedicationRecord>,
-    localEntryIds:  Set<Long>,
+    allDates: List<String>,
+    initialDate: String?,
+    mergedEntries: List<MedicationEntry>,
+    medications: Map<Long, MedicationRecord>,
+    localEntryIds: Set<Long>,
     medicationTakenLogs: List<MedicationTakenLog>,
     activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
     selectedChildUid: String?,
     onMarkTaken: (Long, String) -> Unit,
     onUnmarkTaken: (Long, Long, String) -> Unit,
-    onEdit:         (Long?, String?) -> Unit,
-    onDelete:       (MedicationEntry) -> Unit,
+    onEdit: (Long?, String?) -> Unit,
+    onDelete: (MedicationEntry) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
-    onDismiss:      () -> Unit,
-    today:          String,
-    readOnly:       Boolean = false,
+    onDismiss: () -> Unit,
+    today: String,
+    readOnly: Boolean = false,
     onAddMedication: ((String) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -126,12 +126,12 @@ fun MedicationDayBottomSheet(
                     val dialogTakenEntryIds = localTakenIds + remoteTakenIds
 
                     MedicationDayContent(
-                        dateStr       = dateStr,
-                        entries       = entriesOnDay,
-                        medications   = medications,
+                        dateStr = dateStr,
+                        entries = entriesOnDay,
+                        medications = medications,
                         localEntryIds = localEntryIds,
                         takenEntryIds = dialogTakenEntryIds,
-                        onMarkTaken   = { entryId: Long ->
+                        onMarkTaken = { entryId: Long ->
                             onMarkTaken(entryId, dateStr)
                         },
                         onUnmarkTaken = { entryId: Long ->
@@ -140,12 +140,12 @@ fun MedicationDayBottomSheet(
                             }?.id ?: 0L
                             onUnmarkTaken(entryId, logId, dateStr)
                         },
-                        onEdit   = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
+                        onEdit = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
                         onDelete = onDelete,
-                        lang     = lang,
-                        today    = today,
+                        lang = lang,
+                        today = today,
                         readOnly = readOnly,
-                        onAdd    = onAddMedication?.let { add -> { add(dateStr) } }
+                        onAdd = onAddMedication?.let { add -> { add(dateStr) } }
                     )
                 }
                 Spacer(modifier = Modifier.height(Spacing.xxl))
@@ -157,20 +157,20 @@ fun MedicationDayBottomSheet(
 
 @Composable
 fun MedicationDayContent(
-    dateStr:       String,
-    entries:       List<MedicationEntry>,
-    medications:   Map<Long, MedicationRecord>,
+    dateStr: String,
+    entries: List<MedicationEntry>,
+    medications: Map<Long, MedicationRecord>,
     localEntryIds: Set<Long>,
     takenEntryIds: Set<Long>,
-    onMarkTaken:   (Long) -> Unit,
+    onMarkTaken: (Long) -> Unit,
     onUnmarkTaken: (Long) -> Unit,
-    onEdit:        (MedicationEntry) -> Unit,
-    onDelete:      (MedicationEntry) -> Unit,
-    lang:          AppLanguage,
-    today:         String,
-    modifier:      Modifier = Modifier,
-    readOnly:      Boolean = false,
-    onAdd:         (() -> Unit)? = null
+    onEdit: (MedicationEntry) -> Unit,
+    onDelete: (MedicationEntry) -> Unit,
+    lang: AppLanguage,
+    today: String,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    onAdd: (() -> Unit)? = null
 ) {
     var confirmDeleteEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
     val confirmDeleteEntry = confirmDeleteEntryId?.let { id -> entries.firstOrNull { it.id == id } }
@@ -182,8 +182,8 @@ fun MedicationDayContent(
             ?: AppStrings.get("med.unknown", lang)
         AlertDialog(
             onDismissRequest = { confirmDeleteEntryId = null },
-            title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
-            text             = {
+            title = { Text(AppStrings.get("med.delete_course_title", lang)) },
+            text = {
                 Text(
                     "$displayName\n" + buildString {
                         append(DateUtils.isoToDisplay(entryToDelete.startDate))
@@ -191,7 +191,7 @@ fun MedicationDayContent(
                     }
                 )
             },
-            confirmButton    = {
+            confirmButton = {
                 Button(
                     onClick = {
                         onDelete(entryToDelete)
@@ -201,7 +201,7 @@ fun MedicationDayContent(
                     shape = MaterialTheme.shapes.small
                 ) { Text(AppStrings.get("action.delete", lang)) }
             },
-            dismissButton    = {
+            dismissButton = {
                 TextButton(onClick = { confirmDeleteEntryId = null }, shape = MaterialTheme.shapes.small) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
@@ -210,7 +210,7 @@ fun MedicationDayContent(
     }
 
     Column(
-        modifier            = modifier
+        modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.lg)
@@ -229,7 +229,7 @@ fun MedicationDayContent(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text  = AppStrings.get("med.no_medications", lang),
+                    text = AppStrings.get("med.no_medications", lang),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 )
@@ -238,31 +238,31 @@ fun MedicationDayContent(
             entries.forEach { entry ->
                 val status = entry.statusOn(today)
                 val record = medications[entry.medicationId]
-                val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
+                val color = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
                 val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
                     ?: AppStrings.get("med.unknown", lang)
                 Card(
-                    modifier  = Modifier.fillMaxWidth(),
-                    shape     = MaterialTheme.shapes.medium,
-                    colors    = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
-                    border    = standardCardBorder(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
+                    border = standardCardBorder(),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
                     val courseLabel = courseA11yName(displayName, entry, status, lang)
                     Row(
-                        modifier              = Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .opensOnTap(AppStrings.get("action.edit", lang), enabled = !readOnly) { onEdit(entry) }
                             .semantics { if (!readOnly) contentDescription = courseLabel }
                             .padding(horizontal = 10.dp, vertical = Spacing.sm),
-                        verticalAlignment     = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = EmojiSize.Row)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text       = displayName,
-                                style      = MaterialTheme.typography.bodySmall,
+                                text = displayName,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             val dateRange = buildString {
@@ -271,7 +271,7 @@ fun MedicationDayContent(
                                 else if (status == MedicationStatus.ACTIVE) append(" –")
                             }
                             Text(
-                                text  = dateRange,
+                                text = dateRange,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                             )
@@ -283,7 +283,7 @@ fun MedicationDayContent(
                                 .padding(horizontal = 6.dp, vertical = Spacing.xxs)
                         ) {
                             Text(
-                                text  = status.label(lang),
+                                text = status.label(lang),
                                 style = MaterialTheme.typography.labelTiny,
                                 color = color
                             )
@@ -291,10 +291,10 @@ fun MedicationDayContent(
                         if (!readOnly) {
                             IconButton(onClick = { confirmDeleteEntryId = entry.id }) {
                                 Icon(
-                                    imageVector        = Icons.Default.Delete,
+                                    imageVector = Icons.Default.Delete,
                                     contentDescription = "${AppStrings.get("action.delete", lang)}: $courseLabel",
-                                    modifier           = Modifier.size(16.dp),
-                                    tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                                 )
                             }
                             RowOpensIcon(AppIcons.ChevronRight, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), 16.dp)
@@ -303,9 +303,15 @@ fun MedicationDayContent(
 
                     val isTaken = entry.id in takenEntryIds
                     DoseTakenRow(
-                        displayName = displayName, takenLabel = AppStrings.get("med.taken", lang), isTaken = isTaken,
-                        color = color, canMark = !readOnly && canMarkTakenOn(dateStr, today), canUndo = !readOnly, lang = lang,
-                        onMark = { onMarkTaken(entry.id) }, onUndo = { onUnmarkTaken(entry.id) },
+                        displayName = displayName,
+                        takenLabel = AppStrings.get("med.taken", lang),
+                        isTaken = isTaken,
+                        color = color,
+                        canMark = !readOnly && canMarkTakenOn(dateStr, today),
+                        canUndo = !readOnly,
+                        lang = lang,
+                        onMark = { onMarkTaken(entry.id) },
+                        onUndo = { onUnmarkTaken(entry.id) },
                         modifier = Modifier.padding(start = 42.dp, bottom = Spacing.sm)
                     )
                     if (isTaken) {
@@ -328,15 +334,15 @@ fun MedicationDayContent(
 private fun AddMedicationForDayButton(dateStr: String, lang: AppLanguage, onClick: () -> Unit) {
     val spokenLabel = AppStrings.get("med.add_for_day.a11y", lang).replace("{date}", DateUtils.formatFullDate(dateStr, lang))
     TextButton(
-        onClick  = onClick,
+        onClick = onClick,
         modifier = Modifier
             .heightIn(min = MIN_TOUCH_TARGET)
             .semantics { contentDescription = spokenLabel },
         shape = MaterialTheme.shapes.small
     ) {
         Text(
-            text     = AppStrings.get("med.add_for_day", lang),
-            style    = MaterialTheme.typography.labelMedium,
+            text = AppStrings.get("med.add_for_day", lang),
+            style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.describedByParent()
         )
     }

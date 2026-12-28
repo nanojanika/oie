@@ -12,29 +12,29 @@ import androidx.compose.ui.platform.testTag
 
 @Composable
 internal fun DeleteConfirmDialog(
-    title:         String,
-    body:          String,
-    confirmLabel:  String,
-    cancelLabel:   String,
-    onConfirm:     () -> Unit,
-    onDismiss:     () -> Unit,
+    title: String,
+    body: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
     testTagPrefix: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text(title) },
-        text             = { Text(body) },
-        confirmButton    = {
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
             Button(
-                onClick  = onConfirm,
+                onClick = onConfirm,
                 modifier = if (testTagPrefix != null) Modifier.testTag("$testTagPrefix-confirm") else Modifier,
-                colors   = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 shape = MaterialTheme.shapes.small
             ) { Text(confirmLabel) }
         },
-        dismissButton    = {
+        dismissButton = {
             TextButton(
-                onClick  = onDismiss,
+                onClick = onDismiss,
                 modifier = if (testTagPrefix != null) Modifier.testTag("$testTagPrefix-cancel") else Modifier,
                 shape = MaterialTheme.shapes.small
             ) { Text(cancelLabel) }

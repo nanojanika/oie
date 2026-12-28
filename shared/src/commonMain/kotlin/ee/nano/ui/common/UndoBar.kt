@@ -32,10 +32,10 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
     val pending = request ?: return
 
     UndoSnackbar(
-        message     = pending.message,
+        message = pending.message,
         actionLabel = pending.actionLabel,
-        modifier    = modifier,
-        onUndo      = { scope.launch { controller.undo() } }
+        modifier = modifier,
+        onUndo = { scope.launch { controller.undo() } }
     )
 }
 
@@ -47,14 +47,14 @@ internal fun BoxScope.UndoSnackbar(
     onUndo: () -> Unit
 ) {
     Surface(
-        modifier        = modifier
+        modifier = modifier
             .align(Alignment.BottomCenter)
             .padding(Spacing.lg)
             .widthIn(max = SNACKBAR_MAX_WIDTH)
             .fillMaxWidth(),
-        shape           = SnackbarDefaults.shape,
-        color           = SnackbarDefaults.color,
-        contentColor    = SnackbarDefaults.contentColor,
+        shape = SnackbarDefaults.shape,
+        color = SnackbarDefaults.color,
+        contentColor = SnackbarDefaults.contentColor,
         shadowElevation = SNACKBAR_ELEVATION
     ) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
@@ -62,7 +62,7 @@ internal fun BoxScope.UndoSnackbar(
                 actionLabel?.let { label ->
                     TextButton(
                         onClick = onUndo,
-                        colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
                         shape = MaterialTheme.shapes.small
                     ) {
                         Text(label)
@@ -81,7 +81,10 @@ private val ONE_LINE_MIN_HEIGHT = 48.dp
 
 @Composable
 private fun MessageAndAction(message: String, action: @Composable () -> Unit) {
-    Layout(content = { Text(message); action() }) { measurables, constraints ->
+    Layout(content = {
+        Text(message)
+        action()
+    }) { measurables, constraints ->
         val start = Spacing.lg.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val button = measurables.getOrNull(1)?.measure(loose)

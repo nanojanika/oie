@@ -85,7 +85,12 @@ class AnalysisUiStateTest {
 
     private fun dataViewModel(savedState: SavedStateHandle = SavedStateHandle()) = analysisDataViewModel(
         symptomCatalog = FakeSymptomCatalogRepository(listOf(sneeze)),
-        profileStore = profile, sync = sync, clock = clock, getMergedPollenData = pollen, contextRepo = context, savedState = savedState
+        profileStore = profile,
+        sync = sync,
+        clock = clock,
+        getMergedPollenData = pollen,
+        contextRepo = context,
+        savedState = savedState
     )
 
     private fun detail(id: Long, date: String, symptoms: List<DiarySymptom> = emptyList(), records: List<SymptomRecord> = emptyList()) =
@@ -229,8 +234,13 @@ class AnalysisUiStateTest {
     fun `another last measured day refetches Tabel and Trendid, the same day does not`() {
         val dayMarks = FakeDayMarkRepository()
         val vm = analysisDataViewModel(
-            symptomCatalog = FakeSymptomCatalogRepository(listOf(sneeze)), dayMarks = dayMarks,
-            profileStore = profile, sync = sync, clock = clock, getMergedPollenData = pollen, contextRepo = context
+            symptomCatalog = FakeSymptomCatalogRepository(listOf(sneeze)),
+            dayMarks = dayMarks,
+            profileStore = profile,
+            sync = sync,
+            clock = clock,
+            getMergedPollenData = pollen,
+            contextRepo = context
         )
         collectors += vm.viewModelScope.launch { vm.uiState.collect {} }
         assertTrue(vm.dataState.value.symptomMarkedDates.isEmpty())
@@ -265,7 +275,9 @@ class AnalysisUiStateTest {
     fun `a view model made for a selected child loads the child's period and rows from its first load`() {
         sync.childrenSymptomMarks.value = mapOf("kid" to listOf(SymptomMark(id = 1, date = yesterday)))
         val start = DateUtils.daysAgo(6)
-        context.transformContext { it.copy(activePerson = PersonTarget.LinkedChild("kid"), dateRange = DateRange.of(start, today), station = PollenStation.TARTU) }
+        context.transformContext {
+            it.copy(activePerson = PersonTarget.LinkedChild("kid"), dateRange = DateRange.of(start, today), station = PollenStation.TARTU)
+        }
 
         val data = dataViewModel().dataState.value
 

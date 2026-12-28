@@ -55,12 +55,12 @@ class DateInputDialogCalendarTest {
             CompositionLocalProvider(LocalAppClock provides TestClock("2026-12-11T09:00:00Z")) {
                 MaterialTheme {
                     DateInputDialog(
-                        title      = "Alguskuupäev",
+                        title = "Alguskuupäev",
                         initialIso = initialIso,
-                        lang       = lang,
-                        bounds     = bounds,
-                        onConfirm  = { confirmed += it },
-                        onDismiss  = {}
+                        lang = lang,
+                        bounds = bounds,
+                        onConfirm = { confirmed += it },
+                        onDismiss = {}
                     )
                 }
             }

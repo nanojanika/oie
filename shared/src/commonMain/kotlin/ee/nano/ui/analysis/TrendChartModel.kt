@@ -12,11 +12,11 @@ internal const val TREND_LEGEND_HEALTH_ENTRY_LIMIT = 10
 private const val ALLERGEN_ICON = "🤧"
 
 internal data class InBetweenSymptomDay(
-    val date:         String,
-    val leftIndex:    Int,
-    val rightIndex:   Int,
-    val fraction:     Float,
-    val isMarkedDay:  Boolean,
+    val date: String,
+    val leftIndex: Int,
+    val rightIndex: Int,
+    val fraction: Float,
+    val isMarkedDay: Boolean,
     val badgeFeeling: Int?
 )
 
@@ -24,31 +24,31 @@ internal fun symptomDayBadgeFeeling(feeling: Int?, isMarkedDay: Boolean): Int? =
     if (isMarkedDay) null else feeling?.coerceIn(1, 5)
 
 internal fun inBetweenSymptomDays(
-    markedDates:           Set<String>,
-    allDates:              List<String>,
+    markedDates: Set<String>,
+    allDates: List<String>,
     symptomSeverityByDate: Map<String, Int>,
-    healthEventsByDate:    Map<String, HealthEvent>
+    healthEventsByDate: Map<String, HealthEvent>
 ): List<InBetweenSymptomDay> {
     if (allDates.size < 2 || markedDates.isEmpty()) return emptyList()
     val onGrid = allDates.toHashSet()
-    val first  = allDates.first()
-    val last   = allDates.last()
+    val first = allDates.first()
+    val last = allDates.last()
     return markedDates.sorted()
         .filter { it !in onGrid && it > first && it < last }
         .mapNotNull { date ->
-            val leftIndex  = allDates.indexOfLast { it < date }
+            val leftIndex = allDates.indexOfLast { it < date }
             val rightIndex = allDates.indexOfFirst { it > date }
             if (leftIndex < 0 || rightIndex < 0) return@mapNotNull null
-            val span   = daysBetween(allDates[leftIndex], allDates[rightIndex]) ?: return@mapNotNull null
+            val span = daysBetween(allDates[leftIndex], allDates[rightIndex]) ?: return@mapNotNull null
             val offset = daysBetween(allDates[leftIndex], date) ?: return@mapNotNull null
             if (span <= 0 || offset <= 0 || offset >= span) return@mapNotNull null
             val isMarkedDay = healthEventsByDate[date]?.hasMarkedDay == true
             InBetweenSymptomDay(
-                date         = date,
-                leftIndex    = leftIndex,
-                rightIndex   = rightIndex,
-                fraction     = offset.toFloat() / span,
-                isMarkedDay  = isMarkedDay,
+                date = date,
+                leftIndex = leftIndex,
+                rightIndex = rightIndex,
+                fraction = offset.toFloat() / span,
+                isMarkedDay = isMarkedDay,
                 badgeFeeling = symptomDayBadgeFeeling(symptomSeverityByDate[date], isMarkedDay)
             )
         }
@@ -76,8 +76,8 @@ internal fun healthEventIcons(event: HealthEvent?, allSymptoms: List<SymptomReco
 
 internal fun trendLegendHealthEntries(
     healthEventsByDate: Map<String, HealthEvent>,
-    allSymptoms:        List<SymptomRecord>,
-    lang:               AppLanguage
+    allSymptoms: List<SymptomRecord>,
+    lang: AppLanguage
 ): List<Pair<String, String>> {
     val events = healthEventsByDate.entries.sortedBy { it.key }.map { it.value }
     val symptoms = events
@@ -103,7 +103,7 @@ internal fun trendLegendHealthEntries(
 
     val limit = TREND_LEGEND_HEALTH_ENTRY_LIMIT
     val allergenRoom = minOf(allergens.size, maxOf(limit - symptoms.size, limit / 2))
-    val symptomRoom  = limit - allergenRoom
+    val symptomRoom = limit - allergenRoom
     return symptoms.take(symptomRoom) + allergens.take(allergenRoom)
 }
 

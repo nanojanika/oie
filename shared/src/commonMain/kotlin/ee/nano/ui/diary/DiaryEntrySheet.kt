@@ -97,20 +97,20 @@ fun DiaryEntrySheet(
     personLabel: String? = null
 ) = key(initialData.dateStr) {
     val lang = LocalAppLanguage.current
-    var timeSlot        by rememberSaveable(saver = enumStateSaver<TimeSlot>()) {
+    var timeSlot by rememberSaveable(saver = enumStateSaver<TimeSlot>()) {
         mutableStateOf(initialData.existingEntry?.timeSlot ?: FULL_DAY)
     }
-    var hour            by rememberSaveable { mutableStateOf(initialData.existingEntry?.hour) }
+    var hour by rememberSaveable { mutableStateOf(initialData.existingEntry?.hour) }
     val overallSeverity = initialData.existingEntry?.overallSeverity ?: 5
-    var notes           by rememberSaveable { mutableStateOf(initialData.existingEntry?.notes ?: "") }
+    var notes by rememberSaveable { mutableStateOf(initialData.existingEntry?.notes ?: "") }
     var selectedSymptoms by rememberSaveable(saver = SelectedSymptomsSaver) {
         mutableStateOf(initialData.initialSelectedSymptoms)
     }
-    var stationId       by rememberSaveable {
+    var stationId by rememberSaveable {
         mutableIntStateOf(PollenStation.fromIdOrDefault(initialData.stationId).id)
     }
 
-    var saving          by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     var confirmingEntryDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -126,226 +126,226 @@ fun DiaryEntrySheet(
         FullScreenSheetSystemBars()
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color    = MaterialTheme.colorScheme.background
+            color = MaterialTheme.colorScheme.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-
+                Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                     val keyboardCrowded = isKeyboardCrowded()
-                    if (!keyboardCrowded) TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text       = AppStrings.get("entry.title", lang),
-                                style      = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                    if (!keyboardCrowded) {
+                        TopAppBar(
+                            title = {
+                                Column {
+                                    Text(
+                                        text = AppStrings.get("entry.title", lang),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    personLabel?.let {
+                                        Text(
+                                            text = "${AppStrings.get("diary.entry_for", lang)} $it",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                        )
+                                    }
+                                    EntryAuthorLine(initialData.existingEntry?.authorUid)
+                                    Text(
+                                        text = initialData.displayDate,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                                    )
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = onDismiss) {
+                                    Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface
                             )
-                            personLabel?.let {
-                                Text(
-                                    text  = "${AppStrings.get("diary.entry_for", lang)} $it",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                                )
-                            }
-                            EntryAuthorLine(initialData.existingEntry?.authorUid)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+                    ) {
+                        readOnlyMessage?.let { message ->
                             Text(
-                                text  = initialData.displayDate,
+                                text = message,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
                             )
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
+
+                        if (initialData.pollenSummary.isNotEmpty()) {
+                            PollenDaySummary(initialData.pollenSummary)
+                            HorizontalDivider()
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                )
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-
-                    readOnlyMessage?.let { message ->
-                        Text(
-                            text  = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
-                        )
-                    }
-
-                    if (initialData.pollenSummary.isNotEmpty()) {
-                        PollenDaySummary(initialData.pollenSummary)
-                        HorizontalDivider()
-                    }
-
-                    SectionLabel(AppStrings.get("entry.location", lang))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PollenStation.entries.forEach { station ->
-                            FilterChip(
-                                selected = station.id == stationId,
-                                border = outlinedFilterChipBorder(selected = station.id == stationId, enabled = !readOnly),
-                                enabled  = !readOnly,
-                                onClick  = { stationId = station.id },
-                                label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
-                                colors   = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        SectionLabel(AppStrings.get("entry.location", lang))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PollenStation.entries.forEach { station ->
+                                FilterChip(
+                                    selected = station.id == stationId,
+                                    border = outlinedFilterChipBorder(selected = station.id == stationId, enabled = !readOnly),
+                                    enabled = !readOnly,
+                                    onClick = { stationId = station.id },
+                                    label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 )
-                            )
-                        }
-                    }
-                    HorizontalDivider()
-
-                    SectionLabel(AppStrings.get("entry.time_period", lang))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        TimeSlot.values().forEach { slot ->
-                            FilterChip(
-                                selected = slot == timeSlot,
-                                border = outlinedFilterChipBorder(selected = slot == timeSlot, enabled = !readOnly),
-                                enabled  = !readOnly,
-                                onClick  = { timeSlot = slot; hour = hourFor(slot, hour) },
-                                label    = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
-                                colors   = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
-                        }
-                    }
-
-                    if (timeSlot == HOURLY) {
-                        Row(
-                            modifier          = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-                        ) {
-                            Text(
-                                text  = "${AppStrings.get("entry.hour_label", lang)}  ${hour ?: 0}:00",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.width(80.dp)
-                            )
-                            ValueSlider(
-                                value         = (hour ?: 0).toFloat(),
-                                onValueChange = { hour = it.toInt() },
-                                enabled       = !readOnly,
-                                valueRange    = 0f..23f,
-                                steps         = 22,
-                                modifier      = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider()
-
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                        SymptomPicker(
-                            allSymptoms      = allSymptoms,
-                            selectedSymptoms = selectedSymptoms,
-                            onToggle         = { sid, sev ->
-                                selectedSymptoms = if (sev == null)
-                                    selectedSymptoms - sid
-                                else
-                                    selectedSymptoms + (sid to sev)
-                            },
-                            onAddCustom = { name, icon ->
-                                onAddCustomSymptom(name, icon)
-                            },
-                            onEditCustom = { record ->
-                                onUpdateSymptomRecord(record)
-                            },
-                            onDeleteCustom = { record ->
-                                onDeleteSymptomRecord(record)
-                            },
-                            enabled = !readOnly
-                        )
-                    }
-
-                    HorizontalDivider()
-
-                    MedicationsSection(activeMedications = initialData.activeMedications)
-
-                    HorizontalDivider()
-
-                    SectionLabel(AppStrings.get("entry.notes", lang))
-                    OutlinedTextField(
-                        value         = notes,
-                        onValueChange = { notes = it },
-                        keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
-                        readOnly      = readOnly,
-                        placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
-                        modifier      = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp),
-                        maxLines      = 5
-                    )
-
-                    Spacer(Modifier.height(Spacing.sm))
-                }
-
-                if (!readOnly) Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = Spacing.lg, vertical = if (keyboardCrowded) Spacing.xs else Spacing.md)
-                ) {
-                    Row(
-                        modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment     = Alignment.CenterVertically
-                    ) {
-                        if (initialData.existingEntry != null) {
-                            OutlinedButton(
-                                enabled = !saving,
-                                onClick = { confirmingEntryDeleteId = initialData.existingEntry.id },
-                                colors  = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                ),
-                                shape = MaterialTheme.shapes.small
-                            ) {
-                                Icon(
-                                    imageVector    = Icons.Default.Delete,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(Spacing.xs))
-                                Text(AppStrings.get("entry.delete", lang))
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        Button(
-                            enabled = !saving,
-                            onClick = {
-                                saving = true
-                                val entry = buildDiaryEntryForSave(
-                                    initialData     = initialData,
-                                    timeSlot        = timeSlot,
-                                    hour            = hour,
-                                    overallSeverity = overallSeverity,
-                                    notes           = notes,
-                                    stationId       = stationId
+                        HorizontalDivider()
+
+                        SectionLabel(AppStrings.get("entry.time_period", lang))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TimeSlot.values().forEach { slot ->
+                                FilterChip(
+                                    selected = slot == timeSlot,
+                                    border = outlinedFilterChipBorder(selected = slot == timeSlot, enabled = !readOnly),
+                                    enabled = !readOnly,
+                                    onClick = {
+                                        timeSlot = slot
+                                        hour = hourFor(slot, hour)
+                                    },
+                                    label = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 )
-                                val known = allSymptoms.mapTo(HashSet()) { it.id }
-                                val symptoms = selectedSymptoms.filterKeys { known.isEmpty() || it in known }
-                                onSave(entry, symptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
-                            },
-                            shape = MaterialTheme.shapes.small
-                        ) { Text(AppStrings.get("entry.save", lang)) }
+                            }
+                        }
+
+                        if (timeSlot == HOURLY) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                Text(
+                                    text = "${AppStrings.get("entry.hour_label", lang)}  ${hour ?: 0}:00",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.width(80.dp)
+                                )
+                                ValueSlider(
+                                    value = (hour ?: 0).toFloat(),
+                                    onValueChange = { hour = it.toInt() },
+                                    enabled = !readOnly,
+                                    valueRange = 0f..23f,
+                                    steps = 22,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                            SymptomPicker(
+                                allSymptoms = allSymptoms,
+                                selectedSymptoms = selectedSymptoms,
+                                onToggle = { sid, sev ->
+                                    selectedSymptoms =
+                                        if (sev == null) selectedSymptoms - sid
+                                        else selectedSymptoms + (sid to sev)
+                                },
+                                onAddCustom = { name, icon ->
+                                    onAddCustomSymptom(name, icon)
+                                },
+                                onEditCustom = { record ->
+                                    onUpdateSymptomRecord(record)
+                                },
+                                onDeleteCustom = { record ->
+                                    onDeleteSymptomRecord(record)
+                                },
+                                enabled = !readOnly
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        MedicationsSection(activeMedications = initialData.activeMedications)
+
+                        HorizontalDivider()
+
+                        SectionLabel(AppStrings.get("entry.notes", lang))
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
+                            readOnly = readOnly,
+                            placeholder = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(100.dp),
+                            maxLines = 5
+                        )
+
+                        Spacer(Modifier.height(Spacing.sm))
+                    }
+
+                    if (!readOnly) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(horizontal = Spacing.lg, vertical = if (keyboardCrowded) Spacing.xs else Spacing.md)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (initialData.existingEntry != null) {
+                                    OutlinedButton(
+                                        enabled = !saving,
+                                        onClick = { confirmingEntryDeleteId = initialData.existingEntry.id },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.error
+                                        ),
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(Spacing.xs))
+                                        Text(AppStrings.get("entry.delete", lang))
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Button(
+                                    enabled = !saving,
+                                    onClick = {
+                                        saving = true
+                                        val entry = buildDiaryEntryForSave(
+                                            initialData = initialData,
+                                            timeSlot = timeSlot,
+                                            hour = hour,
+                                            overallSeverity = overallSeverity,
+                                            notes = notes,
+                                            stationId = stationId
+                                        )
+                                        val known = allSymptoms.mapTo(HashSet()) { it.id }
+                                        val symptoms = selectedSymptoms.filterKeys { known.isEmpty() || it in known }
+                                        onSave(entry, symptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
+                                    },
+                                    shape = MaterialTheme.shapes.small
+                                ) { Text(AppStrings.get("entry.save", lang)) }
+                            }
+                        }
                     }
                 }
-            }
-            UndoBar(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
+                UndoBar(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
             }
         }
     }
@@ -353,17 +353,17 @@ fun DiaryEntrySheet(
     val entryToDelete = initialData.existingEntry?.takeIf { it.id == confirmingEntryDeleteId && !readOnly }
     if (entryToDelete != null) {
         DeleteConfirmDialog(
-            title        = AppStrings.get("calendar.delete_confirm", lang),
-            body         = AppStrings.get("calendar.delete_confirm_body", lang),
+            title = AppStrings.get("calendar.delete_confirm", lang),
+            body = AppStrings.get("calendar.delete_confirm_body", lang),
             confirmLabel = AppStrings.get("calendar.delete", lang),
-            cancelLabel  = AppStrings.get("calendar.cancel", lang),
-            onConfirm    = {
+            cancelLabel = AppStrings.get("calendar.cancel", lang),
+            onConfirm = {
                 if (confirmingEntryDeleteId == entryToDelete.id && !saving) {
                     confirmingEntryDeleteId = null
                     onDelete(entryToDelete.id)
                 }
             },
-            onDismiss    = { confirmingEntryDeleteId = null }
+            onDismiss = { confirmingEntryDeleteId = null }
         )
     }
 }
@@ -376,7 +376,7 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
 
         if (activeMedications.isEmpty()) {
             Text(
-                text  = AppStrings.get("entry.no_active_meds", lang),
+                text = AppStrings.get("entry.no_active_meds", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
             )
@@ -391,7 +391,7 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
                             .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     ) {
                         Text(
-                            text  = "${med.category.icon} $displayName  •  ${med.status.label(lang)}",
+                            text = "${med.category.icon} $displayName  •  ${med.status.label(lang)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
                             fontWeight = FontWeight.SemiBold
@@ -408,9 +408,7 @@ internal fun PollenDaySummary(pollenList: List<PollenMeasurement>, modifier: Mod
     val lang = LocalAppLanguage.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SectionLabel(AppStrings.get("entry.pollen_today", lang))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             pollenList
                 .filter { (it.concentration ?: 0f) > 0f }
                 .sortedByDescending { it.concentration ?: 0f }
@@ -418,10 +416,10 @@ internal fun PollenDaySummary(pollenList: List<PollenMeasurement>, modifier: Mod
                     val ind = PollenIndicator.fromId(m.indicator)
                     val sev = PollenSeverity.fromMeasured(m.concentration, ind)
                     SpeciesLevelChip(
-                        icon      = ind?.icon ?: "🌿",
-                        name      = ind?.displayName(lang) ?: AppStrings.get("timeline.pollen.unknown", lang),
-                        value     = m.value,
-                        severity  = sev,
+                        icon = ind?.icon ?: "🌿",
+                        name = ind?.displayName(lang) ?: AppStrings.get("timeline.pollen.unknown", lang),
+                        value = m.value,
+                        severity = sev,
                         container = sev.color.copy(alpha = SeverityTints.Chip)
                     )
                 }
@@ -432,12 +430,12 @@ internal fun PollenDaySummary(pollenList: List<PollenMeasurement>, modifier: Mod
 @Composable
 internal fun SectionLabel(text: String, modifier: Modifier = Modifier, isError: Boolean = false) {
     Text(
-        text       = text,
-        modifier   = modifier,
-        style      = MaterialTheme.typography.labelMedium,
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color      = if (isError) MaterialTheme.colorScheme.error
-                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+        color = if (isError) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
     )
 }
 
@@ -449,19 +447,19 @@ internal val FullScreenSheetDialogProperties
     get() = fullScreenSheetDialogProperties()
 
 internal fun buildDiaryEntryForSave(
-    initialData:     DiaryInitialData,
-    timeSlot:        TimeSlot,
-    hour:            Int?,
+    initialData: DiaryInitialData,
+    timeSlot: TimeSlot,
+    hour: Int?,
     overallSeverity: Int,
-    notes:           String,
-    stationId:       Int
+    notes: String,
+    stationId: Int
 ): DiaryEntry = (initialData.existingEntry ?: DiaryEntry(date = initialData.dateStr)).copy(
-    date            = initialData.dateStr,
-    timeSlot        = timeSlot,
-    hour            = hourFor(timeSlot, hour),
+    date = initialData.dateStr,
+    timeSlot = timeSlot,
+    hour = hourFor(timeSlot, hour),
     overallSeverity = overallSeverity,
-    notes           = notes,
-    stationId       = stationId
+    notes = notes,
+    stationId = stationId
 )
 
 internal fun hourFor(timeSlot: TimeSlot, hour: Int?): Int? =
@@ -472,7 +470,7 @@ internal fun DiaryEntry.asExistingEntryOrNull(): DiaryEntry? = takeIf { it.id !=
 private const val UNRATED = -1
 
 internal val SelectedSymptomsSaver = Saver<MutableState<Map<Long, Int?>>, Any>(
-    save    = { state -> ArrayList(state.value.flatMap { (id, severity) -> listOf(id, (severity ?: UNRATED).toLong()) }) },
+    save = { state -> ArrayList(state.value.flatMap { (id, severity) -> listOf(id, (severity ?: UNRATED).toLong()) }) },
     restore = { saved ->
         val flat = (saved as List<*>).map { it as Long }
         mutableStateOf(flat.chunked(2).associate { (id, severity) -> id to severity.toInt().takeIf { it != UNRATED } })

@@ -64,7 +64,14 @@ class SyncServiceOwnRecordsTest {
         every { profileStore.get() } returns UserProfile()
         every { context.noBackupFilesDir } returns folder.root
         every { auth.currentUser } returns user(UID)
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, localDataWipe = wipe, firebase = FakeFirebaseProvider.online(auth, fake.db), installRecord = install)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            localDataWipe = wipe,
+            firebase = FakeFirebaseProvider.online(auth, fake.db),
+            installRecord = install
+        )
     }
 
     @After

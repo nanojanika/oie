@@ -124,7 +124,12 @@ class SetupScreenCancelTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
-                    if (shown) SetupScreen(existingProfile = null, onCancel = { cancelled++; shown = false }) { completed += it }
+                    if (shown) {
+                        SetupScreen(existingProfile = null, onCancel = {
+                            cancelled++
+                            shown = false
+                        }) { completed += it }
+                    }
                 }
             }
         }
@@ -192,7 +197,7 @@ class SetupScreenCancelTest {
                 MaterialTheme {
                     SetupScreen(
                         existingProfile = existingProfile,
-                        onCancel        = if (withCancel) ({ cancelled++ }) else null
+                        onCancel = if (withCancel) ({ cancelled++ }) else null
                     ) { completed += it }
                 }
             }

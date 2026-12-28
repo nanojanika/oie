@@ -121,7 +121,16 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(profilePrefs))
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = reminderScheduler,
+            profileStore = UserProfileStore(profilePrefs)
+        )
 
         testDispatcher.scheduler.runCurrent()
 
@@ -165,8 +174,18 @@ class CalendarViewModelTest {
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TALLINN) } returns listOf(tallinnDay)
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TARTU) } returns listOf(tartuDay)
         stubEmptyDay()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { TEST_DATE }
+            )
         testDispatcher.scheduler.runCurrent()
         fun severityOfTheDay() = (viewModel.calendarState.value as CalendarUiState.Ready).days.single { it.dateStr == TEST_DATE }.pollenMaxSeverity
         val tallinnSeverity = severityOfTheDay()
@@ -191,8 +210,18 @@ class CalendarViewModelTest {
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TALLINN) } returns emptyList()
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TARTU) } coAnswers { tartuPollen.await() }
         stubEmptyDay()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { TEST_DATE }
+            )
         testDispatcher.scheduler.runCurrent()
 
         viewModel.setSelectedStation(PollenStation.TARTU)
@@ -213,8 +242,18 @@ class CalendarViewModelTest {
         val tallinnDay = PollenMeasurement(measured = "$TEST_DATE 12:00:00", value = "200", station = PollenStation.TALLINN.id, indicator = 48)
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TARTU) } coAnswers { tartuPollen.await() } andThen emptyList()
         coEvery { pollenRepo.getPollenDataForMonth(2026, 8, PollenStation.TALLINN) } returns listOf(tallinnDay)
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { TEST_DATE }
+            )
         testDispatcher.scheduler.runCurrent()
         assertEquals("the Tartu load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
 
@@ -233,8 +272,18 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `the calendar opens on the injected day's month and marks that day as today`() {
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "1999-02-28" })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { "1999-02-28" }
+            )
         testDispatcher.scheduler.runCurrent()
 
         val ready = viewModel.calendarState.value as CalendarUiState.Ready
@@ -248,8 +297,18 @@ class CalendarViewModelTest {
         val mayPollen = CompletableDeferred<List<PollenMeasurement>>()
         coEvery { pollenRepo.getPollenDataForMonth(2026, 5, any()) } coAnswers { mayPollen.await() }
         coEvery { pollenRepo.getPollenDataForMonth(2026, 6, any()) } returns emptyList()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { "2026-05-10" }
+            )
         testDispatcher.scheduler.runCurrent()
         assertEquals("the May load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
 
@@ -274,8 +333,18 @@ class CalendarViewModelTest {
         val endedToo = MedicationEntry(id = 8L, medicationId = 3L, startDate = "2026-05-01", endDate = "2026-05-09")
         coEvery { medications.getUncompletedMedicationEntries() } returns listOf(ended, endedToo) andThen emptyList()
         coEvery { medications.updateMedicationStatus(7L, any()) } coAnswers { firstWrite.await() }
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { "2026-05-10" }
+            )
         testDispatcher.scheduler.runCurrent()
 
         viewModel.navigateToMonth(2026, 6)
@@ -297,7 +366,8 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(yesterdayLog)
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-15", any()) } returns emptyList()
 
-        val viewModel = calendarViewModel(sync = sync, 
+        val viewModel = calendarViewModel(
+            sync = sync,
             medications = medications,
             diaryEntries = diaryEntries,
             symptomCatalog = symptomCatalog,
@@ -323,9 +393,18 @@ class CalendarViewModelTest {
         val log = MedicationTakenLog(id = 91, medicationEntryId = 42, date = "2026-08-14")
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns emptyList() andThen listOf(log)
         val changes = MedicationChangeSignal()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog,
-            dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, todayProvider = { "2026-08-14" },
-            profileStore = UserProfileStore(profilePrefs), medicationChanges = changes)
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = reminderScheduler,
+            todayProvider = { "2026-08-14" },
+            profileStore = UserProfileStore(profilePrefs),
+            medicationChanges = changes
+        )
         testDispatcher.scheduler.runCurrent()
         assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
 
@@ -341,9 +420,17 @@ class CalendarViewModelTest {
         val log = MedicationTakenLog(id = 91, medicationEntryId = 42, date = "2026-08-14")
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns listOf(mark)
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(log)
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog,
-            dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, todayProvider = { "2026-08-14" },
-            profileStore = UserProfileStore(profilePrefs))
+        val viewModel = calendarViewModel(
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = reminderScheduler,
+            todayProvider = { "2026-08-14" },
+            profileStore = UserProfileStore(profilePrefs)
+        )
         testDispatcher.scheduler.runCurrent()
         assertEquals(setOf("2026-08-13"), viewModel.symptomMarkedDates.value)
         assertEquals(setOf(42L), viewModel.takenEntryIdsToday.value)
@@ -370,8 +457,18 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationEntry(42L) } returns oneDay
         coEvery { medications.insertMedicationTakenLog(any()) } returns 1L
         coEvery { medications.updateMedicationStatus(42L, MedicationStatus.COMPLETED) } returns Unit
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-08-15" })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { "2026-08-15" }
+            )
         testDispatcher.scheduler.runCurrent()
 
         viewModel.markMedicationTaken(42L, "2026-08-15")
@@ -383,16 +480,34 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `unmarking the only dose of a completed one-day course un-completes it, re-plans its reminder and reloads`() {
-        val oneDay = MedicationEntry(id = 42L, medicationId = 3L, startDate = "2026-08-15", endDate = "2026-08-15", reminderEnabled = true,
-            reminderTime = "20:00", status = MedicationStatus.COMPLETED, remoteId = 900L)
+        val oneDay = MedicationEntry(
+            id = 42L,
+            medicationId = 3L,
+            startDate = "2026-08-15",
+            endDate = "2026-08-15",
+            reminderEnabled = true,
+            reminderTime = "20:00",
+            status = MedicationStatus.COMPLETED,
+            remoteId = 900L
+        )
         coEvery { medications.getAllMedicationEntriesOwn() } returns listOf(oneDay)
         coEvery { medications.getMedicationEntry(42L) } returns oneDay
         coEvery { medications.deleteMedicationTakenLogsForEntryInRange(42L, "2026-08-15", "2026-08-15", null) } returns
             listOf(MedicationTakenLog(id = 7L, medicationEntryId = 42L, date = "2026-08-15"))
         coEvery { medications.updateMedicationEntry(any()) } returns Unit
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-08-15" },
-            writeClock = TestClock("2026-08-15T08:00:00Z"))
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { "2026-08-15" },
+                writeClock = TestClock("2026-08-15T08:00:00Z")
+            )
         testDispatcher.scheduler.runCurrent()
         reminderScheduler.calls.clear()
 
@@ -427,8 +542,18 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null
         coEvery { medications.getMedicationEntry(42L) } returns null
         coEvery { medications.deleteMedicationTakenLogsForEntryInRange(any(), any(), any(), any()) } returns emptyList()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { day }
+            )
         testDispatcher.scheduler.runCurrent()
         assertEquals(listOf("2026-08-14"), (viewModel.calendarState.value as CalendarUiState.Ready).days.filter { it.isToday }.map { it.dateStr })
 
@@ -444,8 +569,18 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `a day change first seen by refreshing taken-today still redraws the grid`() {
         var day = "2026-08-14"
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { day }
+            )
         testDispatcher.scheduler.runCurrent()
         coEvery { medications.getMedicationEntry(42L) } returns null
         coEvery { medications.deleteMedicationTakenLogsForEntryInRange(42L, any(), any(), any()) } returns emptyList()
@@ -463,9 +598,19 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `a month-end midnight moves a user on the current month into the new month`() {
         var day = "2026-05-31"
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
-            dayCheckIntervalMillis = 1_000L)
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { day },
+                dayCheckIntervalMillis = 1_000L
+            )
         testDispatcher.scheduler.runCurrent()
 
         day = "2026-06-01"
@@ -480,9 +625,19 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `the periodic check reloads the grid exactly once per midnight`() {
         var day = "2026-08-14"
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
-            dayCheckIntervalMillis = 1_000L)
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { day },
+                dayCheckIntervalMillis = 1_000L
+            )
         testDispatcher.scheduler.runCurrent()
         clearMocks(diaryEntries, answers = false)
 
@@ -502,8 +657,18 @@ class CalendarViewModelTest {
         coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        val viewModel =
+            calendarViewModel(
+                sync = sync,
+                medications = medications,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                pollenRepo = pollenRepo,
+                reminderScheduler = reminderScheduler,
+                profileStore = profileStore,
+                todayProvider = { day }
+            )
         testDispatcher.scheduler.runCurrent()
 
         day = "2026-06-01"
@@ -655,7 +820,10 @@ class CalendarViewModelTest {
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "child") } returns emptyList()
         val roomWrite = CompletableDeferred<Unit>()
-        coEvery { diaryEntries.insertEntry(any()) } coAnswers { roomWrite.await(); firstArg<DiaryEntry>().id }
+        coEvery { diaryEntries.insertEntry(any()) } coAnswers {
+            roomWrite.await()
+            firstArg<DiaryEntry>().id
+        }
         val viewModel = createViewModel().apply { setActiveTargetUid("child", "Mia") }
         testDispatcher.scheduler.runCurrent()
 
@@ -991,9 +1159,7 @@ class CalendarViewModelTest {
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
-        viewModel.insertMedicationEntry(
-            MedicationEntry(medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true)
-        )
+        viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true))
         testDispatcher.scheduler.runCurrent()
 
         val scheduled = reminderScheduler.scheduled.single().entry
@@ -1206,8 +1372,12 @@ class CalendarViewModelTest {
     @Test
     fun `editing a course cancels its old alarm and schedules the edited one`() {
         val stored = MedicationEntry(
-            id = 5L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true,
-            reminderTime = "08:00", remoteId = 900L
+            id = 5L,
+            medicationId = 3L,
+            startDate = TEST_DATE,
+            reminderEnabled = true,
+            reminderTime = "08:00",
+            remoteId = 900L
         )
         coEvery { medications.getMedicationEntry(5L) } returns stored
         coEvery { medications.updateMedicationEntry(any()) } returns Unit
@@ -1267,7 +1437,11 @@ class CalendarViewModelTest {
     @Test
     fun `a new course beside a matching one with an alarm plans only its own alarm and cancels none`() {
         coEvery { medications.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns MedicationEntry(
-            id = 11L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true, remoteId = 910L
+            id = 11L,
+            medicationId = 3L,
+            startDate = TEST_DATE,
+            reminderEnabled = true,
+            remoteId = 910L
         )
         coEvery { medications.updateMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
@@ -1335,8 +1509,15 @@ class CalendarViewModelTest {
 
     private fun createViewModel() =
         calendarViewModel(
-            sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, writeClock = writeClock
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = reminderScheduler,
+            profileStore = profileStore,
+            writeClock = writeClock
         )
 
     private companion object {

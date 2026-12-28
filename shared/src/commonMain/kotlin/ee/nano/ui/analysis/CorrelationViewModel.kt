@@ -137,12 +137,12 @@ class CorrelationViewModel(
     private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
     private var extraChildDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap()
 
-    private var ownRemoteSymptomMarks:      List<SymptomMark>            = emptyList()
-    private var ownRemoteMedicationEntries: List<MedicationEntry>        = emptyList()
-    private var ownRemoteMedicationRecords: List<MedicationRecord>       = emptyList()
-    private var ownRemoteDiaryDetails:      List<DiaryEntryWithDetails>  = emptyList()
+    private var ownRemoteSymptomMarks: List<SymptomMark> = emptyList()
+    private var ownRemoteMedicationEntries: List<MedicationEntry> = emptyList()
+    private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
+    private var ownRemoteDiaryDetails: List<DiaryEntryWithDetails> = emptyList()
 
-    private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var externalMedicationEntries: List<MedicationEntry> = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
 
     private var showOwnData: Boolean = true
@@ -162,12 +162,12 @@ class CorrelationViewModel(
     }
 
     private var startDate: String = DateUtils.daysAgo(clock, DateRangePreset.DAYS_30.days - 1)
-    private var endDate:   String = DateUtils.today(clock)
+    private var endDate: String = DateUtils.today(clock)
 
     fun setDateRange(start: String, end: String) {
         if (startDate == start && endDate == end) return
         startDate = start
-        endDate   = end
+        endDate = end
         loadCorrelation()
     }
 
@@ -177,7 +177,7 @@ class CorrelationViewModel(
     var filter: OverlapFilter by recalculation::filter
 
     fun setExternalSymptomData(
-        marks:                List<SymptomMark>,
+        marks: List<SymptomMark>,
         diaryDetailsByPerson: Map<String, List<DiaryEntryWithDetails>>
     ) {
         if (marks == extraChildSymptomMarks && diaryDetailsByPerson == extraChildDiaryDetails) return
@@ -187,19 +187,22 @@ class CorrelationViewModel(
     }
 
     fun setOwnRemoteData(
-        marks:             List<SymptomMark>,
+        marks: List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
-        diaryDetails:      List<DiaryEntryWithDetails>
+        diaryDetails: List<DiaryEntryWithDetails>
     ) {
         if (marks == ownRemoteSymptomMarks &&
             medicationEntries == ownRemoteMedicationEntries &&
             medicationRecords == ownRemoteMedicationRecords &&
-            diaryDetails == ownRemoteDiaryDetails) return
-        ownRemoteSymptomMarks      = marks
+            diaryDetails == ownRemoteDiaryDetails
+        ) {
+            return
+        }
+        ownRemoteSymptomMarks = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
-        ownRemoteDiaryDetails      = diaryDetails
+        ownRemoteDiaryDetails = diaryDetails
         loadCorrelation()
     }
 
@@ -267,7 +270,7 @@ class CorrelationViewModel(
             _uiState.value = CorrelationUiState.Loading
             try {
                 val startIso = startDate
-                val endIso   = endDate
+                val endIso = endDate
                 val targetUid = activeTargetUid
 
                 val loadLocal = showOwnData || targetUid != null
@@ -288,7 +291,11 @@ class CorrelationViewModel(
                     if (includeOwnRemote) add(SyncedDiaryGroup(ownRemoteDiaryDetails, sharesLocalRows = true))
                 }.map { group -> group.copy(details = group.details.filter { it.entry.date in startIso..endIso }) }
                 val merged = mergeSyncedDiary(
-                    localEntries, localDiarySymptoms, localAllergens, symptomCatalog.getAllSymptomsOnce(), syncedGroups
+                    localEntries,
+                    localDiarySymptoms,
+                    localAllergens,
+                    symptomCatalog.getAllSymptomsOnce(),
+                    syncedGroups
                 )
                 val entries = merged.entries
 
@@ -315,13 +322,13 @@ class CorrelationViewModel(
 
                 val stationsToFetch =
                     entries.map { PollenStation.fromIdOrDefault(it.stationId) }.toSet() +
-                    locatedSymptomMarks.map { it.station }
+                        locatedSymptomMarks.map { it.station }
 
                 val multiStationPollen = getMergedPollenData.forStations(
                     indicatorIds = PollenIndicator.entries.map { it.id }.toSet(),
-                    startIso     = startIso,
-                    endIso       = endIso,
-                    stations     = stationsToFetch
+                    startIso = startIso,
+                    endIso = endIso,
+                    stations = stationsToFetch
                 )
 
                 val unavailableStations = multiStationPollen.failedStations
@@ -341,20 +348,30 @@ class CorrelationViewModel(
                     (entries.size - scoredEntries.size) + (locatedSymptomMarks.size - scoredSymptomMarks.size)
                 val scoredEntryIds = scoredEntries.map { it.id }.toSet()
                 val diarySymptoms = merged.symptoms.filter { it.diaryEntryId in scoredEntryIds }
-                val allergens     = merged.allergens.filter { it.diaryEntryId in scoredEntryIds }
+                val allergens = merged.allergens.filter { it.diaryEntryId in scoredEntryIds }
 
                 val pollenByStation = multiStationPollen.perStation
 
-                val localMedicationEntries = if (loadLocal) try {
-                    medications.getMedicationEntriesInRange(startIso, endIso, targetUid)
-                } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                    AppLog.w(TAG, "Local medication courses failed to load; the analysis runs without them", e); emptyList()
-                } else emptyList()
-                val localMedicationRecords = if (loadLocal) try {
-                    medications.getAllMedicationsOnce(targetUid).associateBy { it.id }
-                } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                    AppLog.w(TAG, "Local medication records failed to load; the analysis runs without them", e); emptyMap()
-                } else emptyMap()
+                val localMedicationEntries = if (loadLocal) {
+                    try {
+                        medications.getMedicationEntriesInRange(startIso, endIso, targetUid)
+                    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                        AppLog.w(TAG, "Local medication courses failed to load; the analysis runs without them", e)
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
+                val localMedicationRecords = if (loadLocal) {
+                    try {
+                        medications.getAllMedicationsOnce(targetUid).associateBy { it.id }
+                    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                        AppLog.w(TAG, "Local medication records failed to load; the analysis runs without them", e)
+                        emptyMap()
+                    }
+                } else {
+                    emptyMap()
+                }
                 fun inRange(entries: List<MedicationEntry>) = entries.filter {
                     it.startDate <= endIso && (it.endDate == null || it.endDate >= startIso)
                 }
@@ -376,16 +393,16 @@ class CorrelationViewModel(
                 val data = LoadedOverlaps(
                     analyse = { chosen ->
                         CorrelationAnalyzer.analyze(
-                            entries            = scoredEntries,
-                            symptomMarks       = scoredSymptomMarks,
-                            allDiarySymptoms   = diarySymptoms,
-                            symptoms           = merged.symptomCatalogue,
-                            allergens          = allergens,
-                            pollenByStation    = pollenByStation,
-                            medicationPeriods  = medicationPeriods,
-                            startIso           = startIso,
-                            endIso             = endIso,
-                            filter             = chosen
+                            entries = scoredEntries,
+                            symptomMarks = scoredSymptomMarks,
+                            allDiarySymptoms = diarySymptoms,
+                            symptoms = merged.symptomCatalogue,
+                            allergens = allergens,
+                            pollenByStation = pollenByStation,
+                            medicationPeriods = medicationPeriods,
+                            startIso = startIso,
+                            endIso = endIso,
+                            filter = chosen
                         ).copy(savedCopyUpTo = savedCopyUpTo, filter = chosen)
                     },
                     unavailableStations = unavailableStations,
@@ -428,12 +445,12 @@ internal fun mergeSyncedDiary(
     localCatalogue: List<SymptomRecord>,
     synced: List<SyncedDiaryGroup>
 ): MergedDiary {
-    val entries   = localEntries.toMutableList()
-    val symptoms  = localSymptoms.toMutableList()
+    val entries = localEntries.toMutableList()
+    val symptoms = localSymptoms.toMutableList()
     val allergens = localAllergens.toMutableList()
     val catalogue = SyncedSymptomCatalogue(localCatalogue, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
     val localById = localEntries.associateBy { it.id }
-    val takenIds  = localEntries.mapTo(mutableSetOf()) { it.id }
+    val takenIds = localEntries.mapTo(mutableSetOf()) { it.id }
     var nextSyntheticId = SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID
 
     for (group in synced) {
@@ -445,8 +462,8 @@ internal fun mergeSyncedDiary(
                 nextSyntheticId
             } else entry.id
             takenIds += id
-            entries   += entry.copy(id = id)
-            symptoms  += catalogue.symptomsOf(detail).map { it.copy(diaryEntryId = id) }
+            entries += entry.copy(id = id)
+            symptoms += catalogue.symptomsOf(detail).map { it.copy(diaryEntryId = id) }
             allergens += detail.allergens.map { it.copy(diaryEntryId = id) }
         }
     }

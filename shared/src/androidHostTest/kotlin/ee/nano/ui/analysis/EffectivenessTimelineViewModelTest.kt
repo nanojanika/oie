@@ -37,7 +37,7 @@ class EffectivenessTimelineViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val useCase = mockk<GetEffectivenessTimelineUseCase>()
     private val contextRepo = mockk<ISelectedContextRepository>()
-    
+
     private val selectedContextFlow = MutableStateFlow(
         SelectedAppContext(
             activePerson = PersonTarget.Self,
@@ -72,7 +72,7 @@ class EffectivenessTimelineViewModelTest {
         coEvery { useCase.load(any(), any(), any(), any()) } returns loadedEffectiveness(analysis)
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
-        
+
         assertEquals(EffectivenessTimelineUiState.Loading, viewModel.timelineState.value)
 
         advanceUntilIdle()
@@ -88,11 +88,11 @@ class EffectivenessTimelineViewModelTest {
 
         val newRange = DateRange.of("2026-07-01", "2026-07-10")
         selectedContextFlow.value = selectedContextFlow.value.copy(dateRange = newRange)
-        
+
         advanceUntilIdle()
 
-        coVerify { 
-            useCase.load(startDate = "2026-07-01", endDate = "2026-07-10", target = any(), station = any()) 
+        coVerify {
+            useCase.load(startDate = "2026-07-01", endDate = "2026-07-10", target = any(), station = any())
         }
     }
 
@@ -103,11 +103,11 @@ class EffectivenessTimelineViewModelTest {
 
         val newPerson = PersonTarget.LinkedChild("child_123")
         selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = newPerson)
-        
+
         advanceUntilIdle()
 
-        coVerify { 
-            useCase.load(startDate = any(), endDate = any(), target = newPerson, station = any()) 
+        coVerify {
+            useCase.load(startDate = any(), endDate = any(), target = newPerson, station = any())
         }
     }
 
@@ -151,11 +151,11 @@ class EffectivenessTimelineViewModelTest {
 
         val newStation = PollenStation.TALLINN
         selectedContextFlow.value = selectedContextFlow.value.copy(station = newStation)
-        
+
         advanceUntilIdle()
 
-        coVerify { 
-            useCase.load(startDate = any(), endDate = any(), target = any(), station = newStation) 
+        coVerify {
+            useCase.load(startDate = any(), endDate = any(), target = any(), station = newStation)
         }
     }
 
@@ -170,7 +170,7 @@ class EffectivenessTimelineViewModelTest {
 
         selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
         runCurrent()
-        
+
         assertNull(viewModel.selectedDay.value)
     }
 
@@ -335,8 +335,11 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `an ohuseire 500 behind the error is kept so the blocks can say the failure is on the source's side`() = runTest {
-        val cause = RemoteFetchException(RemoteErrorKind.SERVER, "Ohuseire fetch failed",
-            RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500))
+        val cause = RemoteFetchException(
+            RemoteErrorKind.SERVER,
+            "Ohuseire fetch failed",
+            RemoteFetchException(RemoteErrorKind.SERVER, "HTTP 500", httpStatus = 500)
+        )
         coEvery { useCase.load(any(), any(), any(), any()) } returns Result.Error("Failed to fetch effectiveness analysis", cause)
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
@@ -362,9 +365,7 @@ class EffectivenessTimelineViewModelTest {
     @Test
     fun `synchronized evidence unavailability remains an error`() = runTest {
         val message = "Synchronized evidence is unavailable"
-        selectedContextFlow.value = selectedContextFlow.value.copy(
-            activePerson = PersonTarget.LinkedChild("child_1")
-        )
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
         coEvery { useCase.load(any(), any(), any(), any()) } returns Result.Error(message)
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
@@ -375,9 +376,7 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `linked-person Enesetunne-only timeline remains successful`() = runTest {
-        selectedContextFlow.value = selectedContextFlow.value.copy(
-            activePerson = PersonTarget.LinkedChild("child_1")
-        )
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
         val day = DailyEffectiveness(
             date = selectedContextFlow.value.dateRange.startIso!!,
             dominantPollen = null,
@@ -400,9 +399,7 @@ class EffectivenessTimelineViewModelTest {
     @Test
     fun `reloads when linked child evidence changes`() = runTest {
         val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-        selectedContextFlow.value = selectedContextFlow.value.copy(
-            activePerson = PersonTarget.LinkedChild("child_1")
-        )
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
         every { useCase.observeEvidenceChanges(PersonTarget.LinkedChild("child_1")) } returns updates
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
@@ -461,7 +458,9 @@ class EffectivenessTimelineViewModelTest {
                 medications = emptyList()
             )
             val shown = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(listOf(day), emptyList()))
-            coEvery { useCase.load(any(), any(), any(), any()) } returnsMany listOf(shown.let { loadedEffectiveness(it.analysis) }, Result.Error("offline"), Result.Loading)
+            coEvery {
+                useCase.load(any(), any(), any(), any())
+            } returnsMany listOf(shown.let { loadedEffectiveness(it.analysis) }, Result.Error("offline"), Result.Loading)
             viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
             advanceUntilIdle()
             viewModel.selectDay(day)
@@ -518,7 +517,12 @@ class EffectivenessTimelineViewModelTest {
     fun `a new load is calculated with the filter chosen before it`() = runTest {
         val used = mutableListOf<OverlapFilter>()
         coEvery { useCase.load(any(), any(), any(), any()) } answers {
-            Result.Success(FilterableEffectiveness { used += it; EffectivenessAnalysis(emptyList(), emptyList()) })
+            Result.Success(
+                FilterableEffectiveness {
+                    used += it
+                    EffectivenessAnalysis(emptyList(), emptyList())
+                }
+            )
         }
         val filter = OverlapFilter(courseIds = setOf(7L))
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)

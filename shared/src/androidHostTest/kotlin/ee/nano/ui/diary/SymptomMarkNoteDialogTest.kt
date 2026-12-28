@@ -48,17 +48,17 @@ class SymptomMarkNoteDialogTest {
             MaterialTheme {
                 if (open) {
                     SymptomMarkNoteDialog(
-                        date               = DAY,
-                        text               = text,
-                        existingLocalMark  = existing,
+                        date = DAY,
+                        text = text,
+                        existingLocalMark = existing,
                         existingRemoteMark = null,
-                        isChildContext     = false,
-                        stationId          = station,
-                        onStationChange    = { station = it },
-                        onTextChange       = { text = it },
-                        onSave             = { saved += it to station },
-                        onDelete           = {},
-                        onDismiss          = { open = false }
+                        isChildContext = false,
+                        stationId = station,
+                        onStationChange = { station = it },
+                        onTextChange = { text = it },
+                        onSave = { saved += it to station },
+                        onDelete = {},
+                        onDismiss = { open = false }
                     )
                 }
             }

@@ -39,7 +39,7 @@ fun PeriodStatsCard(
 
     val periodLabel = periodStatsLabel(preset, useCustomRange, customStart, customEnd, lang)
 
-    val highestPeak     = stats.maxByOrNull { it.value.maxValue }
+    val highestPeak = stats.maxByOrNull { it.value.maxValue }
     val highestPeakInfo = highestPeak?.key?.let { PollenIndicator.fromId(it) }
     val highestPeakStat = highestPeak?.value
 
@@ -49,8 +49,8 @@ fun PeriodStatsCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
     ) {
@@ -59,7 +59,7 @@ fun PeriodStatsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text  = "${AppStrings.get("stats.period_summary", lang)}  •  $periodLabel",
+                text = "${AppStrings.get("stats.period_summary", lang)}  •  $periodLabel",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
                 fontWeight = FontWeight.SemiBold
@@ -117,13 +117,13 @@ private class AtLeastSpacedBy(
 private fun StatCell(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text       = value,
-            style      = MaterialTheme.typography.bodyMedium,
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color      = MaterialTheme.colorScheme.onSecondaryContainer
+            color = MaterialTheme.colorScheme.onSecondaryContainer
         )
         Text(
-            text  = label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.60f)
         )
@@ -137,15 +137,15 @@ private fun LabelledValue(label: String, value: String) {
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text  = "$label:",
+            text = "$label:",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.60f)
         )
         Text(
-            text       = value,
-            style      = MaterialTheme.typography.bodySmall,
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color      = MaterialTheme.colorScheme.onSecondaryContainer
+            color = MaterialTheme.colorScheme.onSecondaryContainer
         )
     }
 }

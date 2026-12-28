@@ -40,17 +40,17 @@ internal fun AccountDeletionProgressScreen(modifier: Modifier = Modifier) {
     PlatformBackHandler { }
     Surface(
         modifier = modifier.fillMaxSize().semantics { paneTitle = text },
-        color    = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier            = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.xl),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.lg, Alignment.CenterVertically)
         ) {
             CircularProgressIndicator()
             Text(
-                text      = text,
-                style     = MaterialTheme.typography.titleMedium,
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
         }

@@ -18,7 +18,6 @@ class PollenApp : Application(), Configuration.Provider {
     lateinit var flags: BuildFlags
         private set
 
-
     var firebaseTarget: FirebaseTarget? = null
         private set
 
@@ -169,4 +168,3 @@ class PollenApp : Application(), Configuration.Provider {
         }
     }
 }
-

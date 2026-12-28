@@ -26,7 +26,9 @@ class PollenShownRangeTest {
     @Test
     fun `a preset ends on the last measured day, as the screen shows it`() {
         val context = SelectedAppContext(
-            dateRangePreset = DateRangePreset.DAYS_7, dateRange = DateRange("2026-10-10", today), lastMeasuredDate = "2026-10-12"
+            dateRangePreset = DateRangePreset.DAYS_7,
+            dateRange = DateRange("2026-10-10", today),
+            lastMeasuredDate = "2026-10-12"
         )
 
         assertEquals(DateRange("2026-10-06", "2026-10-12"), pollenShownRange(context, today))
@@ -74,7 +76,9 @@ class PollenShownRangeTest {
     @Test
     fun `Analuus keeps its own preset range`() {
         val context = SelectedAppContext(
-            dateRangePreset = DateRangePreset.DAYS_7, dateRange = DateRange("2026-10-10", today), lastMeasuredDate = "2026-10-12"
+            dateRangePreset = DateRangePreset.DAYS_7,
+            dateRange = DateRange("2026-10-10", today),
+            lastMeasuredDate = "2026-10-12"
         )
 
         assertEquals(DateRange("2026-10-10", today), pickerSeedRange(context, today))

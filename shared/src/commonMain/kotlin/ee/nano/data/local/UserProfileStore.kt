@@ -39,17 +39,17 @@ class UserProfileStore(private val store: KeyValueStore) : ISyncProfileStore {
     override val languageFlow: StateFlow<AppLanguage> = _languageFlow.asStateFlow()
 
     override fun get(): UserProfile = UserProfile(
-        nickname         = store.getString(KEY_NICKNAME, "") ?: "",
-        avatar           = store.getString(KEY_AVATAR, "🦊") ?: "🦊",
-        role             = UserRole.fromKey(store.getString(KEY_ROLE, null)),
-        firebaseUid      = store.getString(KEY_FIREBASE_UID, null),
-        pairingCode      = store.getString(KEY_PAIRING_CODE, null),
-        startView        = storedStartView(),
-        diaryTab         = storedDiaryTab(),
-        selectedStation  = store.getInt(KEY_SELECTED_STATION, PollenStation.DEFAULT.id),
-        showSymptoms     = store.getBoolean(KEY_SHOW_SYMPTOMS, true),
-        isInactive       = store.getBoolean(KEY_IS_INACTIVE, false),
-        pendingDeletion  = store.getBoolean(KEY_PENDING_DELETION, false)
+        nickname = store.getString(KEY_NICKNAME, "") ?: "",
+        avatar = store.getString(KEY_AVATAR, "🦊") ?: "🦊",
+        role = UserRole.fromKey(store.getString(KEY_ROLE, null)),
+        firebaseUid = store.getString(KEY_FIREBASE_UID, null),
+        pairingCode = store.getString(KEY_PAIRING_CODE, null),
+        startView = storedStartView(),
+        diaryTab = storedDiaryTab(),
+        selectedStation = store.getInt(KEY_SELECTED_STATION, PollenStation.DEFAULT.id),
+        showSymptoms = store.getBoolean(KEY_SHOW_SYMPTOMS, true),
+        isInactive = store.getBoolean(KEY_IS_INACTIVE, false),
+        pendingDeletion = store.getBoolean(KEY_PENDING_DELETION, false)
     )
 
     private fun storedStartView(): StartView? =

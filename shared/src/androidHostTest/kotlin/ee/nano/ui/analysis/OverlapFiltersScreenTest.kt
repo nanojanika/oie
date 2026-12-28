@@ -76,8 +76,13 @@ class OverlapFiltersScreenTest {
     private val events = mutableListOf<AnalysisEvent>()
 
     private fun course(name: String, id: Long) = MedicationPeriodDisplay(
-        medicationName = name, category = MedicationCategory.ANTIHISTAMINE, startDate = "2026-05-01", endDate = "2026-05-20",
-        status = MedicationStatus.COMPLETED, isCustom = false, courseId = id
+        medicationName = name,
+        category = MedicationCategory.ANTIHISTAMINE,
+        startDate = "2026-05-01",
+        endDate = "2026-05-20",
+        status = MedicationStatus.COMPLETED,
+        isCustom = false,
+        courseId = id
     )
 
     private fun state(
@@ -91,13 +96,22 @@ class OverlapFiltersScreenTest {
         allSymptoms = listOf(nose, cough),
         medicationChoice = MedicationChoice(courses, filter.courseIds),
         correlation = correlation,
-        timeline = TimelineScreenState(EffectivenessTimelineUiState.Success(EffectivenessAnalysis(timeline, listOf(birchComparison()), filter = filter, filterGaps = gaps)))
+        timeline = TimelineScreenState(
+            EffectivenessTimelineUiState.Success(EffectivenessAnalysis(timeline, listOf(birchComparison()), filter = filter, filterGaps = gaps))
+        )
     )
 
     private fun result(filter: OverlapFilter) = CorrelationResult(
-        markedDayCorrelations = emptyList(), allergyImpacts = emptyList(), dominantTriggers = emptyList(),
-        dominantStrength = CorrelationStrength.NONE, symptomFrequency = emptyList(), allergenFrequency = emptyList(),
-        timeOfDayPattern = emptyMap(), totalEntries = 17, totalSymptomDays = 17, totalDays = 20,
+        markedDayCorrelations = emptyList(),
+        allergyImpacts = emptyList(),
+        dominantTriggers = emptyList(),
+        dominantStrength = CorrelationStrength.NONE,
+        symptomFrequency = emptyList(),
+        allergenFrequency = emptyList(),
+        timeOfDayPattern = emptyMap(),
+        totalEntries = 17,
+        totalSymptomDays = 17,
+        totalDays = 20,
         allergySymptomPollenValues = listOf(
             SymptomPollenSummary(nose, listOf(PollenValueSummary(PollenIndicator.BIRCH, 20f, 17, 5, 9, 38, otherMedicineCount = 3)), 17, 5, 9, 3)
         ),
@@ -112,7 +126,10 @@ class OverlapFiltersScreenTest {
     )
 
     private fun stats(cohort: MedicationCohort, symptomDays: Int, exposed: Int) = MedicationCohortStats(
-        cohort, symptomDays, exposed, symptomDays.toFloat() / exposed,
+        cohort,
+        symptomDays,
+        exposed,
+        symptomDays.toFloat() / exposed,
         (1..exposed).map { "2026-05-${it.toString().padStart(2, '0')}" }.toSet(),
         (1..symptomDays).map { "2026-05-${it.toString().padStart(2, '0')}" }.toSet()
     )
@@ -120,8 +137,13 @@ class OverlapFiltersScreenTest {
     private fun days() = listOf(day("2026-05-19", DoseGroup.CHOSEN), day("2026-05-20", DoseGroup.OTHER_ONLY))
 
     private fun day(date: String, group: DoseGroup) = DailyEffectiveness(
-        date = date, dominantPollen = PollenIndicator.BIRCH, pollenSeverity = PollenSeverity.LOW, hasSymptoms = true,
-        symptoms = listOf(cough), isMedicationDay = group != DoseGroup.NONE, medications = emptyList(),
+        date = date,
+        dominantPollen = PollenIndicator.BIRCH,
+        pollenSeverity = PollenSeverity.LOW,
+        hasSymptoms = true,
+        symptoms = listOf(cough),
+        isMedicationDay = group != DoseGroup.NONE,
+        medications = emptyList(),
         shown = ShownDay(PollenIndicator.BIRCH, PollenSeverity.LOW, hasSymptoms = false, hasDayMark = false, doses = DayDoses(group))
     )
 
@@ -182,7 +204,9 @@ class OverlapFiltersScreenTest {
 
         assertTrue(composeRule.onAllNodesWithTag(OVERLAP_FILTER_CHIPS_TAG).fetchSemanticsNodes().isEmpty())
         val layouts = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithText("Filtreeritud: Nohu · Desloratadiin · Kask").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
+        composeRule.onNodeWithText(
+            "Filtreeritud: Nohu · Desloratadiin · Kask"
+        ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         assertFalse(layouts.single().hasVisualOverflow)
         composeRule.onNodeWithContentDescription("Tühjenda filtrid").performClick()
         assertEquals(AnalysisEvent.OverlapFiltersCleared, events.last())
@@ -283,7 +307,10 @@ class OverlapFiltersScreenTest {
         assertEquals("Võrdluses: ravimita", dayComparedText(day("2026-05-18", DoseGroup.NONE), CHOSEN, AppLanguage.ET))
         assertNull(dayComparedText(chosen, OverlapFilter(), AppLanguage.ET))
         assertNull(dayComparedText(chosen.copy(isPollenUnknown = true), CHOSEN, AppLanguage.ET))
-        assertNull("a day without the chosen pollen is not compared", dayComparedText(chosen.copy(shown = chosen.shown.copy(isCompared = false)), CHOSEN, AppLanguage.ET))
+        assertNull(
+            "a day without the chosen pollen is not compared",
+            dayComparedText(chosen.copy(shown = chosen.shown.copy(isCompared = false)), CHOSEN, AppLanguage.ET)
+        )
     }
 
     @Test

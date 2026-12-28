@@ -150,5 +150,4 @@ class AppViewModelTest {
     private class OnlyAppViewModelFactory(make: () -> AppViewModel) : MetroViewModelFactory() {
         override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = mapOf(AppViewModel::class to make)
     }
-
 }

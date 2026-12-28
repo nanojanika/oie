@@ -76,7 +76,11 @@ class TodayDoseFlowTest {
 
     private val contextRepo = selectedContextRepository(profiles)
 
-    private fun show(vararg courses: MedicationEntry, taken: List<MedicationTakenLog> = emptyList(), lang: AppLanguage = AppLanguage.ET): FakeMedicationRepository {
+    private fun show(
+        vararg courses: MedicationEntry,
+        taken: List<MedicationTakenLog> = emptyList(),
+        lang: AppLanguage = AppLanguage.ET
+    ): FakeMedicationRepository {
         val medications = FakeMedicationRepository(
             records = listOf(medicine),
             entries = courses.toList(),
@@ -96,12 +100,17 @@ class TodayDoseFlowTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalUndoController provides UndoController(TestScope()), LocalAppClock provides clock) {
                 PollenPreviewTheme {
-                    CompositionLocalProvider(LocalAppLanguage provides lang) { ProvideAppWindow {
-                        CalendarRoute(
-                            viewModel = viewModel, selection = NoSharedSelection, activeSubTab = DiarySubTab.MEDICATION,
-                            onSubTabChanged = {}, onLanguageChanged = {}
-                        )
-                    } }
+                    CompositionLocalProvider(LocalAppLanguage provides lang) {
+                        ProvideAppWindow {
+                            CalendarRoute(
+                                viewModel = viewModel,
+                                selection = NoSharedSelection,
+                                activeSubTab = DiarySubTab.MEDICATION,
+                                onSubTabChanged = {},
+                                onLanguageChanged = {}
+                            )
+                        }
+                    }
                 }
             }
         }

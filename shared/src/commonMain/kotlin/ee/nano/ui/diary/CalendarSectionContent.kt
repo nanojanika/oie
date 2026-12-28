@@ -17,20 +17,20 @@ import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun CalendarRoute(
-    viewModel:     CalendarViewModel,
-    selection:     SharedSelectionActions,
-    activeSubTab:  DiarySubTab,
+    viewModel: CalendarViewModel,
+    selection: SharedSelectionActions,
+    activeSubTab: DiarySubTab,
     onSubTabChanged: (DiarySubTab) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     courseFocus: CourseFocus? = null,
     onCourseFocused: () -> Unit = {}
 ) {
-    var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
-    var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
+    var showMedicationPicker by rememberSaveable { mutableStateOf(false) }
+    var editingEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedDateForEntry by rememberSaveable { mutableStateOf<String?>(null) }
     var showDayMedicationsDialog by rememberSaveable { mutableStateOf(false) }
-    var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
-    var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
+    var selectedDateStr by rememberSaveable { mutableStateOf<String?>(null) }
+    var showManageTakenLogs by rememberSaveable { mutableStateOf(false) }
 
     val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
     val state = uiState.copy(

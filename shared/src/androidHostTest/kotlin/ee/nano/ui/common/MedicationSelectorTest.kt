@@ -81,8 +81,13 @@ class MedicationSelectorTest {
     private val both = listOf(zyrtec, desloratadiin)
 
     private fun course(id: Long, name: String, start: String, end: String?) = MedicationPeriodDisplay(
-        medicationName = name, category = MedicationCategory.ANTIHISTAMINE, startDate = start, endDate = end,
-        status = MedicationStatus.ACTIVE, isCustom = false, courseId = id
+        medicationName = name,
+        category = MedicationCategory.ANTIHISTAMINE,
+        startDate = start,
+        endDate = end,
+        status = MedicationStatus.ACTIVE,
+        isCustom = false,
+        courseId = id
     )
 
     private fun show(fontScale: Float = 1f, lang: AppLanguage = AppLanguage.ET, content: @Composable () -> Unit) = composeRule.setContent {
@@ -169,7 +174,9 @@ class MedicationSelectorTest {
             ForecastScreen(
                 ForecastScreenState(
                     forecast = PollenForecastUiState.Unavailable(PollenForecastLocation.TALLINN),
-                    headerExpanded = true, showMedications = on, medicationChoice = choice
+                    headerExpanded = true,
+                    showMedications = on,
+                    medicationChoice = choice
                 )
             ) { events += it }
         }
@@ -182,7 +189,8 @@ class MedicationSelectorTest {
             AnalysisDataContent(
                 state = AnalysisScreenState(
                     data = AnalysisDataUiState(startDate = "2026-12-01", endDate = "2026-12-24", showMedications = on),
-                    headerExpanded = true, medicationChoice = choice
+                    headerExpanded = true,
+                    medicationChoice = choice
                 ),
                 onEvent = { events += it },
                 viewMode = AnalysisViewMode.TABLE
@@ -196,7 +204,12 @@ class MedicationSelectorTest {
         val builtIn = course(4L, "Desloratadiin", "2026-05-01", null)
         val measurements = (1..4).map { PollenMeasurement(measured = "2026-05-0$it 01:00:00", value = "${it * 20}", station = 23, indicator = 44) }
         val stats = PollenStats(
-            indicatorId = 44, maxValue = 80f, avgValue = 50f, peakDate = "2026-05-04", totalReadings = 4, trend = PollenTrend.UP,
+            indicatorId = 44,
+            maxValue = 80f,
+            avgValue = 50f,
+            peakDate = "2026-05-04",
+            totalReadings = 4,
+            trend = PollenTrend.UP,
             dataPoints = (1..4).map { PollenDataPoint("2026-05-0$it", it * 20f) }
         )
         var choice by mutableStateOf(MedicationChoice(listOf(own, builtIn), setOf(own.courseId)))
@@ -205,7 +218,10 @@ class MedicationSelectorTest {
             PollenScreen(
                 PollenScreenState(
                     pollen = PollenUiState.Success(measurements, mapOf(44 to stats), listOf(44), PollenStation.TALLINN, "2026-05-04"),
-                    activeTab = tab, showMedications = true, medicationPeriods = choice.shown(listOf(own, builtIn)), medicationChoice = choice
+                    activeTab = tab,
+                    showMedications = true,
+                    medicationPeriods = choice.shown(listOf(own, builtIn)),
+                    medicationChoice = choice
                 )
             ) {}
         }
@@ -216,7 +232,9 @@ class MedicationSelectorTest {
 
         choice = MedicationChoice(choice.courses)
         composeRule.waitForIdle()
-        composeRule.onNode(hasContentDescription("Vanaema tilgad", substring = true) and hasContentDescription("Desloratadiin", substring = true)).assertExists()
+        composeRule.onNode(
+            hasContentDescription("Vanaema tilgad", substring = true) and hasContentDescription("Desloratadiin", substring = true)
+        ).assertExists()
 
         choice = MedicationChoice(choice.courses, setOf(own.courseId))
         tab = ActiveTab.HISTORY

@@ -70,7 +70,13 @@ class SyncServiceRoleTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, firebase = FakeFirebaseProvider.online(auth, db))
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            firebase = FakeFirebaseProvider.online(auth, db)
+        )
     }
 
     @After
@@ -83,7 +89,10 @@ class SyncServiceRoleTest {
     fun `a launch without Firebase keeps the legacy guest flag for a later launch`() {
         clearMocks(profileStore, answers = false)
         val service = syncService(
-            context = context, scope = testScope, profileStore = profileStore, medications = medications,
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
             firebase = FakeFirebaseProvider(isAvailable = false),
         )
 
@@ -97,7 +106,10 @@ class SyncServiceRoleTest {
     fun `a failed Firebase init keeps the legacy guest flag for a later launch`() {
         clearMocks(profileStore, answers = false)
         val service = syncService(
-            context = context, scope = testScope, profileStore = profileStore, medications = medications,
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
             firebase = FakeFirebaseProvider(isAvailable = true),
         )
 
@@ -114,10 +126,10 @@ class SyncServiceRoleTest {
 
     @Test
     fun `UserRole fromKey returns correct role`() {
-        assertEquals(UserRole.CHILD,  UserRole.fromKey("child"))
+        assertEquals(UserRole.CHILD, UserRole.fromKey("child"))
         assertEquals(UserRole.PARENT, UserRole.fromKey("parent"))
-        assertEquals(UserRole.CHILD,  UserRole.fromKey("unknown"))
-        assertEquals(UserRole.CHILD,  UserRole.fromKey(null))
+        assertEquals(UserRole.CHILD, UserRole.fromKey("unknown"))
+        assertEquals(UserRole.CHILD, UserRole.fromKey(null))
         assertEquals(null, UserRole.fromKeyOrNull("unknown"))
     }
 
@@ -245,7 +257,8 @@ class SyncServiceRoleTest {
     @Test
     fun `a message already shown on this device is not notified again, and a second device still notifies`() {
         val msg = SystemMessage("m1", "role_request", mapOf("childUid" to "kid1", "childNickname" to "Mari"), timestamp = 7L)
-        val deviceA = nextShownMessageIds(emptySet(), newMessageNotifications(listOf(msg), emptySet()).map { it.first.shownKey }, listOf(msg.shownKey), complete = true)
+        val deviceA =
+            nextShownMessageIds(emptySet(), newMessageNotifications(listOf(msg), emptySet()).map { it.first.shownKey }, listOf(msg.shownKey), complete = true)
 
         assertEquals(setOf("m1@7"), deviceA)
         assertTrue(newMessageNotifications(listOf(msg), deviceA).isEmpty())
@@ -414,11 +427,13 @@ class SyncServiceRoleTest {
         syncService.uploadMedicationTakenLogAwait(childUid, log)
 
         verify(exactly = 1) {
-            logDocument.set(match<Map<String, Any?>> {
-                it["medicationEntryId"] == 42L &&
-                    it["date"] == "2026-08-14" &&
-                    it["takenByUid"] == parentUid
-            })
+            logDocument.set(
+                match<Map<String, Any?>> {
+                    it["medicationEntryId"] == 42L &&
+                        it["date"] == "2026-08-14" &&
+                        it["takenByUid"] == parentUid
+                }
+            )
         }
         verify(exactly = 0) { marks.document(parentUid) }
     }

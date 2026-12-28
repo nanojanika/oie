@@ -31,16 +31,16 @@ private class IndicatorScore(
 object CorrelationAnalyzer {
 
     fun analyze(
-        entries:             List<DiaryEntry>,
-        symptomMarks:        List<DatedStation> = emptyList(),
-        allDiarySymptoms:    List<DiarySymptom>,
-        symptoms:            List<SymptomRecord>,
-        allergens:           List<AllergenEntry>,
-        pollenByStation:     Map<PollenStation, List<PollenMeasurement>>,
-        medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
-        startIso:            String = "",
-        endIso:              String = "",
-        filter:              OverlapFilter = OverlapFilter()
+        entries: List<DiaryEntry>,
+        symptomMarks: List<DatedStation> = emptyList(),
+        allDiarySymptoms: List<DiarySymptom>,
+        symptoms: List<SymptomRecord>,
+        allergens: List<AllergenEntry>,
+        pollenByStation: Map<PollenStation, List<PollenMeasurement>>,
+        medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+        startIso: String = "",
+        endIso: String = "",
+        filter: OverlapFilter = OverlapFilter()
     ): CorrelationResult {
         val symptomMap = symptoms.associateBy { it.id }
         val shownDiarySymptoms = allDiarySymptoms.filter { filter.showsSymptom(it.symptomId) }
@@ -255,7 +255,7 @@ object CorrelationAnalyzer {
         val dominantTriggers = if (bestStats == null) emptyList() else {
             indicatorStats.filter {
                 it.value.first.overlapCount == bestStats.overlapCount &&
-                it.value.first.strengthOrdinal == bestStats.strengthOrdinal
+                    it.value.first.strengthOrdinal == bestStats.strengthOrdinal
             }
                 .mapNotNull { (indicatorId, stats) ->
                     val indicator = stats.second ?: return@mapNotNull null
@@ -322,19 +322,19 @@ object CorrelationAnalyzer {
 
         return CorrelationResult(
             markedDayCorrelations = markedDayCorrelations,
-            allergyImpacts        = allergyImpacts,
-            dominantTriggers      = dominantTriggers,
-            dominantStrength      = dominantStrength,
-            dominantCount         = dominantCount,
-            symptomFrequency      = symptomFrequency,
-            allergenFrequency     = allergenFrequency,
-            timeOfDayPattern      = timePattern,
-            totalEntries          = entries.size,
-            totalSymptomDays      = (markedDayDates + allergyDates).size,
-            totalDays             = totalDays,
-            medicationPeriods     = medicationPeriods,
-            totalMedicationDays   = totalMedicationDays,
-            markedDayCount        = markedDayCount,
+            allergyImpacts = allergyImpacts,
+            dominantTriggers = dominantTriggers,
+            dominantStrength = dominantStrength,
+            dominantCount = dominantCount,
+            symptomFrequency = symptomFrequency,
+            allergenFrequency = allergenFrequency,
+            timeOfDayPattern = timePattern,
+            totalEntries = entries.size,
+            totalSymptomDays = (markedDayDates + allergyDates).size,
+            totalDays = totalDays,
+            medicationPeriods = medicationPeriods,
+            totalMedicationDays = totalMedicationDays,
+            markedDayCount = markedDayCount,
             markedDayMedicatedCount = markedDays.medicated,
             markedDayNonMedicatedCount = markedDays.nonMedicated,
             markedDayOtherMedicineCount = markedDays.otherMedicine,

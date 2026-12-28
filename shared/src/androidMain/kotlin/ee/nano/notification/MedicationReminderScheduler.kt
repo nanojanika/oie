@@ -68,12 +68,12 @@ class MedicationReminderScheduler(
 
     @Suppress("LongParameterList")
     fun scheduleNextReminder(
-        entry:             MedicationEntry,
-        medicationName:    String,
+        entry: MedicationEntry,
+        medicationName: String,
         prevTriggerMillis: Long = nowMillis(),
-        personName:        String? = null,
-        isCustom:          Boolean,
-        armedFor:          String? = null
+        personName: String? = null,
+        isCustom: Boolean,
+        armedFor: String? = null
     ) {
         if (!entry.reminderEnabled) return
 
@@ -88,12 +88,12 @@ class MedicationReminderScheduler(
 
     @Suppress("LongParameterList")
     private fun setAlarm(
-        entry:            MedicationEntry,
-        medicationName:   String,
-        triggerAtMillis:  Long,
-        personName:       String?,
-        isCustom:         Boolean,
-        armedFor:         String?
+        entry: MedicationEntry,
+        medicationName: String,
+        triggerAtMillis: Long,
+        personName: String?,
+        isCustom: Boolean,
+        armedFor: String?
     ) {
         cancelLegacyAlarm(entry.id)
         val alarmId = alarmEntryId(entry)

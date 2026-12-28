@@ -7,7 +7,10 @@ class AccountDeletionReadinessTest {
 
     private val ownKeys = MARK_COLLECTIONS.map { "self:$it" }.toSet()
     private val loadedParents = AccountDeletionReadiness(
-        signedIn = true, linkedParentsSettled = true, linkedParentsLoaded = true, hasLinkedParents = true
+        signedIn = true,
+        linkedParentsSettled = true,
+        linkedParentsLoaded = true,
+        hasLinkedParents = true
     )
 
     @Test

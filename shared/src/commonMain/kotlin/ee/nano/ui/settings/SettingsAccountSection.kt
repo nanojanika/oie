@@ -62,14 +62,14 @@ internal fun SettingsAccountSection(
     if (!isFirebase) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors   = CardDefaults.cardColors(
+            colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer
             )
         ) {
             Text(
-                text    = AppStrings.get(firebaseWarningKey(debugBuild), lang),
-                style   = MaterialTheme.typography.bodySmall,
-                color   = MaterialTheme.colorScheme.onErrorContainer,
+                text = AppStrings.get(firebaseWarningKey(debugBuild), lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.padding(Spacing.md)
             )
         }
@@ -83,28 +83,28 @@ internal fun firebaseWarningKey(debugBuild: Boolean): String =
 private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
     ) {
         Column(
-            modifier              = Modifier.padding(Spacing.lg),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Text(
-                text       = AppStrings.get("settings.setup_profile", lang),
-                style      = MaterialTheme.typography.titleLarge,
+                text = AppStrings.get("settings.setup_profile", lang),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color      = MaterialTheme.colorScheme.onSecondaryContainer
+                color = MaterialTheme.colorScheme.onSecondaryContainer
             )
             Text(
-                text  = AppStrings.get("settings.setup_profile_desc", lang),
+                text = AppStrings.get("settings.setup_profile_desc", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
             )
             Button(
-                onClick  = onEditProfile,
+                onClick = onEditProfile,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small
             ) {
@@ -118,34 +118,34 @@ private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
 private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: () -> Unit) {
     val editLabel = AppStrings.get("settings.edit_profile_cd", lang)
     Card(
-        onClick  = onEditProfile,
+        onClick = onEditProfile,
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
                 role = Role.Button
                 onClick(label = editLabel, action = null)
             },
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
         Row(
-            modifier              = Modifier.padding(Spacing.lg),
-            verticalAlignment     = Alignment.CenterVertically,
+            modifier = Modifier.padding(Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Text(profile.avatar, fontSize = EmojiSize.Hero)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text       = profile.nickname,
-                    style      = MaterialTheme.typography.titleLarge,
+                    text = profile.nickname,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color      = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text  = if (profile.isParent) AppStrings.get("settings.role.parent", lang)
-                            else AppStrings.get("settings.role.child", lang),
+                    text = if (profile.isParent) AppStrings.get("settings.role.parent", lang)
+                           else AppStrings.get("settings.role.child", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
                 )
@@ -200,19 +200,19 @@ internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, modifier: 
     lastError?.let { err ->
         Card(
             modifier = modifier.fillMaxWidth(),
-            colors   = CardDefaults.cardColors(
+            colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer
             )
         ) {
             Row(
-                modifier              = Modifier.padding(Spacing.md),
-                verticalAlignment     = Alignment.CenterVertically,
+                modifier = Modifier.padding(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text     = AppStrings.get(err, lang),
-                    style    = MaterialTheme.typography.bodySmall,
-                    color    = MaterialTheme.colorScheme.onErrorContainer,
+                    text = AppStrings.get(err, lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { onDismiss() }, shape = MaterialTheme.shapes.small) {
@@ -247,13 +247,13 @@ private fun AccountDeletionAnnouncementEffect(running: Boolean, text: String) {
 @Composable
 private fun AccountDeletionStatusRow(text: String, color: Color, modifier: Modifier = Modifier) {
     Row(
-        modifier              = modifier.semantics(mergeDescendants = true) { },
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier.semantics(mergeDescendants = true) { },
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp).clearAndSetSemantics { }, color = color, strokeWidth = 2.dp)
         Text(
-            text  = text,
+            text = text,
             style = MaterialTheme.typography.bodySmall,
             color = color
         )

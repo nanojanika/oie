@@ -88,7 +88,8 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
 
     private suspend fun savedSpan(station: PollenStation): List<Any?> =
         RoomSql(db).rows(
-            "SELECT COUNT(*), COUNT(DISTINCT date), MIN(date), MAX(date) FROM measured_pollen WHERE station = ?", station.id
+            "SELECT COUNT(*), COUNT(DISTINCT date), MIN(date), MAX(date) FROM measured_pollen WHERE station = ?",
+            station.id
         ).single()
 
     @Test
@@ -215,7 +216,8 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
             PollenStation.TARTU.id
         )
         sql.execSQL(
-            "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2026-06-01', '', 0, ?)", PollenStation.PARNU.id
+            "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2026-06-01', '', 0, ?)",
+            PollenStation.PARNU.id
         )
         sql.execSQL(
             "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2026-07-15', '', 0, ?)",

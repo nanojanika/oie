@@ -319,8 +319,12 @@ class SyncViewModelTest {
         viewModel.toggleMonitoredSymptom(5L)
         dispatcher.scheduler.advanceUntilIdle()
         fun shown() = listOf(
-            viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
-            viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value
+            viewModel.selectedChildUids.value,
+            viewModel.selectedDependentIds.value,
+            viewModel.showOwnData.value,
+            viewModel.sharedStartDate.value,
+            viewModel.sharedEndDate.value,
+            viewModel.monitoredSymptomIds.value
         )
         val before = shown()
         assertEquals(listOf(emptySet<String>(), setOf("dependent"), false, "2026-08-01", "2026-08-31", setOf(5L)), before)
@@ -461,7 +465,16 @@ class SyncViewModelTest {
         assertEquals(before, sync.calls)
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = sync)
+    private fun createViewModel() = syncViewModel(
+        profileStore = profileStore,
+        personCache = profileStore,
+        diaryEntries = diaryEntries,
+        symptomCatalog = symptomCatalog,
+        dayMarks = dayMarks,
+        pendingCleanups = pendingCleanups,
+        contextRepo = contextRepository,
+        sync = sync
+    )
 
     private fun calls(name: String): List<List<Any?>> = sync.calls.filter { it.name == name }.map { it.args }
 

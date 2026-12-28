@@ -25,7 +25,9 @@ class ReminderRefillTest {
         val settled = SettledCourse(next = D11_0800, lastFired = D10_0800, fireNow = D10_0800, stopped = false)
         val judged = mutableListOf<Pair<Long, String>>()
         val showings = settled.windowShowings(
-            D10_0830, alarm, advanceFrom(D10_0830).limitedTo(D13_0800),
+            D10_0830,
+            alarm,
+            advanceFrom(D10_0830).limitedTo(D13_0800),
             verdict = { trigger, day ->
                 judged += trigger to day
                 if (trigger == D12_0800) OccurrenceVerdict.SKIP else OccurrenceVerdict.SHOW
@@ -48,7 +50,9 @@ class ReminderRefillTest {
         val alarm = ReminderAlarmIdentity.id(null, 7, ReminderAlarmIdentity.Purpose.ALARM)
         val stopped = SettledCourse(next = D11_0800, lastFired = D10_0800, fireNow = D10_0800, stopped = true)
         val showings = stopped.windowShowings(
-            D10_0830, alarm, advanceFrom(D10_0830),
+            D10_0830,
+            alarm,
+            advanceFrom(D10_0830),
             verdict = { _, _ -> error("a stopped alarm has no coming days") },
             showing = { trigger, _ -> trigger },
         )

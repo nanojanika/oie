@@ -17,19 +17,19 @@ class CorrelationAnalyzerCountsTest {
     @Test
     fun `verify symptom and pollen occurrence counts with medication breakdown`() {
         val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
-        
+
         val entries = listOf(
             DiaryEntry(id = 1, date = "2026-06-01"),
             DiaryEntry(id = 2, date = "2026-06-02"),
             DiaryEntry(id = 3, date = "2026-06-03"),
             DiaryEntry(id = 4, date = "2026-06-04")
         )
-        
+
         val diarySymptoms = listOf(
             DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 3),
             DiarySymptom(diaryEntryId = 2, symptomId = 1, severity = 3)
         )
-        
+
         val medicationPeriods = listOf(
             MedicationPeriodDisplay(
                 medicationName = "Zyrtec",
@@ -48,14 +48,14 @@ class CorrelationAnalyzerCountsTest {
                 isCustom = false
             )
         )
-        
+
         val pollenMeasurements = listOf(
             measured("2026-06-01T10:00:00Z", "100", PollenIndicator.BIRCH.id),
             measured("2026-06-02T10:00:00Z", "100", PollenIndicator.BIRCH.id),
             measured("2026-06-01T10:00:00Z", "50", PollenIndicator.GRASS.id),
             measured("2026-06-02T10:00:00Z", "0", PollenIndicator.GRASS.id)
         )
-        
+
         val result = analyzeAtTallinn(
             entries = entries,
             allDiarySymptoms = diarySymptoms,
@@ -66,17 +66,17 @@ class CorrelationAnalyzerCountsTest {
             startIso = "2026-06-01",
             endIso = "2026-06-04"
         )
-        
+
         val summary = result.allergySymptomPollenValues.first { it.symptom.id == 1L }
         assertEquals(2, summary.totalCount, "Total symptom count")
         assertEquals(1, summary.medicatedCount, "Medicated symptom count")
         assertEquals(1, summary.nonMedicatedCount, "Non-medicated symptom count")
-        
+
         val birch = summary.pollenValues.first { it.indicator == PollenIndicator.BIRCH }
         assertEquals(2, birch.totalCount, "Birch total count on symptom")
         assertEquals(1, birch.medicatedCount, "Birch medicated count on symptom")
         assertEquals(1, birch.nonMedicatedCount, "Birch non-medicated count on symptom")
-        
+
         val grass = summary.pollenValues.first { it.indicator == PollenIndicator.GRASS }
         assertEquals(1, grass.totalCount, "Grass total count on symptom")
         assertEquals(1, grass.medicatedCount, "Grass medicated count on symptom")
@@ -115,11 +115,11 @@ class CorrelationAnalyzerCountsTest {
             startIso = "2026-06-01",
             endIso = "2026-06-02"
         )
-        
+
         assertEquals(2, result.markedDayCount)
         assertEquals(1, result.markedDayMedicatedCount)
         assertEquals(1, result.markedDayNonMedicatedCount)
-        
+
         val birch = result.markedDayPollenValues.first { it.indicator == PollenIndicator.BIRCH }
         assertEquals(2, birch.totalCount)
         assertEquals(1, birch.medicatedCount)

@@ -60,7 +60,11 @@ internal class SharedFetches<K : Any, V : Any>(
         val flight = synchronized(lock) {
             if (!fresh) entries[key]?.takeIf { it.isFreshAt(now) }?.let { return Served(it.value, kept = true) }
             val joined = if (fresh) null else flights[key]
-            (joined ?: Flight<V>(++sequence).also { flights[key] = it; created = true }).also { it.users++ }
+            val current = joined ?: Flight<V>(++sequence).also {
+                flights[key] = it
+                created = true
+            }
+            current.also { it.users++ }
         }
         if (created) start(key, flight, fetch)
         try {

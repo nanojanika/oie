@@ -28,7 +28,9 @@ class MarkMedicationTakenUseCaseTest {
     private val profile = FakeUserProfileRepository()
     private val cleanups = FakePendingCleanupRepository()
     private val router = remoteWriteRouter(
-        sync, profile, remoteDeletes = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
+        sync,
+        profile,
+        remoteDeletes = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
     )
     private val clock = TestClock("2026-06-15T08:00:00Z")
 
@@ -46,8 +48,15 @@ class MarkMedicationTakenUseCaseTest {
             entryId,
             DAY,
             targetUid,
-            takenByUid = { uidReads++; "me" },
-            onCourseCompleted = { completions++; completed += it; order += "completed after ${uploaded.size} upload(s)" },
+            takenByUid = {
+                uidReads++
+                "me"
+            },
+            onCourseCompleted = {
+                completions++
+                completed += it
+                order += "completed after ${uploaded.size} upload(s)"
+            },
         )
     }
 
@@ -62,7 +71,10 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(9L to DAY, stored.medicationEntryId to stored.date)
         assertEquals("me", stored.takenByUid)
         val fact = uploaded.single()
-        assertEquals(MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = clock.nowMillis(), takenByUid = "me"), fact)
+        assertEquals(
+            MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = clock.nowMillis(), takenByUid = "me"),
+            fact
+        )
         assertEquals(0, completions)
         assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
         assertTrue("a longer course's dose changes no status", cleanups.statusChangesQueued.isEmpty())
@@ -116,7 +128,11 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(1, completions)
         assertEquals("the completed course is handed over, so its reminder can be cancelled", oneDay, completed.single())
         assertEquals("the fact is uploaded before the course completes", listOf("completed after 1 upload(s)"), order)
-        assertEquals("the completion is queued for the remote copy, status only", listOf(StatusChange(null, 9L, MedicationStatus.COMPLETED, 0L)), cleanups.statusChangesQueued)
+        assertEquals(
+            "the completion is queued for the remote copy, status only",
+            listOf(StatusChange(null, 9L, MedicationStatus.COMPLETED, 0L)),
+            cleanups.statusChangesQueued
+        )
     }
 
     @Test
@@ -131,7 +147,8 @@ class MarkMedicationTakenUseCaseTest {
 
     @Test
     fun `a course id with no stored course marks nothing, uploads nothing and completes nothing`() {
-        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)))
+        val medications =
+            FakeMedicationRepository(records = listOf(record), entries = listOf(MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)))
         val missing = object : IMedicationRepository by medications {
             override suspend fun getMedicationEntry(id: Long): MedicationEntry? = null
         }

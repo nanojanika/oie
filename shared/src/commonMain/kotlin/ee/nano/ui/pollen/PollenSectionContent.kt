@@ -108,18 +108,19 @@ fun PollenScreen(
     val compactHeight = rememberIsCompactHeight()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Column(modifier = modifier
-        .fillMaxSize()
-        .nestedScroll(scrollBehavior.nestedScrollConnection)) {
-
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+    ) {
         PollenTopBar(state, compactHeight, scrollBehavior, onEvent)
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                 AnimatedVisibility(
                     visible = state.headerExpanded,
-                    enter   = expandVertically() + fadeIn(),
-                    exit    = shrinkVertically() + fadeOut()
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
                     PollenHeaderControls(state, onEvent)
                 }
@@ -145,7 +146,7 @@ private fun PollenTopBar(
     val lang = LocalAppLanguage.current
     val headerExpanded = state.headerExpanded
     AdaptiveTopBar(
-        title       = AppStrings.get("pollen.title", lang),
+        title = AppStrings.get("pollen.title", lang),
         compactHeight = compactHeight,
         centerContent = {
             CompactSharedContextSummary(
@@ -159,7 +160,7 @@ private fun PollenTopBar(
                 onToggleExpanded = { onEvent(PollenEvent.HeaderExpanded(!headerExpanded)) }
             )
         },
-        actions     = {
+        actions = {
             IconButton(onClick = { onEvent(PollenEvent.Refresh) }) {
                 Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("pollen.refresh", lang))
             }
@@ -198,16 +199,16 @@ private fun PollenMarkControls(state: PollenScreenState, onEvent: (PollenEvent) 
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Spacing.lg, vertical = Spacing.xxs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment     = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically
     ) {
         FilterChip(
             selected = state.showSymptoms,
             border = outlinedFilterChipBorder(selected = state.showSymptoms),
-            onClick  = { onEvent(PollenEvent.ShowSymptomsToggled) },
-            label    = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-            colors   = FilterChipDefaults.filterChipColors(
+            onClick = { onEvent(PollenEvent.ShowSymptomsToggled) },
+            label = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+            colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
             )
         )
 
@@ -223,11 +224,11 @@ private fun PollenMarkControls(state: PollenScreenState, onEvent: (PollenEvent) 
         FilterChip(
             selected = state.showMedications,
             border = outlinedFilterChipBorder(selected = state.showMedications),
-            onClick  = { onEvent(PollenEvent.ShowMedicationsToggled) },
-            label    = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
-            colors   = FilterChipDefaults.filterChipColors(
+            onClick = { onEvent(PollenEvent.ShowMedicationsToggled) },
+            label = { Text(AppStrings.get("pollen.medications", lang), style = MaterialTheme.typography.labelMedium) },
+            colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                selectedLabelColor     = MedicationBlue
+                selectedLabelColor = MedicationBlue
             )
         )
 
@@ -247,15 +248,15 @@ internal fun PollenTabRow(activeTab: ActiveTab, onEvent: (PollenEvent) -> Unit, 
     val tabs = ActiveTab.values()
     SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
-        modifier         = modifier,
-        containerColor   = MaterialTheme.colorScheme.surface,
-        contentColor     = TabRowDefaults.primaryContentColor
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = TabRowDefaults.primaryContentColor
     ) {
         tabs.forEach { tab ->
             Tab(
                 selected = tab == activeTab,
-                onClick  = { onEvent(PollenEvent.TabSelected(tab)) },
-                text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
+                onClick = { onEvent(PollenEvent.TabSelected(tab)) },
+                text = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
             )
         }
     }
@@ -269,34 +270,34 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
     when (val pollen = state.pollen) {
         is PollenUiState.Loading -> LoadingState()
         is PollenUiState.Error   -> PollenErrorContent(
-            error            = pollen,
-            station          = state.selectedStation,
+            error = pollen,
+            station = state.selectedStation,
             lastMeasuredDate = state.selectedContext.lastMeasuredDate,
-            dateRange        = state.shownPeriod?.range ?: state.selectedContext.dateRange,
-            onRetry          = { onEvent(PollenEvent.Refresh) }
+            dateRange = state.shownPeriod?.range ?: state.selectedContext.dateRange,
+            onRetry = { onEvent(PollenEvent.Refresh) }
         )
         is PollenUiState.Success -> when (state.activeTab) {
             CURRENT -> CurrentTab(
-                state             = pollen,
-                selectedPreset    = state.selectedPreset,
-                markedDates       = markedDates,
+                state = pollen,
+                selectedPreset = state.selectedPreset,
+                markedDates = markedDates,
                 medicationPeriods = medicationPeriods,
-                symptomsByDate    = symptomsByDate,
-                station           = state.selectedStation,
-                useCustomRange    = state.useCustomRange,
-                customStart       = state.shownPeriod?.range?.startIso ?: state.customStartDate,
-                customEnd         = state.shownPeriod?.range?.endIso ?: state.customEndDate,
-                lastMeasuredDate  = state.selectedContext.lastMeasuredDate,
-                dateRange         = state.shownPeriod?.range ?: state.selectedContext.dateRange
+                symptomsByDate = symptomsByDate,
+                station = state.selectedStation,
+                useCustomRange = state.useCustomRange,
+                customStart = state.shownPeriod?.range?.startIso ?: state.customStartDate,
+                customEnd = state.shownPeriod?.range?.endIso ?: state.customEndDate,
+                lastMeasuredDate = state.selectedContext.lastMeasuredDate,
+                dateRange = state.shownPeriod?.range ?: state.selectedContext.dateRange
             )
             HISTORY -> PollenHistoryView(
-                measurements      = pollen.measurements,
-                markedDates       = markedDates,
+                measurements = pollen.measurements,
+                markedDates = markedDates,
                 medicationPeriods = medicationPeriods,
-                symptomsByDate    = symptomsByDate,
-                lastMeasuredDate  = state.selectedContext.lastMeasuredDate,
-                dateRange         = state.shownPeriod?.range ?: state.selectedContext.dateRange,
-                station           = state.selectedStation
+                symptomsByDate = symptomsByDate,
+                lastMeasuredDate = state.selectedContext.lastMeasuredDate,
+                dateRange = state.shownPeriod?.range ?: state.selectedContext.dateRange,
+                station = state.selectedStation
             )
         }
     }
@@ -304,31 +305,31 @@ private fun PollenContent(state: PollenScreenState, onEvent: (PollenEvent) -> Un
 
 @Composable
 internal fun PollenErrorContent(
-    error:            PollenUiState.Error,
-    onRetry:          () -> Unit,
-    modifier:         Modifier = Modifier,
-    station:          PollenStation = PollenStation.DEFAULT,
+    error: PollenUiState.Error,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    station: PollenStation = PollenStation.DEFAULT,
     lastMeasuredDate: String? = null,
-    dateRange:        DateRange? = null
+    dateRange: DateRange? = null
 ) {
     val lang = LocalAppLanguage.current
     LazyColumn(
-        modifier            = modifier.fillMaxSize(),
-        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
             SeasonBanner(
-                station          = station,
+                station = station,
                 lastMeasuredDate = lastMeasuredDate,
-                dateRange        = dateRange
+                dateRange = dateRange
             )
         }
         item {
             ErrorMessage(
-                message  = AppStrings.get(pollenErrorMessageKey(error), lang),
+                message = AppStrings.get(pollenErrorMessageKey(error), lang),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                onRetry  = onRetry
+                onRetry = onRetry
             )
         }
     }
@@ -339,22 +340,22 @@ internal fun pollenErrorMessageKey(error: PollenUiState.Error): String =
 
 @Composable
 fun CurrentTab(
-    state:             PollenUiState.Success,
-    selectedPreset:    DateRangePreset,
-    modifier:          Modifier      = Modifier,
-    markedDates:       Set<String>   = emptySet(),
+    state: PollenUiState.Success,
+    selectedPreset: DateRangePreset,
+    modifier: Modifier = Modifier,
+    markedDates: Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptomsByDate:    Map<String, List<String>> = emptyMap(),
-    station:           PollenStation = PollenStation.DEFAULT,
-    useCustomRange:    Boolean = false,
-    customStart:       String? = null,
-    customEnd:         String? = null,
-    lastMeasuredDate:  String? = null,
-    dateRange:         DateRange? = null
+    symptomsByDate: Map<String, List<String>> = emptyMap(),
+    station: PollenStation = PollenStation.DEFAULT,
+    useCustomRange: Boolean = false,
+    customStart: String? = null,
+    customEnd: String? = null,
+    lastMeasuredDate: String? = null,
+    dateRange: DateRange? = null
 ) {
     LazyColumn(
-        modifier            = modifier.fillMaxSize(),
-        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
@@ -385,11 +386,11 @@ fun CurrentTab(
             val displayMeasurement = latestMeasured ?: latest
             if (displayMeasurement != null) {
                 PollenCard(
-                    measurement       = displayMeasurement,
-                    stats             = state.stats[indicatorId],
-                    markedDates       = markedDates,
+                    measurement = displayMeasurement,
+                    stats = state.stats[indicatorId],
+                    markedDates = markedDates,
                     medicationPeriods = medicationPeriods,
-                    symptomsByDate    = symptomsByDate
+                    symptomsByDate = symptomsByDate
                 )
             }
         }

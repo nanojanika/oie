@@ -38,7 +38,11 @@ class OwnMedicineCoursesRoomTest {
             val context = selectedContextRepository(FakeUserProfileRepository())
             val sync = FakeSyncRoles()
             val observe = ObservePersonCoursesUseCase(medications, context, sync, sync, sync, TestClock("2026-12-24T09:00:00Z"))
-            listOf(PersonTarget.Self to null, PersonTarget.LinkedChild("kid") to "kid", PersonTarget.ManagedDependent("dep") to "dep").forEach { (person, uid) ->
+            listOf(
+                PersonTarget.Self to null,
+                PersonTarget.LinkedChild("kid") to "kid",
+                PersonTarget.ManagedDependent("dep") to "dep"
+            ).forEach { (person, uid) ->
                 context.transformContext { it.copy(activePerson = person) }
                 val own = medications.insertMedicationWithFreshId(MedicationRecord(name = "Minu tilgad", isCustom = true, targetUid = uid))
                 val spring = medications.insertMedicationEntryWithFreshId(
@@ -50,7 +54,10 @@ class OwnMedicineCoursesRoomTest {
                 val choice = medicationChoiceOf(known, context.selectedContext.value.withCourseToggled(spring.courseId()))
 
                 assertEquals(person, known.person)
-                assertEquals(listOf("Minu tilgad" to winter.courseId(), "Minu tilgad" to spring.courseId()), known.courses.map { it.medicationName to it.courseId })
+                assertEquals(
+                    listOf("Minu tilgad" to winter.courseId(), "Minu tilgad" to spring.courseId()),
+                    known.courses.map { it.medicationName to it.courseId }
+                )
                 assertEquals(listOf(spring.courseId()), choice.shown(known.courses).map { it.courseId })
             }
         } finally {

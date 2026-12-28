@@ -99,7 +99,10 @@ internal fun buildCalendarSectionState(
     val person = ShownPerson.of(synced.context.activePerson)
     val useRemoteOwnData = person.targetUid == null
     val readOnlyReason = resolveDiaryReadOnlyReason(
-        synced.profile.isInactive, person.childUid, synced.linkedChildren, synced.linkedChildrenLoaded
+        synced.profile.isInactive,
+        person.childUid,
+        synced.linkedChildren,
+        synced.linkedChildrenLoaded
     )
     return CalendarSectionState(
         calendarState = local.calendarState,
@@ -126,7 +129,9 @@ internal fun buildCalendarSectionState(
         readOnlyReason = readOnlyReason,
         writeRejected = synced.writeRejected,
         entryAuthors = EntryAuthors.of(
-            synced.profile.firebaseUid, synced.profile.nickname, synced.linkedChildren,
+            synced.profile.firebaseUid,
+            synced.profile.nickname,
+            synced.linkedChildren,
             synced.linkedParents + person.childUid?.let { synced.childrenLinkedParents[it] }.orEmpty()
         )
     )
@@ -203,7 +208,9 @@ private fun shownRemoteMedication(person: ShownPerson, useRemoteOwnData: Boolean
     }
 
 private fun SyncedPersonMaps.medicationOf(key: String) = ShownRemoteMedication(
-    medicationEntries[key].orEmpty(), medicationRecords[key].orEmpty(), medicationTakenLogs[key].orEmpty()
+    medicationEntries[key].orEmpty(),
+    medicationRecords[key].orEmpty(),
+    medicationTakenLogs[key].orEmpty()
 )
 
 private fun syncedMedicationLayer(person: ShownPerson, synced: CalendarSyncedInputs): MedicationLayer = when {

@@ -46,19 +46,19 @@ internal class AnalysisDataLoader(
 ) {
 
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
-    private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
+    private var externalDiaryEntries: List<DiaryEntry> = emptyList()
     private var externalAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
     private var externalSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
     private var externalDiarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
 
     private var syncedSymptomRecords: List<SymptomRecord> = emptyList()
 
-    private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
-    private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var ownRemoteSymptomMarks: List<SymptomMark> = emptyList()
+    private var ownRemoteMedicationEntries: List<MedicationEntry> = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
     private var ownRemoteDiary: List<PlacedDiaryEntry> = emptyList()
 
-    private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var externalMedicationEntries: List<MedicationEntry> = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
 
     fun setSyncedSymptomRecords(records: List<SymptomRecord>) {
@@ -78,7 +78,10 @@ internal class AnalysisDataLoader(
             entries == externalDiaryEntries &&
             allergensByDate == externalAllergensByDate &&
             symptomIdsByDate == externalSymptomIdsByDate &&
-            diarySymptomsByDate == externalDiarySymptomsByDate) return
+            diarySymptomsByDate == externalDiarySymptomsByDate
+        ) {
+            return
+        }
         externalSymptomMarks = marks
         externalDiaryEntries = entries
         externalAllergensByDate = allergensByDate
@@ -98,7 +101,7 @@ internal class AnalysisDataLoader(
     }
 
     fun setOwnRemoteData(
-        marks:            List<SymptomMark>,
+        marks: List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
         diary: List<PlacedDiaryEntry> = emptyList()
@@ -106,8 +109,11 @@ internal class AnalysisDataLoader(
         if (marks == ownRemoteSymptomMarks &&
             medicationEntries == ownRemoteMedicationEntries &&
             medicationRecords == ownRemoteMedicationRecords &&
-            diary == ownRemoteDiary) return
-        ownRemoteSymptomMarks      = marks
+            diary == ownRemoteDiary
+        ) {
+            return
+        }
+        ownRemoteSymptomMarks = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
         ownRemoteDiary = diary
@@ -143,9 +149,9 @@ internal class AnalysisDataLoader(
                 } else {
                     getMergedPollenData.withMeasuredStatus(
                         indicatorIds = state.selectedIndicatorIds,
-                        startIso     = state.startDate,
-                        endIso       = state.endDate,
-                        station      = state.selectedStation
+                        startIso = state.startDate,
+                        endIso = state.endDate,
+                        station = state.selectedStation
                     )
                 }
 
@@ -164,15 +170,15 @@ internal class AnalysisDataLoader(
 
                 uiState.update {
                     it.copy(
-                        isLoading             = false,
-                        measurements          = pollen.measurements,
+                        isLoading = false,
+                        measurements = pollen.measurements,
                         measuredPollenFailure = pollen.measuredFailure,
-                        symptomMarkedDates    = markedDates,
+                        symptomMarkedDates = markedDates,
                         symptomSeverityByDate = symptomDays.severityByDate,
-                        healthEventsByDate    = symptomDays.healthEventsByDate,
-                        medicationPeriods     = medicationPeriods,
-                        symptomIdsByDate      = symptomDays.symptomIdsByDate,
-                        syncedSymptomRecords  = syncedSymptomRecords
+                        healthEventsByDate = symptomDays.healthEventsByDate,
+                        medicationPeriods = medicationPeriods,
+                        symptomIdsByDate = symptomDays.symptomIdsByDate,
+                        syncedSymptomRecords = syncedSymptomRecords
                     )
                 }
             } catch (e: CancellationException) {
@@ -181,7 +187,7 @@ internal class AnalysisDataLoader(
                 AppLog.w(TAG, "analysis data load failed", e)
                 uiState.update {
                     it.copy(
-                        isLoading  = false,
+                        isLoading = false,
                         loadFailed = true
                     )
                 }
@@ -215,21 +221,22 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadMarkedDates(load: LoadInputs): Set<String> {
         val state = load.state
-        val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showMarkedDays) fallbackOnError(emptySet(), "Own marked dates for the analysis") {
-            dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid()).toSet()
-        } else emptySet()
+        val ownMarkedDates: Set<String> =
+            if (load.shouldLoadLocalData && load.showMarkedDays) fallbackOnError(emptySet(), "Own marked dates for the analysis") {
+                dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid()).toSet()
+            } else emptySet()
 
         val childMarkDates = if (load.showMarkedDays) {
             externalSymptomMarks
                 .filter { it.marked && it.date in load.range }
-                .map    { it.date }
+                .map { it.date }
                 .toSet()
         } else emptySet()
 
         val ownRemoteMarkDates = if (load.showMarkedDays && load.includeOwnRemote) {
             ownRemoteSymptomMarks
                 .filter { it.marked && it.date in load.range }
-                .map    { it.date }
+                .map { it.date }
                 .toSet()
         } else emptySet()
         return ownMarkedDates + childMarkDates + ownRemoteMarkDates
@@ -241,23 +248,25 @@ internal class AnalysisDataLoader(
             diaryEntries.getEntriesInRange(state.startDate, state.endDate, activeTargetUid())
         } else emptyList()
 
-        val localAllergensByDate: Map<String, List<AllergenEvent>> = if (load.shouldLoadLocalData && load.showMarkedDays) fallbackOnError(emptyMap(), "Own allergens for the analysis") {
-            val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
-            diaryEntries.getAllergensInRange(state.startDate, state.endDate, activeTargetUid())
-                .mapNotNull { allergen ->
-                    entryIdToDate[allergen.diaryEntryId]?.let { date ->
-                        date to AllergenEvent(allergen.name, allergen.severity)
+        val localAllergensByDate: Map<String, List<AllergenEvent>> =
+            if (load.shouldLoadLocalData && load.showMarkedDays) fallbackOnError(emptyMap(), "Own allergens for the analysis") {
+                val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
+                diaryEntries.getAllergensInRange(state.startDate, state.endDate, activeTargetUid())
+                    .mapNotNull { allergen ->
+                        entryIdToDate[allergen.diaryEntryId]?.let { date ->
+                            date to AllergenEvent(allergen.name, allergen.severity)
+                        }
                     }
-                }
-                .groupBy({ it.first }, { it.second })
-        } else emptyMap()
+                    .groupBy({ it.first }, { it.second })
+            } else emptyMap()
 
-        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (load.shouldLoadLocalData) fallbackOnError(emptyMap(), "Own diary symptoms for the analysis") {
-            val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
-            diaryEntries.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid())
-                .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
-                .groupBy({ it.first }, { it.second })
-        } else emptyMap()
+        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> =
+            if (load.shouldLoadLocalData) fallbackOnError(emptyMap(), "Own diary symptoms for the analysis") {
+                val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
+                diaryEntries.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid())
+                    .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
+                    .groupBy({ it.first }, { it.second })
+            } else emptyMap()
         return LocalDiary(ownDiaryEntries, localAllergensByDate, localDiarySymptomsByDate)
     }
 

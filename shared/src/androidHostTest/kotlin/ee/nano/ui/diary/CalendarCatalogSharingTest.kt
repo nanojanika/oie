@@ -61,8 +61,13 @@ class CalendarCatalogSharingTest {
     @Test(timeout = 30_000)
     fun `catalog upstreams stop five seconds after the last collector and keep their last value`() {
         val viewModel = calendarViewModel(
-            diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications,
-            pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            medications = medications,
+            pollenRepo = pollenRepo,
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            profileStore = profileStore,
             dayCheckIntervalMillis = Long.MAX_VALUE
         )
         val scheduler = testDispatcher.scheduler

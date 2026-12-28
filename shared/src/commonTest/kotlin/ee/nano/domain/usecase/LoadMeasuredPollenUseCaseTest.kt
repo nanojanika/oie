@@ -23,7 +23,10 @@ class LoadMeasuredPollenUseCaseTest {
         override suspend fun getPollenData(range: String, station: PollenStation): List<PollenMeasurement> {
             calls += range to station
             gate?.await()
-            if (failNext) { failNext = false; error("offline") }
+            if (failNext) {
+                failNext = false
+                error("offline")
+            }
             return listOf(
                 PollenMeasurement(measured = "2026-05-03 00:00:00", value = "5", station = station.id, indicator = 44),
                 PollenMeasurement(measured = "2026-05-04 00:00:00", value = "9", station = station.id, indicator = 44, isForecast = true)
@@ -94,7 +97,8 @@ class LoadMeasuredPollenUseCaseTest {
         assertEquals(listOf(PollenStation.TALLINN, PollenStation.TARTU), slowTallinn.calls, "Tartu went ahead while Tallinn waited")
 
         gate.complete(Unit)
-        first.await(); refresh.await()
+        first.await()
+        refresh.await()
         assertEquals(2, slowTallinn.calls.size, "the refresh reused the answer that arrived after it was asked for")
     }
 

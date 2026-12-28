@@ -39,9 +39,9 @@ class SymptomDayLegendTest {
     private val d3 = "2026-10-19"
     private val species = ChartSeries(
         indicator = PollenIndicator.BIRCH,
-        label     = "Kask",
-        points    = listOf(d1 to 3f, d2 to 5f, d3 to 0f),
-        color     = Color(0xFFC77C02)
+        label = "Kask",
+        points = listOf(d1 to 3f, d2 to 5f, d3 to 0f),
+        color = Color(0xFFC77C02)
     )
 
     private fun showChart(healthEventsByDate: Map<String, HealthEvent>) {
@@ -49,12 +49,12 @@ class SymptomDayLegendTest {
             hostView = LocalView.current
             MaterialTheme {
                 AnalysisLineChart(
-                    series                = listOf(species),
-                    startDate             = d1,
-                    endDate               = d3,
-                    markedDates           = healthEventsByDate.keys,
+                    series = listOf(species),
+                    startDate = d1,
+                    endDate = d3,
+                    markedDates = healthEventsByDate.keys,
                     symptomSeverityByDate = healthEventsByDate.mapNotNull { (d, e) -> e.symptomSeverity?.let { d to it } }.toMap(),
-                    healthEventsByDate    = healthEventsByDate
+                    healthEventsByDate = healthEventsByDate
                 )
             }
         }

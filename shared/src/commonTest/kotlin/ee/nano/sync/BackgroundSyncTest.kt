@@ -39,7 +39,10 @@ class BackgroundSyncTest {
 
     private val events = mutableListOf<String>()
 
-    private fun drain(result: DrainResult) = BacklogDrain { events += "drain"; result }
+    private fun drain(result: DrainResult) = BacklogDrain {
+        events += "drain"
+        result
+    }
 
     private suspend fun runDrains(vararg drains: BacklogDrain) = runBacklogDrains(drains.toList()) { events += "ready" }
 
@@ -125,7 +128,12 @@ class BackgroundSyncTest {
         val rows = mutableListOf<OutboxRow>(OutboxRow.Symptom(SymptomMark(id = 11L, date = "2026-06-15", notes = "🤧", updatedAt = 500L)))
         val (outboxFlusher, cleanupFlusher) = realFlushers(sync, profile, guard, cleanups, rows)
         val release = CompletableDeferred<Unit>()
-        val deletion = async { guard.runIfFree(false) { release.await(); false } }
+        val deletion = async {
+            guard.runIfFree(false) {
+                release.await()
+                false
+            }
+        }
         runCurrent()
 
         assertEquals(BackgroundSyncOutcome.LEFT, runBacklogDrains(listOf(outboxFlusher, cleanupFlusher)) {})
@@ -151,8 +159,22 @@ class BackgroundSyncTest {
     ): Pair<OutboxFlusher, PendingRemoteCleanupFlusher> {
         val closedCheck = RestoredQueueCheck({ true }, {}, { Long.MAX_VALUE })
         val cleanupFlusher = PendingRemoteCleanupFlusher(
-            backgroundScope, cleanups, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
-            profile, sync, sync, sync, sync, closedCheck, clock = { 1L }, deletionGuard = guard
+            backgroundScope,
+            cleanups,
+            FakeDiaryEntryRepository(),
+            FakeSymptomCatalogRepository(),
+            FakeDayMarkRepository(),
+            sync,
+            sync,
+            sync,
+            profile,
+            sync,
+            sync,
+            sync,
+            sync,
+            closedCheck,
+            clock = { 1L },
+            deletionGuard = guard
         )
         val outbox = object : IOutboxRepository by outbox(MutableStateFlow(0)) {
             override suspend fun getPendingRows(): List<OutboxRow> = rows.toList()
@@ -160,8 +182,23 @@ class BackgroundSyncTest {
             override suspend fun markSynced(row: OutboxRow) = rows.remove(row)
         }
         val outboxFlusher = OutboxFlusher(
-            backgroundScope, outbox, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeMedicationRepository(), sync, sync, sync,
-            profile, sync, sync, sync, closedCheck, FakeMedicationReminderScheduler(), cleanupFlusher.remoteDeletes, DefaultClock(), guard
+            backgroundScope,
+            outbox,
+            FakeDiaryEntryRepository(),
+            FakeSymptomCatalogRepository(),
+            FakeMedicationRepository(),
+            sync,
+            sync,
+            sync,
+            profile,
+            sync,
+            sync,
+            sync,
+            closedCheck,
+            FakeMedicationReminderScheduler(),
+            cleanupFlusher.remoteDeletes,
+            DefaultClock(),
+            guard
         )
         return outboxFlusher to cleanupFlusher
     }

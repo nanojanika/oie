@@ -132,7 +132,13 @@ class WriteRejectionReportingTest {
     private fun runMedicationUpload(updatedAt: Long = 0L) {
         val scope = TestScope()
         MedicationSyncManager(scope, DefaultClock(), {}, { superseded++ }) { rejections++ }
-            .uploadMedicationRecord(db, "parent", "kid", MedicationRecord(id = 7L, name = "Zyrtec", isCustom = true, updatedAt = updatedAt), isDependent = false)
+            .uploadMedicationRecord(
+                db,
+                "parent",
+                "kid",
+                MedicationRecord(id = 7L, name = "Zyrtec", isCustom = true, updatedAt = updatedAt),
+                isDependent = false
+            )
         scope.advanceUntilIdle()
     }
 

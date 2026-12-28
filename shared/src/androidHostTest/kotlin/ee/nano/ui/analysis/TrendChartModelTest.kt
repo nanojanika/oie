@@ -21,10 +21,10 @@ class TrendChartModelTest {
     @Test
     fun `a symptom day between two chart dates carries its feeling number and position`() {
         val days = inBetweenSymptomDays(
-            markedDates           = setOf(d2),
-            allDates              = listOf(d1, d3),
+            markedDates = setOf(d2),
+            allDates = listOf(d1, d3),
             symptomSeverityByDate = mapOf(d2 to 4),
-            healthEventsByDate    = mapOf(d2 to HealthEvent(d2, symptomSeverity = 4))
+            healthEventsByDate = mapOf(d2 to HealthEvent(d2, symptomSeverity = 4))
         )
         assertEquals(listOf(InBetweenSymptomDay(d2, 0, 1, 0.5f, isMarkedDay = false, badgeFeeling = 4)), days)
     }
@@ -39,7 +39,10 @@ class TrendChartModelTest {
     @Test
     fun `a marked in-between day shows its icon and no number`() {
         val day = inBetweenSymptomDays(
-            setOf(d3), grid, mapOf(d3 to 5), mapOf(d3 to HealthEvent(d3, hasMarkedDay = true, symptomSeverity = 5))
+            setOf(d3),
+            grid,
+            mapOf(d3 to 5),
+            mapOf(d3 to HealthEvent(d3, hasMarkedDay = true, symptomSeverity = 5))
         ).single()
         assertTrue(day.isMarkedDay)
         assertEquals(null, day.badgeFeeling)

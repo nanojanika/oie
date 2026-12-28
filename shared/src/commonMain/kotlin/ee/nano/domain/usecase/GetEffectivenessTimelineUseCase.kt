@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.Flow
 private const val ISO_DATE_LENGTH = 10
 
 class GetEffectivenessTimelineUseCase(
-    private val pollenRepository:   IPollenRepository,
+    private val pollenRepository: IPollenRepository,
     private val evidenceRepository: IEffectivenessEvidenceRepository
 ) {
 
@@ -29,9 +29,9 @@ class GetEffectivenessTimelineUseCase(
 
     suspend fun load(
         startDate: String,
-        endDate:   String,
-        target:    PersonTarget,
-        station:   PollenStation = PollenStation.DEFAULT
+        endDate: String,
+        target: PersonTarget,
+        station: PollenStation = PollenStation.DEFAULT
     ): Result<FilterableEffectiveness> = try {
         val start = startDate.take(ISO_DATE_LENGTH)
         val end = endDate.take(ISO_DATE_LENGTH)

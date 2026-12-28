@@ -122,7 +122,14 @@ class PollenRepositoryTest {
 
     @Test
     fun `a month after today is empty and no failure even when ohuseire is unreachable`() = runTest {
-        val repository = PollenRepository(FailingPollenApiService { throw IOException("ohuseire unreachable") }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+        val repository = PollenRepository(
+            FailingPollenApiService {
+                throw IOException("ohuseire unreachable")
+            },
+            clock,
+            virtualTimeAppScope(),
+            UnconfinedTestDispatcher()
+        )
 
         assertEquals(emptyList<Any>(), repository.getPollenDataForMonth(2026, 11, PollenStation.TALLINN))
     }
@@ -180,7 +187,14 @@ class PollenRepositoryTest {
 
     @Test
     fun `an api failure in either part reaches the caller`() = runTest {
-        val repository = PollenRepository(FailingPollenApiService { throw IOException("ohuseire unreachable") }, clock, virtualTimeAppScope(), UnconfinedTestDispatcher())
+        val repository = PollenRepository(
+            FailingPollenApiService {
+                throw IOException("ohuseire unreachable")
+            },
+            clock,
+            virtualTimeAppScope(),
+            UnconfinedTestDispatcher()
+        )
 
         val failure = runCatching { repository.getPollenData("08.09.2026,07.10.2026", PollenStation.TALLINN) }
 

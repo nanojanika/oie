@@ -25,7 +25,11 @@ object DateUtils {
 
     internal val isoFormatter: DateTimeFormat<LocalDate> = LocalDate.Formats.ISO
     private fun displayText(date: LocalDate): String = "${twoDigits(date.day)}.${twoDigits(date.month.number)}.${yearOfEraText(date.year)}"
-    private val shortDisplayFormatter: DateTimeFormat<LocalDate> = LocalDate.Format { day(); char('.'); monthNumber() }
+    private val shortDisplayFormatter: DateTimeFormat<LocalDate> = LocalDate.Format {
+        day()
+        char('.')
+        monthNumber()
+    }
     private fun basisText(dateTime: LocalDateTime): String =
         "${yearOfEraText(dateTime.year)}-${twoDigits(dateTime.month.number)}-${twoDigits(dateTime.day)} " +
             "${twoDigits(dateTime.hour)}:${twoDigits(dateTime.minute)}:${twoDigits(dateTime.second)}"
@@ -41,8 +45,17 @@ object DateUtils {
     internal val ISO_OFFSET_DATE_TIME_LENIENT: DateTimeFormat<DateTimeComponents> = DateTimeComponents.Format {
         date(LocalDate.Formats.ISO)
         alternativeParsing({ char('t') }) { char('T') }
-        hour(); char(':'); minute()
-        optional { char(':'); second(); optional { char('.'); secondFraction(1, 9) } }
+        hour()
+        char(':')
+        minute()
+        optional {
+            char(':')
+            second()
+            optional {
+                char('.')
+                secondFraction(1, 9)
+            }
+        }
         alternativeParsing({ offsetHours() }) { offset(UtcOffset.Formats.ISO) }
     }
 

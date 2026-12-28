@@ -38,24 +38,24 @@ fun LinkedParentRow(
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            verticalAlignment     = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(parent.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(parent.nickname, PARENT, lang),
+                    text = displayNickname(parent.nickname, PARENT, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text  = AppStrings.get("settings.linked_parent_label", lang),
+                    text = AppStrings.get("settings.linked_parent_label", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
                 )
@@ -66,26 +66,26 @@ fun LinkedParentRow(
 
 @Composable
 fun LinkedChildRow(
-    child:    LinkedChild,
+    child: LinkedChild,
     modifier: Modifier = Modifier,
     onUnlink: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            verticalAlignment    = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(child.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(child.nickname, CHILD, lang),
+                    text = displayNickname(child.nickname, CHILD, lang),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (child.isInactive) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
                 )
@@ -111,33 +111,33 @@ fun LinkedChildRow(
 @Composable
 fun DependentPersonRow(
     person: DependentPerson,
-    onEdit:     () -> Unit,
-    onDelete:  () -> Unit,
-    modifier:  Modifier = Modifier,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
     deleteEnabled: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .opensOnTap(AppStrings.get("action.edit", lang), onOpen = onEdit)
             .padding(vertical = Spacing.xs),
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            verticalAlignment     = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(person.avatar, fontSize = EmojiSize.Avatar)
             Column {
                 Text(
-                    text  = displayNickname(person.nickname, PERSON, lang),
+                    text = displayNickname(person.nickname, PERSON, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text  = AppStrings.get("settings.managed_person_label", lang),
+                    text = AppStrings.get("settings.managed_person_label", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
                 )

@@ -46,21 +46,39 @@ class DoseTakerShownTest {
 
     private fun show(authors: EntryAuthors, takers: DoseTakers, content: @Composable () -> Unit) = composeRule.setContent {
         CompositionLocalProvider(
-            LocalAppLanguage provides AppLanguage.ET, LocalEntryAuthors provides authors, LocalDoseTakers provides takers
+            LocalAppLanguage provides AppLanguage.ET,
+            LocalEntryAuthors provides authors,
+            LocalDoseTakers provides takers
         ) { MaterialTheme { content() } }
     }
 
     private fun showList(authors: EntryAuthors, takers: DoseTakers, taken: Boolean = true) = show(authors, takers) {
         MedicationListSection(
-            entries = listOf(course), medications = listOf(medicine), onEdit = {}, onDelete = {}, onAdd = {}, today = TODAY,
-            takenToday = if (taken) setOf(9L) else emptySet(), onMarkTaken = {}, onUnmarkTaken = {}
+            entries = listOf(course),
+            medications = listOf(medicine),
+            onEdit = {},
+            onDelete = {},
+            onAdd = {},
+            today = TODAY,
+            takenToday = if (taken) setOf(9L) else emptySet(),
+            onMarkTaken = {},
+            onUnmarkTaken = {}
         )
     }
 
     private fun showDay(authors: EntryAuthors, takers: DoseTakers, date: String) = show(authors, takers) {
         MedicationDayContent(
-            dateStr = date, entries = listOf(course), medications = mapOf(7L to medicine), localEntryIds = setOf(9L),
-            takenEntryIds = setOf(9L), onMarkTaken = {}, onUnmarkTaken = {}, onEdit = {}, onDelete = {}, lang = AppLanguage.ET, today = TODAY
+            dateStr = date,
+            entries = listOf(course),
+            medications = mapOf(7L to medicine),
+            localEntryIds = setOf(9L),
+            takenEntryIds = setOf(9L),
+            onMarkTaken = {},
+            onUnmarkTaken = {},
+            onEdit = {},
+            onDelete = {},
+            lang = AppLanguage.ET,
+            today = TODAY
         )
     }
 
@@ -136,7 +154,8 @@ class DoseTakerShownTest {
     @Test
     fun `the day sheet names who marked the dose of an earlier day`() {
         val takers = DoseTakers(
-            today = TODAY, takenTodayBy = mapOf(9L to PARENT_A),
+            today = TODAY,
+            takenTodayBy = mapOf(9L to PARENT_A),
             localLogs = listOf(MedicationTakenLog(medicationEntryId = 9L, date = EARLIER, takenByUid = PARENT_B))
         )
 

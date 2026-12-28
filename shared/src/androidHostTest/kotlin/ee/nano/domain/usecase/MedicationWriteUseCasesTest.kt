@@ -66,7 +66,12 @@ class MedicationWriteUseCasesTest {
 
         val problems = runBlocking {
             UpdateMedicationEntryUseCase(medications, reminders, router)(
-                stored.copy(remoteId = null, reminderTime = "20:00"), targetUid = null, personName = { personNameReads++; "Mari" },
+                stored.copy(remoteId = null, reminderTime = "20:00"),
+                targetUid = null,
+                personName = {
+                    personNameReads++
+                    "Mari"
+                },
             )
         }
 
@@ -96,7 +101,12 @@ class MedicationWriteUseCasesTest {
         val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, reminderEnabled = true)
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
 
-        runBlocking { UpdateMedicationEntryUseCase(medications, reminders, router)(stored.copy(reminderEnabled = false), null) { fail(); "" } }
+        runBlocking {
+            UpdateMedicationEntryUseCase(medications, reminders, router)(stored.copy(reminderEnabled = false), null) {
+                fail()
+                ""
+            }
+        }
 
         assertEquals(listOf(Call.CancelEntry(stored)), reminders.calls)
         assertEquals(listOf(stored.copy(reminderEnabled = false)), sync.medicationEntriesUploaded)
@@ -131,7 +141,9 @@ class MedicationWriteUseCasesTest {
     fun `a deleted course loses its logs, its alarm and its remote copy under the canonical id`() {
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, remoteId = 900L, targetUid = DEP)
         val medications = FakeMedicationRepository(
-            records = listOf(cetirizine), entries = listOf(course), takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = DAY)),
+            records = listOf(cetirizine),
+            entries = listOf(course),
+            takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = DAY)),
         )
 
         runBlocking { DeleteMedicationCourseUseCase(medications, reminders, router)(course, targetUid = null) }
@@ -200,7 +212,9 @@ class MedicationWriteUseCasesTest {
         val own = MedicationRecord(id = 40L, name = "Oma", dosage = "1", isCustom = true)
         val medications = FakeMedicationRepository(records = listOf(own))
 
-        val stored = runBlocking { SaveMedicationRecordUseCase(medications, router, clock)(MedicationRecord(name = "Oma", dosage = "2", isCustom = true), null) }
+        val stored = runBlocking {
+            SaveMedicationRecordUseCase(medications, router, clock)(MedicationRecord(name = "Oma", dosage = "2", isCustom = true), null)
+        }
 
         assertEquals(40L, stored.id)
         assertEquals("2", stored.dosage)
@@ -258,7 +272,14 @@ class MedicationWriteUseCasesTest {
         val outside = MedicationTakenLog(id = 6L, medicationEntryId = 9L, date = "2026-06-09")
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(course), takenLogs = listOf(legacy, fact, outside))
 
-        val deleted = runBlocking { DeleteTakenLogsInRangeUseCase(medications, router, clock, UpdateMedicationEntryUseCase(medications, reminders, router))(9L, "2026-06-01", "2026-06-05", null) }
+        val deleted = runBlocking {
+            DeleteTakenLogsInRangeUseCase(
+                medications,
+                router,
+                clock,
+                UpdateMedicationEntryUseCase(medications, reminders, router)
+            )(9L, "2026-06-01", "2026-06-05", null)
+        }
 
         assertEquals(listOf(legacy, fact), deleted)
         assertEquals(listOf(outside), medications.takenLogs)
@@ -284,12 +305,27 @@ class MedicationWriteUseCasesTest {
     @Test
     fun `unmarking a one-day course's dose un-completes it by its dates, as an uploaded edit`() {
         val today = "2026-06-15"
-        val oneDay = MedicationEntry(id = 9L, medicationId = 3L, startDate = today, endDate = today, status = MedicationStatus.COMPLETED, remoteId = 900L,
-            reminderEnabled = true, reminderTime = "20:00")
+        val oneDay = MedicationEntry(
+            id = 9L,
+            medicationId = 3L,
+            startDate = today,
+            endDate = today,
+            status = MedicationStatus.COMPLETED,
+            remoteId = 900L,
+            reminderEnabled = true,
+            reminderTime = "20:00"
+        )
         val log = MedicationTakenLog(id = medicationTakenFactId(900L, today), medicationEntryId = 9L, date = today)
         val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(oneDay), takenLogs = listOf(log))
 
-        runBlocking { DeleteTakenLogsInRangeUseCase(medications, router, clock, UpdateMedicationEntryUseCase(medications, reminders, router))(9L, today, today, null) }
+        runBlocking {
+            DeleteTakenLogsInRangeUseCase(
+                medications,
+                router,
+                clock,
+                UpdateMedicationEntryUseCase(medications, reminders, router)
+            )(9L, today, today, null)
+        }
 
         assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
         assertEquals("a full upload, not a status-only write", listOf(MedicationStatus.ACTIVE), sync.medicationEntriesUploaded.map { it.status })
@@ -301,8 +337,12 @@ class MedicationWriteUseCasesTest {
         val past = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-06-01", endDate = "2026-06-01", status = MedicationStatus.COMPLETED)
         val longer = MedicationEntry(id = 10L, medicationId = 3L, startDate = "2026-06-01", endDate = "2026-06-30", status = MedicationStatus.ACTIVE)
         val medications = FakeMedicationRepository(
-            records = listOf(cetirizine), entries = listOf(past, longer),
-            takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-06-01"), MedicationTakenLog(id = 2L, medicationEntryId = 10L, date = "2026-06-15")),
+            records = listOf(cetirizine),
+            entries = listOf(past, longer),
+            takenLogs = listOf(
+                MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-06-01"),
+                MedicationTakenLog(id = 2L, medicationEntryId = 10L, date = "2026-06-15")
+            ),
         )
         val useCase = DeleteTakenLogsInRangeUseCase(medications, router, clock, UpdateMedicationEntryUseCase(medications, reminders, router))
 
@@ -319,10 +359,19 @@ class MedicationWriteUseCasesTest {
     fun `a range delete that aborts deletes nothing remotely`() {
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY)
         val medications = FakeMedicationRepository(
-            records = listOf(cetirizine), entries = listOf(course), takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = DAY)),
+            records = listOf(cetirizine),
+            entries = listOf(course),
+            takenLogs = listOf(MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = DAY)),
         )
 
-        assertAborts { DeleteTakenLogsInRangeUseCase(failingWrites(medications), router, clock, UpdateMedicationEntryUseCase(medications, reminders, router))(9L, DAY, DAY, null) }
+        assertAborts {
+            DeleteTakenLogsInRangeUseCase(
+                failingWrites(medications),
+                router,
+                clock,
+                UpdateMedicationEntryUseCase(medications, reminders, router)
+            )(9L, DAY, DAY, null)
+        }
 
         assertEquals(1, medications.takenLogs.size)
         assertTrue(sync.calls.isEmpty())

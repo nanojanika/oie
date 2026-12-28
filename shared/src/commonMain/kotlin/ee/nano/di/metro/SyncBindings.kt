@@ -303,9 +303,13 @@ internal object SyncBindings {
         childCopies = LocalPersonCopyRemoval(reminders = reminders, localDataWipe = localDataWipe),
         adoption = FirestoreDependentAdoption(firebase = firebase),
         queues = TidyUpQueues(
-            outboxFlush = outboxFlush, deletionGuard = accountDeletionGuard,
+            outboxFlush = outboxFlush,
+            deletionGuard = accountDeletionGuard,
             deletedMarks = DeletedMarksWriteBack(
-                accountDeletionGuard.deletedMarks, accountDeletionGuard, FirestoreMissingMarksWriter(firebase = firebase), profileStore::dependentsToAdopt,
+                accountDeletionGuard.deletedMarks,
+                accountDeletionGuard,
+                FirestoreMissingMarksWriter(firebase = firebase),
+                profileStore::dependentsToAdopt,
             ),
         ),
     )

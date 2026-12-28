@@ -169,23 +169,48 @@ internal class OwnRecordsListeners(
         val diary = mirror.diary
         val medication = mirror.medication
         when (collection) {
-            "symptomMarks" -> listen(ownUid, collection, gen, OwnKind({ it.toSymptomMark() }, { OwnMarkIdentity(it.id, it.date, it.createdAt) }) {
-                diary.setOwnSymptomMarks(it)
-            })
-            "medicationEntries" -> listen(ownUid, collection, gen, OwnKind({ it.toMedicationEntry() }, { courseIdentityOf(it, recordNames) }) { courses ->
-                synchronized(lock) { courseIdentities = courses.associate { (it.remoteId ?: it.id) to courseIdentityOf(it, recordNames) } }
-                medication.setOwnMedicationEntries(courses)
-            })
-            "medicationRecords" -> listen(ownUid, collection, gen, OwnKind({ it.toMedicationRecord() }, { null }) { records ->
-                synchronized(lock) { recordNames = records.associate { it.id to it.name } }
-                medication.setOwnMedicationRecords(records)
-            })
-            "medicationTakenLogs" -> listen(ownUid, collection, gen, OwnKind({ it.toMedicationTakenLog() }, { log ->
-                courseIdentities[log.medicationEntryId]?.let { OwnTakenIdentity(log.id, it, log.date) }
-            }) { medication.setOwnMedicationTakenLogs(it) })
-            else -> listen(ownUid, collection, gen, OwnKind({ it.toDiaryEntryWithDetails() }, {
-                OwnEntryIdentity(it.entry.id, it.entry.date, it.entry.createdAt)
-            }) { diary.setOwnDiaryDetails(it) })
+            "symptomMarks" -> listen(
+                ownUid,
+                collection,
+                gen,
+                OwnKind({ it.toSymptomMark() }, { OwnMarkIdentity(it.id, it.date, it.createdAt) }) {
+                    diary.setOwnSymptomMarks(it)
+                }
+            )
+            "medicationEntries" -> listen(
+                ownUid,
+                collection,
+                gen,
+                OwnKind({ it.toMedicationEntry() }, { courseIdentityOf(it, recordNames) }) { courses ->
+                    synchronized(lock) { courseIdentities = courses.associate { (it.remoteId ?: it.id) to courseIdentityOf(it, recordNames) } }
+                    medication.setOwnMedicationEntries(courses)
+                }
+            )
+            "medicationRecords" -> listen(
+                ownUid,
+                collection,
+                gen,
+                OwnKind({ it.toMedicationRecord() }, { null }) { records ->
+                    synchronized(lock) { recordNames = records.associate { it.id to it.name } }
+                    medication.setOwnMedicationRecords(records)
+                }
+            )
+            "medicationTakenLogs" -> listen(
+                ownUid,
+                collection,
+                gen,
+                OwnKind({ it.toMedicationTakenLog() }, { log ->
+                    courseIdentities[log.medicationEntryId]?.let { OwnTakenIdentity(log.id, it, log.date) }
+                }) { medication.setOwnMedicationTakenLogs(it) }
+            )
+            else -> listen(
+                ownUid,
+                collection,
+                gen,
+                OwnKind({ it.toDiaryEntryWithDetails() }, {
+                    OwnEntryIdentity(it.entry.id, it.entry.date, it.entry.createdAt)
+                }) { diary.setOwnDiaryDetails(it) }
+            )
         }
     }
 
@@ -193,12 +218,19 @@ internal class OwnRecordsListeners(
         val key = keyOf(collection)
         var delivered: List<T> = emptyList()
         val registered = listeners.listenToCollection(
-            db(), ownUid, SyncTarget.Self, collection, kind.mapper,
+            db(),
+            ownUid,
+            SyncTarget.Self,
+            collection,
+            kind.mapper,
             onError = {
                 synchronized(lock) { if (gen == generation) snapshots.failed(collection) }
                 retry.failed(key) { synchronized(lock) { listenTo(ownUid, collection, gen) } }
             },
-            onUpdate = { items -> delivered = items; kind.publish(items) },
+            onUpdate = { items ->
+                delivered = items
+                kind.publish(items)
+            },
             onSnapshot = { fromServer, docIds ->
                 if (fromServer) retry.delivered(key)
                 synchronized(lock) {
@@ -214,27 +246,27 @@ internal class OwnRecordsListeners(
         val thisReg = arrayOfNulls<ListenerRegistration>(1)
         val reg = db().collection("users").document(ownUid).collection(DEVICES)
             .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
-            val current = synchronized(lock) { gen == generation && devicesListener === thisReg[0] }
-            if (!current) return@addSnapshotListener
-            if (err != null) {
-                AppLog.w(TAG, "devices listener failed", err)
-                synchronized(lock) {
-                    devicesListener?.remove()
-                    devicesListener = null
-                    if (otherDevice == null) otherDevice = false
-                    retry.failed(DEVICES) { synchronized(lock) { registerDevicesListener(ownUid, gen) } }
+                val current = synchronized(lock) { gen == generation && devicesListener === thisReg[0] }
+                if (!current) return@addSnapshotListener
+                if (err != null) {
+                    AppLog.w(TAG, "devices listener failed", err)
+                    synchronized(lock) {
+                        devicesListener?.remove()
+                        devicesListener = null
+                        if (otherDevice == null) otherDevice = false
+                        retry.failed(DEVICES) { synchronized(lock) { registerDevicesListener(ownUid, gen) } }
+                    }
+                    evaluate()
+                    return@addSnapshotListener
                 }
+                if (snap == null) return@addSnapshotListener
+                val fromServer = !snap.metadata.isFromCache
+                if (fromServer) retry.delivered(DEVICES)
+                val seen = install.anotherSeenIn(snap.documents)
+                if (!seen && !fromServer) return@addSnapshotListener
+                synchronized(lock) { otherDevice = seen }
                 evaluate()
-                return@addSnapshotListener
             }
-            if (snap == null) return@addSnapshotListener
-            val fromServer = !snap.metadata.isFromCache
-            if (fromServer) retry.delivered(DEVICES)
-            val seen = install.anotherSeenIn(snap.documents)
-            if (!seen && !fromServer) return@addSnapshotListener
-            synchronized(lock) { otherDevice = seen }
-            evaluate()
-        }
         thisReg[0] = reg
         devicesListener = reg
     }

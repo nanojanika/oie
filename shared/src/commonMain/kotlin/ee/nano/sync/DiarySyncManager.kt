@@ -39,7 +39,6 @@ class DiarySyncManager(
     private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks.asStateFlow()
 
-
     private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries.asStateFlow()
 
@@ -48,7 +47,6 @@ class DiarySyncManager(
 
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks.asStateFlow()
-
 
     private val _dependentDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails.asStateFlow()
@@ -131,8 +129,14 @@ class DiarySyncManager(
     }
 
     suspend fun uploadDiaryEntryFullAwait(
-        db: FirebaseFirestore, currentUid: String, uid: String, entry: DiaryEntry, symptoms: List<DiarySymptom>,
-        allergens: List<AllergenEntry>, symptomRecords: List<SymptomRecord>, isDependent: Boolean
+        db: FirebaseFirestore,
+        currentUid: String,
+        uid: String,
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>,
+        symptomRecords: List<SymptomRecord>,
+        isDependent: Boolean
     ) {
         db.marksRoot(currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
             .setKeepingForeignAuthor(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords), currentUid)
@@ -159,7 +163,10 @@ class DiarySyncManager(
         var skipped = 0
         var lastError: Throwable? = null
         val marks = documents.mapNotNull { doc ->
-            runCatching { doc.toSymptomMark() }.onFailure { skipped++; lastError = it }.getOrNull()
+            runCatching { doc.toSymptomMark() }.onFailure {
+                skipped++
+                lastError = it
+            }.getOrNull()
         }
         if (skipped > 0) AppLog.w(TAG, "Skipped $skipped unreadable symptom marks", lastError)
         return marks

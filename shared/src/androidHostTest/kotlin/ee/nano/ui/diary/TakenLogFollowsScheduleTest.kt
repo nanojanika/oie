@@ -95,8 +95,13 @@ class TakenLogFollowsScheduleTest {
 
     private fun course(start: String, end: String?, type: ReminderType, interval: Int = 1, weekdays: String = "") =
         MedicationEntry(
-            id = 1, medicationId = 1, startDate = start, endDate = end,
-            reminderType = type, reminderIntervalDays = interval, reminderWeekdays = weekdays
+            id = 1,
+            medicationId = 1,
+            startDate = start,
+            endDate = end,
+            reminderType = type,
+            reminderIntervalDays = interval,
+            reminderWeekdays = weekdays
         )
 
     private fun range(start: String, end: String) = InclusiveDateRange(start, end)

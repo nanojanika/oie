@@ -12,7 +12,7 @@ class DiaryOverlayRestorationSourceTest {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/MedicationTakenLogManagementOverlay.kt").readText()
 
         assertTrue(source.contains("var selectedEntryId by rememberSaveable"))
-        assertTrue(source.contains("var overlayYear  by rememberSaveable"))
+        assertTrue(source.contains("var overlayYear by rememberSaveable"))
         assertTrue(source.contains("var overlayMonth by rememberSaveable"))
     }
 

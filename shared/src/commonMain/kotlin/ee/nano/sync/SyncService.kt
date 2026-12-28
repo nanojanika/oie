@@ -64,8 +64,18 @@ class SyncService internal constructor(
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
     private val accountDeletionGuard: AccountDeletionGuard = AccountDeletionGuard(),
     private val outbox: IOutboxRepository,
-) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
-    RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
+) : SyncAuthState,
+    OwnRemoteData,
+    LinkedChildrenData,
+    DependentsData,
+    LinkedParentsData,
+    ListenerSettlement,
+    RelationsState,
+    RelationCommands,
+    DiaryRemoteWrites,
+    MedicationRemoteWrites,
+    AccountCommands,
+    RemoteStamps {
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
     private val _writeRejected = MutableStateFlow(false)
@@ -140,7 +150,11 @@ class SyncService internal constructor(
     internal val personCourses = PersonCourseDeletions(scope, localDataWipe, medications, reminders, ownRoomLock, accountDeletionGuard.deletedDocuments)
     private val ownMirror = OwnMirror(diaryManager, medicationManager)
     private val ownRecords = OwnRecordsListeners(
-        scope, listenerManager, ::dbOrThrow, ownMirror, OwnInstall(installRecord, clock),
+        scope,
+        listenerManager,
+        ::dbOrThrow,
+        ownMirror,
+        OwnInstall(installRecord, clock),
         OwnRecordsListeners.linkedParents(profileManager.linkedParentsSettled, profileManager.hasLinkedParents)
     )
 
@@ -150,9 +164,14 @@ class SyncService internal constructor(
     }
 
     private val dependentCleanup = DependentLocalCleanup(
-        scope, profileManager, localDataWipe,
+        scope,
+        profileManager,
+        localDataWipe,
         DependentLocalCleanup.Hooks(
-            removeListeners = { listenerManager.removeDependentListeners(it); personCourses.forget(it) },
+            removeListeners = {
+                listenerManager.removeDependentListeners(it)
+                personCourses.forget(it)
+            },
             cancelReminders = ::cancelDependentReminders,
             forgetSyncedData = { depId ->
                 diaryManager.onDependentRemoved(depId)
@@ -164,18 +183,37 @@ class SyncService internal constructor(
             toListAgain = { it in profileStore.dependentsToAdopt() },
         ),
         RemovedDependentHolds(profileStore, clock, { reminders.rescheduleAllReminders() }) { depId ->
-            currentUid.value?.let { listenerManager.removeDependentListeners(depId); listenToDependentMarks(it, depId) }
+            currentUid.value?.let {
+                listenerManager.removeDependentListeners(depId)
+                listenToDependentMarks(it, depId)
+            }
         },
     )
 
     private val reminderSyncManager = ReminderSyncManager(
-        reminderInstallState, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher,
-        reminders = reminders, ownCollections = ownRecords.collections, ownRoomLock = ownRoomLock, personCourses = personCourses.courses,
-        onReplan = personCourses::retry, todayProvider = { DateUtils.today(clock) },
+        reminderInstallState,
+        this,
+        this,
+        this,
+        this,
+        ::getOwnerNickname,
+        medications,
+        scope,
+        ioDispatcher,
+        reminders = reminders,
+        ownCollections = ownRecords.collections,
+        ownRoomLock = ownRoomLock,
+        personCourses = personCourses.courses,
+        onReplan = personCourses::retry,
+        todayProvider = { DateUtils.today(clock) },
         deletedByAccountDeletion = { person, id -> accountDeletionGuard.deletedDocuments.has(person, OWN_COURSE_COLLECTION, id) }
     )
     internal val ownDeletionSweep = OwnDeletionSweep(
-        scope, ownRecords, localDataWipe, reminders, ownRoomLock,
+        scope,
+        ownRecords,
+        localDataWipe,
+        reminders,
+        ownRoomLock,
         OwnSweepHolds(accountDeletionGuard.deletedDocuments) { profileStore.pendingIdentitySwitches().isNotEmpty() }
     )
     internal val ownRecordAdoption = OwnRecordAdoption(scope, ownRecords, ownMirror, pendingCleanups, localDataWipe, ownRoomLock, accountDeletionGuard)
@@ -338,17 +376,27 @@ class SyncService internal constructor(
                     listenerManager.clearPairingCodeListenerIf(thisReg[0])
                     return@addSnapshotListener
                 }
-                if (snap != null && !snap.exists) { onDeleted(); listenerManager.clearPairingCodeListenerIf(thisReg[0]) }
+                if (snap != null && !snap.exists) {
+                    onDeleted()
+                    listenerManager.clearPairingCodeListenerIf(thisReg[0])
+                }
             }
         thisReg[0] = reg
         listenerManager.setPairingCodeListener(reg)
     }
-    override suspend fun previewChildByCode(code: String) = relationManager.previewChildByCode(dbOrThrow(), currentUid.value ?: "", code, linkedChildren.value, { authManager.setLastError(it) })
+    override suspend fun previewChildByCode(code: String) =
+        relationManager.previewChildByCode(dbOrThrow(), currentUid.value ?: "", code, linkedChildren.value, { authManager.setLastError(it) })
     override suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean): LinkedChild? {
         val db = dbOrThrow()
-        val parentUid = currentUid.value ?: run { authManager.setLastError("sync.error.link_failed"); return null }
+        val parentUid = currentUid.value ?: run {
+            authManager.setLastError("sync.error.link_failed")
+            return null
+        }
         val preview = previewChildByCode(code) ?: return null
-        if (preview.isAlreadyLinked && !allowExistingUpdate) { authManager.setLastError("sync.error.already_linked"); return null }
+        if (preview.isAlreadyLinked && !allowExistingUpdate) {
+            authManager.setLastError("sync.error.already_linked")
+            return null
+        }
         return try {
             db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid)
                 .set(linkedChildToFirestore(preview.nickname, preview.avatar)).await()
@@ -364,10 +412,18 @@ class SyncService internal constructor(
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
             withContext(NonCancellable) {
-                try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                try {
+                    db.collection("pairingCodes").document(preview.code).delete().await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     AppLog.w(TAG, "Consuming the pairing code after linking failed", e)
                 }
-                try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                try {
+                    db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     AppLog.w(TAG, "Clearing the child's pairing code after linking failed", e)
                 }
             }
@@ -396,7 +452,9 @@ class SyncService internal constructor(
     private fun forgetChild(childUid: String) {
         val generation = unlinked.onUnlinked(childUid)
         val syncedEntries = childrenMedicationEntries.value[childUid].orEmpty()
-        listenerManager.removeChildListeners(childUid); personCourses.forget(childUid); childRetry.forget(childUid)
+        listenerManager.removeChildListeners(childUid)
+        personCourses.forget(childUid)
+        childRetry.forget(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
         scope.launch { unlinked.wipeUnlinked(childUid, generation) { cancelPersonReminders(childUid, syncedEntries) } }
@@ -457,8 +515,10 @@ class SyncService internal constructor(
                 val parentLinks = userDoc.collection("linkedParents").serverDocs()
                 parentLinks.forEach { parent ->
                     RelationSyncManager.WITHDRAWN_ON_ACCOUNT_DELETION.forEach { type ->
-                        data.add(db.collection("users").document(parent.id).collection("messages")
-                            .document(RelationSyncManager.childMessageId(type, uid)))
+                        data.add(
+                            db.collection("users").document(parent.id).collection("messages")
+                                .document(RelationSyncManager.childMessageId(type, uid))
+                        )
                     }
                 }
                 data += listOf("roleChangeRequests", "accountDeletionRequests").map { db.collection(it).document(uid) }
@@ -501,8 +561,10 @@ class SyncService internal constructor(
         }
     }
 
-    override fun createDependent(parentUid: String, nickname: String, avatar: String) = profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
-    override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
+    override fun createDependent(parentUid: String, nickname: String, avatar: String) =
+        profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
+    override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) =
+        profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
     override suspend fun deleteDependent(parentUid: String, depId: String): Boolean =
         profileManager.deleteDependent(dbOrThrow(), parentUid, depId, { authManager.setLastError(it) }) {
             dependentCleanup.cleanUpOrRememberRemoved(parentUid, it)
@@ -516,14 +578,18 @@ class SyncService internal constructor(
         listenToLinkedParents(uid)
         ownRecords.retry(givenUpOnly = false)
         ownRecords.reattach(uid)
-        profileManager.retryStoppedListeners(); childRetry.retry(givenUpOnly = false); childRequests.retry(givenUpOnly = false)
+        profileManager.retryStoppedListeners()
+        childRetry.retry(givenUpOnly = false)
+        childRequests.retry(givenUpOnly = false)
         coParentRetry.retry(givenUpOnly = false)
     }
 
     override fun retryGivenUpListeners() {
         if (!isAvailable.value) return
         profileManager.retryGivenUpListeners()
-        ownRecords.retry(givenUpOnly = true); childRetry.retry(givenUpOnly = true); childRequests.retry(givenUpOnly = true)
+        ownRecords.retry(givenUpOnly = true)
+        childRetry.retry(givenUpOnly = true)
+        childRequests.retry(givenUpOnly = true)
         coParentRetry.retry(givenUpOnly = true)
     }
 
@@ -567,24 +633,40 @@ class SyncService internal constructor(
     override fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
     override fun getOwnerNickname(): String? = profileStore.get().nickname
 
-    private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
-        onChildAdded = { unlinked.onListed(it); listenToChildMarks(it) },
+    private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(
+        dbOrThrow(),
+        parentUid,
+        onChildAdded = {
+            unlinked.onListed(it)
+            listenToChildMarks(it)
+        },
         onChildRequestsListen = { childRequests.listen(it) },
-        onChildRequestsListenerRemove = { removeChildRequestListeners(it); forgetChild(it) },
+        onChildRequestsListenerRemove = {
+            removeChildRequestListeners(it)
+            forgetChild(it)
+        },
         onSnapshot = { reattachOwnListeners(parentUid) }
     )
 
     private fun removeChildRequestListeners(childUid: String) = childRequests.remove(childUid)
 
-    private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
+    private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(
+        dbOrThrow(),
+        parentUid,
         onDependentRemoved = { depId -> dependentCleanup.onDependentRemovedRemotely(parentUid, depId) },
         onDependentDeleting = { depId ->
-            listenerManager.removeDependentListeners(depId); personCourses.forget(depId)
+            listenerManager.removeDependentListeners(depId)
+            personCourses.forget(depId)
             dependentCleanup.resumeDependentDeletion(parentUid, depId)
         }
-    ) { p, d -> dependentCleanup.onDependentListed(d); listenToDependentMarks(p, d) }
+    ) { p, d ->
+        dependentCleanup.onDependentListed(d)
+        listenToDependentMarks(p, d)
+    }
 
-    private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
+    private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(
+        dbOrThrow(),
+        ownUid,
         onHasParents = { reattachOwnListeners(ownUid) },
         onNoParents = {
             reattachOwnListeners(ownUid)
@@ -618,10 +700,21 @@ class SyncService internal constructor(
     }
 
     private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
-        listenerManager.listenToCollection(dbOrThrow(), currentUid.value, target, collection, mapper,
-            onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err); childRetry.failed(target) },
+        listenerManager.listenToCollection(
+            dbOrThrow(),
+            currentUid.value,
+            target,
+            collection,
+            mapper,
+            onError = { err ->
+                if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err)
+                childRetry.failed(target)
+            },
             onUpdate = onUpdate,
-            onSnapshot = { _, _ -> if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection); childRetry.delivered(target) }
+            onSnapshot = { _, _ ->
+                if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection)
+                childRetry.delivered(target)
+            }
         )
     }
 
@@ -658,7 +751,10 @@ class SyncService internal constructor(
 
     private fun resetListeners() {
         unlinked.reset()
-        ownRecords.reset(); personCourses.clear(); childRetry.reset(); childRequests.reset()
+        ownRecords.reset()
+        personCourses.clear()
+        childRetry.reset()
+        childRequests.reset()
         profileManager.dispose()
         coParentRetry.reset()
         coParents.clear()

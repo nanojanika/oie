@@ -21,32 +21,65 @@ import kotlin.time.Clock
     tableName = "medication_entries",
     foreignKeys = [
         ForeignKey(
-            entity        = MedicationRecord::class,
+            entity = MedicationRecord::class,
             parentColumns = ["id"],
-            childColumns  = ["medication_id"],
-            onDelete      = ForeignKey.CASCADE
+            childColumns = ["medication_id"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [Index("medication_id"), Index("start_date"), Index("end_date"), Index("target_uid")]
 )
 data class MedicationEntry(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "medication_id")         val medicationId: Long,
-    @ColumnInfo(name = "start_date")            override val startDate: String,
-    @ColumnInfo(name = "end_date")              override val endDate: String? = null,
-    @ColumnInfo(name = "status")                val status: MedicationStatus = MedicationStatus.ACTIVE,
-    @ColumnInfo(name = "notes")                 val notes: String = "",
-    @ColumnInfo(name = "created_at")            val createdAt: Long = Clock.System.now().toEpochMilliseconds(),
-    @ColumnInfo(name = "reminder_enabled")       val reminderEnabled: Boolean = false,
-    @ColumnInfo(name = "reminder_interval_days") override val reminderIntervalDays: Int = 1,
-    @ColumnInfo(name = "reminder_time")          val reminderTime: String = MedicationReminderTime.DEFAULT,
-    @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
-    @ColumnInfo(name = "reminder_type")          override val reminderType: ReminderType = DAYS,
-    @ColumnInfo(name = "reminder_weekdays")      override val reminderWeekdays: String = "",
-    @ColumnInfo(name = "remote_id")              val remoteId: Long? = null,
-    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
-    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L,
-    @ColumnInfo(name = "author_uid")             val authorUid: String? = null
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+
+    @ColumnInfo(name = "medication_id")
+    val medicationId: Long,
+
+    @ColumnInfo(name = "start_date")
+    override val startDate: String,
+
+    @ColumnInfo(name = "end_date")
+    override val endDate: String? = null,
+
+    @ColumnInfo(name = "status")
+    val status: MedicationStatus = MedicationStatus.ACTIVE,
+
+    @ColumnInfo(name = "notes")
+    val notes: String = "",
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long = Clock.System.now().toEpochMilliseconds(),
+
+    @ColumnInfo(name = "reminder_enabled")
+    val reminderEnabled: Boolean = false,
+
+    @ColumnInfo(name = "reminder_interval_days")
+    override val reminderIntervalDays: Int = 1,
+
+    @ColumnInfo(name = "reminder_time")
+    val reminderTime: String = MedicationReminderTime.DEFAULT,
+
+    @ColumnInfo(name = "target_uid")
+    val targetUid: String? = null,
+
+    @ColumnInfo(name = "reminder_type")
+    override val reminderType: ReminderType = DAYS,
+
+    @ColumnInfo(name = "reminder_weekdays")
+    override val reminderWeekdays: String = "",
+
+    @ColumnInfo(name = "remote_id")
+    val remoteId: Long? = null,
+
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED")
+    val syncState: SyncState = SyncState.SYNCED,
+
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    val updatedAt: Long = 0L,
+
+    @ColumnInfo(name = "author_uid")
+    val authorUid: String? = null
 ) : MedicationSchedule
 
 val MedicationEntry.courseKey: Long get() = remoteId ?: id

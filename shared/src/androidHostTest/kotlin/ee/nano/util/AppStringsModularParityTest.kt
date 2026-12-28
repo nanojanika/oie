@@ -93,21 +93,21 @@ class AppStringsModularParityTest {
     @Test
     fun `no duplicate keys exist across modules`() {
         val allMaps = listOf(
-            NavStrings, 
-            ForecastStrings, 
-            PollenStrings, 
-            DiaryStrings, 
-            MedicationStrings, 
-            AnalysisStrings, 
-            SettingsStrings, 
-            CommonStrings, 
-            NotificationStrings, 
+            NavStrings,
+            ForecastStrings,
+            PollenStrings,
+            DiaryStrings,
+            MedicationStrings,
+            AnalysisStrings,
+            SettingsStrings,
+            CommonStrings,
+            NotificationStrings,
             EffectivenessStrings, OverlapFilterStrings
         )
 
         val keysByModule = allMaps.flatMap { it.keys }
         val duplicates = keysByModule.groupBy { it }.filter { it.value.size > 1 }.keys
-        
+
         assertTrue("Duplicate keys found across modules: $duplicates", duplicates.isEmpty())
     }
 

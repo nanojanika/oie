@@ -59,7 +59,10 @@ class SaveDiaryEntryUseCase(
         val replacedRemoteId: Long? = null
     ) {
         fun keyedTo(entryId: Long) = EntryRows(
-            entry.copy(id = entryId), symptoms.map { it.copy(diaryEntryId = entryId) }, allergens.map { it.copy(diaryEntryId = entryId) }, replacedRemoteId
+            entry.copy(id = entryId),
+            symptoms.map { it.copy(diaryEntryId = entryId) },
+            allergens.map { it.copy(diaryEntryId = entryId) },
+            replacedRemoteId
         )
     }
 
@@ -75,7 +78,10 @@ class SaveDiaryEntryUseCase(
             local == null -> proposed.keyedTo(diaryEntries.insertEntryWithRows(proposed.entry, proposed.symptoms, proposed.allergens))
             loser != null -> proposed.also {
                 val cleanup = PendingRemoteCleanup(
-                    kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = it.entry.id, targetUid = form.targetUid
+                    kind = PendingRemoteCleanup.KIND_DIARY_ENTRY,
+                    loserId = loser,
+                    survivorId = it.entry.id,
+                    targetUid = form.targetUid
                 )
                 diaryEntries.replaceEntryRowsQueuingCleanup(it.entry, it.symptoms, it.allergens, cleanup)
             }
@@ -87,12 +93,12 @@ class SaveDiaryEntryUseCase(
 
     private fun localEntryEditedBy(form: EntryForm, local: DiaryEntry) = EntryRows(
         entry = local.copy(
-            timeSlot        = form.timeSlot,
-            hour            = form.hour,
+            timeSlot = form.timeSlot,
+            hour = form.hour,
             overallSeverity = form.overallSeverity,
-            notes           = form.notes,
-            stationId       = form.stationId,
-            updatedAt       = maxOf(local.updatedAt, form.existingEntry?.updatedAt ?: 0L)
+            notes = form.notes,
+            stationId = form.stationId,
+            updatedAt = maxOf(local.updatedAt, form.existingEntry?.updatedAt ?: 0L)
         ),
         symptoms = form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) },
         allergens = form.allergens.map { it.copy(diaryEntryId = local.id, id = 0) }
@@ -103,7 +109,7 @@ class SaveDiaryEntryUseCase(
         return EntryRows(
             entry = local.copy(
                 overallSeverity = maxOf(local.overallSeverity, form.overallSeverity),
-                notes           = DayRecordMerge.notes(listOf(local.notes, form.notes))
+                notes = DayRecordMerge.notes(listOf(local.notes, form.notes))
             ),
             symptoms = DayRecordMerge.symptoms(
                 stored.symptoms + form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) },
@@ -120,16 +126,20 @@ class SaveDiaryEntryUseCase(
     private fun newEntry(form: EntryForm): EntryRows {
         val base = form.existingEntry
             ?: DiaryEntry(
-                id = newRecordId(), date = form.dateStr, createdAt = clock.nowMillis(), stationId = form.stationId, authorUid = remoteWrites.authorUid()
+                id = newRecordId(),
+                date = form.dateStr,
+                createdAt = clock.nowMillis(),
+                stationId = form.stationId,
+                authorUid = remoteWrites.authorUid()
             )
         val newEntry = base.copy(
-            date            = form.dateStr,
-            timeSlot        = form.timeSlot,
-            hour            = form.hour,
+            date = form.dateStr,
+            timeSlot = form.timeSlot,
+            hour = form.hour,
             overallSeverity = form.overallSeverity,
-            notes           = form.notes,
-            targetUid       = form.targetUid,
-            stationId       = form.stationId
+            notes = form.notes,
+            targetUid = form.targetUid,
+            stationId = form.stationId
         )
         return EntryRows(
             entry = newEntry,

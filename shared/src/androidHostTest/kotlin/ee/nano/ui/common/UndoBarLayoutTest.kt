@@ -124,7 +124,12 @@ class UndoBarLayoutTest {
         composeRule.setContent {
             PollenTheme {
                 Box(Modifier.width(320.dp).height(600.dp)) {
-                    UndoSnackbar(message = AppStrings.get("undo.mark_not_restored", AppLanguage.ET), actionLabel = null, modifier = Modifier.testTag(BAR), onUndo = {})
+                    UndoSnackbar(
+                        message = AppStrings.get("undo.mark_not_restored", AppLanguage.ET),
+                        actionLabel = null,
+                        modifier = Modifier.testTag(BAR),
+                        onUndo = {}
+                    )
                 }
             }
         }

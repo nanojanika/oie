@@ -147,6 +147,7 @@ class ShellNavigationTest {
     private fun assertWindow(navigation: ShellNavigation, compactHeight: Boolean, largeWindow: Boolean, widerThanTall: Boolean) {
         lateinit var direct: List<Any>
         lateinit var provided: List<Any>
+
         @Composable
         fun read() = listOf(
             shellNavigation(rememberWindowSizeClass()),

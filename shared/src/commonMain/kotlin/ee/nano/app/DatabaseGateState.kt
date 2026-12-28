@@ -81,4 +81,3 @@ private fun DatabaseFailureScreen(failure: DatabaseOpenFailure, language: AppLan
         )
     }
 }
-

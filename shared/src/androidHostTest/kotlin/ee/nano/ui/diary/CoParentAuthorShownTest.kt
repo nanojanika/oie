@@ -65,10 +65,17 @@ class CoParentAuthorShownTest {
     @Composable
     private fun Mark(authorUid: String) {
         SymptomMarkNoteDialog(
-            date = DAY, text = "note", existingLocalMark = null,
+            date = DAY,
+            text = "note",
+            existingLocalMark = null,
             existingRemoteMark = SymptomMark(id = 5L, date = DAY, notes = "note", createdAt = 1, authorUid = authorUid),
-            isChildContext = true, stationId = PollenStation.DEFAULT.id, onStationChange = {}, onTextChange = {},
-            onSave = {}, onDelete = {}, onDismiss = {}
+            isChildContext = true,
+            stationId = PollenStation.DEFAULT.id,
+            onStationChange = {},
+            onTextChange = {},
+            onSave = {},
+            onDelete = {},
+            onDismiss = {}
         )
     }
 
@@ -76,12 +83,21 @@ class CoParentAuthorShownTest {
     private fun Entry(authorUid: String) {
         DiaryEntrySheet(
             initialData = DiaryInitialData(
-                dateStr = DAY, displayDate = "17.10.2026", existingEntry = DiaryEntry(id = 3L, date = DAY, authorUid = authorUid),
-                initialSelectedSymptoms = emptyMap(), initialAllergens = emptyList(), pollenSummary = emptyList()
+                dateStr = DAY,
+                displayDate = "17.10.2026",
+                existingEntry = DiaryEntry(id = 3L, date = DAY, authorUid = authorUid),
+                initialSelectedSymptoms = emptyMap(),
+                initialAllergens = emptyList(),
+                pollenSummary = emptyList()
             ),
-            allSymptoms = emptyList(), onSave = { _, _, _ -> }, onDelete = {},
+            allSymptoms = emptyList(),
+            onSave = { _, _, _ -> },
+            onDelete = {},
             onAddCustomSymptom = { _, _ -> },
-            onUpdateSymptomRecord = {}, onDeleteSymptomRecord = {}, onDismiss = {}, personLabel = "Mari"
+            onUpdateSymptomRecord = {},
+            onDeleteSymptomRecord = {},
+            onDismiss = {},
+            personLabel = "Mari"
         )
     }
 
@@ -90,7 +106,10 @@ class CoParentAuthorShownTest {
         MedicationPickerSheet(
             medications = listOf(MedicationRecord(id = 7L, name = "Proovirohi", isCustom = true)),
             initialEntry = MedicationEntry(id = 9L, medicationId = 7L, startDate = DAY, authorUid = authorUid),
-            targetPersonName = "Mari", onSave = {}, onAddCustomMedication = {}, onDismiss = {}
+            targetPersonName = "Mari",
+            onSave = {},
+            onAddCustomMedication = {},
+            onDismiss = {}
         )
     }
 

@@ -453,9 +453,7 @@ class PollenForecastViewModel(
             val scope = scopeNow()
             try {
                 val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptoms().first(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-                val loaded = loadOverlays(
-                    start, end, scope.monitoredSymptomIds, scope.activePerson, catalogue::symptomsOf, symptomRecords = { catalogue.all }
-                )
+                val loaded = loadOverlays(start, end, scope.monitoredSymptomIds, scope.activePerson, catalogue::symptomsOf, symptomRecords = { catalogue.all })
                 ensureActive()
                 overlays.value = LoadedOverlays(scope, loaded)
             } catch (e: CancellationException) {

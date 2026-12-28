@@ -25,7 +25,12 @@ class FirstLaunchSignOutTest {
     fun `a launch with a diary database keeps its session`() {
         var asked = false
 
-        assertFalse(rule(databaseExisted = true) { asked = true; true }.run())
+        assertFalse(
+            rule(databaseExisted = true) {
+                asked = true
+                true
+            }.run()
+        )
 
         assertEquals(0, signedOut)
         assertFalse(asked, "a later launch does not even read the session")

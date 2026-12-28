@@ -200,8 +200,12 @@ class ProfileSyncManager(
     }
 
     fun listenToLinkedChildren(
-        db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit,
-        onChildRequestsListenerRemove: (String) -> Unit, onSnapshot: () -> Unit = {}
+        db: FirebaseFirestore,
+        parentUid: String,
+        onChildAdded: (String) -> Unit,
+        onChildRequestsListen: (String) -> Unit,
+        onChildRequestsListenerRemove: (String) -> Unit,
+        onSnapshot: () -> Unit = {}
     ) {
         synchronized(listenerLock) {
             linkedChildrenDb = db
@@ -232,14 +236,16 @@ class ProfileSyncManager(
                         lastListedChildren = listed
                         val kept = listed.filter { it.uid !in unlinkingHere }.map(::withLiveName)
                         val childIds = kept.map { it.uid }.toSet()
-                        if (confirmed) linkedChildProfileListeners.keys.toList()
-                            .filter { it !in childIds }
-                            .forEach { removedUid ->
-                                retry.cancel(childProfileKey(removedUid))
-                                linkedChildProfileListeners.remove(removedUid)?.remove()
-                                liveChildNames.remove(removedUid)
-                                onChildRequestsListenerRemove(removedUid)
-                            }
+                        if (confirmed) {
+                            linkedChildProfileListeners.keys.toList()
+                                .filter { it !in childIds }
+                                .forEach { removedUid ->
+                                    retry.cancel(childProfileKey(removedUid))
+                                    linkedChildProfileListeners.remove(removedUid)?.remove()
+                                    liveChildNames.remove(removedUid)
+                                    onChildRequestsListenerRemove(removedUid)
+                                }
+                        }
                         kept
                     }
                     _linkedChildren.value = children
@@ -410,7 +416,10 @@ class ProfileSyncManager(
     }
 
     fun updateDependent(db: FirebaseFirestore, parentUid: String, id: String, nickname: String, avatar: String, onLastError: (String) -> Unit) {
-        if (id in _deletingDependentIds.value) { AppLog.w(TAG, "updateDependent skipped: dependent is being deleted"); return }
+        if (id in _deletingDependentIds.value) {
+            AppLog.w(TAG, "updateDependent skipped: dependent is being deleted")
+            return
+        }
         scope.launch {
             try {
                 db.collection("users").document(parentUid)
@@ -427,17 +436,27 @@ class ProfileSyncManager(
     }
 
     suspend fun deleteDependent(
-        db: FirebaseFirestore, parentUid: String, id: String,
-        onLastError: (String) -> Unit, onRemoved: suspend (String) -> Unit
+        db: FirebaseFirestore,
+        parentUid: String,
+        id: String,
+        onLastError: (String) -> Unit,
+        onRemoved: suspend (String) -> Unit
     ): Boolean = runDependentDeletion(db, parentUid, id, onLastError, clearFlagOnFailure = true, onRemoved)
 
     suspend fun resumeDependentDeletion(
-        db: FirebaseFirestore, parentUid: String, id: String, onRemoved: suspend (String) -> Unit
+        db: FirebaseFirestore,
+        parentUid: String,
+        id: String,
+        onRemoved: suspend (String) -> Unit
     ): Boolean = runDependentDeletion(db, parentUid, id, { AppLog.w(TAG, "Resumed dependent deletion failed") }, clearFlagOnFailure = false, onRemoved)
 
     private suspend fun runDependentDeletion(
-        db: FirebaseFirestore, parentUid: String, id: String,
-        onLastError: (String) -> Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -> Unit
+        db: FirebaseFirestore,
+        parentUid: String,
+        id: String,
+        onLastError: (String) -> Unit,
+        clearFlagOnFailure: Boolean,
+        onRemoved: suspend (String) -> Unit
     ): Boolean {
         if (!synchronized(listenerLock) { deletionsInProgress.add(id) }) return false
         publishDeletingIds()
@@ -446,7 +465,10 @@ class ProfileSyncManager(
             val depMarks = db.marksRoot(parentUid, id, isDependent = true)
             try {
                 val docExists = try {
-                    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.updateFields { DELETING to true }.await(); true }
+                    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+                        depDoc.updateFields { DELETING to true }.await()
+                        true
+                    }
                         ?: throw IOException("Deleting flag timed out")
                 } catch (e: CancellationException) {
                     throw e
@@ -499,7 +521,8 @@ class ProfileSyncManager(
     }
 
     fun listenToDependents(
-        db: FirebaseFirestore, parentUid: String,
+        db: FirebaseFirestore,
+        parentUid: String,
         onDependentRemoved: (String) -> Unit = {},
         onDependentDeleting: (String) -> Unit = {},
         onDependentAdded: (String, String) -> Unit

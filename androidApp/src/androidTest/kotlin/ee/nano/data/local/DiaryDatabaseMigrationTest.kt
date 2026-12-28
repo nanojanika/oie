@@ -234,7 +234,9 @@ class DiaryDatabaseMigrationTest {
         } catch (expected: SQLiteConstraintException) {
         }
         db.execSQL("UPDATE symptom_marks SET notes = 'edited', date = '2026-05-03' WHERE id = 1")
-        db.execSQL("INSERT OR REPLACE INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (1, '2026-05-03', 'again', 1000, NULL, 23)")
+        db.execSQL(
+            "INSERT OR REPLACE INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (1, '2026-05-03', 'again', 1000, NULL, 23)"
+        )
         assertEquals(listOf(listOf(2L)), db.rows("SELECT COUNT(*) FROM symptom_marks WHERE target_uid IS NULL"))
     }
 
@@ -309,9 +311,13 @@ class DiaryDatabaseMigrationTest {
     fun migration15To16_keepsEveryUploadedRowAsSyncedStampedWithItsRecordingTime() {
         createDatabase(15).apply {
             execSQL(entry(id = 1, targetUid = null, notes = "kevad", severity = 3, createdAt = 1000))
-            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES (2, '2026-05-03', 'FULL_DAY', NULL, '💧', 2000, NULL, 23)")
+            execSQL(
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES (2, '2026-05-03', 'FULL_DAY', NULL, '💧', 2000, NULL, 23)"
+            )
             execSQL(selfMark(id = 3, date = "2026-05-03", notes = "", createdAt = 3000))
-            execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (4, 'Oma', '', 'OTHER', '', 1, NULL, 4000)")
+            execSQL(
+                "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (4, 'Oma', '', 'OTHER', '', 1, NULL, 4000)"
+            )
             execSQL(
                 "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
                     "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays) VALUES (5, 4, '2026-05-01', 'ACTIVE', '', 5000, 0, 1, '08:00', 'DAYS', '')"
@@ -337,9 +343,15 @@ class DiaryDatabaseMigrationTest {
     @Test
     fun migration16To17_addsTheFilterIndexesAndChangesNoRow() {
         createDatabase(16).apply {
-            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)")
-            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (2, '2026-05-03', 'HOURLY', 14, '💧', 2000, 'child-a', 23, 'SYNCED', 2000)")
-            execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (3, 'Oma', '', 'OTHER', '', 1, 'child-a', 3000, 'SYNCED', 3000)")
+            execSQL(
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)"
+            )
+            execSQL(
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (2, '2026-05-03', 'HOURLY', 14, '💧', 2000, 'child-a', 23, 'SYNCED', 2000)"
+            )
+            execSQL(
+                "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (3, 'Oma', '', 'OTHER', '', 1, 'child-a', 3000, 'SYNCED', 3000)"
+            )
             execSQL(
                 "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, reminder_interval_days, " +
                     "reminder_time, reminder_type, reminder_weekdays, target_uid, sync_state, updated_at) " +
@@ -364,24 +376,32 @@ class DiaryDatabaseMigrationTest {
             listOf(listOf(4L, "child-a", "PENDING", 4500L)),
             db.rows("SELECT id, target_uid, sync_state, updated_at FROM medication_entries")
         )
-        db.execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
+        db.execSQL(
+            "INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)"
+        )
     }
 
     @Test
     fun migration17To18_addsAnEmptyAuthorToMarksEntriesAndCoursesAndKeepsEveryRow() {
         createDatabase(17).apply {
-            execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'halb', 1000, NULL, 23, 'PENDING', 1500)")
+            execSQL(
+                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'halb', 1000, NULL, 23, 'PENDING', 1500)"
+            )
             execSQL(
                 "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id, sync_state, updated_at) " +
                     "VALUES (2, '2026-05-01', 'FULL_DAY', NULL, 4, 'kevad', 2000, 'child-a', 6, 'SYNCED', 2000)"
             )
-            execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (3, 'Oma', '', 'OTHER', '', 1, 'child-a', 3000, 'SYNCED', 3000)")
+            execSQL(
+                "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (3, 'Oma', '', 'OTHER', '', 1, 'child-a', 3000, 'SYNCED', 3000)"
+            )
             execSQL(
                 "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, reminder_interval_days, " +
                     "reminder_time, reminder_type, reminder_weekdays, target_uid, sync_state, updated_at) " +
                     "VALUES (4, 3, '2026-05-01', 'ACTIVE', 'hommikul', 4000, 0, 1, '08:00', 'DAYS', '', 'child-a', 'PENDING', 4500)"
             )
-            execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid, sync_state, updated_at) VALUES (5, 4, '2026-05-02', 5000, 'parent-uid', 'SYNCED', 5000)")
+            execSQL(
+                "INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid, sync_state, updated_at) VALUES (5, 4, '2026-05-02', 5000, 'parent-uid', 'SYNCED', 5000)"
+            )
             close()
         }
 
@@ -441,13 +461,17 @@ class DiaryDatabaseMigrationTest {
     @Test
     fun migration20To21_dropsTheRetiredTablesAndTheirUnsentDeletionsOnly() {
         createDatabase(20).apply {
-            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)")
+            execSQL(
+                "INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)"
+            )
             execSQL("INSERT INTO custom_icons (id, icon) VALUES (1, '🌼')")
             execSQL(
                 "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid, marked) " +
                     "VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'SYNCED', 3500, NULL, 1)"
             )
-            execSQL("INSERT INTO pending_remote_cleanups (id, kind, loser_id, survivor_id, target_uid) VALUES (1, 'DELETE_QUICK_MARK', 4, 0, NULL), (2, 'DELETE_SYMPTOM_MARK', 5, 0, 'child-a')")
+            execSQL(
+                "INSERT INTO pending_remote_cleanups (id, kind, loser_id, survivor_id, target_uid) VALUES (1, 'DELETE_QUICK_MARK', 4, 0, NULL), (2, 'DELETE_SYMPTOM_MARK', 5, 0, 'child-a')"
+            )
             close()
         }
 
@@ -481,7 +505,16 @@ class DiaryDatabaseMigrationTest {
             runBlocking {
                 val dao = db.diaryDao()
                 assertEquals(
-                    DiaryEntry(id = 1, date = "2026-05-01", overallSeverity = 4, notes = "kevad", createdAt = 1000, stationId = 6, syncState = SyncState.PENDING, updatedAt = 1500),
+                    DiaryEntry(
+                        id = 1,
+                        date = "2026-05-01",
+                        overallSeverity = 4,
+                        notes = "kevad",
+                        createdAt = 1000,
+                        stationId = 6,
+                        syncState = SyncState.PENDING,
+                        updatedAt = 1500
+                    ),
                     dao.getEntryById(1)
                 )
                 assertEquals(listOf(DiarySymptom(1, 1, null)), dao.getDiarySymptomsForEntry(1))
@@ -607,13 +640,15 @@ class DiaryDatabaseMigrationTest {
 
     private fun SQLiteStatement.allRows(): List<List<Pair<String, Any?>>> = buildList {
         while (step()) {
-            add((0 until getColumnCount()).map { i ->
-                getColumnName(i) to when (getColumnType(i)) {
-                    SQLITE_DATA_NULL -> null
-                    SQLITE_DATA_INTEGER -> getLong(i)
-                    else -> getText(i)
+            add(
+                (0 until getColumnCount()).map { i ->
+                    getColumnName(i) to when (getColumnType(i)) {
+                        SQLITE_DATA_NULL -> null
+                        SQLITE_DATA_INTEGER -> getLong(i)
+                        else -> getText(i)
+                    }
                 }
-            })
+            )
         }
     }
 

@@ -1,6 +1,5 @@
 package ee.nano.domain.model
 
-
 internal fun <T, K> mergeLocalAndMirror(
     local: List<T>,
     mirror: List<T>,
@@ -8,7 +7,10 @@ internal fun <T, K> mergeLocalAndMirror(
     updatedAt: (T) -> Long? = { null }
 ): List<T> {
     val mirrorById = LinkedHashMap<K, T>()
-    mirror.forEach { val key = id(it); if (key !in mirrorById) mirrorById[key] = it }
+    mirror.forEach {
+        val key = id(it)
+        if (key !in mirrorById) mirrorById[key] = it
+    }
     val localIds = HashSet<K>()
     val merged = ArrayList<T>(local.size + mirrorById.size)
     for (row in local) {
@@ -45,10 +47,12 @@ internal fun mergeLocalAndMirrorMedication(
     ).let { layer ->
         val recordIds = layer.records.mapTo(HashSet()) { it.id }
         val localByCanonical = local.entries.associateBy { it.canonicalId }
-        layer.copy(entries = layer.entries.map { entry ->
-            val fallback = localByCanonical[entry.canonicalId]?.medicationId
-            if (entry.medicationId !in recordIds && fallback != null && fallback in recordIds) entry.copy(medicationId = fallback) else entry
-        })
+        layer.copy(
+            entries = layer.entries.map { entry ->
+                val fallback = localByCanonical[entry.canonicalId]?.medicationId
+                if (entry.medicationId !in recordIds && fallback != null && fallback in recordIds) entry.copy(medicationId = fallback) else entry
+            }
+        )
     }
 
     val localCanonicalById = local.entries.associate { it.id to it.canonicalId }

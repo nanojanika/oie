@@ -89,13 +89,17 @@ private fun cohortLine(label: String, stats: MedicationCohortStats, chosenSympto
             AppStrings.get("analysis.effectiveness.no_exposure", lang).replace("{cohort}", label)
         stats.numerator == 0 ->
             AppStrings.getPlural(
-                if (chosenSymptoms) "analysis.effectiveness.progress_none_chosen" else "analysis.effectiveness.progress_none", stats.denominator, lang
+                if (chosenSymptoms) "analysis.effectiveness.progress_none_chosen" else "analysis.effectiveness.progress_none",
+                stats.denominator,
+                lang
             )
                 .replace("{cohort}", label)
                 .replace("{total}", stats.denominator.toString())
         else ->
             AppStrings.getPlural(
-                if (chosenSymptoms) "analysis.effectiveness.progress_format_chosen" else "analysis.effectiveness.progress_format", stats.denominator, lang
+                if (chosenSymptoms) "analysis.effectiveness.progress_format_chosen" else "analysis.effectiveness.progress_format",
+                stats.denominator,
+                lang
             )
                 .replace("{cohort}", label)
                 .replace("{current}", stats.numerator.toString())

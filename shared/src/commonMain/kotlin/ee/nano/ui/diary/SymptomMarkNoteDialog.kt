@@ -30,20 +30,20 @@ import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun SymptomMarkNoteDialog(
-    date:               String,
-    text:               String,
-    existingLocalMark:  SymptomMark?,
+    date: String,
+    text: String,
+    existingLocalMark: SymptomMark?,
     existingRemoteMark: SymptomMark?,
-    isChildContext:     Boolean,
-    stationId:          Int,
-    onStationChange:    (Int) -> Unit,
-    onTextChange:       (String) -> Unit,
-    onSave:             (String) -> Unit,
-    onDelete:           () -> Unit,
-    onDismiss:          () -> Unit,
-    marked:             Boolean = true,
-    onRemoveMark:       (String) -> Unit = {},
-    onMarkAgain:        (String) -> Unit = {}
+    isChildContext: Boolean,
+    stationId: Int,
+    onStationChange: (Int) -> Unit,
+    onTextChange: (String) -> Unit,
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+    marked: Boolean = true,
+    onRemoveMark: (String) -> Unit = {},
+    onMarkAgain: (String) -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
     val isEditing = existingLocalMark != null || existingRemoteMark != null
@@ -55,8 +55,8 @@ fun SymptomMarkNoteDialog(
 
     AlertDialog(
         onDismissRequest = { dialogFocus?.takeIf { noteFocused }?.clearFocus() ?: onDismiss() },
-        title  = { Text(AppStrings.get(if (noteOnly) "symmark.note_label" else "calendar.symptom_day", lang)) },
-        text   = {
+        title = { Text(AppStrings.get(if (noteOnly) "symmark.note_label" else "calendar.symptom_day", lang)) },
+        text = {
             val focusManager = LocalFocusManager.current
             SideEffect { dialogFocus = focusManager }
             SymptomNoteBody(
@@ -108,12 +108,12 @@ fun SymptomMarkNoteDialog(
 private fun SymptomNoteDeleteQuestion(noteOnly: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val lang = LocalAppLanguage.current
     DeleteConfirmDialog(
-        title        = AppStrings.get(if (noteOnly) "symmark.delete_note_confirm_title" else "symmark.delete_confirm_title", lang),
-        body         = AppStrings.get(if (noteOnly) "symmark.delete_note_confirm_body" else "symmark.delete_confirm_body", lang),
+        title = AppStrings.get(if (noteOnly) "symmark.delete_note_confirm_title" else "symmark.delete_confirm_title", lang),
+        body = AppStrings.get(if (noteOnly) "symmark.delete_note_confirm_body" else "symmark.delete_confirm_body", lang),
         confirmLabel = AppStrings.get("action.remove", lang),
-        cancelLabel  = AppStrings.get("action.cancel", lang),
-        onConfirm    = onConfirm,
-        onDismiss    = onDismiss,
+        cancelLabel = AppStrings.get("action.cancel", lang),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
         testTagPrefix = "symptom-note-delete"
     )
 }
@@ -139,33 +139,33 @@ private fun SymptomNoteBody(
         verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
     ) {
         Text(
-            text  = DateUtils.formatFullDate(date, lang),
+            text = DateUtils.formatFullDate(date, lang),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO)
         )
         EntryAuthorLine(authorUid)
         if (noteOnly) {
             Text(
-                text     = AppStrings.get("symmark.note_only_hint", lang),
-                style    = MaterialTheme.typography.bodySmall,
+                text = AppStrings.get("symmark.note_only_hint", lang),
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.testTag(SYMPTOM_NOTE_ONLY_HINT_TAG)
             )
             OutlinedButton(
-                onClick  = onMarkAgain,
+                onClick = onMarkAgain,
                 modifier = Modifier.testTag(SYMPTOM_NOTE_MARK_AGAIN_TAG),
-                shape    = MaterialTheme.shapes.small
+                shape = MaterialTheme.shapes.small
             ) { Text(AppStrings.get("symmark.mark_again", lang)) }
         }
         OutlinedTextField(
-            value           = text,
-            onValueChange   = { onTextChange(it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH)) },
+            value = text,
+            onValueChange = { onTextChange(it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH)) },
             keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions.copy(imeAction = ImeAction.Done),
             keyboardActions = rememberDoneClearsFocus(),
-            label           = { Text(AppStrings.get("symmark.note_label", lang)) },
-            placeholder     = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
-            singleLine      = false,
-            maxLines        = SymptomCalendarDefaults.NOTE_MAX_LINES,
-            modifier        = Modifier
+            label = { Text(AppStrings.get("symmark.note_label", lang)) },
+            placeholder = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
+            singleLine = false,
+            maxLines = SymptomCalendarDefaults.NOTE_MAX_LINES,
+            modifier = Modifier
                 .fillMaxWidth()
                 .testTag(SYMPTOM_NOTE_FIELD_TAG)
                 .onFocusChanged { onNoteFocus(it.isFocused) }
@@ -179,7 +179,7 @@ private fun SymptomNoteStationChips(stationId: Int, onStationChange: (Int) -> Un
     val lang = LocalAppLanguage.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
         Text(
-            text  = AppStrings.get("entry.location", lang),
+            text = AppStrings.get("entry.location", lang),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
         )
@@ -190,11 +190,11 @@ private fun SymptomNoteStationChips(stationId: Int, onStationChange: (Int) -> Un
                 FilterChip(
                     selected = station.id == stationId,
                     border = outlinedFilterChipBorder(selected = station.id == stationId),
-                    onClick  = { onStationChange(station.id) },
-                    label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
+                    onClick = { onStationChange(station.id) },
+                    label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                    colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 )
             }

@@ -27,7 +27,7 @@ fun CorrelationAnonymousContent(
 ) {
     val lang = LocalAppLanguage.current
     val titleKey = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.title" else "analysis.overlaps.title"
-    val descKey  = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.description" else "analysis.overlaps.description"
+    val descKey = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.description" else "analysis.overlaps.description"
 
     Column(
         modifier = modifier

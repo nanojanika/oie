@@ -81,7 +81,12 @@ class AnalysisDataLoaderTest {
     }
 
     private fun TestScope.loader(meds: IMedicationRepository = medications) = AnalysisDataLoader(
-        AnalysisOrchestrator(this), uiState, diaryEntries, countedDayMarks, countedReads(meds), getMergedPollenData,
+        AnalysisOrchestrator(this),
+        uiState,
+        diaryEntries,
+        countedDayMarks,
+        countedReads(meds),
+        getMergedPollenData,
         showOwnData = { showOwnData },
         activeTargetUid = { targetUid },
         monitoredSymptomIds = { monitored },
@@ -211,7 +216,11 @@ class AnalysisDataLoaderTest {
             medicationRecords = emptyList(),
             diary = listOf(
                 PlacedDiaryEntry(local, listOf(DiarySymptom(1, 7, 4)), listOf(AllergenEvent("Kass", 3, AllergenCategory.ANIMAL))),
-                PlacedDiaryEntry(local.copy(createdAt = local.createdAt + 1, date = "2026-05-07"), listOf(DiarySymptom(1, 9, 2)), listOf(AllergenEvent("Lepp", 1))),
+                PlacedDiaryEntry(
+                    local.copy(createdAt = local.createdAt + 1, date = "2026-05-07"),
+                    listOf(DiarySymptom(1, 9, 2)),
+                    listOf(AllergenEvent("Lepp", 1))
+                ),
             ),
         )
         advanceUntilIdle()
@@ -351,7 +360,12 @@ class AnalysisDataLoaderTest {
         advanceUntilIdle()
         coVerify(exactly = 1) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }
 
-        loader.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(PlacedDiaryEntry(DiaryEntry(id = 90, date = "2026-05-08", createdAt = 50))))
+        loader.setOwnRemoteData(
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            diary = listOf(PlacedDiaryEntry(DiaryEntry(id = 90, date = "2026-05-08", createdAt = 50)))
+        )
         advanceUntilIdle()
 
         coVerify(exactly = 2) { getMergedPollenData.withMeasuredStatus(any(), any(), any(), any()) }

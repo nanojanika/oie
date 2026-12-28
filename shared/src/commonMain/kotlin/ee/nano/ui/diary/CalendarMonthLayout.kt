@@ -77,8 +77,12 @@ internal fun CalendarMonthLayout(
     var arrivalEdge by rememberSaveable { mutableIntStateOf(EDGE_NONE) }
     val currentOnPrev by rememberUpdatedState(onPrev)
     val currentOnNext by rememberUpdatedState(onNext)
-    val swipeToPrevMonth = { arrivalEdge = EDGE_NONE; currentOnPrev() }
-    val swipeToNextMonth = { arrivalEdge = EDGE_NONE; currentOnNext() }
+    val changeMonth = { edge: Int, move: () -> Unit ->
+        arrivalEdge = edge
+        move()
+    }
+    val swipeToPrevMonth = { changeMonth(EDGE_NONE, currentOnPrev) }
+    val swipeToNextMonth = { changeMonth(EDGE_NONE, currentOnNext) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fit = calendarFit(maxWidth, regularPadding)
         Column(
@@ -86,42 +90,76 @@ internal fun CalendarMonthLayout(
             verticalArrangement = Arrangement.spacedBy(Spacing.xs)
         ) {
             MonthNavigationHeader(
-                year            = state.year,
-                month           = state.month,
-                monthLabel      = DateUtils.formatMonthLabel(state.year, state.month, lang),
-                onPrev          = { arrivalEdge = EDGE_NONE; onPrev() },
-                onNext          = { arrivalEdge = EDGE_NONE; onNext() },
-                onMonthSelected = { y, m -> arrivalEdge = EDGE_NONE; onMonthSelected?.invoke(y, m) }
+                year = state.year,
+                month = state.month,
+                monthLabel = DateUtils.formatMonthLabel(state.year, state.month, lang),
+                onPrev = { changeMonth(EDGE_NONE, onPrev) },
+                onNext = { changeMonth(EDGE_NONE, onNext) },
+                onMonthSelected = { y, m -> changeMonth(EDGE_NONE) { onMonthSelected?.invoke(y, m) } }
             )
             val weekdays = AppStrings.weekdays(lang)
             val weeks = state.days.chunked(DAYS_PER_WEEK)
             if (!fit.weekView) {
                 MonthDays(weeks, weekdays, Modifier.monthSwipe(onPrev = swipeToPrevMonth, onNext = swipeToNextMonth), dayCell)
             } else if (weeks.isNotEmpty()) {
-                var weekIndex by rememberSaveable(state.year, state.month) {
-                    mutableIntStateOf(openingWeek(weeks, arrivalEdge))
-                }
-                val index = weekIndex.coerceIn(0, weeks.lastIndex)
-                val week = weeks[index]
-                val toPrevWeek = { if (index > 0) weekIndex = index - 1 else { arrivalEdge = EDGE_LAST; onPrev() } }
-                val toNextWeek = { if (index < weeks.lastIndex) weekIndex = index + 1 else { arrivalEdge = EDGE_FIRST; onNext() } }
-                val currentToPrevWeek by rememberUpdatedState(toPrevWeek)
-                val currentToNextWeek by rememberUpdatedState(toNextWeek)
-                WeekNavigationRow(
-                    label  = weekRangeLabel(week, lang),
-                    onPrev = toPrevWeek,
-                    onNext = toNextWeek
+                CalendarWeekPager(
+                    state = state,
+                    weeks = weeks,
+                    weekdays = weekdays,
+                    arrivalEdge = arrivalEdge,
+                    onPrevMonth = { changeMonth(EDGE_LAST, onPrev) },
+                    onNextMonth = { changeMonth(EDGE_FIRST, onNext) },
+                    dayCell = dayCell
                 )
-                Column(
-                    Modifier
-                        .testTag(CALENDAR_WEEK_VIEW_TAG)
-                        .monthSwipe(onPrev = { currentToPrevWeek() }, onNext = { currentToNextWeek() })
-                ) {
-                    week.forEachIndexed { i, day ->
-                        if (!day.isPadding) dayCell(day, Modifier, weekdays[i])
-                    }
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CalendarWeekPager(
+    state: CalendarUiState.Ready,
+    weeks: List<List<CalendarDay>>,
+    weekdays: List<String>,
+    arrivalEdge: Int,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    dayCell: @Composable (day: CalendarDay, modifier: Modifier, weekdayLabel: String?) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    var weekIndex by rememberSaveable(state.year, state.month) {
+        mutableIntStateOf(openingWeek(weeks, arrivalEdge))
+    }
+    val index = weekIndex.coerceIn(0, weeks.lastIndex)
+    val week = weeks[index]
+    val toPrevWeek = {
+        if (index > 0) {
+            weekIndex = index - 1
+        } else {
+            onPrevMonth()
+        }
+    }
+    val toNextWeek = {
+        if (index < weeks.lastIndex) {
+            weekIndex = index + 1
+        } else {
+            onNextMonth()
+        }
+    }
+    val currentToPrevWeek by rememberUpdatedState(toPrevWeek)
+    val currentToNextWeek by rememberUpdatedState(toNextWeek)
+    WeekNavigationRow(
+        label = weekRangeLabel(week, lang),
+        onPrev = toPrevWeek,
+        onNext = toNextWeek
+    )
+    Column(
+        Modifier
+            .testTag(CALENDAR_WEEK_VIEW_TAG)
+            .monthSwipe(onPrev = { currentToPrevWeek() }, onNext = { currentToNextWeek() })
+    ) {
+        week.forEachIndexed { i, day ->
+            if (!day.isPadding) dayCell(day, Modifier, weekdays[i])
         }
     }
 }
@@ -136,11 +174,11 @@ private fun MonthDays(
     Row(modifier = Modifier.fillMaxWidth()) {
         weekdays.forEach { d ->
             Text(
-                text      = d,
-                style     = MaterialTheme.typography.labelSmall,
+                text = d,
+                style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
-                modifier  = Modifier.weight(1f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -167,12 +205,15 @@ internal fun Modifier.monthSwipe(onPrev: () -> Unit, onNext: () -> Unit): Modifi
     val tracker = VelocityTracker()
     var dragged = 0f
     detectHorizontalDragGestures(
-        onDragStart  = { dragged = 0f; tracker.resetTracking() },
+        onDragStart = {
+            dragged = 0f
+            tracker.resetTracking()
+        },
         onDragCancel = { dragged = 0f },
-        onDragEnd    = {
+        onDragEnd = {
             val step = calendarSwipeStep(
-                dragDistance      = dragged,
-                velocity          = tracker.calculateVelocity().x,
+                dragDistance = dragged,
+                velocity = tracker.calculateVelocity().x,
                 distanceThreshold = MONTH_SWIPE_DISTANCE.toPx(),
                 velocityThreshold = MONTH_SWIPE_VELOCITY.toPx()
             )
@@ -202,19 +243,19 @@ internal fun weekRangeLabel(week: List<CalendarDay>, lang: AppLanguage): String 
 private fun WeekNavigationRow(label: String, onPrev: () -> Unit, onNext: () -> Unit) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = Modifier.fillMaxWidth(),
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onPrev) {
             Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_week", lang))
         }
         Text(
-            text       = label,
-            style      = MaterialTheme.typography.titleSmall,
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            textAlign  = TextAlign.Center,
-            modifier   = Modifier.weight(1f).testTag(CALENDAR_WEEK_LABEL_TAG)
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f).testTag(CALENDAR_WEEK_LABEL_TAG)
         )
         IconButton(onClick = onNext) {
             Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_week", lang))

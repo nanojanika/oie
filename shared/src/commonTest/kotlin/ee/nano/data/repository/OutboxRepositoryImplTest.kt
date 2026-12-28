@@ -76,7 +76,8 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         medications.updateMedicationStatus(50, MedicationStatus.COMPLETED)
         medications.adoptMedicationEntry(
             MedicationEntry(id = 90, medicationId = 40, startDate = "2026-06-20", remoteId = 90),
-            record.copy(syncState = SyncState.SYNCED), targetUid = null
+            record.copy(syncState = SyncState.SYNCED),
+            targetUid = null
         )
         assertEquals(emptyList<OutboxRow>(), outbox.getPendingRows())
 
@@ -219,7 +220,10 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         assertEquals("Oma", dao.getMedicationRecord(40)!!.name, "a copy of another kind leaves the content")
         assertEquals(SyncState.SYNCED, dao.getMedicationRecord(40)!!.syncState)
         assertEquals("oma" to SyncState.SYNCED, dao.getSymptomMarkById(11)!!.let { it.notes to it.syncState })
-        assertEquals(listOf("siin", "siin", "siin"), listOf(dao.getSymptomMarkById(7)!!.notes, dao.getMedicationEntry(50)!!.notes, dao.getEntryById(70)!!.notes))
+        assertEquals(
+            listOf("siin", "siin", "siin"),
+            listOf(dao.getSymptomMarkById(7)!!.notes, dao.getMedicationEntry(50)!!.notes, dao.getEntryById(70)!!.notes)
+        )
         assertEquals(null, dao.getMedicationTakenLogById(60))
         assertEquals(
             listOf("Course" to 50L, "Diary" to 70L, "Symptom" to 7L),
@@ -263,7 +267,8 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         outbox.getPendingRows().forEach { assertTrue(outbox.markSynced(it)) }
         medications.adoptMedicationEntry(
             MedicationEntry(id = 0, medicationId = 140, startDate = "2026-06-20", remoteId = 900),
-            dao.getMedicationRecord(140)!!, targetUid = null
+            dao.getMedicationRecord(140)!!,
+            targetUid = null
         )
         val stamp = dao.getEntryById(170)!!.updatedAt
         val adoptedRowId = dao.getMedicationEntryByRemoteId(900)!!.id
@@ -293,7 +298,9 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         writeRowsFor(null, base = 100)
         writeRowsFor("dep", base = 200)
         dao.insertMedication(MedicationRecord(id = 900, name = "Only a record", isCustom = true, targetUid = "rec-only"))
-        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 1, survivorId = 2, targetUid = "gone-kid"))
+        dao.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 1, survivorId = 2, targetUid = "gone-kid")
+        )
         dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0))
 
         assertEquals(setOf("dep", "rec-only", "gone-kid"), outbox.rowTargets())

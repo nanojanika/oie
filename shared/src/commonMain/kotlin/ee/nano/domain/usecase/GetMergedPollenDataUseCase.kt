@@ -145,7 +145,6 @@ class GetMergedPollenDataUseCase(
         rawMeasured: List<PollenMeasurement>,
         today: String
     ): List<PollenMeasurement> {
-
         val validMeasured = rawMeasured.filterNot { it.isPlaceholderValue() && it.date >= today }
 
         val location = PollenForecastLocation.fromStation(station)
@@ -184,7 +183,7 @@ class GetMergedPollenDataUseCase(
                     if (species != null && species.isAvailable && species.value != null) {
                         merged.add(
                             PollenMeasurement(
-                                measured = "${date} 00:00:00",
+                                measured = "$date 00:00:00",
                                 value = species.value.toString(),
                                 station = station.id,
                                 indicator = id,

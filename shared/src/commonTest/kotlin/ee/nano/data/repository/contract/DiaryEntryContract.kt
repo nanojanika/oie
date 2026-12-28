@@ -308,7 +308,11 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
             listOf(DiarySymptom(id, 1, severity = 2), DiarySymptom(id, 2, severity = null)),
             listOf(allergen(id, "piim").copy(id = piim), allergen(id, "muna").copy(id = muna)),
         )
-        val childs = DiaryEntryWithRows(entry(DAY, targetUid = "child", id = child), listOf(DiarySymptom(child, 1, severity = 5)), listOf(allergen(child, "kass").copy(id = kass)))
+        val childs = DiaryEntryWithRows(
+            entry(DAY, targetUid = "child", id = child),
+            listOf(DiarySymptom(child, 1, severity = 5)),
+            listOf(allergen(child, "kass").copy(id = kass))
+        )
         assertEquals(own.unordered(), repository.getEntryWithRows(id)?.unordered())
         assertEquals(own.unordered(), repository.getEntryWithRowsForDate(DAY, null)?.unordered())
         assertEquals(childs.unordered(), repository.getEntryWithRowsForDate(DAY, "child")?.unordered())
@@ -418,7 +422,12 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         val cleanup = PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77, survivorId = id, targetUid = null)
 
         assertAborts("UNIQUE constraint failed: allergen_entries.id") {
-            repository.replaceEntryRowsQueuingCleanup(entry(DAY, notes = "x", id = id), emptyList(), listOf(allergen(id, "kala").copy(id = otherAllergen)), cleanup)
+            repository.replaceEntryRowsQueuingCleanup(
+                entry(DAY, notes = "x", id = id),
+                emptyList(),
+                listOf(allergen(id, "kala").copy(id = otherAllergen)),
+                cleanup
+            )
         }
         assertEquals(emptyList<PendingRemoteCleanup>(), queuedCleanups())
         assertEquals("vana", repository.getEntryById(id)?.notes)

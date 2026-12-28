@@ -41,7 +41,9 @@ class EmptyEntrySymptomDayTest {
     }
 
     private val emptyEntry = DiaryEntryWithDetails(
-        DiaryEntry(id = 1, date = day, notes = "märkus", stationId = tallinn.id), emptyList(), emptyList()
+        DiaryEntry(id = 1, date = day, notes = "märkus", stationId = tallinn.id),
+        emptyList(),
+        emptyList()
     )
     private val entryWithSymptom = emptyEntry.copy(symptoms = listOf(DiarySymptom(1, SNEEZING, 3)))
     private val dayMark = SymptomMark(id = 1, date = day, stationId = tallinn.id)
@@ -125,7 +127,12 @@ class EmptyEntrySymptomDayTest {
     private suspend fun see(records: PersonRecords): Seen {
         val catalogue = SyncedSymptomCatalogue(listOf(sneeze), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
         val block = records.toExportBlock(
-            "Mari", period, today = days.last(), catalogue = catalogue, monitoredSymptomIds = emptySet(), lang = AppLanguage.ET
+            "Mari",
+            period,
+            today = days.last(),
+            catalogue = catalogue,
+            monitoredSymptomIds = emptySet(),
+            lang = AppLanguage.ET
         )
         val csv = ExportCsvUseCase()(
             ExportInput(
@@ -176,7 +183,9 @@ class EmptyEntrySymptomDayTest {
         coEvery { pollenRepository.getPollenData(any(), any()) } returns pollen
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(evidence)
         val result = GetEffectivenessTimelineUseCase(pollenRepository, evidenceRepository)(
-            days.first(), days.last(), PersonTarget.Self
+            days.first(),
+            days.last(),
+            PersonTarget.Self
         )
         return (result as Result.Success).data
     }

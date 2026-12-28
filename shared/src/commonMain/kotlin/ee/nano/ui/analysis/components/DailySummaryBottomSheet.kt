@@ -67,9 +67,12 @@ fun DailySummaryBottomSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         if (timeline.isEmpty()) {
-            Box(modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.xxl), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.xxl),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(text = AppStrings.get("analysis.no_data", lang))
             }
         } else {

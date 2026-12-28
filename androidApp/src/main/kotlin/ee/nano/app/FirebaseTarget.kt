@@ -68,4 +68,3 @@ sealed interface FirebaseTarget {
         }
     }
 }
-

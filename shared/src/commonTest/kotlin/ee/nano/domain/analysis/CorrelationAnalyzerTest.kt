@@ -168,9 +168,9 @@ class CorrelationAnalyzerTest {
     fun `user scenario tie-breaking 5 symptom days and 1 marked day`() {
         val dates = (1..5).map { "2026-06-${it.toString().padStart(2, '0')}" }
         val wbDate = "2026-06-10"
-        
+
         val entries = dates.mapIndexed { i, d -> DiaryEntry(id = i.toLong() + 1, date = d) }
-        
+
         val result = analyzeAtTallinn(
             entries = entries,
             symptomMarks = listOf(wbDate),
@@ -178,12 +178,13 @@ class CorrelationAnalyzerTest {
             symptoms = emptyList(),
             allergens = emptyList(),
             pollenMeasurements = listOf(
-                PollenIndicator.BIRCH.id, PollenIndicator.GRASS.id
+                PollenIndicator.BIRCH.id,
+                PollenIndicator.GRASS.id
             ).flatMap { id ->
                 (dates + wbDate).map { d -> measured("${d}T10:00:00Z", "100", id) }
             }
         )
-        
+
         assertEquals(2, result.dominantTriggers.size)
         assertTrue(result.dominantTriggers.contains(PollenIndicator.BIRCH))
         assertTrue(result.dominantTriggers.contains(PollenIndicator.GRASS))
@@ -247,9 +248,7 @@ class CorrelationAnalyzerTest {
     @Test
     fun `multiple dominant triggers are returned in case of a complete tie`() {
         val result = analyzeAtTallinn(
-            entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01")
-            ),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
             allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
@@ -286,7 +285,11 @@ class CorrelationAnalyzerTest {
         assertEquals(birch.strength, grass.strength)
         assertEquals(2.0f, birch.ratio, absoluteTolerance = 0.001f)
         assertEquals(2.5f, grass.ratio, absoluteTolerance = 0.001f)
-        assertEquals(listOf(PollenIndicator.GRASS, PollenIndicator.BIRCH), result.allergyImpacts.map { it.indicator }, "the higher ratio leads the tied impacts")
+        assertEquals(
+            listOf(PollenIndicator.GRASS, PollenIndicator.BIRCH),
+            result.allergyImpacts.map { it.indicator },
+            "the higher ratio leads the tied impacts"
+        )
         assertEquals(
             listOf(PollenIndicator.BIRCH, PollenIndicator.GRASS),
             result.dominantTriggers,

@@ -33,10 +33,14 @@ class ExportCsvLocationTest {
             val c = line[i]
             when {
                 c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> {
-                    current.append('"'); i++
+                    current.append('"')
+                    i++
                 }
                 c == '"' -> inQuotes = !inQuotes
-                c == ',' && !inQuotes -> { cells.add(current.toString()); current.clear() }
+                c == ',' && !inQuotes -> {
+                    cells.add(current.toString())
+                    current.clear()
+                }
                 else -> current.append(c)
             }
             i++

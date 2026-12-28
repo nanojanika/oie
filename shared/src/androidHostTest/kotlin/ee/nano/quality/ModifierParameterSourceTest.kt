@@ -250,7 +250,11 @@ class ModifierParameterSourceTest {
                 c == '<' && !inDefault -> depth++
                 c == '>' && !inDefault && prev != '-' -> depth--
                 c == '=' && depth == 0 && (prev == null || prev !in "=!<>") && next != '=' && next != '>' -> inDefault = true
-                c == ',' && depth == 0 -> { parts += params.substring(start, i); start = i + 1; inDefault = false }
+                c == ',' && depth == 0 -> {
+                    parts += params.substring(start, i)
+                    start = i + 1
+                    inDefault = false
+                }
             }
         }
         parts += params.substring(start)

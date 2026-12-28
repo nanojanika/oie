@@ -128,8 +128,12 @@ class ProfileSyncManagerTest {
     fun `the first upload after setup merges nickname, avatar and role and leaves the other fields`() = runManagerTest {
         every { profileStore.isSetupComplete() } returns true
         every { profileStore.get() } returns UserProfile(
-            nickname = "Mari", avatar = "🦊", role = UserRole.PARENT,
-            pairingCode = "ABCD1234", isInactive = true, pendingDeletion = true
+            nickname = "Mari",
+            avatar = "🦊",
+            role = UserRole.PARENT,
+            pairingCode = "ABCD1234",
+            isInactive = true,
+            pendingDeletion = true
         )
 
         manager.uploadProfile(fake.db, CHILD)
@@ -199,7 +203,9 @@ class ProfileSyncManagerTest {
         every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserRole.PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.fail(
-            "users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET,
+            "users/$PARENT/profile/data",
+            FakeFirestore.permissionDenied(),
+            FakeFirestore.On.SET,
             whenData = { "role" in it }
         )
 
@@ -223,7 +229,9 @@ class ProfileSyncManagerTest {
         every { profileStore.get() } answers { local.also { local = it.copy(nickname = "Emme", avatar = "🌻") } }
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.fail(
-            "users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET,
+            "users/$PARENT/profile/data",
+            FakeFirestore.permissionDenied(),
+            FakeFirestore.On.SET,
             whenData = { "role" in it }
         )
 
@@ -974,12 +982,17 @@ class ProfileSyncManagerTest {
     fun `marks a write recreated during the deletion are swept again, before the local cleanup`() = runManagerTest {
         fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
-        onLastMarkRead { call -> if (call == 1) fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/late"); null }
+        onLastMarkRead { call ->
+            if (call == 1) fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/late")
+            null
+        }
         var lateGoneAtCleanup: Boolean? = null
 
-        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
-            lateGoneAtCleanup = fake.data("marks/$PARENT/dependents/$DEP/symptomMarks/late") == null
-        })
+        assertTrue(
+            manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
+                lateGoneAtCleanup = fake.data("marks/$PARENT/dependents/$DEP/symptomMarks/late") == null
+            }
+        )
 
         assertEquals(true, lateGoneAtCleanup)
         assertEquals(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/symptomMarks/late", batched = true), fake.writes.last())
@@ -1066,9 +1079,11 @@ class ProfileSyncManagerTest {
         manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, _ -> }
         fake.emit("users/$PARENT/dependents")
 
-        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
-            fake.emit("users/$PARENT/dependents")
-        })
+        assertTrue(
+            manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
+                fake.emit("users/$PARENT/dependents")
+            }
+        )
         reconnect("users/$PARENT/dependents")
 
         assertTrue(removed.isEmpty())
@@ -1415,7 +1430,10 @@ class ProfileSyncManagerTest {
             raced.listenToOwnProfile(commonDb(db), PARENT) {}
             listeners.last.onEvent(null, error)
             val barrier = CyclicBarrier(2)
-            val other = kotlin.concurrent.thread { barrier.await(); raced.listenToOwnProfile(commonDb(db), PARENT) {} }
+            val other = kotlin.concurrent.thread {
+                barrier.await()
+                raced.listenToOwnProfile(commonDb(db), PARENT) {}
+            }
             barrier.await()
             raced.retryStoppedListeners()
             other.join()

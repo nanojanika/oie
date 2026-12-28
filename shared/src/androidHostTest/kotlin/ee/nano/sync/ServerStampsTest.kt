@@ -47,7 +47,12 @@ class ServerStampsTest {
         fake.seed("marks/me/symptomMarks/8", mapOf("notes" to "tuul", "updatedAt" to 3_000L))
         fake.seed(
             "marks/me/diaryEntries/6",
-            mapOf("date" to "2026-06-15", "notes" to "kevad", "updatedAt" to 4_000L, "symptoms" to listOf(mapOf("symptomId" to 900L, "nameEt" to "Oma", "isCustom" to true)))
+            mapOf(
+                "date" to "2026-06-15",
+                "notes" to "kevad",
+                "updatedAt" to 4_000L,
+                "symptoms" to listOf(mapOf("symptomId" to 900L, "nameEt" to "Oma", "isCustom" to true))
+            )
         )
         fake.seed("marks/me/medicationTakenLogs/5", mapOf("medicationEntryId" to 77L, "date" to "2026-06-15", "takenAt" to 1_500L, "updatedAt" to 5_000L))
         val root = fake.db.marksRoot("me", "me", isDependent = false)

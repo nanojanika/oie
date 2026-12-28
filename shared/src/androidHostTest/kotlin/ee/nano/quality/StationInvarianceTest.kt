@@ -377,7 +377,10 @@ class StationInvarianceTest {
                 getPollenData("", station)
         }
         val result = GetEffectivenessTimelineUseCase(repo, FixedEvidenceRepository(fixture))(
-            SEASON_START_DATE, SEASON_END_DATE, PersonTarget.Self, PollenStation.TALLINN
+            SEASON_START_DATE,
+            SEASON_END_DATE,
+            PersonTarget.Self,
+            PollenStation.TALLINN
         )
         assertTrue("effectiveness use case failed: $result", result is Result.Success)
         (result as Result.Success).data
@@ -427,35 +430,43 @@ class StationInvarianceTest {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-        val diaryEntries = mockk<IDiaryEntryRepository>()
-        val medications = mockk<IMedicationRepository>()
-        val symptomCatalog = mockk<ISymptomCatalogRepository>()
-        val dayMarks = mockk<IDayMarkRepository>()
-        coEvery { symptomCatalog.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
-        coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
-        coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } returns
-            fixture.evidence.symptomMarks.filter { it.targetUid == null }.map { it.date }
-        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
-        coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
+            val diaryEntries = mockk<IDiaryEntryRepository>()
+            val medications = mockk<IMedicationRepository>()
+            val symptomCatalog = mockk<ISymptomCatalogRepository>()
+            val dayMarks = mockk<IDayMarkRepository>()
+            coEvery { symptomCatalog.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
+            coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+            coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } returns
+                fixture.evidence.symptomMarks.filter { it.targetUid == null }.map { it.date }
+            coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
+            coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
+            coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
 
-        val profileStore = mockk<IUserProfileRepository>(relaxed = true)
-        every { profileStore.getSelectedStation() } returns selected
-        every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
-        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
+            val profileStore = mockk<IUserProfileRepository>(relaxed = true)
+            every { profileStore.getSelectedStation() } returns selected
+            every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+            every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
-        val sync = FakeSyncRoles().apply {
-            remoteOwnSymptomMarks.value = externalMarks
-        }
-        val viewModel = pollenViewModel(repository = FixedPollenRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore, sync = sync)
-        if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
-        viewModel.fetchPollenData()
-        dispatcher.scheduler.advanceUntilIdle()
+            val sync = FakeSyncRoles().apply {
+                remoteOwnSymptomMarks.value = externalMarks
+            }
+            val viewModel = pollenViewModel(
+                repository = FixedPollenRepository(fixture),
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                medications = medications,
+                profileStore = profileStore,
+                sync = sync
+            )
+            if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
+            viewModel.fetchPollenData()
+            dispatcher.scheduler.advanceUntilIdle()
 
-        val state = viewModel.pollenState.value
-        assertTrue("pollen state never became Success: $state", state is PollenUiState.Success)
-        return (state as PollenUiState.Success).stats to
-            PollenOverlay(viewModel.symptomMarkedDates.value, viewModel.symptomsByDate.value)
+            val state = viewModel.pollenState.value
+            assertTrue("pollen state never became Success: $state", state is PollenUiState.Success)
+            return (state as PollenUiState.Success).stats to
+                PollenOverlay(viewModel.symptomMarkedDates.value, viewModel.symptomsByDate.value)
         } finally {
             Dispatchers.resetMain()
         }
@@ -597,8 +608,14 @@ class StationInvarianceTest {
             }
 
             val viewModel = pollenForecastViewModel(
-                repository = FakeForecastRepository(), profileRepository = profileStore, contextRepo = contextRepo,
-                diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, sync = sync
+                repository = FakeForecastRepository(),
+                profileRepository = profileStore,
+                contextRepo = contextRepo,
+                diaryEntries = diaryEntries,
+                symptomCatalog = symptomCatalog,
+                dayMarks = dayMarks,
+                medications = medications,
+                sync = sync
             )
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
@@ -707,20 +724,20 @@ class StationInvarianceTest {
         fixture: SeasonFixture,
         pollenByStation: Map<PollenStation, List<PollenMeasurement>>
     ) = fixture.let { f ->
-            CorrelationAnalyzer.analyze(
-                entries = f.evidence.diaryEntries,
-                symptomMarks = f.evidence.symptomMarks.map {
-                    DatedStation(it.date, PollenStation.fromIdOrDefault(it.stationId))
-                },
-                allDiarySymptoms = f.evidence.diarySymptoms,
-                symptoms = f.evidence.symptomRecords,
-                allergens = f.allergens,
-                pollenByStation = pollenByStation,
-                medicationPeriods = f.medicationPeriods,
-                startIso = SEASON_START_DATE,
-                endIso = SEASON_END_DATE
-            )
-        }
+        CorrelationAnalyzer.analyze(
+            entries = f.evidence.diaryEntries,
+            symptomMarks = f.evidence.symptomMarks.map {
+                DatedStation(it.date, PollenStation.fromIdOrDefault(it.stationId))
+            },
+            allDiarySymptoms = f.evidence.diarySymptoms,
+            symptoms = f.evidence.symptomRecords,
+            allergens = f.allergens,
+            pollenByStation = pollenByStation,
+            medicationPeriods = f.medicationPeriods,
+            startIso = SEASON_START_DATE,
+            endIso = SEASON_END_DATE
+        )
+    }
 
     private fun effectiveness(stationId: Int) = effectiveness(SeasonFixture.createRich(stationId))
 

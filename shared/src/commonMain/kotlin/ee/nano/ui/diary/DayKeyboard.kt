@@ -80,8 +80,12 @@ private class DayKeyboardNode(
     private var focusOutline: DayFocusOutline,
     private var onClick: () -> Unit,
     private var onLongClick: () -> Unit
-) : Modifier.Node(), KeyInputModifierNode, FocusEventModifierNode, DrawModifierNode,
-    LayoutAwareModifierNode, CompositionLocalConsumerModifierNode {
+) : Modifier.Node(),
+    KeyInputModifierNode,
+    FocusEventModifierNode,
+    DrawModifierNode,
+    LayoutAwareModifierNode,
+    CompositionLocalConsumerModifierNode {
 
     private var press: PressInteraction.Press? = null
     private var pressedKey: Key? = null

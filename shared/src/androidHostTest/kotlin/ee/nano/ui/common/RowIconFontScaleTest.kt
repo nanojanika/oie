@@ -90,11 +90,15 @@ class RowIconFontScaleTest {
         val lineHeight = layout.getLineBottom(0) - layout.getLineTop(0)
         assertTrue("$icon line ${lineHeight}px is taller than its text $textBox", lineHeight <= textBox.height + 0.5f)
         val glyph = layout.getBoundingBox(0).translate(textBox.topLeft)
-        assertTrue("$icon text $textBox sticks out of its box $box",
+        assertTrue(
+            "$icon text $textBox sticks out of its box $box",
             textBox.top >= box.top - 0.5f && textBox.bottom <= box.bottom + 0.5f &&
-                textBox.left >= box.left - 0.5f && textBox.right <= box.right + 0.5f)
-        assertTrue("$icon is clipped: $glyph outside $textBox",
+                textBox.left >= box.left - 0.5f && textBox.right <= box.right + 0.5f
+        )
+        assertTrue(
+            "$icon is clipped: $glyph outside $textBox",
             glyph.top >= textBox.top - 0.5f && glyph.bottom <= textBox.bottom + 0.5f &&
-                glyph.left >= textBox.left - 0.5f && glyph.right <= textBox.right + 0.5f)
+                glyph.left >= textBox.left - 0.5f && glyph.right <= textBox.right + 0.5f
+        )
     }
 }

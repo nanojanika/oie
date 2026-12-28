@@ -29,21 +29,30 @@ class PollenSeverityStyleTest {
 
     private val expected = mapOf(
         PollenSeverity.NONE to Expected(
-            0xFF9E9E9E, 0xFF3AB734, Res.drawable.ic_thumb_up,
-            { TimelineBadgeColors(it.surfaceContainerLow, it.onSurface, border = null) }, null
+            0xFF9E9E9E,
+            0xFF3AB734,
+            Res.drawable.ic_thumb_up,
+            { TimelineBadgeColors(it.surfaceContainerLow, it.onSurface, border = null) },
+            null
         ),
         PollenSeverity.LOW to Expected(
-            0xFF43A047, 0xFF3AB734, Res.drawable.ic_thumb_up,
+            0xFF43A047,
+            0xFF3AB734,
+            Res.drawable.ic_thumb_up,
             { TimelineBadgeColors(it.primaryContainer, it.onPrimaryContainer, border = Color(0xFF43A047)) },
             "calendar.legend.pollen_low"
         ),
         PollenSeverity.MODERATE to Expected(
-            0xFFF9A825, 0xFFEFEF33, null,
+            0xFFF9A825,
+            0xFFEFEF33,
+            null,
             { TimelineBadgeColors(it.secondaryContainer, it.onSecondaryContainer, border = null) },
             "calendar.legend.pollen_mod"
         ),
         PollenSeverity.HIGH to Expected(
-            0xFFE65100, 0xFFF13838, Res.drawable.ic_thumb_down,
+            0xFFE65100,
+            0xFFF13838,
+            Res.drawable.ic_thumb_down,
             { TimelineBadgeColors(it.errorContainer, it.onErrorContainer, border = null) },
             "calendar.legend.pollen_high"
         )

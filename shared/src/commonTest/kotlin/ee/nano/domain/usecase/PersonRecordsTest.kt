@@ -39,7 +39,11 @@ class PersonRecordsTest {
     fun `every dated record is kept to the period - and a taken log in it still finds a course that started before`() {
         val pill = MedicationRecord(id = 7L, name = "Pill")
         val records = PersonRecords(
-            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-04-30"), SymptomMark(id = 2L, date = "2026-05-02", stationId = 3), SymptomMark(id = 5L, date = "2026-05-04", stationId = 5)),
+            symptomMarks = listOf(
+                SymptomMark(id = 1L, date = "2026-04-30"),
+                SymptomMark(id = 2L, date = "2026-05-02", stationId = 3),
+                SymptomMark(id = 5L, date = "2026-05-04", stationId = 5)
+            ),
             diaryDetails = listOf(detail(3L, "2026-05-03", allergen = "Kask"), detail(4L, "2026-06-01", allergen = "Lepp")),
             medication = MedicationLayer(
                 entries = listOf(
@@ -72,7 +76,11 @@ class PersonRecordsTest {
             symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-02", updatedAt = 100L), SymptomMark(id = 2L, date = "2026-05-03", updatedAt = 100L))
         )
         val mirror = PersonRecords(
-            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-06-02", updatedAt = 200L), SymptomMark(id = 2L, date = "2026-05-09", updatedAt = 50L), SymptomMark(id = 8L, date = "2026-05-06"))
+            symptomMarks = listOf(
+                SymptomMark(id = 1L, date = "2026-06-02", updatedAt = 200L),
+                SymptomMark(id = 2L, date = "2026-05-09", updatedAt = 50L),
+                SymptomMark(id = 8L, date = "2026-05-06")
+            )
         )
 
         val merged = local.mergedWith(mirror)
@@ -86,10 +94,12 @@ class PersonRecordsTest {
         fun entry(createdAt: Long, date: String, updatedAt: Long) =
             DiaryEntryWithDetails(DiaryEntry(id = 3L, date = date, createdAt = createdAt, updatedAt = updatedAt), emptyList(), emptyList())
         val local = PersonRecords(diaryDetails = listOf(entry(createdAt = 5L, date = "2026-05-03", updatedAt = 10L)))
-        val mirror = PersonRecords(diaryDetails = listOf(
-            entry(createdAt = 5L, date = "2026-05-03", updatedAt = 10L),
-            entry(createdAt = 6L, date = "2026-05-07", updatedAt = 30L)
-        ))
+        val mirror = PersonRecords(
+            diaryDetails = listOf(
+                entry(createdAt = 5L, date = "2026-05-03", updatedAt = 10L),
+                entry(createdAt = 6L, date = "2026-05-07", updatedAt = 30L)
+            )
+        )
 
         val merged = local.mergedWith(mirror)
 

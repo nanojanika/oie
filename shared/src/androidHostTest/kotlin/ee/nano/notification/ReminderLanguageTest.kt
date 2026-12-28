@@ -53,9 +53,21 @@ class ReminderLanguageTest {
     private fun profileStore() = UserProfileStore(app.keyValueStore(UserProfileStore.PREFS_NAME))
 
     private fun payload(name: String = "", isCustom: Boolean = false) = ReminderPayload(
-        entryId = 7L, medicationId = 1L, medicationName = name, notes = "", triggerMillis = 0L,
-        targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.entries.first(),
-        reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null,
+        entryId = 7L,
+        medicationId = 1L,
+        medicationName = name,
+        notes = "",
+        triggerMillis = 0L,
+        targetUid = null,
+        targetName = null,
+        isSnooze = false,
+        reminderType = ReminderType.entries.first(),
+        reminderTime = "08:00",
+        intervalDays = 1,
+        weekdays = "",
+        startDate = null,
+        endDate = null,
+        remoteId = null,
         isCustom = isCustom
     )
 

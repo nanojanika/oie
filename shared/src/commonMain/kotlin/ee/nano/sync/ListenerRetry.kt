@@ -59,7 +59,10 @@ internal class ListenerRetry(
     fun restartGivenUp(key: String? = null) {
         val again = synchronized(lock) {
             val keys = stopped.keys.filter { (key == null || it == key) && (failures[it] ?: 0) > maxAttempts }
-            keys.mapNotNull { k -> failures.remove(k); stopped.remove(k) }
+            keys.mapNotNull { k ->
+                failures.remove(k)
+                stopped.remove(k)
+            }
         }
         again.forEach { it() }
     }

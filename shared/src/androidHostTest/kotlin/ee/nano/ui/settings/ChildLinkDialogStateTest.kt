@@ -21,7 +21,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a failing link stops the spinner and keeps the dialog and the typed code`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.submitLinkCode({ preview }) { _, _ -> throw IllegalStateException("no database") }
 
@@ -33,7 +36,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a link cancelled mid-call stops the spinner`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         val job = launch { state.submitLinkCode({ preview }) { _, _ -> awaitCancellation() } }
         runCurrent()
@@ -47,7 +53,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a successful link closes the dialog and clears the code`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.submitLinkCode({ preview }) { _, _ -> LinkedChild("child", "Mia", "🐱", 0) }
 
@@ -75,7 +84,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a link that returns null keeps the dialog and the code and shows the generic error`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.submitLinkCode({ preview }) { _, _ -> null }
 
@@ -89,7 +101,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a preview that returns null keeps the dialog and the code`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.submitLinkCode({ null }) { _, _ -> error("not reached") }
 
@@ -100,7 +115,11 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `a new attempt clears the earlier failure`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH"; linkFailed = true }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+            linkFailed = true
+        }
 
         state.submitLinkCode({ preview }) { _, _ -> LinkedChild("child", "Mia", "🐱", 0) }
 
@@ -111,7 +130,10 @@ class ChildLinkDialogStateTest {
     @Test
     fun `a re-link that returns null keeps the update dialog and shows an error`() = runTest {
         val existing = preview.copy(isAlreadyLinked = true)
-        val state = ChildLinkDialogState().apply { pendingExistingChildLink = existing; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            pendingExistingChildLink = existing
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.confirmExistingLink(existing) { _, _ -> null }
 
@@ -124,12 +146,18 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `closing either dialog forgets its failure`() {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkFailed = true }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkFailed = true
+        }
         state.closeLinkDialog()
         assertFalse(state.showLinkDialog)
         assertFalse(state.linkFailed)
 
-        state.apply { pendingExistingChildLink = preview; linkFailed = true }.closeUpdateDialog()
+        state.apply {
+            pendingExistingChildLink = preview
+            linkFailed = true
+        }.closeUpdateDialog()
         assertNull(state.pendingExistingChildLink)
         assertFalse(state.linkFailed)
     }
@@ -137,7 +165,10 @@ class ChildLinkDialogStateTest {
     @Test
     fun `a successful re-link closes the update dialog`() = runTest {
         val existing = preview.copy(isAlreadyLinked = true)
-        val state = ChildLinkDialogState().apply { pendingExistingChildLink = existing; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            pendingExistingChildLink = existing
+            linkCodeInput = "ABCDEFGH"
+        }
 
         state.confirmExistingLink(existing) { _, _ -> LinkedChild("child", "Mia", "🐱", 0) }
 
@@ -150,8 +181,12 @@ class ChildLinkDialogStateTest {
     fun `open dialogs, the typed code and a pending re-link survive a save and restore`() {
         val existing = preview.copy(isAlreadyLinked = true)
         val state = ChildLinkDialogState().apply {
-            showLinkDialog = true; linkCodeInput = "ABCD"; linkFailed = true
-            pendingExistingChildLink = existing; childToUnlinkUid = "child-2"; linkingInProgress = true
+            showLinkDialog = true
+            linkCodeInput = "ABCD"
+            linkFailed = true
+            pendingExistingChildLink = existing
+            childToUnlinkUid = "child-2"
+            linkingInProgress = true
         }
 
         val saved = with(ChildLinkDialogState.StateSaver) { SaverScope { true }.save(state) }!!
@@ -230,7 +265,11 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `deleting and retyping the last character, or correcting one, asks for a new call`() {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH"; linkFailed = true }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+            linkFailed = true
+        }
 
         assertFalse(state.onCodeEdited("ABCDEFG"))
         assertFalse(state.canSubmitLinkCode)
@@ -281,7 +320,10 @@ class ChildLinkDialogStateTest {
 
     @Test
     fun `only the first start of a link is taken until that call ends`() = runTest {
-        val state = ChildLinkDialogState().apply { showLinkDialog = true; linkCodeInput = "ABCDEFGH" }
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true
+            linkCodeInput = "ABCDEFGH"
+        }
 
         assertTrue(state.beginLink())
         assertFalse(state.beginLink())

@@ -78,7 +78,10 @@ class SeverityTextColourSourceTest {
             when (code[i]) {
                 '(', '[', '{' -> depth++
                 ')', ']', '}' -> depth--
-                ',' -> if (depth == 0) { args += start to code.substring(start, i); start = i + 1 }
+                ',' -> if (depth == 0) {
+                    args += start to code.substring(start, i)
+                    start = i + 1
+                }
             }
         }
         args += start to code.substring(start, to)

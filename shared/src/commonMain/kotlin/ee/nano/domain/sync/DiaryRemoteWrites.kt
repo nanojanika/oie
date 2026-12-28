@@ -16,7 +16,6 @@ interface DiaryRemoteWrites {
 
     val superseded: Flow<Unit>
 
-
     fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean = false)
     suspend fun fetchSymptomMarks(uid: String): List<SymptomMark>
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry)

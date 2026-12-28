@@ -48,7 +48,13 @@ class AccountDeletionControllerTest {
     )
 
     private fun TestScope.controller(commands: AccountCommands = sync) = AccountDeletionController(
-        backgroundScope, commands, profile, sync, { hasOwnRemoteData.value }, { ownDataState.value }, context
+        backgroundScope,
+        commands,
+        profile,
+        sync,
+        { hasOwnRemoteData.value },
+        { ownDataState.value },
+        context
     )
 
     private fun assertReset() {

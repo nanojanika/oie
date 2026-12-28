@@ -117,7 +117,10 @@ class FakeSyncRolesTest {
 
     @Test
     fun `the deletions answer their result fields until a test replaces the answer`() = runTest {
-        val roles = FakeSyncRoles().apply { deleteAccountResult = false; deleteDependentResult = false }
+        val roles = FakeSyncRoles().apply {
+            deleteAccountResult = false
+            deleteDependentResult = false
+        }
 
         assertFalse(roles.deleteAccount())
         assertFalse(roles.deleteDependent("p", "d"))

@@ -192,8 +192,12 @@ class ProfileEditorViewModelTest {
     fun `a failed account deletion shows progress, puts the context back and leaves the editor open`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         context.transformContext {
-            it.copy(activePerson = PersonTarget.ManagedDependent("dep"), dateRange = DateRange("2026-08-01", "2026-08-20"),
-                useCustomRange = true, monitoredSymptomIds = setOf(5L))
+            it.copy(
+                activePerson = PersonTarget.ManagedDependent("dep"),
+                dateRange = DateRange("2026-08-01", "2026-08-20"),
+                useCustomRange = true,
+                monitoredSymptomIds = setOf(5L)
+            )
         }
         val before = context.selectedContext.value
         val remote = CompletableDeferred<Boolean>()
@@ -216,7 +220,10 @@ class ProfileEditorViewModelTest {
     @Test
     fun `a successful account deletion returns true and the profile follows the cleared store`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); true }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            true
+        }
         val vm = viewModel()
 
         assertTrue(vm.deleteAccount())
@@ -267,7 +274,10 @@ class ProfileEditorViewModelTest {
     fun `the delete event keeps the deletion in progress until its outcome, then marks the account deleted until seen`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            remote.await()
+        }
         val vm = viewModel()
 
         vm.onEvent(ProfileEditorEvent.DeleteAccount)
@@ -292,7 +302,10 @@ class ProfileEditorViewModelTest {
     fun `while the delete event runs the editor keeps the profile from its start although the store is cleared`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari", role = UserRole.PARENT))
         val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            remote.await()
+        }
         val vm = viewModel()
         val collector = launch { vm.uiState.collect { } }
 
@@ -314,7 +327,10 @@ class ProfileEditorViewModelTest {
     fun `a successful delete event marks the account deleted, and after it is seen the profile follows the cleared store`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            remote.await()
+        }
         val vm = viewModel()
         val collector = launch { vm.uiState.collect { } }
 
@@ -471,7 +487,10 @@ class ProfileEditorViewModelTest {
     fun `this editor's own delete event, which raises the shared flag too, keeps its hold until seen as before`() = runTest(dispatcher) {
         profiles.save(UserProfile(nickname = "Mari"))
         val remote = CompletableDeferred<Boolean>()
-        sync.deleteAccountAnswer = { profiles.save(UserProfile()); remote.await() }
+        sync.deleteAccountAnswer = {
+            profiles.save(UserProfile())
+            remote.await()
+        }
         val vm = viewModel()
         val collector = launch { vm.uiState.collect { } }
         runCurrent()

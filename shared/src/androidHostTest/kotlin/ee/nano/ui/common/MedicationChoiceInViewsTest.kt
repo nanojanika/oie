@@ -59,7 +59,9 @@ class MedicationChoiceInViewsTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         sync.linkedChildren.value = listOf(LinkedChild(uid = MARI, nickname = "Mari", avatar = "🦋", colorIndex = 0))
-        sync.childrenMedicationRecords.value = mapOf(MARI to listOf(MedicationRecord(id = 5L, name = "Zyrtec"), MedicationRecord(id = 6L, name = "Tilgad", isCustom = true)))
+        sync.childrenMedicationRecords.value = mapOf(
+            MARI to listOf(MedicationRecord(id = 5L, name = "Zyrtec"), MedicationRecord(id = 6L, name = "Tilgad", isCustom = true))
+        )
         sync.childrenMedicationEntries.value = mapOf(
             MARI to listOf(
                 MedicationEntry(id = ZYRTEC, medicationId = 5L, startDate = start),
@@ -85,11 +87,17 @@ class MedicationChoiceInViewsTest {
     private fun pollen(medications: IMedicationRepository = FakeMedicationRepository()) = pollenViewModel(
         medications = medications,
         repository = FakePollenRepository(listOf(PollenMeasurement(measured = "$today 01:00:00", value = "20", station = 23, indicator = 44))),
-        profileStore = profile, contextRepo = context, sync = sync
+        profileStore = profile,
+        contextRepo = context,
+        sync = sync
     )
 
     private fun forecast(medications: IMedicationRepository = FakeMedicationRepository()) = pollenForecastViewModel(
-        repository = FakeForecastRepository(), profileRepository = profile, contextRepo = context, sync = sync, medications = medications
+        repository = FakeForecastRepository(),
+        profileRepository = profile,
+        contextRepo = context,
+        sync = sync,
+        medications = medications
     )
 
     private fun analysis(
@@ -97,7 +105,11 @@ class MedicationChoiceInViewsTest {
         medications: IMedicationRepository = FakeMedicationRepository()
     ) = analysisDataViewModel(
         medications = medications,
-        profileStore = profile, contextRepo = context, sync = sync, clock = DefaultClock(), exportCsvUseCase = exportCsv,
+        profileStore = profile,
+        contextRepo = context,
+        sync = sync,
+        clock = DefaultClock(),
+        exportCsvUseCase = exportCsv,
         getMergedPollenData = GetMergedPollenDataUseCase(FakePollenRepository(emptyList()), FakeForecastRepository(), DefaultClock())
     )
 
@@ -148,7 +160,8 @@ class MedicationChoiceInViewsTest {
             context.transformContext { it.copy(activePerson = person) }
             val medications = FakeMedicationRepository(
                 records = listOf(
-                    MedicationRecord(id = 1L, name = "Desloratadiin"), MedicationRecord(id = 30L, name = "Vanaema tilgad", isCustom = true, targetUid = uid)
+                    MedicationRecord(id = 1L, name = "Desloratadiin"),
+                    MedicationRecord(id = 30L, name = "Vanaema tilgad", isCustom = true, targetUid = uid)
                 ),
                 entries = listOf(
                     MedicationEntry(id = ZYRTEC, medicationId = 1L, startDate = start, targetUid = uid),
@@ -163,7 +176,9 @@ class MedicationChoiceInViewsTest {
             val forecastState = forecast.collected(forecast.uiState)
             forecast.loadForecastMarkOverlays(start, today)
             fun shown() = listOf(
-                pollenState.value.medicationPeriods, analysisState.value.data.medicationPeriods, forecastState.value.overlays.medicationPeriods
+                pollenState.value.medicationPeriods,
+                analysisState.value.data.medicationPeriods,
+                forecastState.value.overlays.medicationPeriods
             ).map { periods -> periods.map { it.medicationName }.toSet() }
 
             assertEquals("$person", List(3) { setOf("Desloratadiin", "Vanaema tilgad") }, shown())

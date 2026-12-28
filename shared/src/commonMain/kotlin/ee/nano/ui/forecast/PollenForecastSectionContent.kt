@@ -174,7 +174,6 @@ fun ForecastScreen(
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) {
-
         ForecastTopBar(state, compactHeight, scrollBehavior, onEvent)
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -817,7 +816,7 @@ internal fun forecastBannerDateLine(lastMeasuredDate: String?, modelRunAt: Strin
 
 private fun bannerDisplayDate(isoOrInstant: String): String? = try {
     DateUtils.isoToDisplay(LocalDate.parse(isoOrInstant.trim().take(ISO_DATE_LENGTH)).toString())
-        } catch (_: IllegalArgumentException) {
+} catch (_: IllegalArgumentException) {
     null
 }
 

@@ -117,13 +117,21 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
 
     val clock: IClock
     val buildFlags: BuildFlags
-    @Named(IO_DISPATCHER) val ioDispatcher: CoroutineDispatcher
-    @Named(DEFAULT_DISPATCHER) val defaultDispatcher: CoroutineDispatcher
+
+    @Named(IO_DISPATCHER)
+    val ioDispatcher: CoroutineDispatcher
+
+    @Named(DEFAULT_DISPATCHER)
+    val defaultDispatcher: CoroutineDispatcher
     val analysisRunner: IAnalysisRunner
     val applicationScope: CoroutineScope
     val databaseBuilderFactory: DatabaseBuilderFactory
-    @Named(UserProfileStore.PREFS_NAME) val profilePrefs: KeyValueStore
-    @Named(REMINDER_FIRE_LOG_PREFS) val reminderFireLogPrefs: KeyValueStore
+
+    @Named(UserProfileStore.PREFS_NAME)
+    val profilePrefs: KeyValueStore
+
+    @Named(REMINDER_FIRE_LOG_PREFS)
+    val reminderFireLogPrefs: KeyValueStore
     val cacheFileSystem: CacheFileSystem
     val csvFilePlatform: CsvFilePlatform
     val installReplanMarker: InstallReplanMarker
@@ -135,7 +143,9 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
     val medicationDao: MedicationDao
     val httpClient: HttpClient
     val pollenApiService: PollenApiService
-    @Named(OPEN_METEO) val forecastApiService: PollenForecastApiService
+
+    @Named(OPEN_METEO)
+    val forecastApiService: PollenForecastApiService
     val openMeteoRemoteDataSource: OpenMeteoRemoteDataSource
     val pollenRepository: IPollenRepository
     val pollenForecastRepository: PollenForecastRepository

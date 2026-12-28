@@ -91,9 +91,13 @@ class OverlapResultsPinnedTest {
     private suspend fun topCard(place: Places): String {
         val world = World(place)
         val vm = correlationViewModel(
-            diaryEntries = world.diary, symptomCatalog = world.catalog, dayMarks = world.marks, medications = world.medications,
+            diaryEntries = world.diary,
+            symptomCatalog = world.catalog,
+            dayMarks = world.marks,
+            medications = world.medications,
             getMergedPollenData = GetMergedPollenDataUseCase(TwoCities, FakeForecastRepository(), DefaultClock()),
-            contextRepo = world.context, sync = world.sync
+            contextRepo = world.context,
+            sync = world.sync
         )
         val state = vm.uiState.value
         vm.viewModelScope.cancel()
@@ -104,7 +108,11 @@ class OverlapResultsPinnedTest {
         val world = World(place)
         val evidence = EffectivenessEvidenceRepositoryImpl(
             PersonRecordsReader(world.diary, world.marks, world.medications, FakePendingCleanupRepository(), world.sync, world.sync),
-            world.catalog, world.medications, world.sync, world.sync, SyncReadinessSource(world.sync, world.sync, world.sync, world.sync)
+            world.catalog,
+            world.medications,
+            world.sync,
+            world.sync,
+            SyncReadinessSource(world.sync, world.sync, world.sync, world.sync)
         )
         val result = GetEffectivenessTimelineUseCase(TwoCities, evidence)(START, END, place.person, PollenStation.TALLINN)
         return (result as Result.Success).data.asText()
@@ -123,7 +131,9 @@ class OverlapResultsPinnedTest {
             val id = index + 1L
             DiaryEntryWithDetails(
                 DiaryEntry(id = id, date = day, stationId = cityOf(index).id, targetUid = place.targetUid, createdAt = 1L),
-                chosen.map { DiarySymptom(id, it.id, 2 + index % 3) }, emptyList(), chosen
+                chosen.map { DiarySymptom(id, it.id, 2 + index % 3) },
+                emptyList(),
+                chosen
             )
         }
         val marks = days.withIndex().filter { it.index % 5 == 3 }.map { (index, day) ->
@@ -140,7 +150,9 @@ class OverlapResultsPinnedTest {
         val catalog = FakeSymptomCatalogRepository(SYMPTOMS.mapIndexed { index, (name, icon) -> SymptomRecord(id = index + 1L, nameEt = name, icon = icon) })
         val local = !place.synced
         val world = World(
-            place.person, catalog, FakeDayMarkRepository(),
+            place.person,
+            catalog,
+            FakeDayMarkRepository(),
             FakeMedicationRepository(records = medicines, entries = if (local) courses else emptyList())
         )
         if (local) {
@@ -161,7 +173,12 @@ class OverlapResultsPinnedTest {
         return world
     }
 
-    private class World(person: PersonTarget, val catalog: FakeSymptomCatalogRepository, val marks: FakeDayMarkRepository, val medications: FakeMedicationRepository) {
+    private class World(
+        person: PersonTarget,
+        val catalog: FakeSymptomCatalogRepository,
+        val marks: FakeDayMarkRepository,
+        val medications: FakeMedicationRepository
+    ) {
         val diary = FakeDiaryEntryRepository(dayMarks = marks, catalog = catalog)
         val sync = FakeSyncRoles().apply {
             isAvailable.value = true

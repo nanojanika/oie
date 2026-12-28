@@ -23,9 +23,9 @@ private fun UndoSnackbarPreview() {
         val city = PollenStation.fromIdOrDefault(SAMPLE_STATION).name(lang)
         Box(Modifier.fillMaxWidth().height(120.dp)) {
             UndoSnackbar(
-                message     = formatTemplate(AppStrings.get("undo.location_changed", lang), city),
+                message = formatTemplate(AppStrings.get("undo.location_changed", lang), city),
                 actionLabel = AppStrings.get("undo.action", lang),
-                onUndo      = {}
+                onUndo = {}
             )
         }
     }

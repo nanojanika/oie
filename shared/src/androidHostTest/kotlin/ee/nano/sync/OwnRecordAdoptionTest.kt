@@ -55,8 +55,12 @@ class OwnRecordAdoptionTest {
     private val listeners = FirestoreListenerManager()
     private val mirror = OwnMirror(DiarySyncManager(scope, {}) {}, MedicationSyncManager(scope, DefaultClock(), {}) {})
     private val own = OwnRecordsListeners(
-        scope, listeners, { fake.db }, mirror,
-        OwnInstall(install, TestClock("${TODAY}T09:00:00Z")), OwnRecordsListeners.linkedParents(MutableStateFlow(true), hasParents)
+        scope,
+        listeners,
+        { fake.db },
+        mirror,
+        OwnInstall(install, TestClock("${TODAY}T09:00:00Z")),
+        OwnRecordsListeners.linkedParents(MutableStateFlow(true), hasParents)
     )
     private val cleanups = FakePendingCleanupRepository()
     private val wipe = FakeLocalDataWipe()
@@ -99,7 +103,12 @@ class OwnRecordAdoptionTest {
         val guard = AccountDeletionGuard()
         adoption(guard = guard)
         val release = CompletableDeferred<Unit>()
-        val deletion = scope.launch { guard.runIfFree(false) { release.await(); false } }
+        val deletion = scope.launch {
+            guard.runIfFree(false) {
+                release.await()
+                false
+            }
+        }
         own.start(UID, TODAY)
         fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
 
@@ -119,7 +128,12 @@ class OwnRecordAdoptionTest {
         var deletion: Job? = null
         wipe.adoption = {
             if (deletion == null) {
-                deletion = scope.launch(start = UNDISPATCHED) { guard.runIfFree(false) { release.await(); false } }
+                deletion = scope.launch(start = UNDISPATCHED) {
+                    guard.runIfFree(false) {
+                        release.await()
+                        false
+                    }
+                }
             }
             OwnAdoption.WROTE
         }
@@ -181,7 +195,12 @@ class OwnRecordAdoptionTest {
         var fail = true
         val failing = object : ILocalDataWipe by wipe {
             override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption =
-                if (fail) { fail = false; error("database locked") } else wipe.adoptOwnSymptomMark(server)
+                if (fail) {
+                    fail = false
+                    error("database locked")
+                } else {
+                    wipe.adoptOwnSymptomMark(server)
+                }
         }
         adoption(failing)
         own.start(UID, TODAY)
@@ -210,13 +229,16 @@ class OwnRecordAdoptionTest {
         fake.seed("$COURSES/9", mapOf("medicationId" to 5L, "startDate" to "2026-10-01", "createdAt" to 9L, "updatedAt" to 9L))
         fake.emit(COURSES)
 
-        assertEquals(listOf("course 9", "dose 77 of 9 on 2026-10-20"), wipe.adopted.map {
-            when (it) {
-                is MedicationEntry -> "course ${it.id}"
-                is MedicationTakenLog -> "dose ${it.id} of ${it.medicationEntryId} on ${it.date}"
-                else -> it.toString()
+        assertEquals(
+            listOf("course 9", "dose 77 of 9 on 2026-10-20"),
+            wipe.adopted.map {
+                when (it) {
+                    is MedicationEntry -> "course ${it.id}"
+                    is MedicationTakenLog -> "dose ${it.id} of ${it.medicationEntryId} on ${it.date}"
+                    else -> it.toString()
+                }
             }
-        })
+        )
     }
 
     @Test

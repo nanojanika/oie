@@ -101,10 +101,10 @@ internal fun AppBottomBar(
                 modifier = if (iconOnly) Modifier else Modifier
                     .selectionTile(selectionTileColor(selected), MaterialTheme.shapes.medium, BarTileVerticalInset),
                 selected = selected,
-                onClick  = { onSelect(section) },
-                icon     = {
+                onClick = { onSelect(section) },
+                icon = {
                     Icon(
-                        imageVector        = section.icon(selected),
+                        imageVector = section.icon(selected),
                         contentDescription = if (iconOnly) section.label(lang) else null
                     )
                 },
@@ -131,7 +131,7 @@ internal fun AppNavigationRail(
     NavigationRail(modifier = if (iconOnly) modifier else modifier.width(104.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(
-                modifier            = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 NavSection.entries.forEach { section ->
@@ -143,10 +143,10 @@ internal fun AppNavigationRail(
                             .selectionTile(selectionTileColor(selected), MaterialTheme.shapes.medium, verticalInset = 0.dp)
                             .heightIn(min = 64.dp),
                         selected = selected,
-                        onClick  = { onSelect(section) },
-                        icon     = {
+                        onClick = { onSelect(section) },
+                        icon = {
                             Icon(
-                                imageVector        = section.icon(selected),
+                                imageVector = section.icon(selected),
                                 contentDescription = if (iconOnly) section.label(lang) else null
                             )
                         },

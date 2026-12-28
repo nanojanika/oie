@@ -227,8 +227,11 @@ class DateInputDialogLocaleTest {
         Locale.setDefault(Locale.US)
         composeRule.setContent {
             DateInputDialog(
-                title = "Pick", initialIso = "2026-05-02", lang = AppLanguage.ET,
-                onConfirm = {}, onDismiss = {}
+                title = "Pick",
+                initialIso = "2026-05-02",
+                lang = AppLanguage.ET,
+                onConfirm = {},
+                onDismiss = {}
             )
         }
         composeRule.onNode(hasSetTextAction()).performTextReplacement("31042101")
@@ -272,11 +275,11 @@ class DateInputDialogLocaleTest {
         composeRule.setContent {
             if (shown) {
                 DateInputDialog(
-                    title      = "Pick",
+                    title = "Pick",
                     initialIso = "2026-03-05",
-                    lang       = AppLanguage.EN,
-                    onConfirm  = {},
-                    onDismiss  = {}
+                    lang = AppLanguage.EN,
+                    onConfirm = {},
+                    onDismiss = {}
                 )
             }
         }

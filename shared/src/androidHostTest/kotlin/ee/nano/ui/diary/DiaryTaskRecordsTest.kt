@@ -161,13 +161,15 @@ class DiaryTaskRecordsTest {
         fun tapMarkedDay(date: String) {
             val shown = state()
             val acts = actions(shown)
-            when (resolveSymptomDayTapAction(
-                isReadOnly = shown.isSymptomTabReadOnly,
-                activeTargetUid = shown.activeTargetUid,
-                date = date,
-                localMarkedDates = shown.localMarkedDates,
-                remoteOwnSymptomDates = shown.remoteOwnSymptomDates
-            )) {
+            when (
+                resolveSymptomDayTapAction(
+                    isReadOnly = shown.isSymptomTabReadOnly,
+                    activeTargetUid = shown.activeTargetUid,
+                    date = date,
+                    localMarkedDates = shown.localMarkedDates,
+                    remoteOwnSymptomDates = shown.remoteOwnSymptomDates
+                )
+            ) {
                 SymptomDayTapAction.NONE -> Unit
                 SymptomDayTapAction.DELEGATE -> acts.onSymptomDayTap(date, ::offer)
                 SymptomDayTapAction.TOGGLE_LOCAL -> acts.onToggleSymptomMark(date, null, ::offer)
@@ -201,9 +203,14 @@ class DiaryTaskRecordsTest {
                 val rows = diary.getEntryWithRowsForDate(entry.date, entry.targetUid)
                 entry.record("room", entry.targetUid, rows?.symptoms.orEmpty().associate { it.symptomId to it.severity })
             }
+
             @Suppress("UNCHECKED_CAST")
             val sentEntries = sync.calls.filter { it.name == "uploadDiaryEntryFull" }.map { call ->
-                (call.args[1] as DiaryEntry).record("sent", call.args[0] as String, (call.args[2] as List<DiarySymptom>).associate { it.symptomId to it.severity })
+                (call.args[1] as DiaryEntry).record(
+                    "sent",
+                    call.args[0] as String,
+                    (call.args[2] as List<DiarySymptom>).associate { it.symptomId to it.severity }
+                )
             }
             val localMarks = dayMarks.symptomMarks.map { MarkRecord("room", it.targetUid, it.date) }
             val sentMarks = sync.calls.mapNotNull { call ->
@@ -215,7 +222,9 @@ class DiaryTaskRecordsTest {
                 }
             }
             val localCourses = medications.entries.map { it.record("room", it.targetUid) }
-            val sentCourses = sync.calls.filter { it.name == "uploadMedicationEntry" }.map { (it.args[1] as MedicationEntry).record("sent", it.args[0] as String) }
+            val sentCourses = sync.calls.filter { it.name == "uploadMedicationEntry" }.map {
+                (it.args[1] as MedicationEntry).record("sent", it.args[0] as String)
+            }
             Records(
                 entries = (localEntries + sentEntries).sortedBy { it.toString() },
                 marks = (localMarks + sentMarks).sortedBy { it.toString() },
@@ -228,7 +237,17 @@ class DiaryTaskRecordsTest {
         EntryRecord(where, person, date, timeSlot, hour, symptoms, notes, stationId, overallSeverity)
 
     private fun MedicationEntry.record(where: String, person: String?) = CourseRecord(
-        where, person, medicationId, startDate, endDate, status, reminderEnabled, reminderType, reminderIntervalDays, reminderWeekdays, reminderTime
+        where,
+        person,
+        medicationId,
+        startDate,
+        endDate,
+        status,
+        reminderEnabled,
+        reminderType,
+        reminderIntervalDays,
+        reminderWeekdays,
+        reminderTime
     )
 
     private fun doTask(person: PersonTarget, task: World.() -> Unit): Records = World(person).apply(task).records()

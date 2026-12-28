@@ -148,8 +148,14 @@ class TouchTargetSourceTest {
         while (i >= 0) {
             val c = code[i]
             when {
-                c in ")}]" -> { if (depth == 0) out.append(c); depth++ }
-                c in "({[" && depth > 0 -> { depth--; if (depth == 0) out.append(c) }
+                c in ")}]" -> {
+                    if (depth == 0) out.append(c)
+                    depth++
+                }
+                c in "({[" && depth > 0 -> {
+                    depth--
+                    if (depth == 0) out.append(c)
+                }
                 c == '(' -> {
                     val before = code.substring(0, i).trimEnd()
                     if (!before.endsWith(".then")) break
@@ -219,7 +225,10 @@ class TouchTargetSourceTest {
             when (c) {
                 '(', '{', '[' -> depth++
                 ')', '}', ']' -> depth--
-                ',' -> if (depth == 0) { parts += args.substring(from, i).trim(); from = i + 1 }
+                ',' -> if (depth == 0) {
+                    parts += args.substring(from, i).trim()
+                    from = i + 1
+                }
             }
         }
         if (args.isNotBlank()) parts += args.substring(from).trim()

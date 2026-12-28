@@ -41,20 +41,11 @@ class FirestoreMappersTest {
             notes = "itchy eyes",
             createdAt = 1234L
         )
-        val symptoms = listOf(
-            DiarySymptom(diaryEntryId = 42L, symptomId = 3L, severity = 4)
-        )
+        val symptoms = listOf(DiarySymptom(diaryEntryId = 42L, symptomId = 3L, severity = 4))
         val symptomRecords = listOf(
             SymptomRecord(id = 3L, nameEt = "Kohandatud sümptom", icon = "🫁", isCustom = true)
         )
-        val allergens = listOf(
-            AllergenEntry(
-                diaryEntryId = 42L,
-                name = "Dust",
-                category = AllergenCategory.DUST,
-                severity = 5
-            )
-        )
+        val allergens = listOf(AllergenEntry(diaryEntryId = 42L, name = "Dust", category = AllergenCategory.DUST, severity = 5))
 
         val data = diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords)
 
@@ -221,8 +212,14 @@ class FirestoreMappersTest {
     @Test
     fun `diary entry carries its station through a write and read round trip`() {
         val entry = DiaryEntry(
-            id = 42L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, hour = 9,
-            overallSeverity = 7, notes = "itchy eyes", createdAt = 1234L, stationId = 29
+            id = 42L,
+            date = "2026-06-21",
+            timeSlot = TimeSlot.MORNING,
+            hour = 9,
+            overallSeverity = 7,
+            notes = "itchy eyes",
+            createdAt = 1234L,
+            stationId = 29
         )
 
         val wire = diaryEntryToFirestore(entry, emptyList(), emptyList())
@@ -312,7 +309,8 @@ class FirestoreMappersTest {
     fun `no mark payload drops a field an older build depends on`() {
         val entryKeys = diaryEntryToFirestore(
             DiaryEntry(id = 1L, date = "2026-06-21", createdAt = 1L),
-            emptyList(), emptyList()
+            emptyList(),
+            emptyList()
         ).keys
         assertTrue(
             entryKeys.containsAll(
@@ -401,15 +399,31 @@ class FirestoreMappersTest {
     }
 
     private val course = MedicationEntry(
-        id = 51L, medicationId = 41L, startDate = "2026-05-01", endDate = "2026-05-31",
-        notes = "after breakfast", createdAt = 1_750_489_261_789L, reminderEnabled = true,
-        reminderIntervalDays = 2, reminderTime = "08:30", targetUid = "kid",
-        reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "1,3", updatedAt = 7_002L
+        id = 51L,
+        medicationId = 41L,
+        startDate = "2026-05-01",
+        endDate = "2026-05-31",
+        notes = "after breakfast",
+        createdAt = 1_750_489_261_789L,
+        reminderEnabled = true,
+        reminderIntervalDays = 2,
+        reminderTime = "08:30",
+        targetUid = "kid",
+        reminderType = ReminderType.WEEKDAYS,
+        reminderWeekdays = "1,3",
+        updatedAt = 7_002L
     )
 
     private val medication = MedicationRecord(
-        id = 41L, name = "Zyrtec", dosage = "10 mg", category = MedicationCategory.NASAL_SPRAY,
-        icon = "👃", isCustom = true, targetUid = "kid", createdAt = 1_750_489_261_789L, updatedAt = 7_001L
+        id = 41L,
+        name = "Zyrtec",
+        dosage = "10 mg",
+        category = MedicationCategory.NASAL_SPRAY,
+        icon = "👃",
+        isCustom = true,
+        targetUid = "kid",
+        createdAt = 1_750_489_261_789L,
+        updatedAt = 7_001L
     )
 
     @Test
@@ -435,7 +449,10 @@ class FirestoreMappersTest {
     @Test
     fun `a medication round-trips through its payload and reader, its createdAt kept on every upload`() {
         assertEquals(medication, snapshot("41", stored(medicationRecordToFirestore(medication))).toMedicationRecord())
-        assertEquals(medication, snapshot("41", stored(medicationRecordToFirestore(medication.copy(name = "edited")))).toMedicationRecord()?.copy(name = medication.name))
+        assertEquals(
+            medication,
+            snapshot("41", stored(medicationRecordToFirestore(medication.copy(name = "edited")))).toMedicationRecord()?.copy(name = medication.name)
+        )
         assertEquals(FieldValue.serverTimestamp, medicationRecordToFirestore(medication.copy(createdAt = 0L))["createdAt"])
     }
 

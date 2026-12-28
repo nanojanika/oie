@@ -40,18 +40,22 @@ class RemoteWriteRouter(
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): SymptomMark? {
         val parentUid = syncAuth.currentUid.value.takeIf { canWriteFor(dependentId) } ?: return null
         val kept = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty().keptRecordOn(dateStr)
-        return if (kept != null) null.also { uploadDependentSymptomMark(dependentId, kept.copy(marked = !kept.marked)) } else toggleRemoteDateItem(
-            items = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty(),
-            dateStr = dateStr,
-            itemDate = SymptomMark::date,
-            itemId = SymptomMark::id,
-            create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, dependentId) },
-            insert = { mark ->
-                val sent = upload(KIND_SYMPTOM, mark.id, dependentId) { diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) }
-                if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, dependentId, mark)
-            }
-        )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, dependentId, removed.date) }
+        return if (kept != null) {
+            null.also { uploadDependentSymptomMark(dependentId, kept.copy(marked = !kept.marked)) }
+        } else {
+            toggleRemoteDateItem(
+                items = dependentsData.dependentSymptomMarks.value[dependentId].orEmpty(),
+                dateStr = dateStr,
+                itemDate = SymptomMark::date,
+                itemId = SymptomMark::id,
+                create = { newRemoteSymptomMark(dateStr) },
+                delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, dependentId) },
+                insert = { mark ->
+                    val sent = upload(KIND_SYMPTOM, mark.id, dependentId) { diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) }
+                    if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, dependentId, mark)
+                }
+            )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, dependentId, removed.date) }
+        }
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Boolean {
@@ -192,18 +196,22 @@ class RemoteWriteRouter(
     fun toggleChildSymptomMark(childUid: String, dateStr: String): SymptomMark? {
         if (!canWriteFor(childUid)) return null
         val kept = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty().keptRecordOn(dateStr)
-        return if (kept != null) null.also { updateChildSymptomMark(childUid, kept.copy(marked = !kept.marked)) } else toggleRemoteDateItem(
-            items = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty(),
-            dateStr = dateStr,
-            itemDate = SymptomMark::date,
-            itemId = SymptomMark::id,
-            create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, childUid) },
-            insert = { mark ->
-                val sent = upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark, remoteOnly = true) }
-                if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark)
-            }
-        )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, childUid, removed.date) }
+        return if (kept != null) {
+            null.also { updateChildSymptomMark(childUid, kept.copy(marked = !kept.marked)) }
+        } else {
+            toggleRemoteDateItem(
+                items = linkedChildrenData.childrenSymptomMarks.value[childUid].orEmpty(),
+                dateStr = dateStr,
+                itemDate = SymptomMark::date,
+                itemId = SymptomMark::id,
+                create = { newRemoteSymptomMark(dateStr) },
+                delete = { markId -> deleteRemote(KIND_SYMPTOM, markId, childUid) },
+                insert = { mark ->
+                    val sent = upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark, remoteOnly = true) }
+                    if (sent) recentWrites.noteWritten(syncAuth.currentUid.value, childUid, mark)
+                }
+            )?.also { removed -> recentWrites.forgetDay(syncAuth.currentUid.value, childUid, removed.date) }
+        }
     }
 
     enum class MarkHome { OWN, CHILD, DEPENDENT }

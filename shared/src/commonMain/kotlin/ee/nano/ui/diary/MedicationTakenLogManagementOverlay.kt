@@ -80,7 +80,7 @@ private data class PendingLogDeletion(
 )
 
 private val PendingLogDeletionSaver = Saver<PendingLogDeletion?, Any>(
-    save    = { pending -> pending?.let { arrayListOf(it.entryId, it.range.start, it.range.end, it.monthLabel) } },
+    save = { pending -> pending?.let { arrayListOf(it.entryId, it.range.start, it.range.end, it.monthLabel) } },
     restore = { saved ->
         val (entryId, start, end, monthLabel) = saved as List<*>
         PendingLogDeletion(entryId as Long, InclusiveDateRange(start as String, end as String), monthLabel as String)
@@ -89,18 +89,18 @@ private val PendingLogDeletionSaver = Saver<PendingLogDeletion?, Any>(
 
 @Composable
 fun MedicationTakenLogManagementOverlay(
-    entries:                        List<MedicationEntry>,
-    medications:                    List<MedicationRecord>,
-    calendarState:                  CalendarUiState,
-    localEntryIds:                  Set<Long>,
-    activeTargetUid:                String?,
-    selectedChildUid:               String?,
+    entries: List<MedicationEntry>,
+    medications: List<MedicationRecord>,
+    calendarState: CalendarUiState,
+    localEntryIds: Set<Long>,
+    activeTargetUid: String?,
+    selectedChildUid: String?,
     activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
     onMarkTaken: (Long, String) -> Unit,
     onUnmarkTaken: (Long, Long, String) -> Unit,
-    onDismiss:                      () -> Unit,
+    onDismiss: () -> Unit,
     onDeleteAllLogsInRange: (Long, String, String) -> Unit,
-    modifier:                       Modifier = Modifier,
+    modifier: Modifier = Modifier,
     onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>
 ) {
     val lang = LocalAppLanguage.current
@@ -122,11 +122,11 @@ fun MedicationTakenLogManagementOverlay(
 
     val todayStr = DateUtils.today(LocalAppClock.current)
     val startMonth = takenLogOverlayStartMonth(calendarState, todayStr)
-    var overlayYear  by rememberSaveable { mutableStateOf(startMonth.year) }
+    var overlayYear by rememberSaveable { mutableStateOf(startMonth.year) }
     var overlayMonth by rememberSaveable { mutableStateOf(startMonth.month.number) }
 
     val overlayMonthStr = overlayMonth.toString().padStart(2, '0')
-    val lastDayOfMonth  = YearMonth(overlayYear, overlayMonth).numberOfDays
+    val lastDayOfMonth = YearMonth(overlayYear, overlayMonth).numberOfDays
     val monthStart = "$overlayYear-$overlayMonthStr-01"
     val monthEnd   = "$overlayYear-$overlayMonthStr-${lastDayOfMonth.toString().padStart(2, '0')}"
     val selectedEntry = manageableEntries.firstOrNull { it.id == selectedEntryId }
@@ -146,9 +146,9 @@ fun MedicationTakenLogManagementOverlay(
         for (day in 1..daysInMonth) {
             val dateStr = "$overlayYear-$overlayMonthStr-${day.toString().padStart(2, '0')}"
             cells += CalendarDay(
-                dateStr   = dateStr,
-                dayNum    = day,
-                isToday   = dateStr == todayStr,
+                dateStr = dateStr,
+                dayNum = day,
+                isToday = dateStr == todayStr,
                 isPadding = false
             )
         }
@@ -162,15 +162,18 @@ fun MedicationTakenLogManagementOverlay(
     var loadedTakenLogs by remember { mutableStateOf<LoadedTakenLogs?>(null) }
     var mutationInProgress by remember { mutableStateOf(false) }
     LaunchedEffect(
-        selectedEntryId, monthStart, reloadTrigger,
-        activeRemoteMedicationTakenLogs, manageableEntries
+        selectedEntryId,
+        monthStart,
+        reloadTrigger,
+        activeRemoteMedicationTakenLogs,
+        manageableEntries
     ) {
         val requestId = latestLoadRequestId + 1
         latestLoadRequestId = requestId
         val entry = selectedEntry
         if (entry != null) {
             val entryId = entry.id
-            val rId   = entry.remoteId
+            val rId = entry.remoteId
 
             val remoteLogs = activeRemoteMedicationTakenLogs
                 .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
@@ -205,11 +208,11 @@ fun MedicationTakenLogManagementOverlay(
 
     pendingLogUnmark?.takeIf { it.entryId == selectedEntry?.id && it.range == mutableRange && logsLoaded }?.let { pending ->
         DeleteConfirmDialog(
-            title        = AppStrings.get("med.unmark_all_month_doses", lang),
-            body         = "${AppStrings.get("med.unmark_all_month_doses", lang)}: \"${pending.monthLabel}\"?",
+            title = AppStrings.get("med.unmark_all_month_doses", lang),
+            body = "${AppStrings.get("med.unmark_all_month_doses", lang)}: \"${pending.monthLabel}\"?",
             confirmLabel = AppStrings.get("action.remove", lang),
-            cancelLabel  = AppStrings.get("action.cancel", lang),
-            onConfirm    = confirm@{
+            cancelLabel = AppStrings.get("action.cancel", lang),
+            onConfirm = confirm@{
                 if (pendingLogUnmark != pending) return@confirm
                 pendingLogUnmark = null
                 val entry = selectedEntry?.takeIf { it.id == pending.entryId } ?: return@confirm
@@ -228,18 +231,18 @@ fun MedicationTakenLogManagementOverlay(
                 mutationInProgress = true
                 reloadTrigger++
             },
-            onDismiss    = { pendingLogUnmark = null },
+            onDismiss = { pendingLogUnmark = null },
             testTagPrefix = "medication-log-deselect-all"
         )
     }
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color    = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier          = Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
@@ -249,10 +252,10 @@ fun MedicationTakenLogManagementOverlay(
                     Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                 }
                 Text(
-                    text       = AppStrings.get("med.taken_days", lang),
-                    style      = MaterialTheme.typography.titleSmall,
+                    text = AppStrings.get("med.taken_days", lang),
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    modifier   = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -264,226 +267,232 @@ fun MedicationTakenLogManagementOverlay(
             ) {
                 if (manageableEntries.isEmpty()) {
                     Text(
-                        text     = AppStrings.get("med.no_local_courses", lang),
-                        style    = MaterialTheme.typography.bodySmall,
-                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        text = AppStrings.get("med.no_local_courses", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
                     )
                 } else {
-                Text(
-                    text     = AppStrings.get("med.taken_days_hint", lang),
-                    style    = MaterialTheme.typography.bodySmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
-                    modifier = Modifier
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
-                        .testTag("medication-log-hint")
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                ) {
-                    manageableEntries.forEach { entry ->
-                        val label = medMap[entry.medicationId]?.let {
-                            AppStrings.translateMedicationName(it.name, lang, it.isCustom)
-                        } ?: AppStrings.get("med.unknown_short", lang)
-                        val color = medMap[entry.medicationId]?.let {
-                            medicationCategoryColor(it.category, it.name)
-                        } ?: MedicationGrey
-                        FilterChip(
-                            selected = entry.id == selectedEntryId,
-                            border = outlinedFilterChipBorder(selected = entry.id == selectedEntryId),
-                            onClick  = { selectedEntryId = entry.id },
-                            label    = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = color.copy(alpha = 0.20f),
-                                selectedLabelColor     = color
-                            )
-                        )
-                    }
-                }
-
-                if (selectedEntry != null) {
                     Text(
-                        text     = coursePeriodLabel(selectedEntry),
-                        style    = MaterialTheme.typography.labelSmall,
-                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        text = AppStrings.get("med.taken_days_hint", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
                         modifier = Modifier
-                            .padding(horizontal = Spacing.lg)
-                            .testTag("medication-log-course-period")
+                            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+                            .testTag("medication-log-hint")
                     )
-                }
-
-                Row(
-                    modifier              = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(onClick = {
-                        overlayMonth--
-                        if (overlayMonth < 1) { overlayMonth = 12; overlayYear-- }
-                    }) {
-                        Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
-                    }
-                    Text(
-                        text       = monthLabel,
-                        style      = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    IconButton(onClick = {
-                        overlayMonth++
-                        if (overlayMonth > 12) { overlayMonth = 1; overlayYear++ }
-                    }) {
-                        Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
-                    }
-                }
-
-                FlowRow(
-                    modifier              = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.lg, vertical = 0.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    TextButton(
-                        onClick = {
-                            if (mutationInProgress) return@TextButton
-                            val entry = selectedEntry ?: return@TextButton
-                            val range = mutableRange ?: return@TextButton
-                            val datesToMark = selectAllDates(entry, overlayDays, range, takenDates, todayStr)
-                            if (datesToMark.isEmpty()) return@TextButton
-                            datesToMark.forEach { date ->
-                                onMarkTaken(entry.id, date)
-                            }
-                            loadedTakenLogs = loadedTakenLogs?.copy(
-                                logs = takenLogs + datesToMark.map { date ->
-                                    MedicationTakenLog(medicationEntryId = entry.id, date = date)
-                                }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        manageableEntries.forEach { entry ->
+                            val label = medMap[entry.medicationId]?.let {
+                                AppStrings.translateMedicationName(it.name, lang, it.isCustom)
+                            } ?: AppStrings.get("med.unknown_short", lang)
+                            val color = medMap[entry.medicationId]?.let {
+                                medicationCategoryColor(it.category, it.name)
+                            } ?: MedicationGrey
+                            FilterChip(
+                                selected = entry.id == selectedEntryId,
+                                border = outlinedFilterChipBorder(selected = entry.id == selectedEntryId),
+                                onClick = { selectedEntryId = entry.id },
+                                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = color.copy(alpha = 0.20f),
+                                    selectedLabelColor = color
+                                )
                             )
-                            mutationInProgress = true
-                            reloadTrigger++
-                        },
-                        enabled = !mutationInProgress && selectedEntry != null && mutableRange != null &&
-                            selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates, todayStr).isNotEmpty(),
-                        modifier = Modifier.testTag("medication-log-select-all"),
-                        shape = MaterialTheme.shapes.small
-                    ) { Text(AppStrings.get("med.mark_month_taken", lang), style = MaterialTheme.typography.labelMedium) }
-                    TextButton(
-                        onClick = {
-                            if (mutationInProgress) return@TextButton
-                            val entry = selectedEntry ?: return@TextButton
-                            val range = mutableRange ?: return@TextButton
-                            pendingLogUnmark = PendingLogDeletion(entry.id, range, monthLabel)
-                        },
-                        enabled = selectedEntry != null && mutableRange != null && !mutationInProgress &&
-                            takenDates.any { it in mutableRange },
-                        modifier = Modifier.testTag("medication-log-deselect-all"),
-                        colors  = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        shape = MaterialTheme.shapes.small
-                    ) { Text(AppStrings.get("med.clear_month", lang), style = MaterialTheme.typography.labelMedium) }
-                }
+                        }
+                    }
 
-                val weekdayLabels = AppStrings.weekdays(lang)
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
-                    weekdayLabels.forEach { label ->
+                    if (selectedEntry != null) {
                         Text(
-                            text      = label,
-                            modifier  = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style     = MaterialTheme.typography.labelSmall,
-                            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            text = coursePeriodLabel(selectedEntry),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.lg)
+                                .testTag("medication-log-course-period")
                         )
                     }
-                }
 
-                val selectedColor = selectedEntry?.let { entry ->
-                    medMap[entry.medicationId]?.let {
-                        medicationCategoryColor(it.category, it.name)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = {
+                            overlayMonth--
+                            if (overlayMonth < 1) {
+                                overlayMonth = 12
+                                overlayYear--
+                            }
+                        }) {
+                            Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
+                        }
+                        Text(
+                            text = monthLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        IconButton(onClick = {
+                            overlayMonth++
+                            if (overlayMonth > 12) {
+                                overlayMonth = 1
+                                overlayYear++
+                            }
+                        }) {
+                            Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
+                        }
                     }
-                } ?: MedicationGrey
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    overlayDays.chunked(7).forEach { week ->
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            week.forEach { day ->
-                                if (day.isPadding) {
-                                    Box(modifier = Modifier.weight(1f).aspectRatio(1f))
-                                } else {
-                                    val isTaken = day.dateStr in takenDates
-                                    val isMutable = mutableRange?.let { day.dateStr in it } == true &&
-                                        (isTaken || canMarkTakenOn(day.dateStr, todayStr))
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .padding(Spacing.xxs)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isTaken) selectedColor.copy(alpha = 0.60f)
-                                                else Color.Transparent
-                                            )
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (!isTaken && isMutable) selectedColor.copy(alpha = 0.30f)
-                                                        else Color.Transparent,
-                                                shape = CircleShape
-                                            )
-                                            .clickable(enabled = isMutable && !mutationInProgress) {
-                                                val entry = selectedEntry ?: return@clickable
-                                                if (isTaken) {
-                                                    val logId = takenLogs.find { it.date == day.dateStr }?.id ?: 0L
-                                                    onUnmarkTaken(entry.id, logId, day.dateStr)
-                                                    loadedTakenLogs = loadedTakenLogs?.copy(
-                                                        logs = takenLogs.filterNot { it.date == day.dateStr }
-                                                    )
-                                                } else {
-                                                    onMarkTaken(entry.id, day.dateStr)
-                                                    loadedTakenLogs = loadedTakenLogs?.copy(
-                                                        logs = takenLogs + MedicationTakenLog(
-                                                            medicationEntryId = entry.id,
-                                                            date = day.dateStr
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.lg, vertical = 0.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        TextButton(
+                            onClick = {
+                                if (mutationInProgress) return@TextButton
+                                val entry = selectedEntry ?: return@TextButton
+                                val range = mutableRange ?: return@TextButton
+                                val datesToMark = selectAllDates(entry, overlayDays, range, takenDates, todayStr)
+                                if (datesToMark.isEmpty()) return@TextButton
+                                datesToMark.forEach { date ->
+                                    onMarkTaken(entry.id, date)
+                                }
+                                loadedTakenLogs = loadedTakenLogs?.copy(
+                                    logs = takenLogs + datesToMark.map { date ->
+                                        MedicationTakenLog(medicationEntryId = entry.id, date = date)
+                                    }
+                                )
+                                mutationInProgress = true
+                                reloadTrigger++
+                            },
+                            enabled = !mutationInProgress && selectedEntry != null && mutableRange != null &&
+                                selectAllDates(selectedEntry, overlayDays, mutableRange, takenDates, todayStr).isNotEmpty(),
+                            modifier = Modifier.testTag("medication-log-select-all"),
+                            shape = MaterialTheme.shapes.small
+                        ) { Text(AppStrings.get("med.mark_month_taken", lang), style = MaterialTheme.typography.labelMedium) }
+                        TextButton(
+                            onClick = {
+                                if (mutationInProgress) return@TextButton
+                                val entry = selectedEntry ?: return@TextButton
+                                val range = mutableRange ?: return@TextButton
+                                pendingLogUnmark = PendingLogDeletion(entry.id, range, monthLabel)
+                            },
+                            enabled = selectedEntry != null && mutableRange != null && !mutationInProgress &&
+                                takenDates.any { it in mutableRange },
+                            modifier = Modifier.testTag("medication-log-deselect-all"),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            shape = MaterialTheme.shapes.small
+                        ) { Text(AppStrings.get("med.clear_month", lang), style = MaterialTheme.typography.labelMedium) }
+                    }
+
+                    val weekdayLabels = AppStrings.weekdays(lang)
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
+                        weekdayLabels.forEach { label ->
+                            Text(
+                                text = label,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                    }
+
+                    val selectedColor = selectedEntry?.let { entry ->
+                        medMap[entry.medicationId]?.let {
+                            medicationCategoryColor(it.category, it.name)
+                        }
+                    } ?: MedicationGrey
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        overlayDays.chunked(7).forEach { week ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                week.forEach { day ->
+                                    if (day.isPadding) {
+                                        Box(modifier = Modifier.weight(1f).aspectRatio(1f))
+                                    } else {
+                                        val isTaken = day.dateStr in takenDates
+                                        val isMutable = mutableRange?.let { day.dateStr in it } == true &&
+                                            (isTaken || canMarkTakenOn(day.dateStr, todayStr))
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .padding(Spacing.xxs)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isTaken) selectedColor.copy(alpha = 0.60f)
+                                                    else Color.Transparent
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (!isTaken && isMutable) selectedColor.copy(alpha = 0.30f)
+                                                            else Color.Transparent,
+                                                    shape = CircleShape
+                                                )
+                                                .clickable(enabled = isMutable && !mutationInProgress) {
+                                                    val entry = selectedEntry ?: return@clickable
+                                                    if (isTaken) {
+                                                        val logId = takenLogs.find { it.date == day.dateStr }?.id ?: 0L
+                                                        onUnmarkTaken(entry.id, logId, day.dateStr)
+                                                        loadedTakenLogs = loadedTakenLogs?.copy(
+                                                            logs = takenLogs.filterNot { it.date == day.dateStr }
                                                         )
-                                                    )
+                                                    } else {
+                                                        onMarkTaken(entry.id, day.dateStr)
+                                                        loadedTakenLogs = loadedTakenLogs?.copy(
+                                                            logs = takenLogs + MedicationTakenLog(
+                                                                medicationEntryId = entry.id,
+                                                                date = day.dateStr
+                                                            )
+                                                        )
+                                                    }
+                                                    mutationInProgress = true
+                                                    reloadTrigger++
                                                 }
-                                                mutationInProgress = true
-                                                reloadTrigger++
-                                            }
-                                            .semantics { selected = isTaken }
-                                            .testTag("medication-log-day-${day.dateStr}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text  = day.dayNum.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = when {
-                                                isTaken   -> Color.White
-                                                isMutable -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-                                                else      -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                            },
-                                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal
-                                        )
+                                                .semantics { selected = isTaken }
+                                                .testTag("medication-log-day-${day.dateStr}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = day.dayNum.toString(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = when {
+                                                    isTaken   -> Color.White
+                                                    isMutable -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                                                    else      -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                                },
+                                                fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                TakenDaysLegend(
-                    color    = selectedColor,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
-                )
+                    TakenDaysLegend(
+                        color = selectedColor,
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                    )
                 }
             }
         }
@@ -494,9 +503,9 @@ fun MedicationTakenLogManagementOverlay(
 private fun TakenDaysLegend(color: Color, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     FlowRow(
-        modifier              = modifier.fillMaxWidth().testTag("medication-log-legend"),
+        modifier = modifier.fillMaxWidth().testTag("medication-log-legend"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        verticalArrangement   = Arrangement.spacedBy(Spacing.xs)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         TakenDaysLegendItem(
             label = AppStrings.get("med.legend_taken", lang),
@@ -519,12 +528,12 @@ private fun TakenDaysLegendItem(label: String, color: Color, taken: Boolean) {
         Modifier.border(1.dp, color.copy(alpha = 0.30f), CircleShape)
     }
     Row(
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Box(modifier = Modifier.size(12.dp).then(dot))
         Text(
-            text  = label,
+            text = label,
             style = MaterialTheme.typography.labelExtraSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
         )

@@ -48,8 +48,10 @@ class SymptomFeelingLegendTest {
             val layouts = mutableListOf<TextLayoutResult>()
             val _ = digitNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
             val glyph = layouts.single().getBoundingBox(0).translate(digitNode.boundsInRoot.topLeft)
-            assertTrue("$feeling overflows its circle: $glyph in $circle",
-                glyph.top >= circle.top - 0.5f && glyph.bottom <= circle.bottom + 0.5f)
+            assertTrue(
+                "$feeling overflows its circle: $glyph in $circle",
+                glyph.top >= circle.top - 0.5f && glyph.bottom <= circle.bottom + 0.5f
+            )
             val offCentre = kotlin.math.abs(glyph.center.y - circle.center.y)
             assertTrue("$feeling is off centre by ${offCentre}px: $glyph in $circle", offCentre <= onePx())
         }

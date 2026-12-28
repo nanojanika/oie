@@ -9,11 +9,20 @@ import androidx.room3.PrimaryKey
 
 @Entity(tableName = "pending_remote_cleanups")
 data class PendingRemoteCleanup(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "kind")        val kind: String,
-    @ColumnInfo(name = "loser_id")    val loserId: Long,
-    @ColumnInfo(name = "survivor_id") val survivorId: Long,
-    @ColumnInfo(name = "target_uid")  val targetUid: String? = null
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+
+    @ColumnInfo(name = "kind")
+    val kind: String,
+
+    @ColumnInfo(name = "loser_id")
+    val loserId: Long,
+
+    @ColumnInfo(name = "survivor_id")
+    val survivorId: Long,
+
+    @ColumnInfo(name = "target_uid")
+    val targetUid: String? = null
 ) {
     companion object {
         const val KIND_DIARY_ENTRY = "DIARY_ENTRY"

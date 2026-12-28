@@ -13,10 +13,10 @@ import ee.nano.domain.model.PollenMeasurement
 import ee.nano.domain.model.SymptomRecord
 
 data class MedicationDayInfo(
-    val entryId:  Long,
+    val entryId: Long,
     val category: MedicationCategory,
-    val status:   MedicationStatus,
-    val name:     String,
+    val status: MedicationStatus,
+    val name: String,
     val isCustom: Boolean
 )
 

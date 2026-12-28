@@ -74,7 +74,7 @@ internal fun <T> RadioOptions(
     onSelect: (T) -> Unit
 ) {
     Column(
-        modifier            = modifier.selectableGroup(),
+        modifier = modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         options.forEach { (key, label) ->
@@ -83,27 +83,25 @@ internal fun <T> RadioOptions(
                     .fillMaxWidth()
                     .selectable(
                         selected = selected == key,
-                        role     = Role.RadioButton,
-                        onClick  = { onSelect(key) }
+                        role = Role.RadioButton,
+                        onClick = { onSelect(key) }
                     )
                     .padding(vertical = Spacing.sm),
-                verticalAlignment     = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Icon(
-                    imageVector        = if (selected == key)
-                        AppIcons.RadioButtonChecked
-                    else
-                        AppIcons.RadioButtonUnchecked,
+                    imageVector =
+                        if (selected == key) AppIcons.RadioButtonChecked
+                        else AppIcons.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint               = if (selected == key)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    tint =
+                        if (selected == key) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     modifier           = Modifier.size(20.dp)
                 )
                 Text(
-                    text  = label,
+                    text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

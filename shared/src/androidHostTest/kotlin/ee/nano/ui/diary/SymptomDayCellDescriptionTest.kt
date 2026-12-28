@@ -43,7 +43,14 @@ class SymptomDayCellDescriptionTest {
         CompositionLocalProvider(LocalAppLanguage provides lang.value) {
             MaterialTheme {
                 Row {
-                    SymptomDayCell(day = day, isMarked = marked.value, isReadOnly = readOnly.value, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
+                    SymptomDayCell(
+                        day = day,
+                        isMarked = marked.value,
+                        isReadOnly = readOnly.value,
+                        modifier = Modifier.weight(1f),
+                        onClick = {},
+                        onLongClick = {}
+                    )
                     SymptomDayCell(day = padding, isMarked = false, modifier = Modifier.weight(1f), onClick = {}, onLongClick = {})
                 }
             }

@@ -76,11 +76,13 @@ class ExportCsvEdgeCasesTest {
     fun `allergens are deduplicated and formatted`() {
         val person = PersonExportBlock(
             displayName = "Test",
-            allergensByDate = mapOf("2026-06-21" to listOf(
-                AllergenEvent("Cat", 4),
-                AllergenEvent("Cat", 4),
-                AllergenEvent("Dog", 2)
-            ))
+            allergensByDate = mapOf(
+                "2026-06-21" to listOf(
+                    AllergenEvent("Cat", 4),
+                    AllergenEvent("Cat", 4),
+                    AllergenEvent("Dog", 2)
+                )
+            )
         )
 
         val csv = ExportCsvUseCase().invoke(

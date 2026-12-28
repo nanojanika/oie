@@ -25,12 +25,12 @@ fun LoadingState(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             CircularProgressIndicator(
-                modifier    = Modifier.size(52.dp),
-                color       = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(52.dp),
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 4.dp
             )
             Text(
-                text  = AppStrings.get("loading", lang),
+                text = AppStrings.get("loading", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )

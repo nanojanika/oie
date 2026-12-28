@@ -79,8 +79,11 @@ class DoseTakerFlowTest {
                 PollenPreviewTheme {
                     ProvideAppWindow {
                         CalendarRoute(
-                            viewModel = viewModel, selection = NoSharedSelection, activeSubTab = DiarySubTab.MEDICATION,
-                            onSubTabChanged = {}, onLanguageChanged = {}
+                            viewModel = viewModel,
+                            selection = NoSharedSelection,
+                            activeSubTab = DiarySubTab.MEDICATION,
+                            onSubTabChanged = {},
+                            onLanguageChanged = {}
                         )
                     }
                 }

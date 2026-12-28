@@ -175,11 +175,11 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
                 val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
                 val log = MedicationTakenLog(
-                    id                = medicationTakenFactId(canonicalEntryId, today),
+                    id = medicationTakenFactId(canonicalEntryId, today),
                     medicationEntryId = canonicalEntryId,
-                    date              = today,
-                    takenAt           = takenAt,
-                    takenByUid        = currentUid
+                    date = today,
+                    takenAt = takenAt,
+                    takenByUid = currentUid
                 )
                 sendUnlessDeleting(sync.deletions, REMINDER_TAKEN_TAG) { medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log) }
             }

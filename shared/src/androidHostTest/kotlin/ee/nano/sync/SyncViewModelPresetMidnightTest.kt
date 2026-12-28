@@ -52,8 +52,12 @@ class SyncViewModelPresetMidnightTest {
     }
 
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) = syncViewModel(
-        profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = contextRepo,
-        sync = sync, clock = clock, savedState = savedState,
+        profileStore = profileStore,
+        personCache = FakePersonCacheRepository(profileStore),
+        contextRepo = contextRepo,
+        sync = sync,
+        clock = clock,
+        savedState = savedState,
     ).also { dispatcher.scheduler.runCurrent() }
 
     private fun pastMidnight() {

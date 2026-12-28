@@ -33,28 +33,68 @@ class PollenSeverityTest {
             rows.map { (value, expected) -> Case(Source.DAY_TOTAL, value, null, expected) }
 
         fun cases(): List<Case> = listOf(
-            measured(PollenIndicator.JUNIPER, 0f to PollenSeverity.NONE, 9.9f to PollenSeverity.LOW, 10.0f to PollenSeverity.MODERATE,
-                80.0f to PollenSeverity.MODERATE, 80.1f to PollenSeverity.HIGH),
-            measured(PollenIndicator.BIRCH, -1f to PollenSeverity.NONE, 9.9f to PollenSeverity.LOW, 10.0f to PollenSeverity.MODERATE,
-                100.0f to PollenSeverity.MODERATE, 100.1f to PollenSeverity.HIGH),
-            measured(PollenIndicator.GRASS, 5.0f to PollenSeverity.LOW, 10.0f to PollenSeverity.MODERATE,
-                30.0f to PollenSeverity.MODERATE, 30.1f to PollenSeverity.HIGH),
-            measured(PollenIndicator.GOOSEFOOT, 6.9f to PollenSeverity.LOW, 7.0f to PollenSeverity.MODERATE,
-                10.0f to PollenSeverity.MODERATE, 10.1f to PollenSeverity.HIGH),
-            measured(PollenIndicator.ALTERNARIA, 19.9f to PollenSeverity.LOW, 20.0f to PollenSeverity.MODERATE,
-                100.0f to PollenSeverity.MODERATE, 100.1f to PollenSeverity.HIGH),
-            measured(null, null to PollenSeverity.NONE, 0f to PollenSeverity.NONE, 9.9f to PollenSeverity.LOW,
-                15f to PollenSeverity.MODERATE, 100.0f to PollenSeverity.MODERATE, 100.1f to PollenSeverity.HIGH),
+            measured(
+                PollenIndicator.JUNIPER,
+                0f to PollenSeverity.NONE,
+                9.9f to PollenSeverity.LOW,
+                10.0f to PollenSeverity.MODERATE,
+                80.0f to PollenSeverity.MODERATE,
+                80.1f to PollenSeverity.HIGH
+            ),
+            measured(
+                PollenIndicator.BIRCH,
+                -1f to PollenSeverity.NONE,
+                9.9f to PollenSeverity.LOW,
+                10.0f to PollenSeverity.MODERATE,
+                100.0f to PollenSeverity.MODERATE,
+                100.1f to PollenSeverity.HIGH
+            ),
+            measured(
+                PollenIndicator.GRASS,
+                5.0f to PollenSeverity.LOW,
+                10.0f to PollenSeverity.MODERATE,
+                30.0f to PollenSeverity.MODERATE,
+                30.1f to PollenSeverity.HIGH
+            ),
+            measured(
+                PollenIndicator.GOOSEFOOT,
+                6.9f to PollenSeverity.LOW,
+                7.0f to PollenSeverity.MODERATE,
+                10.0f to PollenSeverity.MODERATE,
+                10.1f to PollenSeverity.HIGH
+            ),
+            measured(
+                PollenIndicator.ALTERNARIA,
+                19.9f to PollenSeverity.LOW,
+                20.0f to PollenSeverity.MODERATE,
+                100.0f to PollenSeverity.MODERATE,
+                100.1f to PollenSeverity.HIGH
+            ),
+            measured(
+                null,
+                null to PollenSeverity.NONE,
+                0f to PollenSeverity.NONE,
+                9.9f to PollenSeverity.LOW,
+                15f to PollenSeverity.MODERATE,
+                100.0f to PollenSeverity.MODERATE,
+                100.1f to PollenSeverity.HIGH
+            ),
             listOf(
                 Case(Source.FORECAST, 45f, PollenIndicator.GRASS, PollenSeverity.HIGH),
                 Case(Source.FORECAST, 15f, PollenIndicator.GOOSEFOOT, PollenSeverity.HIGH),
                 Case(Source.FORECAST, 15f, null, PollenSeverity.MODERATE),
             ),
-            listOf(0f to PollenSeverity.NONE, 9.9f to PollenSeverity.LOW, 100f to PollenSeverity.MODERATE,
-                100.1f to PollenSeverity.HIGH).map { (value, expected) -> Case(Source.FORECAST, value, null, expected) },
-            total(0f to PollenSeverity.NONE, 5f to PollenSeverity.LOW, 9f to PollenSeverity.LOW, 10f to PollenSeverity.MODERATE,
+            listOf(
+                0f to PollenSeverity.NONE,
+                9.9f to PollenSeverity.LOW,
+                100f to PollenSeverity.MODERATE,
+                100.1f to PollenSeverity.HIGH
+            ).map { (value, expected) -> Case(Source.FORECAST, value, null, expected) },
+            total(
+                0f to PollenSeverity.NONE, 5f to PollenSeverity.LOW, 9f to PollenSeverity.LOW, 10f to PollenSeverity.MODERATE,
                 31f to PollenSeverity.MODERATE, 100f to PollenSeverity.MODERATE, 101f to PollenSeverity.HIGH,
-                150f to PollenSeverity.HIGH, 10000f to PollenSeverity.HIGH, -5f to PollenSeverity.NONE),
+                150f to PollenSeverity.HIGH, 10000f to PollenSeverity.HIGH, -5f to PollenSeverity.NONE
+            ),
         ).flatten()
     }
 }

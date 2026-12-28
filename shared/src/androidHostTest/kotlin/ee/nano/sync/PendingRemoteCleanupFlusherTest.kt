@@ -46,8 +46,22 @@ class PendingRemoteCleanupFlusherTest {
     private var dayMarks = FakeDayMarkRepository()
 
     private fun TestScope.flusher(pending: IPendingCleanupRepository = queue, scope: CoroutineScope = this) = PendingRemoteCleanupFlusher(
-        scope, pending, diaryEntries, FakeSymptomCatalogRepository(), dayMarks, sync, sync, sync,
-        profile, sync, sync, sync, sync, restoreCheck, clock = { NOW }, deletionGuard = guard
+        scope,
+        pending,
+        diaryEntries,
+        FakeSymptomCatalogRepository(),
+        dayMarks,
+        sync,
+        sync,
+        sync,
+        profile,
+        sync,
+        sync,
+        sync,
+        sync,
+        restoreCheck,
+        clock = { NOW },
+        deletionGuard = guard
     )
 
     private var guard = AccountDeletionGuard()
@@ -183,7 +197,9 @@ class PendingRemoteCleanupFlusherTest {
 
     @Test
     fun `a cleanup for a person this device cannot write for stays queued`() = runTest {
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L, targetUid = "unknown"))
+        queue.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L, targetUid = "unknown")
+        )
 
         flusher().flushPendingRemoteCleanups().join()
 
@@ -333,7 +349,10 @@ class PendingRemoteCleanupFlusherTest {
     fun `a delete that fails or finds no rows queues and sends nothing`() = runTest {
         val queued = flusher().remoteDeletes
         var asked = false
-        queued.deleteRowsAndQueue(deleteMark, null, { asked = true; "me" }) { emptyList() }
+        queued.deleteRowsAndQueue(deleteMark, null, {
+            asked = true
+            "me"
+        }) { emptyList() }
         val failure = runCatching { queued.deleteRowsAndQueue(deleteMark, null, { "me" }) { error("the row could not be deleted") } }.exceptionOrNull()
         runCurrent()
 

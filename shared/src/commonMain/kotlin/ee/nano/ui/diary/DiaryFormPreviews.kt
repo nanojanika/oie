@@ -23,7 +23,12 @@ private val sampleSymptoms = listOf(
 private val sampleMedications = listOf(
     MedicationRecord(id = 1, name = "Tsetirisiin", dosage = "10 mg", createdAt = 0L),
     MedicationRecord(
-        id = 2, name = "Ninasprei", dosage = "2 pihustust hommikul", category = MedicationCategory.CORTICOSTEROID, isCustom = true, createdAt = 0L
+        id = 2,
+        name = "Ninasprei",
+        dosage = "2 pihustust hommikul",
+        category = MedicationCategory.CORTICOSTEROID,
+        isCustom = true,
+        createdAt = 0L
     )
 )
 

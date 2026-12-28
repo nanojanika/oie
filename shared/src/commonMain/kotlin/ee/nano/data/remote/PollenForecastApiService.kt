@@ -13,10 +13,18 @@ data class OpenMeteoResponse(
 @Serializable
 data class OpenMeteoHourlyData(
     val time: List<Long>,
-    @SerialName("alder_pollen") val alderPollen: List<Double?>? = null,
-    @SerialName("birch_pollen") val birchPollen: List<Double?>? = null,
-    @SerialName("grass_pollen") val grassPollen: List<Double?>? = null,
-    @SerialName("mugwort_pollen") val mugwortPollen: List<Double?>? = null
+
+    @SerialName("alder_pollen")
+    val alderPollen: List<Double?>? = null,
+
+    @SerialName("birch_pollen")
+    val birchPollen: List<Double?>? = null,
+
+    @SerialName("grass_pollen")
+    val grassPollen: List<Double?>? = null,
+
+    @SerialName("mugwort_pollen")
+    val mugwortPollen: List<Double?>? = null
 )
 
 interface PollenForecastApiService {

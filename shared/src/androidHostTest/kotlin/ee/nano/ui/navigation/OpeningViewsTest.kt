@@ -113,9 +113,11 @@ class OpeningViewsTest {
         store.save(UserProfile(nickname = "Mari", role = UserRole.PARENT, startView = view, diaryTab = tab))
         link = request
         launch++
-        if (first) composeRule.setContent {
-            CompositionLocalProvider(LocalMetroViewModelFactory provides appGraph.metroViewModelFactory) {
-                PollenPreviewTheme { key(launch) { AppShell(launchNavigation = link, onLaunchNavigationHandled = { link = null }) } }
+        if (first) {
+            composeRule.setContent {
+                CompositionLocalProvider(LocalMetroViewModelFactory provides appGraph.metroViewModelFactory) {
+                    PollenPreviewTheme { key(launch) { AppShell(launchNavigation = link, onLaunchNavigationHandled = { link = null }) } }
+                }
             }
         }
         composeRule.waitForIdle()

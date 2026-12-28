@@ -21,7 +21,15 @@ import kotlin.test.assertTrue
 abstract class MedicationContract : RepositoryContract<IMedicationRepository>() {
 
     private fun record(name: String, isCustom: Boolean = false, targetUid: String? = null, id: Long = 0) =
-        MedicationRecord(id = id, name = name, isCustom = isCustom, targetUid = targetUid, createdAt = 1_000L, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
+        MedicationRecord(
+            id = id,
+            name = name,
+            isCustom = isCustom,
+            targetUid = targetUid,
+            createdAt = 1_000L,
+            syncState = SyncState.PENDING,
+            updatedAt = CONTRACT_STAMP
+        )
 
     private fun course(
         medicationId: Long,
@@ -32,8 +40,16 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         remoteId: Long? = null,
         id: Long = 0,
     ) = MedicationEntry(
-        id = id, medicationId = medicationId, startDate = startDate, endDate = endDate, status = status,
-        createdAt = 1_000L, targetUid = targetUid, remoteId = remoteId, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP,
+        id = id,
+        medicationId = medicationId,
+        startDate = startDate,
+        endDate = endDate,
+        status = status,
+        createdAt = 1_000L,
+        targetUid = targetUid,
+        remoteId = remoteId,
+        syncState = SyncState.PENDING,
+        updatedAt = CONTRACT_STAMP,
     )
 
     private fun log(entryId: Long, date: String, id: Long = 0) =
@@ -127,7 +143,8 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         val first = repository.insertMedicationEntryWithFreshId(course(medicationId, DAY))
 
         val restored = repository.insertCourseWithTakenLogs(
-            course(medicationId, OTHER_DAY, id = first.id), listOf(log(first.id, DAY), log(first.id, OTHER_DAY))
+            course(medicationId, OTHER_DAY, id = first.id),
+            listOf(log(first.id, DAY), log(first.id, OTHER_DAY))
         )
 
         assertTrue(restored.id != first.id)

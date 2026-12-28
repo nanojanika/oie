@@ -87,10 +87,16 @@ class MarkedDayCellRenderTest {
     }
 
     private fun PixelMap.boxOf(match: (Color) -> Boolean): Box? {
-        var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = -1; var b = -1
+        var l = Int.MAX_VALUE
+        var t = Int.MAX_VALUE
+        var r = -1
+        var b = -1
         for (y in 0 until height) for (x in 0 until width) {
             if (match(this[x, y])) {
-                if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y
+                if (x < l) l = x
+                if (x > r) r = x
+                if (y < t) t = y
+                if (y > b) b = y
             }
         }
         return if (r < 0) null else Box(l, t, r, b)
@@ -110,7 +116,8 @@ class MarkedDayCellRenderTest {
         assertNotNull("the ⬤ drew no dark-blue pixels (${pixels.width}x$cellHeight)", mark)
         val dot = pixels.boxOf(::isDotGreen)
         assertNotNull("the pollen dot drew no pixels", dot)
-        mark!!; dot!!
+        mark!!
+        dot!!
 
         val where = "width $rowWidth dp, font scale $fontScale, cell ${pixels.width}x$cellHeight px"
         assertTrue("⬤ touches the cell's left or right edge (clipped?) at $where: $mark", mark.left > 0 && mark.right < pixels.width - 1)

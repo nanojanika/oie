@@ -58,7 +58,8 @@ class DescribedByParentTest {
 
     @Test
     fun `a medication calendar day is read by its description alone`() {
-        val med = MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = MedicationStatus.ACTIVE, name = "Loratadiin", isCustom = false)
+        val med =
+            MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = MedicationStatus.ACTIVE, name = "Loratadiin", isCustom = false)
         val day = CalendarDay(dateStr = "2026-10-23", dayNum = 23, activeMedications = listOf(med))
         show { Box(Modifier.width(64.dp)) { MedicationDayCell(day = day, onClick = {}) } }
         val cell = composeRule.onNodeWithContentDescription("23. oktoober 2026", substring = true).fetchSemanticsNode()
@@ -103,9 +104,12 @@ class DescribedByParentTest {
                 walk(c)
             }
         }
-        walk(composeRule.onNodeWithContentDescription(
-            node.config.getOrNull(SemanticsProperties.ContentDescription)!!.first(), useUnmergedTree = true
-        ).fetchSemanticsNode())
+        walk(
+            composeRule.onNodeWithContentDescription(
+                node.config.getOrNull(SemanticsProperties.ContentDescription)!!.first(),
+                useUnmergedTree = true
+            ).fetchSemanticsNode()
+        )
         return out
     }
 

@@ -47,4 +47,3 @@ internal class LaunchNavigationInbox {
         const val KEY_PENDING = "ee.nano.app.pendingLaunchNavigation"
     }
 }
-

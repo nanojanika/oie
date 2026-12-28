@@ -74,36 +74,36 @@ fun SeasonBanner(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SeverityTints.Banner)
         )
     ) {
-        val vPad  = if (compactHeight) 12.dp else 16.dp
-        val hPad  = if (compactHeight) 16.dp else 20.dp
+        val vPad = if (compactHeight) 12.dp else 16.dp
+        val hPad = if (compactHeight) 16.dp else 20.dp
         val emojiSize = if (compactHeight) EmojiSize.Avatar else EmojiSize.EmptyState
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
-                verticalAlignment     = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp)
             ) {
                 Text("🌸", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (showLegend) {
                         Text(
-                            text       = AppStrings.get("legend.pollen.title", lang),
-                            style      = if (compactHeight) MaterialTheme.typography.titleSmall
-                                         else MaterialTheme.typography.titleMedium,
+                            text = AppStrings.get("legend.pollen.title", lang),
+                            style = if (compactHeight) MaterialTheme.typography.titleSmall
+                                    else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color      = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     BannerSourceLocationLine(
                         text = "${AppStrings.get("pollen.source.brand", lang)}  •  ${station.name(lang)}",
                         isHeadline = !showLegend,
                         clickLabel = AppStrings.get("pollen.source.open_site", lang),
-                        onClick    = { uriHandler.openUri("https://ohuseire.ee") }
+                        onClick = { uriHandler.openUri("https://ohuseire.ee") }
                     )
                     formattedLastMeasured?.let {
                         BannerLastMeasuredLine("${AppStrings.get("pollen.source.latestMeasured", lang)} $it")
@@ -132,9 +132,9 @@ fun SeasonBanner(
                     PollenLevelLegendRow(indicator = legendIndicator, spacing = if (compactHeight) 16.dp else 20.dp)
 
                     FlowRow(
-                        modifier              = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
-                        verticalArrangement   = Arrangement.spacedBy(Spacing.sm)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         TrendLegendItem(UP, AppStrings.get("legend.trend.up", lang))
                         TrendLegendItem(DOWN, AppStrings.get("legend.trend.down", lang))
@@ -195,15 +195,15 @@ internal fun BannerSourceLocationLine(
 private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: Boolean, modifier: Modifier = Modifier) {
     val compactHeight = rememberIsCompactHeight()
     Text(
-        text       = text,
-        modifier   = modifier,
-        style      = when {
+        text = text,
+        modifier = modifier,
+        style = when {
             !isHeadline -> MaterialTheme.typography.bodyMedium
             compactHeight -> MaterialTheme.typography.titleSmall
             else        -> MaterialTheme.typography.titleMedium
         },
         fontWeight = if (isHeadline) FontWeight.Bold else FontWeight.Normal,
-        color      = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isHeadline) 1.0f else 0.75f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isHeadline) 1.0f else 0.75f),
         textDecoration = if (isLink) TextDecoration.Underline else null
     )
 }
@@ -211,7 +211,7 @@ private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: 
 @Composable
 internal fun BannerLastMeasuredLine(text: String, modifier: Modifier = Modifier) {
     Text(
-        text  = text,
+        text = text,
         modifier = modifier,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
@@ -226,9 +226,9 @@ internal fun SeverityLegendRow(
     items: @Composable () -> Unit
 ) {
     FlowRow(
-        modifier              = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalArrangement   = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         items()
@@ -247,7 +247,7 @@ internal fun PollenLevelLegendRow(indicator: PollenIndicator?, spacing: Dp, modi
         modifier = modifier,
         last = { PollenSeverityLegendItem(HIGH, severityRangeLabel(HIGH, indicator, lang)) }
     ) {
-        PollenSeverityLegendItem(LOW,      severityRangeLabel(LOW, indicator, lang))
+        PollenSeverityLegendItem(LOW, severityRangeLabel(LOW, indicator, lang))
         PollenSeverityLegendItem(MODERATE, severityRangeLabel(MODERATE, indicator, lang))
     }
 }
@@ -255,13 +255,13 @@ internal fun PollenLevelLegendRow(indicator: PollenIndicator?, spacing: Dp, modi
 @Composable
 internal fun PollenSeverityLegendItem(severity: PollenSeverity, label: String, modifier: Modifier = Modifier) {
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         OhuseirePollenLevelBadge(severity = severity, sizeDp = 18)
         Text(
-            text  = label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
         )
@@ -283,4 +283,3 @@ internal fun TrendLegendItem(trend: PollenTrend, label: String, modifier: Modifi
         )
     }
 }
-

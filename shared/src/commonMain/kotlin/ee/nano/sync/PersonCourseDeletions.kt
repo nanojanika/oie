@@ -45,7 +45,11 @@ internal class PersonCourseDeletions(
         val registration = Any()
         var delivered: List<MedicationEntry> = emptyList()
         val registered = listeners.listenToCollection(
-            db, currentUid, target, COURSES, { it.toMedicationEntry() },
+            db,
+            currentUid,
+            target,
+            COURSES,
+            { it.toMedicationEntry() },
             onError = { err ->
                 synchronized(guard) { if (people[source.uid]?.fail(registration) == true) _courses.update { it - source.uid } }
                 AppLog.w(TAG, "A person's courses listener failed; their deletions wait for its next server list", err)
@@ -144,7 +148,10 @@ internal class PersonCourseDeletions(
         else synchronized(guard) { people[targetUid]?.takeIf { gen == generation }?.goneFrom(_courses.value[targetUid], identity.docId) }
         when (gone) {
             null -> return
-            false -> { synchronized(guard) { people[targetUid]?.removed?.remove(identity.docId) }; return }
+            false -> {
+                synchronized(guard) { people[targetUid]?.removed?.remove(identity.docId) }
+                return
+            }
             true -> Unit
         }
         try {
@@ -247,8 +254,10 @@ private class SweptCourses {
 }
 
 private fun OwnCourseIdentity.isSameCourse(swept: SweptTargetCourse): Boolean =
-    docId == swept.identity.docId && (createdAt == swept.course.createdAt ||
-        (startDate == swept.course.startDate && medicationName != null && medicationName == swept.identity.medicationName))
+    docId == swept.identity.docId && (
+        createdAt == swept.course.createdAt ||
+            (startDate == swept.course.startDate && medicationName != null && medicationName == swept.identity.medicationName)
+        )
 
 internal fun courseDocumentsOf(docIds: Set<String>, courses: List<MedicationEntry>, records: List<MedicationRecord>): Map<Long, OwnCourseIdentity?> {
     val names = records.associate { it.id to it.name }

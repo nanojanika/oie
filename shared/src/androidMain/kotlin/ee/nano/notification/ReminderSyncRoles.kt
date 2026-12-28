@@ -13,4 +13,3 @@ internal object ReminderSyncRoles {
     val remoteDeletes: RemoteDeleteQueue? get() = ReminderRoleBindings.syncRoles?.remoteDeletes
     val account: AccountCommands? get() = ReminderRoleBindings.syncRoles?.account
 }
-

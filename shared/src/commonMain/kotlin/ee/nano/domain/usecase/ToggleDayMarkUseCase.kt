@@ -87,7 +87,12 @@ class ToggleDayMarkUseCase(
 
     private suspend fun insertLocalSymptomMark(dateStr: String, note: String, targetUid: String?, currentStationId: () -> Int) {
         val mark = SymptomMark(
-            id = newRecordId(), date = dateStr, notes = note, createdAt = clock.nowMillis(), targetUid = targetUid, stationId = currentStationId(),
+            id = newRecordId(),
+            date = dateStr,
+            notes = note,
+            createdAt = clock.nowMillis(),
+            targetUid = targetUid,
+            stationId = currentStationId(),
             authorUid = remoteWrites.authorUid()
         )
         val id = try {

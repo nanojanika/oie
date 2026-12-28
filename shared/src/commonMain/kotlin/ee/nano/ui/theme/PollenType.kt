@@ -22,9 +22,9 @@ val Typography.pairingCode: TextStyle get() = headlineLarge.copy(fontWeight = Fo
 
 val Typography.feelingBadgeDigit: TextStyle
     get() = TextStyle(
-        fontSize        = ChartTextSize.BadgeDigit,
-        lineHeight      = ChartTextSize.BadgeDigit,
-        fontWeight      = FontWeight.Bold,
+        fontSize = ChartTextSize.BadgeDigit,
+        lineHeight = ChartTextSize.BadgeDigit,
+        fontWeight = FontWeight.Bold,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
     )
 

@@ -98,7 +98,10 @@ class ExportSetupSheetSyncTest {
             ExportPersonOption(EXPORT_SELF_KEY, "Ann", isActive = true),
             ExportPersonOption("child:kid", "Kid", isActive = false)
         )
-        assertEquals(listOf("child:kid", EXPORT_SELF_KEY), exportKeysToUse(linkedSetOf("child:kid", "child:gone", EXPORT_SELF_KEY), people, EXPORT_SELF_KEY).toList())
+        assertEquals(
+            listOf("child:kid", EXPORT_SELF_KEY),
+            exportKeysToUse(linkedSetOf("child:kid", "child:gone", EXPORT_SELF_KEY), people, EXPORT_SELF_KEY).toList()
+        )
         assertEquals(setOf(EXPORT_SELF_KEY), exportKeysToUse(setOf("dependent:gone"), people, EXPORT_SELF_KEY))
     }
 

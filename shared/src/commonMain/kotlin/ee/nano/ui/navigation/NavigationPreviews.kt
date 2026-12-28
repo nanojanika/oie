@@ -72,14 +72,14 @@ private fun ShellScaffoldPreview() {
     PollenPreviewTheme {
         ProvideAppWindow {
             ShellScaffold(
-                navigation    = shellNavigation(rememberWindowSizeClass()),
+                navigation = shellNavigation(rememberWindowSizeClass()),
                 activeSection = POLLEN,
-                startSection  = POLLEN,
-                onSelect      = {}
+                startSection = POLLEN,
+                onSelect = {}
             ) {
                 Column {
                     AdaptiveTopBar(
-                        title         = POLLEN.label(LocalAppLanguage.current),
+                        title = POLLEN.label(LocalAppLanguage.current),
                         compactHeight = rememberIsCompactHeight()
                     )
                     Column(Modifier.padding(Spacing.lg)) {

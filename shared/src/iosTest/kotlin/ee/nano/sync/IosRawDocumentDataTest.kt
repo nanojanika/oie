@@ -36,6 +36,7 @@ class IosRawDocumentDataTest {
             "none" to null,
             "symptoms" to listOf(mapOf("symptomId" to 11L, "isCustom" to true)),
         )
+
         @Suppress("UNCHECKED_CAST")
         val native = rawDocumentDataOf(kept).native as Map<Any?, Any?>
         val withUnknown = RawDocumentData(native + ("ref" to NSObject()))

@@ -236,7 +236,12 @@ class ReminderDuringAccountDeletionTest {
         roles.currentUid.value = "new-anonymous"
 
         runBlocking {
-            recordReminderTaken(app, ReminderCourseRef(710L, 710L), null, sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "new-anonymous"))
+            recordReminderTaken(
+                app,
+                ReminderCourseRef(710L, 710L),
+                null,
+                sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "new-anonymous")
+            )
         }
 
         assertEquals("a synced course of the next account not in Room yet", 1, roles.calls.count { it.name == "uploadMedicationTakenLogAwait" })
@@ -248,7 +253,12 @@ class ReminderDuringAccountDeletionTest {
         val entryId = insertEntry(entry(medId).copy(remoteId = 709L))
 
         runBlocking {
-            recordReminderTaken(app, ReminderCourseRef(709L, 709L), null, sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "previous-uid"))
+            recordReminderTaken(
+                app,
+                ReminderCourseRef(709L, 709L),
+                null,
+                sync = TakenActionSync(roles, roles, roles, deletions = guard.since(), shownForUid = "previous-uid")
+            )
         }
 
         assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, DateUtils.today(clock), null) })
@@ -265,7 +275,14 @@ class ReminderDuringAccountDeletionTest {
     private fun <T> holdingDeletion(block: () -> T): T {
         val held = CountDownLatch(1)
         val release = CompletableDeferred<Unit>()
-        val deletion = Thread { runBlocking { guard.runIfFree(Unit) { held.countDown(); release.await() } } }.apply { start() }
+        val deletion = Thread {
+            runBlocking {
+                guard.runIfFree(Unit) {
+                    held.countDown()
+                    release.await()
+                }
+            }
+        }.apply { start() }
         assertTrue(held.await(5, TimeUnit.SECONDS))
         try {
             return block()
@@ -289,10 +306,23 @@ class ReminderDuringAccountDeletionTest {
     }
 
     private fun payload(entryId: Long) = ReminderPayload(
-        entryId = entryId, medicationId = 7L, medicationName = "Zyrtec", notes = "", triggerMillis = clock.now.toEpochMilliseconds(),
-        targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.DAYS,
-        reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = DateUtils.daysAgo(1), endDate = null,
-        remoteId = entryId, doseDay = DateUtils.today(clock), snoozeCount = 0
+        entryId = entryId,
+        medicationId = 7L,
+        medicationName = "Zyrtec",
+        notes = "",
+        triggerMillis = clock.now.toEpochMilliseconds(),
+        targetUid = null,
+        targetName = null,
+        isSnooze = false,
+        reminderType = ReminderType.DAYS,
+        reminderTime = "08:00",
+        intervalDays = 1,
+        weekdays = "",
+        startDate = DateUtils.daysAgo(1),
+        endDate = null,
+        remoteId = entryId,
+        doseDay = DateUtils.today(clock),
+        snoozeCount = 0
     )
 
     private fun receive(receiver: BroadcastReceiver, intent: Intent) {

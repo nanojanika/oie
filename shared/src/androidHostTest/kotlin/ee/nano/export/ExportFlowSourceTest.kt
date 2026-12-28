@@ -47,7 +47,18 @@ class ExportFlowSourceTest {
         for (path in screenFiles) {
             val screen = kotlinWithoutComments(sourceFile(path).readText())
             val name = path.substringAfterLast('/')
-            for (call in listOf("writeText", "writeBytes", "openOutputStream", "outputStream", "FileOutputStream", "contentResolver", "deleteDocument", "FileProvider", "java.io", "Dispatchers")) {
+            for (call in listOf(
+                "writeText",
+                "writeBytes",
+                "openOutputStream",
+                "outputStream",
+                "FileOutputStream",
+                "contentResolver",
+                "deleteDocument",
+                "FileProvider",
+                "java.io",
+                "Dispatchers"
+            )) {
                 assertFalse("$name still calls $call", screen.contains(call))
             }
             assertFalse("$name still builds a File", Regex("""\bFile\s*\(""").containsMatchIn(screen))

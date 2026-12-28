@@ -62,16 +62,16 @@ fun ChildFilterBar(
             FilterChip(
                 selected = showOwnData,
                 border = outlinedFilterChipBorder(selected = showOwnData, selectedFrame = true),
-                onClick  = { onSelectPerson(null) },
-                label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.describedByParent()) },
+                onClick = { onSelectPerson(null) },
+                label = { Text(ownLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.describedByParent()) },
                 modifier = Modifier.semantics {
                     contentDescription = personChipContentDescription(ownLabel, showOwnData, "diary.person_chip.self", lang)
                 },
-                colors   = FilterChipDefaults.filterChipColors(
+                colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
-                    containerColor         = MaterialTheme.colorScheme.surfaceVariant,
-                    labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
         }
@@ -79,9 +79,9 @@ fun ChildFilterBar(
         linkedChildren.forEach { child ->
             val selected = child.uid in selectedUids
             ChildChip(
-                child    = child,
+                child = child,
                 selected = selected,
-                onClick  = { onSelectPerson(child.uid) }
+                onClick = { onSelectPerson(child.uid) }
             )
         }
 
@@ -89,8 +89,8 @@ fun ChildFilterBar(
             val selected = dep.id in selectedDepIds
             DependentChip(
                 dependent = dep,
-                selected  = selected,
-                onClick   = { onSelectPerson(dep.id) }
+                selected = selected,
+                onClick = { onSelectPerson(dep.id) }
             )
         }
     }
@@ -98,16 +98,16 @@ fun ChildFilterBar(
 
 @Composable
 private fun ChildChip(
-    child:    LinkedChild,
+    child: LinkedChild,
     selected: Boolean,
-    onClick:  () -> Unit
+    onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val personColor = MaterialTheme.colorScheme.childColor(child.colorIndex)
     FilterChip(
         selected = selected,
         border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
-        onClick  = onClick,
+        onClick = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription(
                 "${child.avatar} ${displayNickname(child.nickname, CHILD, lang)}",
@@ -116,7 +116,7 @@ private fun ChildChip(
                 lang
             )
         },
-        label    = {
+        label = {
             Text(
                 "${child.avatar} ${displayNickname(child.nickname, CHILD, lang)}",
                 style = MaterialTheme.typography.labelMedium,
@@ -125,9 +125,9 @@ private fun ChildChip(
         },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = personColor.accent.copy(alpha = PERSON_FILL_ALPHA),
-            selectedLabelColor     = personColor.label,
-            containerColor         = MaterialTheme.colorScheme.surfaceVariant,
-            labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+            selectedLabelColor = personColor.label,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
 }
@@ -135,15 +135,15 @@ private fun ChildChip(
 @Composable
 private fun DependentChip(
     dependent: DependentPerson,
-    selected:  Boolean,
-    onClick:   () -> Unit
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val personColor = MaterialTheme.colorScheme.dependentColor(dependent.colorIndex)
     FilterChip(
         selected = selected,
         border = outlinedFilterChipBorder(selected = selected, selectedFrame = true),
-        onClick  = onClick,
+        onClick = onClick,
         modifier = Modifier.semantics {
             contentDescription = personChipContentDescription(
                 "${dependent.avatar} ${displayNickname(dependent.nickname, PERSON, lang)}",
@@ -152,7 +152,7 @@ private fun DependentChip(
                 lang
             )
         },
-        label    = {
+        label = {
             Text(
                 "${dependent.avatar} ${displayNickname(dependent.nickname, PERSON, lang)}",
                 style = MaterialTheme.typography.labelMedium,
@@ -161,9 +161,9 @@ private fun DependentChip(
         },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = personColor.accent.copy(alpha = PERSON_FILL_ALPHA),
-            selectedLabelColor     = personColor.label,
-            containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
-            labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+            selectedLabelColor = personColor.label,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
 }

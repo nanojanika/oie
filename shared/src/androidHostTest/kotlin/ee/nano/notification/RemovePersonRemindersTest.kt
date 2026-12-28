@@ -45,7 +45,9 @@ class RemovePersonRemindersTest {
 
     @Test
     fun `the person's courses are cancelled under their room and remote ids, then the rows are removed`() = runTest {
-        coEvery { medications.getAllMedicationEntriesTarget("kid") } returns listOf(MedicationEntry(id = 5, medicationId = 1, startDate = DAY, targetUid = "kid", remoteId = 900))
+        coEvery {
+            medications.getAllMedicationEntriesTarget("kid")
+        } returns listOf(MedicationEntry(id = 5, medicationId = 1, startDate = DAY, targetUid = "kid", remoteId = 900))
         ReminderFireLog.record(context, "kid", 900L, 100L)
         ReminderFireLog.record(context, "dep", 7L, 200L)
         var removed = false
@@ -53,7 +55,11 @@ class RemovePersonRemindersTest {
         scheduler.removePersonWithReminders("kid") { removed = true }
 
         assertTrue(removed)
-        assertEquals("the person's delivered reminders are forgotten", setOf("dep|7"), context.getSharedPreferences(ReminderFireLog.PREFS, Context.MODE_PRIVATE).all.keys)
+        assertEquals(
+            "the person's delivered reminders are forgotten",
+            setOf("dep|7"),
+            context.getSharedPreferences(ReminderFireLog.PREFS, Context.MODE_PRIVATE).all.keys
+        )
     }
 
     @Test

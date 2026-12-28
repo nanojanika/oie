@@ -15,7 +15,9 @@ class LayeringSourceTest {
         val (unlisted, stale) = ratchet(violations, layeringAllowlist)
 
         val report = buildString {
-            if (unlisted.isNotEmpty()) append("layering violations with no allowlist entry; fix them, never add an entry to pass:\n", unlisted.joinToString("\n"), "\n")
+            if (unlisted.isNotEmpty()) {
+                append("layering violations with no allowlist entry; fix them, never add an entry to pass:\n", unlisted.joinToString("\n"), "\n")
+            }
             if (stale.isNotEmpty()) append("allowlist entries whose violation is gone; delete them:\n", stale.joinToString("\n"))
         }
         assertEquals(report, "", report)
@@ -70,8 +72,14 @@ class LayeringSourceTest {
         assertTrue("the Room repository scan found only ${writes.keys}", writes.keys.containsAll(roomContracts))
         val otherPorts = setOf("IUserProfileRepository", "ICsvFileWriter", "IPendingExportFileStore")
         assertTrue("non-Room ports are not L6's: ${writes.keys}", writes.keys.none { it in otherPorts })
-        assertTrue("${writes["IDiaryEntryRepository"]}", writes["IDiaryEntryRepository"].orEmpty().containsAll(setOf("insertEntry", "deleteEntry", "replaceEntryRows")))
-        assertTrue("${writes["IMedicationRepository"]}", writes["IMedicationRepository"].orEmpty().containsAll(setOf("adoptMedicationRecord", "deleteMedicationTakenLog")))
+        assertTrue(
+            "${writes["IDiaryEntryRepository"]}",
+            writes["IDiaryEntryRepository"].orEmpty().containsAll(setOf("insertEntry", "deleteEntry", "replaceEntryRows"))
+        )
+        assertTrue(
+            "${writes["IMedicationRepository"]}",
+            writes["IMedicationRepository"].orEmpty().containsAll(setOf("adoptMedicationRecord", "deleteMedicationTakenLog"))
+        )
         assertTrue("${writes["IDayMarkRepository"]}", writes["IDayMarkRepository"].orEmpty().none { it.startsWith("get") })
     }
 
@@ -138,7 +146,8 @@ class LayeringSourceTest {
         assertEquals(listOf("BaseVm", "Indirect", "Deeper", "Annotated", "Private", "Generic", "Next"), found)
         assertEquals(listOf("val c: Context"), viewModelClasses(sources[5], bases).map { it.parameters })
         assertRefs(
-            "$MAIN/sync/S.kt", "import android.content.Context\nclass V(val c: Context) : Base()",
+            "$MAIN/sync/S.kt",
+            "import android.content.Context\nclass V(val c: Context) : Base()",
             "L2" to "android.content.Context",
             bases = VIEW_MODEL_ROOTS + "Base",
         )
@@ -161,7 +170,8 @@ class LayeringSourceTest {
         assertRefs(
             "$MAIN/sync/S.kt",
             "package ee.nano.sync\n\nclass V(val s: SyncService) : ViewModel()",
-            "L1" to "ee.nano.sync.SyncService", "L2" to "ee.nano.sync.SyncService",
+            "L1" to "ee.nano.sync.SyncService",
+            "L2" to "ee.nano.sync.SyncService",
             declared = mapOf("ee.nano.sync" to setOf("SyncService")),
         )
         assertRefs("$MAIN/sync/S.kt", "package ee.nano.sync\n\nclass Helper(val s: SyncService)", declared = mapOf("ee.nano.sync" to setOf("SyncService")))
@@ -177,7 +187,8 @@ class LayeringSourceTest {
         assertRefs(DOMAIN, "import dev.gitlive.firebase.firestore.Timestamp", "L3" to "dev.gitlive.firebase.firestore.Timestamp")
         assertRefs(UI, "val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()", "L1" to "com.google.firebase.firestore.FirebaseFirestore")
         assertRefs(
-            UI, "import ee.nano.sync.*\nval s: SyncService? = null",
+            UI,
+            "import ee.nano.sync.*\nval s: SyncService? = null",
             "L1" to "ee.nano.sync.SyncService",
             declared = mapOf("ee.nano.sync" to setOf("SyncService", "SyncViewModel")),
         )
@@ -187,24 +198,40 @@ class LayeringSourceTest {
         assertRefs(UI, "import ee.nano.data.remote.*", "L1" to "ee.nano.data.remote.*")
         assertRefs(UI, "val r = ee.nano.data.remote.PollenRepository(api)", "L1" to "ee.nano.data.remote.PollenRepository")
         assertRefs(
-            UI, "import com.google.firebase.auth.FirebaseAuth\nimport ee.nano.data.remote.PollenApiService\nclass V(val a: FirebaseAuth, val p: PollenApiService) : ViewModel()",
-            "L1" to "com.google.firebase.auth.FirebaseAuth", "L1" to "ee.nano.data.remote.PollenApiService",
-            "L2" to "com.google.firebase.auth.FirebaseAuth", "L2" to "ee.nano.data.remote.PollenApiService",
+            UI,
+            "import com.google.firebase.auth.FirebaseAuth\nimport ee.nano.data.remote.PollenApiService\nclass V(val a: FirebaseAuth, val p: PollenApiService) : ViewModel()",
+            "L1" to "com.google.firebase.auth.FirebaseAuth",
+            "L1" to "ee.nano.data.remote.PollenApiService",
+            "L2" to "com.google.firebase.auth.FirebaseAuth",
+            "L2" to "ee.nano.data.remote.PollenApiService",
         )
     }
 
     @Test
     fun `L2 resolves constructor parameter types in every form`() {
         val vm = "class V(private val dao: DiaryDao) : ViewModel()"
-        assertRefs(UI, "import ee.nano.data.local.DiaryDao\n$vm", "L1" to "ee.nano.data.local.DiaryDao", "L2" to "ee.nano.data.local.DiaryDao", "L4" to "ee.nano.data.local.DiaryDao")
         assertRefs(
-            UI, "import ee.nano.data.local.*\n$vm",
-            "L1" to "ee.nano.data.local.*", "L1" to "ee.nano.data.local.DiaryDao", "L2" to "ee.nano.data.local.DiaryDao", "L4" to "ee.nano.data.local.DiaryDao",
+            UI,
+            "import ee.nano.data.local.DiaryDao\n$vm",
+            "L1" to "ee.nano.data.local.DiaryDao",
+            "L2" to "ee.nano.data.local.DiaryDao",
+            "L4" to "ee.nano.data.local.DiaryDao"
+        )
+        assertRefs(
+            UI,
+            "import ee.nano.data.local.*\n$vm",
+            "L1" to "ee.nano.data.local.*",
+            "L1" to "ee.nano.data.local.DiaryDao",
+            "L2" to "ee.nano.data.local.DiaryDao",
+            "L4" to "ee.nano.data.local.DiaryDao",
             declared = mapOf("ee.nano.data.local" to setOf("DiaryDao")),
         )
         assertRefs(
-            UI, "class V(\n    val dao: ee.nano.data.local.DiaryDao,\n) : ViewModel()",
-            "L1" to "ee.nano.data.local.DiaryDao", "L2" to "ee.nano.data.local.DiaryDao", "L4" to "ee.nano.data.local.DiaryDao",
+            UI,
+            "class V(\n    val dao: ee.nano.data.local.DiaryDao,\n) : ViewModel()",
+            "L1" to "ee.nano.data.local.DiaryDao",
+            "L2" to "ee.nano.data.local.DiaryDao",
+            "L4" to "ee.nano.data.local.DiaryDao",
         )
         assertRefs(UI, "class V(val thing: Unknown) : ViewModel()", "L2" to "Unknown")
     }
@@ -281,7 +308,8 @@ class LayeringSourceTest {
     fun `L4 keeps DAOs and their accessors inside data and di`() {
         assertRefs(NOTIFICATION, "import ee.nano.data.local.MedicationDao", "L4" to "ee.nano.data.local.MedicationDao")
         assertRefs(
-            NOTIFICATION, "import ee.nano.data.local.*\nval d: SymptomDao? = null",
+            NOTIFICATION,
+            "import ee.nano.data.local.*\nval d: SymptomDao? = null",
             "L4" to "ee.nano.data.local.SymptomDao",
             declared = mapOf("ee.nano.data.local" to setOf("SymptomDao")),
         )
@@ -297,30 +325,53 @@ class LayeringSourceTest {
         val composable = "@Composable\nfun Screen() {\n}"
         assertRefs(UI, "import ee.nano.domain.repository.IUserProfileRepository\n$composable", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
         assertRefs(UI, "import ee.nano.domain.repository.*\n$composable", "L5" to "ee.nano.domain.repository.*")
-        assertRefs(UI, "$composable\nval s = ee.nano.domain.repository.IUserProfileRepository::class", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
         assertRefs(
-            UI, "import ee.nano.di.metro.appGraph\n$composable\nval s = appGraph.userProfileRepository",
+            UI,
+            "$composable\nval s = ee.nano.domain.repository.IUserProfileRepository::class",
+            "L5" to "ee.nano.domain.repository.IUserProfileRepository"
+        )
+        assertRefs(
+            UI,
+            "import ee.nano.di.metro.appGraph\n$composable\nval s = appGraph.userProfileRepository",
             "L5" to "ee.nano.di.metro.appGraph",
         )
         assertRefs(UI, "import ee.nano.di.metro.*\n$composable", "L5" to "ee.nano.di.metro.*")
         assertRefs(UI, "$composable\nval s = ee.nano.di.metro.appGraphOrNull", "L5" to "ee.nano.di.metro.appGraphOrNull")
         assertRefs(UI, "import dev.zacsweers.metro.createGraph\n$composable", "L5" to "dev.zacsweers.metro.createGraph")
         assertRefs(
-            UI, "import ee.nano.data.local.UserProfileStore\n$composable",
-            "L1" to "ee.nano.data.local.UserProfileStore", "L5" to "ee.nano.data.local.UserProfileStore",
+            UI,
+            "import ee.nano.data.local.UserProfileStore\n$composable",
+            "L1" to "ee.nano.data.local.UserProfileStore",
+            "L5" to "ee.nano.data.local.UserProfileStore",
         )
         assertRefs(
-            "$MAIN/app/A.kt", "import ee.nano.di.metro.appGraph\nimport ee.nano.domain.repository.IUserProfileRepository\nclass A {\n    fun f() { setContent { } }\n}",
-            "L5" to "ee.nano.di.metro.appGraph", "L5" to "ee.nano.domain.repository.IUserProfileRepository",
-        )
-        assertRefs("$MAIN/app/A.kt", "import ee.nano.domain.repository.IUserProfileRepository\n@androidx.compose.runtime.Composable\nfun R() {}", "L5" to "ee.nano.domain.repository.IUserProfileRepository")
-        assertRefs(
-            UI, "import androidx.compose.runtime.Composable as C\nimport ee.nano.domain.repository.IUserProfileRepository\n@C\nfun S() {}",
+            "$MAIN/app/A.kt",
+            "import ee.nano.di.metro.appGraph\nimport ee.nano.domain.repository.IUserProfileRepository\nclass A {\n    fun f() { setContent { } }\n}",
+            "L5" to "ee.nano.di.metro.appGraph",
             "L5" to "ee.nano.domain.repository.IUserProfileRepository",
         )
-        assertRefs("$MAIN/app/A.kt", "import ee.nano.domain.sync.DiaryRemoteWrites\nclass A {\n    fun f() { setContent(parent) { } }\n}", "L5" to "ee.nano.domain.sync.DiaryRemoteWrites")
+        assertRefs(
+            "$MAIN/app/A.kt",
+            "import ee.nano.domain.repository.IUserProfileRepository\n@androidx.compose.runtime.Composable\nfun R() {}",
+            "L5" to "ee.nano.domain.repository.IUserProfileRepository"
+        )
+        assertRefs(
+            UI,
+            "import androidx.compose.runtime.Composable as C\nimport ee.nano.domain.repository.IUserProfileRepository\n@C\nfun S() {}",
+            "L5" to "ee.nano.domain.repository.IUserProfileRepository",
+        )
+        assertRefs(
+            "$MAIN/app/A.kt",
+            "import ee.nano.domain.sync.DiaryRemoteWrites\nclass A {\n    fun f() { setContent(parent) { } }\n}",
+            "L5" to "ee.nano.domain.sync.DiaryRemoteWrites"
+        )
         assertRefs(UI, "$composable\nval p = context.getSharedPreferences(name, 0)", "L5" to "getSharedPreferences")
-        assertRefs(UI, "$composable\nval p = PreferenceManager.getDefaultSharedPreferences(context)", "L5" to "PreferenceManager", "L5" to "getDefaultSharedPreferences")
+        assertRefs(
+            UI,
+            "$composable\nval p = PreferenceManager.getDefaultSharedPreferences(context)",
+            "L5" to "PreferenceManager",
+            "L5" to "getDefaultSharedPreferences"
+        )
     }
 
     @Test
@@ -330,7 +381,10 @@ class LayeringSourceTest {
         assertRefs(UI, "$composable\nval vm: V = dev.zacsweers.metrox.viewmodel.metroViewModel()")
         assertRefs(UI, "import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel\n$composable\nval vm: V = assistedMetroViewModel()")
         assertRefs("$MAIN/app/W.kt", "import ee.nano.domain.repository.IUserProfileRepository\nclass W {\n    fun f() { builder.setContent(views) }\n}")
-        assertRefs("$MAIN/app/A.kt", "import ee.nano.di.metro.appViewModelFactory\nclass A {\n    val f get() = appViewModelFactory()\n    fun f() { setContent { } }\n}")
+        assertRefs(
+            "$MAIN/app/A.kt",
+            "import ee.nano.di.metro.appViewModelFactory\nclass A {\n    val f get() = appViewModelFactory()\n    fun f() { setContent { } }\n}"
+        )
         assertRefs(UI, "import ee.nano.domain.repository.IDiaryEntryRepository\nclass Grid(val r: IDiaryEntryRepository)")
         assertRefs("$MAIN/app/App.kt", "import ee.nano.domain.repository.IUserProfileRepository\nimport ee.nano.di.metro.appGraph\nclass App")
         assertRefs("$MAIN/notification/N.kt", "import ee.nano.domain.repository.IUserProfileRepository\n$composable")
@@ -344,27 +398,45 @@ class LayeringSourceTest {
         )
         val imports = "import ee.nano.domain.repository.IDiaryEntryRepository\nimport ee.nano.domain.repository.IMedicationTakenLogs\n"
         assertRefs(
-            UI, "${imports}class S(private val repo: IDiaryEntryRepository, logs: IMedicationTakenLogs?) {\n    fun f() { repo.deleteEntry(e); logs?.deleteMedicationTakenLog(l) }\n}",
-            "L6" to "IDiaryEntryRepository.deleteEntry()", "L6" to "IMedicationTakenLogs.deleteMedicationTakenLog()", writes = writes,
-        )
-        assertRefs(
-            UI, "class S(val repo: ee.nano.domain.repository.IDiaryEntryRepository) {\n    val f = repo::insertEntry\n}",
-            "L6" to "IDiaryEntryRepository.insertEntry()", writes = writes,
-        )
-        assertRefs(
-            UI, "${imports}class S {\n    private val repo: IDiaryEntryRepository = get()\n    fun f() = repo\n        .insertEntry(e)\n}",
-            "L6" to "IDiaryEntryRepository.insertEntry()", writes = writes,
-        )
-        assertRefs(
-            UI, "${imports}class S(private val repo: IDiaryEntryRepository) {\n    fun f() { this.repo.deleteEntry(e) }\n}",
-            "L6" to "IDiaryEntryRepository.deleteEntry()", writes = writes,
-        )
-        assertRefs(
-            UI, "${imports}class S(private val repo: IDiaryEntryRepository, private val vm: CalendarViewModel) {\n    fun f() { repo.getEntryById(1); vm.deleteEntry(e) }\n}",
+            UI,
+            "${imports}class S(private val repo: IDiaryEntryRepository, logs: IMedicationTakenLogs?) {\n    fun f() { repo.deleteEntry(e); logs?.deleteMedicationTakenLog(l) }\n}",
+            "L6" to "IDiaryEntryRepository.deleteEntry()",
+            "L6" to "IMedicationTakenLogs.deleteMedicationTakenLog()",
             writes = writes,
         )
-        assertRefs("$MAIN/domain/usecase/U.kt", "${imports}class U(private val repo: IDiaryEntryRepository) {\n    suspend fun f() = repo.deleteEntry(e)\n}", writes = writes)
-        assertRefs(UI, "${imports}class S(private val repo: IDiaryEntryRepository) {\n    // repo.deleteEntry(e)\n    val s = \"repo.deleteEntry(e)\"\n}", writes = writes)
+        assertRefs(
+            UI,
+            "class S(val repo: ee.nano.domain.repository.IDiaryEntryRepository) {\n    val f = repo::insertEntry\n}",
+            "L6" to "IDiaryEntryRepository.insertEntry()",
+            writes = writes,
+        )
+        assertRefs(
+            UI,
+            "${imports}class S {\n    private val repo: IDiaryEntryRepository = get()\n    fun f() = repo\n        .insertEntry(e)\n}",
+            "L6" to "IDiaryEntryRepository.insertEntry()",
+            writes = writes,
+        )
+        assertRefs(
+            UI,
+            "${imports}class S(private val repo: IDiaryEntryRepository) {\n    fun f() { this.repo.deleteEntry(e) }\n}",
+            "L6" to "IDiaryEntryRepository.deleteEntry()",
+            writes = writes,
+        )
+        assertRefs(
+            UI,
+            "${imports}class S(private val repo: IDiaryEntryRepository, private val vm: CalendarViewModel) {\n    fun f() { repo.getEntryById(1); vm.deleteEntry(e) }\n}",
+            writes = writes,
+        )
+        assertRefs(
+            "$MAIN/domain/usecase/U.kt",
+            "${imports}class U(private val repo: IDiaryEntryRepository) {\n    suspend fun f() = repo.deleteEntry(e)\n}",
+            writes = writes
+        )
+        assertRefs(
+            UI,
+            "${imports}class S(private val repo: IDiaryEntryRepository) {\n    // repo.deleteEntry(e)\n    val s = \"repo.deleteEntry(e)\"\n}",
+            writes = writes
+        )
     }
 
     @Test
@@ -553,7 +625,9 @@ internal fun violationsIn(
         }
     }
     if (layer != "data" && layer != "di") {
-        refs.filter { classSegment(it.ref) in daos.types || (it.ref.endsWith("()") && it.ref.removeSuffix("()") in daos.accessors) }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
+        refs.filter {
+            classSegment(it.ref) in daos.types || (it.ref.endsWith("()") && it.ref.removeSuffix("()") in daos.accessors)
+        }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
     }
     val imports = explicitImports(code)
     val packageName = packageOf(code)
@@ -737,7 +811,11 @@ private fun classHeaders(code: String): List<ClassHeader> = CLASS_KEYWORD.findAl
     val superCalls = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').mapNotNull { entry ->
         val name = entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
         val afterName = entry.trim().substring(entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.length).trimStart()
-        val call = afterName.startsWith("(") || (afterName.startsWith("<") && matchingAngle(afterName, 0)?.let { afterName.substring(it + 1).trimStart().startsWith("(") } == true)
+        val call = afterName.startsWith("(") || (
+            afterName.startsWith("<") && matchingAngle(afterName, 0)?.let {
+                afterName.substring(it + 1).trimStart().startsWith("(")
+            } == true
+            )
         name.takeIf { call && it.isNotEmpty() }
     }
     ClassHeader(m.groupValues[1], parameters, superCalls, supertypeNames)
@@ -760,7 +838,10 @@ private fun matchingAngle(code: String, open: Int): Int? {
     for (i in open until code.length) {
         when {
             code[i] == '<' -> depth++
-            code[i] == '>' && code.getOrNull(i - 1) != '-' -> { depth--; if (depth == 0) return i }
+            code[i] == '>' && code.getOrNull(i - 1) != '-' -> {
+                depth--
+                if (depth == 0) return i
+            }
             code[i] == '{' || code[i] == ';' -> return null
         }
     }
@@ -796,7 +877,10 @@ private fun matchingOpen(code: String, close: Int): Int? {
     for (i in close downTo 0) {
         when (code[i]) {
             ')', ']', '}' -> depth++
-            '(', '[', '{' -> { depth--; if (depth == 0) return i }
+            '(', '[', '{' -> {
+                depth--
+                if (depth == 0) return i
+            }
         }
     }
     return null
@@ -807,7 +891,10 @@ private fun matchingClose(code: String, open: Int): Int? {
     for (i in open until code.length) {
         when (code[i]) {
             '(', '[', '{' -> depth++
-            ')', ']', '}' -> { depth--; if (depth == 0) return i }
+            ')', ']', '}' -> {
+                depth--
+                if (depth == 0) return i
+            }
         }
     }
     return null
@@ -833,7 +920,10 @@ private fun splitTopLevel(text: String, separator: Char): List<String> {
         when {
             c in "([{<" -> depth++
             c in ")]}" || (c == '>' && text.getOrNull(i - 1) != '-') -> depth--
-            c == separator && depth == 0 -> { parts += text.substring(start, i); start = i + 1 }
+            c == separator && depth == 0 -> {
+                parts += text.substring(start, i)
+                start = i + 1
+            }
         }
     }
     parts += text.substring(start)

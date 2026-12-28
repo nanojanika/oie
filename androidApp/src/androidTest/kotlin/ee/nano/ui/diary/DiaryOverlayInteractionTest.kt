@@ -435,12 +435,18 @@ class DiaryOverlayInteractionTest {
                         actions = noOpCalendarActions().copy(
                             onSymptomDayTap = { _, _ -> mutations++ },
                             onDeleteRemoteSymptomMark = { _, _, _, _ -> mutations++ },
-                            onSymptomDayLongPress = { _, _, _, _ -> mutations++; true },
+                            onSymptomDayLongPress = { _, _, _, _ ->
+                                mutations++
+                                true
+                            },
                             onToggleSymptomMark = { _, _, _ -> mutations++ },
                             onUpdateSymptomMarkNote = { _, _, _, _, _ -> mutations++ },
                             onMarkDay = { _, _, _ -> mutations++ },
                             onRemoveSymptomMark = { _, _ -> mutations++ },
-                            onUpdateRemoteOwnMark = { mutations++; true }
+                            onUpdateRemoteOwnMark = {
+                                mutations++
+                                true
+                            }
                         )
                     )
                 }

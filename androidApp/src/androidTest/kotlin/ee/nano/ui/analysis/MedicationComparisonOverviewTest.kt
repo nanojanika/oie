@@ -64,9 +64,9 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("25%", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("50%", substring = true).assertIsDisplayed()
-        
+
         composeTestRule.onNodeWithText("Detailne ülevaade").assertIsDisplayed()
-        
+
         composeTestRule.onNodeWithText(AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.ET)).assertIsDisplayed()
     }
 

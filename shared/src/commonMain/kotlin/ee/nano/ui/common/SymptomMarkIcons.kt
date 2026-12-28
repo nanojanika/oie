@@ -43,7 +43,7 @@ fun RowIcon(
     val resolvedSize = if (fontSize.isSpecified) fontSize else LocalTextStyle.current.fontSize
     val width = maxOf(RowIconMinSize, with(LocalDensity.current) { (resolvedSize * ROW_ICON_WIDTH_EM).toDp() })
     Box(
-        modifier         = modifier.sizeIn(minWidth = width, minHeight = RowIconMinSize),
+        modifier = modifier.sizeIn(minWidth = width, minHeight = RowIconMinSize),
         contentAlignment = Alignment.Center
     ) {
         Text(text = icon, color = iconTint(icon), fontSize = fontSize)
@@ -56,12 +56,12 @@ fun MarkedDayMark(
     fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
     Text(
-        text       = MARKED_DAY_ICON,
-        style      = MaterialTheme.typography.titleMedium,
-        color      = MaterialTheme.colorScheme.symptomMark,
+        text = MARKED_DAY_ICON,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.symptomMark,
         fontWeight = FontWeight.ExtraBold,
-        fontSize   = fontSize,
-        modifier   = modifier
+        fontSize = fontSize,
+        modifier = modifier
     )
 }
 
@@ -71,10 +71,10 @@ fun SymptomMarkAll(
     fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
     Text(
-        text       = "🔘",
-        style      = MaterialTheme.typography.titleMedium,
-        fontSize   = fontSize,
-        modifier   = modifier
+        text = "🔘",
+        style = MaterialTheme.typography.titleMedium,
+        fontSize = fontSize,
+        modifier = modifier
     )
 }
 
@@ -97,8 +97,8 @@ fun DynamicSymptomMarkIcon(
             val symptom = allSymptoms.find { it.id == sId }
             if (symptom != null) {
                 Text(
-                    text     = symptom.icon,
-                    style    = MaterialTheme.typography.labelMedium,
+                    text = symptom.icon,
+                    style = MaterialTheme.typography.labelMedium,
                     fontSize = fontSize,
                     modifier = modifier
                 )
@@ -112,8 +112,8 @@ fun DynamicSymptomMarkIcon(
             if (firstSymptom != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text     = firstSymptom.icon,
-                        style    = MaterialTheme.typography.labelMedium,
+                        text = firstSymptom.icon,
+                        style = MaterialTheme.typography.labelMedium,
                         fontSize = fontSize,
                         modifier = modifier
                     )
@@ -129,7 +129,7 @@ fun DynamicSymptomMarkIcon(
                     }
                 }
             } else {
-                 SymptomMarkAll(modifier = modifier, fontSize = fontSize)
+                SymptomMarkAll(modifier = modifier, fontSize = fontSize)
             }
         }
     }

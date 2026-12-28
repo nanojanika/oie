@@ -198,7 +198,14 @@ object UseCaseBindings {
         dependentsData: DependentsData,
         clock: IClock,
     ): LoadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(
-        diaryEntries, symptomCatalog, dayMarks, medications, ownRemoteData, linkedChildrenData, dependentsData, clock,
+        diaryEntries,
+        symptomCatalog,
+        dayMarks,
+        medications,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        clock,
     )
 
     @Provides
@@ -210,7 +217,12 @@ object UseCaseBindings {
         dependentsData: DependentsData,
         clock: IClock,
     ): ObservePersonCoursesUseCase = ObservePersonCoursesUseCase(
-        medications, contextRepo, ownRemoteData, linkedChildrenData, dependentsData, clock,
+        medications,
+        contextRepo,
+        ownRemoteData,
+        linkedChildrenData,
+        dependentsData,
+        clock,
     )
 
     @Provides

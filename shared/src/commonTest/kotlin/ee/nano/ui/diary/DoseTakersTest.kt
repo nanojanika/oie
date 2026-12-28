@@ -19,7 +19,8 @@ class DoseTakersTest {
     @Test
     fun `today's own dose names who marked it and another day reads the day's log`() {
         val takers = DoseTakers(
-            today = DAY, takenTodayBy = mapOf(9L to "me"),
+            today = DAY,
+            takenTodayBy = mapOf(9L to "me"),
             localLogs = listOf(MedicationTakenLog(medicationEntryId = 9L, date = EARLIER, takenByUid = "parent"))
         )
 
@@ -32,7 +33,8 @@ class DoseTakersTest {
     @Test
     fun `a synced dose is found by the course's own id or by its synced id`() {
         val takers = DoseTakers(
-            today = DAY, courses = listOf(course),
+            today = DAY,
+            courses = listOf(course),
             syncedLogs = listOf(
                 MedicationTakenLog(id = 1L, medicationEntryId = 900L, date = DAY, takenByUid = "parent"),
                 MedicationTakenLog(id = 2L, medicationEntryId = 9L, date = EARLIER, takenByUid = "kid")

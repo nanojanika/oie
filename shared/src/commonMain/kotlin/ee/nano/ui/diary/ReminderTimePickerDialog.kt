@@ -49,68 +49,70 @@ internal fun formatReminderTime(hour: Int, minute: Int): String =
 @Composable
 fun ReminderTimePickerDialog(
     initialTime: String,
-    onConfirm:   (String) -> Unit,
-    onDismiss:   () -> Unit
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val start = MedicationReminderTime.parseOrNull(initialTime)
         ?: MedicationReminderTime.parseOrNull(MedicationReminderTime.DEFAULT)
         ?: LocalTime(8, 0)
     TimePicker24hDialog(
-        title         = AppStrings.get("med.picker.pick_time", lang),
-        initialHour   = start.hour,
+        title = AppStrings.get("med.picker.pick_time", lang),
+        initialHour = start.hour,
         initialMinute = start.minute,
-        onConfirm     = { hour, minute -> onConfirm(formatReminderTime(hour, minute)) },
-        onDismiss     = onDismiss
+        onConfirm = { hour, minute -> onConfirm(formatReminderTime(hour, minute)) },
+        onDismiss = onDismiss
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TimePicker24hDialog(
-    title:         String,
-    initialHour:   Int,
+    title: String,
+    initialHour: Int,
     initialMinute: Int,
-    onConfirm:     (hour: Int, minute: Int) -> Unit,
-    onDismiss:     () -> Unit
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val compactHeight = rememberIsCompactHeight()
     val pickerState = rememberTimePickerState(
-        initialHour   = initialHour,
+        initialHour = initialHour,
         initialMinute = initialMinute,
-        is24Hour      = true
+        is24Hour = true
     )
     var chosenKeyboardEntry by rememberSaveable { mutableStateOf(false) }
     val keyboardEntry = compactHeight || chosenKeyboardEntry
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text(title) },
-        text             = {
+        title = { Text(title) },
+        text = {
             Column(
-                modifier            = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (keyboardEntry) TimeInput(state = pickerState) else TimePicker(state = pickerState)
-                if (!compactHeight) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    IconButton(onClick = { chosenKeyboardEntry = !keyboardEntry }) {
-                        Icon(
-                            imageVector        = if (keyboardEntry) AppIcons.ScheduleOutlined else AppIcons.KeyboardOutlined,
-                            contentDescription = AppStrings.get(
-                                if (keyboardEntry) "med.picker.time_dial" else "med.picker.time_keyboard",
-                                lang
+                if (!compactHeight) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                        IconButton(onClick = { chosenKeyboardEntry = !keyboardEntry }) {
+                            Icon(
+                                imageVector = if (keyboardEntry) AppIcons.ScheduleOutlined else AppIcons.KeyboardOutlined,
+                                contentDescription = AppStrings.get(
+                                    if (keyboardEntry) "med.picker.time_dial" else "med.picker.time_keyboard",
+                                    lang
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
         },
-        confirmButton    = {
+        confirmButton = {
             TextButton(onClick = { onConfirm(pickerState.hour, pickerState.minute) }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.ok", lang))
             }
         },
-        dismissButton    = {
+        dismissButton = {
             TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
@@ -118,10 +120,10 @@ internal fun TimePicker24hDialog(
 
 @Composable
 internal fun TimePickerButton(
-    text:       String,
+    text: String,
     clickLabel: String,
-    modifier:   Modifier = Modifier,
-    onClick:    () -> Unit
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Row(
         modifier = modifier

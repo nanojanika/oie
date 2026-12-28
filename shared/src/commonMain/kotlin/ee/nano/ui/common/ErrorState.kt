@@ -31,7 +31,7 @@ import ee.nano.ui.theme.Spacing
 fun ErrorState(kind: RemoteErrorKind, modifier: Modifier = Modifier, onRetry: () -> Unit) {
     val lang = LocalAppLanguage.current
     Box(
-        modifier         = modifier.fillMaxSize().padding(Spacing.xxl),
+        modifier = modifier.fillMaxSize().padding(Spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
         ErrorMessage(message = AppStrings.get(errorStateMessageKey(kind), lang), onRetry = onRetry)
@@ -42,21 +42,21 @@ fun ErrorState(kind: RemoteErrorKind, modifier: Modifier = Modifier, onRetry: ()
 fun ErrorMessage(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
     val lang = LocalAppLanguage.current
     Column(
-        modifier            = modifier,
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Text("⚠️", fontSize = EmojiSize.Hero)
         Text(
-            text       = AppStrings.get("error.title", lang),
-            style      = MaterialTheme.typography.titleMedium,
+            text = AppStrings.get("error.title", lang),
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            textAlign  = TextAlign.Center
+            textAlign = TextAlign.Center
         )
         Text(
-            text      = message,
-            style     = MaterialTheme.typography.bodySmall,
-            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(Spacing.xs))

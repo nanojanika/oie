@@ -25,17 +25,17 @@ private val sampleDays = listOf(
     CalendarDay(dateStr = "2026-05-02", dayNum = 2, pollenMaxSeverity = MODERATE, isToday = true),
     CalendarDay(dateStr = "2026-05-03", dayNum = 3, pollenMaxSeverity = HIGH, hasDiaryEntry = true, symptomIcons = listOf("🤧")),
     CalendarDay(
-        dateStr           = "2026-05-04",
-        dayNum            = 4,
+        dateStr = "2026-05-04",
+        dayNum = 4,
         pollenMaxSeverity = HIGH,
-        hasDiaryEntry     = true,
-        symptomIcons      = listOf("🤧", "👁", "🫁"),
+        hasDiaryEntry = true,
+        symptomIcons = listOf("🤧", "👁", "🫁"),
         activeMedications = listOf(
             MedicationDayInfo(
-                entryId  = 1L,
+                entryId = 1L,
                 category = MedicationCategory.ANTIHISTAMINE,
-                status   = MedicationStatus.ACTIVE,
-                name     = "Tsetirisiin",
+                status = MedicationStatus.ACTIVE,
+                name = "Tsetirisiin",
                 isCustom = false
             )
         )

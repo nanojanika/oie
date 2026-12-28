@@ -110,12 +110,12 @@ class SharedProfileStoreTest {
                 MaterialTheme {
                     val themeMode by app.themeMode.collectAsStateWithLifecycle()
                     SettingsRoute(
-                        viewModel           = settings,
-                        themeMode           = themeMode,
-                        onThemeModeChanged  = app::setThemeMode,
-                        onEditProfile       = {},
-                        onStartViewChanged  = app::setStartView,
-                        onDiaryTabChanged   = app::setDiaryTab
+                        viewModel = settings,
+                        themeMode = themeMode,
+                        onThemeModeChanged = app::setThemeMode,
+                        onEditProfile = {},
+                        onStartViewChanged = app::setStartView,
+                        onDiaryTabChanged = app::setDiaryTab
                     )
                 }
             }

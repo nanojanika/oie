@@ -11,7 +11,7 @@ import kotlin.time.Clock
 
 @Entity(
     tableName = "diary_entries",
-    indices   = [Index(value = ["date", "target_uid"], unique = true)]
+    indices = [Index(value = ["date", "target_uid"], unique = true)]
 )
 data class DiaryEntry(
     @PrimaryKey(autoGenerate = true)

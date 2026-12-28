@@ -102,12 +102,18 @@ internal class ChildLinkDialogState {
         val requestedCode = linkCodeInput
         try {
             val preview = fallbackOnError(null, "Pairing code preview") { previewChildLink(requestedCode) }
-            if (preview == null) { linkFailed = true; return }
+            if (preview == null) {
+                linkFailed = true
+                return
+            }
             if (preview.isAlreadyLinked) {
                 pendingExistingChildLink = preview
                 showLinkDialog = false
             } else {
-                if (fallbackOnError(null, "Linking the child") { linkChildAndWait(requestedCode, true) } == null) { linkFailed = true; return }
+                if (fallbackOnError(null, "Linking the child") { linkChildAndWait(requestedCode, true) } == null) {
+                    linkFailed = true
+                    return
+                }
                 showLinkDialog = false
                 linkCodeInput = ""
             }
@@ -123,7 +129,10 @@ internal class ChildLinkDialogState {
         linkingInProgress = true
         linkFailed = false
         try {
-            if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }
+            if (fallbackOnError(null, "Linking the child after the confirmation") { linkChildAndWait(pendingLink.code, true) } == null) {
+                linkFailed = true
+                return
+            }
             pendingExistingChildLink = null
             linkCodeInput = ""
         } finally {
@@ -218,8 +227,14 @@ internal fun SettingsPairingSection(
 
     if (profile.isParent) {
         LinkedChildrenList(
-            linkedChildren, isFirebase, lang,
-            onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid }
+            linkedChildren,
+            isFirebase,
+            lang,
+            onAddChild = {
+                state.linkFailed = false
+                state.showLinkDialog = true
+            },
+            onUnlink = { state.childToUnlinkUid = it.uid }
         )
     }
 }
@@ -244,9 +259,12 @@ private fun LinkChildDialog(
     val announce = rememberAccessibilityAnnouncer()
     LaunchedEffect(state.linkingInProgress) { if (state.linkingInProgress) announce(linkingText) }
     AlertDialog(
-        onDismissRequest = { state.closeLinkDialog(); onClearError() },
-        title  = { Text(AppStrings.get("settings.link_child_title", lang)) },
-        text   = { LinkCodeField(state, lastError, lang, onSubmit = startLink) },
+        onDismissRequest = {
+            state.closeLinkDialog()
+            onClearError()
+        },
+        title = { Text(AppStrings.get("settings.link_child_title", lang)) },
+        text = { LinkCodeField(state, lastError, lang, onSubmit = startLink) },
         confirmButton = {
             Button(onClick = startLink, enabled = state.canSubmitLinkCode, shape = MaterialTheme.shapes.small) {
                 if (state.linkingInProgress) {
@@ -257,7 +275,10 @@ private fun LinkChildDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.closeLinkDialog(); onClearError() }, shape = MaterialTheme.shapes.small) {
+            TextButton(onClick = {
+                state.closeLinkDialog()
+                onClearError()
+            }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -276,19 +297,19 @@ private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang:
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
         )
         OutlinedTextField(
-            value         = state.linkCodeInput,
+            value = state.linkCodeInput,
             onValueChange = { if (state.onCodeEdited(it)) onSubmit() },
-            placeholder   = { Text("XXXXXXXX") },
-            singleLine    = true,
-            readOnly      = state.linkingInProgress,
+            placeholder = { Text("XXXXXXXX") },
+            singleLine = true,
+            readOnly = state.linkingInProgress,
             keyboardOptions = KeyboardOptions(
-                capitalization     = KeyboardCapitalization.Characters,
+                capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,
-                keyboardType       = KeyboardType.Ascii,
-                imeAction          = ImeAction.Done
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Done
             ),
             keyboardActions = KeyboardActions(onDone = { if (state.canSubmitLinkCode) onSubmit() }),
-            modifier      = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
         )
         error?.let { LinkErrorText(it, lang) }
     }
@@ -314,7 +335,10 @@ private fun UpdateChildLinkDialog(
     onClearError: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { state.closeUpdateDialog(); onClearError() },
+        onDismissRequest = {
+            state.closeUpdateDialog()
+            onClearError()
+        },
         title = { Text(AppStrings.get("settings.update_child_link_title", lang)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -339,7 +363,10 @@ private fun UpdateChildLinkDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.closeUpdateDialog(); onClearError() }, shape = MaterialTheme.shapes.small) {
+            TextButton(onClick = {
+                state.closeUpdateDialog()
+                onClearError()
+            }, shape = MaterialTheme.shapes.small) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -387,22 +414,22 @@ private fun UnlinkChildDialog(
 private fun AnonymousShareInfo(lang: AppLanguage) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )
     ) {
         Row(
-            modifier              = Modifier.padding(Spacing.lg),
-            verticalAlignment     = Alignment.CenterVertically,
+            modifier = Modifier.padding(Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Text("🤝", fontSize = EmojiSize.AvatarSmall, modifier = Modifier.alpha(0.5f))
             Spacer(Modifier.width(Spacing.md))
             Text(
-                text       = AppStrings.get("settings.anon.share_info", lang),
-                style      = MaterialTheme.typography.bodySmall,
-                color      = MaterialTheme.colorScheme.onSurfaceVariant
+                text = AppStrings.get("settings.anon.share_info", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -423,16 +450,16 @@ private fun ShareCode(
         val existingCode = pairingCode
         if (existingCode != null) {
             PairingCodeCard(
-                code      = existingCode,
-                status    = pairingStatus,
-                onCopy    = { onCopyCode(existingCode) },
+                code = existingCode,
+                status = pairingStatus,
+                onCopy = { onCopyCode(existingCode) },
                 onRefresh = onGenerateCode
             )
         } else {
             OutlinedButton(
-                onClick  = onGenerateCode,
+                onClick = onGenerateCode,
                 modifier = Modifier.fillMaxWidth(),
-                enabled  = isFirebase,
+                enabled = isFirebase,
                 shape = MaterialTheme.shapes.small
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -443,13 +470,13 @@ private fun ShareCode(
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape    = MaterialTheme.shapes.medium,
-            colors   = CardDefaults.cardColors(
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
             )
         ) {
             Row(
-                modifier              = Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = isFirebase) {
                         if (shareTapMakesCode(pairingCode, pairingStatus)) {
@@ -458,16 +485,16 @@ private fun ShareCode(
                         showCode = true
                     }
                     .padding(Spacing.lg),
-                verticalAlignment     = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text("🤝", fontSize = EmojiSize.AvatarSmall)
                 Spacer(Modifier.width(Spacing.md))
                 Text(
-                    text       = AppStrings.get("settings.share_code_btn", lang),
-                    style      = MaterialTheme.typography.titleMedium,
+                    text = AppStrings.get("settings.share_code_btn", lang),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color      = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
@@ -481,9 +508,9 @@ private fun LinkedParentsList(linkedParents: List<LinkedParent>, lang: AppLangua
 
     if (linkedParents.isEmpty()) {
         Text(
-            text     = AppStrings.get("settings.no_linked_parents", lang),
-            style    = MaterialTheme.typography.bodySmall,
-            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+            text = AppStrings.get("settings.no_linked_parents", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
             modifier = Modifier.padding(vertical = Spacing.xs)
         )
     } else {
@@ -508,9 +535,9 @@ private fun LinkedChildrenList(
     SectionLabel(AppStrings.get("settings.my_children", lang))
 
     OutlinedButton(
-        onClick  = onAddChild,
+        onClick = onAddChild,
         modifier = Modifier.fillMaxWidth(),
-        enabled  = isFirebase,
+        enabled = isFirebase,
         shape = MaterialTheme.shapes.small
     ) {
         Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -520,7 +547,7 @@ private fun LinkedChildrenList(
 
     if (linkedChildren.isEmpty()) {
         Text(
-            text  = AppStrings.get("settings.no_children", lang),
+            text = AppStrings.get("settings.no_children", lang),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
             modifier = Modifier.padding(vertical = Spacing.xs)
@@ -528,7 +555,7 @@ private fun LinkedChildrenList(
     } else {
         linkedChildren.forEach { child ->
             LinkedChildRow(
-                child    = child,
+                child = child,
                 onUnlink = { onUnlink(child) }
             )
         }

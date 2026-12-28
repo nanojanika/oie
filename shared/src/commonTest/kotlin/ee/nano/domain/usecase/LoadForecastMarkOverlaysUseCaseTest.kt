@@ -44,15 +44,25 @@ class LoadForecastMarkOverlaysUseCaseTest {
         symptomsOf: (DiaryEntryWithDetails) -> List<DiarySymptom> = { it.symptoms },
         symptomRecords: () -> List<SymptomRecord> = { listOf(sneeze, cough) },
     ) = LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync, DefaultClock())(
-        start, end, symptomIds, person, symptomsOf, symptomRecords
+        start,
+        end,
+        symptomIds,
+        person,
+        symptomsOf,
+        symptomRecords
     )
 
     private fun detail(id: Long, date: String, vararg symptomIds: Long) =
         DiaryEntryWithDetails(DiaryEntry(id = id, date = date), symptomIds.map { DiarySymptom(id, it) }, emptyList())
 
     private fun period(entry: MedicationEntry, record: MedicationRecord) = MedicationPeriodDisplay(
-        medicationName = record.name, category = record.category, startDate = entry.startDate, endDate = entry.endDate,
-        status = entry.statusOn(DateUtils.today()), isCustom = record.isCustom, courseId = entry.courseKey
+        medicationName = record.name,
+        category = record.category,
+        startDate = entry.startDate,
+        endDate = entry.endDate,
+        status = entry.statusOn(DateUtils.today()),
+        isCustom = record.isCustom,
+        courseId = entry.courseKey
     )
 
     @Test
@@ -227,7 +237,10 @@ class LoadForecastMarkOverlaysUseCaseTest {
         sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(6L, "2026-05-05", 1L)))
         sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(7L, "2026-05-06", 1L)), "other" to listOf(detail(8L, "2026-05-07", 1L)))
         val placed = mutableListOf<Long>()
-        val recordingResolver: (DiaryEntryWithDetails) -> List<DiarySymptom> = { d -> placed += d.entry.id; d.symptoms }
+        val recordingResolver: (DiaryEntryWithDetails) -> List<DiarySymptom> = { d ->
+            placed += d.entry.id
+            d.symptoms
+        }
 
         load(PersonTarget.LinkedChild("child"), symptomsOf = recordingResolver)
         load(PersonTarget.ManagedDependent("dep"), symptomsOf = recordingResolver)

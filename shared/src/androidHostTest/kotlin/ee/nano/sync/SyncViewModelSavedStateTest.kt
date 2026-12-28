@@ -45,7 +45,10 @@ class SyncViewModelSavedStateTest {
 
     private fun viewModel(savedState: SavedStateHandle) = selectedContextRepository(profileStore).let { context ->
         context to syncViewModel(
-            profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = context, sync = sync,
+            profileStore = profileStore,
+            personCache = FakePersonCacheRepository(profileStore),
+            contextRepo = context,
+            sync = sync,
             savedState = savedState,
         ).also { dispatcher.scheduler.runCurrent() }
     }
@@ -140,7 +143,11 @@ class SyncViewModelSavedStateTest {
 
     @Test
     fun `no saved person or a malformed one leaves Self`() {
-        listOf(SavedStateHandle(), SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "child:")), SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "x"))).forEach { handle ->
+        listOf(
+            SavedStateHandle(),
+            SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "child:")),
+            SavedStateHandle(mapOf(KEY_ACTIVE_PERSON to "x"))
+        ).forEach { handle ->
             val (context, restored) = viewModel(handle)
 
             assertEquals(PersonTarget.Self, context.selectedContext.value.activePerson)
@@ -216,10 +223,15 @@ class SyncViewModelSavedStateTest {
             }
         }
         syncViewModel(
-            profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = recording, sync = sync,
-            savedState = SavedStateHandle(mapOf(
-                SavedPeriod.KEY_PRESET to "SEASON", SavedPeriod.KEY_START to "2026-08-01", SavedPeriod.KEY_END to "2026-08-20"
-            )),
+            profileStore = profileStore,
+            personCache = FakePersonCacheRepository(profileStore),
+            contextRepo = recording,
+            sync = sync,
+            savedState = SavedStateHandle(
+                mapOf(
+                    SavedPeriod.KEY_PRESET to "SEASON", SavedPeriod.KEY_START to "2026-08-01", SavedPeriod.KEY_END to "2026-08-20"
+                )
+            ),
         )
         dispatcher.scheduler.runCurrent()
 
@@ -242,9 +254,13 @@ class SyncViewModelSavedStateTest {
         assertEquals(DateRangePreset.DAYS_30, unknown.selectedContext.value.dateRangePreset)
 
         listOf("2026-13-01", "2026-02-30", "2026-08-01x", "").forEach { bad ->
-            val (context, _) = viewModel(SavedStateHandle(mapOf(
-                SavedPeriod.KEY_PRESET to "DAYS_7", SavedPeriod.KEY_START to bad, SavedPeriod.KEY_END to "2026-08-20"
-            )))
+            val (context, _) = viewModel(
+                SavedStateHandle(
+                    mapOf(
+                        SavedPeriod.KEY_PRESET to "DAYS_7", SavedPeriod.KEY_START to bad, SavedPeriod.KEY_END to "2026-08-20"
+                    )
+                )
+            )
             assertEquals(DateRangePreset.DAYS_7, context.selectedContext.value.dateRangePreset)
             assertEquals("$bad is not a custom start", false, context.selectedContext.value.useCustomRange)
         }
@@ -256,7 +272,10 @@ class SyncViewModelSavedStateTest {
         val context = selectedContextRepository(profileStore)
         val build = {
             syncViewModel(
-                profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = context, sync = sync,
+                profileStore = profileStore,
+                personCache = FakePersonCacheRepository(profileStore),
+                contextRepo = context,
+                sync = sync,
                 savedState = handle,
             ).also { dispatcher.scheduler.runCurrent() }
         }

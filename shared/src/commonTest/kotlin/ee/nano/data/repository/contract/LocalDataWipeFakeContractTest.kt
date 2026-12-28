@@ -37,7 +37,9 @@ class LocalDataWipeFakeContractTest : LocalDataWipeContract() {
     }
 
     override suspend fun seedStatusChange(courseId: Long, targetUid: String?) {
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_MEDICATION_STATUS_ACTIVE, loserId = courseId, survivorId = 0, targetUid = targetUid))
+        queue.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_MEDICATION_STATUS_ACTIVE, loserId = courseId, survivorId = 0, targetUid = targetUid)
+        )
     }
 
     override suspend fun courseIds(): List<Long> = medications.entries.map { it.id }

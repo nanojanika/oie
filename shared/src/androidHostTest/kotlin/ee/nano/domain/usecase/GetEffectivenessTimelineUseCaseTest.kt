@@ -55,7 +55,7 @@ class GetEffectivenessTimelineUseCaseTest {
     fun `returns aggregated data for each day in range`() = runTest {
         val start = "2026-06-01"
         val end = "2026-06-03"
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns listOf(
             PollenMeasurement(measured = "2026-06-01 10:00:00", value = "105.0", station = 1, indicator = PollenIndicator.BIRCH.id)
         )
@@ -70,15 +70,15 @@ class GetEffectivenessTimelineUseCaseTest {
         val analysis = result.data
         val data = analysis.timeline
         assertEquals(3, data.size)
-        
+
         assertEquals("2026-06-01", data[0].date)
         assertEquals(PollenIndicator.BIRCH, data[0].dominantPollen)
         assertEquals(PollenSeverity.HIGH, data[0].pollenSeverity)
-        
+
         assertEquals("2026-06-02", data[1].date)
         assertTrue(data[1].hasMarkedDay)
         assertFalse(data[1].hasSymptoms, "Marked day alone is no longer a Recorded Symptom Day")
-        
+
         assertEquals("2026-06-03", data[2].date)
         assertTrue(data[2].isMedicationDay)
     }
@@ -86,7 +86,7 @@ class GetEffectivenessTimelineUseCaseTest {
     @Test
     fun `tie-breaks multiple pollens with Tree over Grass`() = runTest {
         val date = "2026-06-01"
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns listOf(
             PollenMeasurement(measured = "$date 10:00:00", value = "10.0", station = 1, indicator = PollenIndicator.GRASS.id),
             PollenMeasurement(measured = "$date 10:00:00", value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id)
@@ -94,7 +94,7 @@ class GetEffectivenessTimelineUseCaseTest {
         mockEvidence()
 
         val result = useCase(date, date, PersonTarget.Self)
-        
+
         val analysis = (result as Result.Success).data
         val data = analysis.timeline[0]
         assertEquals(PollenIndicator.BIRCH, data.dominantPollen)
@@ -104,12 +104,12 @@ class GetEffectivenessTimelineUseCaseTest {
     fun `preserves date continuity for empty days`() = runTest {
         val start = "2026-06-01"
         val end = "2026-06-05"
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns emptyList()
         mockEvidence()
 
         val result = useCase(start, end, PersonTarget.Self)
-        
+
         val analysis = (result as Result.Success).data
         val data = analysis.timeline
         assertEquals(5, data.size)
@@ -124,20 +124,15 @@ class GetEffectivenessTimelineUseCaseTest {
     fun `aggregates cohort evidence with the one-day exposure threshold`() = runTest {
         val start = "2026-06-01"
         val end = "2026-06-10"
-        
+
         val measurements = (1..10).map { i ->
-            PollenMeasurement(
-                measured = "2026-06-%02d".format(i),
-                value = "10.0",
-                station = 1,
-                indicator = PollenIndicator.BIRCH.id
-            )
+            PollenMeasurement(measured = "2026-06-%02d".format(i), value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id)
         }
-        
+
         val entries = (1..2).map { i -> DiaryEntry(id = i.toLong(), date = "2026-06-%02d".format(i), overallSeverity = 3) }
-        
+
         val nonMedEntries = (5..7).map { i -> DiaryEntry(id = i.toLong(), date = "2026-06-%02d".format(i), overallSeverity = 3) }
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns measurements
         mockEvidence(entries = (entries + nonMedEntries), courses = listOf(zyrtec("2026-06-01", "2026-06-04")))
 
@@ -151,13 +146,13 @@ class GetEffectivenessTimelineUseCaseTest {
         val evidence = birchComparison.evidence
         assertTrue(evidence.hasExposure)
         val comparable = evidence as ComparisonEvidence.Comparable
-        
+
         assertEquals(2, comparable.medicationStats.numerator)
         assertEquals(4, comparable.medicationStats.denominator)
         assertEquals(0.5f, comparable.medicationStats.rate, absoluteTolerance = 0.001f)
         assertEquals(setOf("2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04"), comparable.medicationStats.exposedDates)
         assertEquals(setOf("2026-06-01", "2026-06-02"), comparable.medicationStats.overlapDates)
-        
+
         assertEquals(3, comparable.nonMedicationStats.numerator)
         assertEquals(6, comparable.nonMedicationStats.denominator)
         assertEquals(0.5f, comparable.nonMedicationStats.rate, absoluteTolerance = 0.001f)
@@ -169,13 +164,13 @@ class GetEffectivenessTimelineUseCaseTest {
     fun `calculates marked day and symptom counts separately`() = runTest {
         val start = "2026-06-01"
         val end = "2026-06-05"
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns listOf(
             PollenMeasurement(measured = "2026-06-01", value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id),
             PollenMeasurement(measured = "2026-06-02", value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id),
             PollenMeasurement(measured = "2026-06-03", value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id)
         )
-        
+
         mockEvidence(
             marks = listOf(SymptomMark(date = "2026-06-01"), SymptomMark(date = "2026-06-03")),
             entries = listOf(
@@ -204,7 +199,7 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val analysis = (useCase(start, end, PersonTarget.Self) as Result.Success).data
         val birch = analysis.pollenComparisons.first { it.indicator == PollenIndicator.BIRCH }.evidence.nonMedicationStats
-        
+
         assertEquals(2, birch.numerator, "the entry without a symptom on 1 June is not a symptom day")
         assertEquals(2, birch.markedDayCount)
         assertEquals(2, birch.symptomCount)
@@ -322,7 +317,7 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val result = useCase(date, date, PersonTarget.Self)
         val analysis = (result as Result.Success).data
-        
+
         val birchComparison = analysis.pollenComparisons.find { it.indicator == PollenIndicator.BIRCH }
         assertFalse(birchComparison!!.evidence.hasExposure)
     }
@@ -339,27 +334,27 @@ class GetEffectivenessTimelineUseCaseTest {
             measurements.add(PollenMeasurement(measured = date, value = "10.0", station = 1, indicator = PollenIndicator.GRASS.id))
         }
         measurements.add(PollenMeasurement(measured = "2026-06-01", value = "10.0", station = 1, indicator = PollenIndicator.ALDER.id))
-        
+
         coEvery { pollenRepository.getPollenData(any(), any()) } returns measurements
-        
+
         val marks = listOf(1, 2, 3, 6, 7, 8).map { SymptomMark(date = "2026-06-%02d".format(it)) }
-        
+
         mockEvidence(marks = marks, courses = listOf(zyrtec("2026-06-01", "2026-06-05")))
 
         val result = (useCase(start, end, PersonTarget.Self) as Result.Success).data
         val sorted = result.pollenComparisons
-        
+
         assertEquals(PollenIndicator.BIRCH, sorted[0].indicator)
         assertTrue(sorted[0].evidence.hasExposure)
-        
+
         assertEquals(PollenIndicator.GRASS, sorted[1].indicator)
         assertTrue(sorted[1].evidence.hasExposure)
-        
+
         assertEquals(PollenIndicator.ALDER, sorted[2].indicator)
         assertTrue(sorted[2].evidence.hasExposure)
         val alderExposed = sorted[2].evidence.medicationStats.denominator + sorted[2].evidence.nonMedicationStats.denominator
         assertTrue(alderExposed > 0)
-        
+
         val last = sorted.last()
         assertFalse(last.evidence.hasExposure)
         val lastExposed = last.evidence.medicationStats.denominator + last.evidence.nonMedicationStats.denominator
@@ -380,11 +375,11 @@ class GetEffectivenessTimelineUseCaseTest {
         }
 
         coEvery { pollenRepository.getPollenData(any(), any()) } returns measurements
-        
+
         val marks = (11..15).map { SymptomMark(date = "2026-06-%02d".format(it)) }
         val entries = (11..15).map { DiaryEntry(id = it.toLong(), date = "2026-06-%02d".format(it), overallSeverity = 3) }
         val diarySymptoms = (11..15).map { DiarySymptom(diaryEntryId = it.toLong(), symptomId = 1, severity = 3) }
-        
+
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
             EffectivenessEvidence(
                 diaryEntries = entries,
@@ -398,7 +393,7 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val result = (useCase(start, end, PersonTarget.Self) as Result.Success).data
         val sorted = result.pollenComparisons
-        
+
         assertEquals(PollenIndicator.BIRCH, sorted[0].indicator)
         assertEquals(PollenIndicator.GRASS, sorted[1].indicator)
     }

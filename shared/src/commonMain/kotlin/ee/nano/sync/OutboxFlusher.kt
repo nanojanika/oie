@@ -361,4 +361,3 @@ private fun OutboxRow.markDocument(): Pair<String, Long> = when (this) {
     is OutboxRow.Course -> OWN_COURSE_COLLECTION to entry.canonicalId
     is OutboxRow.Taken -> "medicationTakenLogs" to medicationTakenFactId(course.canonicalId, log.date)
 }
-

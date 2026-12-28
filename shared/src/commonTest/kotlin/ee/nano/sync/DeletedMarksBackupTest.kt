@@ -78,7 +78,13 @@ class DeletedMarksBackupTest {
 
         val (first, second) = backup.pending().map { it.first }
         backup.remove(first, setOf("marks/uid/symptomMarks/1", "marks/uid/symptomMarks/3"))
-        assertEquals(listOf(setOf("marks/uid/symptomMarks/2"), setOf("marks/uid/symptomMarks/3")), backup.pending().map { it.second.docs.keys }, "only from the file named")
+        assertEquals(
+            listOf(setOf("marks/uid/symptomMarks/2"), setOf("marks/uid/symptomMarks/3")),
+            backup.pending().map {
+                it.second.docs.keys
+            },
+            "only from the file named"
+        )
         backup.remove(second, setOf("marks/uid/symptomMarks/3"))
         assertEquals(listOf(setOf("marks/uid/symptomMarks/2")), backup.pending().map { it.second.docs.keys })
         assertTrue(backup.has(first))

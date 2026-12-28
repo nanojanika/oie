@@ -305,7 +305,9 @@ class MedicationReminderAlarmTest {
         val stored = entry(id = 0L, medicationId = medId)
         val entryId = insertEntry(stored)
         scheduler.scheduleNextReminder(
-            stored.copy(id = entryId), "Zyrtec", clock.millis() + TimeUnit.DAYS.toMillis(3),
+            stored.copy(id = entryId),
+            "Zyrtec",
+            clock.millis() + TimeUnit.DAYS.toMillis(3),
             isCustom = false
         )
         assertTrue(alarms().single().triggerAtMs > clock.millis() + TimeUnit.DAYS.toMillis(2))

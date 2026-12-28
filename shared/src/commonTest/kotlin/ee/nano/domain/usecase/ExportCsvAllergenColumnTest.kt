@@ -31,12 +31,24 @@ class ExportCsvAllergenColumnTest {
 
     private fun personColumns(name: String, lang: AppLanguage, allergens: Boolean): List<String> = when (lang) {
         AppLanguage.EN -> listOfNotNull(
-            "Symptom", "Marked day", "Marked-day note", "Symptoms", "Allergens".takeIf { allergens },
-            "Medication periods", "Medication taken", "Location"
+            "Symptom",
+            "Marked day",
+            "Marked-day note",
+            "Symptoms",
+            "Allergens".takeIf { allergens },
+            "Medication periods",
+            "Medication taken",
+            "Location"
         )
         else -> listOfNotNull(
-            "Sümptom", "Päevamärge", "Päevamärke märkus", "Sümptomid", "Allergeenid".takeIf { allergens },
-            "Ravimiperioodid", "Ravim võetud", "Asukoht"
+            "Sümptom",
+            "Päevamärge",
+            "Päevamärke märkus",
+            "Sümptomid",
+            "Allergeenid".takeIf { allergens },
+            "Ravimiperioodid",
+            "Ravim võetud",
+            "Asukoht"
         )
     }.map { "$name - $it" }
 

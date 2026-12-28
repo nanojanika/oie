@@ -245,9 +245,21 @@ class DatabaseUpdateNoticeTest {
         downgradeDatabaseFile()
         val medications = watchedMedications()
         val payload = ReminderPayload(
-            entryId = 7L, medicationId = 1L, medicationName = "Zyrtec", notes = "", triggerMillis = 0L,
-            targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.entries.first(),
-            reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null
+            entryId = 7L,
+            medicationId = 1L,
+            medicationName = "Zyrtec",
+            notes = "",
+            triggerMillis = 0L,
+            targetUid = null,
+            targetName = null,
+            isSnooze = false,
+            reminderType = ReminderType.entries.first(),
+            reminderTime = "08:00",
+            intervalDays = 1,
+            weekdays = "",
+            startDate = null,
+            endDate = null,
+            remoteId = null
         )
 
         val validation = runBlocking { MedicationReminderReceiver().validateLocally(app, payload, "2026-09-29") }

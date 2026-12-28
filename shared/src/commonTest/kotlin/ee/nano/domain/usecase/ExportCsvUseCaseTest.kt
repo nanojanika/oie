@@ -21,7 +21,7 @@ class ExportCsvUseCaseTest {
     fun `export includes data source column and correct labels`() {
         val dateMeasured = "2026-07-20"
         val dateForecast = "2026-07-21"
-        
+
         val measurements = listOf(
             PollenMeasurement(measured = "$dateMeasured 00:00:00", value = "10", station = 23, indicator = 48, isForecast = false),
             PollenMeasurement(measured = "$dateForecast 00:00:00", value = "20", station = 23, indicator = 48, isForecast = true)
@@ -38,7 +38,7 @@ class ExportCsvUseCaseTest {
         val csv = useCase(input, AppLanguage.ET)
 
         assertTrue(csv.contains("Andmete tüüp"))
-        
+
         assertTrue(csv.contains("Mõõdetud"))
         assertTrue(csv.contains("Prognoositud"))
         assertFalse(csv.contains("aegunud"), "Forecast rows are never labelled stale")
@@ -112,7 +112,12 @@ class ExportCsvUseCaseTest {
     fun `a custom medication is exported as typed and a predefined one translated`() {
         val name = "Loratadiiin (Claritin)"
         fun period(isCustom: Boolean) = MedicationPeriodDisplay(
-            name, MedicationCategory.ANTIHISTAMINE, "2026-07-20", "2026-07-20", MedicationStatus.ACTIVE, isCustom = isCustom
+            name,
+            MedicationCategory.ANTIHISTAMINE,
+            "2026-07-20",
+            "2026-07-20",
+            MedicationStatus.ACTIVE,
+            isCustom = isCustom
         )
         fun person(isCustom: Boolean) = PersonExportBlock(
             displayName = "Mari",
@@ -158,8 +163,11 @@ class ExportCsvUseCaseTest {
         val scope = name.removePrefix("pollen-export-").removeSuffix("-2026-06-01-2026-06-07.csv")
         assertEquals("o".repeat(64), scope)
         assertTrue(name.encodeToByteArray().size <= 200)
-        assertEquals("o".repeat(63), fileName("Õ".repeat(63) + " " + "b".repeat(236))
-            .removePrefix("pollen-export-").removeSuffix("-2026-06-01-2026-06-07.csv"))
+        assertEquals(
+            "o".repeat(63),
+            fileName("Õ".repeat(63) + " " + "b".repeat(236))
+                .removePrefix("pollen-export-").removeSuffix("-2026-06-01-2026-06-07.csv")
+        )
     }
 
     @Test

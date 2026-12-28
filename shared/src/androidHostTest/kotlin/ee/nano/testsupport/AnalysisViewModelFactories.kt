@@ -53,7 +53,9 @@ internal fun effectivenessTimelineViewModel(
     contextRepo: ISelectedContextRepository,
     analysisRunner: IAnalysisRunner = InPlaceAnalysisRunner,
 ) = EffectivenessTimelineViewModel(
-    getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase, contextRepo = contextRepo, analysisRunner = analysisRunner,
+    getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase,
+    contextRepo = contextRepo,
+    analysisRunner = analysisRunner,
 )
 
 internal object InPlaceAnalysisRunner : IAnalysisRunner {
@@ -88,7 +90,12 @@ internal fun analysisDataViewModel(
     exportCsvUseCase = exportCsvUseCase,
     buildPersonExportBlock = BuildPersonExportBlockUseCase(
         PersonRecordsReader(diaryEntries, dayMarks, medications, pendingCleanups, sync, sync),
-        symptomCatalog, profileStore, personCache, sync, sync, exportDayClock,
+        symptomCatalog,
+        profileStore,
+        personCache,
+        sync,
+        sync,
+        exportDayClock,
     ),
     contextRepo = contextRepo,
     observePersonCourses = ObservePersonCoursesUseCase(medications, contextRepo, sync, sync, sync, clock),

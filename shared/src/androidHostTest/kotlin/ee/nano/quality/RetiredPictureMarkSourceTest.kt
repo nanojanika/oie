@@ -19,7 +19,18 @@ class RetiredPictureMarkSourceTest {
 
     @Test
     fun `the retired names are recognised in every spelling`() {
-        listOf("QuickMark", "quick_marks", "quickMarks", "QUICK_MARK", "quick mark", "pictureMark", "Picture marks", "customIcons", "custom_icons", "Pildimärgised")
+        listOf(
+            "QuickMark",
+            "quick_marks",
+            "quickMarks",
+            "QUICK_MARK",
+            "quick mark",
+            "pictureMark",
+            "Picture marks",
+            "customIcons",
+            "custom_icons",
+            "Pildimärgised"
+        )
             .forEach { assertTrue(it, RETIRED.containsMatchIn(it)) }
         listOf("a quick tap", "QUICKBOOT_POWERON", "a mark and a quick unmark", "onAddCustom(name, icon)", "customSymptomIcon")
             .forEach { assertTrue(it, !RETIRED.containsMatchIn(it)) }

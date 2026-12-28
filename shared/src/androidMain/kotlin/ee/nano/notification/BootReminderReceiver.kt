@@ -64,4 +64,3 @@ class BootReminderReceiver : BroadcastReceiver() {
         private const val TAG = "BootReminderReceiver"
     }
 }
-

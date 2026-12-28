@@ -29,14 +29,20 @@ internal fun SetupDialogs(
             title = AppStrings.get("settings.role.change_title", lang),
             body = AppStrings.get("settings.role.change_body", lang),
             confirmLabel = AppStrings.get("settings.role.send_request_btn", lang),
-            onConfirm = { onRequestRoleChange?.invoke(); onClose() },
+            onConfirm = {
+                onRequestRoleChange?.invoke()
+                onClose()
+            },
             onDismiss = onClose
         )
         SetupDialog.REQUEST_DELETION -> SetupConfirmDialog(
             title = AppStrings.get("settings.account.delete_title", lang),
             body = AppStrings.get("settings.account.disconnect_confirm_body", lang),
             confirmLabel = AppStrings.get("settings.account.disconnect_btn", lang),
-            onConfirm = { onRequestAccountDeletion?.invoke(); onClose() },
+            onConfirm = {
+                onRequestAccountDeletion?.invoke()
+                onClose()
+            },
             onDismiss = onClose
         )
         SetupDialog.DELETE_ACCOUNT -> {
@@ -46,7 +52,10 @@ internal fun SetupDialogs(
                 body = AppStrings.get(if (approved) "settings.account.delete_approved_body" else "settings.account.delete_body", lang),
                 confirmLabel = AppStrings.get("settings.account.delete_confirm", lang),
                 confirmColors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                onConfirm = { onClose(); onDeleteAccount?.invoke() },
+                onConfirm = {
+                    onClose()
+                    onDeleteAccount?.invoke()
+                },
                 onDismiss = onClose
             )
         }

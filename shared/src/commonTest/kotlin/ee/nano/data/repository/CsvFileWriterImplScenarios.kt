@@ -191,15 +191,17 @@ abstract class CsvFileWriterImplScenarios {
     }
 
     @Test
-    fun `an unsafe share name writes nothing and is logged`() = runTest(io) { recordingAppLog { lines ->
-        val names = listOf("", " ", ".", "..", "../escape.csv", "sub/a.csv")
-        for (name in names) {
-            assertNull(writer.writeShareFile(name, csv), name)
+    fun `an unsafe share name writes nothing and is logged`() = runTest(io) {
+        recordingAppLog { lines ->
+            val names = listOf("", " ", ".", "..", "../escape.csv", "sub/a.csv")
+            for (name in names) {
+                assertNull(writer.writeShareFile(name, csv), name)
+            }
+            assertFalse(files.exists("../escape.csv"))
+            assertTrue(platform.sharedFiles.isEmpty())
+            assertEquals(names.size, lines.count { it.message == "share csv name not a plain file name" })
         }
-        assertFalse(files.exists("../escape.csv"))
-        assertTrue(platform.sharedFiles.isEmpty())
-        assertEquals(names.size, lines.count { it.message == "share csv name not a plain file name" })
-    } }
+    }
 
     @Test
     fun `a long name is cut below the file-name limit keeping the extension and whole characters`() = runTest(io) {
@@ -225,13 +227,15 @@ abstract class CsvFileWriterImplScenarios {
     }
 
     @Test
-    fun `a share file that cannot be written reports null and leaves no folder and logs it`() = runTest(io) { recordingAppLog { lines ->
-        files.writeText(shareDir, "not a folder")
+    fun `a share file that cannot be written reports null and leaves no folder and logs it`() = runTest(io) {
+        recordingAppLog { lines ->
+            files.writeText(shareDir, "not a folder")
 
-        assertNull(writer.writeShareFile("a.csv", csv))
-        assertTrue(lines.any { it.message == "share csv not written" && it.error is IOException })
-        assertTrue(files.isFile(shareDir))
-    } }
+            assertNull(writer.writeShareFile("a.csv", csv))
+            assertTrue(lines.any { it.message == "share csv not written" && it.error is IOException })
+            assertTrue(files.isFile(shareDir))
+        }
+    }
 
     @Test
     fun `a picked document gets the same bytes`() = runTest(io) {
@@ -241,54 +245,60 @@ abstract class CsvFileWriterImplScenarios {
     }
 
     @Test
-    fun `a provider that gives no stream or throws reports not written and logs it`() = runTest(io) { recordingAppLog { lines ->
-        platform.noStream = true
-        assertFalse(writer.writeDocument("content://docs/document/42", csv))
+    fun `a provider that gives no stream or throws reports not written and logs it`() = runTest(io) {
+        recordingAppLog { lines ->
+            platform.noStream = true
+            assertFalse(writer.writeDocument("content://docs/document/42", csv))
 
-        platform.noStream = false
-        platform.failWith = IllegalStateException("revoked")
-        assertFalse(writer.writeDocument("content://docs/document/42", csv))
+            platform.noStream = false
+            platform.failWith = IllegalStateException("revoked")
+            assertFalse(writer.writeDocument("content://docs/document/42", csv))
 
-        assertEquals(2, lines.count { it.message == "picked document not written" })
-    } }
+            assertEquals(2, lines.count { it.message == "picked document not written" })
+        }
+    }
 
     @Test
-    fun `a picked document is deleted best effort and a refused delete is logged`() = runTest(io) { recordingAppLog { lines ->
-        writer.writeDocument("content://docs/document/42", csv)
+    fun `a picked document is deleted best effort and a refused delete is logged`() = runTest(io) {
+        recordingAppLog { lines ->
+            writer.writeDocument("content://docs/document/42", csv)
 
-        assertTrue(writer.deleteDocument("content://docs/document/42"))
-        assertNull(documents.bytes("42"))
+            assertTrue(writer.deleteDocument("content://docs/document/42"))
+            assertNull(documents.bytes("42"))
 
-        assertFalse(writer.deleteDocument("content://docs/document/42"))
-        platform.failWith = UnsupportedOperationException("no delete")
-        assertFalse(writer.deleteDocument("content://docs/document/42"))
-        assertEquals(2, lines.count { it.message == "picked document not deleted" })
-    } }
+            assertFalse(writer.deleteDocument("content://docs/document/42"))
+            platform.failWith = UnsupportedOperationException("no delete")
+            assertFalse(writer.deleteDocument("content://docs/document/42"))
+            assertEquals(2, lines.count { it.message == "picked document not deleted" })
+        }
+    }
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `a caller cancelled while waiting for the io dispatcher writes nothing and logs nothing`() = runTest(io) { recordingAppLog { lines ->
-        val held = mutableListOf<Runnable>()
-        val heldIo = object : CoroutineDispatcher() {
-            override fun dispatch(context: CoroutineContext, block: Runnable) {
-                held += block
+    fun `a caller cancelled while waiting for the io dispatcher writes nothing and logs nothing`() = runTest(io) {
+        recordingAppLog { lines ->
+            val held = mutableListOf<Runnable>()
+            val heldIo = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    held += block
+                }
             }
-        }
-        val waitingWriter = CsvFileWriterImpl(files, platform, heldIo) { now }
-        val share = launch { waitingWriter.writeShareFile("a.csv", csv) }
-        val document = launch { waitingWriter.writeDocument("content://docs/document/42", csv) }
-        runCurrent()
-        assertEquals(2, held.size)
-        share.cancel()
-        document.cancel()
-        held.forEach { it.run() }
-        advanceUntilIdle()
+            val waitingWriter = CsvFileWriterImpl(files, platform, heldIo) { now }
+            val share = launch { waitingWriter.writeShareFile("a.csv", csv) }
+            val document = launch { waitingWriter.writeDocument("content://docs/document/42", csv) }
+            runCurrent()
+            assertEquals(2, held.size)
+            share.cancel()
+            document.cancel()
+            held.forEach { it.run() }
+            advanceUntilIdle()
 
-        assertTrue(share.isCancelled && document.isCancelled)
-        assertTrue(platform.sharedFiles.isEmpty())
-        assertNull(documents.bytes("42"))
-        assertTrue(lines.isEmpty())
-    } }
+            assertTrue(share.isCancelled && document.isCancelled)
+            assertTrue(platform.sharedFiles.isEmpty())
+            assertNull(documents.bytes("42"))
+            assertTrue(lines.isEmpty())
+        }
+    }
 
     @Test
     fun `cancellation from the provider is rethrown and not reported as a failure`() = runTest(io) {

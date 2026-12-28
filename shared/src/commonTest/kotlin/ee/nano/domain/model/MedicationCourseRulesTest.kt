@@ -24,8 +24,13 @@ class MedicationCourseRulesTest {
         interval: Int = 1,
         weekdays: String = "",
     ) = MedicationEntry(
-        medicationId = medicationId, startDate = start, endDate = end, reminderEnabled = reminder,
-        reminderType = type, reminderIntervalDays = interval, reminderWeekdays = weekdays,
+        medicationId = medicationId,
+        startDate = start,
+        endDate = end,
+        reminderEnabled = reminder,
+        reminderType = type,
+        reminderIntervalDays = interval,
+        reminderWeekdays = weekdays,
     )
 
     @Test

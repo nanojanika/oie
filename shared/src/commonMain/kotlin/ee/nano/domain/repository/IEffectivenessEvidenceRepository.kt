@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.emptyFlow
 interface IEffectivenessEvidenceRepository {
 
     fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> = emptyFlow()
-    
+
     suspend fun getEvidenceInRange(
         startDate: String,
         endDate: String,

@@ -71,7 +71,10 @@ fun CompactSharedContextSummary(
                 contentDescription = labels.announcement
                 stateDescription = state
                 role = Role.Button
-                onClick(label = actionLabel) { onToggleExpanded(); true }
+                onClick(label = actionLabel) {
+                    onToggleExpanded()
+                    true
+                }
             },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -183,12 +186,14 @@ internal fun personLabel(
             "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { null } ?: AppStrings.get("pollen.mine", lang)}"
         }
     }
-    is PersonTarget.LinkedChild -> linkedChildren
-        .firstOrNull { it.uid == target.uid }
-        ?.let { "${it.avatar} ${displayNickname(it.nickname, CHILD, lang)}" }
-        ?: "👤 ${displayNickname(null, CHILD, lang)}"
-    is PersonTarget.ManagedDependent -> dependents
-        .firstOrNull { it.id == target.id }
-        ?.let { "${it.avatar} ${displayNickname(it.nickname, PERSON, lang)}" }
-        ?: "👤 ${displayNickname(null, PERSON, lang)}"
+    is PersonTarget.LinkedChild ->
+        linkedChildren
+            .firstOrNull { it.uid == target.uid }
+            ?.let { "${it.avatar} ${displayNickname(it.nickname, CHILD, lang)}" }
+            ?: "👤 ${displayNickname(null, CHILD, lang)}"
+    is PersonTarget.ManagedDependent ->
+        dependents
+            .firstOrNull { it.id == target.id }
+            ?.let { "${it.avatar} ${displayNickname(it.nickname, PERSON, lang)}" }
+            ?: "👤 ${displayNickname(null, PERSON, lang)}"
 }

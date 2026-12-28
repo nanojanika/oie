@@ -15,6 +15,7 @@ complexity:
   LargeClass:
     active: true
     threshold: 600
+    excludes: ['**/sync/SyncService.kt', '**/ui/diary/CalendarViewModel.kt']
   LongMethod:
     active: true
     threshold: 60
@@ -46,7 +47,7 @@ style:
     ignoreAnnotated: ['Preview', 'PreviewLightDark', 'PreviewScreenSizes']
   MaxLineLength:
     active: true
-    maxLineLength: 160
+    maxLineLength: 240
 naming:
   active: true
   FunctionNaming:

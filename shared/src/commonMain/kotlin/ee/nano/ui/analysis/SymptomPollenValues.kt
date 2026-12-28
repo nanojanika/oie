@@ -76,7 +76,11 @@ internal fun pollenValueAccessibilityText(
     withLevel: Boolean = false
 ): String {
     val countBreakdown = countBreakdownText(
-        pollenValue.totalCount, pollenValue.medicatedCount, pollenValue.nonMedicatedCount, pollenValue.otherMedicineCount, lang
+        pollenValue.totalCount,
+        pollenValue.medicatedCount,
+        pollenValue.nonMedicatedCount,
+        pollenValue.otherMedicineCount,
+        lang
     )
 
     val exposureInfo = AppStrings.getPlural("analysis.exposure_info", pollenValue.exposedCount, lang)

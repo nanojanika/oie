@@ -54,7 +54,10 @@ fun AnalysisRoute(
     var exportPersonKeys by rememberSaveable(saver = setStateSaver<String>()) { mutableStateOf(emptySet<String>()) }
 
     val uiState by remember(dataViewModel) { dataViewModel.refreshUiState() }.collectAsStateWithLifecycle()
-    val correlation by remember(correlationViewModel) { correlationViewModel.refreshFeed(); correlationViewModel.uiState }
+    val correlation by remember(correlationViewModel) {
+        correlationViewModel.refreshFeed()
+        correlationViewModel.uiState
+    }
         .collectAsStateWithLifecycle()
     val filter = uiState.overlapFilter
     LaunchedEffect(correlationViewModel, timelineViewModel, filter) {
@@ -147,13 +150,12 @@ fun AnalysisScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
-
         AnalysisTopBar(state, scrollBehavior, onEvent)
 
         AnimatedVisibility(
             visible = state.headerExpanded,
-            enter   = expandVertically() + fadeIn(),
-            exit    = shrinkVertically() + fadeOut()
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
             SharedContextExpandedControls(
                 selectedContext = state.selectedContext,

@@ -1,6 +1,5 @@
 package ee.nano.domain.model
 
-
 internal data class PlacedSymptoms(val symptoms: List<DiarySymptom>, val records: List<SymptomRecord>)
 
 internal class SyncedSymptomCatalogue(

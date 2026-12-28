@@ -158,7 +158,10 @@ class ReminderSyncManagerTest {
 
         assertEquals(adopted.copy(remoteId = 900L), bySync)
         assertEquals(adopted.copy(remoteId = 900L), byAlarm)
-        assertNull("without the synced name the raw id resolves nothing", medications.findCourseByMatch(ReminderCourseRef(900L, 900L, 5000L, START, isCustom = true), "child"))
+        assertNull(
+            "without the synced name the raw id resolves nothing",
+            medications.findCourseByMatch(ReminderCourseRef(900L, 900L, 5000L, START, isCustom = true), "child")
+        )
     }
 
     @Test

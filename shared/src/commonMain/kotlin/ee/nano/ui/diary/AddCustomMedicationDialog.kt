@@ -20,12 +20,12 @@ import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun AddCustomMedicationDialog(
-    onSave:    (MedicationRecord) -> Unit,
+    onSave: (MedicationRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    var name     by rememberSaveable { mutableStateOf("") }
-    var dosage   by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var dosage by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable(
         saver = Saver(
             save = { state: MutableState<MedicationCategory> -> state.value.name },
@@ -39,28 +39,28 @@ fun AddCustomMedicationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title  = { Text(AppStrings.get("med.custom.title", lang)) },
-        text   = {
+        title = { Text(AppStrings.get("med.custom.title", lang)) },
+        text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value         = name,
+                    value = name,
                     onValueChange = { name = it },
                     keyboardOptions = TextInputKind.ITEM_NAME.keyboardOptions,
-                    label         = { Text(AppStrings.get("med.custom.name_label", lang)) },
-                    modifier      = Modifier.fillMaxWidth().testTag("custom-medication-name"),
-                    singleLine    = true
+                    label = { Text(AppStrings.get("med.custom.name_label", lang)) },
+                    modifier = Modifier.fillMaxWidth().testTag("custom-medication-name"),
+                    singleLine = true
                 )
                 OutlinedTextField(
-                    value         = dosage,
+                    value = dosage,
                     onValueChange = { dosage = it },
                     keyboardOptions = TextInputKind.DOSAGE.keyboardOptions,
                     keyboardActions = rememberDoneClearsFocus(),
-                    label         = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
-                    modifier      = Modifier.fillMaxWidth().testTag("custom-medication-dosage"),
-                    singleLine    = true
+                    label = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
+                    modifier = Modifier.fillMaxWidth().testTag("custom-medication-dosage"),
+                    singleLine = true
                 )
                 Text(
-                    text  = AppStrings.get("med.custom.category", lang),
+                    text = AppStrings.get("med.custom.category", lang),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
@@ -69,17 +69,17 @@ fun AddCustomMedicationDialog(
                         FilterChip(
                             selected = cat == category,
                             border = outlinedFilterChipBorder(selected = cat == category),
-                            onClick  = { category = cat },
+                            onClick = { category = cat },
                             modifier = Modifier.testTag("custom-medication-category-${cat.name}"),
-                            label    = {
+                            label = {
                                 Text(
                                     "${cat.icon} ${cat.label(lang)}",
-                                    style    = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = medicationCategoryColor(cat).copy(alpha = 0.18f),
-                                selectedLabelColor     = medicationCategoryColor(cat)
+                                selectedLabelColor = medicationCategoryColor(cat)
                             )
                         )
                     }
@@ -91,10 +91,10 @@ fun AddCustomMedicationDialog(
                 onClick = {
                     onSave(
                         MedicationRecord(
-                            name     = name.trim(),
-                            dosage   = dosage.trim(),
+                            name = name.trim(),
+                            dosage = dosage.trim(),
                             category = category,
-                            icon     = category.icon,
+                            icon = category.icon,
                             isCustom = true
                         )
                     )

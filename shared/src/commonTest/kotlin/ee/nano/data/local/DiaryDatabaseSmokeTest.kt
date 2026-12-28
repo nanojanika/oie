@@ -66,8 +66,16 @@ class DiaryDatabaseSmokeTest : PlatformDatabaseTest() {
     @Test
     fun `one diary entry for a date and a person reads back with every field`() = runTest {
         val entry = DiaryEntry(
-            date = "2026-05-02", timeSlot = TimeSlot.HOURLY, hour = 14, overallSeverity = 3, notes = "kevad '26",
-            createdAt = 2_000, targetUid = "child-uid", stationId = 6, syncState = SyncState.PENDING, updatedAt = 2_500
+            date = "2026-05-02",
+            timeSlot = TimeSlot.HOURLY,
+            hour = 14,
+            overallSeverity = 3,
+            notes = "kevad '26",
+            createdAt = 2_000,
+            targetUid = "child-uid",
+            stationId = 6,
+            syncState = SyncState.PENDING,
+            updatedAt = 2_500
         )
 
         val id = dao.insertEntry(entry)
@@ -93,8 +101,17 @@ class DiaryDatabaseSmokeTest : PlatformDatabaseTest() {
 
         assertEquals(
             DiaryEntry(
-                id = id, date = "2026-05-01", timeSlot = TimeSlot.FULL_DAY, hour = null, overallSeverity = 5, notes = "",
-                createdAt = 1_000, targetUid = null, stationId = 23, syncState = SyncState.SYNCED, updatedAt = 0L
+                id = id,
+                date = "2026-05-01",
+                timeSlot = TimeSlot.FULL_DAY,
+                hour = null,
+                overallSeverity = 5,
+                notes = "",
+                createdAt = 1_000,
+                targetUid = null,
+                stationId = 23,
+                syncState = SyncState.SYNCED,
+                updatedAt = 0L
             ),
             dao.getEntriesForDate("2026-05-01", null).single()
         )
@@ -109,7 +126,11 @@ class DiaryDatabaseSmokeTest : PlatformDatabaseTest() {
         val sqlite = RoomSql(db)
         sqlite.execSQL(
             "INSERT INTO diary_entries (date, time_slot, overall_severity, notes, created_at) VALUES (?, ?, ?, ?, ?)",
-            "2026-05-03", "FULL_DAY", 5, "", 1_500
+            "2026-05-03",
+            "FULL_DAY",
+            5,
+            "",
+            1_500
         )
 
         assertEquals(

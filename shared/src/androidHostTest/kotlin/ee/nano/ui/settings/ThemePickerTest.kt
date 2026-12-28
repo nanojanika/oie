@@ -41,7 +41,10 @@ class ThemePickerTest {
             var mode by remember { mutableStateOf(ThemeMode.DEFAULT) }
             MaterialTheme {
                 Column {
-                    ThemePicker(mode, AppLanguage.ET) { mode = it; picked += it }
+                    ThemePicker(mode, AppLanguage.ET) {
+                        mode = it
+                        picked += it
+                    }
                 }
             }
         }

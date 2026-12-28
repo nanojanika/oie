@@ -33,7 +33,9 @@ class SyncMedicationStatusesUseCaseTest {
     private val profile = FakeUserProfileRepository()
     private val cleanups = FakePendingCleanupRepository()
     private val router = remoteWriteRouter(
-        sync, profile, remoteDeletes = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
+        sync,
+        profile,
+        remoteDeletes = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
     )
 
     private fun sweep(medications: FakeMedicationRepository, scheduler: FakeMedicationReminderScheduler) =
@@ -65,8 +67,17 @@ class SyncMedicationStatusesUseCaseTest {
     fun `it stores each course's status on the day, and cancels the alarm only of the courses it completes`() = runBlocking {
         val started = MedicationEntry(id = 1, medicationId = 7, startDate = "2026-05-01", status = MedicationStatus.PLANNED, createdAt = 1L, updatedAt = 11L)
         val moved = MedicationEntry(id = 2, medicationId = 7, startDate = "2026-06-01", createdAt = 1L)
-        val ended = MedicationEntry(id = 3, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", status = MedicationStatus.PLANNED, createdAt = 1L, updatedAt = 13L)
-        val done = MedicationEntry(id = 4, medicationId = 7, startDate = "2026-05-02", endDate = "2026-05-02", status = MedicationStatus.COMPLETED, createdAt = 1L)
+        val ended = MedicationEntry(
+            id = 3,
+            medicationId = 7,
+            startDate = "2026-04-01",
+            endDate = "2026-04-30",
+            status = MedicationStatus.PLANNED,
+            createdAt = 1L,
+            updatedAt = 13L
+        )
+        val done =
+            MedicationEntry(id = 4, medicationId = 7, startDate = "2026-05-02", endDate = "2026-05-02", status = MedicationStatus.COMPLETED, createdAt = 1L)
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(started, moved, ended, done))
         val scheduler = FakeMedicationReminderScheduler()
 
@@ -94,7 +105,16 @@ class SyncMedicationStatusesUseCaseTest {
     @Test
     fun `a status change goes to the course's person under its canonical id, not for an unsent edit`() = runBlocking {
         sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
-        val adopted = MedicationEntry(id = 1, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", remoteId = 900, targetUid = "dep", createdAt = 1L, updatedAt = 5L)
+        val adopted = MedicationEntry(
+            id = 1,
+            medicationId = 7,
+            startDate = "2026-04-01",
+            endDate = "2026-04-30",
+            remoteId = 900,
+            targetUid = "dep",
+            createdAt = 1L,
+            updatedAt = 5L
+        )
         val edited = MedicationEntry(id = 2, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", syncState = SyncState.PENDING, createdAt = 1L)
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(adopted, edited))
 
@@ -125,7 +145,9 @@ class SyncMedicationStatusesUseCaseTest {
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(ended))
         val flusher = remoteCleanupFlusher(sync, profile, pendingCleanups = cleanups, scope = virtualTimeAppScope())
         val sweepWithFlusher = SyncMedicationStatusesUseCase(
-            medications, FakeMedicationReminderScheduler(), remoteWriteRouter(sync, profile, remoteDeletes = flusher.remoteDeletes)
+            medications,
+            FakeMedicationReminderScheduler(),
+            remoteWriteRouter(sync, profile, remoteDeletes = flusher.remoteDeletes)
         )
 
         sweepWithFlusher("2026-05-02")
@@ -141,7 +163,15 @@ class SyncMedicationStatusesUseCaseTest {
 
     @Test
     fun `a status that arrived from another device is not sent back`() = runBlocking {
-        val local = MedicationEntry(id = 1, medicationId = 7, startDate = "2026-04-01", endDate = "2026-04-30", remoteId = 900, status = MedicationStatus.ACTIVE, createdAt = 1L)
+        val local = MedicationEntry(
+            id = 1,
+            medicationId = 7,
+            startDate = "2026-04-01",
+            endDate = "2026-04-30",
+            remoteId = 900,
+            status = MedicationStatus.ACTIVE,
+            createdAt = 1L
+        )
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(local))
         medications.adoptMedicationEntry(local.copy(id = 900, remoteId = null, status = MedicationStatus.COMPLETED, updatedAt = 20L), record, targetUid = null)
 

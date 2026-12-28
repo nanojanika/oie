@@ -60,8 +60,12 @@ class SyncServiceChildListenerRetryTest {
         every { user.isAnonymous } returns true
         every { auth.currentUser } returns user
         syncService = syncService(
-            context = context, scope = testScope, profileStore = profileStore, medications = medications,
-            localDataWipe = FakeLocalDataWipe(medications = medications), reminders = FakeMedicationReminderScheduler(),
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = FakeLocalDataWipe(medications = medications),
+            reminders = FakeMedicationReminderScheduler(),
             firebase = FakeFirebaseProvider.online(auth, fake.db)
         )
     }

@@ -32,13 +32,19 @@ class AndroidCsvFilePlatformTest {
     @Test
     fun `a share file gets a content uri under the pollen_exports share path and nothing else in the cache does`() {
         val file = File(context.cacheDir, "${CsvFileWriterImpl.SHARE_DIR}/0f3c/pollen-export-ann.csv")
-            .apply { parentFile!!.mkdirs(); writeText("x") }
+            .apply {
+                parentFile!!.mkdirs()
+                writeText("x")
+            }
 
         val uri = AndroidCsvFilePlatform(context).shareUriFor(file.absolutePath)
 
         assertEquals("content://${context.packageName}.fileprovider/pollen_exports/0f3c/pollen-export-ann.csv", uri)
         for (name in listOf("pollen-export-legacy.csv", "pending-save/pending-1.csv")) {
-            val outside = File(context.cacheDir, name).apply { parentFile!!.mkdirs(); writeText("x") }
+            val outside = File(context.cacheDir, name).apply {
+                parentFile!!.mkdirs()
+                writeText("x")
+            }
             try {
                 AndroidCsvFilePlatform(context).shareUriFor(outside.absolutePath)
                 fail("$name is outside the share folder")

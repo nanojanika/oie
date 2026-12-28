@@ -70,7 +70,7 @@ class ChipBorderSourceTest {
     private fun problemOf(kind: String, arguments: Map<String, String>): String? {
         val border = arguments["border"] ?: return "no border"
         val helper = HELPERS[kind] ?: return "no outlined border helper for $kind yet: add one to ChipBorders.kt"
-        val call = Regex("""^${helper}\(""").find(border) ?: return "border is not $helper(…)"
+        val call = Regex("""^$helper\(""").find(border) ?: return "border is not $helper(…)"
         val helperArguments = topLevelArguments(border, call.range.last)
         return listOf("selected", "enabled").firstNotNullOfOrNull { name ->
             val own = arguments[name]?.normalized()
@@ -120,6 +120,7 @@ class ChipBorderSourceTest {
         )
         val CHIP_CALL = Regex("""(?<![\w])(?:androidx\.compose\.material3\.)?(FilterChip|AssistChip|InputChip|SuggestionChip)\s*\(""")
         val NAMED = Regex("""^\s*(\w+)\s*=([\s\S]*)$""")
-        val ALIASED_IMPORT = Regex("""^import androidx\.compose\.material3\.((?:FilterChip|AssistChip|InputChip|SuggestionChip)) as (\w+)""", RegexOption.MULTILINE)
+        val ALIASED_IMPORT =
+            Regex("""^import androidx\.compose\.material3\.((?:FilterChip|AssistChip|InputChip|SuggestionChip)) as (\w+)""", RegexOption.MULTILINE)
     }
 }

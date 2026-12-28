@@ -6,15 +6,15 @@ import ee.nano.domain.enum.ReminderType
 
 data class MedicationPeriodDisplay(
     val medicationName: String,
-    val category:       MedicationCategory,
-    override val startDate:      String,
-    override val endDate:        String?,
-    val status:         MedicationStatus,
-    override val reminderType:   ReminderType = ReminderType.DAYS,
+    val category: MedicationCategory,
+    override val startDate: String,
+    override val endDate: String?,
+    val status: MedicationStatus,
+    override val reminderType: ReminderType = ReminderType.DAYS,
     override val reminderIntervalDays: Int = 1,
     override val reminderWeekdays: String = "",
-    val isCustom:       Boolean,
-    val courseId:       Long = 0L
+    val isCustom: Boolean,
+    val courseId: Long = 0L
 ) : MedicationSchedule {
     fun coversDate(date: String): Boolean =
         date >= startDate && (endDate == null || date <= endDate)

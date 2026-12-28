@@ -21,20 +21,20 @@ import ee.nano.ui.theme.PollenPreviewTheme
 import ee.nano.ui.theme.Spacing
 
 internal val samplePollenMeasurement = PollenMeasurement(
-    measured  = "2026-05-04 00:00:00",
-    value     = "420",
-    station   = 23,
+    measured = "2026-05-04 00:00:00",
+    value = "420",
+    station = 23,
     indicator = BIRCH.id
 )
 
 internal val samplePollenStats = PollenStats(
-    indicatorId   = BIRCH.id,
-    maxValue      = 420f,
-    avgValue      = 180f,
-    peakDate      = "2026-05-04",
+    indicatorId = BIRCH.id,
+    maxValue = 420f,
+    avgValue = 180f,
+    peakDate = "2026-05-04",
     totalReadings = 7,
-    trend         = PollenTrend.UP,
-    dataPoints    = listOf(
+    trend = PollenTrend.UP,
+    dataPoints = listOf(
         PollenDataPoint("2026-04-28", 20f),
         PollenDataPoint("2026-04-29", 45f),
         PollenDataPoint("2026-04-30", 90f),
@@ -76,11 +76,11 @@ private fun PollenScreenPreview() {
             PollenScreen(
                 state = PollenScreenState(
                     pollen = PollenUiState.Success(
-                        measurements       = listOf(samplePollenMeasurement),
-                        stats              = mapOf(BIRCH.id to samplePollenStats),
+                        measurements = listOf(samplePollenMeasurement),
+                        stats = mapOf(BIRCH.id to samplePollenStats),
                         sortedIndicatorIds = listOf(BIRCH.id),
-                        station            = PollenStation.TALLINN,
-                        lastMeasuredDate   = "2026-05-04"
+                        station = PollenStation.TALLINN,
+                        lastMeasuredDate = "2026-05-04"
                     ),
                     profile = UserProfile(nickname = "Mari")
                 ),

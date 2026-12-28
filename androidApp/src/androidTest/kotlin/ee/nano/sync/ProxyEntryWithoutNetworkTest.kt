@@ -62,7 +62,9 @@ class ProxyEntryWithoutNetworkTest {
         val child = childUid
         if (child != null) {
             for (collection in listOf(MARKS, ENTRIES)) {
-                runCatching { childDocumentNames("marks/$child/$collection") }.getOrDefault(emptyList()).forEach { val _ = runCatching { asChild("DELETE", it) } }
+                runCatching {
+                    childDocumentNames("marks/$child/$collection")
+                }.getOrDefault(emptyList()).forEach { val _ = runCatching { asChild("DELETE", it) } }
             }
             if (parent != null) {
                 val _ = runCatching { asChild("DELETE", "${documents()}/users/$child/linkedParents/$parent") }
@@ -99,8 +101,10 @@ class ProxyEntryWithoutNetworkTest {
         childUid = child
         asChild("PATCH", "${documents()}/users/$child/profile/data", fields("nickname" to CHILD_NAME, "avatar" to "🐣", "role" to "child"))
         asChild("PATCH", "${documents()}/users/$child/linkedParents/$parent", fields("nickname" to "Vanem", "avatar" to "🦊"))
-        await(db.collection("users").document(parent).collection("linkedChildren").document(child)
-            .set(mapOf("nickname" to CHILD_NAME, "avatar" to "🐣")))
+        await(
+            db.collection("users").document(parent).collection("linkedChildren").document(child)
+                .set(mapOf("nickname" to CHILD_NAME, "avatar" to "🐣"))
+        )
         appGraph.syncService.createDependent(parent, DEPENDENT_NAME, "👵")
         awaitTrue("the linked child") { appGraph.syncService.linkedChildren.value.any { it.uid == child && !it.isInactive } }
         awaitTrue("the managed dependent") { dependentNamed(DEPENDENT_NAME) != null }
@@ -171,8 +175,16 @@ class ProxyEntryWithoutNetworkTest {
     }
 
     private fun entryForm(targetUid: String) = SaveDiaryEntryUseCase.EntryForm(
-        dateStr = DAY, existingEntry = null, timeSlot = TimeSlot.FULL_DAY, hour = null, overallSeverity = 3, notes = NOTES,
-        symptoms = emptyMap(), allergens = emptyList(), stationId = PollenStation.DEFAULT.id, targetUid = targetUid
+        dateStr = DAY,
+        existingEntry = null,
+        timeSlot = TimeSlot.FULL_DAY,
+        hour = null,
+        overallSeverity = 3,
+        notes = NOTES,
+        symptoms = emptyMap(),
+        allergens = emptyList(),
+        stationId = PollenStation.DEFAULT.id,
+        targetUid = targetUid
     )
 
     private fun dependentNamed(nickname: String): String? =
@@ -206,11 +218,17 @@ class ProxyEntryWithoutNetworkTest {
         JSONObject().put("fields", JSONObject().apply { pairs.forEach { (key, value) -> put(key, JSONObject().put("stringValue", value)) } })
 
     private fun authCall(method: String, body: JSONObject): JSONObject = http(
-        "POST", "http://${checkNotNull(host)}:${FirebaseTarget.AUTH_EMULATOR_PORT}/identitytoolkit.googleapis.com/v1/$method?key=emulator", body, token = null
+        "POST",
+        "http://${checkNotNull(host)}:${FirebaseTarget.AUTH_EMULATOR_PORT}/identitytoolkit.googleapis.com/v1/$method?key=emulator",
+        body,
+        token = null
     )
 
     private fun asChild(method: String, documentName: String, body: JSONObject? = null): JSONObject = http(
-        method, "http://${checkNotNull(host)}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT}/v1/$documentName", body, token = checkNotNull(childToken)
+        method,
+        "http://${checkNotNull(host)}:${FirebaseTarget.FIRESTORE_EMULATOR_PORT}/v1/$documentName",
+        body,
+        token = checkNotNull(childToken)
     )
 
     private fun childDocumentNames(collectionPath: String): List<String> {

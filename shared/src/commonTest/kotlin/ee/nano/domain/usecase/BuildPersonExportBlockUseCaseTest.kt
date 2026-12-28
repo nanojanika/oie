@@ -57,7 +57,12 @@ class BuildPersonExportBlockUseCaseTest {
         pending: IPendingCleanupRepository = cleanups,
     ) = BuildPersonExportBlockUseCase(
         PersonRecordsReader(diaryEntries, dayMarks, medications, pending, sync, sync),
-        catalog, profile, personCache, sync, sync, TestClock("2026-05-15T09:00:00Z")
+        catalog,
+        profile,
+        personCache,
+        sync,
+        sync,
+        TestClock("2026-05-15T09:00:00Z")
     )
 
     private fun detail(id: Long, date: String, notes: String = "") =
@@ -122,8 +127,13 @@ class BuildPersonExportBlockUseCaseTest {
                 allergensByDate = mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 4))),
                 medicationPeriods = listOf(
                     MedicationPeriodDisplay(
-                        medicationName = "Tilgad", category = drops.category, startDate = "2026-04-20", endDate = "2026-05-10",
-                        status = course.statusOn("2026-05-15"), isCustom = false, courseId = course.courseKey
+                        medicationName = "Tilgad",
+                        category = drops.category,
+                        startDate = "2026-04-20",
+                        endDate = "2026-05-10",
+                        status = course.statusOn("2026-05-15"),
+                        isCustom = false,
+                        courseId = course.courseKey
                     )
                 ),
                 medicationTakenLogs = listOf(MedicationTakenFact("2026-05-02", "Tilgad", "child", false)),
@@ -189,7 +199,9 @@ class BuildPersonExportBlockUseCaseTest {
 
     @Test
     fun `a dependent's pending cleanups filter its own mirror - not the owner's`() = runTest {
-        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 78L, targetUid = "dep"))
+        cleanups.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 78L, targetUid = "dep")
+        )
         sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(77L, "2026-05-04"), detail(8L, "2026-05-07")))
         sync.remoteOwnDiaryDetails.value = listOf(detail(77L, "2026-05-05"))
 

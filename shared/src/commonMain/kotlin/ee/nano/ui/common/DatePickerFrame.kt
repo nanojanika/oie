@@ -41,16 +41,16 @@ import ee.nano.ui.theme.Spacing
 
 @Composable
 internal fun DatePickerFrame(
-    paneTitle:        String,
-    locale:           CalendarLocale,
+    paneTitle: String,
+    locale: CalendarLocale,
     onDismissRequest: () -> Unit,
-    confirmButton:    @Composable () -> Unit,
-    dismissButton:    @Composable () -> Unit,
-    content:          @Composable () -> Unit
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    content: @Composable () -> Unit
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties       = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         WithPlatformPickerLocale(locale) {
             Box(
@@ -61,9 +61,9 @@ internal fun DatePickerFrame(
                 propagateMinConstraints = true
             ) {
                 Surface(
-                    modifier       = Modifier.requiredWidth(360.dp).heightIn(max = 600.dp),
-                    shape          = DatePickerDefaults.shape,
-                    color          = DatePickerDefaults.colors().containerColor,
+                    modifier = Modifier.requiredWidth(360.dp).heightIn(max = 600.dp),
+                    shape = DatePickerDefaults.shape,
+                    color = DatePickerDefaults.colors().containerColor,
                     tonalElevation = DatePickerDefaults.TonalElevation
                 ) {
                     Column(verticalArrangement = Arrangement.SpaceBetween) {

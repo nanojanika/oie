@@ -267,7 +267,9 @@ class ReminderSyncManagerRolesTest {
         roles.linkedChildren.value = listOf(LinkedChild("child", "Laps", "🦊", 0))
         roles.childrenMedicationEntries.value = mapOf("child" to emptyList())
         medications.insertMedicationWithFreshId(record(2L, "Aerius"))
-        medications.insertMedicationEntryWithFreshId(course(id = 501L, medicationId = 2L).copy(remoteId = 77L, targetUid = "child", syncState = SyncState.PENDING))
+        medications.insertMedicationEntryWithFreshId(
+            course(id = 501L, medicationId = 2L).copy(remoteId = 77L, targetUid = "child", syncState = SyncState.PENDING)
+        )
         val stale = medications.insertMedicationEntryWithFreshId(course(id = 502L, medicationId = 2L).copy(remoteId = 78L, targetUid = "child"))
         val courses = MutableStateFlow(mapOf("child" to OwnCollection(emptySet(), fromServer = true)))
 
@@ -307,7 +309,11 @@ class ReminderSyncManagerRolesTest {
 
     private fun TestScope.scheduler(): MedicationReminderScheduler =
         realScheduler ?: MedicationReminderScheduler(
-            app, medications, UserProfileStore(app.keyValueStore(UserProfileStore.PREFS_NAME)), DefaultClock(), backgroundScope
+            app,
+            medications,
+            UserProfileStore(app.keyValueStore(UserProfileStore.PREFS_NAME)),
+            DefaultClock(),
+            backgroundScope
         ).also { realScheduler = it }
 
     private fun TestScope.manager(

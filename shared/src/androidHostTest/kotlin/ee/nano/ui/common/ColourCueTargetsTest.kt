@@ -121,7 +121,9 @@ class ColourCueTargetsTest {
 
     @Test
     fun `an Oietolm chip for an unknown species id is named in words, not by the number`() {
-        show(AppLanguage.ET) { PollenHistoryView(measurements = listOf(PollenMeasurement(measured = "2026-05-11 01:00:00", value = "50", station = 23, indicator = 999))) }
+        show(
+            AppLanguage.ET
+        ) { PollenHistoryView(measurements = listOf(PollenMeasurement(measured = "2026-05-11 01:00:00", value = "50", station = 23, indicator = 999))) }
 
         composeRule.onNodeWithTag(SPECIES_CHIP_NAME_TAG, useUnmergedTree = true)
             .assertTextEquals(AppStrings.get("timeline.pollen.unknown", AppLanguage.ET))

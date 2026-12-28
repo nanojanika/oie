@@ -31,10 +31,10 @@ internal data class LaunchTarget(
 
 internal fun LaunchNavigation.target(): LaunchTarget = when (this) {
     is LaunchNavigation.DiaryMedication -> LaunchTarget(
-        section       = DIARY,
-        diarySubTab   = DiarySubTab.MEDICATION,
+        section = DIARY,
+        diarySubTab = DiarySubTab.MEDICATION,
         selectsPerson = true,
-        personUid     = targetUid
+        personUid = targetUid
     )
     LaunchNavigation.Settings -> LaunchTarget(section = SETTINGS)
 }

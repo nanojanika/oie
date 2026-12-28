@@ -252,126 +252,126 @@ internal fun CorrelationResultCard(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
-        item(key = "correlation-summary") {
-            LeadingColumn(leadingContent) {
-                StandardCard(
-                    modifier = Modifier
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth(),
-                    elevation = 2.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(Spacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            item(key = "correlation-summary") {
+                LeadingColumn(leadingContent) {
+                    StandardCard(
+                        modifier = Modifier
+                            .widthIn(max = 600.dp)
+                            .fillMaxWidth(),
+                        elevation = 2.dp
                     ) {
-                        result.savedCopyUpTo?.let { SavedPollenCopyNote(it) }
+                        Column(
+                            modifier = Modifier.padding(Spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+                        ) {
+                            result.savedCopyUpTo?.let { SavedPollenCopyNote(it) }
 
-                        if (unavailableStations.isNotEmpty()) {
-                            UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
-                        }
+                            if (unavailableStations.isNotEmpty()) {
+                                UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
+                            }
 
-                        OverlapsLocationInfo(lang)
+                            OverlapsLocationInfo(lang)
 
-                        if (!result.isPollenDataAvailable) {
-                            MissingPollenDataInfo(lang)
-                        }
+                            if (!result.isPollenDataAvailable) {
+                                MissingPollenDataInfo(lang)
+                            }
 
-                        DominantTriggerHeader(result)
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
-
-                        SymptomPollenValueSections(
-                            markedDayPollenValues = result.markedDayPollenValues,
-                            markedDayTotalCount = result.markedDayCount,
-                            markedDayMedicatedCount = result.markedDayMedicatedCount,
-                            markedDayNonMedicatedCount = result.markedDayNonMedicatedCount,
-                            allergySymptomPollenValues = result.allergySymptomPollenValues,
-                            markedDayOtherMedicineCount = result.markedDayOtherMedicineCount,
-                            filter = result.filter
-                        )
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
-
-                        ColorLegend()
-
-                        if (result.symptomFrequency.isNotEmpty() || result.markedDayCount > 0) {
-                            val markedDayItem = if (result.markedDayCount > 0) {
-                                FrequencyItem(
-                                    icon = MARKED_DAY_ICON,
-                                    name = AppStrings.get("pollen.marked_day_default", lang),
-                                    count = result.markedDayCount,
-                                    medicated = result.markedDayMedicatedCount,
-                                    nonMedicated = result.markedDayNonMedicatedCount,
-                                    otherMedicine = result.markedDayOtherMedicineCount
-                                )
-                            } else null
-
-                            val symptomItems = result.symptomFrequency.map {
-                                FrequencyItem(
-                                    icon = it.symptom.icon,
-                                    name = AppStrings.translateSymptomName(it.symptom.nameEt, lang),
-                                    count = it.totalCount,
-                                    medicated = it.medicatedCount,
-                                    nonMedicated = it.nonMedicatedCount,
-                                    otherMedicine = it.otherMedicineCount
-                                )
-                            }.sortedByDescending { it.count }
+                            DominantTriggerHeader(result)
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
-                            FrequencySection(
-                                title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
-                                markedDayItem = markedDayItem,
-                                symptomItems = symptomItems
-                            )
-                        }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
+                            SymptomPollenValueSections(
+                                markedDayPollenValues = result.markedDayPollenValues,
+                                markedDayTotalCount = result.markedDayCount,
+                                markedDayMedicatedCount = result.markedDayMedicatedCount,
+                                markedDayNonMedicatedCount = result.markedDayNonMedicatedCount,
+                                allergySymptomPollenValues = result.allergySymptomPollenValues,
+                                markedDayOtherMedicineCount = result.markedDayOtherMedicineCount,
+                                filter = result.filter
+                            )
 
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            Text(
-                                text = AppStrings.get("analysis.logic_title", lang),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = AppStrings.get("analysis.logic_desc", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = AppStrings.get("analysis.no_entry_note", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
+
+                            ColorLegend()
+
+                            if (result.symptomFrequency.isNotEmpty() || result.markedDayCount > 0) {
+                                val markedDayItem = if (result.markedDayCount > 0) {
+                                    FrequencyItem(
+                                        icon = MARKED_DAY_ICON,
+                                        name = AppStrings.get("pollen.marked_day_default", lang),
+                                        count = result.markedDayCount,
+                                        medicated = result.markedDayMedicatedCount,
+                                        nonMedicated = result.markedDayNonMedicatedCount,
+                                        otherMedicine = result.markedDayOtherMedicineCount
+                                    )
+                                } else null
+
+                                val symptomItems = result.symptomFrequency.map {
+                                    FrequencyItem(
+                                        icon = it.symptom.icon,
+                                        name = AppStrings.translateSymptomName(it.symptom.nameEt, lang),
+                                        count = it.totalCount,
+                                        medicated = it.medicatedCount,
+                                        nonMedicated = it.nonMedicatedCount,
+                                        otherMedicine = it.otherMedicineCount
+                                    )
+                                }.sortedByDescending { it.count }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
+                                FrequencySection(
+                                    title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
+                                    markedDayItem = markedDayItem,
+                                    symptomItems = symptomItems
+                                )
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            ) {
+                                Text(
+                                    text = AppStrings.get("analysis.logic_title", lang),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = AppStrings.get("analysis.logic_desc", lang),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = AppStrings.get("analysis.no_entry_note", lang),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item(key = "medication-comparison") {
-            MedicationComparisonSection(
-                timelineState = timelineState,
-                onTimelineRetry = onTimelineRetry,
-                selectedEvidence = selectedEvidence,
-                onSelectEvidence = onSelectEvidence,
-                onClearEvidence = onClearEvidence,
-                filterNames = filterNames
-            )
-        }
+            item(key = "medication-comparison") {
+                MedicationComparisonSection(
+                    timelineState = timelineState,
+                    onTimelineRetry = onTimelineRetry,
+                    selectedEvidence = selectedEvidence,
+                    onSelectEvidence = onSelectEvidence,
+                    onClearEvidence = onClearEvidence,
+                    filterNames = filterNames
+                )
+            }
 
-        item(key = "recorded-patterns-timeline") {
-            RecordedPatternsTimelineSection(
-                timelineState = timelineState,
-                selectedEvidence = selectedEvidence,
-                onTimelineRetry = onTimelineRetry,
-                onTimelineDayClick = onTimelineDayClick
-            )
-        }
+            item(key = "recorded-patterns-timeline") {
+                RecordedPatternsTimelineSection(
+                    timelineState = timelineState,
+                    selectedEvidence = selectedEvidence,
+                    onTimelineRetry = onTimelineRetry,
+                    onTimelineDayClick = onTimelineDayClick
+                )
+            }
         }
 
         if (timelineState is EffectivenessTimelineUiState.Success && timelineState.analysis.timeline.isNotEmpty()) {

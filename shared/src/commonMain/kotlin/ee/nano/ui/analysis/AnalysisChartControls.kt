@@ -13,24 +13,24 @@ import ee.nano.util.fixedDecimal
 
 @Composable
 fun ActionBar(
-    modifier:    Modifier = Modifier,
-    onExport:    (() -> Unit)? = null,
-    zoomLevel:   Float = 1.0f,
-    onZoomIn:    () -> Unit = {},
-    onZoomOut:   () -> Unit = {},
+    modifier: Modifier = Modifier,
+    onExport: (() -> Unit)? = null,
+    zoomLevel: Float = 1.0f,
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
     onZoomReset: () -> Unit = {},
     showZoomControls: Boolean = true,
     compactHeight: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier              = modifier.fillMaxWidth(),
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         if (showZoomControls) {
             Row(
-                verticalAlignment     = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 2.dp else 4.dp)
             ) {
                 IconButton(

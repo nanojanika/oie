@@ -24,8 +24,15 @@ data class AllergenEntry(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
 
-    @ColumnInfo(name = "diary_entry_id") val diaryEntryId: Long,
-    @ColumnInfo(name = "name")           val name: String,
-    @ColumnInfo(name = "category")       val category: AllergenCategory,
-    @ColumnInfo(name = "severity")       val severity: Int = 3
+    @ColumnInfo(name = "diary_entry_id")
+    val diaryEntryId: Long,
+
+    @ColumnInfo(name = "name")
+    val name: String,
+
+    @ColumnInfo(name = "category")
+    val category: AllergenCategory,
+
+    @ColumnInfo(name = "severity")
+    val severity: Int = 3
 )

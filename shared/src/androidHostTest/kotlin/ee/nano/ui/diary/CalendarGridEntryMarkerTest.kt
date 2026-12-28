@@ -34,7 +34,9 @@ class CalendarGridEntryMarkerTest {
                         state = CalendarUiState.Ready(2026, 10, "Oktoober 2026", days),
                         extraDiaryDates = extraDiaryDates,
                         extraSymptomIcons = extraIcons,
-                        onPrev = {}, onNext = {}, onDayTap = {}
+                        onPrev = {},
+                        onNext = {},
+                        onDayTap = {}
                     )
                 }
             }

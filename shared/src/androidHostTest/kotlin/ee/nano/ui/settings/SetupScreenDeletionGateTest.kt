@@ -132,7 +132,10 @@ class SetupScreenDeletionGateTest {
                         onCancel = {},
                         onDeleteAccount = {},
                         ownDataState = state,
-                        onReloadOwnData = { reloads++; state = OwnDataState.LOADING }
+                        onReloadOwnData = {
+                            reloads++
+                            state = OwnDataState.LOADING
+                        }
                     ) {}
                 }
             }

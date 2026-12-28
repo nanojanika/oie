@@ -31,16 +31,25 @@ class OwnRecordsWithoutCloudTest : PlatformDatabaseTest() {
     fun tearDown() = records.close()
 
     private fun grid() = CalendarMonthGrid(
-        today = { DAY }, records.diaryEntries, records.symptomCatalog, records.dayMarks, records.medications, FakePollenRepository(emptyList()),
-        externalMedicationEntries = { emptyList() }, externalMedicationRecords = { emptyList() }
+        today = { DAY },
+        records.diaryEntries,
+        records.symptomCatalog,
+        records.dayMarks,
+        records.medications,
+        FakePollenRepository(emptyList()),
+        externalMedicationEntries = { emptyList() },
+        externalMedicationRecords = { emptyList() }
     )
 
     private suspend fun calendarDay(date: String): CalendarDay {
         val grid = grid()
         val medication = grid.loadMedicationDataForMonth(june)
         return grid.buildCalendarDays(
-            june, emptyList(), records.diaryEntries.getDatesWithEntries(june.key, null).toSet(),
-            medicationEntries = medication.entries, medicationRecords = medication.records
+            june,
+            emptyList(),
+            records.diaryEntries.getDatesWithEntries(june.key, null).toSet(),
+            medicationEntries = medication.entries,
+            medicationRecords = medication.records
         ).single { it.dateStr == date }
     }
 

@@ -18,29 +18,29 @@ import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun CalendarGrid(
-    state:            CalendarUiState.Ready,
-    modifier:         Modifier                   = Modifier,
-    extraDiaryDates:  Set<String>               = emptySet(),
+    state: CalendarUiState.Ready,
+    modifier: Modifier = Modifier,
+    extraDiaryDates: Set<String> = emptySet(),
     extraSymptomIcons: Map<String, List<String>> = emptyMap(),
-    onPrev:           () -> Unit,
-    onNext:           () -> Unit,
-    onDayTap:         (dateStr: String) -> Unit,
-    onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onDayTap: (dateStr: String) -> Unit,
+    onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     CalendarMonthLayout(
-        state           = state,
-        onPrev          = onPrev,
-        onNext          = onNext,
+        state = state,
+        onPrev = onPrev,
+        onNext = onNext,
         onMonthSelected = onMonthSelected,
-        modifier        = modifier
+        modifier = modifier
     ) { day, cellModifier, weekdayLabel ->
         DayCell(
-            day               = day,
-            modifier          = cellModifier,
-            extraHasDiary     = !day.isPadding && day.dateStr in extraDiaryDates,
+            day = day,
+            modifier = cellModifier,
+            extraHasDiary = !day.isPadding && day.dateStr in extraDiaryDates,
             extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
-            weekdayLabel      = weekdayLabel,
-            onClick           = { if (!day.isPadding) onDayTap(day.dateStr) }
+            weekdayLabel = weekdayLabel,
+            onClick = { if (!day.isPadding) onDayTap(day.dateStr) }
         )
     }
 }
@@ -50,9 +50,9 @@ fun CalendarLegend(modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         FlowRow(
-            modifier              = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
             EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
@@ -70,8 +70,8 @@ fun CalendarLegendItem(
     marker: @Composable () -> Unit
 ) {
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Box(contentAlignment = Alignment.Center) { marker() }
@@ -82,9 +82,9 @@ fun CalendarLegendItem(
 @Composable
 internal fun CalendarLegendLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text     = text,
-        style    = MaterialTheme.typography.labelExtraSmall,
-        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
+        text = text,
+        style = MaterialTheme.typography.labelExtraSmall,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
         modifier = modifier
     )
 }
@@ -116,7 +116,7 @@ internal fun pollenLegendTag(severity: PollenSeverity): String = "pollen-legend-
 fun EmojiLegendItem(symbol: String, label: String, modifier: Modifier = Modifier) {
     CalendarLegendItem(label = label, modifier = modifier) {
         Text(
-            text  = symbol,
+            text = symbol,
             style = MaterialTheme.typography.labelExtraSmall.copy(fontSize = EmojiSize.Legend)
         )
     }

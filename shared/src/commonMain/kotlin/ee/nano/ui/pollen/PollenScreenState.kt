@@ -50,7 +50,6 @@ data class PollenScreenState(
     val shownPeriod: ShownPeriod? = null
 ) {
     val monitoredSymptomIds: Set<Long> get() = selectedContext.monitoredSymptomIds
-
 }
 
 sealed interface PollenEvent {

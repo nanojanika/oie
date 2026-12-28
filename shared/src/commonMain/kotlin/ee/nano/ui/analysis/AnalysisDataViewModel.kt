@@ -90,7 +90,6 @@ internal const val KEY_PENDING_SAVE = "analysis.pendingSaveFileName"
 
 internal const val KEY_ANALYSIS_HEADER = "analysis.headerExpanded"
 
-
 data class AnalysisDataUiState(
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
@@ -141,7 +140,7 @@ class AnalysisDataViewModel(
     private val dayMarks: IDayMarkRepository,
     private val medications: IMedicationRepository,
     private val profileStore: IUserProfileRepository,
-    private val clock:        IClock,
+    private val clock: IClock,
     private val getMergedPollenData: GetMergedPollenDataUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
     private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
@@ -249,7 +248,12 @@ class AnalysisDataViewModel(
     private val orchestrator = AnalysisOrchestrator(scope = viewModelScope)
 
     private val loader = AnalysisDataLoader(
-        orchestrator, _dataState, diaryEntries, dayMarks, medications, getMergedPollenData,
+        orchestrator,
+        _dataState,
+        diaryEntries,
+        dayMarks,
+        medications,
+        getMergedPollenData,
         showOwnData = { showOwnData },
         activeTargetUid = { activeTargetUid },
         monitoredSymptomIds = { currentMonitoredSymptomIds },
@@ -353,7 +357,9 @@ class AnalysisDataViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun keysWithAllergens(startDate: String, endDate: String, keys: List<String>): Flow<Set<String>> = combine(
-        ownRemoteData.remoteOwnDiaryDetails, linkedChildrenData.childrenDiaryDetails, dependentsData.dependentDiaryDetails
+        ownRemoteData.remoteOwnDiaryDetails,
+        linkedChildrenData.childrenDiaryDetails,
+        dependentsData.dependentDiaryDetails
     ) { _, _, _ -> }.mapLatest {
         try {
             keys.filterTo(LinkedHashSet()) { key ->
@@ -427,7 +433,7 @@ class AnalysisDataViewModel(
         loader.setExternalMedicationData(entries, records)
 
     internal fun setOwnRemoteData(
-        marks:            List<SymptomMark>,
+        marks: List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
         diary: List<PlacedDiaryEntry> = emptyList()
@@ -525,7 +531,11 @@ class AnalysisDataViewModel(
             refetchOnMeasuredDayChange(context.lastMeasuredDate)
             setSyncedSymptomRecords(data.syncedSymptomRecords)
             setExternalSymptomData(
-                data.externalMarks, data.externalEntries, data.childAllergensByDate, data.childSymptomIdsByDate, data.childDiarySymptomsByDate
+                data.externalMarks,
+                data.externalEntries,
+                data.childAllergensByDate,
+                data.childSymptomIdsByDate,
+                data.childDiarySymptomsByDate
             )
             val own = data.ownRemote
             setOwnRemoteData(own.marks, own.medicationEntries, own.medicationRecords, own.diary)

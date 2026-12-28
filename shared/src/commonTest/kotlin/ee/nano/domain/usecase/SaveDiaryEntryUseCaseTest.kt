@@ -47,10 +47,19 @@ class SaveDiaryEntryUseCaseTest {
 
     private fun remoteWriteRouter(sync: FakeSyncRoles, profileStore: FakeUserProfileRepository, symptomCatalog: ISymptomCatalogRepository) =
         RemoteWriteRouter(
-            syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore,
-            personCache = FakePersonCacheRepository(profileStore), ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync,
-            listenerSettlement = sync, remoteDeletes = PassThroughRemoteDeletes, symptomCatalog = symptomCatalog,
-            currentStationId = { profileStore.getSelectedStation().id }, clock = DefaultClock(),
+            syncAuth = sync,
+            diaryWrites = sync,
+            medicationWrites = sync,
+            profileStore = profileStore,
+            personCache = FakePersonCacheRepository(profileStore),
+            ownRemoteData = sync,
+            linkedChildrenData = sync,
+            dependentsData = sync,
+            listenerSettlement = sync,
+            remoteDeletes = PassThroughRemoteDeletes,
+            symptomCatalog = symptomCatalog,
+            currentStationId = { profileStore.getSelectedStation().id },
+            clock = DefaultClock(),
         )
 
     private val uploads get() = sync.calls.filter { it.name == "uploadDiaryEntryFull" }
@@ -62,7 +71,10 @@ class SaveDiaryEntryUseCaseTest {
     private val created: List<SymptomRecord>
         get() = catalog.symptoms.filter { it.id !in setOf(1L, 2L) }
     private var cleanupsQueued = 0
-    private val flush = RemoteCleanupFlush { cleanupsQueued++; Job().apply { complete() } }
+    private val flush = RemoteCleanupFlush {
+        cleanupsQueued++
+        Job().apply { complete() }
+    }
     private val clock = TestClock("2026-06-15T08:00:00Z")
 
     private fun useCase(diaryEntries: IDiaryEntryRepository = entries) = SaveDiaryEntryUseCase(diaryEntries, catalog, router, flush, dayLocks, clock)
@@ -138,7 +150,14 @@ class SaveDiaryEntryUseCaseTest {
         val brokenCatalog = object : ISymptomCatalogRepository by catalog {
             override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = throw IllegalStateException("catalogue unreadable")
         }
-        val useCase = SaveDiaryEntryUseCase(entries, catalog, remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog), flush, dayLocks, clock)
+        val useCase = SaveDiaryEntryUseCase(
+            entries,
+            catalog,
+            remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog),
+            flush,
+            dayLocks,
+            clock
+        )
 
         val thrown = runCatching {
             useCase(form(existingEntry = DiaryEntry(id = 77L, date = DAY, notes = "remote"), symptoms = mapOf(1L to 2)), emptyList())
@@ -192,7 +211,8 @@ class SaveDiaryEntryUseCaseTest {
         assertEquals(listOf(PendingRemoteCleanup(id = 1L, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L)), cleanups.cleanups)
         assertEquals(1, cleanupsQueued)
         assertEquals(
-            setOf("Nohu", "Köha"), (uploads.single().args[4] as List<*>).map { (it as SymptomRecord).nameEt }.toSet(),
+            setOf("Nohu", "Köha"),
+            (uploads.single().args[4] as List<*>).map { (it as SymptomRecord).nameEt }.toSet(),
             "the upload carries the records of its symptoms, the one just created included"
         )
     }
@@ -302,7 +322,8 @@ class SaveDiaryEntryUseCaseTest {
             override suspend fun getEntryWithRowsForDate(date: String, targetUid: String?): DiaryEntryWithRows? =
                 if (lookups++ == 0) null else DiaryEntryWithRows(racing, emptyList(), emptyList())
 
-            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long = throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+            override suspend fun insertEntryWithRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>): Long =
+                throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
 
             override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
                 throw secondAbort

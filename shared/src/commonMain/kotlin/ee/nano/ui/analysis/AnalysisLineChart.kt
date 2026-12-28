@@ -101,10 +101,10 @@ import androidx.compose.ui.graphics.RectangleShape
 private val SymptomDayMarkerRadius = 4.5.dp
 
 private class SymptomDayMarkerPainter(scope: DrawScope, private val haloColor: Color, private val markColor: Color) {
-    private val path    = Path()
-    private val radius  = with(scope) { SymptomDayMarkerRadius.toPx() }
+    private val path = Path()
+    private val radius = with(scope) { SymptomDayMarkerRadius.toPx() }
     private val outline = Stroke(width = with(scope) { 1.5.dp.toPx() }, join = StrokeJoin.Miter)
-    private val halo    = Stroke(width = with(scope) { 3.5.dp.toPx() }, join = StrokeJoin.Miter)
+    private val halo = Stroke(width = with(scope) { 3.5.dp.toPx() }, join = StrokeJoin.Miter)
 
     fun DrawScope.draw(x: Float, y: Float) {
         path.reset()
@@ -117,31 +117,30 @@ private class SymptomDayMarkerPainter(scope: DrawScope, private val haloColor: C
     }
 }
 
-
 data class ChartSeries(
     val indicator: PollenIndicator?,
-    val label:     String,
-    val points:    List<Pair<String, Float>>,
-    val color:     Color,
+    val label: String,
+    val points: List<Pair<String, Float>>,
+    val color: Color,
     val forecastDates: Set<String> = emptySet()
 )
 
 @Composable
 fun AnalysisLineChart(
-    series:                 List<ChartSeries>,
-    modifier:               Modifier                   = Modifier,
-    startDate:              String?                    = null,
-    endDate:                String?                    = null,
-    markedDates:            Set<String>                = emptySet(),
-    symptomSeverityByDate:  Map<String, Int>           = emptyMap(),
-    healthEventsByDate:     Map<String, HealthEvent>   = emptyMap(),
-    zoomLevel:              Float                      = 1f,
-    showSymptoms:           Boolean                    = true,
-    medicationPeriods:      List<MedicationPeriodDisplay> = emptyList(),
-    monitoredSymptomIds:    Set<Long>                  = emptySet(),
-    allSymptoms:            List<SymptomRecord>        = emptyList(),
-    chartHeight:            Dp                         = 220.dp,
-    onZoomChange:           ((Float) -> Unit)?         = null
+    series: List<ChartSeries>,
+    modifier: Modifier = Modifier,
+    startDate: String? = null,
+    endDate: String? = null,
+    markedDates: Set<String> = emptySet(),
+    symptomSeverityByDate: Map<String, Int> = emptyMap(),
+    healthEventsByDate: Map<String, HealthEvent> = emptyMap(),
+    zoomLevel: Float = 1f,
+    showSymptoms: Boolean = true,
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    monitoredSymptomIds: Set<Long> = emptySet(),
+    allSymptoms: List<SymptomRecord> = emptyList(),
+    chartHeight: Dp = 220.dp,
+    onZoomChange: ((Float) -> Unit)? = null
 ) {
     val markColor = MaterialTheme.colorScheme.symptomMark
     val markArgb = markColor.toArgb()
@@ -157,7 +156,10 @@ fun AnalysisLineChart(
         activeSeries.flatMap { s -> s.points.map { it.first } }
             .distinct().sorted()
     }
-    if (allDates.isEmpty()) { EmptyChartPlaceholder(modifier.fillMaxWidth()); return }
+    if (allDates.isEmpty()) {
+        EmptyChartPlaceholder(modifier.fillMaxWidth())
+        return
+    }
 
     val yAxis = trendYAxis(activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull() ?: 0f)
     val maxValue = yAxis.top
@@ -166,13 +168,13 @@ fun AnalysisLineChart(
         s.points.toMap()
     }
 
-    val density        = LocalDensity.current
-    val largeWindow    = rememberIsLargeWindow()
+    val density = LocalDensity.current
+    val largeWindow = rememberIsLargeWindow()
     val axisLabelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
-    val gridLineColor  = MaterialTheme.colorScheme.chartGridLine
-    val chartSurface   = MaterialTheme.colorScheme.cardContainer
-    val yAxisWidth     = if (largeWindow) 52.dp else 44.dp
-    val vPadding       = 0.08f
+    val gridLineColor = MaterialTheme.colorScheme.chartGridLine
+    val chartSurface = MaterialTheme.colorScheme.cardContainer
+    val yAxisWidth = if (largeWindow) 52.dp else 44.dp
+    val vPadding = 0.08f
 
     var localZoom by remember { mutableFloatStateOf(zoomLevel) }
     LaunchedEffect(zoomLevel) {
@@ -192,13 +194,13 @@ fun AnalysisLineChart(
     Column(modifier = modifier.fillMaxWidth()) {
         YAxisUnitLabel(largeWindow = largeWindow)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val screenWidth    = maxWidth
+            val screenWidth = maxWidth
             val chartBodyWidth = (screenWidth - yAxisWidth) * localZoom
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 YAxisLabels(
-                    axis     = yAxis,
-                    height   = chartHeight,
+                    axis = yAxis,
+                    height = chartHeight,
                     largeWindow = largeWindow,
                     modifier = Modifier.width(yAxisWidth)
                 )
@@ -211,7 +213,7 @@ fun AnalysisLineChart(
                                 awaitFirstDown(requireUnconsumed = false)
                                 var prevSpan = 0f
                                 do {
-                                    val event   = awaitPointerEvent()
+                                    val event = awaitPointerEvent()
                                     val pressed = event.changes.filter { it.pressed }
                                     if (pressed.size >= 2) {
                                         val span = (pressed[1].position - pressed[0].position)
@@ -241,51 +243,51 @@ fun AnalysisLineChart(
                                 else Modifier.semantics { contentDescription = chartDescription }
                             )
                     ) {
-                        val w     = size.width
-                        val h     = size.height
+                        val w = size.width
+                        val h = size.height
                         val count = allDates.size
 
                         fun iconPaint(size: TextUnit) = ChartTextPaint().apply {
-                            color       = markArgb
-                            textSize    = with(density) { size.toPx() }
-                            textAlign   = CENTER
+                            color = markArgb
+                            textSize = with(density) { size.toPx() }
+                            textAlign = CENTER
                             isAntiAlias = true
                         }
                         val markedIconPaint = iconPaint(ChartTextSize.MarkedDayIcon)
-                        val stackIconPaint  = iconPaint(ChartTextSize.StackIcon)
-                        val rowIconPaint    = iconPaint(ChartTextSize.RowIcon)
+                        val stackIconPaint = iconPaint(ChartTextSize.StackIcon)
+                        val rowIconPaint = iconPaint(ChartTextSize.RowIcon)
                         val badgePaint = ChartTextPaint().apply {
-                            textSize    = with(density) { ChartTextSize.BadgeDigit.toPx() }
-                            textAlign   = CENTER
+                            textSize = with(density) { ChartTextSize.BadgeDigit.toPx() }
+                            textAlign = CENTER
                             isAntiAlias = true
                             isBold = true
                         }
                         val markedDayIcon = monitoredSymptomIds.firstOrNull()
                             ?.let { id -> if (id == MARKED_DAY_SYMPTOM_ID) null else allSymptoms.find { it.id == id }?.icon }
                             ?: MARKED_DAY_ICON
-                        val xLabelSp    = if (largeWindow) ChartTextSize.AxisLabelLarge else ChartTextSize.AxisLabel
-                        val labelPaint  = ChartTextPaint().apply {
-                            color     = axisLabelColor
-                            textSize  = with(density) { xLabelSp.toPx() }
+                        val xLabelSp = if (largeWindow) ChartTextSize.AxisLabelLarge else ChartTextSize.AxisLabel
+                        val labelPaint = ChartTextPaint().apply {
+                            color = axisLabelColor
+                            textSize = with(density) { xLabelSp.toPx() }
                             textAlign = CENTER
                             isAntiAlias = true
                         }
                         val maxStackIcons = 3
                         val topLayout = symptomDayTopLayout(
-                            pxPerDp     = 1.dp.toPx(),
+                            pxPerDp = 1.dp.toPx(),
                             digitHeight = badgePaint.descent() - badgePaint.ascent(),
-                            iconAscent  = stackIconPaint.ascent(),
+                            iconAscent = stackIconPaint.ascent(),
                             iconDescent = stackIconPaint.descent(),
-                            iconCount   = maxStackIcons
+                            iconCount = maxStackIcons
                         )
                         val badgeRadius = topLayout.badgeRadius
 
                         fun dayTopHalfWidth(date: String): Float {
                             if (!showSymptoms || date !in markedDates) return 0f
-                            val event       = healthEventsByDate[date]
+                            val event = healthEventsByDate[date]
                             val isMarkedDay = event?.hasMarkedDay == true
-                            val badge       = symptomDayBadgeFeeling(symptomSeverityByDate[date], isMarkedDay)
-                            val icons       = healthEventIcons(event, allSymptoms)
+                            val badge = symptomDayBadgeFeeling(symptomSeverityByDate[date], isMarkedDay)
+                            val icons = healthEventIcons(event, allSymptoms)
                             return if (badge != null || isMarkedDay) {
                                 maxOf(
                                     if (badge != null) badgeRadius else 0f,
@@ -306,10 +308,10 @@ fun AnalysisLineChart(
                         val stepX = trendDayStep(count, w, inset)
 
                         fun xOf(dateIndex: Int) = trendDayX(dateIndex, count, w, inset)
-                        fun yOf(value: Float)   = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
+                        fun yOf(value: Float) = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
                         fun drawDayBand(i: Int, top: Float, height: Float, color: Color, toEdge: Boolean = false) {
-                            val x     = xOf(i)
-                            val left  = if (toEdge && i == 0) 0f else (x - stepX / 2f).coerceAtLeast(0f)
+                            val x = xOf(i)
+                            val left = if (toEdge && i == 0) 0f else (x - stepX / 2f).coerceAtLeast(0f)
                             val right = if (toEdge && i == count - 1) w else (x + stepX / 2f).coerceAtMost(w)
                             if (right > left) drawRect(color = color, topLeft = Offset(left, top), size = Size(right - left, height))
                         }
@@ -318,7 +320,7 @@ fun AnalysisLineChart(
                             allDates.forEachIndexed { i, date ->
                                 val activeMedsOnDay = medicationPeriods.filter { it.isActiveOnDate(date) }
                                 activeMedsOnDay.forEach { period ->
-                                    val color  = medicationCategoryColor(period.category, period.medicationName)
+                                    val color = medicationCategoryColor(period.category, period.medicationName)
                                     drawDayBand(i, 0f, h, color.copy(alpha = MedicationBandAlpha), toEdge = true)
                                 }
                             }
@@ -376,22 +378,22 @@ fun AnalysisLineChart(
                         if (showSymptoms && markedDates.isNotEmpty()) {
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
-                                    val x        = xOf(i)
+                                    val x = xOf(i)
                                     val severity = symptomSeverityByDate[date]
                                     val opacity: Float
                                     val strokeWidthPx: Float
                                     if (severity != null) {
                                         val t = (severity.coerceIn(1, 5) / 5f)
-                                        opacity       = 0.30f + t * 0.55f
+                                        opacity = 0.30f + t * 0.55f
                                         strokeWidthPx = (1f + 1.5f * t).dp.toPx()
                                     } else {
-                                        opacity       = 0.40f
+                                        opacity = 0.40f
                                         strokeWidthPx = 1.dp.toPx()
                                     }
                                     drawLine(
-                                        color       = markColor.copy(alpha = opacity),
-                                        start       = Offset(x, 0f),
-                                        end         = Offset(x, h),
+                                        color = markColor.copy(alpha = opacity),
+                                        start = Offset(x, 0f),
+                                        end = Offset(x, h),
                                         strokeWidth = strokeWidthPx
                                     )
                                 }
@@ -400,7 +402,7 @@ fun AnalysisLineChart(
 
                         activeSeries.forEachIndexed { _, chartSeries ->
                             val valueMap = valueByDateMap[chartSeries] ?: return@forEachIndexed
-                            val points   = allDates.mapIndexedNotNull { i, date ->
+                            val points = allDates.mapIndexedNotNull { i, date ->
                                 val v = valueMap[date] ?: return@mapIndexedNotNull null
                                 Pair(xOf(i), yOf(v))
                             }
@@ -441,7 +443,7 @@ fun AnalysisLineChart(
 
                             val peak = points.maxByOrNull { (_, y) -> -y } ?: points.first()
                             drawCircle(
-                                color  = chartSeries.color,
+                                color = chartSeries.color,
                                 radius = 3.5.dp.toPx(),
                                 center = Offset(peak.first, peak.second)
                             )
@@ -456,7 +458,7 @@ fun AnalysisLineChart(
                                     PollenSeverity.fromMeasured(v, chartSeries.indicator).color
                                 }
                                 drawCircle(
-                                    color  = sevColor,
+                                    color = sevColor,
                                     radius = 2.5.dp.toPx(),
                                     center = Offset(xOf(i), yOf(v))
                                 )
@@ -470,7 +472,7 @@ fun AnalysisLineChart(
                             }
                             if (badgeFeeling != null) {
                                 drawCircle(
-                                    color  = symptomFeelingColor(badgeFeeling),
+                                    color = symptomFeelingColor(badgeFeeling),
                                     radius = badgeRadius,
                                     center = Offset(x, badgeCenterY)
                                 )
@@ -484,9 +486,9 @@ fun AnalysisLineChart(
                                     drawChartText(drawContext.canvas, icon, x, topLayout.iconBaselines[idx], stackIconPaint)
                                 }
                             } else if (icons.isNotEmpty()) {
-                                val row     = icons.joinToString("")
+                                val row = icons.joinToString("")
                                 val halfRow = rowIconPaint.measureText(row) / 2f
-                                val rowX    = if (halfRow * 2 < w) x.coerceIn(halfRow, w - halfRow) else x
+                                val rowX = if (halfRow * 2 < w) x.coerceIn(halfRow, w - halfRow) else x
                                 drawChartText(drawContext.canvas, row, rowX, 12.dp.toPx(), rowIconPaint)
                             }
                         }
@@ -495,9 +497,9 @@ fun AnalysisLineChart(
                             val marker = SymptomDayMarkerPainter(this, chartSurface, markColor)
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
-                                    val x        = xOf(i)
+                                    val x = xOf(i)
                                     val severity = symptomSeverityByDate[date]
-                                    val event    = healthEventsByDate[date]
+                                    val event = healthEventsByDate[date]
 
                                     activeSeries.forEach { chartSeries ->
                                         if (chartSeries.indicator == null) return@forEach
@@ -508,10 +510,10 @@ fun AnalysisLineChart(
 
                                     val isMarkedDay = event?.hasMarkedDay == true
                                     drawSymptomDayTop(
-                                        x            = x,
-                                        isMarkedDay  = isMarkedDay,
+                                        x = x,
+                                        isMarkedDay = isMarkedDay,
                                         badgeFeeling = symptomDayBadgeFeeling(severity, isMarkedDay),
-                                        event        = event
+                                        event = event
                                     )
                                 }
                             }
@@ -522,20 +524,20 @@ fun AnalysisLineChart(
                             inBetweenSymptomDays(markedDates, allDates, symptomSeverityByDate, healthEventsByDate).forEach { day ->
                                 val x = xOf(day.leftIndex) + (xOf(day.rightIndex) - xOf(day.leftIndex)) * day.fraction
                                 drawLine(
-                                    color       = markColor.copy(alpha = 0.60f),
-                                    start       = Offset(x, 0f),
-                                    end         = Offset(x, h),
+                                    color = markColor.copy(alpha = 0.60f),
+                                    start = Offset(x, 0f),
+                                    end = Offset(x, h),
                                     strokeWidth = 1.dp.toPx(),
-                                    pathEffect  = dashEffect
+                                    pathEffect = dashEffect
                                 )
                                 drawSymptomDayTop(x, day.isMarkedDay, day.badgeFeeling, healthEventsByDate[day.date])
                             }
                         }
 
-                        val labelCount  = minOf(count, if (localZoom >= 2f) count else 7)
+                        val labelCount = minOf(count, if (localZoom >= 2f) count else 7)
                         val widestLabel = longestDateLabels.maxOf { labelPaint.measureText(it) }
                         val minLabelStep = if (stepX > 0f) ceil((widestLabel + 6.dp.toPx()) / stepX) else count.toFloat()
-                        val step        = maxOf(count.toFloat() / labelCount, minLabelStep, 1f)
+                        val step = maxOf(count.toFloat() / labelCount, minLabelStep, 1f)
                         trendLabelIndices(count, step, minLabelStep.toInt()).forEach { i ->
                             drawChartText(drawContext.canvas, dateLabels[i], xOf(i), h - 2.dp.toPx(), labelPaint)
                         }
@@ -546,12 +548,12 @@ fun AnalysisLineChart(
 
         Spacer(Modifier.height(6.dp))
         ChartLegend(
-            activeSeries      = activeSeries,
-            showSymptoms      = showSymptoms,
+            activeSeries = activeSeries,
+            showSymptoms = showSymptoms,
             healthEventsByDate = healthEventsByDate,
             medicationPeriods = medicationPeriods,
             monitoredSymptomIds = monitoredSymptomIds,
-            allSymptoms       = allSymptoms
+            allSymptoms = allSymptoms
         )
     }
 }
@@ -559,8 +561,8 @@ fun AnalysisLineChart(
 @Composable
 private fun YAxisUnitLabel(largeWindow: Boolean, modifier: Modifier = Modifier) {
     Text(
-        text     = AppStrings.get("season.unit", LocalAppLanguage.current),
-        color    = MaterialTheme.colorScheme.chartAxisLabel,
+        text = AppStrings.get("season.unit", LocalAppLanguage.current),
+        color = MaterialTheme.colorScheme.chartAxisLabel,
         fontSize = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel,
         maxLines = 1,
         softWrap = false,
@@ -572,22 +574,22 @@ private fun YAxisUnitLabel(largeWindow: Boolean, modifier: Modifier = Modifier) 
 
 @Composable
 private fun YAxisLabels(
-    axis:     TrendYAxis,
-    height:   Dp,
-    largeWindow: Boolean  = false,
+    axis: TrendYAxis,
+    height: Dp,
+    largeWindow: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val density    = LocalDensity.current
-    val vPadding   = 0.08f
-    val yLabelSp   = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel
+    val density = LocalDensity.current
+    val vPadding = 0.08f
+    val yLabelSp = if (largeWindow) ChartTextSize.ValueLabelLarge else ChartTextSize.ValueLabel
     val labelColor = MaterialTheme.colorScheme.chartAxisLabel.toArgb()
 
     Canvas(modifier = modifier.height(height)) {
         val canvasH = size.height
-        val paint   = ChartTextPaint().apply {
-            color       = labelColor
-            textSize    = with(density) { yLabelSp.toPx() }
-            textAlign   = RIGHT
+        val paint = ChartTextPaint().apply {
+            color = labelColor
+            textSize = with(density) { yLabelSp.toPx() }
+            textAlign = RIGHT
             isAntiAlias = true
         }
         axis.ticks.forEach { tick ->
@@ -600,12 +602,12 @@ private fun YAxisLabels(
 
 @Composable
 private fun ChartLegend(
-    activeSeries:      List<ChartSeries>,
-    showSymptoms:      Boolean,
+    activeSeries: List<ChartSeries>,
+    showSymptoms: Boolean,
     healthEventsByDate: Map<String, HealthEvent> = emptyMap(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     monitoredSymptomIds: Set<Long> = emptySet(),
-    allSymptoms:       List<SymptomRecord> = emptyList()
+    allSymptoms: List<SymptomRecord> = emptyList()
 ) {
     val markColor = MaterialTheme.colorScheme.symptomMark
     val lang = LocalAppLanguage.current
@@ -630,17 +632,17 @@ private fun ChartLegend(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = MaterialTheme.shapes.medium,
-        colors   = CardDefaults.cardColors(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
     ) {
         FlowRow(
-            modifier              = Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalArrangement   = Arrangement.spacedBy(Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
             activeSeries.forEach { s ->
@@ -656,7 +658,7 @@ private fun ChartLegend(
             }
             val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()
 
-            OhusereLegendItem(LOW,      severityRangeLabel(LOW, singleIndicator, lang))
+            OhusereLegendItem(LOW, severityRangeLabel(LOW, singleIndicator, lang))
             OhusereLegendItem(MODERATE, severityRangeLabel(MODERATE, singleIndicator, lang))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OhusereLegendItem(
@@ -668,8 +670,8 @@ private fun ChartLegend(
             }
             if (showSymptoms) {
                 LegendItem(
-                    color           = markColor,
-                    label           = AppStrings.get("chart.symptom_day", lang),
+                    color = markColor,
+                    label = AppStrings.get("chart.symptom_day", lang),
                     lineThicknessDp = 1.5f,
                     symptomDayMarker = true
                 )
@@ -678,7 +680,7 @@ private fun ChartLegend(
                     LegendItem(
                         color = markColor,
                         label = monitoredLabel,
-                        icon  = monitoredIcon
+                        icon = monitoredIcon
                     )
                 }
                 healthLegendItems.forEach { (icon, label) ->
@@ -690,8 +692,8 @@ private fun ChartLegend(
                     val color = medicationCategoryColor(med.category, med.medicationName)
                     val displayName = AppStrings.translateMedicationName(med.medicationName, lang, med.isCustom)
                     LegendItem(
-                        color  = color.copy(alpha = 0.40f),
-                        label  = "💊 $displayName",
+                        color = color.copy(alpha = 0.40f),
+                        label = "💊 $displayName",
                         isFill = true
                     )
                 }
@@ -703,8 +705,8 @@ private fun ChartLegend(
 @Composable
 internal fun SymptomFeelingLegendItem(label: String, modifier: Modifier = Modifier) {
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         val badgeSize = with(LocalDensity.current) { ChartTextSize.BadgeDiameter.toDp() }
@@ -712,7 +714,7 @@ internal fun SymptomFeelingLegendItem(label: String, modifier: Modifier = Modifi
             SymptomFeelingColors.indices.forEach { idx ->
                 val feeling = idx + 1
                 Box(
-                    modifier         = Modifier
+                    modifier = Modifier
                         .size(badgeSize)
                         .clip(CircleShape)
                         .background(symptomFeelingColor(feeling))
@@ -720,17 +722,17 @@ internal fun SymptomFeelingLegendItem(label: String, modifier: Modifier = Modifi
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text       = "$feeling",
-                        color      = symptomFeelingTextColor(feeling),
-                        style      = MaterialTheme.typography.feelingBadgeDigit
+                        text = "$feeling",
+                        color = symptomFeelingTextColor(feeling),
+                        style = MaterialTheme.typography.feelingBadgeDigit
                     )
                 }
             }
         }
         Text(
-            text       = label,
-            style      = MaterialTheme.typography.labelSmall,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
             fontWeight = FontWeight.Medium
         )
     }
@@ -738,30 +740,30 @@ internal fun SymptomFeelingLegendItem(label: String, modifier: Modifier = Modifi
 
 @Composable
 private fun LegendItem(
-    color:           Color,
-    label:           String,
-    dashed:          Boolean = false,
-    lineThicknessDp: Float?  = null,
-    isFill:          Boolean = false,
-    icon:            String? = null,
+    color: Color,
+    label: String,
+    dashed: Boolean = false,
+    lineThicknessDp: Float? = null,
+    isFill: Boolean = false,
+    icon: String? = null,
     symptomDayMarker: Boolean = false
 ) {
     Row(
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         when {
             icon != null -> {
                 Text(
-                    text       = icon,
-                    style      = MaterialTheme.typography.labelMedium
+                    text = icon,
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
             label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
                 Text(
-                    text       = MARKED_DAY_ICON,
-                    style      = MaterialTheme.typography.titleSmall,
-                    color      = color,
+                    text = MARKED_DAY_ICON,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = color,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
@@ -783,9 +785,9 @@ private fun LegendItem(
             }
         }
         Text(
-            text       = label,
-            style      = MaterialTheme.typography.labelSmall,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
             fontWeight = if (dashed) FontWeight.Normal else FontWeight.Medium
         )
     }
@@ -800,12 +802,12 @@ private fun LegendLineSwatch(color: Color, thicknessDp: Float, dashed: Boolean, 
             .then(if (symptomDayMarker) Modifier.testTag("symptom-day-legend-marker") else Modifier)
     ) {
         drawLine(
-            color       = color,
-            start       = Offset(0f, size.height / 2f),
-            end         = Offset(size.width, size.height / 2f),
+            color = color,
+            start = Offset(0f, size.height / 2f),
+            end = Offset(size.width, size.height / 2f),
             strokeWidth = thicknessDp.dp.toPx(),
-            cap         = StrokeCap.Round,
-            pathEffect  = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
+            cap = StrokeCap.Round,
+            pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
         )
         if (symptomDayMarker) with(SymptomDayMarkerPainter(this, haloColor, color)) { draw(size.width / 2f, size.height / 2f) }
     }
@@ -814,15 +816,15 @@ private fun LegendLineSwatch(color: Color, thicknessDp: Float, dashed: Boolean, 
 @Composable
 private fun OhusereLegendItem(severity: PollenSeverity, label: String, modifier: Modifier = Modifier) {
     Row(
-        modifier              = modifier,
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         OhuseirePollenLevelBadge(severity = severity, sizeDp = 12)
         Text(
-            text       = label,
-            style      = MaterialTheme.typography.labelSmall,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
             fontWeight = FontWeight.Medium
         )
     }
@@ -831,11 +833,11 @@ private fun OhusereLegendItem(severity: PollenSeverity, label: String, modifier:
 @Composable
 private fun EmptyChartPlaceholder(modifier: Modifier) {
     Box(
-        modifier         = modifier.height(120.dp),
+        modifier = modifier.height(120.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text  = AppStrings.get("analysis.no_data_period", LocalAppLanguage.current),
+            text = AppStrings.get("analysis.no_data_period", LocalAppLanguage.current),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.cardHintText(0.45f)
         )

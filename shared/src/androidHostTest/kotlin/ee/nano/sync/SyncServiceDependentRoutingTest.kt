@@ -76,9 +76,15 @@ class SyncServiceDependentRoutingTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         service = syncService(
-            context = mockk<Context>(relaxed = true), scope = scope, profileStore = mockk<UserProfileStore>(relaxed = true),
-            medications = FakeMedicationRepository(), firebase = FakeFirebaseProvider.online(mockk<FirebaseAuth>(relaxed = true), db),
-            pendingCleanups = queue, writeOrder = order, accountDeletionGuard = guard, clock = clock
+            context = mockk<Context>(relaxed = true),
+            scope = scope,
+            profileStore = mockk<UserProfileStore>(relaxed = true),
+            medications = FakeMedicationRepository(),
+            firebase = FakeFirebaseProvider.online(mockk<FirebaseAuth>(relaxed = true), db),
+            pendingCleanups = queue,
+            writeOrder = order,
+            accountDeletionGuard = guard,
+            clock = clock
         )
         scope.runCurrent()
         currentUid().value = ME
@@ -173,7 +179,8 @@ class SyncServiceDependentRoutingTest {
     @Test
     fun `a held write whose delete was issued and acknowledged before it ran recreates nothing`() {
         val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
-        val deletes = remoteCleanupFlusher(service, FakeUserProfileRepository(), pendingCleanups = queue, scope = scope.backgroundScope, writeOrder = order).remoteDeletes
+        val deletes =
+            remoteCleanupFlusher(service, FakeUserProfileRepository(), pendingCleanups = queue, scope = scope.backgroundScope, writeOrder = order).remoteDeletes
         service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
         scope.runCurrent()
 
@@ -218,7 +225,11 @@ class SyncServiceDependentRoutingTest {
     fun `two remote-only edits before the list loads end with the newer one on the server`() {
         val course = document(dependentRoot, "medicationEntries", 900L)
         val payloads = mutableListOf<Map<String, Any?>>()
-        every { course.set(any<Map<String, Any?>>()) } answers { @Suppress("UNCHECKED_CAST") payloads += firstArg<Any>() as Map<String, Any?>; Tasks.forResult(null) }
+        every { course.set(any<Map<String, Any?>>()) } answers {
+            @Suppress("UNCHECKED_CAST")
+            payloads += firstArg<Any>() as Map<String, Any?>
+            Tasks.forResult(null)
+        }
         val entry = MedicationEntry(id = 900L, medicationId = 40L, startDate = DAY, targetUid = DEP)
 
         service.uploadMedicationEntry(DEP, entry.copy(notes = "older"), null, remoteOnly = true)
@@ -233,7 +244,10 @@ class SyncServiceDependentRoutingTest {
     fun `a write of a record held back waits behind it, also once the person is known`() {
         val course = document(dependentRoot, "medicationEntries", 900L)
         val payloads = mutableListOf<Any?>()
-        every { course.set(any<Map<String, Any?>>()) } answers { payloads += firstArg<Map<String, Any?>>()["notes"]; Tasks.forResult(null) }
+        every { course.set(any<Map<String, Any?>>()) } answers {
+            payloads += firstArg<Map<String, Any?>>()["notes"]
+            Tasks.forResult(null)
+        }
         val entry = MedicationEntry(id = 900L, medicationId = 40L, startDate = DAY, targetUid = DEP)
 
         service.uploadMedicationEntry(DEP, entry.copy(notes = "held"), null, remoteOnly = true)
@@ -341,7 +355,12 @@ class SyncServiceDependentRoutingTest {
         val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
         serverListsDependent()
         val release = CompletableDeferred<Unit>()
-        scope.launch(start = UNDISPATCHED) { guard.runIfFree(Unit) { release.await(); guard.remoteFinished() } }
+        scope.launch(start = UNDISPATCHED) {
+            guard.runIfFree(Unit) {
+                release.await()
+                guard.remoteFinished()
+            }
+        }
 
         service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
         currentUid().value = "new-anonymous"
@@ -355,7 +374,12 @@ class SyncServiceDependentRoutingTest {
     fun `after a deletion that left its rows on the device no live write is sent`() {
         val fact = document(dependentRoot, "medicationTakenLogs", FACT_ID)
         serverListsDependent()
-        runBlocking { guard.runIfFree(Unit) { guard.remoteFinished(); guard.localWipeFailed() } }
+        runBlocking {
+            guard.runIfFree(Unit) {
+                guard.remoteFinished()
+                guard.localWipeFailed()
+            }
+        }
 
         service.uploadMedicationTakenLog(DEP, takenLog, remoteOnly = true)
         scope.runCurrent()

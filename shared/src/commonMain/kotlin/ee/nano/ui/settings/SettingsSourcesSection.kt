@@ -32,29 +32,29 @@ internal fun SettingsSourcesSection(lang: AppLanguage, onOpen: (String) -> Unit)
 @Composable
 internal fun SourceCredits(lang: AppLanguage, modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     Column(
-        modifier            = modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+        modifier = modifier.fillMaxWidth().padding(vertical = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text     = AppStrings.get("settings.attribution.title", lang),
+            text = AppStrings.get("settings.attribution.title", lang),
             modifier = Modifier.semantics { heading() },
-            style    = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         SourceLink(
-            text       = AppStrings.get("settings.attribution.measured", lang),
+            text = AppStrings.get("settings.attribution.measured", lang),
             clickLabel = AppStrings.get("pollen.source.open_site", lang),
-            onClick    = { onOpen(OHUSEIRE_URL) }
+            onClick = { onOpen(OHUSEIRE_URL) }
         )
         SourceLink(
-            text       = AppStrings.get("settings.attribution.forecast", lang),
+            text = AppStrings.get("settings.attribution.forecast", lang),
             clickLabel = AppStrings.get("settings.attribution.open_meteo_open", lang),
-            onClick    = { onOpen(OPEN_METEO_URL) }
+            onClick = { onOpen(OPEN_METEO_URL) }
         )
         Text(
-            text      = camsAttribution(lang, DateUtils.today(LocalAppClock.current).take(4)),
-            style     = MaterialTheme.typography.bodySmall,
-            color     = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = camsAttribution(lang, DateUtils.today(LocalAppClock.current).take(4)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -70,9 +70,9 @@ private fun SourceLink(text: String, clickLabel: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text      = text,
-            style     = MaterialTheme.typography.bodySmall,
-            color     = MaterialTheme.colorScheme.primary,
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center
         )
     }

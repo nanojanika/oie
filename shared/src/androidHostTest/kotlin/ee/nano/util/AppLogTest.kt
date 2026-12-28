@@ -26,8 +26,14 @@ class AppLogTest {
         record(debug = false)
         var built = false
 
-        AppLog.d("T") { built = true; "Synced reminder for Mari at 08:00" }
-        AppLog.i("T") { built = true; "entry 7" }
+        AppLog.d("T") {
+            built = true
+            "Synced reminder for Mari at 08:00"
+        }
+        AppLog.i("T") {
+            built = true
+            "entry 7"
+        }
 
         assertTrue(lines.isEmpty())
         assertEquals(false, built)
@@ -52,7 +58,10 @@ class AppLogTest {
         var detailBuilt = false
         val error = IllegalStateException("PERMISSION_DENIED on marks/uid-123/diaryEntries/7")
 
-        AppLog.w("T", "DiaryEntry upload failed", error) { detailBuilt = true; "entry 7 of uid-123" }
+        AppLog.w("T", "DiaryEntry upload failed", error) {
+            detailBuilt = true
+            "entry 7 of uid-123"
+        }
         AppLog.e("T", "Load failed")
 
         assertEquals(

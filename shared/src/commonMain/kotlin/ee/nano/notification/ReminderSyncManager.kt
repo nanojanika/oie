@@ -199,7 +199,9 @@ class ReminderSyncManager(
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
                                 reminders.scheduleReminder(
-                                    entry, record?.name.orEmpty(), personName,
+                                    entry,
+                                    record?.name.orEmpty(),
+                                    personName,
                                     isCustom = record?.isCustom == true
                                 )
                             }
@@ -213,7 +215,9 @@ class ReminderSyncManager(
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
                                 reminders.cancelAndScheduleNext(
-                                    entry, record?.name.orEmpty(), personName,
+                                    entry,
+                                    record?.name.orEmpty(),
+                                    personName,
                                     isCustom = record?.isCustom == true
                                 )
                             }
@@ -303,34 +307,36 @@ class ReminderSyncManager(
         val isOwn = reminderContext.subjectKind == MedicationSubjectKind.OWN
         if (isOwn && reminderContext.subjectUid.isEmpty()) return
 
-        scope.launch(ioDispatcher) { ownRoomLock.withLock {
-            val targetUid = when (reminderContext.subjectKind) {
-                MedicationSubjectKind.OWN -> null
-                else -> reminderContext.reminderTargetUid ?: reminderContext.subjectUid
-            }
-            val localEntries = if (targetUid == null) {
-                medications.getActiveMedicationEntriesOwn(today)
-            } else {
-                medications.getActiveMedicationEntriesTarget(targetUid, today)
-            }
-            val staleLocalEntries = localEntries.filter { localEntry ->
-                localEntry.syncState == SYNCED &&
-                    localEntry.reminderEnabled &&
-                    localEntry.statusOn(today) != COMPLETED &&
-                    localEntry.remoteId != null &&
-                    localEntry.remoteId !in activeRemoteIds
-            }
-            val courses = if (targetUid == null) ownCollections.value[OWN_COURSES] else personCourses.value[targetUid]
-            if (courses?.fromServer == false || (courses == null && targetUid == null)) return@withLock
-            val person = targetUid ?: reminderContext.subjectUid
-            staleLocalEntries
-                .filter { courses == null || it.remoteId !in courses.ids }
-                .filterNot { deletedByAccountDeletion(person, requireNotNull(it.remoteId)) }
-                .forEach { staleEntry ->
-                    reminders.cancelReminder(staleEntry)
-                    AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
+        scope.launch(ioDispatcher) {
+            ownRoomLock.withLock {
+                val targetUid = when (reminderContext.subjectKind) {
+                    MedicationSubjectKind.OWN -> null
+                    else -> reminderContext.reminderTargetUid ?: reminderContext.subjectUid
                 }
-        } }
+                val localEntries = if (targetUid == null) {
+                    medications.getActiveMedicationEntriesOwn(today)
+                } else {
+                    medications.getActiveMedicationEntriesTarget(targetUid, today)
+                }
+                val staleLocalEntries = localEntries.filter { localEntry ->
+                    localEntry.syncState == SYNCED &&
+                        localEntry.reminderEnabled &&
+                        localEntry.statusOn(today) != COMPLETED &&
+                        localEntry.remoteId != null &&
+                        localEntry.remoteId !in activeRemoteIds
+                }
+                val courses = if (targetUid == null) ownCollections.value[OWN_COURSES] else personCourses.value[targetUid]
+                if (courses?.fromServer == false || (courses == null && targetUid == null)) return@withLock
+                val person = targetUid ?: reminderContext.subjectUid
+                staleLocalEntries
+                    .filter { courses == null || it.remoteId !in courses.ids }
+                    .filterNot { deletedByAccountDeletion(person, requireNotNull(it.remoteId)) }
+                    .forEach { staleEntry ->
+                        reminders.cancelReminder(staleEntry)
+                        AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
+                    }
+            }
+        }
     }
 
     private fun scheduleSynced(reminderContext: ReminderContext, remote: MedicationEntry, adopted: MedicationEntry?, today: String) {

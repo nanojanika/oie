@@ -131,7 +131,10 @@ internal class FakeLocalDataWipe(
 
     override suspend fun deleteSyncedTargetCourses(targetUid: String, gone: List<OwnCourseIdentity>): List<SweptTargetCourse> {
         targetCourseDeletions += targetUid to gone
-        nextTargetCourseFailure?.let { nextTargetCourseFailure = null; throw it }
+        nextTargetCourseFailure?.let {
+            nextTargetCourseFailure = null
+            throw it
+        }
         val repo = medications ?: return emptyList()
         return gone.mapNotNull { identity ->
             val row = repo.getMedicationEntryByRemoteIdAndTarget(identity.docId, targetUid)?.takeIf { isCourse(it, identity, repo) }
@@ -160,7 +163,8 @@ internal class FakeLocalDataWipe(
 
     private suspend fun isCourse(row: MedicationEntry, identity: OwnCourseIdentity, repo: FakeMedicationRepository): Boolean {
         val name = repo.getMedicationRecord(row.medicationId)?.name
-        return row.createdAt == identity.createdAt || (row.startDate == identity.startDate && identity.medicationName != null && name == identity.medicationName)
+        return row.createdAt == identity.createdAt ||
+            (row.startDate == identity.startDate && identity.medicationName != null && name == identity.medicationName)
     }
 
     private companion object {

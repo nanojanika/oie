@@ -28,12 +28,12 @@ import ee.nano.util.AppLog
 internal const val CLOUD_ANSWER_WAIT_MS = 5_000L
 
 class EffectivenessEvidenceRepositoryImpl(
-    private val records:              PersonRecordsReader,
-    private val symptomCatalog:       ISymptomCatalogRepository,
+    private val records: PersonRecordsReader,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val medicationRepository: IMedicationRepository,
-    private val syncAuth:             SyncAuthState,
-    private val linkedChildrenData:   LinkedChildrenData,
-    private val readiness:            SyncReadinessSource
+    private val syncAuth: SyncAuthState,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val readiness: SyncReadinessSource
 ) : IEffectivenessEvidenceRepository {
 
     private val loadedContentLock = SynchronizedObject()
@@ -50,8 +50,8 @@ class EffectivenessEvidenceRepositoryImpl(
 
     override suspend fun getEvidenceInRange(
         startDate: String,
-        endDate:   String,
-        target:    PersonTarget
+        endDate: String,
+        target: PersonTarget
     ): Result<EffectivenessEvidence> {
         return try {
             val loaded = contentNow(target)
@@ -121,9 +121,13 @@ class EffectivenessEvidenceRepositoryImpl(
             }
         is PersonTarget.LinkedChild -> combine(
             listOf(
-                syncAuth.isAvailable, syncAuth.currentUid, linkedChildrenData.childrenDiaryDetails, linkedChildrenData.childrenSymptomMarks,
+                syncAuth.isAvailable,
+                syncAuth.currentUid,
+                linkedChildrenData.childrenDiaryDetails,
+                linkedChildrenData.childrenSymptomMarks,
                 linkedChildrenData.childrenMedicationEntries,
-                linkedChildrenData.childrenMedicationRecords, linkedChildrenData.childrenEvidenceErrors
+                linkedChildrenData.childrenMedicationRecords,
+                linkedChildrenData.childrenEvidenceErrors
             )
         ) { contentNow(target) }
     }.distinctUntilChanged()
@@ -150,8 +154,8 @@ class EffectivenessEvidenceRepositoryImpl(
 
     private suspend fun fetchRemoteEvidence(
         start: String,
-        end:   String,
-        uid:   String
+        end: String,
+        uid: String
     ): Result<EffectivenessEvidence> {
         if (!syncAuth.isAvailable.value) {
             return Result.Error("Synchronized evidence is unavailable")
@@ -175,7 +179,7 @@ class EffectivenessEvidenceRepositoryImpl(
         val symptomMarksByChild = linkedChildrenData.childrenSymptomMarks.value
         val medicationEntriesByChild = linkedChildrenData.childrenMedicationEntries.value
         val medicationRecordsByChild = linkedChildrenData.childrenMedicationRecords.value
-        
+
         val diaryDetails = diaryDetailsByChild.getValue(uid)
         val symptomMarks = symptomMarksByChild.getValue(uid)
         val medicationEntries = medicationEntriesByChild.getValue(uid)
@@ -219,7 +223,7 @@ class EffectivenessEvidenceRepositoryImpl(
             .toList()
 
         val filteredMarks = symptomMarks.filter { it.marked && it.date in start..end }
-        
+
         return Result.Success(
             EffectivenessEvidence(
                 diaryEntries = filteredEntries,

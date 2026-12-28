@@ -32,19 +32,19 @@ class PollenRepository(
 ) : IPollenRepository {
 
     override suspend fun getPollenData(
-        range:   String,
+        range: String,
         station: PollenStation
     ): List<PollenMeasurement> = fetch(MEASURED_INDICATORS, range, station)
 
     override suspend fun getPollenDataCustom(
         indicators: String,
-        range:      String,
-        station:    PollenStation
+        range: String,
+        station: PollenStation
     ): List<PollenMeasurement> = fetch(indicators, range, station)
 
     override suspend fun getPollenDataForMonth(
-        year:    Int,
-        month:   Int,
+        year: Int,
+        month: Int,
         station: PollenStation
     ): List<PollenMeasurement> {
         val lastDay = YearMonth(year, month).numberOfDays
@@ -56,9 +56,9 @@ class PollenRepository(
 
     private suspend fun fetch(
         indicators: String,
-        range:      String,
-        station:    PollenStation,
-        fresh:      Boolean = false
+        range: String,
+        station: PollenStation,
+        fresh: Boolean = false
     ): List<PollenMeasurement> {
         val request = Request(indicators, station, fresh)
         val rows = request.rows(range)
@@ -184,7 +184,7 @@ class PollenRepository(
     }
 
     override suspend fun getPollenDataFresh(
-        range:   String,
+        range: String,
         station: PollenStation
     ): List<PollenMeasurement> = fetch(MEASURED_INDICATORS, range, station, fresh = true)
 

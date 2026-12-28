@@ -29,7 +29,9 @@ class DayMarkAuthorShownTest {
     val composeRule = createComposeRule()
 
     private val childView = EntryAuthors.of(
-        ownUid = CHILD, ownNickname = "Mari", children = emptyList(),
+        ownUid = CHILD,
+        ownNickname = "Mari",
+        children = emptyList(),
         parents = listOf(LinkedParent(uid = PARENT, nickname = "Ema", avatar = "👩"))
     )
 
@@ -37,17 +39,17 @@ class DayMarkAuthorShownTest {
         CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET, LocalEntryAuthors provides childView) {
             MaterialTheme {
                 SymptomMarkNoteDialog(
-                    date               = DAY,
-                    text               = "note",
-                    existingLocalMark  = null,
+                    date = DAY,
+                    text = "note",
+                    existingLocalMark = null,
                     existingRemoteMark = SymptomMark(id = 5L, date = DAY, notes = "note", createdAt = 1, authorUid = authorUid),
-                    isChildContext     = false,
-                    stationId          = PollenStation.DEFAULT.id,
-                    onStationChange    = {},
-                    onTextChange       = {},
-                    onSave             = {},
-                    onDelete           = {},
-                    onDismiss          = {}
+                    isChildContext = false,
+                    stationId = PollenStation.DEFAULT.id,
+                    onStationChange = {},
+                    onTextChange = {},
+                    onSave = {},
+                    onDelete = {},
+                    onDismiss = {}
                 )
             }
         }

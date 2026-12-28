@@ -29,7 +29,10 @@ class DatePickerLocaleTest {
         val locale = datePickerLocale(lang)
         return inputPattern(
             DateTimeFormatterBuilder.getLocalizedDateTimePattern(
-                FormatStyle.SHORT, null, Chronology.ofLocale(locale), locale
+                FormatStyle.SHORT,
+                null,
+                Chronology.ofLocale(locale),
+                locale
             )
         )
     }

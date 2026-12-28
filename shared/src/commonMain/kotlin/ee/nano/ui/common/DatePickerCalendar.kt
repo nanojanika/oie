@@ -92,15 +92,15 @@ internal fun DatePickerState.showMonth(target: PickerMonth) {
 
 @Composable
 internal fun DatePickerCalendar(
-    state:       DatePickerState,
-    title:       String,
-    lang:        AppLanguage,
-    today:       String,
-    formatter:   DatePickerFormatter,
-    locale:      CalendarLocale,
+    state: DatePickerState,
+    title: String,
+    lang: AppLanguage,
+    today: String,
+    formatter: DatePickerFormatter,
+    locale: CalendarLocale,
     onDayChosen: (Long) -> Unit,
-    modifier:    Modifier = Modifier,
-    headline:    @Composable () -> Unit
+    modifier: Modifier = Modifier,
+    headline: @Composable () -> Unit
 ) {
     val colors = DatePickerDefaults.colors()
     val shown = PickerMonth.ofMillis(state.displayedMonthMillis)
@@ -111,15 +111,15 @@ internal fun DatePickerCalendar(
     Column(modifier.verticalScroll(rememberScrollState())) {
         CompositionLocalProvider(LocalAppLanguage provides lang) {
             Text(
-                text     = title,
+                text = title,
                 modifier = Modifier
                     .padding(start = Spacing.xl, end = Spacing.md, top = Spacing.lg)
                     .semantics { heading() },
-                style    = MaterialTheme.typography.labelLarge,
-                color    = colors.titleContentColor
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.titleContentColor
             )
             Row(
-                modifier          = Modifier.fillMaxWidth().padding(end = Spacing.md),
+                modifier = Modifier.fillMaxWidth().padding(end = Spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
@@ -132,23 +132,23 @@ internal fun DatePickerCalendar(
             HorizontalDivider(color = colors.dividerColor)
             Column(Modifier.padding(horizontal = Spacing.md)) {
                 MonthNavigationHeader(
-                    year            = shown.year,
-                    month           = shown.month,
-                    monthLabel      = DateUtils.formatMonthLabel(shown.year, shown.month, lang),
-                    onPrev          = toPrev,
-                    onNext          = toNext,
+                    year = shown.year,
+                    month = shown.month,
+                    monthLabel = DateUtils.formatMonthLabel(shown.year, shown.month, lang),
+                    onPrev = toPrev,
+                    onNext = toNext,
                     onMonthSelected = { year, month -> state.showMonth(PickerMonth(year.coerceIn(state.yearRange), month)) }
                 )
                 WeekdayRow(lang, colors)
                 MonthDays(
-                    shown       = shown,
-                    state       = state,
-                    today       = today,
-                    formatter   = formatter,
-                    locale      = locale,
-                    colors      = colors,
+                    shown = shown,
+                    state = state,
+                    today = today,
+                    formatter = formatter,
+                    locale = locale,
+                    colors = colors,
                     onDayChosen = onDayChosen,
-                    modifier    = Modifier
+                    modifier = Modifier
                         .testTag(DATE_PICKER_MONTH_GRID_TAG)
                         .monthSwipe(onPrev = { currentToPrev() }, onNext = { currentToNext() })
                 )
@@ -161,17 +161,17 @@ internal fun DatePickerCalendar(
 private fun WeekdayRow(lang: AppLanguage, colors: DatePickerColors) {
     val names = weekdayNames(lang)
     Row(
-        modifier          = Modifier.fillMaxWidth().heightIn(min = WEEKDAY_ROW_HEIGHT).testTag(DATE_PICKER_WEEKDAY_ROW_TAG),
+        modifier = Modifier.fillMaxWidth().heightIn(min = WEEKDAY_ROW_HEIGHT).testTag(DATE_PICKER_WEEKDAY_ROW_TAG),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppStrings.weekdays(lang).forEachIndexed { index, letter ->
             Text(
-                text      = letter,
-                modifier  = Modifier.weight(1f).semantics { contentDescription = names[index] },
-                style     = MaterialTheme.typography.bodyLarge,
-                color     = colors.weekdayContentColor,
+                text = letter,
+                modifier = Modifier.weight(1f).semantics { contentDescription = names[index] },
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.weekdayContentColor,
                 textAlign = TextAlign.Center,
-                maxLines  = 1
+                maxLines = 1
             )
         }
     }
@@ -179,14 +179,14 @@ private fun WeekdayRow(lang: AppLanguage, colors: DatePickerColors) {
 
 @Composable
 private fun MonthDays(
-    shown:       PickerMonth,
-    state:       DatePickerState,
-    today:       String,
-    formatter:   DatePickerFormatter,
-    locale:      CalendarLocale,
-    colors:      DatePickerColors,
+    shown: PickerMonth,
+    state: DatePickerState,
+    today: String,
+    formatter: DatePickerFormatter,
+    locale: CalendarLocale,
+    colors: DatePickerColors,
     onDayChosen: (Long) -> Unit,
-    modifier:    Modifier = Modifier
+    modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     val firstDay = LocalDate(shown.year, shown.month, 1)
@@ -205,13 +205,13 @@ private fun MonthDays(
                         val isToday = DateUtils.utcMillisToIso(millis) == today
                         val date = formatter.formatDate(millis, locale, forContentDescription = true).orEmpty()
                         PickerDay(
-                            day         = day,
-                            selected    = state.selectedDateMillis == millis,
-                            isToday     = isToday,
-                            enabled     = pickableYear && state.selectableDates.isSelectableDate(millis),
+                            day = day,
+                            selected = state.selectedDateMillis == millis,
+                            isToday = isToday,
+                            enabled = pickableYear && state.selectableDates.isSelectableDate(millis),
                             description = if (isToday) "$date, $todayLabel" else date,
-                            colors      = colors,
-                            onClick     = { onDayChosen(millis) }
+                            colors = colors,
+                            onClick = { onDayChosen(millis) }
                         )
                     } else {
                         Spacer(Modifier.weight(1f).height(DAY_CELL_HEIGHT))
@@ -224,13 +224,13 @@ private fun MonthDays(
 
 @Composable
 private fun RowScope.PickerDay(
-    day:         Int,
-    selected:    Boolean,
-    isToday:     Boolean,
-    enabled:     Boolean,
+    day: Int,
+    selected: Boolean,
+    isToday: Boolean,
+    enabled: Boolean,
     description: String,
-    colors:      DatePickerColors,
-    onClick:     () -> Unit
+    colors: DatePickerColors,
+    onClick: () -> Unit
 ) {
     val interactions = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.small
@@ -242,22 +242,22 @@ private fun RowScope.PickerDay(
         else                -> colors.dayContentColor
     }
     Box(
-        modifier         = Modifier
+        modifier = Modifier
             .weight(1f)
             .height(DAY_CELL_HEIGHT)
             .selectable(
-                selected          = selected,
+                selected = selected,
                 interactionSource = interactions,
-                indication        = null,
-                enabled           = enabled,
-                role              = Role.Button,
-                onClick           = onClick
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
             )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         Box(
-            modifier         = Modifier
+            modifier = Modifier
                 .size(DAY_MARK_SIZE)
                 .clip(shape)
                 .then(
@@ -275,10 +275,10 @@ private fun RowScope.PickerDay(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text     = day.toString(),
+                text = day.toString(),
                 modifier = Modifier.clearAndSetSemantics { },
-                style    = MaterialTheme.typography.bodyLarge,
-                color    = textColor,
+                style = MaterialTheme.typography.bodyLarge,
+                color = textColor,
                 maxLines = 1,
                 softWrap = false
             )
@@ -289,12 +289,12 @@ private fun RowScope.PickerDay(
 @Composable
 internal fun DatePickerHeadline(text: String, isError: Boolean, modifier: Modifier = Modifier) {
     Text(
-        text     = text,
+        text = text,
         modifier = modifier
             .padding(start = Spacing.xl, bottom = Spacing.md)
             .then(if (isError) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
-        style    = MaterialTheme.typography.headlineLarge,
-        color    = if (isError) MaterialTheme.colorScheme.error else LocalContentColor.current
+        style = MaterialTheme.typography.headlineLarge,
+        color = if (isError) MaterialTheme.colorScheme.error else LocalContentColor.current
     )
 }
 

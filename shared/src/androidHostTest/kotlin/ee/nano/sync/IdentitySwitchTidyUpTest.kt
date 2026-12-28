@@ -104,10 +104,17 @@ class IdentitySwitchTidyUpTest {
     }
 
     private fun tidyUp(wipe: ILocalDataWipe = LocalDataWipeImpl(dao), guard: AccountDeletionGuard = AccountDeletionGuard(deletedMarks = backup)) =
-        IdentitySwitchTidyUp(sync, store, outbox, LocalPersonCopyRemoval(reminders, wipe), adoption, TidyUpQueues({
-            if (++flushes == 2) secondFlush.complete(Unit)
-            Job()
-        }, guard, DeletedMarksWriteBack(guard.deletedMarks, guard, writer, store::dependentsToAdopt)))
+        IdentitySwitchTidyUp(
+            sync,
+            store,
+            outbox,
+            LocalPersonCopyRemoval(reminders, wipe),
+            adoption,
+            TidyUpQueues({
+                if (++flushes == 2) secondFlush.complete(Unit)
+                Job()
+            }, guard, DeletedMarksWriteBack(guard.deletedMarks, guard, writer, store::dependentsToAdopt))
+        )
 
     private suspend fun restoredPhoneSwitchedToB() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
@@ -115,13 +122,20 @@ class IdentitySwitchTidyUpTest {
         dayMarks.insertSymptomMark(SymptomMark(id = 2, date = DAY, notes = "🤧", createdAt = 1, targetUid = "dep"))
         dayMarks.insertSymptomMark(SymptomMark(id = 3, date = DAY, notes = "🤧", createdAt = 1, targetUid = "kid"))
         medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Kid's", isCustom = true, targetUid = "kid"))
-        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY, targetUid = "kid", reminderEnabled = true, remoteId = 55))
+        medications.insertMedicationEntryWithFreshId(
+            MedicationEntry(id = 50, medicationId = 40, startDate = DAY, targetUid = "kid", reminderEnabled = true, remoteId = 55)
+        )
         outbox.getPendingRows().forEach { outbox.markSynced(it) }
-        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9, survivorId = 1, targetUid = "kid"))
+        dao.insertPendingRemoteCleanup(
+            PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9, survivorId = 1, targetUid = "kid")
+        )
         store.setKnownDependentIds("uid-a", setOf("dep"))
         store.setShownMessageIds("uid-a", setOf("m@1"))
-        store.savePersonName("dep", "Vanaema"); store.savePersonType("dep", TYPE_DEPENDENT); store.savePersonAvatar("dep", "👵")
-        store.savePersonName("kid", "Mia"); store.savePersonType("kid", TYPE_CHILD)
+        store.savePersonName("dep", "Vanaema")
+        store.savePersonType("dep", TYPE_DEPENDENT)
+        store.savePersonAvatar("dep", "👵")
+        store.savePersonName("kid", "Mia")
+        store.savePersonType("kid", TYPE_CHILD)
         store.setFirebaseUid("uid-b")
         sync.currentUid.value = "uid-b"
     }
@@ -181,7 +195,9 @@ class IdentitySwitchTidyUpTest {
     private fun dependentDeletedByAnAccountDeletion() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
         sync.currentUid.value = "uid-a"
-        store.savePersonName("dep", "Vanaema"); store.savePersonType("dep", TYPE_DEPENDENT); store.savePersonAvatar("dep", "👵")
+        store.savePersonName("dep", "Vanaema")
+        store.savePersonType("dep", TYPE_DEPENDENT)
+        store.savePersonAvatar("dep", "👵")
         store.addDependentsToAdopt(setOf("dep"))
     }
 
@@ -190,7 +206,12 @@ class IdentitySwitchTidyUpTest {
         dependentDeletedByAnAccountDeletion()
         val guard = AccountDeletionGuard()
         val release = CompletableDeferred<Unit>()
-        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        val deletion = launch {
+            guard.runIfFree(false) {
+                release.await()
+                false
+            }
+        }
         runCurrent()
         tidyUp(guard = guard).start(backgroundScope)
         runCurrent()
@@ -238,7 +259,12 @@ class IdentitySwitchTidyUpTest {
         writeAnswer = {}
         val guard = AccountDeletionGuard(deletedMarks = backup)
         val release = CompletableDeferred<Unit>()
-        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        val deletion = launch {
+            guard.runIfFree(false) {
+                release.await()
+                false
+            }
+        }
         runCurrent()
         tidyUp(guard = guard).start(backgroundScope)
         runCurrent()
@@ -288,7 +314,13 @@ class IdentitySwitchTidyUpTest {
         runCurrent()
 
         var readAfterWrite: Boolean? = null
-        val deletion = launch { guard.runIfFree(false) { guard.awaitWritesBeforeReading {}; readAfterWrite = landed.isCompleted; false } }
+        val deletion = launch {
+            guard.runIfFree(false) {
+                guard.awaitWritesBeforeReading {}
+                readAfterWrite = landed.isCompleted
+                false
+            }
+        }
         runCurrent()
         assertNull("still waiting for the write-back", readAfterWrite)
         landed.complete(Unit)
@@ -302,7 +334,12 @@ class IdentitySwitchTidyUpTest {
         dependentDeletedByAnAccountDeletion()
         val guard = AccountDeletionGuard()
         val release = CompletableDeferred<Unit>()
-        val deletion = launch { guard.runIfFree(false) { release.await(); false } }
+        val deletion = launch {
+            guard.runIfFree(false) {
+                release.await()
+                false
+            }
+        }
         runCurrent()
 
         tidyUp(guard = guard).run("uid-a")

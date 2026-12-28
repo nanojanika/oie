@@ -86,7 +86,6 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 
-
 @RenderBenchmark
 class RecordedPatternsRenderBenchmarkTest {
 

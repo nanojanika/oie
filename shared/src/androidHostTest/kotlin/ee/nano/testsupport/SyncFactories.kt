@@ -106,10 +106,20 @@ internal fun <R> remoteWriteRouter(
     remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = virtualTimeAppScope()).remoteDeletes,
     clock: IClock = DefaultClock(),
 ): RemoteWriteRouter where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
-        R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
-    syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
-    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, listenerSettlement = sync, remoteDeletes = remoteDeletes,
-    symptomCatalog = symptomCatalog, currentStationId = currentStationId, clock = clock,
+      R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
+    syncAuth = sync,
+    diaryWrites = sync,
+    medicationWrites = sync,
+    profileStore = profileStore,
+    personCache = personCache,
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    listenerSettlement = sync,
+    remoteDeletes = remoteDeletes,
+    symptomCatalog = symptomCatalog,
+    currentStationId = currentStationId,
+    clock = clock,
 )
 
 internal fun <R> remoteCleanupFlusher(
@@ -123,7 +133,7 @@ internal fun <R> remoteCleanupFlusher(
     clock: () -> Long = System::currentTimeMillis,
     writeOrder: RemoteWriteOrder = RemoteWriteOrder(),
 ): PendingRemoteCleanupFlusher where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData,
-        R : DependentsData, R : DiaryRemoteWrites, R : MedicationRemoteWrites =
+      R : DependentsData, R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
         scope = scope,
         pendingCleanups = pendingCleanups,
@@ -165,23 +175,30 @@ internal fun <R> syncViewModel(
     clock: IClock = DefaultClock(),
     savedState: SavedStateHandle = SavedStateHandle(),
 ): SyncViewModel where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
-        R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = remoteCleanupFlusher(
-    sync, profileStore, pendingCleanups, diaryEntries, symptomCatalog, dayMarks
-).also { it.start() }.let { flusher -> SyncViewModel(
-    profileStore = profileStore,
-    personCache = personCache,
-    symptomCatalog = symptomCatalog,
-    contextRepo = contextRepo,
-    syncAuth = sync,
-    ownRemoteData = sync,
-    linkedChildrenData = sync,
-    dependentsData = sync,
-    linkedParentsData = sync,
-    listenerSettlement = sync,
-    diaryWrites = sync,
-    writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
-    updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
-    loadMeasured = LoadMeasuredPollenUseCase(pollenRepository) { DateUtils.today(clock) },
-    clock = clock,
-    savedState = savedState,
-) }
+      R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = remoteCleanupFlusher(
+    sync,
+    profileStore,
+    pendingCleanups,
+    diaryEntries,
+    symptomCatalog,
+    dayMarks
+).also { it.start() }.let { flusher ->
+    SyncViewModel(
+        profileStore = profileStore,
+        personCache = personCache,
+        symptomCatalog = symptomCatalog,
+        contextRepo = contextRepo,
+        syncAuth = sync,
+        ownRemoteData = sync,
+        linkedChildrenData = sync,
+        dependentsData = sync,
+        linkedParentsData = sync,
+        listenerSettlement = sync,
+        diaryWrites = sync,
+        writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
+        updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
+        loadMeasured = LoadMeasuredPollenUseCase(pollenRepository) { DateUtils.today(clock) },
+        clock = clock,
+        savedState = savedState,
+    )
+}

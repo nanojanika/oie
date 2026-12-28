@@ -79,9 +79,11 @@ class CalendarDayTouchTargetTest {
     }
 
     private fun days(prefix: String): List<SemanticsNode> =
-        composeRule.onAllNodes(SemanticsMatcher("test tag starts with $prefix") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.let { tag -> tag.startsWith(prefix) && tag.length > prefix.length } == true
-        }).fetchSemanticsNodes()
+        composeRule.onAllNodes(
+            SemanticsMatcher("test tag starts with $prefix") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.let { tag -> tag.startsWith(prefix) && tag.length > prefix.length } == true
+            }
+        ).fetchSemanticsNodes()
 
     private fun assertDaysAreTargets(where: String, fontScale: Float = 1f) {
         show(fontScale)
@@ -125,7 +127,11 @@ class CalendarDayTouchTargetTest {
         taps.clear()
         composeRule.onRoot().performTouchInput { click(Offset(a.positionInRoot.x + a.size.width / 2f, yBetween)) }
         composeRule.waitForIdle()
-        assertEquals("$where, $shown: a tap between two rows reached no day (${a.config[SemanticsProperties.TestTag]} ${a.positionInRoot} ${a.size}, ${below.config[SemanticsProperties.TestTag]} ${below.positionInRoot}, y $yBetween, root ${composeRule.onRoot().fetchSemanticsNode().size})", 1, taps.size)
+        assertEquals(
+            "$where, $shown: a tap between two rows reached no day (${a.config[SemanticsProperties.TestTag]} ${a.positionInRoot} ${a.size}, ${below.config[SemanticsProperties.TestTag]} ${below.positionInRoot}, y $yBetween, root ${composeRule.onRoot().fetchSemanticsNode().size})",
+            1,
+            taps.size
+        )
         val gap = below.positionInRoot.y - (a.positionInRoot.y + a.size.height)
         assertTrue("$where, $shown: rows ${gap}px apart", gap <= 0.5f)
     }

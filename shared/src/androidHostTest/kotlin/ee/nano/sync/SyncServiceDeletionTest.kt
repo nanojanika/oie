@@ -91,7 +91,16 @@ class SyncServiceDeletionTest {
         every { profileStore.get() } returns UserProfile()
         every { profileStore.dependentsToAdopt() } returns emptySet()
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups
+        )
         store = FakeStore(db)
     }
 
@@ -277,7 +286,18 @@ class SyncServiceDeletionTest {
                 FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L),
             )
         }
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard, outbox = outbox)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard,
+            outbox = outbox
+        )
         seedAccount()
         store.seed("marks/$UID/symptomMarks", "11")
         store.seed("marks/$UID/dependents/$DEP/medicationEntries", "21")
@@ -301,7 +321,17 @@ class SyncServiceDeletionTest {
     fun `a batch never sent is not recorded, one whose commit failed is`() = runTest {
         val guard = AccountDeletionGuard()
         syncService.dispose()
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard
+        )
         setCurrentUid(UID)
         store.seed("marks/$UID/symptomMarks", *Array(MAX_BATCH_WRITES + 1) { "${it + 1}" })
         store.failCommitAt = 1
@@ -316,9 +346,16 @@ class SyncServiceDeletionTest {
     private fun resendAccount(outbox: FakeOutboxRepository, guard: AccountDeletionGuard = AccountDeletionGuard()) {
         syncService.dispose()
         syncService = syncService(
-            context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe,
-            reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups,
-            accountDeletionGuard = guard, outbox = outbox,
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard,
+            outbox = outbox,
         )
         store = FakeStore(db)
         seedAccount()
@@ -342,7 +379,11 @@ class SyncServiceDeletionTest {
 
             assertFalse(syncService.deleteAccount())
 
-            val rows = setOf(FakeOutboxRepository.Record(null, SyncedCollection.SYMPTOM_MARKS, 11L), FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L))
+            val rows =
+                setOf(
+                    FakeOutboxRepository.Record(null, SyncedCollection.SYMPTOM_MARKS, 11L),
+                    FakeOutboxRepository.Record(DEP, SyncedCollection.MEDICATION_ENTRIES, 21L)
+                )
             assertEquals("failing at $failing: queued before the marks commit", rows, queuedAtFirstCommit)
             assertEquals(rows, outbox.pending)
             val writtenBack = MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } + MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
@@ -539,11 +580,26 @@ class SyncServiceDeletionTest {
     fun `a deletion waits for a reminder write in flight before its first read`() = runTest {
         val guard = AccountDeletionGuard()
         syncService.dispose()
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard
+        )
         seedAccount()
         val release = CompletableDeferred<Unit>()
         var readsWhenWritten: Int? = null
-        val write = async { guard.since().writeIfClear { release.await(); readsWhenWritten = store.reads } }
+        val write = async {
+            guard.since().writeIfClear {
+                release.await()
+                readsWhenWritten = store.reads
+            }
+        }
         runCurrent()
 
         val deletion = async { syncService.deleteAccount() }
@@ -706,7 +762,17 @@ class SyncServiceDeletionTest {
     fun `a local wipe that fails twice still signs out and reports the data left on the device`() = runTest {
         val guard = AccountDeletionGuard()
         syncService.dispose()
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups, accountDeletionGuard = guard)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = FakeFirebaseProvider.online(auth, db),
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard
+        )
         seedAccount()
         coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
         var leftWhileHeld: Boolean? = null
@@ -1204,7 +1270,18 @@ class SyncServiceDeletionTest {
         outbox: FakeOutboxRepository = FakeOutboxRepository(),
     ): AccountDeletionGuard {
         val guard = AccountDeletionGuard(marker)
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = cleanups, accountDeletionGuard = guard, outbox = outbox)
+        syncService = syncService(
+            context = context,
+            scope = testScope,
+            profileStore = profileStore,
+            medications = medications,
+            localDataWipe = localDataWipe,
+            reminders = reminders,
+            firebase = firebase,
+            pendingCleanups = cleanups,
+            accountDeletionGuard = guard,
+            outbox = outbox
+        )
         return guard
     }
 
@@ -1336,7 +1413,10 @@ class SyncServiceDeletionTest {
         startWithMarker()
         store = FakeStore(db)
         seedAccount()
-        File(tmp.root, "${AccountDeletionMarker.FILE_NAME}/x").apply { parentFile!!.mkdirs(); writeText("x") }
+        File(tmp.root, "${AccountDeletionMarker.FILE_NAME}/x").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+        }
 
         assertFalse(syncService.deleteAccount())
 
@@ -1626,7 +1706,8 @@ class SyncServiceDeletionTest {
         diary.setOwnDiaryDetails(listOf(DiaryEntryWithDetails(DiaryEntry(id = 1L, date = "2026-09-01"), emptyList(), emptyList(), emptyList())))
         meds.setOwnMedicationEntries(listOf(adopted))
 
-        val markTombstone = cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 1L, null, deletedAt = 1L))
+        val markTombstone =
+            cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 1L, null, deletedAt = 1L))
         cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, 50L, null, deletedAt = 1L))
 
         assertEquals(listOf(kept), syncService.remoteOwnSymptomMarks.value)
@@ -1777,7 +1858,10 @@ class SyncServiceDeletionTest {
         init {
             every { db.collection(any()) } answers { coll(firstArg()) }
             every { db.batch() } answers { newBatch() }
-            every { db.waitForPendingWrites() } answers { readsWhenPendingWritesAwaited = reads; pendingWrites }
+            every { db.waitForPendingWrites() } answers {
+                readsWhenPendingWritesAwaited = reads
+                pendingWrites
+            }
         }
 
         fun seed(collectionPath: String, vararg ids: String) {
@@ -1807,13 +1891,15 @@ class SyncServiceDeletionTest {
                 every { d.get(any<Source>()) } answers {
                     reads++
                     val owner = existing[path]
-                    Tasks.forResult(mockk<DocumentSnapshot> {
-                        every { exists() } returns (owner != null)
-                        every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } answers {
-                            if (firstArg<String>() == "uid") owner else null
+                    Tasks.forResult(
+                        mockk<DocumentSnapshot> {
+                            every { exists() } returns (owner != null)
+                            every { get(any<String>(), any<DocumentSnapshot.ServerTimestampBehavior>()) } answers {
+                                if (firstArg<String>() == "uid") owner else null
+                            }
+                            every { reference } returns d
                         }
-                        every { reference } returns d
-                    })
+                    )
                 }
             }
         }
@@ -1841,18 +1927,28 @@ class SyncServiceDeletionTest {
             val pending = mutableListOf<String>()
             val pendingSets = mutableListOf<String>()
             val batch = mockk<WriteBatch>()
-            every { batch.delete(any()) } answers { pending += firstArg<DocumentReference>().path; batch }
+            every { batch.delete(any()) } answers {
+                pending += firstArg<DocumentReference>().path
+                batch
+            }
             val pendingData = mutableMapOf<String, Any?>()
             every { batch.set(any(), any()) } answers {
-                pendingSets += firstArg<DocumentReference>().path; pendingData[firstArg<DocumentReference>().path] = secondArg(); batch
+                pendingSets += firstArg<DocumentReference>().path
+                pendingData[firstArg<DocumentReference>().path] = secondArg()
+                batch
             }
             every { batch.commit() } answers {
                 beforeCommit()
                 commits++
-                if (hangCommit) TaskCompletionSource<Void>().task
-                else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))
-                else {
-                    batchSizes += pending.size + pendingSets.size; deleted += pending; sets += pendingSets; setData += pendingData
+                if (hangCommit) {
+                    TaskCompletionSource<Void>().task
+                } else if (failCommit || commits == failCommitAt) {
+                    Tasks.forException(RuntimeException("offline"))
+                } else {
+                    batchSizes += pending.size + pendingSets.size
+                    deleted += pending
+                    sets += pendingSets
+                    setData += pendingData
                     batches += listOf(pending + pendingSets)
                     pending.forEach { p ->
                         val parent = p.substringBeforeLast('/')

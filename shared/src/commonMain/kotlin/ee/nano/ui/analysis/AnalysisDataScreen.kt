@@ -84,54 +84,53 @@ fun AnalysisDataContent(
     LaunchedEffect(largeWindow) { onEvent(AnalysisEvent.WindowSized(largeWindow)) }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-    Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-
-        AnimatedVisibility(
-            visible = state.headerExpanded,
-            enter   = expandVertically() + fadeIn(),
-            exit    = shrinkVertically() + fadeOut()
-        ) {
-            AnalysisDataControls(state, onEvent)
-        }
-
-        AnalysisDataSourceNote(
-            uiState  = uiState,
-            viewMode = viewMode,
-            onRetry  = { onEvent(AnalysisEvent.RetryData) },
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.lg),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
-                DataContentArea(
-                    uiState      = uiState,
-                    viewMode     = viewMode,
-                    monitoredSymptomIds = state.monitoredSymptomIds,
-                    allSymptoms  = state.allSymptoms + uiState.syncedSymptomRecords,
-                    onRetry      = { onEvent(AnalysisEvent.RetryData) },
-                    onZoomChange = { onEvent(AnalysisEvent.ZoomChanged(it)) },
-                    largeWindow  = largeWindow
-                )
+        Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+            AnimatedVisibility(
+                visible = state.headerExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                AnalysisDataControls(state, onEvent)
             }
-        }
 
-        ActionBar(
-            onExport    = if (viewMode == TABLE) ({ onEvent(AnalysisEvent.ExportRequested) }) else null,
-            modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
-            zoomLevel   = uiState.zoomLevel,
-            onZoomIn    = { onEvent(AnalysisEvent.ZoomIn) },
-            onZoomOut   = { onEvent(AnalysisEvent.ZoomOut) },
-            onZoomReset = { onEvent(AnalysisEvent.ZoomReset) },
-            showZoomControls = viewMode == GRAPH,
-            compactHeight = compactHeight
-        )
-    }
+            AnalysisDataSourceNote(
+                uiState = uiState,
+                viewMode = viewMode,
+                onRetry = { onEvent(AnalysisEvent.RetryData) },
+                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
+                    DataContentArea(
+                        uiState = uiState,
+                        viewMode = viewMode,
+                        monitoredSymptomIds = state.monitoredSymptomIds,
+                        allSymptoms = state.allSymptoms + uiState.syncedSymptomRecords,
+                        onRetry = { onEvent(AnalysisEvent.RetryData) },
+                        onZoomChange = { onEvent(AnalysisEvent.ZoomChanged(it)) },
+                        largeWindow = largeWindow
+                    )
+                }
+            }
+
+            ActionBar(
+                onExport = if (viewMode == TABLE) ({ onEvent(AnalysisEvent.ExportRequested) }) else null,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
+                zoomLevel = uiState.zoomLevel,
+                onZoomIn = { onEvent(AnalysisEvent.ZoomIn) },
+                onZoomOut = { onEvent(AnalysisEvent.ZoomOut) },
+                onZoomReset = { onEvent(AnalysisEvent.ZoomReset) },
+                showZoomControls = viewMode == GRAPH,
+                compactHeight = compactHeight
+            )
+        }
     }
 }
 
@@ -153,11 +152,11 @@ private fun AnalysisDataControls(
         FilterChip(
             selected = uiState.showSymptoms,
             border = outlinedFilterChipBorder(selected = uiState.showSymptoms),
-            onClick  = { onEvent(AnalysisEvent.ShowSymptomsToggled) },
-            label    = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+            onClick = { onEvent(AnalysisEvent.ShowSymptomsToggled) },
+            label = { Text(AppStrings.get("pollen.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
         )
 
@@ -173,11 +172,11 @@ private fun AnalysisDataControls(
         FilterChip(
             selected = uiState.showMedications,
             border = outlinedFilterChipBorder(selected = uiState.showMedications),
-            onClick  = { onEvent(AnalysisEvent.ShowMedicationsToggled) },
-            label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
+            onClick = { onEvent(AnalysisEvent.ShowMedicationsToggled) },
+            label = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                selectedLabelColor     = MedicationBlue
+                selectedLabelColor = MedicationBlue
             )
         )
 
@@ -190,12 +189,12 @@ private fun AnalysisDataControls(
         }
 
         IndicatorSelector(
-            selectedIds   = uiState.selectedIndicatorIds,
-            onToggle      = { onEvent(AnalysisEvent.IndicatorToggled(it)) },
-            onSelectAll   = { onEvent(AnalysisEvent.AllIndicatorsSelected) },
+            selectedIds = uiState.selectedIndicatorIds,
+            onToggle = { onEvent(AnalysisEvent.IndicatorToggled(it)) },
+            onSelectAll = { onEvent(AnalysisEvent.AllIndicatorsSelected) },
             onDeselectAll = { onEvent(AnalysisEvent.AllIndicatorsDeselected) },
-            showSum       = uiState.showSumSeries,
-            onToggleSum   = { onEvent(AnalysisEvent.ShowSumToggled) }
+            showSum = uiState.showSumSeries,
+            onToggleSum = { onEvent(AnalysisEvent.ShowSumToggled) }
         )
     }
 }
@@ -319,57 +318,52 @@ internal fun saveOutcomeMessageKey(outcome: SaveOutcome): Pair<String, Boolean> 
 
 @Composable
 internal fun IndicatorSelector(
-    selectedIds:   Set<Int>,
-    onToggle:      (Int) -> Unit,
-    modifier:      Modifier     = Modifier,
-    onSelectAll:   () -> Unit   = {},
-    onDeselectAll: () -> Unit   = {},
-    showSum:       Boolean      = true,
-    onToggleSum:   (() -> Unit)? = {}
+    selectedIds: Set<Int>,
+    onToggle: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onSelectAll: () -> Unit = {},
+    onDeselectAll: () -> Unit = {},
+    showSum: Boolean = true,
+    onToggleSum: (() -> Unit)? = {}
 ) {
     val lang = LocalAppLanguage.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val allIndicators = PollenIndicator.entries
     val selCount = allIndicators.count { it.id in selectedIds }
-    val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
-                   else AppStrings.getPlural("analysis.indicators_selected_count", allIndicators.size, lang)
-                       .replace("{selected}", selCount.toString())
-                       .replace("{total}", allIndicators.size.toString())
+    val label = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
+                else AppStrings.getPlural("analysis.indicators_selected_count", allIndicators.size, lang)
+                    .replace("{selected}", selCount.toString())
+                    .replace("{total}", allIndicators.size.toString())
 
     Box(modifier = modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
-            selected     = selCount > 0,
-            border       = outlinedFilterChipBorder(selected = selCount > 0),
-            onClick      = { expanded = true },
-            label        = { Text(label, style = MaterialTheme.typography.labelSmall) },
-            modifier     = Modifier.heightIn(min = 40.dp).testTag(INDICATOR_SELECTOR_TAG),
+            selected = selCount > 0,
+            border = outlinedFilterChipBorder(selected = selCount > 0),
+            onClick = { expanded = true },
+            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.heightIn(min = 40.dp).testTag(INDICATOR_SELECTOR_TAG),
             trailingIcon = {
-                Text(
-                    "▼",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
+                Text("▼", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
             }
         )
 
         if (expanded) {
-            DropdownMenu(
-                expanded         = true,
-                onDismissRequest = { expanded = false }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
+            DropdownMenu(expanded = true, onDismissRequest = { expanded = false }) {
+                Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     DropdownMenuItem(
-                        text           = { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelSmall) },
-                        onClick        = { onSelectAll(); expanded = false },
+                        text = { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelSmall) },
+                        onClick = {
+                            onSelectAll()
+                            expanded = false
+                        },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     )
                     DropdownMenuItem(
-                        text           = { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelSmall) },
-                        onClick        = { onDeselectAll(); expanded = false },
+                        text = { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelSmall) },
+                        onClick = {
+                            onDeselectAll()
+                            expanded = false
+                        },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     )
                     HorizontalDivider()
@@ -390,18 +384,18 @@ internal fun IndicatorSelector(
 
 @Composable
 private fun DataContentArea(
-    uiState:      AnalysisDataUiState,
-    viewMode:     AnalysisViewMode,
+    uiState: AnalysisDataUiState,
+    viewMode: AnalysisViewMode,
     monitoredSymptomIds: Set<Long>,
-    allSymptoms:  List<SymptomRecord>,
-    onRetry:      () -> Unit,
+    allSymptoms: List<SymptomRecord>,
+    onRetry: () -> Unit,
     onZoomChange: (Float) -> Unit = {},
-    largeWindow:  Boolean         = false
+    largeWindow: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
-    val wide          = rememberIsWiderThanTall()
+    val wide = rememberIsWiderThanTall()
     val compactHeight = rememberIsCompactHeight()
-    val windowHeight  = rememberWindowHeight()
+    val windowHeight = rememberWindowHeight()
     val chartHeight = when {
         largeWindow && wide -> minOf(400.dp, windowHeight / 2)
         largeWindow         -> 320.dp
@@ -416,38 +410,38 @@ private fun DataContentArea(
         Box(modifier = Modifier.fillMaxSize().padding(Spacing.md)) {
             when {
                 uiState.isLoading -> Box(
-                    modifier         = Modifier
+                    modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(36.dp),
-                        color    = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
                 uiState.loadFailed || (uiState.measuredPollenFailure != null && uiState.measurements.isEmpty()) ->
                     NoChartWithLegend(uiState.selectedIndicatorIds) {
                         Box(
-                            modifier         = Modifier
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 200.dp)
                                 .padding(Spacing.lg),
                             contentAlignment = Alignment.Center
                         ) {
                             AnalysisLoadError(
-                                titleKey  = "error.title",
-                                retryKey  = "error.retry",
+                                titleKey = "error.title",
+                                retryKey = "error.retry",
                                 detailKey = uiState.measuredPollenFailure?.takeUnless { uiState.loadFailed }?.let(::measuredFailureKey),
-                                onRetry   = onRetry
+                                onRetry = onRetry
                             )
                         }
                     }
 
                 uiState.measurements.isEmpty() -> NoChartWithLegend(uiState.selectedIndicatorIds) {
                     Box(
-                        modifier         = Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .height(160.dp),
                         contentAlignment = Alignment.Center
@@ -458,7 +452,7 @@ private fun DataContentArea(
                         ) {
                             Text("📊", fontSize = EmojiSize.EmptyState)
                             Text(
-                                text  = AppStrings.get("analysis.no_data_period", lang),
+                                text = AppStrings.get("analysis.no_data_period", lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 textAlign = TextAlign.Center
@@ -470,25 +464,26 @@ private fun DataContentArea(
                 viewMode == GRAPH -> {
                     val colorScheme = MaterialTheme.colorScheme
                     val series = buildChartSeries(
-                        uiState, lang,
+                        uiState,
+                        lang,
                         seriesColor = colorScheme::indicatorSeriesColor,
-                        sumColor    = colorScheme.sumSeriesColor
+                        sumColor = colorScheme.sumSeriesColor
                     )
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
-                            series                = series,
-                            startDate             = uiState.startDate,
-                            endDate               = uiState.endDate,
-                            markedDates           = if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet(),
+                            series = series,
+                            startDate = uiState.startDate,
+                            endDate = uiState.endDate,
+                            markedDates = if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet(),
                             symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
-                            healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
-                            zoomLevel             = uiState.zoomLevel,
-                            showSymptoms          = uiState.showSymptoms,
-                            medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
-                            monitoredSymptomIds   = monitoredSymptomIds,
-                            allSymptoms           = allSymptoms,
-                            chartHeight           = chartHeight,
-                            onZoomChange          = onZoomChange
+                            healthEventsByDate = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
+                            zoomLevel = uiState.zoomLevel,
+                            showSymptoms = uiState.showSymptoms,
+                            medicationPeriods = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
+                            monitoredSymptomIds = monitoredSymptomIds,
+                            allSymptoms = allSymptoms,
+                            chartHeight = chartHeight,
+                            onZoomChange = onZoomChange
                         )
                     }
                 }
@@ -529,9 +524,9 @@ internal fun buildChartSeries(
 
         ChartSeries(
             indicator = indicator,
-            label     = "${indicator.icon} ${indicator.displayName(lang)}",
-            points    = points,
-            color     = seriesColor(indicator),
+            label = "${indicator.icon} ${indicator.displayName(lang)}",
+            points = points,
+            color = seriesColor(indicator),
             forecastDates = forecastDates
         )
     }
@@ -558,9 +553,9 @@ internal fun buildChartSeries(
     return if (sumPoints.size >= 2) {
         indicatorSeries + ChartSeries(
             indicator = null,
-            label     = AppStrings.get("analysis.sum_total", lang),
-            points    = sumPoints,
-            color     = sumColor,
+            label = AppStrings.get("analysis.sum_total", lang),
+            points = sumPoints,
+            color = sumColor,
             forecastDates = forecastDatesAll
         )
     } else {

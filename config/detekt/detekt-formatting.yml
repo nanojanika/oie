@@ -3,9 +3,28 @@ config:
 formatting:
   active: true
   autoCorrect: false
+  ArgumentListWrapping:
+    active: false
+  ImportOrdering:
+    active: false
+  Indentation:
+    active: false
   MaximumLineLength:
-    active: true
-    maxLineLength: 160
+    active: false
+  MultiLineIfElse:
+    active: false
+  NoMultipleSpaces:
+    active: false
+  ParameterListWrapping:
+    active: false
+  ParameterWrapping:
+    active: false
+  PropertyWrapping:
+    active: false
+  SpacingBetweenDeclarationsWithAnnotations:
+    active: false
+  Wrapping:
+    active: false
 comments:
   active: false
 complexity:

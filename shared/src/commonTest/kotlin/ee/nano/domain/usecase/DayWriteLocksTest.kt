@@ -18,7 +18,13 @@ class DayWriteLocksTest {
         val order = mutableListOf<String>()
         val release = CompletableDeferred<Unit>()
 
-        launch { locks.withDayLock(DAY, null) { order += "first"; release.await(); order += "first done" } }
+        launch {
+            locks.withDayLock(DAY, null) {
+                order += "first"
+                release.await()
+                order += "first done"
+            }
+        }
         runCurrent()
         launch { locks.withDayLock(DAY, null) { order += "second" } }
         launch { locks.withDayLock(OTHER_DAY, null) { order += "other day" } }

@@ -22,24 +22,24 @@ import ee.nano.ui.theme.PollenPreviewTheme
 import ee.nano.ui.theme.Spacing
 
 private fun sampleSpecies(indicator: PollenIndicator, value: Double?) = PollenForecastSpecies(
-    speciesKey    = indicator.name,
-    labelEt       = indicator.displayNameEt,
-    labelEn       = indicator.displayNameEn,
-    value         = value,
-    unit          = "grains/m3",
-    trend         = null,
-    quality       = null,
-    isAvailable   = value != null,
-    disposition   = null,
-    visibility    = "visible",
+    speciesKey = indicator.name,
+    labelEt = indicator.displayNameEt,
+    labelEn = indicator.displayNameEn,
+    value = value,
+    unit = "grains/m3",
+    trend = null,
+    quality = null,
+    isAvailable = value != null,
+    disposition = null,
+    visibility = "visible",
     forecastLabel = null
 )
 
 private val sampleForecastDay = PollenForecastDay(
-    date      = "2026-05-04",
+    date = "2026-05-04",
     validFrom = null,
-    validTo   = null,
-    species   = listOf(
+    validTo = null,
+    species = listOf(
         sampleSpecies(BIRCH, 2.4),
         sampleSpecies(GRASS, 0.6),
         sampleSpecies(ALDER, null)
@@ -58,22 +58,22 @@ private fun ForecastDayValueCardPreview() {
 }
 
 private val sampleSnapshot = PollenForecastSnapshot(
-    locationId          = "tallinn",
-    locationName        = "Tallinn",
-    source              = "Open-Meteo/CAMS",
-    runId               = null,
-    modelRunAt          = "2026-05-04T08:00:00Z",
-    validFrom           = null,
-    validTo             = null,
-    aggregationMethod   = null,
-    thresholdVersion    = null,
-    coverageStatus      = null,
-    partial             = true,
+    locationId = "tallinn",
+    locationName = "Tallinn",
+    source = "Open-Meteo/CAMS",
+    runId = null,
+    modelRunAt = "2026-05-04T08:00:00Z",
+    validFrom = null,
+    validTo = null,
+    aggregationMethod = null,
+    thresholdVersion = null,
+    coverageStatus = null,
+    partial = true,
     speciesDispositions = emptyMap(),
-    missingSpecies      = listOf("ALDER"),
-    failedSpecies       = emptyList(),
-    failedLocations     = emptyList(),
-    days                = listOf(sampleForecastDay)
+    missingSpecies = listOf("ALDER"),
+    failedSpecies = emptyList(),
+    failedLocations = emptyList(),
+    days = listOf(sampleForecastDay)
 )
 
 @PreviewLightDark
@@ -86,10 +86,10 @@ private fun ForecastScreenPreview() {
             ForecastScreen(
                 state = ForecastScreenState(
                     forecast = PollenForecastUiState.Content(
-                        selectedLocation   = PollenForecastLocation.TALLINN,
-                        locations          = PollenForecastLocation.entries,
-                        snapshot           = sampleSnapshot,
-                        selectableDays     = listOf(sampleForecastDay),
+                        selectedLocation = PollenForecastLocation.TALLINN,
+                        locations = PollenForecastLocation.entries,
+                        snapshot = sampleSnapshot,
+                        selectableDays = listOf(sampleForecastDay),
                         partialSpeciesKeys = listOf("ALDER")
                     ),
                     activeTab = ActiveTab.HISTORY,

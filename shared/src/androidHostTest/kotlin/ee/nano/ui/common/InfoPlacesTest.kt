@@ -75,7 +75,10 @@ class InfoPlacesTest {
     private fun Strength() = SymptomPicker(
         allSymptoms = listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")),
         selectedSymptoms = mapOf(1L to 3),
-        onToggle = { _, _ -> }, onAddCustom = { _, _ -> }, onEditCustom = {}, onDeleteCustom = {}
+        onToggle = { _, _ -> },
+        onAddCustom = { _, _ -> },
+        onEditCustom = {},
+        onDeleteCustom = {}
     )
 
     private fun aboutBirch(indicator: PollenIndicator = PollenIndicator.BIRCH) =

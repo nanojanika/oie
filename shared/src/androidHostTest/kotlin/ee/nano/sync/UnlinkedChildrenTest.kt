@@ -77,7 +77,12 @@ class UnlinkedChildrenTest {
         val unlinked = UnlinkedChildren(wipe, store)
         val generation = unlinked.onUnlinked("kid")
 
-        assertTrue(unlinked.wipeUnlinked("kid", generation) { assertTrue("rows still there", wipe.rows.isNotEmpty()); cancelled += "kid" })
+        assertTrue(
+            unlinked.wipeUnlinked("kid", generation) {
+                assertTrue("rows still there", wipe.rows.isNotEmpty())
+                cancelled += "kid"
+            }
+        )
 
         assertEquals(listOf("kid"), cancelled)
         assertTrue(wipe.rows.isEmpty())
@@ -124,7 +129,10 @@ class UnlinkedChildrenTest {
         types += mapOf("a" to TYPE_CHILD, "b" to TYPE_CHILD)
         val listed = mutableSetOf<String>()
 
-        UnlinkedChildren(wipe, store).sweep("me", { it in listed }, emptySet()) { cancelled += it; listed += "b" }
+        UnlinkedChildren(wipe, store).sweep("me", { it in listed }, emptySet()) {
+            cancelled += it
+            listed += "b"
+        }
 
         assertEquals(listOf("a"), cancelled)
         assertEquals(setOf("b"), wipe.rows.map { it.targetUid }.toSet())

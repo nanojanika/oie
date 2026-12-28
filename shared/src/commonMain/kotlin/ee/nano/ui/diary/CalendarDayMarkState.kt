@@ -85,6 +85,6 @@ internal class CalendarDayMarkState(
 
     fun publishSymptomMarks(result: CalendarMonthGrid.SymptomMarksResult) {
         _symptomMarkedDates.value = result.dates
-        _localSymptomMarks.value  = result.marks
+        _localSymptomMarks.value = result.marks
     }
 }

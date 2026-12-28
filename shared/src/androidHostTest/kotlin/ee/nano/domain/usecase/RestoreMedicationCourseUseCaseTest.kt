@@ -39,13 +39,20 @@ class RestoreMedicationCourseUseCaseTest {
     }
     private val cleanups = FakePendingCleanupRepository()
     private val router = remoteWriteRouter(
-        sync, profiles,
+        sync,
+        profiles,
         remoteDeletes = remoteCleanupFlusher(sync, profiles, pendingCleanups = cleanups, scope = virtualTimeAppScope()).remoteDeletes
     )
 
     private val course = MedicationEntry(
-        id = 9L, medicationId = 3L, startDate = "2026-06-01", endDate = "2026-06-20", createdAt = 111L,
-        reminderEnabled = true, reminderType = ReminderType.DAYS, reminderTime = "08:00"
+        id = 9L,
+        medicationId = 3L,
+        startDate = "2026-06-01",
+        endDate = "2026-06-20",
+        createdAt = 111L,
+        reminderEnabled = true,
+        reminderType = ReminderType.DAYS,
+        reminderTime = "08:00"
     )
     private val logs = listOf(
         MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-06-02", takenAt = 1_000L, takenByUid = "me"),

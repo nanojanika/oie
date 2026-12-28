@@ -233,9 +233,9 @@ private val MediumCorners = RoundedCornerShape(MediumCornerRadius)
 
 val PollenShapes = Shapes(
     extraSmall = SmallCorners,
-    small      = SmallCorners,
-    medium     = MediumCorners,
-    large      = MediumCorners,
+    small = SmallCorners,
+    medium = MediumCorners,
+    large = MediumCorners,
     extraLarge = MediumCorners
 )
 
@@ -261,7 +261,7 @@ fun PollenTheme(
     )
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography  = Typography().run {
+        typography = Typography().run {
             Typography(
                 displayLarge = displayLarge.copy(fontFamily = roboto),
                 displayMedium = displayMedium.copy(fontFamily = roboto),
@@ -280,7 +280,7 @@ fun PollenTheme(
                 labelSmall = labelSmall.copy(fontFamily = roboto),
             )
         },
-        shapes      = PollenShapes
+        shapes = PollenShapes
     ) {
         PlatformInteractionEffects(content)
     }

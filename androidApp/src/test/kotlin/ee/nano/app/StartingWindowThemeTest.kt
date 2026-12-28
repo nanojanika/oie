@@ -62,7 +62,8 @@ class StartingWindowThemeTest {
     @Test
     fun `the manifest theme shows no preview window before the splash api`() {
         val attrs = context.obtainStyledAttributes(
-            R.style.Theme_Pollen, intArrayOf(android.R.attr.windowDisablePreview)
+            R.style.Theme_Pollen,
+            intArrayOf(android.R.attr.windowDisablePreview)
         )
         try {
             assertTrue(attrs.getBoolean(0, false))
@@ -122,7 +123,8 @@ class StartingWindowThemeTest {
 
     private fun splashBackground(style: Int): Int {
         val attrs = context.obtainStyledAttributes(
-            style, intArrayOf(android.R.attr.windowSplashScreenBackground)
+            style,
+            intArrayOf(android.R.attr.windowSplashScreenBackground)
         )
         try {
             assertTrue("windowSplashScreenBackground missing", attrs.hasValue(0))

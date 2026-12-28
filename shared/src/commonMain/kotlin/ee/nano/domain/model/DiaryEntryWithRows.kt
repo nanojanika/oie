@@ -4,7 +4,8 @@ import androidx.room3.Embedded
 import androidx.room3.Relation
 
 data class DiaryEntryWithRows(
-    @Embedded val entry: DiaryEntry,
+    @Embedded
+    val entry: DiaryEntry,
 
     @Relation(parentColumns = ["id"], entityColumns = ["diary_entry_id"])
     val symptoms: List<DiarySymptom>,

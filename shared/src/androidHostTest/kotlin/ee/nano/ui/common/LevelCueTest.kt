@@ -264,7 +264,13 @@ class LevelCueTest {
                 DayCell(day = day(1, PollenSeverity.HIGH), modifier = Modifier.width(40.dp).testTag("high"), onClick = {})
                 DayCell(day = day(2, PollenSeverity.NONE), modifier = Modifier.width(40.dp).testTag("none"), onClick = {})
                 MedicationDayCell(day = day(3, PollenSeverity.HIGH), modifier = Modifier.width(40.dp).testTag("med"), onClick = {})
-                SymptomDayCell(day = day(4, PollenSeverity.HIGH), isMarked = false, modifier = Modifier.width(40.dp).testTag("sym"), onClick = {}, onLongClick = {})
+                SymptomDayCell(
+                    day = day(4, PollenSeverity.HIGH),
+                    isMarked = false,
+                    modifier = Modifier.width(40.dp).testTag("sym"),
+                    onClick = {},
+                    onLongClick = {}
+                )
             }
         }
 

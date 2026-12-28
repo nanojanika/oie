@@ -12,7 +12,10 @@ fun mergeMedicationLayers(local: MedicationLayer, vararg synced: MedicationLayer
     val recordIdByName = HashMap<String, Long>()
     records.forEach { if (it.name !in recordIdByName) recordIdByName[it.name] = it.id }
     val entryKeys = HashSet<Long>()
-    entries.forEach { entryKeys += it.id; it.remoteId?.let(entryKeys::add) }
+    entries.forEach {
+        entryKeys += it.id
+        it.remoteId?.let(entryKeys::add)
+    }
 
     synced.forEach { layer ->
         val idMap = HashMap<Long, Long>()

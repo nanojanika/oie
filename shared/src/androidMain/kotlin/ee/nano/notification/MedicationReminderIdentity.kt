@@ -22,4 +22,3 @@ object MedicationReminderIdentity {
 
     private const val SELF_SCOPE = "__self__"
 }
-

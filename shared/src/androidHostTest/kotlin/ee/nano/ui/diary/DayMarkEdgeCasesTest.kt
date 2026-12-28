@@ -76,13 +76,26 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(
+        sync = sync,
+        medications = medications,
+        diaryEntries = diaryEntries,
+        symptomCatalog = symptomCatalog,
+        dayMarks = dayMarks,
+        pollenRepo = pollenRepo,
+        reminderScheduler = FakeMedicationReminderScheduler(),
+        pendingCleanups = pendingCleanups,
+        profileStore = profileStore
+    )
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
     fun `a second tap racing the first un-marks the day instead of being dropped`() {
         var stored: SymptomMark? = null
-        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers { yield(); stored }
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers {
+            yield()
+            stored
+        }
         coEvery { dayMarks.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }
         coEvery { dayMarks.deleteSymptomMark(any()) } coAnswers { stored = null }
         val viewModel = createViewModel()
@@ -190,7 +203,9 @@ class DayMarkEdgeCasesTest {
         val synced = DiaryEntry(id = 77, date = DATE, notes = "sünkroonitud", overallSeverity = 6)
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(local)
         coEvery { diaryEntries.getDiarySymptomsForEntry(10) } returns listOf(DiarySymptom(10, 1, 2))
-        coEvery { diaryEntries.getAllergensForEntryOnce(10) } returns listOf(AllergenEntry(id = 5, diaryEntryId = 10, name = "Kask", category = AllergenCategory.FOOD, severity = 2))
+        coEvery {
+            diaryEntries.getAllergensForEntryOnce(10)
+        } returns listOf(AllergenEntry(id = 5, diaryEntryId = 10, name = "Kask", category = AllergenCategory.FOOD, severity = 2))
         val updated = slot<DiaryEntry>()
         val insertedSymptoms = slot<List<DiarySymptom>>()
         val insertedAllergens = slot<List<AllergenEntry>>()
@@ -199,14 +214,29 @@ class DayMarkEdgeCasesTest {
         val queued = slot<PendingRemoteCleanup>()
         coEvery { pendingCleanups.insertPendingRemoteCleanup(capture(queued)) } returns 1L
         val viewModel = calendarViewModel(
-            sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
-            pollenRepo = pollenRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups,
-            profileStore = profileStore, cleanupFlush = RemoteCleanupFlush { flushes++; Job().apply { complete() } },
+            sync = sync,
+            medications = medications,
+            diaryEntries = diaryEntries,
+            symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
+            pollenRepo = pollenRepo,
+            reminderScheduler = FakeMedicationReminderScheduler(),
+            pendingCleanups = pendingCleanups,
+            profileStore = profileStore,
+            cleanupFlush = RemoteCleanupFlush {
+                flushes++
+                Job().apply { complete() }
+            },
         ).also { dispatcher.scheduler.runCurrent() }
 
         viewModel.saveEntry(
-            dateStr = DATE, existingEntry = synced, timeSlot = TimeSlot.FULL_DAY, hour = null,
-            overallSeverity = 6, notes = "sünkroonitud", selectedSymptoms = mapOf(1L to 4, 2L to null),
+            dateStr = DATE,
+            existingEntry = synced,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "sünkroonitud",
+            selectedSymptoms = mapOf(1L to 4, 2L to null),
             allergens = listOf(AllergenEntry(diaryEntryId = 77, name = "Kask", category = AllergenCategory.FOOD, severity = 5)),
             stationId = PollenStation.PARNU.id
         )
@@ -243,16 +273,25 @@ class DayMarkEdgeCasesTest {
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
         val catalogue = mutableListOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
         coEvery { symptomCatalog.getAllSymptomsOnce() } coAnswers { catalogue.toList() }
-        coEvery { symptomCatalog.insertSymptom(any()) } coAnswers { catalogue += firstArg<SymptomRecord>().copy(id = 40L); 40L }
+        coEvery { symptomCatalog.insertSymptom(any()) } coAnswers {
+            catalogue += firstArg<SymptomRecord>().copy(id = 40L)
+            40L
+        }
         val inserted = mutableListOf<DiarySymptom>()
         coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
         coEvery { diaryEntries.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
         val viewModel = createViewModel()
 
         viewModel.saveEntry(
-            dateStr = DATE, existingEntry = null, timeSlot = TimeSlot.FULL_DAY, hour = null,
-            overallSeverity = 5, notes = "", selectedSymptoms = mapOf(-2L to 3, -3L to null, 1L to 2),
-            allergens = emptyList(), stationId = PollenStation.DEFAULT.id,
+            dateStr = DATE,
+            existingEntry = null,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = mapOf(-2L to 3, -3L to null, 1L to 2),
+            allergens = emptyList(),
+            stationId = PollenStation.DEFAULT.id,
             syncedSymptomRecords = listOf(
                 SymptomRecord(id = -2, nameEt = " Kõhuvalu", icon = "🤢", isCustom = true),
                 SymptomRecord(id = -3, nameEt = "Kõrvavalu", icon = "👂", isCustom = true)
@@ -298,7 +337,9 @@ class DayMarkEdgeCasesTest {
         coEvery { diaryEntries.getEntryWithRowsForDate(DATE, null) } returns DiaryEntryWithRows(local, listOf(DiarySymptom(77, 1, 2)), emptyList())
         fun synced(createdAt: Long, updatedAt: Long, feeling: Int) = DiaryEntryWithDetails(
             entry = DiaryEntry(id = 77, date = DATE, createdAt = createdAt, updatedAt = updatedAt),
-            symptoms = listOf(DiarySymptom(77, 1, feeling)), allergens = emptyList(), symptomRecords = emptyList()
+            symptoms = listOf(DiarySymptom(77, 1, feeling)),
+            allergens = emptyList(),
+            symptomRecords = emptyList()
         )
         val viewModel = createViewModel()
 
@@ -335,9 +376,15 @@ class DayMarkEdgeCasesTest {
         assertEquals(listOf("Tundmatu sümptom"), day.syncedSymptomRecords.map { it.nameEt })
 
         viewModel.saveEntry(
-            dateStr = DATE, existingEntry = day.existingEntry, timeSlot = TimeSlot.FULL_DAY, hour = null,
-            overallSeverity = 5, notes = "", selectedSymptoms = day.initialSelectedSymptoms,
-            allergens = emptyList(), stationId = PollenStation.DEFAULT.id,
+            dateStr = DATE,
+            existingEntry = day.existingEntry,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = day.initialSelectedSymptoms,
+            allergens = emptyList(),
+            stationId = PollenStation.DEFAULT.id,
             syncedSymptomRecords = day.syncedSymptomRecords
         )
         dispatcher.scheduler.runCurrent()

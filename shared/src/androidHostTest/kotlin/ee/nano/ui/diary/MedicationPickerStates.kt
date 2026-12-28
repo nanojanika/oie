@@ -52,20 +52,20 @@ internal fun pickerState(
 }
 
 internal fun inlineCourseEntry(state: MedicationPickerState, initialEntry: MedicationEntry?): MedicationEntry = MedicationEntry(
-    id                   = initialEntry?.id ?: 0L,
-    medicationId         = state.selectedMedicationId.value,
-    startDate            = state.isoStart,
-    endDate              = state.isoEnd,
-    status               = state.statusToSave(state.today()),
-    notes                = state.dosage.value,
-    reminderEnabled      = reminderEnabledForSave(
+    id = initialEntry?.id ?: 0L,
+    medicationId = state.selectedMedicationId.value,
+    startDate = state.isoStart,
+    endDate = state.isoEnd,
+    status = state.statusToSave(state.today()),
+    notes = state.dosage.value,
+    reminderEnabled = reminderEnabledForSave(
         requested = state.reminderEnabled.value,
         isPastCourse = isPastCourseEnd(state.isoEnd, state.today())
     ),
     reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-    reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
-    reminderType         = state.reminderType.value,
-    reminderWeekdays     = ReminderWeekdays.format(state.reminderWeekdays.value),
-    targetUid            = initialEntry?.targetUid,
-    remoteId             = initialEntry?.remoteId
+    reminderTime = MedicationReminderTime.normalize(state.reminderTime.value),
+    reminderType = state.reminderType.value,
+    reminderWeekdays = ReminderWeekdays.format(state.reminderWeekdays.value),
+    targetUid = initialEntry?.targetUid,
+    remoteId = initialEntry?.remoteId
 )

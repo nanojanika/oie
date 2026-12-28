@@ -58,7 +58,12 @@ class CalendarMonthGridTest {
         medications: FakeMedicationRepository = FakeMedicationRepository(records = listOf(drops)),
         pollenRepo: IPollenRepository = countingPollen
     ) = CalendarMonthGrid(
-        { today }, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), recordingDayMarks, medications, pollenRepo,
+        { today },
+        FakeDiaryEntryRepository(),
+        FakeSymptomCatalogRepository(),
+        recordingDayMarks,
+        medications,
+        pollenRepo,
         externalMedicationEntries = { externalEntries },
         externalMedicationRecords = { listOf(syncedRecord) }
     )
@@ -184,7 +189,10 @@ class CalendarMonthGridTest {
         pollenAnswer = { awaitCancellation() }
         var resumedAfterCancel = false
         runBlocking {
-            val load = launch { grid.loadPollenForMonth(may); resumedAfterCancel = true }
+            val load = launch {
+                grid.loadPollenForMonth(may)
+                resumedAfterCancel = true
+            }
             yield()
             load.cancel()
             load.join()

@@ -62,13 +62,13 @@ import ee.nano.ui.theme.Spacing
 
 @Composable
 fun SettingsRoute(
-    viewModel:           SettingsViewModel,
-    themeMode:           ThemeMode,
-    onThemeModeChanged:  (ThemeMode) -> Unit,
-    onEditProfile:       () -> Unit,
-    onStartViewChanged:  (StartView) -> Unit,
-    onDiaryTabChanged:   (DiarySubTab) -> Unit,
-    onLanguageChanged:   ((AppLanguage) -> Unit)? = null
+    viewModel: SettingsViewModel,
+    themeMode: ThemeMode,
+    onThemeModeChanged: (ThemeMode) -> Unit,
+    onEditProfile: () -> Unit,
+    onStartViewChanged: (StartView) -> Unit,
+    onDiaryTabChanged: (DiarySubTab) -> Unit,
+    onLanguageChanged: ((AppLanguage) -> Unit)? = null
 ) {
     val uiState by remember(viewModel) { viewModel.refreshUiState() }.collectAsStateWithLifecycle()
     LifecycleStartEffect(viewModel) {
@@ -95,30 +95,32 @@ fun SettingsRoute(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    state:             SettingsScreenState,
-    linkCalls:         ChildLinkCalls,
-    modifier:          Modifier = Modifier,
+    state: SettingsScreenState,
+    linkCalls: ChildLinkCalls,
+    modifier: Modifier = Modifier,
     hasLanguagePicker: Boolean = true,
-    onEvent:           (SettingsEvent) -> Unit
+    onEvent: (SettingsEvent) -> Unit
 ) {
-    val lang           = LocalAppLanguage.current
-    val uriHandler     = LocalUriHandler.current
-    val profile        = state.profile
-    val isFirebase     = state.isFirebaseAvailable
-    val compactHeight  = rememberIsCompactHeight()
+    val lang = LocalAppLanguage.current
+    val uriHandler = LocalUriHandler.current
+    val profile = state.profile
+    val isFirebase = state.isFirebaseAvailable
+    val compactHeight = rememberIsCompactHeight()
     val onLanguageChanged: ((AppLanguage) -> Unit)? =
         if (hasLanguagePicker) { language -> onEvent(SettingsEvent.LanguageChanged(language)) } else null
 
     val dependentDialogs = rememberDependentDialogState()
     SettingsDependentDialogs(
-        dependentDialogs, state.dependents, state.deletingDependentIds, lang,
+        dependentDialogs,
+        state.dependents,
+        state.deletingDependentIds,
+        lang,
         onCreateDependent = { nickname, avatar -> onEvent(SettingsEvent.CreateDependent(nickname, avatar)) },
         onUpdateDependent = { id, nickname, avatar -> onEvent(SettingsEvent.UpdateDependent(id, nickname, avatar)) },
         onDeleteDependent = { onEvent(SettingsEvent.DeleteDependent(it)) }
     )
 
     Column(modifier = modifier.fillMaxSize()) {
-
         AdaptiveTopBar(
             title = AppStrings.get("settings.title", lang),
             compactHeight = compactHeight,
@@ -126,34 +128,34 @@ fun SettingsScreen(
         )
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
-            SettingsAccountSection(profile, isFirebase, lang) { onEvent(SettingsEvent.EditProfile) }
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            ) {
+                SettingsAccountSection(profile, isFirebase, lang) { onEvent(SettingsEvent.EditProfile) }
 
-            HorizontalDivider()
+                HorizontalDivider()
 
-            StartViewPicker(profile.resolvedStartView, lang) { onEvent(SettingsEvent.StartViewChanged(it)) }
+                StartViewPicker(profile.resolvedStartView, lang) { onEvent(SettingsEvent.StartViewChanged(it)) }
 
-            DiaryTabPicker(profile.diaryTab, lang) { onEvent(SettingsEvent.DiaryTabChanged(it)) }
+                DiaryTabPicker(profile.diaryTab, lang) { onEvent(SettingsEvent.DiaryTabChanged(it)) }
 
-            ThemePicker(state.themeMode, lang) { onEvent(SettingsEvent.ThemeModeChanged(it)) }
+                ThemePicker(state.themeMode, lang) { onEvent(SettingsEvent.ThemeModeChanged(it)) }
 
-            LanguagePicker(lang, onLanguageChanged)
+                LanguagePicker(lang, onLanguageChanged)
 
-            SettingsPeopleSections(state, linkCalls, dependentDialogs, lang, onEvent)
+                SettingsPeopleSections(state, linkCalls, dependentDialogs, lang, onEvent)
 
-            SettingsErrorCard(state.lastError, lang, onDismiss = { onEvent(SettingsEvent.ClearLastError) })
+                SettingsErrorCard(state.lastError, lang, onDismiss = { onEvent(SettingsEvent.ClearLastError) })
 
-            SettingsSourcesSection(lang, onOpen = { uriHandler.openUri(it) })
+                SettingsSourcesSection(lang, onOpen = { uriHandler.openUri(it) })
 
-            Spacer(Modifier.height(Spacing.sm))
-        }
+                Spacer(Modifier.height(Spacing.sm))
+            }
         }
     }
 }
@@ -171,7 +173,9 @@ private fun SettingsPeopleSections(
     val isFirebase = state.isFirebaseAvailable
     if (profile.isParent) {
         SettingsRelationRequests(
-            state.roleChangeRequests, state.accountDeletionRequests, lang,
+            state.roleChangeRequests,
+            state.accountDeletionRequests,
+            lang,
             onApproveRoleChange = { onEvent(SettingsEvent.ApproveRoleChange(it)) },
             onDenyRoleChange = { onEvent(SettingsEvent.DenyRoleChange(it)) },
             onApproveAccountDeletion = { onEvent(SettingsEvent.ApproveAccountDeletion(it)) },
@@ -180,8 +184,14 @@ private fun SettingsPeopleSections(
     }
 
     SettingsPairingSection(
-        profile, state.pairingCode, state.pairingStatus, state.linkedParents, state.linkedChildren,
-        isFirebase, state.lastError, lang,
+        profile,
+        state.pairingCode,
+        state.pairingStatus,
+        state.linkedParents,
+        state.linkedChildren,
+        isFirebase,
+        state.lastError,
+        lang,
         onGenerateCode = { onEvent(SettingsEvent.GeneratePairingCode) },
         onCopyCode = copyToClipboard,
         previewChildLink = linkCalls.preview,
@@ -205,7 +215,7 @@ internal fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage)
         Triple(EN, AppStrings.get("settings.lang.en", lang), AppStrings.get("settings.lang.en_name", lang))
     )
     Column(
-        modifier            = Modifier.selectableGroup(),
+        modifier = Modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         langOptions.forEach { (langKey, langLabel, langName) ->
@@ -214,28 +224,26 @@ internal fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage)
                     .fillMaxWidth()
                     .selectable(
                         selected = lang == langKey,
-                        role     = Role.RadioButton,
-                        onClick  = { onLanguageChanged?.invoke(langKey) }
+                        role = Role.RadioButton,
+                        onClick = { onLanguageChanged?.invoke(langKey) }
                     )
                     .semantics { contentDescription = langName }
                     .padding(vertical = Spacing.xs),
-                verticalAlignment     = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Icon(
-                    imageVector        = if (lang == langKey)
-                        AppIcons.RadioButtonChecked
-                    else
-                        AppIcons.RadioButtonUnchecked,
+                    imageVector =
+                        if (lang == langKey) AppIcons.RadioButtonChecked
+                        else AppIcons.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint               = if (lang == langKey)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    modifier           = Modifier.size(20.dp)
+                    tint =
+                        if (lang == langKey) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text  = langLabel,
+                    text = langLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.describedByParent()
@@ -261,16 +269,14 @@ internal fun DependentAvatarPicker(selected: String, modifier: Modifier = Modifi
                     .testTag("avatar-option-$emoji")
                     .clip(CircleShape)
                     .background(
-                        if (emoji == selected)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else
-                            MaterialTheme.colorScheme.surfaceVariant
+                        if (emoji == selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
                     )
                     .border(2.dp, avatarOptionBorderColor(emoji == selected, MaterialTheme.colorScheme), CircleShape)
                     .selectable(
                         selected = emoji == selected,
-                        role     = Role.RadioButton,
-                        onClick  = { onSelect(emoji) }
+                        role = Role.RadioButton,
+                        onClick = { onSelect(emoji) }
                     ),
                 contentAlignment = Alignment.Center
             ) {

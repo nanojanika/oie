@@ -32,8 +32,7 @@ class MedicationRepositoryImpl(
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry.pending())
-    override suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry =
-        dao.insertCourseWithTakenLogs(entry.pending(), takenLogs.map { it.pending() })
+    override suspend fun insertCourseWithTakenLogs(entry: MedicationEntry, takenLogs: List<MedicationTakenLog>): MedicationEntry = dao.insertCourseWithTakenLogs(entry.pending(), takenLogs.map { it.pending() })
     override suspend fun saveMedicationEntryByMatch(entry: MedicationEntry): SavedMedicationEntry = dao.saveMedicationEntryByMatch(entry.pending())
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry.pending())
@@ -63,6 +62,5 @@ class MedicationRepositoryImpl(
     override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?) = dao.getMedicationTakenLogsForDate(date, targetUid)
     override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationTakenLogsInRange(startDate, endDate, targetUid)
     override suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) = dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
-    override suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) =
-        dao.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
+    override suspend fun deleteMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) = dao.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
 }

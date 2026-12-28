@@ -35,7 +35,6 @@ import kotlin.time.Instant
 
 class PollenForecastRepositoryTest {
 
-
     private val snapshot = mockk<PollenForecastSnapshot>()
     private val calls = ConcurrentHashMap<String, Int>()
 
@@ -45,7 +44,10 @@ class PollenForecastRepositoryTest {
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
         result: suspend (String) -> PollenForecastSnapshot? = { snapshot }
     ) = PollenForecastRepository(
-        fetch = { id -> calls.merge(id, 1, Int::plus); result(id) },
+        fetch = { id ->
+            calls.merge(id, 1, Int::plus)
+            result(id)
+        },
         clock = clock,
         scope = scope,
         fetchTimeout = timeout
@@ -105,7 +107,10 @@ class PollenForecastRepositoryTest {
     @Test
     fun `concurrent requests for one city share one fetch`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
-        val repo = repository(TestClock(tenAm)) { gate.await(); snapshot }
+        val repo = repository(TestClock(tenAm)) {
+            gate.await()
+            snapshot
+        }
 
         val results = (1..3).map { async(start = UNDISPATCHED) { repo.getLatestForecast("tartu") } }
         assertEquals(1, calls["tartu"])
@@ -135,7 +140,10 @@ class PollenForecastRepositoryTest {
     @Test
     fun `callers queued behind a failing fetch share its failure, and the next call retries`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
-        val repo = repository(TestClock(tenAm)) { gate.await(); throw IOException("offline") }
+        val repo = repository(TestClock(tenAm)) {
+            gate.await()
+            throw IOException("offline")
+        }
 
         val results = (1..3).map {
             async(start = UNDISPATCHED) { runCatching { repo.getLatestForecast("tartu") } }
@@ -174,7 +182,10 @@ class PollenForecastRepositoryTest {
     @Test
     fun `a cancelled caller does not cancel the shared fetch for the others`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
-        val repo = repository(TestClock(tenAm)) { gate.await(); snapshot }
+        val repo = repository(TestClock(tenAm)) {
+            gate.await()
+            snapshot
+        }
 
         val cancelled = launch(start = UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
         val waiting = async(start = UNDISPATCHED) { repo.getLatestForecast("kuressaare") }
@@ -191,7 +202,8 @@ class PollenForecastRepositoryTest {
     fun `many callers on the IO dispatcher still share one fetch`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
         val repo = repository(TestClock(tenAm), scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
-            gate.await(); snapshot
+            gate.await()
+            snapshot
         }
 
         val results = (1..50).map { async(Dispatchers.IO) { repo.getLatestForecast("parnu") } }

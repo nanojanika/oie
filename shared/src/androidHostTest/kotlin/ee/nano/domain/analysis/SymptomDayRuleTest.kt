@@ -65,7 +65,9 @@ class SymptomDayRuleTest {
     @Test
     fun `the medication comparison counts the same days as symptom days`() = runTest {
         val analysis = comparison(
-            entries, pollen, marks = listOf(SymptomMark(date = markOnly, stationId = PollenStation.TALLINN.id))
+            entries,
+            pollen,
+            marks = listOf(SymptomMark(date = markOnly, stationId = PollenStation.TALLINN.id))
         )
 
         val symptomDays = analysis.timeline.filter { it.hasSymptoms }.map { it.date }
@@ -133,7 +135,9 @@ class SymptomDayRuleTest {
             )
         )
         val result = GetEffectivenessTimelineUseCase(pollenRepository, evidenceRepository)(
-            days.first(), end, PersonTarget.Self
+            days.first(),
+            end,
+            PersonTarget.Self
         )
         return (result as Result.Success).data
     }

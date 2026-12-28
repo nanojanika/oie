@@ -48,11 +48,11 @@ class CalendarMonthSwipeTest {
                 ProvideAppWindow {
                     Box(Modifier.width(width.dp).verticalScroll(rememberScrollState())) {
                         SymptomCalendarGrid(
-                            state          = SymptomMarkCalendarTest.october,
-                            markedDates    = emptySet(),
-                            onPrev         = { steps += -1 },
-                            onNext         = { steps += 1 },
-                            onDayTap       = { taps += it },
+                            state = SymptomMarkCalendarTest.october,
+                            markedDates = emptySet(),
+                            onPrev = { steps += -1 },
+                            onNext = { steps += 1 },
+                            onDayTap = { taps += it },
                             onDayLongPress = { longPresses += it }
                         )
                     }

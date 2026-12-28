@@ -158,8 +158,11 @@ class MedicationComparisonSummaryTest {
             AppLanguage.entries.forEach { lang ->
                 val texts = comparisonSummaryTexts(ev, lang)
                 listOfNotNull(
-                    texts.medicationLine, texts.nonMedicationLine,
-                    texts.difference?.visible, texts.difference?.spoken, texts.difference?.interpretation
+                    texts.medicationLine,
+                    texts.nonMedicationLine,
+                    texts.difference?.visible,
+                    texts.difference?.spoken,
+                    texts.difference?.interpretation
                 ).forEach { assertFalse(it, claims.containsMatchIn(it)) }
             }
         }

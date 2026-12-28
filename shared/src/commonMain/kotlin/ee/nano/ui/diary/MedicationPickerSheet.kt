@@ -51,17 +51,17 @@ import ee.nano.ui.common.outlinedFilterChipBorder
 
 @Composable
 fun MedicationPickerSheet(
-    medications:          List<MedicationRecord>,
-    initialEntry:         MedicationEntry?  = null,
-    initialDate:          String?           = null,
-    initialSingleDay:     Boolean           = false,
-    targetPersonName:     String?           = null,
-    onSave:               (MedicationEntry) -> Unit,
-    onDelete:             ((MedicationEntry) -> Unit)? = null,
+    medications: List<MedicationRecord>,
+    initialEntry: MedicationEntry? = null,
+    initialDate: String? = null,
+    initialSingleDay: Boolean = false,
+    targetPersonName: String? = null,
+    onSave: (MedicationEntry) -> Unit,
+    onDelete: ((MedicationEntry) -> Unit)? = null,
     onAddCustomMedication: (MedicationRecord) -> Unit,
-    onDismiss:            () -> Unit
+    onDismiss: () -> Unit
 ) {
-    val lang  = LocalAppLanguage.current
+    val lang = LocalAppLanguage.current
     val state = rememberMedicationPickerState(initialEntry, initialDate, initialSingleDay)
     FollowSavedCompletion(state, initialEntry)
     val compactHeight = rememberIsCompactHeight()
@@ -113,7 +113,7 @@ fun MedicationPickerSheet(
 
     if (state.showCustomMedicationDialog.value) {
         AddCustomMedicationDialog(
-            onSave    = { med ->
+            onSave = { med ->
                 onAddCustomMedication(med)
                 state.showCustomMedicationDialog.value = false
             },
@@ -123,50 +123,50 @@ fun MedicationPickerSheet(
 
     if (state.showStartDatePicker.value) {
         DateInputDialog(
-            title      = AppStrings.get("analysis.start_date", lang),
+            title = AppStrings.get("analysis.start_date", lang),
             initialIso = state.isoStart.ifEmpty { state.today() },
-            lang       = lang,
-            onConfirm  = { iso ->
+            lang = lang,
+            onConfirm = { iso ->
                 state.startDate.value = DateUtils.isoToDisplay(iso)
                 if (state.isSingleDay.value) state.endDate.value = DateUtils.isoToDisplay(iso)
                 state.showStartDatePicker.value = false
             },
-            onDismiss  = { state.showStartDatePicker.value = false }
+            onDismiss = { state.showStartDatePicker.value = false }
         )
     }
     if (state.showEndDatePicker.value) {
         DateInputDialog(
-            title      = AppStrings.get("analysis.end_date", lang),
+            title = AppStrings.get("analysis.end_date", lang),
             initialIso = state.isoEnd ?: state.today(),
-            lang       = lang,
-            onConfirm  = { iso ->
+            lang = lang,
+            onConfirm = { iso ->
                 state.endDate.value = DateUtils.isoToDisplay(iso)
                 state.showEndDatePicker.value = false
             },
-            onDismiss  = { state.showEndDatePicker.value = false }
+            onDismiss = { state.showEndDatePicker.value = false }
         )
     }
 
     if (state.showTimePicker.value) {
         ReminderTimePickerDialog(
             initialTime = state.reminderTime.value,
-            onConfirm   = { time ->
+            onConfirm = { time ->
                 state.reminderTime.value = time
                 state.showTimePicker.value = false
             },
-            onDismiss   = { state.showTimePicker.value = false }
+            onDismiss = { state.showTimePicker.value = false }
         )
     }
 
     if (state.showConfirmDelete.value && initialEntry != null && onDelete != null) {
         DeleteMedicationEntryDialog(
-            entry       = initialEntry,
+            entry = initialEntry,
             medications = medications,
-            onConfirm   = {
+            onConfirm = {
                 state.showConfirmDelete.value = false
                 onDelete(initialEntry)
             },
-            onDismiss   = { state.showConfirmDelete.value = false }
+            onDismiss = { state.showConfirmDelete.value = false }
         )
     }
 
@@ -174,15 +174,15 @@ fun MedicationPickerSheet(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color    = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             MedicationPickerTopBar(
-                compactHeight    = compactHeight,
-                isEdit           = initialEntry != null,
+                compactHeight = compactHeight,
+                isEdit = initialEntry != null,
                 targetPersonName = targetPersonName,
-                authorUid        = initialEntry?.authorUid,
-                onDismiss        = onDismiss
+                authorUid = initialEntry?.authorUid,
+                onDismiss = onDismiss
             )
 
             Column(
@@ -199,7 +199,7 @@ fun MedicationPickerSheet(
                 PeriodSection(
                     state,
                     startRequester = errorRequesters.getValue(MedicationEditorArea.START_DATE),
-                    endRequester   = errorRequesters.getValue(MedicationEditorArea.END_DATE)
+                    endRequester = errorRequesters.getValue(MedicationEditorArea.END_DATE)
                 )
 
                 StatusSection(state, medications, doseTaken = isTakenToday(initialEntry))
@@ -210,12 +210,12 @@ fun MedicationPickerSheet(
 
                 if (!isPastCourseEnd(state.isoEnd, state.today())) {
                     ReminderSection(
-                        state                      = state,
-                        permission                 = notificationPermission,
-                        onRequestPermission        = requestNotificationPermission,
-                        onShowRationale            = { showNotificationRationale = true },
+                        state = state,
+                        permission = notificationPermission,
+                        onRequestPermission = requestNotificationPermission,
+                        onShowRationale = { showNotificationRationale = true },
                         onOpenNotificationSettings = openNotificationSettings,
-                        onOpenAlarmSettings        = openAlarmSettings
+                        onOpenAlarmSettings = openAlarmSettings
                     )
                 }
 
@@ -224,10 +224,10 @@ fun MedicationPickerSheet(
 
             MedicationPickerActionButtons(
                 compactHeight = compactHeight,
-                isEdit      = initialEntry != null && onDelete != null,
-                errorLine   = errorLine,
-                onDelete    = { state.showConfirmDelete.value = true },
-                onSave      = save@{
+                isEdit = initialEntry != null && onDelete != null,
+                errorLine = errorLine,
+                onDelete = { state.showConfirmDelete.value = true },
+                onSave = save@{
                     if (saveSent) return@save
                     if (state.errors.isNotEmpty()) {
                         state.showErrors.value = true
@@ -245,11 +245,11 @@ fun MedicationPickerSheet(
 
 @Composable
 private fun MedicationPickerTopBar(
-    compactHeight:    Boolean,
-    isEdit:           Boolean,
+    compactHeight: Boolean,
+    isEdit: Boolean,
     targetPersonName: String?,
-    authorUid:        String?,
-    onDismiss:        () -> Unit
+    authorUid: String?,
+    onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val title = if (isEdit) AppStrings.get("med.picker.edit_title", lang)
@@ -257,7 +257,7 @@ private fun MedicationPickerTopBar(
 
     if (compactHeight) {
         Row(
-            modifier          = Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(start = Spacing.md, end = Spacing.xs, top = Spacing.xxs, bottom = Spacing.xxs),
@@ -267,7 +267,7 @@ private fun MedicationPickerTopBar(
                 Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 targetPersonName?.let {
                     Text(
-                        text  = "${AppStrings.get("diary.entry_for", lang)} $it",
+                        text = "${AppStrings.get("diary.entry_for", lang)} $it",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
@@ -286,7 +286,7 @@ private fun MedicationPickerTopBar(
                     Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     targetPersonName?.let {
                         Text(
-                            text  = "${AppStrings.get("diary.entry_for", lang)} $it",
+                            text = "${AppStrings.get("diary.entry_for", lang)} $it",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
@@ -307,8 +307,8 @@ private fun MedicationPickerTopBar(
 @Composable
 private fun MedicationSelectorSection(
     medications: List<MedicationRecord>,
-    state:       MedicationPickerState,
-    requester:   BringIntoViewRequester
+    state: MedicationPickerState,
+    requester: BringIntoViewRequester
 ) {
     val lang = LocalAppLanguage.current
     SectionLabel(
@@ -316,47 +316,47 @@ private fun MedicationSelectorSection(
         isError = MedicationCourseError.MEDICATION in state.visibleErrors
     )
     Column(
-        modifier            = Modifier.bringIntoViewRequester(requester),
+        modifier = Modifier.bringIntoViewRequester(requester),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(
-            onClick      = { state.showCustomMedicationDialog.value = true },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Icon(Icons.Default.Add, null, Modifier.size(14.dp))
-            Spacer(Modifier.width(Spacing.xs))
-            Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
-        }
-        medications.forEach { med ->
-            val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
-            val chipSelected = med.id == state.selectedMedicationId.value
-            FilterChip(
-                selected = chipSelected,
-                border = outlinedFilterChipBorder(selected = chipSelected),
-                onClick  = { state.selectedMedicationId.value = med.id },
-                label    = {
-                    Text(
-                        "${med.icon.ifEmpty { med.category.icon }} $displayName",
-                        style = MaterialTheme.typography.labelSmall
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = { state.showCustomMedicationDialog.value = true },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Icon(Icons.Default.Add, null, Modifier.size(14.dp))
+                Spacer(Modifier.width(Spacing.xs))
+                Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
+            }
+            medications.forEach { med ->
+                val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
+                val chipSelected = med.id == state.selectedMedicationId.value
+                FilterChip(
+                    selected = chipSelected,
+                    border = outlinedFilterChipBorder(selected = chipSelected),
+                    onClick = { state.selectedMedicationId.value = med.id },
+                    label = {
+                        Text(
+                            "${med.icon.ifEmpty { med.category.icon }} $displayName",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = medicationCategoryColor(med.category, med.name).copy(alpha = 0.18f),
+                        selectedLabelColor = medicationCategoryColor(med.category, med.name)
                     )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = medicationCategoryColor(med.category, med.name).copy(alpha = 0.18f),
-                    selectedLabelColor     = medicationCategoryColor(med.category, med.name)
                 )
+            }
+        }
+        if (state.selectedMedicationId.value == NO_MEDICATION_CHOSEN && MedicationCourseError.MEDICATION !in state.visibleErrors) {
+            Text(
+                text = AppStrings.get("med.picker.choose_medication", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
             )
         }
-    }
-    if (state.selectedMedicationId.value == NO_MEDICATION_CHOSEN && MedicationCourseError.MEDICATION !in state.visibleErrors) {
-        Text(
-            text  = AppStrings.get("med.picker.choose_medication", lang),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-        )
-    }
-    FieldError(state, MedicationCourseError.MEDICATION)
+        FieldError(state, MedicationCourseError.MEDICATION)
     }
 }
 
@@ -378,7 +378,7 @@ internal fun SingleDayRow(state: MedicationPickerState, modifier: Modifier = Mod
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier          = modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MIN_TOUCH_TARGET)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
@@ -386,7 +386,7 @@ private fun SwitchRow(label: String, checked: Boolean, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text  = label,
+            text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
         )
@@ -396,9 +396,9 @@ private fun SwitchRow(label: String, checked: Boolean, modifier: Modifier = Modi
 
 @Composable
 private fun PeriodSection(
-    state:          MedicationPickerState,
+    state: MedicationPickerState,
     startRequester: BringIntoViewRequester,
-    endRequester:   BringIntoViewRequester
+    endRequester: BringIntoViewRequester
 ) {
     val lang = LocalAppLanguage.current
 
@@ -407,20 +407,20 @@ private fun PeriodSection(
     SingleDayRow(state)
 
     OutlinedTextField(
-        value         = state.startDate.value,
+        value = state.startDate.value,
         onValueChange = { v ->
             state.startDate.value = v
             if (state.isSingleDay.value) state.endDate.value = v
         },
         keyboardOptions = TextInputKind.TYPED_DATE.keyboardOptions,
         keyboardActions = rememberDoneClearsFocus(),
-        label         = { Text(AppStrings.get("med.picker.start_label", lang)) },
-        modifier      = Modifier.fillMaxWidth().bringIntoViewRequester(startRequester),
-        singleLine    = true,
-        textStyle     = MaterialTheme.typography.bodySmall,
-        isError       = MedicationCourseError.START_DATE in state.visibleErrors ||
+        label = { Text(AppStrings.get("med.picker.start_label", lang)) },
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(startRequester),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodySmall,
+        isError = MedicationCourseError.START_DATE in state.visibleErrors ||
             (state.startDate.value.isNotBlank() && !state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))),
-        trailingIcon  = {
+        trailingIcon = {
             IconButton(onClick = { state.showStartDatePicker.value = true }) {
                 Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
             }
@@ -428,11 +428,13 @@ private fun PeriodSection(
         supportingText = if (MedicationCourseError.START_DATE in state.visibleErrors) {
             { FieldErrorText(MedicationCourseError.START_DATE) }
         } else if (state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
-            { Text(
-                DateUtils.displayToIso(state.startDate.value)?.let { DateUtils.isoToDisplay(it) } ?: state.startDate.value,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-            ) }
+            {
+                Text(
+                    DateUtils.displayToIso(state.startDate.value)?.let { DateUtils.isoToDisplay(it) } ?: state.startDate.value,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                )
+            }
         } else null
     )
 
@@ -441,17 +443,17 @@ private fun PeriodSection(
             it == MedicationCourseError.END_DATE || it == MedicationCourseError.END_BEFORE_START
         }
         OutlinedTextField(
-            value         = state.endDate.value ?: "",
+            value = state.endDate.value ?: "",
             onValueChange = { state.endDate.value = it.ifBlank { null } },
             keyboardOptions = TextInputKind.TYPED_DATE.keyboardOptions,
             keyboardActions = rememberDoneClearsFocus(),
-            label         = { Text(AppStrings.get("med.picker.end_label", lang)) },
-            modifier      = Modifier.fillMaxWidth().bringIntoViewRequester(endRequester),
-            singleLine    = true,
-            textStyle     = MaterialTheme.typography.bodySmall,
-            isError       = endError != null ||
+            label = { Text(AppStrings.get("med.picker.end_label", lang)) },
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(endRequester),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall,
+            isError = endError != null ||
                 (!state.endDate.value.isNullOrBlank() && state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == false),
-            trailingIcon  = {
+            trailingIcon = {
                 IconButton(onClick = { state.showEndDatePicker.value = true }) {
                     Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
                 }
@@ -459,11 +461,13 @@ private fun PeriodSection(
             supportingText = if (endError != null) {
                 { FieldErrorText(endError) }
             } else if (state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
-                { Text(
-                    state.endDate.value?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.isoToDisplay(iso) } } ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                ) }
+                {
+                    Text(
+                        state.endDate.value?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.isoToDisplay(iso) } } ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
+                }
             } else null
         )
     }
@@ -488,10 +492,10 @@ private fun StatusSection(state: MedicationPickerState, medications: List<Medica
     val record = medications.firstOrNull { it.id == state.selectedMedicationId.value }
     val color = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
     MedicationStatusLine(
-        status      = state.statusToSave(today),
-        color       = color,
-        reasonKey   = state.statusReasonKey(today, doseTaken),
-        lang        = lang
+        status = state.statusToSave(today),
+        color = color,
+        reasonKey = state.statusReasonKey(today, doseTaken),
+        lang = lang
     )
     when {
         state.canEndToday(today) -> StatusActionButton(AppStrings.get("med.picker.end_today", lang)) { state.endToday(today) }
@@ -501,24 +505,24 @@ private fun StatusSection(state: MedicationPickerState, medications: List<Medica
 
 @Composable
 internal fun MedicationStatusLine(
-    status:      MedicationStatus,
-    color:       Color,
-    reasonKey:   String,
-    lang:        AppLanguage,
-    modifier:    Modifier = Modifier
+    status: MedicationStatus,
+    color: Color,
+    reasonKey: String,
+    lang: AppLanguage,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier            = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         SectionLabel(AppStrings.get("med.picker.status", lang))
         Row(
-            verticalAlignment     = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             MedicationStatusBadge(status, color, lang, Modifier.testTag(MEDICATION_STATUS_BADGE_TAG))
             Text(
-                text  = AppStrings.get(reasonKey, lang),
+                text = AppStrings.get(reasonKey, lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
             )
@@ -540,11 +544,11 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
     val lang = LocalAppLanguage.current
     SectionLabel(AppStrings.get("med.picker.schedule", lang))
     Column(
-        modifier            = Modifier.bringIntoViewRequester(requester),
+        modifier = Modifier.bringIntoViewRequester(requester),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
-            text  = AppStrings.get("med.picker.frequency", lang),
+            text = AppStrings.get("med.picker.frequency", lang),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
         )
@@ -555,7 +559,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                 FilterChip(
                     selected = chipSelected,
                     border = outlinedFilterChipBorder(selected = chipSelected),
-                    onClick  = {
+                    onClick = {
                         if (type == DAYS && type != state.reminderType.value &&
                             state.reminderIntervalDays.value !in DAYS_INTERVAL_CHOICES.map { it.toString() }
                         ) {
@@ -563,7 +567,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                         }
                         state.reminderType.value = type
                     },
-                    label    = { Text(type.label(lang), style = MaterialTheme.typography.labelSmall) }
+                    label = { Text(type.label(lang), style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }
@@ -593,20 +597,20 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
             val weekdayLabels = AppStrings.weekdays(lang)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 weekdayLabels.forEachIndexed { idx, label ->
-                    val dayNum  = idx + 1
+                    val dayNum = idx + 1
                     val selected = dayNum in state.reminderWeekdays.value
                     FilterChip(
                         selected = selected,
                         border = outlinedFilterChipBorder(selected = selected),
-                        onClick  = {
-                            state.reminderWeekdays.value = if (selected)
-                                state.reminderWeekdays.value - dayNum
-                            else {
-                                if (state.reminderType.value == WEEKLY) setOf(dayNum)
-                                else state.reminderWeekdays.value + dayNum
-                            }
+                        onClick = {
+                            state.reminderWeekdays.value =
+                                if (selected) state.reminderWeekdays.value - dayNum
+                                else {
+                                    if (state.reminderType.value == WEEKLY) setOf(dayNum)
+                                    else state.reminderWeekdays.value + dayNum
+                                }
                         },
-                        label    = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -617,7 +621,7 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
         if (state.reminderType.value == MONTHLY) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
-                    text  = AppStrings.get("med.picker.monthly_day", lang),
+                    text = AppStrings.get("med.picker.monthly_day", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -627,8 +631,8 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
                         FilterChip(
                             selected = chipSelected,
                             border = outlinedFilterChipBorder(selected = chipSelected),
-                            onClick  = { state.reminderIntervalDays.value = d.toString() },
-                            label    = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
+                            onClick = { state.reminderIntervalDays.value = d.toString() },
+                            label = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.width(MIN_TOUCH_TARGET)
                         )
                     }
@@ -641,12 +645,12 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
 
 @Composable
 internal fun ReminderSection(
-    state:                      MedicationPickerState,
-    permission:                 NotificationPermissionState,
-    onRequestPermission:        () -> Unit,
-    onShowRationale:            () -> Unit,
+    state: MedicationPickerState,
+    permission: NotificationPermissionState,
+    onRequestPermission: () -> Unit,
+    onShowRationale: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenAlarmSettings:        () -> Unit
+    onOpenAlarmSettings: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
 
@@ -661,14 +665,14 @@ internal fun ReminderSection(
     ReminderPermissionRows(state, permission, onRequestPermission, onShowRationale, onOpenNotificationSettings, onOpenAlarmSettings)
     if (state.reminderEnabled.value) {
         TimePickerButton(
-            text       = "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
+            text = "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
             clickLabel = AppStrings.get("med.picker.pick_time", lang)
         ) { state.showTimePicker.value = true }
     }
 
     val summaryText = formatReminderSummary(state, lang)
     Text(
-        text  = summaryText,
+        text = summaryText,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     )
@@ -679,22 +683,22 @@ private fun NotesSection(state: MedicationPickerState, compactHeight: Boolean) {
     val lang = LocalAppLanguage.current
     SectionLabel(AppStrings.get("med.picker.notes", lang))
     OutlinedTextField(
-        value         = state.dosage.value,
+        value = state.dosage.value,
         onValueChange = { state.dosage.value = it },
         keyboardOptions = TextInputKind.FREE_TEXT.keyboardOptions,
-        placeholder   = { Text(AppStrings.get("med.picker.notes_placeholder", lang)) },
-        modifier      = Modifier.fillMaxWidth().height(if (compactHeight) 56.dp else 80.dp),
-        maxLines      = 3
+        placeholder = { Text(AppStrings.get("med.picker.notes_placeholder", lang)) },
+        modifier = Modifier.fillMaxWidth().height(if (compactHeight) 56.dp else 80.dp),
+        maxLines = 3
     )
 }
 
 @Composable
 private fun MedicationPickerActionButtons(
     compactHeight: Boolean,
-    isEdit:      Boolean,
-    errorLine:   String,
-    onDelete:    () -> Unit,
-    onSave:      () -> Unit
+    isEdit: Boolean,
+    errorLine: String,
+    onDelete: () -> Unit,
+    onSave: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Column(
@@ -705,23 +709,23 @@ private fun MedicationPickerActionButtons(
     ) {
         if (errorLine.isNotEmpty()) {
             Text(
-                text     = errorLine,
-                style    = MaterialTheme.typography.labelMedium,
-                color    = MaterialTheme.colorScheme.error,
+                text = errorLine,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = Spacing.xs)
             )
         }
         Row(
-            modifier              = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment     = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (isEdit) {
                 OutlinedButton(
                     onClick = onDelete,
-                    colors  = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     shape = MaterialTheme.shapes.small
                 ) {
                     Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
@@ -737,14 +741,14 @@ private fun MedicationPickerActionButtons(
 
 @Composable
 private fun DeleteMedicationEntryDialog(
-    entry:       MedicationEntry,
+    entry: MedicationEntry,
     medications: List<MedicationRecord>,
-    onConfirm:   () -> Unit,
-    onDismiss:   () -> Unit
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val deleteRecord    = medications.firstOrNull { it.id == entry.medicationId }
-    val deleteName      = deleteRecord?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+    val deleteRecord = medications.firstOrNull { it.id == entry.medicationId }
+    val deleteName = deleteRecord?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
         ?: AppStrings.get("med.unknown", lang)
     val deleteDateRange = buildString {
         append(DateUtils.isoToDisplay(entry.startDate))
@@ -752,8 +756,8 @@ private fun DeleteMedicationEntryDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
-        text             = { Text("$deleteName\n$deleteDateRange") },
+        title = { Text(AppStrings.get("med.delete_course_title", lang)) },
+        text = { Text("$deleteName\n$deleteDateRange") },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -768,10 +772,10 @@ private fun DeleteMedicationEntryDialog(
 }
 
 private fun turnReminderOn(
-    state:               MedicationPickerState,
-    permission:          NotificationPermissionState,
+    state: MedicationPickerState,
+    permission: NotificationPermissionState,
     onRequestPermission: () -> Unit,
-    onShowRationale:     () -> Unit
+    onShowRationale: () -> Unit
 ) {
     permission.refresh()
     when (reminderSwitchOnAction(permission.status)) {
@@ -783,24 +787,25 @@ private fun turnReminderOn(
 
 @Composable
 private fun ReminderPermissionRows(
-    state:                      MedicationPickerState,
-    permission:                 NotificationPermissionState,
-    onRequestPermission:        () -> Unit,
-    onShowRationale:            () -> Unit,
+    state: MedicationPickerState,
+    permission: NotificationPermissionState,
+    onRequestPermission: () -> Unit,
+    onShowRationale: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenAlarmSettings:        () -> Unit
+    onOpenAlarmSettings: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val platform = permission.platform
     if (showNotificationsOffRow(state.reminderEnabled.value, permission.status, platform.notificationsAvailable)) {
         val askAction = notificationsOffRowAction(permission.status)
         ReminderHintRow(
-            text        = AppStrings.get("med.picker.notifications_off", lang),
+            text = AppStrings.get("med.picker.notifications_off", lang),
             actionLabel = AppStrings.get(
-                if (askAction == null) "med.picker.open_notification_settings" else "med.picker.allow_notifications", lang
+                if (askAction == null) "med.picker.open_notification_settings" else "med.picker.allow_notifications",
+                lang
             ),
-            isWarning   = true,
-            onAction    = when (askAction) {
+            isWarning = true,
+            onAction = when (askAction) {
                 REQUEST_PERMISSION -> onRequestPermission
                 SHOW_RATIONALE     -> onShowRationale
                 else                                      -> onOpenNotificationSettings
@@ -809,10 +814,10 @@ private fun ReminderPermissionRows(
     }
     if (showExactAlarmHint(state.reminderEnabled.value, platform.exactAlarmsAllowed)) {
         ReminderHintRow(
-            text        = AppStrings.get("med.picker.exact_alarms_off", lang),
+            text = AppStrings.get("med.picker.exact_alarms_off", lang),
             actionLabel = AppStrings.get("med.picker.open_alarm_settings", lang),
-            isWarning   = false,
-            onAction    = onOpenAlarmSettings
+            isWarning = false,
+            onAction = onOpenAlarmSettings
         )
     }
 }
@@ -821,7 +826,7 @@ private fun ReminderPermissionRows(
 private fun ReminderHintRow(text: String, actionLabel: String, isWarning: Boolean, onAction: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text  = text,
+            text = text,
             style = MaterialTheme.typography.bodySmall,
             color = if (isWarning) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -835,8 +840,8 @@ internal fun NotificationRationaleDialog(onContinue: () -> Unit, onDismiss: () -
     val lang = LocalAppLanguage.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text(AppStrings.get("med.picker.notif_rationale_title", lang)) },
-        text             = { Text(AppStrings.get("med.picker.notif_rationale_text", lang)) },
+        title = { Text(AppStrings.get("med.picker.notif_rationale_title", lang)) },
+        text = { Text(AppStrings.get("med.picker.notif_rationale_text", lang)) },
         confirmButton = {
             TextButton(onClick = onContinue, shape = MaterialTheme.shapes.small) { Text(AppStrings.get("med.picker.notif_rationale_continue", lang)) }
         },
@@ -862,7 +867,7 @@ private fun FieldError(state: MedicationPickerState, error: MedicationCourseErro
 @Composable
 private fun FieldErrorText(error: MedicationCourseError) {
     Text(
-        text  = AppStrings.get(error.messageKey, LocalAppLanguage.current),
+        text = AppStrings.get(error.messageKey, LocalAppLanguage.current),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.error
     )

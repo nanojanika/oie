@@ -9,6 +9,7 @@ internal class FakeKeyValueStore : KeyValueStore {
     override fun all(): Map<String, Any?> = values.toMutableMap()
     override fun getString(key: String, default: String?): String? =
         if (values.containsKey(key)) values[key] as String? else default
+
     @Suppress("UNCHECKED_CAST")
     override fun getStringSet(key: String, default: Set<String>?): Set<String>? =
         if (values.containsKey(key)) (values[key] as Set<String>?)?.toMutableSet() else default

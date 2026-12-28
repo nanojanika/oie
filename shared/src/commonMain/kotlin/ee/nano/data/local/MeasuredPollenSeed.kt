@@ -36,8 +36,8 @@ internal object MeasuredPollenSeed {
         val station = fields?.get(STATION)?.toIntOrNull()?.let { PollenStation.fromId(it) }
         val indicator = fields?.get(INDICATOR)?.toIntOrNull()?.let { PollenIndicator.fromId(it) }
         val value = fields?.get(VALUE)?.takeIf { text -> text.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true }
-        return if (date == null || station == null || indicator == null || value == null) null else
-            SavedPollenMeasurement(station.id, indicator.id, date, "$date 00:00:00", value, remoteId = null, savedAt = savedAt)
+        return if (date == null || station == null || indicator == null || value == null) null
+               else SavedPollenMeasurement(station.id, indicator.id, date, "$date 00:00:00", value, remoteId = null, savedAt = savedAt)
     }
 
     private fun isIsoDay(text: String): Boolean = LocalDate.Formats.ISO.parseOrNull(text) != null

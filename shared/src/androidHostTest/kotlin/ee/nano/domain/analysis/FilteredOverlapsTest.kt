@@ -39,7 +39,8 @@ class FilteredOverlapsTest {
     private fun day(number: Int) = days[number - 1]
 
     private val entries = listOf(1, 2, 3, 6, 9, 11).map { DiaryEntry(id = it.toLong(), date = day(it), stationId = if (it == 11) TARTU.id else TALLINN.id) }
-    private val diarySymptoms = listOf(1 to NOSE, 2 to COUGH, 3 to NOSE, 3 to COUGH, 6 to NOSE, 9 to COUGH, 11 to NOSE).map { (day, symptom) -> DiarySymptom(day.toLong(), symptom, 3) }
+    private val diarySymptoms =
+        listOf(1 to NOSE, 2 to COUGH, 3 to NOSE, 3 to COUGH, 6 to NOSE, 9 to COUGH, 11 to NOSE).map { (day, symptom) -> DiarySymptom(day.toLong(), symptom, 3) }
     private val marks = listOf(4, 9).map { SymptomMark(id = it.toLong(), date = day(it), stationId = TALLINN.id) }
 
     private val courses = listOf(
@@ -146,7 +147,12 @@ class FilteredOverlapsTest {
     @Test
     fun `a weekday course counts only its own weekdays and one day is enough for a group`() = runTest {
         val wednesdays = MedicationEntry(
-            id = 60, medicationId = 2, startDate = day(9), endDate = day(11), reminderType = ReminderType.WEEKDAYS, reminderWeekdays = "3"
+            id = 60,
+            medicationId = 2,
+            startDate = day(9),
+            endDate = day(11),
+            reminderType = ReminderType.WEEKDAYS,
+            reminderWeekdays = "3"
         )
         val birch = comparison(OverlapFilter(symptomIds = setOf(COUGH), courseIds = setOf(60L)), listOf(wednesdays)).birch()
 
@@ -159,7 +165,10 @@ class FilteredOverlapsTest {
     @Test
     fun `a ticked day mark makes a symptom day and is hidden while only a symptom is ticked`() = runTest {
         val markOnly = comparison(OverlapFilter(symptomIds = setOf(MARKED_DAY_SYMPTOM_ID)))
-        assertEquals(setOf(4, 9), (markOnly.birch().evidence.medicationStats.overlapDates + markOnly.birch().evidence.nonMedicationStats.overlapDates).numbers().toSet())
+        assertEquals(
+            setOf(4, 9),
+            (markOnly.birch().evidence.medicationStats.overlapDates + markOnly.birch().evidence.nonMedicationStats.overlapDates).numbers().toSet()
+        )
         assertTrue(markOnly.timeline.none { it.shown.hasSymptoms })
         assertTrue(markOnly.birch().evidence.medicationStats.symptomFrequencies.isEmpty())
 

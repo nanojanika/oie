@@ -45,80 +45,80 @@ import ee.nano.ui.theme.SmallCornerRadius
 
 @Composable
 fun SymptomCalendarGrid(
-    state:           CalendarUiState.Ready,
-    markedDates:     Set<String>,
-    onPrev:          () -> Unit,
-    onNext:          () -> Unit,
-    onDayTap:        (String) -> Unit,
-    onDayLongPress:  (String) -> Unit,
-    modifier:        Modifier = Modifier,
+    state: CalendarUiState.Ready,
+    markedDates: Set<String>,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onDayTap: (String) -> Unit,
+    onDayLongPress: (String) -> Unit,
+    modifier: Modifier = Modifier,
     dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
-    isReadOnly:      Boolean = false,
-    noteOnlyDates:   Set<String> = emptySet(),
-    notedDates:      Set<String> = emptySet()
+    isReadOnly: Boolean = false,
+    noteOnlyDates: Set<String> = emptySet(),
+    notedDates: Set<String> = emptySet()
 ) {
     CalendarMonthLayout(
-        state           = state,
-        onPrev          = onPrev,
-        onNext          = onNext,
+        state = state,
+        onPrev = onPrev,
+        onNext = onNext,
         onMonthSelected = onMonthSelected,
-        modifier        = modifier
+        modifier = modifier
     ) { day, cellModifier, weekdayLabel ->
         SymptomDayCell(
-            day            = day,
-            isMarked       = day.dateStr in markedDates,
-            isNoteOnly     = day.dateStr !in markedDates && day.dateStr in noteOnlyDates,
-            hasNote        = day.dateStr in notedDates || day.dateStr in noteOnlyDates,
-            isReadOnly     = isReadOnly,
-            modifier       = cellModifier,
+            day = day,
+            isMarked = day.dateStr in markedDates,
+            isNoteOnly = day.dateStr !in markedDates && day.dateStr in noteOnlyDates,
+            hasNote = day.dateStr in notedDates || day.dateStr in noteOnlyDates,
+            isReadOnly = isReadOnly,
+            modifier = cellModifier,
             focusRequester = dayFocusRequester(day.dateStr),
-            weekdayLabel   = weekdayLabel,
-            onClick        = { if (!day.isPadding) onDayTap(day.dateStr) },
-            onLongClick    = { if (!day.isPadding) onDayLongPress(day.dateStr) }
+            weekdayLabel = weekdayLabel,
+            onClick = { if (!day.isPadding) onDayTap(day.dateStr) },
+            onLongClick = { if (!day.isPadding) onDayLongPress(day.dateStr) }
         )
     }
 }
 
 @Composable
 fun SymptomDayCell(
-    day:         CalendarDay,
-    isMarked:    Boolean,
-    modifier:    Modifier = Modifier,
-    isReadOnly:  Boolean = false,
-    isNoteOnly:  Boolean = false,
-    hasNote:     Boolean = false,
+    day: CalendarDay,
+    isMarked: Boolean,
+    modifier: Modifier = Modifier,
+    isReadOnly: Boolean = false,
+    isNoteOnly: Boolean = false,
+    hasNote: Boolean = false,
     focusRequester: FocusRequester? = null,
     weekdayLabel: String? = null,
-    onClick:     () -> Unit,
+    onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val markColor = MaterialTheme.colorScheme.symptomMark
-    val cellLayout     = rememberCalendarCellLayout()
-    val compactHeight  = cellLayout.compactHeight
-    val cellRatio      = cellLayout.ratio
+    val cellLayout = rememberCalendarCellLayout()
+    val compactHeight = cellLayout.compactHeight
+    val cellRatio = cellLayout.ratio
     val lang = LocalAppLanguage.current
     val description = if (day.isPadding) null else remember(day, lang, isMarked, isNoteOnly) {
         lazy(LazyThreadSafetyMode.NONE) { symptomDayDescription(day = day, lang = lang, isMarked = isMarked, isNoteOnly = isNoteOnly) }
     }
     val interactions = remember { MutableInteractionSource() }
     val outline = DayFocusOutline(
-        color           = MaterialTheme.colorScheme.onSurface,
-        width           = SymptomCalendarDefaults.FOCUS_OUTLINE_WIDTH,
-        cornerRadius    = SmallCornerRadius,
+        color = MaterialTheme.colorScheme.onSurface,
+        width = SymptomCalendarDefaults.FOCUS_OUTLINE_WIDTH,
+        cornerRadius = SmallCornerRadius,
         insetHorizontal = calendarCellPadding(compactHeight),
-        insetVertical   = calendarCellInsetVertical(compactHeight)
+        insetVertical = calendarCellInsetVertical(compactHeight)
     )
     Box(
         modifier = modifier
             .calendarDaySlot(cellRatio, weekRow = weekdayLabel != null)
             .testTag("symptom-day-${day.dateStr}")
             .symptomDayInput(
-                day            = day,
-                isReadOnly     = isReadOnly,
-                clickLabel     = symptomDayClickLabel(isMarked, isReadOnly, lang, hasNote),
+                day = day,
+                isReadOnly = isReadOnly,
+                clickLabel = symptomDayClickLabel(isMarked, isReadOnly, lang, hasNote),
                 longClickLabel = AppStrings.get("calendar.day.note_action", lang),
-                input          = SymptomDayInput(interactions, outline, focusRequester, description, onClick, onLongClick)
+                input = SymptomDayInput(interactions, outline, focusRequester, description, onClick, onLongClick)
             )
             .calendarDayInset(compactHeight)
             .clip(MaterialTheme.shapes.small)
@@ -197,23 +197,23 @@ private fun SymptomDayMarks(day: CalendarDay, isMarked: Boolean, isNoteOnly: Boo
     ) {
         if (isMarked) {
             MarkedDayDot(
-                size     = markSize,
+                size = markSize,
                 modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)
             )
         } else if (isNoteOnly) {
             NoteOnlyDayRing(size = markSize, modifier = Modifier.padding(bottom = SymptomCalendarDefaults.MARKED_DAY_GAP)) {
                 Text(
-                    text       = day.dayNum.toString(),
-                    style      = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
+                    text = day.dayNum.toString(),
+                    style = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                    color      = if (day.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier   = Modifier.describedByParent(describedByCell)
+                    color = if (day.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.describedByParent(describedByCell)
                 )
             }
         } else {
             Text(
-                text      = day.dayNum.toString(),
-                style     = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
+                text = day.dayNum.toString(),
+                style = if (compactHeight) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                 fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                 color     = if (day.isToday) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurface,
@@ -268,13 +268,13 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         FlowRow(
-            modifier              = Modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
+            modifier = Modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
             horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
-            verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT),
+            verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT),
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
             CalendarLegendItem(
-                label        = AppStrings.get("calendar.legend.symptom", lang),
+                label = AppStrings.get("calendar.legend.symptom", lang),
                 labelContent = { DayMarkInfoButton(label = it, expanded = showInfo) { showInfo = !showInfo } }
             ) {
                 MarkedDayDot(size = SymptomCalendarDefaults.LEGEND_DOT_SIZE)
@@ -287,9 +287,9 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
         }
         AnimatedVisibility(visible = showInfo) {
             Text(
-                text     = AppStrings.get("symmark.info_body", lang),
-                style    = MaterialTheme.typography.bodySmall,
-                color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = AppStrings.get("symmark.info_body", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = Spacing.sm)
             )
         }
@@ -300,9 +300,9 @@ fun SymptomCalendarLegend(modifier: Modifier = Modifier) {
 private fun DayMarkInfoButton(label: String, expanded: Boolean, onToggle: () -> Unit) {
     LabelledInfoButton(
         description = AppStrings.get("symmark.info_button", LocalAppLanguage.current),
-        onClick     = onToggle,
-        modifier    = Modifier.testTag(DAY_MARK_INFO_TAG),
-        expanded    = expanded
+        onClick = onToggle,
+        modifier = Modifier.testTag(DAY_MARK_INFO_TAG),
+        expanded = expanded
     ) { labelModifier ->
         CalendarLegendLabel(label, labelModifier)
     }

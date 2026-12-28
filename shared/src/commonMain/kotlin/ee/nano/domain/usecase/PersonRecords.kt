@@ -31,7 +31,10 @@ internal data class PersonRecords(
         return PersonRecords(
             symptomMarks = mergeLocalAndMirror(symptomMarks, mirror.symptomMarks, id = { it.id }, updatedAt = { it.updatedAt.knownStamp() }),
             diaryDetails = mergeLocalAndMirror(
-                diaryDetails, mirror.diaryDetails, id = { it.entry.id to it.entry.createdAt }, updatedAt = { it.entry.updatedAt.knownStamp() }
+                diaryDetails,
+                mirror.diaryDetails,
+                id = { it.entry.id to it.entry.createdAt },
+                updatedAt = { it.entry.updatedAt.knownStamp() }
             ),
             medication = medication,
             takenLogs = takenLogs
