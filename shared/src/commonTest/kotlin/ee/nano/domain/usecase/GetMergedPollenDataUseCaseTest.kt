@@ -33,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalAtomicApi::class)
@@ -321,7 +322,7 @@ class GetMergedPollenDataUseCaseTest {
             override suspend fun getPollenDataForMonth(year: Int, month: Int, station: PollenStation) = serve()
         }
 
-        val result = withTimeout(5_000) {
+        val result = withTimeout(5.seconds) {
             GetMergedPollenDataUseCase(gated, mockForecastRepo, clock = DefaultClock()).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
         }
 
@@ -355,7 +356,7 @@ class GetMergedPollenDataUseCaseTest {
             GetMergedPollenDataUseCase(hanging, mockForecastRepo, clock = DefaultClock()).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
             returned = true
         }
-        withContext(Dispatchers.Default) { withTimeout(5_000) { allSuspended.await() } }
+        withContext(Dispatchers.Default) { withTimeout(5.seconds) { allSuspended.await() } }
         caller.cancelAndJoin()
 
         assertTrue(caller.isCancelled)

@@ -82,7 +82,7 @@ internal class SharedFetches<K : Any, V : Any>(
     private fun start(key: K, flight: Flight<V>, fetch: suspend () -> V) {
         val job = scope.launch(dispatcher, start = CoroutineStart.LAZY) {
             val outcome = try {
-                Result.success(withTimeoutOrNull(limits.timeout.inWholeMilliseconds) { fetch() } ?: throw SharedFetchTimeoutException(limits.timeout))
+                Result.success(withTimeoutOrNull(limits.timeout) { fetch() } ?: throw SharedFetchTimeoutException(limits.timeout))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

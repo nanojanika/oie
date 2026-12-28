@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisOrchestratorCancellationTest {
@@ -19,7 +20,7 @@ class AnalysisOrchestratorCancellationTest {
         orchestrator.loadAnalysis {
             order += "A start"
             try {
-                delay(5_000)
+                delay(5.seconds)
                 order += "A done"
             } finally {
                 order += "A end"

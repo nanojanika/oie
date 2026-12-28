@@ -66,12 +66,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class CalendarViewModel(
     private val diaryEntries: IDiaryEntryRepository,
@@ -95,7 +99,7 @@ class CalendarViewModel(
     private val editSymptomCatalog: EditSymptomCatalogUseCase,
     private val remoteWrites: RemoteWriteRouter,
     private val todayProvider: () -> String,
-    private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
+    private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL.inWholeMilliseconds,
     private val profileStore: IUserProfileRepository,
     private val contextRepo: ISelectedContextRepository,
     private val syncAuth: SyncAuthState,
@@ -124,7 +128,7 @@ class CalendarViewModel(
     val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay.asStateFlow()
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     private val session = CalendarSession(
         today = todayProvider,
@@ -294,7 +298,7 @@ class CalendarViewModel(
 
     init {
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command == SharingCommand.START) {
@@ -380,7 +384,7 @@ class CalendarViewModel(
 
         viewModelScope.launch {
             while (true) {
-                delay(dayCheckIntervalMillis)
+                delay(dayCheckIntervalMillis.milliseconds)
                 updateCurrentDayIfNeeded()
             }
         }
@@ -794,7 +798,7 @@ class CalendarViewModel(
     }
 
     companion object {
-        const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+        val DAY_CHECK_INTERVAL = 1.minutes
 
         private const val RECENTLY_REMOVED_LIMIT = 16
 

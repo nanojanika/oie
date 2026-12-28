@@ -24,8 +24,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import ee.nano.util.AppLog
+import kotlin.time.Duration.Companion.seconds
 
-internal const val CLOUD_ANSWER_WAIT_MS = 5_000L
+internal val CLOUD_ANSWER_WAIT = 5.seconds
 
 class EffectivenessEvidenceRepositoryImpl(
     private val records: PersonRecordsReader,
@@ -87,7 +88,7 @@ class EffectivenessEvidenceRepositoryImpl(
         val label = labelOf(target)
         val alreadyWaited = synchronized(loadedContentLock) { label in unanswered }
         val synced = isSynced(target) ||
-            (!alreadyWaited && withTimeoutOrNull(CLOUD_ANSWER_WAIT_MS) { readinessOf(target).first { it } } == true)
+            (!alreadyWaited && withTimeoutOrNull(CLOUD_ANSWER_WAIT) { readinessOf(target).first { it } } == true)
         synchronized(loadedContentLock) { if (synced) unanswered -= label else unanswered += label }
         return synced
     }
@@ -172,7 +173,7 @@ class EffectivenessEvidenceRepositoryImpl(
             }
         }
 
-        withTimeoutOrNull(CLOUD_ANSWER_WAIT_MS) { contentOf(PersonTarget.LinkedChild(uid)).first { hasChildSnapshot(uid) } }
+        withTimeoutOrNull(CLOUD_ANSWER_WAIT) { contentOf(PersonTarget.LinkedChild(uid)).first { hasChildSnapshot(uid) } }
         if (!hasChildSnapshot(uid)) return Result.Error("Linked-person records have not arrived")
 
         val diaryDetailsByChild = linkedChildrenData.childrenDiaryDetails.value

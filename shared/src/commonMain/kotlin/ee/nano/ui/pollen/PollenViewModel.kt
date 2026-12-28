@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -65,6 +66,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "PollenViewModel"
 
@@ -208,10 +210,10 @@ class PollenViewModel(
     }
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     init {
         applyFeed(load = false)
@@ -520,7 +522,7 @@ class PollenViewModel(
 
     init {
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command != SharingCommand.START) return@collectLatest

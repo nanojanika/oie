@@ -24,6 +24,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
@@ -85,7 +86,7 @@ class AppGraphViewModelsTest {
     }
 
     private fun stop(graph: AppGraph) {
-        runBlocking { withTimeout(STOP_TIMEOUT_MS) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
+        runBlocking { withTimeout(STOP_TIMEOUT) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
         val _ = runCatching { graph.diaryDatabase.close() }
         graph.httpClient.close()
         graph.httpClientEngine.close()
@@ -93,7 +94,7 @@ class AppGraphViewModelsTest {
 
     private companion object {
         const val MIN_VIEW_MODELS = 8
-        const val STOP_TIMEOUT_MS = 10_000L
+        val STOP_TIMEOUT = 10.seconds
 
         val MADE_WITHOUT_THE_GRAPH = mapOf(
             "UndoViewModel" to "no constructor parameters; `rememberAppUndoController` makes it with Compose's `viewModel {}`",

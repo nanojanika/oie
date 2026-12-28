@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal fun syncBacklog(
     syncAuth: SyncAuthState,
@@ -62,8 +63,8 @@ internal suspend fun runBacklogDrains(drains: List<BacklogDrain>, awaitReady: su
 }
 
 internal suspend fun awaitBackgroundSyncReady(syncAuth: SyncAuthState, children: LinkedChildrenData, dependents: DependentsData) {
-    syncAuth.awaitCurrentUid(BackgroundSyncCadence.READY_TIMEOUT_MILLIS) ?: return
-    withTimeoutOrNull(BackgroundSyncCadence.READY_TIMEOUT_MILLIS) {
+    syncAuth.awaitCurrentUid(BackgroundSyncCadence.READY_TIMEOUT) ?: return
+    withTimeoutOrNull(BackgroundSyncCadence.READY_TIMEOUT) {
         children.linkedChildrenLoaded.first { it }
         dependents.dependentsSettled.first { it }
     }
@@ -74,7 +75,7 @@ internal object BackgroundSyncCadence {
     const val BACKOFF_SECONDS = 30L
     const val PERIOD_SECONDS = 15L * 60L
     const val MAX_BACKOFF_SECONDS = 5L * 60L * 60L
-    const val READY_TIMEOUT_MILLIS = 20_000L
+    val READY_TIMEOUT = 20.seconds
 
     fun onBackground(backlog: Int?, remindersPlanned: Boolean): Long? = when {
         backlog != null && backlog > 0 -> FIRST_RUN_DELAY_SECONDS

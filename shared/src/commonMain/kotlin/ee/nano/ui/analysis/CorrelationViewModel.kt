@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
+import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "CorrelationViewModel"
 
@@ -250,7 +252,7 @@ class CorrelationViewModel(
     init {
         applyFeed(feed.snapshot(), forceLoad = true)
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command != SharingCommand.START) return@collectLatest

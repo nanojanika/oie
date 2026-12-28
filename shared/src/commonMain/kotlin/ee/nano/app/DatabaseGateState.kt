@@ -26,6 +26,7 @@ import ee.nano.domain.enum.DatabaseOpenFailure
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface DatabaseGateState {
     data object Checking : DatabaseGateState
@@ -35,7 +36,7 @@ sealed interface DatabaseGateState {
     data class Failed(val failure: DatabaseOpenFailure) : DatabaseGateState
 }
 
-const val SPINNER_DELAY_MILLIS = 500L
+val SPINNER_DELAY = 500.milliseconds
 
 @Composable
 fun DatabaseGateContent(state: DatabaseGateState, language: AppLanguage, content: @Composable () -> Unit) {
@@ -50,7 +51,7 @@ fun DatabaseGateContent(state: DatabaseGateState, language: AppLanguage, content
 private fun DatabaseOpening(language: AppLanguage) {
     var showSpinner by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(SPINNER_DELAY_MILLIS)
+        delay(SPINNER_DELAY)
         showSpinner = true
     }
     if (!showSpinner) return

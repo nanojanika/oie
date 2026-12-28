@@ -96,7 +96,7 @@ class OwnRecordsListenersTest {
         own.reset()
         listeners.resetAll()
         own.retry(givenUpOnly = false)
-        scope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        scope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY)
         scope.testScheduler.runCurrent()
 
         assertTrue(fake.activeListenerPaths.isEmpty())
@@ -525,7 +525,7 @@ class OwnRecordsListenersTest {
 
     private fun relisten() {
         fake.emitError(COURSES, FakeFirestore.permissionDenied())
-        scope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        scope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY)
         scope.testScheduler.runCurrent()
     }
 

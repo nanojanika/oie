@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncViewModelMeasuredDateTest {
@@ -110,7 +111,7 @@ class SyncViewModelMeasuredDateTest {
         assertTrue(lines.any { it.message == "Last measured date load failed" && it.error?.message == "offline" })
 
         failing.clear()
-        dispatcher.scheduler.advanceTimeBy(SyncViewModel.MEASURED_DATE_RETRY_DELAYS_MS.first() + 1)
+        dispatcher.scheduler.advanceTimeBy(SyncViewModel.MEASURED_DATE_RETRY_DELAYS.first() + 1.milliseconds)
         dispatcher.scheduler.runCurrent()
         assertEquals(DateUtils.daysAgo(1), context.selectedContext.value.lastMeasuredDate)
         assertEquals(2, repository.calls)
@@ -122,7 +123,7 @@ class SyncViewModelMeasuredDateTest {
         viewModel(repository)
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(1 + SyncViewModel.MEASURED_DATE_RETRY_DELAYS_MS.size, repository.asked.size)
+        assertEquals(1 + SyncViewModel.MEASURED_DATE_RETRY_DELAYS.size, repository.asked.size)
         assertNull(context.selectedContext.value.lastMeasuredDate)
     }
 }

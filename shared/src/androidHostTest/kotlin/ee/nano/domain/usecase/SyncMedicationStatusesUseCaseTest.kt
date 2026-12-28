@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncMedicationStatusesUseCaseTest {
@@ -50,14 +52,14 @@ class SyncMedicationStatusesUseCaseTest {
         val scope = TestScope(StandardTestDispatcher())
         var day = "2026-05-02"
 
-        val job = sweep(medications, scheduler).startDaily(scope, today = { day }, checkEveryMillis = 1_000)
+        val job = sweep(medications, scheduler).startDaily(scope, today = { day }, checkEvery = 1.seconds)
         scope.testScheduler.runCurrent()
         assertEquals(MedicationStatus.COMPLETED, medications.entries.first { it.id == 1L }.status)
         assertEquals(MedicationStatus.ACTIVE, medications.entries.first { it.id == 2L }.status)
         assertTrue(scheduler.cancelledKeys.any { it.first == 1L })
 
         day = "2026-05-04"
-        scope.testScheduler.advanceTimeBy(1_001)
+        scope.testScheduler.advanceTimeBy(1_001.milliseconds)
         scope.testScheduler.runCurrent()
         assertEquals(MedicationStatus.COMPLETED, medications.entries.first { it.id == 2L }.status)
         job.cancel()

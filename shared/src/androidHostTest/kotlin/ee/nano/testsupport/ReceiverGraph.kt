@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 
 private val RECEIVER_TEST_FLAGS = BuildFlags(debug = true, useFirebaseEmulators = false, firebaseEmulatorHost = "", firebaseDebugProduction = false)
 
@@ -73,7 +74,7 @@ internal fun closeReceiverDatabase() {
 
 internal fun stopReceiverGraph() {
     val graph = appGraphOrNull ?: return
-    runBlocking { withTimeout(10_000) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
+    runBlocking { withTimeout(10.seconds) { graph.applicationScope.coroutineContext[Job]?.cancelAndJoin() } }
     closeReceiverDatabase()
     replaceAppGraphForTests(null)
     ReminderRoleBindings.bind(null, withSync = false)

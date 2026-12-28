@@ -15,6 +15,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 sealed class SyncTarget {
     data object Self : SyncTarget()
@@ -37,7 +39,7 @@ internal const val RETIRED_MARK_COLLECTION = "quickMarks"
 internal suspend fun retiredMarkRefs(marksRoot: DocumentReference): List<DocumentReference> =
     marksRoot.collection(RETIRED_MARK_COLLECTION).serverDocs().map { it.reference }
 
-internal const val DELETE_BATCH_TIMEOUT_MS = 30_000L
+internal val DELETE_BATCH_TIMEOUT = 30.seconds
 
 internal suspend fun deleteInBatches(
     db: FirebaseFirestore,
@@ -48,7 +50,7 @@ internal suspend fun deleteInBatches(
         beforeCommit(chunk)
         val batch = db.batch()
         chunk.forEach { batch.delete(it) }
-        withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+        withTimeoutOrNull(DELETE_BATCH_TIMEOUT) {
             batch.commit().await()
             true
         }
@@ -121,7 +123,7 @@ private suspend fun commitGroups(db: FirebaseFirestore, chunk: List<BatchGroup>,
         group.deletes.forEach { batch.delete(it) }
         if (withMessages) group.message?.let { (ref, data) -> batch.set(ref, data) }
     }
-    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+    withTimeoutOrNull(DELETE_BATCH_TIMEOUT) {
         batch.commit().await()
         true
     } ?: throw IOException("Delete batch timed out")
@@ -138,7 +140,7 @@ internal inline fun <T> Mutex.runIfFree(refused: T, block: () -> T): T {
 
 internal suspend fun ILocalDataWipe.clearAllUserDataRetrying(): Boolean {
     repeat(LOCAL_WIPE_ATTEMPTS) { attempt ->
-        if (attempt > 0) delay(LOCAL_WIPE_RETRY_DELAY_MS)
+        if (attempt > 0) delay(LOCAL_WIPE_RETRY_DELAY)
         try {
             clearAllUserData()
             return true
@@ -152,5 +154,5 @@ internal suspend fun ILocalDataWipe.clearAllUserDataRetrying(): Boolean {
 }
 
 private const val LOCAL_WIPE_ATTEMPTS = 2
-private const val LOCAL_WIPE_RETRY_DELAY_MS = 500L
+private val LOCAL_WIPE_RETRY_DELAY = 500.milliseconds
 private const val BATCH_TAG = "SyncTarget"

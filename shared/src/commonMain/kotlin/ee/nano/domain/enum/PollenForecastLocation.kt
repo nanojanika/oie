@@ -22,9 +22,9 @@ enum class PollenForecastLocation(
 
     companion object {
         fun fromLocationId(locationId: String): PollenForecastLocation? =
-            values().firstOrNull { it.locationId == locationId }
+            entries.firstOrNull { it.locationId == locationId }
 
         fun fromStation(station: PollenStation): PollenForecastLocation =
-            values().firstOrNull { it.mappedStationId == station.id } ?: TALLINN
+            entries.firstOrNull { it.mappedStationId == station.id } ?: TALLINN
     }
 }

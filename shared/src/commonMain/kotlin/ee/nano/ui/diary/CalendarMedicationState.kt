@@ -26,6 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -35,6 +36,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 
 internal class CalendarMedicationState(
     private val scope: CoroutineScope,
@@ -54,7 +56,7 @@ internal class CalendarMedicationState(
     @OptIn(ExperimentalCoroutinesApi::class)
     val allMedications: StateFlow<List<MedicationRecord>> = session.activeTargetUidFlow
         .flatMapLatest { uid -> medications.getAllMedications(uid) }
-        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(scope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries.asStateFlow()

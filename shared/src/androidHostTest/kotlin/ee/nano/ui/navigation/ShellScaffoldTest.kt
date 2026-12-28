@@ -51,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.hours
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
@@ -253,7 +254,7 @@ class ShellScaffoldTest {
             PollenPreviewTheme {
                 val scope = rememberCoroutineScope()
                 val undo = remember {
-                    UndoController(scope, timeoutMillis = { UNDO_TIMEOUT_MILLIS }).apply { notify(UNDO_MESSAGE) }
+                    UndoController(scope, timeLimit = { UNDO_TIMEOUT }).apply { notify(UNDO_MESSAGE) }
                 }
                 CompositionLocalProvider(LocalUndoController provides undo, content = content)
             }
@@ -270,6 +271,6 @@ class ShellScaffoldTest {
         const val SECTION = "section"
         const val SCROLL_PX = 700
         const val UNDO_MESSAGE = "Undo offer"
-        const val UNDO_TIMEOUT_MILLIS = 3_600_000L
+        val UNDO_TIMEOUT = 1.hours
     }
 }

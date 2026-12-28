@@ -20,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HeldBackWritesTest {
@@ -143,7 +144,7 @@ class HeldBackWritesTest {
     fun `a write still unplaced after the wait is dropped and logged, and the next one is not stuck`() = runTest {
         val held = held()
         held.write("lost")
-        advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT_MS + 1)
+        advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT + 1.milliseconds)
         runCurrent()
         assertEquals(1, appLog.count("HeldBackWrites") { it.startsWith("Held write not sent: the dependents list") })
         assertEquals("its caller took it as sent: the card says it was not", 1, notSent)

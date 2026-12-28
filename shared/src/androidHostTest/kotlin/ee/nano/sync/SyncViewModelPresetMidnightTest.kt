@@ -11,6 +11,8 @@ import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.TestClock
 import ee.nano.testsupport.syncViewModel
 import ee.nano.testsupport.selectedContextRepository
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
@@ -143,19 +145,19 @@ class SyncViewModelPresetMidnightTest {
     fun `followToday checks at once and again after each interval until cancelled`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.setDateRangePreset(DateRangePreset.DAYS_7)
-        val job = backgroundScope.launch { vm.followToday(intervalMillis = 1_000L) }
+        val job = backgroundScope.launch { vm.followToday(interval = 1.seconds) }
         runCurrent()
         assertEquals("2026-10-15", contextRepo.selectedContext.value.dateRange.endIso)
 
         pastMidnight()
-        advanceTimeBy(999L)
+        advanceTimeBy(999.milliseconds)
         assertEquals("not before the next check", "2026-10-15", contextRepo.selectedContext.value.dateRange.endIso)
-        advanceTimeBy(2L)
+        advanceTimeBy(2.milliseconds)
         assertEquals(DateRange("2026-10-10", "2026-10-16"), contextRepo.selectedContext.value.dateRange)
 
         job.cancel()
         clock.now = Instant.parse("2026-10-16T21:30:00Z")
-        advanceTimeBy(5_000L)
+        advanceTimeBy(5.seconds)
         assertEquals("cancelled: no more checks", "2026-10-16", contextRepo.selectedContext.value.dateRange.endIso)
     }
 }

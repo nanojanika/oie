@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisOrchestratorIntegrationTest {
@@ -18,14 +19,14 @@ class AnalysisOrchestratorIntegrationTest {
         var ran2 = false
 
         orchestrator.loadAnalysis {
-            delay(500)
+            delay(500.milliseconds)
             ran1 = true
         }
 
-        delay(50)
+        delay(50.milliseconds)
 
         orchestrator.loadAnalysis {
-            delay(20)
+            delay(20.milliseconds)
             ran2 = true
         }
         advanceUntilIdle()
@@ -40,11 +41,11 @@ class AnalysisOrchestratorIntegrationTest {
         var ran = false
 
         orchestrator.loadAnalysis {
-            delay(500)
+            delay(500.milliseconds)
             ran = true
         }
 
-        delay(50)
+        delay(50.milliseconds)
         orchestrator.cancel()
         advanceUntilIdle()
 

@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.common.outlinedFilterChipBorder
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MedicationPickerSheet(
@@ -82,7 +83,7 @@ fun MedicationPickerSheet(
         if (failedSaves == 0 || errorLine.isEmpty()) return@LaunchedEffect
         if (announcedSave == failedSaves) {
             if (announcedLine == errorLine) return@LaunchedEffect
-            delay(ERROR_EDIT_ANNOUNCE_DELAY_MS)
+            delay(ERROR_EDIT_ANNOUNCE_DELAY)
         }
         announcedSave = failedSaves
         announcedLine = errorLine
@@ -853,7 +854,7 @@ internal fun NotificationRationaleDialog(onContinue: () -> Unit, onDismiss: () -
 
 private val DAYS_INTERVAL_CHOICES = listOf(1, 2, 3, 7)
 
-private const val ERROR_EDIT_ANNOUNCE_DELAY_MS = 700L
+private val ERROR_EDIT_ANNOUNCE_DELAY = 700.milliseconds
 
 private suspend fun awaitErrorTextsMeasured() {
     withFrameNanos { }

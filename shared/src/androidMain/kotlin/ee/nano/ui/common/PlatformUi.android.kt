@@ -23,6 +23,7 @@ import androidx.activity.compose.BackHandler
 import ee.nano.notification.NotificationChannels
 import ee.nano.util.AppLanguage
 import java.util.Locale
+import kotlin.time.Duration
 
 actual fun monotonicNowMillis(): Long = SystemClock.elapsedRealtime()
 actual fun wallClockNowMillis(): Long = System.currentTimeMillis()
@@ -127,7 +128,7 @@ actual fun rememberAccessibilityAnnouncer(): (String) -> Unit {
     }
 }
 
-actual fun screenReaderUndoTimeoutMillis(): Long? = null
+actual fun screenReaderUndoTimeout(): Duration? = null
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)

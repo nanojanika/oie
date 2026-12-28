@@ -29,6 +29,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceChildListenerRetryTest {
@@ -82,7 +83,7 @@ class SyncServiceChildListenerRetryTest {
         fake.emitError("$root/medicationRecords", FakeFirestore.permissionDenied())
         seedCourse(root)
 
-        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY_MS + 1)
+        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY + 1.milliseconds)
         testScope.runCurrent()
         fake.emit("$root/medicationRecords")
         fake.emit("$root/medicationEntries")
@@ -101,7 +102,7 @@ class SyncServiceChildListenerRetryTest {
         testScope.runCurrent()
         seedCourse(root)
 
-        testScope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        testScope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY)
         testScope.runCurrent()
         fake.emit("$root/medicationEntries")
         testScope.runCurrent()

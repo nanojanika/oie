@@ -13,6 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingControllerTest {
@@ -37,10 +39,10 @@ class PairingControllerTest {
         assertEquals("ABC123", pairing.pairingCode.value)
         assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
 
-        advanceTimeBy(10 * 60 * 1000L - 1)
+        advanceTimeBy(10.minutes - 1.milliseconds)
         runCurrent()
         assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
-        advanceTimeBy(1)
+        advanceTimeBy(1.milliseconds)
         runCurrent()
         assertEquals(PairingStatus.EXPIRED, pairing.pairingStatus.value)
     }
@@ -52,12 +54,12 @@ class PairingControllerTest {
 
         pairing.generatePairingCode()
         runCurrent()
-        advanceTimeBy(8 * 60 * 1000L - 1)
+        advanceTimeBy(8.minutes - 1.milliseconds)
         runCurrent()
         assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
         assertTrue(roles.calls.none { it.name == "withdrawPairingCode" })
 
-        advanceTimeBy(1)
+        advanceTimeBy(1.milliseconds)
         runCurrent()
         assertEquals(PairingStatus.EXPIRED, pairing.pairingStatus.value)
         assertEquals(listOf(listOf<Any?>("ABC123")), roles.calls.filter { it.name == "withdrawPairingCode" }.map { it.args })
@@ -162,16 +164,16 @@ class PairingControllerTest {
         val pairing = controller()
         pairing.generatePairingCode()
         runCurrent()
-        advanceTimeBy(6 * 60 * 1000L)
+        advanceTimeBy(6.minutes)
 
         pairing.generatePairingCode()
         runCurrent()
-        advanceTimeBy(6 * 60 * 1000L)
+        advanceTimeBy(6.minutes)
         runCurrent()
         assertEquals("the first code's deadline has passed", PairingStatus.GENERATED, pairing.pairingStatus.value)
         assertEquals("only the new expiry is pending", 1, pendingJobs())
 
-        advanceTimeBy(4 * 60 * 1000L)
+        advanceTimeBy(4.minutes)
         runCurrent()
         assertEquals("expired ten minutes after the new code", PairingStatus.EXPIRED, pairing.pairingStatus.value)
     }

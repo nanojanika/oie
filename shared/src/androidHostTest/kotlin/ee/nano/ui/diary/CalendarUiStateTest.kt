@@ -43,6 +43,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarUiStateTest {
@@ -292,7 +293,7 @@ class CalendarUiStateTest {
         sync.dependents.value = listOf(DependentPerson(id = "d1", nickname = "Isa", avatar = "👴", colorIndex = 0))
         val vm = viewModel()
         vm.collect().cancel()
-        dispatcher.scheduler.advanceTimeBy(6_000)
+        dispatcher.scheduler.advanceTimeBy(6.seconds)
         settle()
 
         show(PersonTarget.ManagedDependent("d1"))

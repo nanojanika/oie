@@ -28,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarCatalogSharingTest {
@@ -86,11 +87,11 @@ class CalendarCatalogSharingTest {
         assertEquals(listOf(itch), viewModel.allSymptoms.value)
 
         screen.cancel()
-        scheduler.advanceTimeBy(4_999)
+        scheduler.advanceTimeBy(4_999.milliseconds)
         scheduler.runCurrent()
         assertEquals(listOf(1, 1), subscriptions())
 
-        scheduler.advanceTimeBy(2)
+        scheduler.advanceTimeBy(2.milliseconds)
         scheduler.runCurrent()
         assertEquals(listOf(0, 0), subscriptions())
         assertEquals(listOf(itch), viewModel.allSymptoms.value)

@@ -114,21 +114,17 @@
     <ID>MagicNumber:A11yDescriptions.kt$5</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4.0f</ID>
     <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$4f</ID>
-    <ID>MagicNumber:AnalysisDataViewModel.kt$AnalysisDataViewModel$5_000</ID>
     <ID>MagicNumber:AnalysisLineChart.kt$3</ID>
     <ID>MagicNumber:AnalysisPreviews.kt$12</ID>
     <ID>MagicNumber:AnalysisPreviews.kt$21</ID>
     <ID>MagicNumber:AnalysisPreviews.kt$48</ID>
     <ID>MagicNumber:CalendarDayCell.kt$0x7FFFFFFF</ID>
-    <ID>MagicNumber:CalendarMedicationState.kt$CalendarMedicationState$5_000</ID>
     <ID>MagicNumber:CalendarMonthGrid.kt$CalendarMonthGrid$7</ID>
     <ID>MagicNumber:CalendarSession.kt$CalendarSession$12</ID>
-    <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$5_000</ID>
     <ID>MagicNumber:CalendarViewModel.kt$CalendarViewModel$7</ID>
     <ID>MagicNumber:ChartTextPaint.ios.kt$ChartTextPaint$12f</ID>
     <ID>MagicNumber:CorrelationAnalyzer.kt$CorrelationAnalyzer$5</ID>
     <ID>MagicNumber:CorrelationContent.kt$3</ID>
-    <ID>MagicNumber:CorrelationViewModel.kt$CorrelationViewModel$5_000</ID>
     <ID>MagicNumber:DatePickerFrame.kt$12</ID>
     <ID>MagicNumber:DatePickerFrame.kt$31</ID>
     <ID>MagicNumber:DatePickerFrame.kt$4</ID>
@@ -200,7 +196,6 @@
     <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$7</ID>
     <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$8</ID>
     <ID>MagicNumber:DiaryDatabase.kt$DiaryDatabase.Companion.&lt;no name provided&gt;$9</ID>
-    <ID>MagicNumber:EffectivenessTimelineViewModel.kt$EffectivenessTimelineViewModel$5_000</ID>
     <ID>MagicNumber:ExportCsvUseCase.kt$ExportCsvUseCase$10</ID>
     <ID>MagicNumber:FirestoreCompat.kt$1_000L</ID>
     <ID>MagicNumber:FirestoreCompat.kt$1_000_000L</ID>
@@ -257,7 +252,6 @@
     <ID>MagicNumber:PollenForecastViewModel.kt$PollenForecastViewModel$49</ID>
     <ID>MagicNumber:PollenForecastViewModel.kt$PollenForecastViewModel$51</ID>
     <ID>MagicNumber:PollenForecastViewModel.kt$PollenForecastViewModel$57</ID>
-    <ID>MagicNumber:PollenForecastViewModel.kt$PollenForecastViewModel$5_000</ID>
     <ID>MagicNumber:PollenIndicator.kt$PollenIndicator.ALDER$51</ID>
     <ID>MagicNumber:PollenIndicator.kt$PollenIndicator.ALTERNARIA$44</ID>
     <ID>MagicNumber:PollenIndicator.kt$PollenIndicator.BIRCH$48</ID>
@@ -404,8 +398,6 @@
     <ID>MagicNumber:PollenTheme.kt$0xFFFFDAD6</ID>
     <ID>MagicNumber:PollenTheme.kt$0xFFFFDEA0</ID>
     <ID>MagicNumber:PollenTheme.kt$5</ID>
-    <ID>MagicNumber:PollenViewModel.kt$PollenViewModel$5_000</ID>
-    <ID>MagicNumber:ProfileEditorViewModel.kt$ProfileEditorViewModel$5_000</ID>
     <ID>MagicNumber:RecordId.kt$0xFFL</ID>
     <ID>MagicNumber:RecordId.kt$8</ID>
     <ID>MagicNumber:ReminderPlanning.kt$ReminderPlanning$23</ID>
@@ -413,9 +405,7 @@
     <ID>MagicNumber:ReminderPlanning.kt$ReminderPlanning$8</ID>
     <ID>MagicNumber:ReminderPlanning.kt$ReminderPlanning$999_999_999</ID>
     <ID>MagicNumber:SeasonBanner.kt$10</ID>
-    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$5_000</ID>
     <ID>MagicNumber:SymptomFeeling.kt$5</ID>
-    <ID>MagicNumber:SyncViewModel.kt$SyncViewModel$5000</ID>
     <ID>MagicNumber:SystemMessageNotifier.kt$1001</ID>
     <ID>MagicNumber:SystemMessageNotifier.kt$1002</ID>
     <ID>MagicNumber:SystemMessageNotifier.kt$1003</ID>
@@ -447,7 +437,7 @@
     <ID>ReturnCount:AccountDeletionController.kt$AccountDeletionController$suspend fun deleteAccount(): Boolean</ID>
     <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateMedicationName(name: String, lang: AppLanguage, isCustom: Boolean = false): String</ID>
     <ID>ReturnCount:AppStrings.kt$AppStrings$fun translateSymptomName(estonianName: String, lang: AppLanguage): String</ID>
-    <ID>ReturnCount:AuthSyncManager.kt$AuthSyncManager$suspend fun awaitCurrentUid(timeoutMillis: Long = 5_000L): String?</ID>
+    <ID>ReturnCount:AuthSyncManager.kt$AuthSyncManager$suspend fun awaitCurrentUid(timeout: Duration = 5.seconds): String?</ID>
     <ID>ReturnCount:CalendarMonthGrid.kt$CalendarMonthGrid$suspend fun loadPollenForMonth(shown: ShownMonth): List&lt;PollenMeasurement&gt;</ID>
     <ID>ReturnCount:CalendarScreenState.kt$internal fun resolveDiaryReadOnlyReason( ownInactive: Boolean, selectedChildUid: String?, linkedChildren: List&lt;LinkedChild&gt;, linkedChildrenLoaded: Boolean = true ): DiaryReadOnlyReason</ID>
     <ID>ReturnCount:CalendarViewModel.kt$CalendarViewModel$fun restoreSelectedDay(synced: SyncedDayRows? = null, writable: Boolean = true)</ID>

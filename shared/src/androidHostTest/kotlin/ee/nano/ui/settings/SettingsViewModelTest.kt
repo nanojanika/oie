@@ -29,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -86,7 +87,7 @@ class SettingsViewModelTest {
         assertEquals(listOf(kid), vm.uiState.value.linkedChildren)
 
         collector.cancel()
-        advanceTimeBy(5_001)
+        advanceTimeBy(5_001.milliseconds)
         runCurrent()
         sync.dependents.value = listOf(dependent)
         runCurrent()

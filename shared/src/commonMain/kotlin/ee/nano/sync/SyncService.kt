@@ -46,6 +46,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.absoluteValue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import ee.nano.util.AppLog
 
 class SyncService internal constructor(
@@ -270,7 +272,7 @@ class SyncService internal constructor(
         relationManager.clear()
     }
 
-    override suspend fun awaitCurrentUid(timeoutMillis: Long) = authManager.awaitCurrentUid(timeoutMillis)
+    override suspend fun awaitCurrentUid(timeout: Duration) = authManager.awaitCurrentUid(timeout)
 
     internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
 
@@ -776,7 +778,7 @@ class SyncService internal constructor(
 
     override suspend fun isInactiveLinkedChild(uid: String): Boolean? {
         if (!linkedChildrenLoaded.value && isAvailable.value) {
-            withTimeoutOrNull(FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
+            withTimeoutOrNull(FIRST_CHILDREN_SNAPSHOT_WAIT) { linkedChildrenLoaded.first { it } }
         }
         if (!linkedChildrenLoaded.value) return null
         return linkedChildren.value.any { it.uid == uid && it.isInactive }
@@ -791,7 +793,7 @@ class SyncService internal constructor(
 
     companion object {
         private const val TAG = "SyncService"
-        internal const val FIRST_CHILDREN_SNAPSHOT_WAIT_MS = 2_000L
+        internal val FIRST_CHILDREN_SNAPSHOT_WAIT = 2.seconds
     }
 }
 

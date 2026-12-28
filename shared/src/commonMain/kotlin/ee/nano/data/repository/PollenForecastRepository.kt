@@ -95,7 +95,7 @@ class PollenForecastRepository(
     }
 
     private suspend fun fetchWithTimeout(locationId: String): PollenForecastSnapshot? {
-        val result = withTimeoutOrNull(fetchTimeout.inWholeMilliseconds) { Fetched(fetch(locationId)) }
+        val result = withTimeoutOrNull(fetchTimeout) { Fetched(fetch(locationId)) }
             ?: throw ForecastTimeoutException(locationId, fetchTimeout)
         return result.snapshot
     }

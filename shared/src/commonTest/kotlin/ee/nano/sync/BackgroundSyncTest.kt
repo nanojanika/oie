@@ -33,6 +33,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackgroundSyncTest {
@@ -112,9 +113,9 @@ class BackgroundSyncTest {
         val sync = FakeSyncRoles().apply { currentUid.value = "uid-1" }
         val ready = async { awaitBackgroundSyncReady(sync, sync, sync) }
 
-        advanceTimeBy(BackgroundSyncCadence.READY_TIMEOUT_MILLIS - 1)
+        advanceTimeBy(BackgroundSyncCadence.READY_TIMEOUT - 1.milliseconds)
         assertFalse(ready.isCompleted)
-        advanceTimeBy(2)
+        advanceTimeBy(2.milliseconds)
         assertTrue(ready.isCompleted)
     }
 

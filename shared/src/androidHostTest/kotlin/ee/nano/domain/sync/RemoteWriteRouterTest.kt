@@ -33,6 +33,8 @@ import kotlinx.coroutines.CompletableDeferred
 import ee.nano.domain.repository.IPendingCleanupRepository
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -436,9 +438,9 @@ class RemoteWriteRouterTest {
         val send = FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))
         assertEquals(listOf(send), sync.calls)
 
-        advance(29_999)
+        advance(29_999.milliseconds)
         assertEquals(listOf(send), sync.calls)
-        advance(1)
+        advance(1.milliseconds)
         assertEquals(listOf(send, send), sync.calls)
         assertEquals(1, appLog.count(SYNC_VIEW_MODEL_LOG_TAG) { it.startsWith("remote cleanup DELETE_SYMPTOM_MARK failed") })
         assertEquals(
@@ -447,15 +449,15 @@ class RemoteWriteRouterTest {
             queue.cleanups.map { it.kind to it.targetUid }
         )
 
-        advance(59_999)
+        advance(59_999.milliseconds)
         assertEquals(listOf(send, send), sync.calls)
-        advance(1)
+        advance(1.milliseconds)
         assertEquals(listOf(send, send, send), sync.calls)
         assertEquals(1, queue.cleanups.size)
     }
 
-    private fun advance(millis: Long) {
-        scheduler.advanceTimeBy(millis)
+    private fun advance(time: Duration) {
+        scheduler.advanceTimeBy(time)
         scheduler.runCurrent()
     }
 

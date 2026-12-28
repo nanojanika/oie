@@ -15,7 +15,7 @@ class LifecycleAwareCollectionSourceTest {
         val offenders = sources.flatMap { file -> violations(file.readText()).map { "${file.path}:$it" } }
 
         assertTrue(
-            "Use collectAsStateWithLifecycle() and SharingStarted.WhileSubscribed(5_000) instead: $offenders",
+            "Use collectAsStateWithLifecycle() and SharingStarted.WhileSubscribed(5.seconds) instead: $offenders",
             offenders.isEmpty()
         )
     }
@@ -31,7 +31,7 @@ class LifecycleAwareCollectionSourceTest {
             // val d by vm.d.collectAsState()
             /* .stateIn(scope, SharingStarted.Lazily, 0) */
             val e = f.stateIn(scope, SharingStarted.Lazily, 0)
-            val g = f.stateIn(scope, SharingStarted.WhileSubscribed(5_000), 0)
+            val g = f.stateIn(scope, SharingStarted.WhileSubscribed(5.seconds), 0)
             val h by vm.h.collectAsState<Int>(initial = 0)
             val i = vm.i.let(Flow<Int>::collectAsState)
             val j = f.shareIn(scope, SharingStarted.Eagerly)

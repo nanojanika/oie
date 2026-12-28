@@ -245,7 +245,7 @@ private fun PollenMarkControls(state: PollenScreenState, onEvent: (PollenEvent) 
 @Composable
 internal fun PollenTabRow(activeTab: ActiveTab, onEvent: (PollenEvent) -> Unit, modifier: Modifier = Modifier) {
     val lang = LocalAppLanguage.current
-    val tabs = ActiveTab.values()
+    val tabs = ActiveTab.entries
     SecondaryTabRow(
         selectedTabIndex = tabs.indexOf(activeTab),
         modifier = modifier,

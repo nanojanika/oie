@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 
 const val CONTRACT_STAMP = 1_234L
 
@@ -19,7 +20,7 @@ abstract class RepositoryContract<R : Any> : PlatformDatabaseTest() {
     protected val repository: R by lazy { createRepository() }
 
     protected suspend fun <T> Flow<T>.awaitValue(expected: T) {
-        withContext(Dispatchers.Default) { withTimeout(FLOW_TIMEOUT_MILLIS) { first { it == expected } } }
+        withContext(Dispatchers.Default) { withTimeout(FLOW_TIMEOUT) { first { it == expected } } }
     }
 
     protected suspend fun <T> Flow<T>.collectLive(checks: suspend LiveCollection<T>.() -> Unit) = withContext(Dispatchers.Default) {
@@ -35,7 +36,7 @@ abstract class RepositoryContract<R : Any> : PlatformDatabaseTest() {
 
     protected class LiveCollection<T>(private val emissions: ReceiveChannel<T>) {
         suspend fun awaitValue(expected: T) {
-            withTimeout(FLOW_TIMEOUT_MILLIS) {
+            withTimeout(FLOW_TIMEOUT) {
                 var value = emissions.receive()
                 while (value != expected) value = emissions.receive()
             }
@@ -43,6 +44,6 @@ abstract class RepositoryContract<R : Any> : PlatformDatabaseTest() {
     }
 
     private companion object {
-        const val FLOW_TIMEOUT_MILLIS = 5_000L
+        val FLOW_TIMEOUT = 5.seconds
     }
 }

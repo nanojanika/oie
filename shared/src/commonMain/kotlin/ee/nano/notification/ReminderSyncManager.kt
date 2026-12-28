@@ -28,6 +28,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import ee.nano.domain.sync.OwnCollection
 import ee.nano.util.AppLog
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 internal enum class MedicationSubjectKind { OWN, CHILD, DEPENDENT }
 
@@ -98,7 +100,7 @@ class ReminderSyncManager(
     private val onReplan: () -> Unit = {},
     private val deletedByAccountDeletion: (person: String, courseId: Long) -> Boolean = { _, _ -> false },
     private val todayProvider: () -> String,
-    private val dayCheckIntervalMillis: Long = 60_000L
+    private val dayCheckInterval: Duration = 1.minutes
 ) {
     private val tag = "ReminderSyncManager"
     private val currentDay = MutableStateFlow(todayProvider())
@@ -124,7 +126,7 @@ class ReminderSyncManager(
         scope.launch(ioDispatcher) { replanRoomRemindersIfNeeded(revoked) }
         scope.launch {
             while (true) {
-                delay(dayCheckIntervalMillis)
+                delay(dayCheckInterval)
                 val today = todayProvider()
                 if (today != currentDay.value) {
                     AppLog.i(tag) { "New day detected: $today (was ${currentDay.value}). Resetting reminder window." }

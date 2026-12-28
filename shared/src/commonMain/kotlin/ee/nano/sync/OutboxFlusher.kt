@@ -54,6 +54,9 @@ import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndUpdate
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class OutboxFlusher(
     private val scope: CoroutineScope,
@@ -82,7 +85,7 @@ internal class OutboxFlusher(
     private val sends = Semaphore(MAX_PARALLEL_SENDS)
     private val started = AtomicBoolean(false)
 
-    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
+    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY.inWholeMilliseconds)
     private val retryScheduled = AtomicBoolean(false)
 
     private val flushAfterDeletion = AtomicBoolean(false)
@@ -251,7 +254,7 @@ internal class OutboxFlusher(
         val outcome = deletions.writeIfClear {
             write()
             row.markDocument().let { (collection, docId) -> deletionGuard.deletedDocuments.sent(row.targetUid ?: ownUid, collection, docId) }
-            retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
+            retryDelayMillis.store(FIRST_RETRY_DELAY.inWholeMilliseconds)
             (if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED).also {
                 if (it == SendOutcome.SENT && row is OutboxRow.Course) queueStatusAheadOfSent(row)
             }
@@ -284,7 +287,7 @@ internal class OutboxFlusher(
 
     private fun scheduleRetry() {
         if (!retryScheduled.compareAndSet(false, true)) return
-        val pause = retryDelayMillis.fetchAndUpdate { minOf(it * 2, MAX_RETRY_DELAY_MILLIS) }
+        val pause = retryDelayMillis.fetchAndUpdate { minOf(it * 2, MAX_RETRY_DELAY.inWholeMilliseconds) }.milliseconds
         scope.launch {
             delay(pause)
             retryScheduled.store(false)
@@ -347,8 +350,8 @@ internal class OutboxFlusher(
         const val TAG = "OutboxFlusher"
         const val MAX_DRAIN_PASSES = 5
         const val MAX_PARALLEL_SENDS = 4
-        const val FIRST_RETRY_DELAY_MILLIS = 30_000L
-        const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L
+        val FIRST_RETRY_DELAY = 30.seconds
+        val MAX_RETRY_DELAY = 30.minutes
 
         val PROGRESS = setOf(SendOutcome.SENT, SendOutcome.SUPERSEDED, SendOutcome.CHANGED)
     }

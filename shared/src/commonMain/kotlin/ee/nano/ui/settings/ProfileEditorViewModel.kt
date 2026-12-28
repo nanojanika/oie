@@ -21,12 +21,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.seconds
 
 class ProfileEditorViewModel(
     private val profiles: IUserProfileRepository,
@@ -170,7 +172,7 @@ class ProfileEditorViewModel(
             }
         }
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command == SharingCommand.START) {

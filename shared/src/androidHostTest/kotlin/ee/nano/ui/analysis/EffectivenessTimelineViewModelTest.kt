@@ -30,6 +30,8 @@ import ee.nano.testsupport.loadedEffectiveness
 import ee.nano.ui.common.showsOwnRecords
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessTimelineViewModelTest {
@@ -281,11 +283,11 @@ class EffectivenessTimelineViewModelTest {
             val call = TimelineCall(firstArg(), secondArg(), thirdArg(), arg(3))
             calls += call
             if (call.target == oldContext.activePerson) {
-                delay(1000)
+                delay(1.seconds)
                 oldLoadFinished = true
                 loadedEffectiveness(oldAnalysis)
             } else {
-                delay(100)
+                delay(100.milliseconds)
                 loadedEffectiveness(newAnalysis)
             }
         }
@@ -294,7 +296,7 @@ class EffectivenessTimelineViewModelTest {
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         val shown = mutableListOf<EffectivenessTimelineUiState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.timelineState.collect { shown += it } }
-        advanceTimeBy(500)
+        advanceTimeBy(500.milliseconds)
 
         selectedContextFlow.value = newContext
         advanceUntilIdle()

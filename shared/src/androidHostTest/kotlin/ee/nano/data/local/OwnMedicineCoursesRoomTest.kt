@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
@@ -50,7 +51,7 @@ class OwnMedicineCoursesRoomTest {
                 )
                 val winter = medications.insertMedicationEntryWithFreshId(MedicationEntry(medicationId = own.id, startDate = "2026-12-01", targetUid = uid))
 
-                val known = withTimeout(10_000) { observe().first { it.courses.size == 2 } }
+                val known = withTimeout(10.seconds) { observe().first { it.courses.size == 2 } }
                 val choice = medicationChoiceOf(known, context.selectedContext.value.withCourseToggled(spring.courseId()))
 
                 assertEquals(person, known.person)

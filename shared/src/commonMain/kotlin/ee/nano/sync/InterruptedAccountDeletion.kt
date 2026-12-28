@@ -9,6 +9,7 @@ import ee.nano.sync.AccountDeletionMarker.Phase.REMOTE
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal class InterruptedAccountDeletion(
     private val guard: AccountDeletionGuard,
@@ -66,7 +67,7 @@ internal class InterruptedAccountDeletion(
     }
 
     private suspend fun wipe(uid: String): Boolean {
-        val wiped = withTimeoutOrNull(WIPE_TIMEOUT_MS) {
+        val wiped = withTimeoutOrNull(WIPE_TIMEOUT) {
             cancelRoomReminders()
             localDataWipe.clearAllUserDataRetrying()
         } == true
@@ -88,6 +89,6 @@ internal class InterruptedAccountDeletion(
     companion object {
         private const val TAG = "InterruptedDeletion"
 
-        internal const val WIPE_TIMEOUT_MS = 30_000L
+        internal val WIPE_TIMEOUT = 30.seconds
     }
 }

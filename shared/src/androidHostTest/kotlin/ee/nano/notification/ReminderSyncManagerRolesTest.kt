@@ -45,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -331,7 +332,7 @@ class ReminderSyncManagerRolesTest {
         medications = medications,
         scope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
-        dayCheckIntervalMillis = 60_000L,
+        dayCheckInterval = 1.minutes,
         todayProvider = { DateUtils.today() },
         reminders = countingReplans(scheduler()),
         ownCollections = ownCollections,

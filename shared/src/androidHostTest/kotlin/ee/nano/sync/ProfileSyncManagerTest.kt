@@ -46,6 +46,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.absoluteValue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.CyclicBarrier
@@ -875,7 +877,7 @@ class ProfileSyncManagerTest {
 
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
-        assertEquals(DELETE_BATCH_TIMEOUT_MS, currentTime)
+        assertEquals(DELETE_BATCH_TIMEOUT.inWholeMilliseconds, currentTime)
         assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
@@ -1024,7 +1026,7 @@ class ProfileSyncManagerTest {
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
         assertTrue(fake.writes.isEmpty())
-        assertEquals(2 * DELETE_BATCH_TIMEOUT_MS, currentTime)
+        assertEquals(2 * DELETE_BATCH_TIMEOUT.inWholeMilliseconds, currentTime)
         assertEquals(listOf("sync.error.dependent_delete_failed", "sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
@@ -1198,8 +1200,8 @@ class ProfileSyncManagerTest {
         verify(exactly = 1) { coll.addSnapshotListener(any<Executor>(), MetadataChanges.INCLUDE, any<EventListener<QuerySnapshot>>()) }
     }
 
-    private fun TestScope.passRetryDelay(millis: Long = ListenerRetry.BASE_DELAY_MS) {
-        advanceTimeBy(millis)
+    private fun TestScope.passRetryDelay(wait: Duration = ListenerRetry.BASE_DELAY) {
+        advanceTimeBy(wait)
         runCurrent()
     }
 
@@ -1208,9 +1210,9 @@ class ProfileSyncManagerTest {
         manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, {})
         fake.emitError("users/$PARENT/linkedChildren")
 
-        passRetryDelay(ListenerRetry.BASE_DELAY_MS - 1)
+        passRetryDelay(ListenerRetry.BASE_DELAY - 1.milliseconds)
         assertTrue("not before the backoff", fake.removedListenerPaths.isEmpty())
-        passRetryDelay(1)
+        passRetryDelay(1.milliseconds)
         assertEquals(listOf("users/$PARENT/linkedChildren"), fake.removedListenerPaths)
         assertEquals(listOf("users/$PARENT/linkedChildren"), fake.activeListenerPaths)
 
@@ -1237,18 +1239,18 @@ class ProfileSyncManagerTest {
     fun `the backoff doubles up to the cap, then the listener stays stopped until retried by hand`() = runManagerTest {
         manager.listenToOwnProfile(fake.db, PARENT) {}
         val path = "users/$PARENT/profile/data"
-        var wait = ListenerRetry.BASE_DELAY_MS
+        var wait = ListenerRetry.BASE_DELAY
         repeat(ListenerRetry.MAX_ATTEMPTS) { attempt ->
             fake.emitError(path)
-            passRetryDelay(wait - 1)
-            assertEquals("attempt ${attempt + 1} waits $wait ms", attempt, fake.removedListenerPaths.size)
-            passRetryDelay(1)
+            passRetryDelay(wait - 1.milliseconds)
+            assertEquals("attempt ${attempt + 1} waits $wait", attempt, fake.removedListenerPaths.size)
+            passRetryDelay(1.milliseconds)
             assertEquals(attempt + 1, fake.removedListenerPaths.size)
-            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY)
         }
 
         fake.emitError(path)
-        advanceTimeBy(10 * ListenerRetry.MAX_DELAY_MS)
+        advanceTimeBy(ListenerRetry.MAX_DELAY * 10)
         runCurrent()
         assertEquals("stopped after the last automatic retry", ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
         assertEquals(1, appLog.count("ListenerRetry") { it.startsWith("Listener stays stopped") })
@@ -1269,7 +1271,7 @@ class ProfileSyncManagerTest {
         fake.emitError(path)
         passRetryDelay()
         fake.emitError(path)
-        passRetryDelay(2 * ListenerRetry.BASE_DELAY_MS)
+        passRetryDelay(ListenerRetry.BASE_DELAY * 2)
         assertEquals(2, fake.removedListenerPaths.size)
 
         fake.emit(path)
@@ -1287,7 +1289,7 @@ class ProfileSyncManagerTest {
         manager.retryStoppedListeners()
 
         assertEquals(listOf("users/$PARENT/dependents"), fake.removedListenerPaths)
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
         assertEquals("the waiting retry was replaced, not run as well", 1, fake.removedListenerPaths.size)
     }
 
@@ -1305,7 +1307,7 @@ class ProfileSyncManagerTest {
         fake.emitError("users/$PARENT/profile/data")
         manager.dispose()
         manager.retryStoppedListeners()
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
         assertTrue(fake.activeListenerPaths.isEmpty())
     }
 
@@ -1321,7 +1323,7 @@ class ProfileSyncManagerTest {
         fake.emitError("users/$CHILD2/profile/data", FakeFirestore.permissionDenied())
         fake.remove("users/$PARENT/linkedChildren/$CHILD2")
         fake.emit("users/$PARENT/linkedChildren")
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
 
         assertEquals(listOf(CHILD2), removed)
         assertEquals(listOf("users/$PARENT/linkedChildren", "users/$CHILD/profile/data"), fake.activeListenerPaths)
@@ -1340,7 +1342,7 @@ class ProfileSyncManagerTest {
         manager.removeLinkedChild(CHILD2)
         fake.emitError("users/$CHILD/profile/data", FakeFirestore.permissionDenied())
         manager.updateLinkedChildren { list -> list.filter { it.uid != CHILD } }
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
         assertTrue(fake.activeListenerPaths.none { it.endsWith("/profile/data") })
 
         fake.remove("users/$PARENT/linkedChildren/$CHILD")
@@ -1354,18 +1356,18 @@ class ProfileSyncManagerTest {
     fun `a cached snapshot between errors does not reset the count, so the cap still holds`() = runManagerTest {
         manager.listenToOwnProfile(fake.db, PARENT) {}
         val path = "users/$PARENT/profile/data"
-        var wait = ListenerRetry.BASE_DELAY_MS
+        var wait = ListenerRetry.BASE_DELAY
         repeat(ListenerRetry.MAX_ATTEMPTS) {
             fake.emit(path, fromCache = true)
             fake.emitError(path)
             passRetryDelay(wait)
-            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY)
         }
         assertEquals(ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
 
         fake.emit(path, fromCache = true)
         fake.emitError(path)
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
         assertEquals(ListenerRetry.MAX_ATTEMPTS, fake.removedListenerPaths.size)
     }
 
@@ -1442,14 +1444,14 @@ class ProfileSyncManagerTest {
     }
 
     private fun TestScope.giveUp(path: String) {
-        var wait = ListenerRetry.BASE_DELAY_MS
+        var wait = ListenerRetry.BASE_DELAY
         repeat(ListenerRetry.MAX_ATTEMPTS) {
             fake.emitError(path)
             passRetryDelay(wait)
-            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY_MS)
+            wait = (wait * 2).coerceAtMost(ListenerRetry.MAX_DELAY)
         }
         fake.emitError(path)
-        passRetryDelay(10 * ListenerRetry.MAX_DELAY_MS)
+        passRetryDelay(ListenerRetry.MAX_DELAY * 10)
     }
 
     @Test

@@ -8,11 +8,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class ListenerRetry(
     private val scope: CoroutineScope,
-    private val baseDelayMs: Long = BASE_DELAY_MS,
-    private val maxDelayMs: Long = MAX_DELAY_MS,
+    private val baseDelay: Duration = BASE_DELAY,
+    private val maxDelay: Duration = MAX_DELAY,
     private val maxAttempts: Int = MAX_ATTEMPTS
 ) {
     private val lock = SynchronizedObject()
@@ -30,7 +33,7 @@ internal class ListenerRetry(
                 AppLog.w(TAG, "Listener stays stopped after $maxAttempts retries") { key }
                 return
             }
-            val wait = (baseDelayMs shl (attempt - 1).coerceAtMost(MAX_SHIFT)).coerceAtMost(maxDelayMs)
+            val wait = (baseDelay * (1 shl (attempt - 1).coerceAtMost(MAX_SHIFT))).coerceAtMost(maxDelay)
             jobs[key] = scope.launch {
                 delay(wait)
                 val again = synchronized(lock) {
@@ -88,8 +91,8 @@ internal class ListenerRetry(
 
     companion object {
         private const val TAG = "ListenerRetry"
-        internal const val BASE_DELAY_MS = 2_000L
-        internal const val MAX_DELAY_MS = 60_000L
+        internal val BASE_DELAY = 2.seconds
+        internal val MAX_DELAY = 1.minutes
         internal const val MAX_ATTEMPTS = 6
         private const val MAX_SHIFT = 20
     }

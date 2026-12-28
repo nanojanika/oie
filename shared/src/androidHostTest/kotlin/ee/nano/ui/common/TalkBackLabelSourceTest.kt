@@ -71,6 +71,6 @@ class TalkBackLabelSourceTest {
         assertTrue(shell.contains("rememberAppUndoController()"))
         val undo = source("ui/common/UndoController.kt")
         assertTrue(undo.contains("LocalAccessibilityManager.current"))
-        assertTrue(undo.contains("undoTimeoutMillis(accessibilityManager)"))
+        assertTrue(undo.contains("undoTimeout(accessibilityManager)"))
     }
 }

@@ -26,6 +26,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ApplicationScopeTest {
@@ -49,12 +51,12 @@ class ApplicationScopeTest {
         var siblingTicks = 0
         val sibling = scope.launch {
             repeat(3) {
-                delay(1_000)
+                delay(1.seconds)
                 siblingTicks++
             }
         }
         val failing = scope.launch {
-            delay(500)
+            delay(500.milliseconds)
             error("boom")
         }
 

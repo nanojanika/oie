@@ -14,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FakeSyncRolesTest {
@@ -58,12 +59,12 @@ class FakeSyncRolesTest {
             linkedChildren.value = listOf(LinkedChild("u2", "Laps", "🦊", 0, isInactive = true))
         }
         launch {
-            delay(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1)
+            delay(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT - 1.milliseconds)
             roles.linkedChildrenLoaded.value = true
         }
 
         assertEquals(true, roles.isInactiveLinkedChild("u2"))
-        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT.inWholeMilliseconds - 1, currentTime)
     }
 
     @Test
@@ -71,11 +72,11 @@ class FakeSyncRolesTest {
         val roles = FakeSyncRoles().apply { isAvailable.value = true }
 
         assertNull(roles.isInactiveLinkedChild("u2"))
-        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT.inWholeMilliseconds, currentTime)
 
         roles.isAvailable.value = false
         assertNull(roles.isInactiveLinkedChild("u2"))
-        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT.inWholeMilliseconds, currentTime)
     }
 
     @Test

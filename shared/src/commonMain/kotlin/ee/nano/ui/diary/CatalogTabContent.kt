@@ -462,7 +462,7 @@ internal fun MedicationCatalogEditDialog(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MedicationCategory.values().forEach { cat ->
+                    MedicationCategory.entries.forEach { cat ->
                         FilterChip(
                             selected = cat == category,
                             border = outlinedFilterChipBorder(selected = cat == category),

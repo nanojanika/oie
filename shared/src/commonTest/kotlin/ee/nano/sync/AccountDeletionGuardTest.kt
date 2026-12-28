@@ -16,6 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountDeletionGuardTest {
@@ -114,7 +116,7 @@ class AccountDeletionGuardTest {
                 true
             }
         }
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
         assertFalse(waited, "still waiting for the write")
         release.complete(Unit)
         assertEquals("sent", write.await())
@@ -146,7 +148,7 @@ class AccountDeletionGuardTest {
                 }
             }.exceptionOrNull()
         }
-        advanceTimeBy(10_100)
+        advanceTimeBy(10_100.milliseconds)
         assertTrue(failed.await() is AccountDeletionGuard.WritesInFlightException)
         assertFalse(read, "nothing was read")
         hang.complete(Unit)
@@ -168,7 +170,7 @@ class AccountDeletionGuardTest {
                 }
             }.exceptionOrNull()
         }
-        advanceTimeBy(10_100)
+        advanceTimeBy(10_100.milliseconds)
         assertTrue(failed.await() is AccountDeletionGuard.WritesInFlightException)
         assertFalse(read, "nothing was read")
 

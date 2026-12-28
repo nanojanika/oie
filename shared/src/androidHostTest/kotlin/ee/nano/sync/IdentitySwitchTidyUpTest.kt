@@ -48,6 +48,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [RobolectricSdk.TARGET])
@@ -186,7 +187,7 @@ class IdentitySwitchTidyUpTest {
         assertEquals(0, flushes)
 
         restoredPhoneSwitchedToB()
-        withContext(Dispatchers.Default) { withTimeout(10_000) { secondFlush.await() } }
+        withContext(Dispatchers.Default) { withTimeout(10.seconds) { secondFlush.await() } }
 
         assertEquals(listOf(1L to null, 2L to "dep"), pending())
         assertEquals(emptySet<String>(), store.pendingIdentitySwitches())

@@ -13,6 +13,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UndoControllerTest {
@@ -164,11 +166,11 @@ class UndoControllerTest {
         var undone = false
 
         controller.request("first", "Undo") { undone = true }
-        advanceTimeBy(UNDO_TIMEOUT_MS - 1)
+        advanceTimeBy(UNDO_TIMEOUT - 1.milliseconds)
         runCurrent()
         assertNotNull("Still up just before the timeout.", controller.pending.value)
 
-        advanceTimeBy(2)
+        advanceTimeBy(2.milliseconds)
         runCurrent()
         assertNull(controller.pending.value)
         assertFalse(undone)
@@ -179,14 +181,14 @@ class UndoControllerTest {
         val controller = UndoController(backgroundScope)
 
         controller.request("first", "Undo") { }
-        advanceTimeBy(3_000)
+        advanceTimeBy(3.seconds)
         runCurrent()
         controller.request("second", "Undo") { }
-        advanceTimeBy(3_000)
+        advanceTimeBy(3.seconds)
         runCurrent()
         assertEquals("second", controller.pending.value?.message)
 
-        advanceTimeBy(1_001)
+        advanceTimeBy(1_001.milliseconds)
         runCurrent()
         assertNull(controller.pending.value)
     }
@@ -196,15 +198,15 @@ class UndoControllerTest {
         val controller = UndoController(backgroundScope)
 
         controller.request("first", "Undo") { }
-        advanceTimeBy(3_000)
+        advanceTimeBy(3.seconds)
         runCurrent()
         controller.undo()
         controller.request("second", "Undo") { }
-        advanceTimeBy(3_999)
+        advanceTimeBy(3_999.milliseconds)
         runCurrent()
         assertEquals("second", controller.pending.value?.message)
 
-        advanceTimeBy(2)
+        advanceTimeBy(2.milliseconds)
         runCurrent()
         assertNull(controller.pending.value)
     }
@@ -231,7 +233,7 @@ class UndoControllerTest {
         val controller = UndoController(CoroutineScope(Job().apply { cancel() }))
 
         controller.request("first", "Undo") { }
-        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        advanceTimeBy(UNDO_TIMEOUT + 1.milliseconds)
         runCurrent()
 
         assertEquals("first", controller.pending.value?.message)
@@ -239,20 +241,20 @@ class UndoControllerTest {
 
     @Test
     fun `each request uses the timeout supplied at request time`() = runTest {
-        var timeout = 20_000L
+        var timeout = 20.seconds
         val controller = UndoController(backgroundScope) { timeout }
 
         controller.request("stretched", "Undo") { }
-        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        advanceTimeBy(UNDO_TIMEOUT + 1.milliseconds)
         runCurrent()
         assertEquals("stretched", controller.pending.value?.message)
-        advanceTimeBy(20_000L - UNDO_TIMEOUT_MS)
+        advanceTimeBy(20.seconds - UNDO_TIMEOUT)
         runCurrent()
         assertNull(controller.pending.value)
 
-        timeout = UNDO_TIMEOUT_MS
+        timeout = UNDO_TIMEOUT
         controller.request("flat", "Undo") { }
-        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        advanceTimeBy(UNDO_TIMEOUT + 1.milliseconds)
         runCurrent()
         assertNull(controller.pending.value)
     }
@@ -272,11 +274,11 @@ class UndoControllerTest {
             }
         }
 
-        assertEquals(30_000L, undoTimeoutMillis(manager(30_000L)))
-        assertEquals(listOf<Any>(UNDO_TIMEOUT_MS, false, true, true), asked)
-        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(1_000L)))
-        assertEquals(UNDO_MAX_TIMEOUT_MS, undoTimeoutMillis(manager(Long.MAX_VALUE)))
-        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(null))
+        assertEquals(30.seconds, undoTimeout(manager(30_000L)))
+        assertEquals(listOf<Any>(UNDO_TIMEOUT.inWholeMilliseconds, false, true, true), asked)
+        assertEquals(UNDO_TIMEOUT, undoTimeout(manager(1_000L)))
+        assertEquals(UNDO_MAX_TIMEOUT, undoTimeout(manager(Long.MAX_VALUE)))
+        assertEquals(UNDO_TIMEOUT, undoTimeout(null))
     }
 
     @Test
@@ -290,11 +292,11 @@ class UndoControllerTest {
             ): Long = result
         }
 
-        assertEquals(SCREEN_READER_UNDO_TIMEOUT_MS, undoTimeoutMillis(null, SCREEN_READER_UNDO_TIMEOUT_MS))
-        assertEquals(SCREEN_READER_UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(UNDO_TIMEOUT_MS), SCREEN_READER_UNDO_TIMEOUT_MS))
-        assertEquals(30_000L, undoTimeoutMillis(manager(30_000L), SCREEN_READER_UNDO_TIMEOUT_MS))
-        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(UNDO_TIMEOUT_MS), null))
-        assertEquals(10_000L, SCREEN_READER_UNDO_TIMEOUT_MS)
+        assertEquals(SCREEN_READER_UNDO_TIMEOUT, undoTimeout(null, SCREEN_READER_UNDO_TIMEOUT))
+        assertEquals(SCREEN_READER_UNDO_TIMEOUT, undoTimeout(manager(UNDO_TIMEOUT.inWholeMilliseconds), SCREEN_READER_UNDO_TIMEOUT))
+        assertEquals(30.seconds, undoTimeout(manager(30_000L), SCREEN_READER_UNDO_TIMEOUT))
+        assertEquals(UNDO_TIMEOUT, undoTimeout(manager(UNDO_TIMEOUT.inWholeMilliseconds), null))
+        assertEquals(10.seconds, SCREEN_READER_UNDO_TIMEOUT)
     }
 
     @Test
@@ -315,10 +317,10 @@ class UndoControllerTest {
     @Test
     fun `nothing is announced when an offer times out or is dismissed`() = runTest {
         val spoken = mutableListOf<String>()
-        val controller = UndoController(backgroundScope, spoken::add) { 1_000L }
+        val controller = UndoController(backgroundScope, spoken::add) { 1.seconds }
 
         controller.request("first", "Undo") { }
-        advanceTimeBy(1_001L)
+        advanceTimeBy(1_001.milliseconds)
         runCurrent()
         controller.request("second", "Undo") { }
         controller.dismiss(controller.pending.value!!.id)
@@ -396,13 +398,13 @@ class UndoControllerTest {
 
     @Test
     fun `a notice times out like an offer and undo on it does nothing`() = runTest {
-        val controller = UndoController(backgroundScope) { 1_000L }
+        val controller = UndoController(backgroundScope) { 1.seconds }
         controller.notify("nothing restored")
         controller.undo()
         assertNull(controller.pending.value)
 
         controller.notify("nothing restored")
-        advanceTimeBy(1_001L)
+        advanceTimeBy(1_001.milliseconds)
         runCurrent()
         assertNull(controller.pending.value)
     }

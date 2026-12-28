@@ -66,6 +66,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -335,14 +337,14 @@ class OutboxFlusherTest {
         sync.duringAwait = { call ->
             if (call.name == "uploadMedicationEntryAwait") {
                 sync.uploaded.emit(SentRecord.Course(dao.getMedicationEntry(course.id)!!.copy(updatedAt = rowStamp + 9_999)))
-                kotlinx.coroutines.delay(1_000)
+                kotlinx.coroutines.delay(1.seconds)
             }
         }
         val flusher = flusher()
         flusher.start()
         sync.currentUid.value = ME
         runCurrent()
-        advanceTimeBy(2_000)
+        advanceTimeBy(2.seconds)
         runCurrent()
 
         val stored = dao.getMedicationEntry(course.id)!!
@@ -379,7 +381,7 @@ class OutboxFlusherTest {
 
         flusher().flushOutbox().join()
         sync.awaitFailure = null
-        advanceTimeBy(10 * 60_000)
+        advanceTimeBy(10.minutes)
         runCurrent()
 
         assertFalse(sync.writeRejected.value)
@@ -409,7 +411,7 @@ class OutboxFlusherTest {
         runCurrent()
         sync.awaitFailure = null
 
-        advanceTimeBy(31_000)
+        advanceTimeBy(31.seconds)
         runCurrent()
 
         assertEquals(2, sent("uploadSymptomMarkAwait").size)
@@ -455,7 +457,7 @@ class OutboxFlusherTest {
         sync.duringAwait = { call -> if ((call.args[1] as? SymptomMark)?.id == 70L) throw FakeFirestore.permissionDenied() }
 
         assertEquals(DrainResult.LEFT, flusher().drain())
-        advanceTimeBy(60 * 60_000L)
+        advanceTimeBy(60.minutes)
         runCurrent()
 
         assertTrue(sync.writeRejected.value)
@@ -935,7 +937,7 @@ class OutboxFlusherTest {
                 true
             }
         }
-        advanceTimeBy(5_000)
+        advanceTimeBy(5.seconds)
         assertEquals("still waiting for the send", null, syncStateAtRead)
         server.complete(Unit)
         flush.join()

@@ -25,6 +25,7 @@ import ee.nano.domain.model.MedicationEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import ee.nano.ui.common.monotonicNowMillis
+import kotlin.time.Duration.Companion.milliseconds
 
 data class CourseFocus(
     val targetUid: String?,
@@ -128,7 +129,7 @@ internal fun rememberCourseHighlight(
             shown = current.copy(endsAtMillis = endsAt)
             currentOnFocusShown()
         }
-        delay((endsAt - monotonicNowMillis()).coerceAtLeast(0L))
+        delay((endsAt - monotonicNowMillis()).coerceAtLeast(0L).milliseconds)
         shown = null
     }
     return CourseHighlight(shown?.entryId, requester, MaterialTheme.colorScheme.primary) { placed = true }

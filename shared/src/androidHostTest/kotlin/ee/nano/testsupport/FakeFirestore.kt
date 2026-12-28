@@ -397,7 +397,7 @@ class FakeFirestore {
             try {
                 every { anyConstructed<SparseArray<Any>>().get(any()) } returns null
                 every { anyConstructed<SparseArray<Any>>().put(any(), any()) } returns Unit
-                FirebaseFirestoreException.Code.values().associateBy { it.name }
+                FirebaseFirestoreException.Code.entries.associateBy { it.name }
             } finally {
                 unmockkConstructor(SparseArray::class)
             }

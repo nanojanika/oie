@@ -67,6 +67,7 @@ import org.junit.Test
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeMedicationReminderScheduler.Call
 import ee.nano.testsupport.calendarViewModel
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModelTest {
@@ -614,7 +615,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         day = "2026-06-01"
-        testDispatcher.scheduler.advanceTimeBy(1_500L)
+        testDispatcher.scheduler.advanceTimeBy(1_500.milliseconds)
         testDispatcher.scheduler.runCurrent()
 
         val ready = viewModel.calendarState.value as CalendarUiState.Ready
@@ -642,7 +643,7 @@ class CalendarViewModelTest {
         clearMocks(diaryEntries, answers = false)
 
         day = "2026-08-15"
-        testDispatcher.scheduler.advanceTimeBy(2_500L)
+        testDispatcher.scheduler.advanceTimeBy(2_500.milliseconds)
         testDispatcher.scheduler.runCurrent()
 
         coVerify(exactly = 1) { diaryEntries.getDatesWithEntries("2026-08", null) }

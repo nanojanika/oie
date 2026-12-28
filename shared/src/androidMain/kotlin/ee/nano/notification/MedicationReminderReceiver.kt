@@ -42,6 +42,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import ee.nano.util.AppLog
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(DelicateCoroutinesApi::class)
 class MedicationReminderReceiver : BroadcastReceiver() {
@@ -450,7 +451,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
     remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
         if (syncAuth != null && medicationWrites != null) {
-            withTimeout(TAKEN_FACT_UPLOAD_TIMEOUT_MS) {
+            withTimeout(TAKEN_FACT_UPLOAD_TIMEOUT) {
                 val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
                 val log = MedicationTakenLog(
@@ -474,7 +475,7 @@ private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: Strin
 
 private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
 
-private const val TAKEN_FACT_UPLOAD_TIMEOUT_MS = 6_000L
+private val TAKEN_FACT_UPLOAD_TIMEOUT = 6.seconds
 
 internal data class TakenActionSync(
     val auth: SyncAuthState? = null,

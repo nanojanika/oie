@@ -18,6 +18,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 class MedicationReminderRegressionTest {
 
@@ -125,7 +126,7 @@ class MedicationReminderRegressionTest {
         var receiverFinished = false
 
         completeTakenAction(
-            work = { withTimeout(10) { awaitCancellation() } },
+            work = { withTimeout(10.milliseconds) { awaitCancellation() } },
             onFailure = { reportedFailure = it },
             finish = { receiverFinished = true }
         )

@@ -325,7 +325,7 @@ class RelationSyncManagerTest {
 
         val started = currentTime
         assertEquals(CommandOutcome.QUEUED, manager.approveRoleChange(db, PARENT, KID))
-        assertEquals(RelationSyncManager.WRITE_TIMEOUT_MS, currentTime - started)
+        assertEquals(RelationSyncManager.WRITE_TIMEOUT.inWholeMilliseconds, currentTime - started)
     }
 
     @Test
@@ -338,7 +338,7 @@ class RelationSyncManagerTest {
 
         val started = currentTime
         assertEquals(CommandOutcome.QUEUED, manager.requestAccountDeletion(db, KID))
-        assertEquals(RelationSyncManager.WRITE_TIMEOUT_MS, currentTime - started)
+        assertEquals(RelationSyncManager.WRITE_TIMEOUT.inWholeMilliseconds, currentTime - started)
     }
 
     @Test

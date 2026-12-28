@@ -29,6 +29,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceChildRequestListenerRetryTest {
@@ -82,7 +83,7 @@ class SyncServiceChildRequestListenerRetryTest {
         fake.emitError("roleChangeRequests/$KID", FakeFirestore.permissionDenied())
         fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mia", "avatar" to "🐰"))
 
-        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY_MS + 1)
+        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY + 1.milliseconds)
         testScope.runCurrent()
         fake.emit("accountDeletionRequests/$KID")
         testScope.runCurrent()
@@ -97,7 +98,7 @@ class SyncServiceChildRequestListenerRetryTest {
         fake.emitError("roleChangeRequests/$KID", FakeFirestore.permissionDenied())
         fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mia", "avatar" to "🐰"))
 
-        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY_MS + 1)
+        testScope.testScheduler.advanceTimeBy(ListenerRetry.BASE_DELAY + 1.milliseconds)
         testScope.runCurrent()
         fake.emit("roleChangeRequests/$KID")
         testScope.runCurrent()
@@ -114,7 +115,7 @@ class SyncServiceChildRequestListenerRetryTest {
         testScope.runCurrent()
         fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mia", "avatar" to "🐰"))
 
-        testScope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        testScope.testScheduler.advanceTimeBy(ListenerRetry.MAX_DELAY)
         testScope.runCurrent()
         fake.emit("accountDeletionRequests/$KID")
         testScope.runCurrent()

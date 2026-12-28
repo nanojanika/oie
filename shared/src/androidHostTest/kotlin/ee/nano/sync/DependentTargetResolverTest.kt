@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DependentTargetResolverTest {
@@ -75,11 +76,11 @@ class DependentTargetResolverTest {
     @Test
     fun `a write throws when the answer is still unknown after 3 s`() = runTest {
         val answer = async { runCatching { resolver.resolve(DEP, ME) } }
-        advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT_MS - 1)
+        advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT - 1.milliseconds)
         runCurrent()
         assertFalse(answer.isCompleted)
 
-        advanceTimeBy(2)
+        advanceTimeBy(2.milliseconds)
 
         assertTrue(answer.await().exceptionOrNull() is DependentTargetResolver.DependentsNotLoadedException)
     }

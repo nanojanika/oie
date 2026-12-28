@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.DiarySubTab
@@ -100,7 +101,7 @@ fun AppShell(
     var courseFocus by rememberSaveable(stateSaver = CourseFocus.Saver) { mutableStateOf<CourseFocus?>(null) }
     LaunchedEffect(courseFocus?.token) {
         val focus = courseFocus ?: return@LaunchedEffect
-        delay((focus.deadlineMillis - monotonicNowMillis()).coerceAtLeast(0L))
+        delay((focus.deadlineMillis - monotonicNowMillis()).coerceAtLeast(0L).milliseconds)
         if (courseFocus?.token == focus.token) courseFocus = null
     }
 

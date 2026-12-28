@@ -11,6 +11,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class SyncMedicationStatusesUseCase(
     private val medications: IMedicationCourses,
@@ -32,7 +34,7 @@ class SyncMedicationStatusesUseCase(
     fun startDaily(
         scope: CoroutineScope,
         today: () -> String,
-        checkEveryMillis: Long = DAY_CHECK_INTERVAL_MILLIS
+        checkEvery: Duration = DAY_CHECK_INTERVAL
     ): Job = scope.launch {
         var synced: String? = null
         while (isActive) {
@@ -41,11 +43,11 @@ class SyncMedicationStatusesUseCase(
                 invoke(day)
                 synced = day
             }
-            delay(checkEveryMillis)
+            delay(checkEvery)
         }
     }
 
     companion object {
-        const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+        val DAY_CHECK_INTERVAL = 1.minutes
     }
 }

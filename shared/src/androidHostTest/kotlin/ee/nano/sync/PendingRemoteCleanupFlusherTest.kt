@@ -33,6 +33,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PendingRemoteCleanupFlusherTest {
@@ -286,7 +289,7 @@ class PendingRemoteCleanupFlusherTest {
         assertEquals(1, queue.cleanups.size)
 
         sync.awaitFailure = null
-        advanceTimeBy(31_000)
+        advanceTimeBy(31.seconds)
         runCurrent()
 
         assertEquals(2, sync.calls.count { it.name == "uploadMedicationStatusAwait" })
@@ -393,7 +396,7 @@ class PendingRemoteCleanupFlusherTest {
 
         sync.awaitFailure = null
         sync.dependents.value = listOf(DependentPerson(id = "dep", nickname = "Mari", avatar = "👤", colorIndex = 0))
-        advanceTimeBy(30_001)
+        advanceTimeBy(30_001.milliseconds)
         runCurrent()
 
         assertEquals(listOf("deleteMedicationTakenLogRemoteAwait", "deleteMedicationTakenLogRemoteAwait"), sync.calls.map { it.name })
@@ -464,7 +467,7 @@ class PendingRemoteCleanupFlusherTest {
 
         flusher.flushPendingRemoteCleanups()
         runCurrent()
-        advanceTimeBy(60 * 60_000L)
+        advanceTimeBy(60.minutes)
         runCurrent()
 
         assertEquals(mapOf("deleteSymptomMarkRemoteAwait" to 2, "reportWriteRejected" to 1), sync.calls.groupingBy { it.name }.eachCount())

@@ -13,6 +13,6 @@ class BackgroundSyncCadenceParityTest {
         assertEquals(SyncBacklogScheduler.BACKOFF_SECONDS, BackgroundSyncCadence.BACKOFF_SECONDS)
         assertEquals(TimeUnit.MINUTES.toSeconds(SyncBacklogScheduler.PERIOD_MINUTES), BackgroundSyncCadence.PERIOD_SECONDS)
         assertEquals(TimeUnit.MILLISECONDS.toSeconds(WorkRequest.MAX_BACKOFF_MILLIS), BackgroundSyncCadence.MAX_BACKOFF_SECONDS)
-        assertEquals(SyncWorker.READY_TIMEOUT_MILLIS, BackgroundSyncCadence.READY_TIMEOUT_MILLIS)
+        assertEquals(SyncWorker.READY_TIMEOUT, BackgroundSyncCadence.READY_TIMEOUT)
     }
 }

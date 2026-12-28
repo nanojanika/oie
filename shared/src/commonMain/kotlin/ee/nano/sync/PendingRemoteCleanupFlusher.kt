@@ -35,6 +35,9 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndUpdate
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class PendingRemoteCleanupFlusher(
     private val scope: CoroutineScope,
@@ -62,7 +65,7 @@ internal class PendingRemoteCleanupFlusher(
 
     private val started = AtomicBoolean(false)
 
-    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
+    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY.inWholeMilliseconds)
     private val retryScheduled = AtomicBoolean(false)
 
     private val flushAfterDeletion = AtomicBoolean(false)
@@ -73,7 +76,7 @@ internal class PendingRemoteCleanupFlusher(
         RemoteDeletes(diaryWrites, medicationWrites, writeOrder),
         SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp),
         clock,
-        onSent = { failure -> if (failure == null) retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
+        onSent = { failure -> if (failure == null) retryDelayMillis.store(FIRST_RETRY_DELAY.inWholeMilliseconds) else onSendFailure(failure) }
     )
 
     val remoteDeletes: RemoteDeleteQueue = StatusQueueingDeletes(deleteOutbox, pendingCleanups) { flushPendingRemoteCleanups() }
@@ -126,7 +129,7 @@ internal class PendingRemoteCleanupFlusher(
 
     private fun scheduleRetry() {
         if (!retryScheduled.compareAndSet(false, true)) return
-        val pause = retryDelayMillis.fetchAndUpdate { minOf(it * 2, MAX_RETRY_DELAY_MILLIS) }
+        val pause = retryDelayMillis.fetchAndUpdate { minOf(it * 2, MAX_RETRY_DELAY.inWholeMilliseconds) }.milliseconds
         scope.launch {
             delay(pause)
             retryScheduled.store(false)
@@ -200,7 +203,7 @@ internal class PendingRemoteCleanupFlusher(
                 rejected = rejected || e.isPermissionDenied()
             }
         }
-        if (!failed) retryDelayMillis.store(FIRST_RETRY_DELAY_MILLIS)
+        if (!failed) retryDelayMillis.store(FIRST_RETRY_DELAY.inWholeMilliseconds)
         return when {
             retryable -> DrainResult.RETRY
             left -> DrainResult.LEFT
@@ -299,7 +302,7 @@ internal class PendingRemoteCleanupFlusher(
     }
 
     private companion object {
-        const val FIRST_RETRY_DELAY_MILLIS = 30_000L
-        const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L
+        val FIRST_RETRY_DELAY = 30.seconds
+        val MAX_RETRY_DELAY = 30.minutes
     }
 }

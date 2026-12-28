@@ -193,9 +193,9 @@ class DatabaseGateTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent { MaterialTheme { DatabaseGateContent(state, AppLanguage.EN) { Text(APP) } } }
 
-        composeRule.mainClock.advanceTimeBy(SPINNER_DELAY_MILLIS / 2)
+        composeRule.mainClock.advanceTimeBy(SPINNER_DELAY.inWholeMilliseconds / 2)
         composeRule.onNodeWithContentDescription("Opening the diary").assertDoesNotExist()
-        composeRule.mainClock.advanceTimeBy(SPINNER_DELAY_MILLIS)
+        composeRule.mainClock.advanceTimeBy(SPINNER_DELAY.inWholeMilliseconds)
         composeRule.onNodeWithContentDescription("Opening the diary").assertExists()
         composeRule.onNodeWithText(APP).assertDoesNotExist()
         state = DatabaseGateState.Open

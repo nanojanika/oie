@@ -21,7 +21,7 @@ import kotlinx.datetime.plus
 class ExportCsvUseCase {
 
     operator fun invoke(input: ExportInput, lang: AppLanguage = ET): String {
-        val selectedIndicators = PollenIndicator.values()
+        val selectedIndicators = PollenIndicator.entries
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
         val pollenByDate = input.measurements.groupBy { it.date }

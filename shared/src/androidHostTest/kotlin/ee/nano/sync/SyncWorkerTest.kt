@@ -52,6 +52,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -133,7 +134,7 @@ class SyncWorkerTest {
 
         sync.linkedChildrenLoaded.value = false
         val bounded = async { awaitSyncReady(sync, sync, sync) }
-        advanceTimeBy(SyncWorker.READY_TIMEOUT_MILLIS + 1)
+        advanceTimeBy(SyncWorker.READY_TIMEOUT + 1.milliseconds)
         runCurrent()
         assertTrue(bounded.isCompleted)
     }

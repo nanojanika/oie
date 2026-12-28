@@ -55,7 +55,7 @@ class UndoSurvivesRecreationTest {
             scenario.recreate()
             compose(scenario)
 
-            idleFor(Duration.ofMillis(UNDO_TIMEOUT_MS - 1_000 - 200))
+            idleFor(Duration.ofMillis(UNDO_TIMEOUT.inWholeMilliseconds - 1_000 - 200))
             assertNotNull(controller.pending.value)
             idleFor(Duration.ofMillis(400))
             assertNull(controller.pending.value)
@@ -74,7 +74,7 @@ class UndoSurvivesRecreationTest {
             shadowOf(Looper.getMainLooper()).idle()
 
             assertSame(holder.controller, composedController)
-            assertEquals(UNDO_TIMEOUT_MS, holder.timeoutMillis())
+            assertEquals(UNDO_TIMEOUT, holder.timeLimit())
         }
     }
 

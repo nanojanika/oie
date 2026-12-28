@@ -75,6 +75,7 @@ import ee.nano.testsupport.analysisDataViewModel
 import ee.nano.testsupport.selectedContextRepository
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisDataViewModelTest {
@@ -935,7 +936,7 @@ class AnalysisDataViewModelTest {
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
 
-        val event = withTimeout(5_000) { vm.csvExportEvent.first() }
+        val event = withTimeout(5.seconds) { vm.csvExportEvent.first() }
         assertTrue(event is CsvExportEvent.Share)
         val next = async { vm.csvExportEvent.first() }
         runCurrent()
@@ -971,7 +972,7 @@ class AnalysisDataViewModelTest {
 
         vm.exportCsv(CsvExportAction.SAVE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
-        assertTrue(withTimeout(5_000) { vm.csvExportEvent.first() } is CsvExportEvent.Save)
+        assertTrue(withTimeout(5.seconds) { vm.csvExportEvent.first() } is CsvExportEvent.Save)
     }
 
     @Test
@@ -1410,7 +1411,7 @@ class AnalysisDataViewModelTest {
         sync.applyTo(roles)
         vm.exportCsv(action, lang, keys)
         advanceUntilIdle()
-        return withTimeout(5_000) { event.await() }
+        return withTimeout(5.seconds) { event.await() }
     }
 
     private suspend fun TestScope.export(

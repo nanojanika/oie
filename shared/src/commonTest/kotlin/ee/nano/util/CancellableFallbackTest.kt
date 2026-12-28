@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class CancellableFallbackTest {
 
@@ -60,7 +61,7 @@ class CancellableFallbackTest {
 
     @Test
     fun `a cancellation from inside the block while the caller is active gives the fallback`() = runTest {
-        val timedOut = fallbackOnError("fallback", "Test load") { withTimeout(1) { awaitCancellation() } }
+        val timedOut = fallbackOnError("fallback", "Test load") { withTimeout(1.milliseconds) { awaitCancellation() } }
         val cancelledWork = CompletableDeferred<String>(Job()).apply { cancel() }
         val awaited = fallbackOnError("fallback", "Test load") { cancelledWork.await() }
 

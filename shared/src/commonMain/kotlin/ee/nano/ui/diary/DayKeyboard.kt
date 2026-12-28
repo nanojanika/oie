@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun Modifier.dayKeyboard(
     clickable: Boolean,
@@ -177,7 +178,7 @@ private class DayKeyboardNode(
         longPressed = false
         val source = interactionSource
         coroutineScope.launch { source.emit(started) }
-        val timeout = currentValueOf(LocalViewConfiguration).longPressTimeoutMillis
+        val timeout = currentValueOf(LocalViewConfiguration).longPressTimeoutMillis.milliseconds
         longPressJob = coroutineScope.launch {
             delay(timeout)
             longPressed = true

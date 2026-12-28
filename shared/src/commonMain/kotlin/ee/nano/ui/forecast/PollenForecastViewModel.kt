@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -56,6 +57,7 @@ import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
 import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.domain.model.remoteErrorKind
+import kotlin.time.Duration.Companion.seconds
 
 sealed interface PollenForecastUiState {
     data class Loading(
@@ -362,10 +364,10 @@ class PollenForecastViewModel(
     }
 
     private val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     private data class OverlayScope(val accountUid: String?, val activePerson: PersonTarget, val monitoredSymptomIds: Set<Long>)
 
@@ -467,7 +469,7 @@ class PollenForecastViewModel(
 
     init {
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command == SharingCommand.START) {

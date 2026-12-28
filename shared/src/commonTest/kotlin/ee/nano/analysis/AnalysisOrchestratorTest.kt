@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisOrchestratorTest {
@@ -37,7 +38,7 @@ class AnalysisOrchestratorTest {
         val orchestrator = AnalysisOrchestrator(this)
 
         orchestrator.loadAnalysis {
-            delay(10)
+            delay(10.milliseconds)
             ran = true
         }
         advanceUntilIdle()
@@ -51,12 +52,12 @@ class AnalysisOrchestratorTest {
         val finished = mutableListOf<String>()
 
         orchestrator.loadAnalysis {
-            delay(200)
+            delay(200.milliseconds)
             finished += "A"
         }
-        delay(50)
+        delay(50.milliseconds)
         orchestrator.loadAnalysis {
-            delay(20)
+            delay(20.milliseconds)
             finished += "B"
         }
         advanceUntilIdle()

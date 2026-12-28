@@ -131,13 +131,13 @@ class SyncServiceOwnRecordsTest {
 
         fake.emitError(path, FakeFirestore.permissionDenied())
         assertEquals(0, active(path))
-        testScope.advanceTimeBy(ListenerRetry.BASE_DELAY_MS)
+        testScope.advanceTimeBy(ListenerRetry.BASE_DELAY)
         testScope.runCurrent()
         assertEquals(1, active(path))
 
         repeat(ListenerRetry.MAX_ATTEMPTS) {
             fake.emitError(path, FakeFirestore.permissionDenied())
-            testScope.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+            testScope.advanceTimeBy(ListenerRetry.MAX_DELAY)
             testScope.runCurrent()
         }
         assertEquals(0, active(path))
@@ -160,7 +160,7 @@ class SyncServiceOwnRecordsTest {
         fake.emit("users/$UID/linkedParents")
 
         assertEquals(0, active(path))
-        testScope.advanceTimeBy(ListenerRetry.BASE_DELAY_MS)
+        testScope.advanceTimeBy(ListenerRetry.BASE_DELAY)
         testScope.runCurrent()
         assertEquals(1, active(path))
     }
@@ -179,7 +179,7 @@ class SyncServiceOwnRecordsTest {
 
         assertEquals(OTHER, syncService.currentUid.value)
         assertTrue(syncService.remoteOwnSymptomMarks.value.isEmpty())
-        testScope.advanceTimeBy(ListenerRetry.MAX_DELAY_MS)
+        testScope.advanceTimeBy(ListenerRetry.MAX_DELAY)
         testScope.runCurrent()
         assertTrue(fake.activeListenerPaths.none { it.startsWith("marks/$UID/") || it.startsWith("users/$UID/") })
     }

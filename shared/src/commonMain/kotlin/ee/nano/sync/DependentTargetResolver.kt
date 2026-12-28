@@ -6,13 +6,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 internal class DependentTargetResolver(
     private val dependents: StateFlow<List<DependentPerson>>,
     private val dependentsConfirmedFor: StateFlow<String?>,
     private val linkedChildren: StateFlow<List<LinkedChild>>,
     private val signedIn: StateFlow<String?>,
-    private val waitMillis: Long = DEPENDENTS_WAIT_MS
+    private val wait: Duration = DEPENDENTS_WAIT
 ) {
     class DependentsNotLoadedException : IllegalStateException("The dependents list has not loaded")
 
@@ -28,7 +30,7 @@ internal class DependentTargetResolver(
 
     suspend fun resolve(uid: String, currentUid: String): Boolean {
         known(uid, currentUid)?.let { return it }
-        withTimeoutOrNull(waitMillis) {
+        withTimeoutOrNull(wait) {
             combine(dependents, dependentsConfirmedFor, linkedChildren, signedIn) { _, _, _, now ->
                 now != currentUid || known(uid, currentUid) != null
             }.first { it }
@@ -38,6 +40,6 @@ internal class DependentTargetResolver(
     }
 
     companion object {
-        internal const val DEPENDENTS_WAIT_MS = 3_000L
+        internal val DEPENDENTS_WAIT = 3.seconds
     }
 }

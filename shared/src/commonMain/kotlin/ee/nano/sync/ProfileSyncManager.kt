@@ -465,7 +465,7 @@ class ProfileSyncManager(
             val depMarks = db.marksRoot(parentUid, id, isDependent = true)
             try {
                 val docExists = try {
-                    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) {
+                    withTimeoutOrNull(DELETE_BATCH_TIMEOUT) {
                         depDoc.updateFields { DELETING to true }.await()
                         true
                     }
@@ -511,7 +511,7 @@ class ProfileSyncManager(
 
     private suspend fun clearDeletingFlag(depDoc: DocumentReference) {
         try {
-            withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.updateFields { DELETING to false }.await() }
+            withTimeoutOrNull(DELETE_BATCH_TIMEOUT) { depDoc.updateFields { DELETING to false }.await() }
                 ?: AppLog.w(TAG, "Clearing the deleting flag timed out")
         } catch (e: CancellationException) {
             throw e

@@ -46,6 +46,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PollenRepositorySharingTest {
@@ -387,7 +388,7 @@ class PollenRepositorySharingTest {
 
         val caller = async { runCatching { repository.getPollenData(historical, PollenStation.TALLINN) } }
         runCurrent()
-        advanceTimeBy(PollenRepository.Sharing.FETCH_TIMEOUT.inWholeMilliseconds + 1)
+        advanceTimeBy(PollenRepository.Sharing.FETCH_TIMEOUT + 1.milliseconds)
 
         val thrown = caller.await().exceptionOrNull()
         assertTrue(thrown is RemoteFetchException && thrown.kind == RemoteErrorKind.OFFLINE, "got $thrown")

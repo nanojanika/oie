@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.seconds
 
 class IdentitySwitchTidyUp(
     private val syncAuth: SyncAuthState,
@@ -50,7 +51,7 @@ class IdentitySwitchTidyUp(
     }
 
     private suspend fun tidiedUpLocally(uid: String): Boolean {
-        var pause = FIRST_RETRY_PAUSE_MS
+        var pause = FIRST_RETRY_PAUSE
         repeat(LOCAL_ATTEMPTS) { attempt ->
             try {
                 tidyUpLocally(uid)
@@ -122,7 +123,7 @@ class IdentitySwitchTidyUp(
         internal const val DEFAULT_AVATAR = "👤"
 
         private const val LOCAL_ATTEMPTS = 4
-        private const val FIRST_RETRY_PAUSE_MS = 2_000L
+        private val FIRST_RETRY_PAUSE = 2.seconds
 
         internal fun previousDependents(
             targets: Set<String>,

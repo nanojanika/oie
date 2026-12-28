@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -79,6 +80,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -96,7 +98,7 @@ data class AnalysisDataUiState(
     val measurements: List<PollenMeasurement> = emptyList(),
     val measuredPollenFailure: MeasuredPollenFailure? = null,
     val selectedStation: PollenStation = PollenStation.DEFAULT,
-    val selectedIndicatorIds: Set<Int> = PollenIndicator.values().map { it.id }.toSet(),
+    val selectedIndicatorIds: Set<Int> = PollenIndicator.entries.map { it.id }.toSet(),
     val startDate: String,
     val endDate: String,
     val showSymptoms: Boolean = true,
@@ -308,7 +310,7 @@ class AnalysisDataViewModel(
     }
 
     fun selectAllIndicators() {
-        val allIds = PollenIndicator.values().map { it.id }.toSet()
+        val allIds = PollenIndicator.entries.map { it.id }.toSet()
         _dataState.update { it.copy(selectedIndicatorIds = allIds) }
         fetchData()
     }
@@ -471,14 +473,14 @@ class AnalysisDataViewModel(
     }
 
     private val catalog: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData)
 
     private val readiness = SyncReadinessSource(syncAuth, linkedChildrenData, dependentsData, listenerSettlement)
 
     private val personCourses: StateFlow<PersonCourses?> = observePersonCourses()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
     private val stateSources: List<StateFlow<*>> = listOf(
         _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
@@ -546,7 +548,7 @@ class AnalysisDataViewModel(
     init {
         applyFeed(forceFetch = true)
         viewModelScope.launch {
-            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+            SharingStarted.WhileSubscribed(5.seconds).command(_uiState.subscriptionCount)
                 .distinctUntilChanged()
                 .collectLatest { command ->
                     if (command != SharingCommand.START) return@collectLatest

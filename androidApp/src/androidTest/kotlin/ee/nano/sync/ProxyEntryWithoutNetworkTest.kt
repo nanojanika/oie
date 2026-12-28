@@ -33,6 +33,7 @@ import org.junit.runner.RunWith
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class ProxyEntryWithoutNetworkTest {
@@ -93,7 +94,7 @@ class ProxyEntryWithoutNetworkTest {
     @Test
     fun recordsMadeForAChildAndADependentWithoutANetworkAreShownKeptAfterARestartAndSentAfterReconnecting() {
         val db = checkNotNull(parentDb)
-        val parent = checkNotNull(runBlocking { appGraph.syncService.awaitCurrentUid(WAIT_S * 1_000) }) { "the app did not sign in" }
+        val parent = checkNotNull(runBlocking { appGraph.syncService.awaitCurrentUid(WAIT_S.seconds) }) { "the app did not sign in" }
         parentUid = parent
         val signedUp = authCall("accounts:signUp", JSONObject().put("returnSecureToken", true))
         childToken = signedUp.getString("idToken")
@@ -137,7 +138,7 @@ class ProxyEntryWithoutNetworkTest {
         uninstallTestAppGraph()
         startAndroidRuntime(pollenApp, pollenApp.flags)
 
-        assertEquals(parent, runBlocking { appGraph.syncService.awaitCurrentUid(WAIT_S * 1_000) })
+        assertEquals(parent, runBlocking { appGraph.syncService.awaitCurrentUid(WAIT_S.seconds) })
         awaitTrue("the linked child after the restart") { appGraph.syncService.linkedChildren.value.any { it.uid == child } }
         awaitTrue("both dependents after the restart") { dependentNamed(DEPENDENT_NAME) == dependent && dependentNamed(NEW_DEPENDENT_NAME) == newDependent }
         awaitTrue("the child's day mark after the restart") { childMarkShown(child) }

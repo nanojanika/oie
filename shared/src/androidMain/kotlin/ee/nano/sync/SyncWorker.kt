@@ -12,6 +12,7 @@ import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal class SyncWorker(
     context: Context,
@@ -49,13 +50,13 @@ internal class SyncWorker(
 
         const val MAX_ATTEMPTS = 10
 
-        const val READY_TIMEOUT_MILLIS = 20_000L
+        val READY_TIMEOUT = 20.seconds
     }
 }
 
 internal suspend fun awaitSyncReady(syncAuth: SyncAuthState, children: LinkedChildrenData, dependents: DependentsData) {
-    syncAuth.awaitCurrentUid(SyncWorker.READY_TIMEOUT_MILLIS) ?: return
-    withTimeoutOrNull(SyncWorker.READY_TIMEOUT_MILLIS) {
+    syncAuth.awaitCurrentUid(SyncWorker.READY_TIMEOUT) ?: return
+    withTimeoutOrNull(SyncWorker.READY_TIMEOUT) {
         children.linkedChildrenLoaded.first { it }
         dependents.dependentsSettled.first { it }
     }

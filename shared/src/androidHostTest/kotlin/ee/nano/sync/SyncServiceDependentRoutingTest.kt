@@ -50,6 +50,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceDependentRoutingTest {
@@ -200,7 +201,7 @@ class SyncServiceDependentRoutingTest {
         scope.runCurrent()
         assertFalse(service.writeRejected.value)
 
-        scope.advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT_MS + 1)
+        scope.advanceTimeBy(DependentTargetResolver.DEPENDENTS_WAIT + 1.milliseconds)
         scope.runCurrent()
 
         verify(exactly = 0) { fact.set(any<Map<String, Any?>>()) }

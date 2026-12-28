@@ -5,6 +5,7 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.CalendarLocale
 import androidx.compose.ui.window.DialogProperties
 import ee.nano.util.AppLanguage
+import kotlin.time.Duration
 
 expect fun monotonicNowMillis(): Long
 
@@ -35,7 +36,7 @@ expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 @Composable
 expect fun rememberAccessibilityAnnouncer(): (String) -> Unit
 
-expect fun screenReaderUndoTimeoutMillis(): Long?
+expect fun screenReaderUndoTimeout(): Duration?
 
 @Composable
 expect fun isPlatformImeVisible(): Boolean

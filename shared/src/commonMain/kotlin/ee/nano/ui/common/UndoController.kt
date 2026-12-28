@@ -16,24 +16,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.atomicfu.atomic
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
-const val UNDO_TIMEOUT_MS = 4_000L
+val UNDO_TIMEOUT = 4.seconds
 
-const val UNDO_MAX_TIMEOUT_MS = 120_000L
+val UNDO_MAX_TIMEOUT = 2.minutes
 
-const val SCREEN_READER_UNDO_TIMEOUT_MS = 10_000L
+val SCREEN_READER_UNDO_TIMEOUT = 10.seconds
 
-fun undoTimeoutMillis(
+fun undoTimeout(
     accessibilityManager: AccessibilityManager?,
-    screenReaderMillis: Long? = screenReaderUndoTimeoutMillis()
-): Long {
+    screenReaderTimeout: Duration? = screenReaderUndoTimeout()
+): Duration {
     val recommended = accessibilityManager?.calculateRecommendedTimeoutMillis(
-        UNDO_TIMEOUT_MS,
+        UNDO_TIMEOUT.inWholeMilliseconds,
         containsIcons = false,
         containsText = true,
         containsControls = true
-    ) ?: UNDO_TIMEOUT_MS
-    return maxOf(recommended, screenReaderMillis ?: UNDO_TIMEOUT_MS).coerceIn(UNDO_TIMEOUT_MS, UNDO_MAX_TIMEOUT_MS)
+    )?.milliseconds ?: UNDO_TIMEOUT
+    return maxOf(recommended, screenReaderTimeout ?: UNDO_TIMEOUT).coerceIn(UNDO_TIMEOUT, UNDO_MAX_TIMEOUT)
 }
 
 data class UndoOutcomeMessages(
@@ -52,7 +56,7 @@ data class UndoRequest(
 class UndoController(
     private val scope: CoroutineScope,
     private val announce: (String) -> Unit = {},
-    private val timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
+    private val timeLimit: () -> Duration = { UNDO_TIMEOUT }
 ) {
 
     private val nextId = atomic(1L)
@@ -93,7 +97,7 @@ class UndoController(
         guard: () -> Boolean,
         onUndo: suspend () -> Unit
     ) {
-        val millis = timeoutMillis()
+        val limit = timeLimit()
         val id = nextId.getAndIncrement()
         _pending.value = UndoRequest(
             id = id,
@@ -105,7 +109,7 @@ class UndoController(
         announce(listOfNotNull(message, actionLabel).joinToString(", "))
         timeout?.cancel()
         timeout = scope.launch {
-            delay(millis)
+            delay(limit)
             dismiss(id)
         }
     }
@@ -127,11 +131,11 @@ class UndoController(
 
 class UndoViewModel : ViewModel() {
 
-    var timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
+    var timeLimit: () -> Duration = { UNDO_TIMEOUT }
 
     var announce: (String) -> Unit = {}
 
-    val controller = UndoController(viewModelScope, { announce(it) }) { timeoutMillis() }
+    val controller = UndoController(viewModelScope, { announce(it) }) { timeLimit() }
 }
 
 @Composable
@@ -140,10 +144,10 @@ fun rememberAppUndoController(): UndoController {
     val accessibilityManager = LocalAccessibilityManager.current
     val announcer = rememberAccessibilityAnnouncer()
     DisposableEffect(holder, accessibilityManager, announcer) {
-        holder.timeoutMillis = { undoTimeoutMillis(accessibilityManager) }
+        holder.timeLimit = { undoTimeout(accessibilityManager) }
         holder.announce = announcer
         onDispose {
-            holder.timeoutMillis = { UNDO_TIMEOUT_MS }
+            holder.timeLimit = { UNDO_TIMEOUT }
             holder.announce = {}
         }
     }

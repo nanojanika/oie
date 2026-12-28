@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class HttpClientFactoryTest {
 
@@ -44,7 +45,7 @@ class HttpClientFactoryTest {
         var lines = recorded()
         var polls = 0
         while (!done(lines) && polls < 250) {
-            delay(20)
+            delay(20.milliseconds)
             polls++
             lines = recorded()
         }

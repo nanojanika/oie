@@ -280,7 +280,7 @@ object CorrelationAnalyzer {
                 .map { it.indicator }
         }
         val dominantCount = bestStats?.overlapCount ?: 0
-        val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.strengthOrdinal] else CorrelationStrength.NONE
+        val dominantStrength = if (bestStats != null) CorrelationStrength.entries[bestStats.strengthOrdinal] else CorrelationStrength.NONE
 
         val symptomEntriesMap = shownDiarySymptoms.groupBy { it.symptomId }
         val symptomFrequency = symptomEntriesMap.entries

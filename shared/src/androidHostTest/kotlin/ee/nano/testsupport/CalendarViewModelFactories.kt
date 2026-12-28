@@ -41,7 +41,7 @@ internal fun calendarViewModel(
     pollenRepo: IPollenRepository,
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
-    dayCheckIntervalMillis: Long = CalendarViewModel.DAY_CHECK_INTERVAL_MILLIS,
+    dayCheckIntervalMillis: Long = CalendarViewModel.DAY_CHECK_INTERVAL.inWholeMilliseconds,
     profileStore: IUserProfileRepository,
     sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
     remoteWrites: RemoteWriteRouter = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = symptomCatalog),

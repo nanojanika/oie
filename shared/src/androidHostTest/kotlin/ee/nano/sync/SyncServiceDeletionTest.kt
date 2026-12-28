@@ -62,6 +62,8 @@ import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeOutboxRepository
 import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.model.PendingRemoteCleanup
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceDeletionTest {
@@ -603,7 +605,7 @@ class SyncServiceDeletionTest {
         runCurrent()
 
         val deletion = async { syncService.deleteAccount() }
-        advanceTimeBy(1_000)
+        advanceTimeBy(1.seconds)
         assertEquals("no read while the write is in flight", 0, store.reads)
         assertTrue(syncService.accountDeletionRunning.value)
         assertNull("a write marked now is refused", guard.since().writeIfClear { "written" })
@@ -1229,7 +1231,7 @@ class SyncServiceDeletionTest {
         fake.emitError("users/$UID/dependents")
 
         syncService.signOutAndRestore()
-        testScope.advanceTimeBy(10 * ListenerRetry.MAX_DELAY_MS)
+        testScope.advanceTimeBy(ListenerRetry.MAX_DELAY * 10)
         testScope.runCurrent()
 
         assertTrue(fake.activeListenerPaths.toString(), fake.activeListenerPaths.none { it.startsWith("users/$UID/") })
@@ -1518,7 +1520,7 @@ class SyncServiceDeletionTest {
         coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
 
         val guard = startWithMarker()
-        testScope.advanceTimeBy(5_000)
+        testScope.advanceTimeBy(5.seconds)
         testScope.runCurrent()
 
         assertFalse(guard.running.value)
@@ -1551,7 +1553,7 @@ class SyncServiceDeletionTest {
         testScope.runCurrent()
         assertTrue(guard.running.value)
 
-        testScope.advanceTimeBy(InterruptedAccountDeletion.WIPE_TIMEOUT_MS + 1)
+        testScope.advanceTimeBy(InterruptedAccountDeletion.WIPE_TIMEOUT + 1.milliseconds)
         testScope.runCurrent()
 
         assertFalse("never stuck on the deletion screen", guard.running.value)

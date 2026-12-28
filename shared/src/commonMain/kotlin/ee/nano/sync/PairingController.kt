@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
 
@@ -47,7 +50,7 @@ internal class PairingController(
                         _pairingStatus.value = PairingStatus.FAILED
                     }
                 }
-                startPairingTimeout(code, (PAIRING_CODE_LIFETIME_MS - generated.sinceCreatedMs).coerceAtLeast(0L))
+                startPairingTimeout(code, (PAIRING_CODE_LIFETIME - generated.sinceCreatedMs.milliseconds).coerceAtLeast(Duration.ZERO))
             }
         }
     }
@@ -59,10 +62,10 @@ internal class PairingController(
         parentsAtCode = emptySet()
     }
 
-    private fun startPairingTimeout(code: String, remainingMs: Long) {
+    private fun startPairingTimeout(code: String, remaining: Duration) {
         pairingTimeoutJob?.cancel()
         pairingTimeoutJob = scope.launch {
-            delay(remainingMs)
+            delay(remaining)
             if (_pairingCode.value == code && _pairingStatus.value == PairingStatus.GENERATED) {
                 _pairingStatus.value = PairingStatus.EXPIRED
                 relationCommands.withdrawPairingCode(code)
@@ -96,6 +99,6 @@ internal class PairingController(
     }
 
     private companion object {
-        const val PAIRING_CODE_LIFETIME_MS = 10 * 60 * 1000L
+        val PAIRING_CODE_LIFETIME = 10.minutes
     }
 }

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 internal class FakeSyncRoles :
     SyncAuthState,
@@ -76,8 +77,8 @@ internal class FakeSyncRoles :
     override val currentUid = MutableStateFlow<String?>(null)
     override val lastError = MutableStateFlow<String?>(null)
 
-    override suspend fun awaitCurrentUid(timeoutMillis: Long): String? {
-        calls += Call("awaitCurrentUid", listOf(timeoutMillis))
+    override suspend fun awaitCurrentUid(timeout: Duration): String? {
+        calls += Call("awaitCurrentUid", listOf(timeout))
         return currentUid.value
     }
 
@@ -108,7 +109,7 @@ internal class FakeSyncRoles :
     override suspend fun isInactiveLinkedChild(uid: String): Boolean? {
         calls += Call("isInactiveLinkedChild", listOf(uid))
         if (!linkedChildrenLoaded.value && isAvailable.value) {
-            withTimeoutOrNull(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
+            withTimeoutOrNull(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT) { linkedChildrenLoaded.first { it } }
         }
         if (!linkedChildrenLoaded.value) return null
         return linkedChildren.value.any { it.uid == uid && it.isInactive }

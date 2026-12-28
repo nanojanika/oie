@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import ee.nano.util.AppLog
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class AuthSyncManager(
     private val scope: CoroutineScope
@@ -80,10 +82,10 @@ class AuthSyncManager(
         }
     }
 
-    suspend fun awaitCurrentUid(timeoutMillis: Long = 5_000L): String? {
+    suspend fun awaitCurrentUid(timeout: Duration = 5.seconds): String? {
         _currentUid.value?.let { return it }
         if (!_isAvailable.value) return null
-        return withTimeoutOrNull(timeoutMillis) { _currentUid.filterNotNull().first() }
+        return withTimeoutOrNull(timeout) { _currentUid.filterNotNull().first() }
     }
 
     suspend fun deleteUserAndRestore(
@@ -119,7 +121,7 @@ class AuthSyncManager(
             return false
         }
         return try {
-            withTimeoutOrNull(AUTH_DELETE_TIMEOUT_MS) {
+            withTimeoutOrNull(AUTH_DELETE_TIMEOUT) {
                 user.delete().await()
                 true
             }
@@ -134,6 +136,6 @@ class AuthSyncManager(
 
     companion object {
         private const val TAG = "AuthSyncManager"
-        internal const val AUTH_DELETE_TIMEOUT_MS = 10_000L
+        internal val AUTH_DELETE_TIMEOUT = 10.seconds
     }
 }

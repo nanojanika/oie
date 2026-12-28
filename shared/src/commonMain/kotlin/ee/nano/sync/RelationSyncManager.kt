@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import ee.nano.util.AppLog
 
@@ -562,7 +563,7 @@ class RelationSyncManager(
             scope.issueWithoutWaiting(write)
             return false
         }
-        return withTimeoutOrNull(WRITE_TIMEOUT_MS) {
+        return withTimeoutOrNull(WRITE_TIMEOUT) {
             write()
             true
         } ?: false
@@ -586,7 +587,7 @@ class RelationSyncManager(
 
     companion object {
         private const val TAG = "RelationSyncManager"
-        internal const val WRITE_TIMEOUT_MS = 15_000L
+        internal val WRITE_TIMEOUT = 15.seconds
 
         fun roleRequestMessageId(childUid: String) = childMessageId("role_request", childUid)
 

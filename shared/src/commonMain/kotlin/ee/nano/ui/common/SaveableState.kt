@@ -8,10 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
+import kotlin.enums.enumEntries
 
 internal inline fun <reified T : Enum<T>> enumStateSaver(): Saver<MutableState<T>, String> = Saver(
     save = { state -> state.value.name },
-    restore = { name -> enumValues<T>().firstOrNull { it.name == name }?.let { mutableStateOf(it) } }
+    restore = { name -> enumEntries<T>().firstOrNull { it.name == name }?.let { mutableStateOf(it) } }
 )
 
 internal fun <T : Any> setStateSaver(): Saver<MutableState<Set<T>>, Any> = Saver(

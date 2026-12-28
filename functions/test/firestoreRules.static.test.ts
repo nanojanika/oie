@@ -106,10 +106,10 @@ test("names and avatars shared between people are short texts, and a child's req
   }
 });
 
-test("the rules' pairing-code minutes are the pairing screen's PAIRING_CODE_LIFETIME_MS", () => {
+test("the rules' pairing-code minutes are the pairing screen's PAIRING_CODE_LIFETIME", () => {
   const controller = readFileSync(resolve(repoRoot, "shared/src/commonMain/kotlin/ee/nano/sync/PairingController.kt"), "utf8");
   const rulesMinutes = /duration\.value\((\d+), 'm'\)/.exec(blockFor("function isFreshPairingCode(code)"));
-  const appMinutes = /PAIRING_CODE_LIFETIME_MS = (\d+) \* 60 \* 1000L/.exec(controller);
+  const appMinutes = /PAIRING_CODE_LIFETIME = (\d+)\.minutes/.exec(controller);
   assert.ok(rulesMinutes && appMinutes, "both lifetimes must be written as minutes");
   assert.equal(rulesMinutes[1], appMinutes[1]);
 });

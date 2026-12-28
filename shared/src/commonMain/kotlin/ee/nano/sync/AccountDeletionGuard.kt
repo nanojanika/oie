@@ -18,6 +18,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @Suppress("TooManyFunctions")
 class AccountDeletionGuard(
@@ -128,18 +130,18 @@ class AccountDeletionGuard(
     }
 
     internal suspend fun awaitWritesBeforeReading(pendingWrites: suspend () -> Unit) {
-        withTimeoutOrNull(GUARDED_WRITES_WAIT_MS) {
-            while (writesInFlight.load() > 0 || writeBacks.pending()) delay(WRITES_POLL_MS)
+        withTimeoutOrNull(GUARDED_WRITES_WAIT) {
+            while (writesInFlight.load() > 0 || writeBacks.pending()) delay(WRITES_POLL)
         } ?: throw WritesInFlightException()
         val acknowledged = try {
-            withTimeoutOrNull(PENDING_WRITES_WAIT_MS) { pendingWrites() } != null
+            withTimeoutOrNull(PENDING_WRITES_WAIT) { pendingWrites() } != null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Waiting for the pending writes failed; deleting anyway", e)
             true
         }
-        if (!acknowledged) AppLog.w(TAG, "Pending writes not acknowledged after $PENDING_WRITES_WAIT_MS ms; deleting anyway")
+        if (!acknowledged) AppLog.w(TAG, "Pending writes not acknowledged after $PENDING_WRITES_WAIT; deleting anyway")
     }
 
     fun flushWhenReleased(scope: CoroutineScope, flush: () -> Unit) {
@@ -206,13 +208,13 @@ class AccountDeletionGuard(
         }
     }
 
-    internal class WritesInFlightException : Exception("Writes still in flight after $GUARDED_WRITES_WAIT_MS ms")
+    internal class WritesInFlightException : Exception("Writes still in flight after $GUARDED_WRITES_WAIT")
 
     private companion object {
         const val TAG = "AccountDeletionGuard"
         const val NEVER_CLEAR = -1
-        const val WRITES_POLL_MS = 50L
-        const val GUARDED_WRITES_WAIT_MS = 10_000L
-        const val PENDING_WRITES_WAIT_MS = 10_000L
+        val WRITES_POLL = 50.milliseconds
+        val GUARDED_WRITES_WAIT = 10.seconds
+        val PENDING_WRITES_WAIT = 10.seconds
     }
 }

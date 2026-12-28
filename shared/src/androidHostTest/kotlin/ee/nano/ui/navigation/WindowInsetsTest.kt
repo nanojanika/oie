@@ -134,7 +134,7 @@ class WindowInsetsTest {
         show { Shell { AppNavigationRail(activeSection = NavSection.POLLEN, iconOnly = false, onSelect = {}) } }
 
         val middle = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes()
-            .sortedBy { it.boundsInRoot.top }[NavSection.values().size / 2].boundsInRoot
+            .sortedBy { it.boundsInRoot.top }[NavSection.entries.size / 2].boundsInRoot
         assertEquals((STATUS_PX + rootHeight() - NAV_PX) / 2, middle.center.y, 2f)
     }
 
@@ -143,7 +143,7 @@ class WindowInsetsTest {
         show { Shell { AppNavigationRail(activeSection = NavSection.POLLEN, iconOnly = true, onSelect = {}) } }
 
         val items = composeRule.onAllNodes(isSelectable()).fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }
-        assertEquals((STATUS_PX + rootHeight() - NAV_PX) / 2, items[NavSection.values().size / 2].boundsInRoot.center.y, 2f)
+        assertEquals((STATUS_PX + rootHeight() - NAV_PX) / 2, items[NavSection.entries.size / 2].boundsInRoot.center.y, 2f)
         assertTrue("the first item must sit below the status bar", items.first().boundsInRoot.top >= STATUS_PX)
     }
 

@@ -39,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessEvidenceRepositoryImplTest {
@@ -565,12 +566,12 @@ class EffectivenessEvidenceRepositoryImplTest {
         val own = evidence(repository, PersonTarget.Self)
         assertEquals(listOf(1L), own.diaryEntries.map { it.id })
         assertEquals(false, own.isComplete)
-        assertEquals(CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+        assertEquals(CLOUD_ANSWER_WAIT.inWholeMilliseconds, testScheduler.currentTime)
 
         val dependent = evidence(repository, PersonTarget.ManagedDependent("dep"))
         assertEquals(listOf(5L), dependent.diaryEntries.map { it.id })
         assertEquals(false, dependent.isComplete)
-        assertEquals("each person is waited for", 2 * CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+        assertEquals("each person is waited for", 2 * CLOUD_ANSWER_WAIT.inWholeMilliseconds, testScheduler.currentTime)
     }
 
     @Test
@@ -582,7 +583,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         roomDiary.insertEntry(DiaryEntry(id = 1L, date = "2026-06-02", createdAt = CREATED_AT))
 
         assertEquals(listOf(1L), evidence(repository, PersonTarget.Self).diaryEntries.map { it.id })
-        assertEquals("no second wait", CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+        assertEquals("no second wait", CLOUD_ANSWER_WAIT.inWholeMilliseconds, testScheduler.currentTime)
 
         sync.linkedParentsSettled.value = true
         sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "self:$it" }
@@ -591,7 +592,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
         sync.settledListenerKeys.value = emptySet()
         assertEquals(false, evidence(repository, PersonTarget.Self).isComplete)
-        assertEquals("waited for afresh after an answer", 2 * CLOUD_ANSWER_WAIT_MS, testScheduler.currentTime)
+        assertEquals("waited for afresh after an answer", 2 * CLOUD_ANSWER_WAIT.inWholeMilliseconds, testScheduler.currentTime)
     }
 
     @Test
@@ -599,7 +600,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         val repository = merging()
         sync.currentUid.value = "me"
         backgroundScope.launch {
-            delay(1_000L)
+            delay(1.seconds)
             sync.linkedParentsSettled.value = true
             sync.settledListenerKeys.value = MARK_COLLECTIONS.mapTo(HashSet()) { "self:$it" }
         }

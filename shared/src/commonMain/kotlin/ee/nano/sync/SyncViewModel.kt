@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -38,6 +39,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
 
@@ -162,10 +166,10 @@ class SyncViewModel(
         return moved
     }
 
-    suspend fun followToday(intervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS) {
+    suspend fun followToday(interval: Duration = DAY_CHECK_INTERVAL) {
         while (true) {
             followTodayInPresetPeriod()
-            delay(intervalMillis)
+            delay(interval)
         }
     }
 
@@ -175,7 +179,7 @@ class SyncViewModel(
     }
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
 
     val showSymptomsFlow: StateFlow<Boolean> = profileStore.showSymptomsFlow
 
@@ -314,7 +318,7 @@ class SyncViewModel(
                 .map { it.station to it.dateRangePreset }
                 .distinctUntilChanged()
                 .collectLatest { (station, preset) ->
-                    val retries = MEASURED_DATE_RETRY_DELAYS_MS.iterator()
+                    val retries = MEASURED_DATE_RETRY_DELAYS.iterator()
                     while (true) {
                         try {
                             updateMeasuredDate.setLastMeasuredDate(loadMeasured.latestMeasuredDay(preset, station), station)
@@ -352,9 +356,9 @@ class SyncViewModel(
     }
 
     internal companion object {
-        val MEASURED_DATE_RETRY_DELAYS_MS = listOf(30_000L, 120_000L, 600_000L)
+        val MEASURED_DATE_RETRY_DELAYS = listOf(30.seconds, 2.minutes, 10.minutes)
 
-        const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+        val DAY_CHECK_INTERVAL = 1.minutes
 
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
     }

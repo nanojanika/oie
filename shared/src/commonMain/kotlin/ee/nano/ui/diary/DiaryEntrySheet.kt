@@ -206,7 +206,7 @@ fun DiaryEntrySheet(
 
                         SectionLabel(AppStrings.get("entry.time_period", lang))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TimeSlot.values().forEach { slot ->
+                            TimeSlot.entries.forEach { slot ->
                                 FilterChip(
                                     selected = slot == timeSlot,
                                     border = outlinedFilterChipBorder(selected = slot == timeSlot, enabled = !readOnly),

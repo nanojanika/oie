@@ -30,6 +30,7 @@ import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
+import kotlin.time.Duration
 
 actual fun monotonicNowMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1_000.0).toLong()
 actual fun wallClockNowMillis(): Long =
@@ -79,8 +80,8 @@ actual fun rememberAccessibilityAnnouncer(): (String) -> Unit = remember {
 
 private const val ANNOUNCEMENT_DELAY_NS = 400_000_000L
 
-actual fun screenReaderUndoTimeoutMillis(): Long? =
-    if (UIAccessibilityIsVoiceOverRunning() || UIAccessibilityIsSwitchControlRunning()) SCREEN_READER_UNDO_TIMEOUT_MS else null
+actual fun screenReaderUndoTimeout(): Duration? =
+    if (UIAccessibilityIsVoiceOverRunning() || UIAccessibilityIsSwitchControlRunning()) SCREEN_READER_UNDO_TIMEOUT else null
 
 @Composable
 actual fun isPlatformImeVisible(): Boolean = false

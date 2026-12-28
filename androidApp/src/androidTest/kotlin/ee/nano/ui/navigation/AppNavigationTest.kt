@@ -90,18 +90,18 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(48.dp)
         val items = itemsLeftToRight()
-        assertEquals(NavSection.values().size, items.size)
+        assertEquals(NavSection.entries.size, items.size)
         items.forEach { assertEquals("an icon-only item has no label", null, it.config.getOrNull(SemanticsProperties.Text)) }
         assertEquals(
-            NavSection.values().map { label(it, AppLanguage.ET) },
+            NavSection.entries.map { label(it, AppLanguage.ET) },
             items.map { it.config[SemanticsProperties.ContentDescription].joinToString() }
         )
 
-        NavSection.values().forEach { section ->
+        NavSection.entries.forEach { section ->
             composeRule.onNodeWithText(label(section, AppLanguage.ET)).assertDoesNotExist()
             composeRule.onNodeWithContentDescription(label(section, AppLanguage.ET)).performClick()
         }
-        composeRule.runOnIdle { assertEquals(NavSection.values().toList(), selected) }
+        composeRule.runOnIdle { assertEquals(NavSection.entries, selected) }
     }
 
     @Test
@@ -124,18 +124,18 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(80.dp)
         assertEquals(
-            NavSection.values().map { label(it, lang) },
+            NavSection.entries.map { label(it, lang) },
             itemsLeftToRight().map { it.config[SemanticsProperties.Text].joinToString() }
         )
 
-        NavSection.values().forEach { section ->
+        NavSection.entries.forEach { section ->
             val item = composeRule.onNodeWithText(label(section, lang))
             item.assertIsDisplayed()
             if (section == NavSection.POLLEN) item.assertIsSelected() else item.assertIsNotSelected()
             item.performClick()
         }
         composeRule.onNodeWithText(label(NavSection.POLLEN, lang)).assertIsSelected()
-        composeRule.runOnIdle { assertEquals(NavSection.values().toList(), selected) }
+        composeRule.runOnIdle { assertEquals(NavSection.entries, selected) }
     }
 
     private fun assertRail(lang: AppLanguage) {
@@ -153,17 +153,17 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(RAIL).assertWidthIsEqualTo(104.dp)
         val items = composeRule.onAllNodesSorted { it.boundsInRoot.top }
         assertEquals(
-            NavSection.values().map { label(it, lang) },
+            NavSection.entries.map { label(it, lang) },
             items.map { it.config[SemanticsProperties.Text].joinToString() }
         )
 
-        NavSection.values().forEach { section ->
+        NavSection.entries.forEach { section ->
             val item = composeRule.onNodeWithText(label(section, lang))
             item.assertIsDisplayed().assertHeightIsAtLeast(64.dp)
             if (section == NavSection.SETTINGS) item.assertIsSelected() else item.assertIsNotSelected()
             item.performClick()
         }
-        composeRule.runOnIdle { assertEquals(NavSection.values().toList(), selected) }
+        composeRule.runOnIdle { assertEquals(NavSection.entries, selected) }
     }
 
     private fun itemsLeftToRight() = composeRule.onAllNodesSorted { it.boundsInRoot.left }

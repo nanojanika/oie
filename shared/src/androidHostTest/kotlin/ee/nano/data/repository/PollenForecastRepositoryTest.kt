@@ -31,6 +31,7 @@ import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class PollenForecastRepositoryTest {
@@ -167,7 +168,7 @@ class PollenForecastRepositoryTest {
         val results = (1..3).map {
             async(start = UNDISPATCHED) { runCatching { repo.getLatestForecast("johvi") } }
         }
-        val failures = withTimeout(5_000) { results.awaitAll() }.map { it.exceptionOrNull() }
+        val failures = withTimeout(5.seconds) { results.awaitAll() }.map { it.exceptionOrNull() }
 
         failures.forEach { failure ->
             assertTrue("expected a timeout, got $failure", failure is ForecastTimeoutException)
@@ -207,7 +208,7 @@ class PollenForecastRepositoryTest {
         }
 
         val results = (1..50).map { async(Dispatchers.IO) { repo.getLatestForecast("parnu") } }
-        withTimeout(5_000) { while (calls["parnu"] == null) yield() }
+        withTimeout(5.seconds) { while (calls["parnu"] == null) yield() }
         gate.complete(Unit)
 
         results.awaitAll().forEach { assertSame(snapshot, it) }
