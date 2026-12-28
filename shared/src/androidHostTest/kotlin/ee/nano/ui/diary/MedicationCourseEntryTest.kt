@@ -28,7 +28,7 @@ class MedicationCourseEntryTest {
 
     private val cases: List<Pair<String, MedicationPickerState>> by lazy {
         listOf(
-            "a new course with A's defaults" to pickerState(clock, 3L, "2026-05-04", "2026-05-20"),
+            "a new course with the defaults" to pickerState(clock, 3L, "2026-05-04", "2026-05-20"),
             "a new course without an end" to pickerState(clock, 3L, "2026-05-04", null),
             "a planned course" to pickerState(clock, 3L, "2026-06-01", "2026-06-10"),
             "a past course asks for a reminder it cannot have" to pickerState(clock, 3L, "2026-04-01", "2026-04-10", reminderEnabled = true),
@@ -67,15 +67,6 @@ class MedicationCourseEntryTest {
                 "reminderTime" to { it.reminderTime }, "reminderType" to { it.reminderType },
                 "reminderWeekdays" to { it.reminderWeekdays }, "targetUid" to { it.targetUid }, "remoteId" to { it.remoteId }
             ).forEach { (field, read) -> assertEquals("$name: $field", read(inline), read(moved)) }
-        }
-    }
-
-    @Test
-    fun `form B's new course equals the course A's picker saves with its defaults`() {
-        listOf("2026-05-04" to "2026-05-20", "2026-05-04" to null, "2026-06-01" to "2026-06-10", "2026-04-01" to "2026-04-10").forEach { (start, end) ->
-            val a = pickerState(clock, 3L, start, end)
-            val b = MedicationCourseEntry.build(newCourseInput(3L, start, end, a.today()), initialEntry = null, today = a.today())
-            assertEquals("$start..$end", inlineCourseEntry(a, null).copy(createdAt = 0L), b.copy(createdAt = 0L))
         }
     }
 

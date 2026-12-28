@@ -142,16 +142,5 @@ internal val DiaryStrings = mapOf(
     "calendar.day.open_note_action" to mapOf(ET to "Ava märkus",             EN to "Open note"),
     "calendar.day.note_only"     to mapOf(ET to "märkus, päevamärget pole",  EN to "note, no mark"),
     "calendar.day.unmark_action" to mapOf(ET to "Eemalda märge",                 EN to "Remove mark"),
-    "symptom.strength_heading"   to mapOf(ET to "Sümptomi tugevus",              EN to "Symptom strength"),
-    "diary.unified.title"        to mapOf(ET to "Päeva sisestus",                EN to "Day entry"),
-    "diary.unified.marked_day"   to mapOf(ET to "Märgi päev kalendrisse",        EN to "Mark the day in the calendar"),
-    "diary.unified.marked_day_hint" to mapOf(
-        ET to "Kalendrisse tuleb märk, et sel päeval oli nähte.",
-        EN to "The calendar shows that you had symptoms that day."
-    ),
-    "diary.unified.open_day"     to mapOf(ET to "Ava päeva sisestus",            EN to "Open day entry"),
-    "diary.unified.course_hint"  to mapOf(
-        ET to "Vali ravim ainult siis, kui lisad ravikuuri.",
-        EN to "Pick a medication only to add a course."
-    )
+    "symptom.strength_heading"   to mapOf(ET to "Sümptomi tugevus",              EN to "Symptom strength")
 )

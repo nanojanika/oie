@@ -5,7 +5,6 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.model.ReminderWeekdays
-import ee.nano.domain.model.medicationStatusOn
 
 internal object MedicationCourseEntry {
 
@@ -59,19 +58,3 @@ internal fun MedicationPickerState.courseInput(): MedicationCourseEntry.Input = 
     reminderType         = reminderType.value,
     reminderWeekdays     = reminderWeekdays.value
 )
-
-internal const val NEW_COURSE_REMINDER_INTERVAL = "1"
-
-internal fun newCourseInput(medicationId: Long, startIso: String, endIso: String?, today: String): MedicationCourseEntry.Input =
-    MedicationCourseEntry.Input(
-        medicationId         = medicationId,
-        startIso             = startIso,
-        endIso               = endIso,
-        status               = medicationStatusOn(startIso, endIso, today),
-        dosage               = "",
-        reminderRequested    = false,
-        reminderIntervalText = NEW_COURSE_REMINDER_INTERVAL,
-        reminderTime         = MedicationReminderTime.normalize(null),
-        reminderType         = ReminderType.DAYS,
-        reminderWeekdays     = emptySet()
-    )

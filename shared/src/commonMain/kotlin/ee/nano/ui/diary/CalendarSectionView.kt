@@ -42,7 +42,6 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.DiarySubTab.ALLERGY
 import ee.nano.domain.enum.DiarySubTab.MEDICATION
 import ee.nano.domain.enum.DiarySubTab.SYMPTOM
-import ee.nano.domain.enum.StudyVariant
 import ee.nano.ui.common.TabLabel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.ContextMenu
@@ -63,8 +62,7 @@ import ee.nano.ui.theme.Spacing
 fun CalendarSectionView(
     state: CalendarSectionState,
     actions: CalendarSectionActions,
-    modifier: Modifier = Modifier,
-    studyVariant: StudyVariant = StudyVariant.A
+    modifier: Modifier = Modifier
 ) {
     val compactHeight = rememberIsCompactHeight()
     val screenPadding = if (compactHeight) SymptomCalendarDefaults.SCREEN_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.SCREEN_PADDING
@@ -96,7 +94,7 @@ fun CalendarSectionView(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                if (studyVariant == StudyVariant.A) DiaryTabRow(state.activeSubTab, actions.onSubTabChanged)
+                DiaryTabRow(state.activeSubTab, actions.onSubTabChanged)
 
                 if (state.isInactive) {
                     Card(
@@ -147,9 +145,7 @@ fun CalendarSectionView(
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
-                    if (studyVariant == StudyVariant.B) {
-                        UnifiedDiaryCalendar(state = state, actions = actions)
-                    } else when (state.activeSubTab) {
+                    when (state.activeSubTab) {
                         SYMPTOM -> {
                             SymptomMarkCalendar(
                                 state = state,
@@ -343,9 +339,7 @@ fun CalendarSectionView(
         }
     }
 
-    if (studyVariant == StudyVariant.B) {
-        UnifiedDiaryEntryHost(state = state, actions = actions)
-    } else state.selectedDay?.let { data -> key(data.opening, state.activeTargetUid) {
+    state.selectedDay?.let { data -> key(data.opening, state.activeTargetUid) {
         DiaryEntrySheet(
             initialData = data,
             allSymptoms = state.allSymptoms + data.syncedSymptomRecords,

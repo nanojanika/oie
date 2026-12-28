@@ -102,6 +102,8 @@ class MedicationCourseDateTapTest {
         chooseMedication()
         save()
         assertEquals(listOf("2026-05-06" to "2026-05-20"), saved.map { it.startDate to it.endDate })
+        val defaults = pickerState(TestClock("2026-05-15T09:00:00Z"), RAVIM_A.id, "2026-05-06", "2026-05-20")
+        assertEquals(inlineCourseEntry(defaults, null).copy(createdAt = 0L), saved.single().copy(createdAt = 0L))
     }
 
     @Test

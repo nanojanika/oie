@@ -112,7 +112,7 @@ class ChipBorderSourceTest {
         ALIASED_IMPORT.findAll(text).map { "${it.groupValues[1]} as ${it.groupValues[2]}" }.toList()
 
     private companion object {
-        const val MIN_CHIP_CALLS = 36
+        const val MIN_CHIP_CALLS = 33
         val HELPERS = mapOf(
             "FilterChip" to "outlinedFilterChipBorder",
             "InputChip" to "outlinedInputChipBorder",

@@ -39,7 +39,6 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPollenForecastRepository
 import ee.nano.domain.repository.IPollenRepository
 import ee.nano.domain.repository.ISelectedContextRepository
-import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.ISyncProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
@@ -155,7 +154,6 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
     val userProfileRepository: IUserProfileRepository
     val personCacheRepository: IPersonCacheRepository
     val syncProfileStore: ISyncProfileStore
-    val studyVariantRepository: IStudyVariantRepository
     val medicationRepository: IMedicationRepository
     val medicationCatalog: IMedicationCatalog
     val medicationCourses: IMedicationCourses

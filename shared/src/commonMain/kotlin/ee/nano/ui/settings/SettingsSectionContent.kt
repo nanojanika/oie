@@ -1,6 +1,5 @@
 package ee.nano.ui.settings
 
-import ee.nano.app.LocalBuildFlags
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.StartView
 import ee.nano.domain.model.AVATAR_OPTIONS
@@ -88,7 +87,6 @@ fun SettingsRoute(
             is SettingsEvent.DiaryTabChanged -> onDiaryTabChanged(event.tab)
             is SettingsEvent.ThemeModeChanged -> onThemeModeChanged(event.mode)
             is SettingsEvent.LanguageChanged -> onLanguageChanged?.invoke(event.language)
-            is SettingsEvent.StudyVariantChanged -> viewModel.setStudyVariant(event.variant)
             else -> viewModel.onEvent(event)
         }
     }
@@ -147,10 +145,6 @@ fun SettingsScreen(
             ThemePicker(state.themeMode, lang) { onEvent(SettingsEvent.ThemeModeChanged(it)) }
 
             LanguagePicker(lang, onLanguageChanged)
-
-            if (LocalBuildFlags.current.debug) {
-                StudyVariantPicker(state.studyVariant, lang) { onEvent(SettingsEvent.StudyVariantChanged(it)) }
-            }
 
             SettingsPeopleSections(state, linkCalls, dependentDialogs, lang, onEvent)
 

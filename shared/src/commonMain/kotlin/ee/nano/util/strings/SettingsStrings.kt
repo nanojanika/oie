@@ -278,12 +278,5 @@ internal val SettingsStrings = mapOf(
     "catalog.no_medications"      to mapOf(ET to "Ravimeid pole lisatud.",       EN to "No medications added."),
     "catalog.no_symptoms"         to mapOf(ET to "Sümptomeid pole lisatud.",     EN to "No symptoms added."),
     "settings.lang.et_name" to mapOf(ET to "Eesti",   EN to "Eesti"),
-    "settings.lang.en_name" to mapOf(ET to "English", EN to "English"),
-    "settings.study_variant"      to mapOf(ET to "Uuringu variant",             EN to "Study variant"),
-    "settings.study_variant.a"    to mapOf(ET to "A – praegune päevik",         EN to "A – current diary"),
-    "settings.study_variant.b"    to mapOf(ET to "B – ühtne sisestusvorm",      EN to "B – unified entry form"),
-    "settings.study_variant.hint" to mapOf(
-        ET to "Ainult silumisehitises. Vahetus sulgeb avatud päevikuvormid salvestamata.",
-        EN to "Debug builds only. Switching closes open diary forms without saving."
-    )
+    "settings.lang.en_name" to mapOf(ET to "English", EN to "English")
 )

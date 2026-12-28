@@ -58,15 +58,11 @@ class MarkedDayIconSourceTest {
     }
 
     @Test
-    fun `the diary calendars draw the marked day as a real circle, not the glyph`() {
-        listOf(
-            "shared/src/commonMain/kotlin/ee/nano/ui/diary/SymptomCalendarGrid.kt",
-            "shared/src/commonMain/kotlin/ee/nano/ui/diary/UnifiedDiaryCalendar.kt"
-        ).forEach { path ->
-            val source = repoFile(path).readText()
-            assertFalse("$path still draws the glyph in a day cell", source.contains("MARKED_DAY_ICON"))
-            assertTrue("$path should draw MarkedDayDot", source.contains("MarkedDayDot("))
-        }
+    fun `the diary calendar draws the marked day as a real circle, not the glyph`() {
+        val path = "shared/src/commonMain/kotlin/ee/nano/ui/diary/SymptomCalendarGrid.kt"
+        val source = repoFile(path).readText()
+        assertFalse("$path still draws the glyph in a day cell", source.contains("MARKED_DAY_ICON"))
+        assertTrue("$path should draw MarkedDayDot", source.contains("MarkedDayDot("))
     }
 
     private fun mainSources(): List<Pair<String, File>> = MAIN_SOURCE_ROOTS.flatMap { rootPath ->

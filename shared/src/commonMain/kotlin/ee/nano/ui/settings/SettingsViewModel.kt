@@ -7,8 +7,6 @@ import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.repository.ISelectedContextRepository
-import ee.nano.domain.enum.StudyVariant
-import ee.nano.domain.repository.IStudyVariantRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.AccountCommands
 import ee.nano.domain.sync.DependentsData
@@ -44,7 +42,6 @@ class SettingsViewModel(
     private val relationsState: RelationsState,
     private val relationCommands: RelationCommands,
     private val accountCommands: AccountCommands,
-    private val studyVariants: IStudyVariantRepository,
 ) : ViewModel() {
 
     private val pairing = PairingController(viewModelScope, relationCommands) { uid ->
@@ -62,7 +59,6 @@ class SettingsViewModel(
         linkedChildrenData.linkedChildren, linkedParentsData.linkedParentsList, dependentsData.dependents, _deletingDependentIds,
         linkedChildrenData.childrenDiaryEntries, linkedChildrenData.childrenSymptomMarks,
         linkedChildrenData.childrenMedicationEntries,
-        studyVariants.variant,
     )
 
     private fun stateNow() = SettingsScreenState(
@@ -78,7 +74,6 @@ class SettingsViewModel(
         dependents = dependentsData.dependents.value,
         deletingDependentIds = _deletingDependentIds.value,
         childrenWithData = childrenWithData(),
-        studyVariant = studyVariants.variant.value,
     )
 
     private fun childrenWithData(): Set<String> = listOf(
@@ -109,11 +104,9 @@ class SettingsViewModel(
             is SettingsEvent.DeleteDependent -> deleteDependent(event.id)
             SettingsEvent.ClearLastError -> syncAuth.clearLastError()
             SettingsEvent.EditProfile, is SettingsEvent.StartViewChanged, is SettingsEvent.DiaryTabChanged, is SettingsEvent.ThemeModeChanged,
-            is SettingsEvent.LanguageChanged, is SettingsEvent.StudyVariantChanged -> Unit
+            is SettingsEvent.LanguageChanged -> Unit
         }
     }
-
-    fun setStudyVariant(variant: StudyVariant): Unit = studyVariants.setVariant(variant)
 
     val childLinkCalls = ChildLinkCalls(preview = ::previewChildLinkByCode, linkAndWait = ::linkChildByCodeAndWait)
 

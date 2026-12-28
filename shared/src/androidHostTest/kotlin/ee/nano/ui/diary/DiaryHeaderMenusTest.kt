@@ -38,7 +38,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -47,7 +46,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
@@ -98,14 +96,14 @@ class DiaryHeaderMenusTest {
     )
 
     @Composable
-    private fun Diary(state: CalendarSectionState, variant: StudyVariant) {
+    private fun Diary(state: CalendarSectionState) {
         PollenPreviewTheme {
-            ProvideAppWindow { CalendarSectionView(state = state, actions = actions, studyVariant = variant) }
+            ProvideAppWindow { CalendarSectionView(state = state, actions = actions) }
         }
     }
 
-    private fun show(state: CalendarSectionState = family, variant: StudyVariant = StudyVariant.A) =
-        composeRule.setContent { Diary(state, variant) }
+    private fun show(state: CalendarSectionState = family) =
+        composeRule.setContent { Diary(state) }
 
     private fun chip(name: String) = composeRule.onNode(
         SemanticsMatcher("starts with $name") { node ->
@@ -197,7 +195,7 @@ class DiaryHeaderMenusTest {
         lateinit var inputModes: InputModeManager
         composeRule.setContent {
             inputModes = LocalInputModeManager.current
-            Diary(family, StudyVariant.A)
+            Diary(family)
         }
         composeRule.runOnIdle { inputModes.requestInputMode(InputMode.Keyboard) }
         chip("Isik").requestFocus()
@@ -243,7 +241,7 @@ class DiaryHeaderMenusTest {
                     )
                 }
             } else {
-                Diary(chosen, StudyVariant.A)
+                Diary(chosen)
             }
         }
         val inPanel = composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
@@ -325,7 +323,7 @@ class DiaryHeaderMenusTest {
     @Test
     fun `before the profile is set up a guest has no own row, and no person menu at all without a family`() {
         val guest = mutableStateOf(family.copy(activeProfile = UserProfile(nickname = "")))
-        composeRule.setContent { Diary(guest.value, StudyVariant.A) }
+        composeRule.setContent { Diary(guest.value) }
         chip("Isik").performClick()
         assertEquals(listOf("🐻 Jüri, seotud laps, valimata", "👴 Vanaisa, hallatav isik, valimata"), rowDescriptions())
         row("🐻 Jüri, seotud laps, valimata").performClick()
@@ -350,15 +348,6 @@ class DiaryHeaderMenusTest {
     }
 
     @Test
-    fun `study variant B has the same menus`() {
-        show(variant = StudyVariant.B)
-        composeRule.onNodeWithTag(UNIFIED_CALENDAR_TAG).assertExists()
-        chip("Isik").performClick()
-        row("🐻 Jüri, seotud laps, valimata").performClick()
-        assertEquals(listOf<String?>("child"), chosenPersons)
-    }
-
-    @Test
     fun `an open menu stays open when the screen turns`() {
         val portrait = mutableStateOf(true)
         val tester = StateRestorationTester(composeRule)
@@ -367,7 +356,7 @@ class DiaryHeaderMenusTest {
                 override val isWindowFocused = true
                 override val containerSize = if (portrait.value) IntSize(360, 640) else IntSize(640, 360)
             }
-            CompositionLocalProvider(LocalWindowInfo provides window) { Diary(family, StudyVariant.A) }
+            CompositionLocalProvider(LocalWindowInfo provides window) { Diary(family) }
         }
         chip("Asukoht").performClick()
 

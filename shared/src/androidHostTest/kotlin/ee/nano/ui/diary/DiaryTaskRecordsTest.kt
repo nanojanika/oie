@@ -29,7 +29,6 @@ import ee.nano.testsupport.selectedContextRepository
 import ee.nano.ui.common.NoSharedSelection
 import ee.nano.ui.common.UndoController
 import ee.nano.util.AppLanguage
-import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -45,7 +44,7 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class StudyVariantEquivalenceTest {
+class DiaryTaskRecordsTest {
 
     private val dispatcher = StandardTestDispatcher()
 
@@ -159,7 +158,7 @@ class StudyVariantEquivalenceTest {
             settle()
         }
 
-        fun tapMarkedDayInA(date: String) {
+        fun tapMarkedDay(date: String) {
             val shown = state()
             val acts = actions(shown)
             when (resolveSymptomDayTapAction(
@@ -176,13 +175,13 @@ class StudyVariantEquivalenceTest {
             settle()
         }
 
-        fun saveEntryInA(date: String, slot: TimeSlot, notes: String, symptoms: Map<Long, Int>) {
+        fun saveEntry(date: String, slot: TimeSlot, notes: String, symptoms: Map<Long, Int>) {
             val data = open(date)
             val entry = buildDiaryEntryForSave(
                 initialData = data,
                 timeSlot = slot,
                 hour = null,
-                overallSeverity = data.existingEntry?.overallSeverity ?: A_NEW_ENTRY_SEVERITY,
+                overallSeverity = data.existingEntry?.overallSeverity ?: NEW_ENTRY_SEVERITY,
                 notes = notes,
                 stationId = PollenStation.fromIdOrDefault(data.stationId).id
             )
@@ -190,26 +189,11 @@ class StudyVariantEquivalenceTest {
             settle()
         }
 
-        fun saveCourseInA(medicationId: Long, start: String, end: String?) {
+        fun saveCourse(medicationId: Long, start: String, end: String?) {
             actions().onAddMedicationEntry(null)
             val picker = pickerState(clock, medicationId, start, end)
             actions().onSaveMedicationEntry(MedicationCourseEntry.build(picker.courseInput(), null, picker.today()))
             settle()
-        }
-
-        fun saveInB(date: String, onRemoved: (RemovedDayMark) -> Unit = {}, edit: (UnifiedEntryForm) -> UnifiedEntryForm): Set<MedicationCourseError> {
-            val data = open(date)
-            val shown = state()
-            val opened = UnifiedEntryForm.opened(data)
-            val acts = actions(shown)
-            val result = saveUnifiedEntry(
-                UnifiedSaveRequest(data, opened, edit(opened), shown.allSymptoms + data.syncedSymptomRecords, shown, TODAY),
-                acts,
-                onRemoved
-            )
-            if (result == UnifiedSaveResult.Done) acts.onDismissDiarySheet()
-            settle()
-            return result.errors()
         }
 
         fun records(): Records = runBlocking {
@@ -250,119 +234,78 @@ class StudyVariantEquivalenceTest {
     private fun doTask(person: PersonTarget, task: World.() -> Unit): Records = World(person).apply(task).records()
 
     @Test
-    fun `the child task stores the same marked day in A and in B`() {
-        val a = doTask(PersonTarget.Self) {
-            tapMarkedDayInA(X)
-            tapMarkedDayInA(X)
-            takeUndo()
+    fun `a day marked, unmarked and restored is stored once`() {
+        val marked = doTask(PersonTarget.Self) { tapMarkedDay(X) }
+        val unmarked = doTask(PersonTarget.Self) {
+            tapMarkedDay(X)
+            tapMarkedDay(X)
         }
-        val b = doTask(PersonTarget.Self) {
-            assertTrue(saveInB(X) { it.copy(marked = true) }.isEmpty())
-            var removed: RemovedDayMark? = null
-            assertTrue(saveInB(X, onRemoved = { removed = it }) { it.copy(marked = false) }.isEmpty())
-            offer(checkNotNull(removed) { "turning the marked day off reported no removal" })
+        val restored = doTask(PersonTarget.Self) {
+            tapMarkedDay(X)
+            tapMarkedDay(X)
             takeUndo()
         }
 
-        assertEquals(a, b)
-        assertEquals(listOf(MarkRecord("room", null, X)), b.marks.filter { it.where == "room" })
-        assertTrue(b.entries.isEmpty())
-        assertTrue(b.courses.isEmpty())
+        assertEquals(listOf(MarkRecord("room", null, X)), marked.marks.filter { it.where == "room" })
+        assertTrue(unmarked.marks.none { it.where == "room" })
+        assertEquals(listOf(MarkRecord("room", null, X)), restored.marks.filter { it.where == "room" })
+        assertTrue(restored.entries.isEmpty())
+        assertTrue(restored.courses.isEmpty())
     }
 
     @Test
-    fun `the adult task stores the same entry and course in A and in B`() {
-        val a = doTask(PersonTarget.Self) {
-            saveEntryInA(X, TimeSlot.MORNING, NOTE, mapOf(AEVASTAMINE.id to 4))
-            saveCourseInA(RAVIM_A.id, X, Y)
-        }
-        val b = doTask(PersonTarget.Self) {
-            val errors = saveInB(X) {
-                it.copy(
-                    timeSlot = TimeSlot.MORNING,
-                    notes = NOTE,
-                    symptoms = mapOf(AEVASTAMINE.id to 4),
-                    medicationId = RAVIM_A.id,
-                    endDisplay = DateUtils.isoToDisplay(Y)
-                )
-            }
-            assertTrue(errors.isEmpty())
+    fun `an adult's entry and course are stored for the adult`() {
+        val records = doTask(PersonTarget.Self) {
+            saveEntry(X, TimeSlot.MORNING, NOTE, mapOf(AEVASTAMINE.id to 4))
+            saveCourse(RAVIM_A.id, X, Y)
         }
 
-        assertEquals(a, b)
-        val entry = b.entries.single { it.where == "room" }
+        val entry = records.entries.single { it.where == "room" }
         assertEquals(null, entry.person)
         assertEquals(X, entry.date)
         assertEquals(TimeSlot.MORNING, entry.slot)
         assertEquals(mapOf<Long, Int?>(AEVASTAMINE.id to 4), entry.symptoms)
         assertEquals(NOTE, entry.notes)
-        assertEquals(A_NEW_ENTRY_SEVERITY, entry.overall)
-        val course = b.courses.single { it.where == "room" }
+        assertEquals(NEW_ENTRY_SEVERITY, entry.overall)
+        val course = records.courses.single { it.where == "room" }
+        assertEquals(null, course.person)
         assertEquals(RAVIM_A.id, course.medicationId)
         assertEquals(X to Y, course.start to course.end)
         assertEquals(MedicationStatus.ACTIVE, course.status)
         assertEquals(false, course.reminder)
-        assertTrue(b.marks.isEmpty())
+        assertTrue(records.marks.isEmpty())
     }
 
     @Test
-    fun `the parent task stores the same entry under Mari in A and in B and nothing for the parent`() {
-        val a = doTask(PersonTarget.LinkedChild(MARI)) { saveEntryInA(X, TimeSlot.FULL_DAY, "", mapOf(NOHU.id to 3)) }
-        val b = doTask(PersonTarget.LinkedChild(MARI)) { assertTrue(saveInB(X) { it.copy(symptoms = mapOf(NOHU.id to 3)) }.isEmpty()) }
+    fun `a parent's entry for Mari is stored under Mari and nothing for the parent`() {
+        val records = doTask(PersonTarget.LinkedChild(MARI)) { saveEntry(X, TimeSlot.FULL_DAY, "", mapOf(NOHU.id to 3)) }
 
-        assertEquals(a, b)
-        assertTrue(b.entries.isNotEmpty())
-        assertTrue("every entry is Mari's: ${b.entries}", b.entries.all { it.person == MARI })
-        assertTrue(b.entries.all { it.symptoms == mapOf<Long, Int?>(NOHU.id to 3) && it.date == X })
-        assertTrue(b.marks.isEmpty())
-        assertTrue(b.courses.isEmpty())
+        assertTrue(records.entries.isNotEmpty())
+        assertTrue("every entry is Mari's: ${records.entries}", records.entries.all { it.person == MARI })
+        assertTrue(records.entries.all { it.symptoms == mapOf<Long, Int?>(NOHU.id to 3) && it.date == X })
+        assertTrue(records.marks.isEmpty())
+        assertTrue(records.courses.isEmpty())
     }
 
     @Test
-    fun `the caregiver task stores the same marked day and entry under Vanaema in A and in B`() {
-        val a = doTask(PersonTarget.ManagedDependent(VANAEMA)) {
-            tapMarkedDayInA(X)
-            saveEntryInA(X, TimeSlot.FULL_DAY, "", mapOf(KOHA.id to 3))
-        }
-        val b = doTask(PersonTarget.ManagedDependent(VANAEMA)) {
-            assertTrue(saveInB(X) { it.copy(marked = true, symptoms = mapOf(KOHA.id to 3)) }.isEmpty())
+    fun `a caregiver's marked day and entry are stored under Vanaema`() {
+        val records = doTask(PersonTarget.ManagedDependent(VANAEMA)) {
+            tapMarkedDay(X)
+            saveEntry(X, TimeSlot.FULL_DAY, "", mapOf(KOHA.id to 3))
         }
 
-        assertEquals(a, b)
-        assertEquals(listOf(MarkRecord("sent", VANAEMA, X)), b.marks)
-        assertTrue(b.entries.isNotEmpty())
-        assertTrue("every entry is Vanaema's: ${b.entries}", b.entries.all { it.person == VANAEMA })
-        assertTrue(b.entries.all { it.symptoms == mapOf<Long, Int?>(KOHA.id to 3) })
+        assertEquals(listOf(MarkRecord("sent", VANAEMA, X)), records.marks)
+        assertTrue(records.entries.isNotEmpty())
+        assertTrue("every entry is Vanaema's: ${records.entries}", records.entries.all { it.person == VANAEMA })
+        assertTrue(records.entries.all { it.symptoms == mapOf<Long, Int?>(KOHA.id to 3) })
     }
 
     @Test
-    fun `a course error in B writes nothing at all`() {
-        val records = doTask(PersonTarget.Self) {
-            val errors = saveInB(X) {
-                it.copy(
-                    marked = true,
-                    symptoms = mapOf(AEVASTAMINE.id to 4),
-                    medicationId = RAVIM_A.id,
-                    endDisplay = "01.05.2026"
-                )
-            }
-            assertEquals(setOf(MedicationCourseError.END_BEFORE_START), errors)
-            val unreal = saveInB(X) { it.copy(medicationId = RAVIM_A.id, startDisplay = "31.02.2026") }
-            assertEquals(setOf(MedicationCourseError.START_DATE), unreal)
-        }
-
-        assertEquals(Records(emptyList(), emptyList(), emptyList()), records)
-    }
-
-    @Test
-    fun `the A side uses A's own new-entry severity`() {
+    fun `the entry form gives a new entry the severity used here`() {
         val sheet = repoFile("shared/src/commonMain/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
 
-        assertTrue(sheet.contains("val overallSeverity = initialData.existingEntry?.overallSeverity ?: $A_NEW_ENTRY_SEVERITY"))
-        assertEquals(A_NEW_ENTRY_SEVERITY, NEW_ENTRY_OVERALL_SEVERITY)
+        assertTrue(sheet.contains("val overallSeverity = initialData.existingEntry?.overallSeverity ?: $NEW_ENTRY_SEVERITY"))
     }
-
-    private fun UnifiedSaveResult.errors(): Set<MedicationCourseError> = (this as? UnifiedSaveResult.Invalid)?.errors.orEmpty()
 
     private companion object {
         const val ME = "me"
@@ -373,7 +316,7 @@ class StudyVariantEquivalenceTest {
         const val Y = "2026-05-20"
         const val NOTE = "aevastasin hommikul"
         const val SETTLE_ROUNDS = 5
-        const val A_NEW_ENTRY_SEVERITY = 5
+        const val NEW_ENTRY_SEVERITY = 5
         val AEVASTAMINE = SymptomRecord(id = 11L, nameEt = "Aevastamine", icon = "🤧")
         val NOHU = SymptomRecord(id = 12L, nameEt = "Nohu", icon = "👃")
         val KOHA = SymptomRecord(id = 13L, nameEt = "Köha", icon = "😷")

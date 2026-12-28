@@ -43,7 +43,6 @@ import ee.nano.domain.enum.NavSection.POLLEN_FORECAST
 import ee.nano.domain.enum.NavSection.SETTINGS
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.StartView
-import ee.nano.domain.enum.StudyVariant
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
@@ -87,7 +86,6 @@ fun AppShell(
     val currentLanguage by appViewModel.language.collectAsStateWithLifecycle()
     val themeMode       by appViewModel.themeMode.collectAsStateWithLifecycle()
     val accountDeletionRunning by appViewModel.accountDeletionRunning.collectAsStateWithLifecycle()
-    val studyVariant by appViewModel.studyVariant.collectAsStateWithLifecycle()
 
     NotificationCategoriesLanguageEffect(currentLanguage)
 
@@ -186,8 +184,7 @@ fun AppShell(
                     },
                     onOpenDiary = { activeSectionName = DIARY.name },
                     courseFocus = courseFocus?.takeIf { it.isLive() },
-                    onCourseFocused = { courseFocus = null },
-                    studyVariant = studyVariant
+                    onCourseFocused = { courseFocus = null }
                 )
             }
         }
@@ -277,8 +274,7 @@ private fun SectionContent(
     onDiaryTabChanged:   (DiarySubTab) -> Unit,
     onOpenDiary:         () -> Unit,
     courseFocus:         CourseFocus?,
-    onCourseFocused:     () -> Unit,
-    studyVariant:        StudyVariant
+    onCourseFocused:     () -> Unit
 ) {
     when (activeSection) {
         POLLEN          -> PollenRoute(
@@ -298,8 +294,7 @@ private fun SectionContent(
             onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged,
             courseFocus   = courseFocus,
-            onCourseFocused = onCourseFocused,
-            studyVariant  = studyVariant
+            onCourseFocused = onCourseFocused
         )
         ANALYSIS        -> AnalysisRoute(
             dataViewModel = metroViewModel<AnalysisDataViewModel>(),
