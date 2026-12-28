@@ -4,7 +4,6 @@ import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnEntryIdentity
 import ee.nano.domain.model.OwnMarkIdentity
-import ee.nano.domain.model.OwnQuickMarkIdentity
 import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.repository.ILocalDataWipe
@@ -114,7 +113,7 @@ internal class OwnDeletionSweep(
 
     private fun removed(record: SweptOwnRecord) {
         record.course?.let { reminders.cancelReminder(it) }
-        if (record.mark != null || record.quickMark != null || record.entry != null || record.course != null) remember(record)
+        if (record.mark != null || record.entry != null || record.course != null) remember(record)
     }
 
     private suspend fun restore(collections: Map<String, OwnCollection>) = lock.withLock { restoreReturned(collections) }
@@ -170,7 +169,6 @@ private fun SweptOwnRecord.isBackIn(returned: Set<OwnDocIdentity>): Boolean {
 private val OwnDocIdentity.collection: String
     get() = when (this) {
         is OwnMarkIdentity -> "symptomMarks"
-        is OwnQuickMarkIdentity -> "quickMarks"
         is OwnEntryIdentity -> "diaryEntries"
         is OwnCourseIdentity -> "medicationEntries"
         is OwnTakenIdentity -> "medicationTakenLogs"

@@ -28,7 +28,7 @@ class ExportSyncReadinessTest {
     }
 
     @Test
-    fun `a child waits for the children list and all six of its collections`() {
+    fun `a child waits for the children list and all of its collections`() {
         val listed = signedIn.copy(linkedChildrenLoaded = true)
         assertFalse(signedIn.copy(settledListenerKeys = settled("child:kid")).isSynced("child:kid"))
         assertFalse(listed.copy(settledListenerKeys = settled("child:kid", except = "medicationTakenLogs")).isSynced("child:kid"))
@@ -37,10 +37,10 @@ class ExportSyncReadinessTest {
     }
 
     @Test
-    fun `a dependent waits for the dependents list and all six of its collections`() {
+    fun `a dependent waits for the dependents list and all of its collections`() {
         val listed = signedIn.copy(dependentsSettled = true)
         assertFalse(signedIn.copy(settledListenerKeys = settled("dependent:d1")).isSynced("dependent:d1"))
-        assertFalse(listed.copy(settledListenerKeys = settled("dependent:d1", except = "quickMarks")).isSynced("dependent:d1"))
+        assertFalse(listed.copy(settledListenerKeys = settled("dependent:d1", except = "symptomMarks")).isSynced("dependent:d1"))
         assertTrue(listed.copy(settledListenerKeys = settled("dependent:d1")).isSynced("dependent:d1"))
     }
 

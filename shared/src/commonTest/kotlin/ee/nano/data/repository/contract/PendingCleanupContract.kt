@@ -79,7 +79,7 @@ abstract class PendingCleanupContract : RepositoryContract<IPendingCleanupReposi
 
     @Test
     fun `the observed queue follows inserts and deletes`() = runTest {
-        val id = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 4, null, 1L))
+        val id = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 4, null, 1L))
 
         assertEquals(listOf(id), repository.observePendingRemoteCleanups().first().map { it.id })
         assertTrue(repository.pendingRemoteCleanupExists(id))
@@ -92,28 +92,28 @@ abstract class PendingCleanupContract : RepositoryContract<IPendingCleanupReposi
 
     @Test
     fun `removing a tombstone by kind - id and person leaves every other row`() = runTest {
-        val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
-        repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 4, null, 1L))
-        val otherPerson = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 4, "dep", 1L))
-        val otherKind = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 4, null, 1L))
-        val otherId = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 5, null, 1L))
+        val mark = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK
+        repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(mark, 4, null, 1L))
+        val otherPerson = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(mark, 4, "dep", 1L))
+        val otherKind = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY, 4, null, 1L))
+        val otherId = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(mark, 5, null, 1L))
 
-        repository.deletePendingRemoteCleanups(quick, 4, null)
+        repository.deletePendingRemoteCleanups(mark, 4, null)
 
         assertEquals(listOf(otherPerson, otherKind, otherId), repository.getPendingRemoteCleanups().map { it.id })
 
-        repository.deletePendingRemoteCleanups(quick, 4, "dep")
+        repository.deletePendingRemoteCleanups(mark, 4, "dep")
 
         assertEquals(listOf(otherKind, otherId), repository.getPendingRemoteCleanups().map { it.id })
     }
 
     @Test
     fun `the tombstones of a change are queued in order after it ran - and a failing change queues none`() = runTest {
-        val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
+        val mark = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK
         var queuedBeforeChange: Int? = null
         val ids = repository.insertPendingRemoteCleanupsAfter {
             queuedBeforeChange = repository.getPendingRemoteCleanups().size
-            listOf(4L, 5L).map { PendingRemoteCleanup.tombstone(quick, it, null, 1L) }
+            listOf(4L, 5L).map { PendingRemoteCleanup.tombstone(mark, it, null, 1L) }
         }
 
         assertEquals(0, queuedBeforeChange)

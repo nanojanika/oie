@@ -29,8 +29,13 @@ sealed class SyncTarget {
 }
 
 internal val MARK_COLLECTIONS = listOf(
-    "quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs"
+    "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs"
 )
+
+internal const val RETIRED_MARK_COLLECTION = "quickMarks"
+
+internal suspend fun retiredMarkRefs(marksRoot: DocumentReference): List<DocumentReference> =
+    marksRoot.collection(RETIRED_MARK_COLLECTION).serverDocs().map { it.reference }
 
 internal const val DELETE_BATCH_TIMEOUT_MS = 30_000L
 

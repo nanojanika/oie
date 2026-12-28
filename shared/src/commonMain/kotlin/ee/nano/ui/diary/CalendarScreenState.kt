@@ -1,7 +1,6 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.isSameRecord
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.LinkedChild
@@ -11,7 +10,6 @@ import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -22,7 +20,6 @@ import ee.nano.util.DateUtils
 internal data class SyncedPersonMaps(
     val symptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
     val diaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
-    val quickMarks: Map<String, List<QuickMark>> = emptyMap(),
     val medicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
     val medicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
     val medicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap()
@@ -31,7 +28,6 @@ internal data class SyncedPersonMaps(
 internal data class OwnSyncedRows(
     val symptomMarks: List<SymptomMark> = emptyList(),
     val diaryDetails: List<DiaryEntryWithDetails> = emptyList(),
-    val quickMarks: List<QuickMark> = emptyList(),
     val medicationEntries: List<MedicationEntry> = emptyList(),
     val medicationRecords: List<MedicationRecord> = emptyList(),
     val medicationTakenLogs: List<MedicationTakenLog> = emptyList()
@@ -55,12 +51,10 @@ internal data class CalendarLocalInputs(
     val calendarState: CalendarUiState = CalendarUiState.Loading,
     val selectedDay: DiaryInitialData? = null,
     val allSymptoms: List<SymptomRecord> = emptyList(),
-    val customIcons: List<CustomIcon> = emptyList(),
     val allMedications: List<MedicationRecord> = emptyList(),
     val allMedicationEntries: List<MedicationEntry> = emptyList(),
     val takenEntryIdsToday: Set<Long> = emptySet(),
     val currentDay: String = "",
-    val localQuickMarkIds: Set<Long> = emptySet(),
     val localMarkedDates: Set<String> = emptySet(),
     val localMarks: List<SymptomMark> = emptyList(),
     val medicationTakenLogs: List<MedicationTakenLog> = emptyList(),
@@ -125,7 +119,6 @@ internal fun buildCalendarSectionState(
         localMarks = local.localMarks,
         medicationTakenLogs = local.medicationTakenLogs,
         allSymptoms = local.allSymptoms,
-        customIcons = local.customIcons,
         linkedChildren = synced.linkedChildren,
         dependents = synced.dependents,
         activeProfile = synced.profile,
@@ -158,20 +151,14 @@ private fun CalendarSectionState.withActiveRemote(
         dependentSymptomMarks = synced.dependentRows.symptomMarks,
         childrenDiaryDetails = synced.children.diaryDetails.mapValues { (_, details) -> details.withoutRoomCopies() },
         dependentDiaryDetails = synced.dependentRows.diaryDetails.mapValues { (_, details) -> details.withoutRoomCopies() },
-        childrenQuickMarks = synced.children.quickMarks,
-        dependentQuickMarks = synced.dependentRows.quickMarks,
         ownDiaryDetails = synced.own.diaryDetails.withoutRoomCopies(),
-        ownQuickMarks = synced.own.quickMarks,
-        allSymptoms = local.allSymptoms,
-        localQuickMarkIds = local.localQuickMarkIds
+        allSymptoms = local.allSymptoms
     )
     return copy(
         activeChildSymptomMarks = active.symptomMarks,
         activeRemoteDiaryDates = active.diaryDates,
         activeRemoteSymptomIconsByDate = active.symptomIconsByDate,
-        activeRemoteQuickMarksByDate = active.quickMarksByDate,
-        activeRemoteDiaryDetails = active.diaryDetails,
-        activeRemoteQuickMarks = active.quickMarks
+        activeRemoteDiaryDetails = active.diaryDetails
     )
 }
 
@@ -263,7 +250,6 @@ internal fun resolveDiaryReadOnlyReason(
 internal fun CalendarSectionState.syncedDayRows(): SyncedDayRows = SyncedDayRows(
     ownerUid = activeTargetUid,
     diaryDetails = activeRemoteDiaryDetails,
-    quickMarks = activeRemoteQuickMarks,
     medicationEntries = activeRemoteMedicationEntries,
     medicationRecords = activeRemoteMedicationRecords
 )

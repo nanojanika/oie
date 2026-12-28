@@ -34,10 +34,10 @@ class FakeSyncRolesTest {
     fun `a failed listener counts as settled without delivering data`() {
         val roles = FakeSyncRoles()
 
-        roles.settleFailedListener("child:u2:quickMarks")
+        roles.settleFailedListener("child:u2:symptomMarks")
 
-        assertEquals(setOf("child:u2:quickMarks"), roles.settledListenerKeys.value)
-        assertTrue(roles.childrenQuickMarks.value.isEmpty())
+        assertEquals(setOf("child:u2:symptomMarks"), roles.settledListenerKeys.value)
+        assertTrue(roles.childrenSymptomMarks.value.isEmpty())
     }
 
     @Test

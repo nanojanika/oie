@@ -21,7 +21,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
@@ -74,11 +73,11 @@ class Room2FileCompatibilityTest {
         opened ?: DiaryDatabase.buildDatabase(testDatabaseBuilder(DiaryDatabase.DATABASE_NAME), SqlLoggingDriver(testDriver())).also { opened = it }
 
     @Test
-    fun `the Room 2 file at 17 opens at 20 with the new identity, its triggers and every table intact`() = runBlocking {
+    fun `the Room 2 file at 17 opens at 21 with the new identity, its triggers and every table intact`() = runBlocking {
         val sqlite = RoomSql(database())
 
-        assertEquals(20, sqlite.version())
-        assertEquals(listOf(listOf(42L, IDENTITY_20)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
+        assertEquals(21, sqlite.version())
+        assertEquals(listOf(listOf(42L, IDENTITY_21)), sqlite.rows("SELECT id, identity_hash FROM room_master_table"))
         assertEquals(
             setOf(
                 "diary_entries_one_self_entry_per_date_insert", "diary_entries_one_self_entry_per_date_update",
@@ -107,11 +106,6 @@ class Room2FileCompatibilityTest {
         assertEquals(listOf(DiarySymptom(2, 2, 5)), dao.getDiarySymptomsForEntry(2))
         assertEquals(listOf(AllergenEntry(1, 1, "Kass", AllergenCategory.ANIMAL, 3)), dao.getAllergensForEntryOnce(1))
         assertEquals(
-            listOf(QuickMark(1, "2026-05-03", TimeSlot.FULL_DAY, null, "🤧", 3000, null, 23, SyncState.PENDING, 3000)),
-            dao.getQuickMarksForDate("2026-05-03", null)
-        )
-        assertEquals(listOf("🌼"), dao.getAllCustomIconsOnce().map { it.icon })
-        assertEquals(
             listOf(SymptomMark(1, "2026-05-04", "halb päev", 4000, null, 23, SyncState.SYNCED, 4000)),
             dao.getSymptomMarksInRange("2026-05-01", "2026-05-31", null)
         )
@@ -137,7 +131,7 @@ class Room2FileCompatibilityTest {
             listOf(PendingRemoteCleanup(1, PendingRemoteCleanup.KIND_DIARY_ENTRY, 9, 1, null)),
             dao.observePendingRemoteCleanups().first()
         )
-        assertEquals(4, dao.observePendingOutboxCount().first())
+        assertEquals(3, dao.observePendingOutboxCount().first())
     }
 
     @Test
@@ -160,9 +154,9 @@ class Room2FileCompatibilityTest {
         try {
             val dao = db.diaryDao()
             assertEquals("kevad '26", dao.getEntryById(1)?.notes)
-            assertEquals(4, dao.observePendingOutboxCount().first())
-            assertEquals(20, RoomSql(db).version())
-            assertEquals(listOf(listOf(IDENTITY_20)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(3, dao.observePendingOutboxCount().first())
+            assertEquals(21, RoomSql(db).version())
+            assertEquals(listOf(listOf(IDENTITY_21)), RoomSql(db).rows("SELECT identity_hash FROM room_master_table"))
         } finally {
             db.close()
         }
@@ -219,7 +213,7 @@ class Room2FileCompatibilityTest {
             assertEquals(2, count("SELECT id FROM diary_entries"))
             assertEquals(0, count("SELECT name FROM sqlite_master WHERE name = 'index_quick_marks_date_target_uid'"))
         }
-        assertEquals(20, runBlocking { RoomSql(database()).version() })
+        assertEquals(21, runBlocking { RoomSql(database()).version() })
         assertEquals("kevad '26", runBlocking { database().diaryDao().getEntryById(1)?.notes })
     }
 
@@ -231,7 +225,7 @@ class Room2FileCompatibilityTest {
 
     private companion object {
         const val FIXTURE = "/room2-diary-v17/pollen_diary.db"
-        const val IDENTITY_20 = "45d7fe4731b0726c9dcc0156e5adabaa"
+        const val IDENTITY_21 = "1ec3df7e480f345e5a2487962d1a0278"
         const val OWN_RECORD = 1_000_000_000_001L
     }
 }

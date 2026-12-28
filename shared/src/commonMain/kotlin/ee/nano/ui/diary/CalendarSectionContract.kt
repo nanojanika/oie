@@ -4,7 +4,6 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
@@ -16,7 +15,6 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.model.CustomIcon
 import ee.nano.util.AppLanguage
 
 data class CalendarSectionState(
@@ -33,9 +31,7 @@ data class CalendarSectionState(
     val activeChildSymptomMarks: List<SymptomMark> = emptyList(),
     val activeRemoteDiaryDates: Set<String> = emptySet(),
     val activeRemoteSymptomIconsByDate: Map<String, List<String>> = emptyMap(),
-    val activeRemoteQuickMarksByDate: Map<String, List<String>> = emptyMap(),
     val activeRemoteDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
-    val activeRemoteQuickMarks: List<QuickMark> = emptyList(),
     val activeRemoteMedicationEntries: List<MedicationEntry> = emptyList(),
     val activeRemoteMedicationRecords: List<MedicationRecord> = emptyList(),
     val activeRemoteMedicationTakenLogs: List<MedicationTakenLog> = emptyList(),
@@ -59,7 +55,6 @@ data class CalendarSectionState(
     val allMedicationDates: List<String> = emptyList(),
     val medicationTakenLogs: List<MedicationTakenLog> = emptyList(),
     val allSymptoms: List<SymptomRecord> = emptyList(),
-    val customIcons: List<CustomIcon> = emptyList(),
     val linkedChildren: List<LinkedChild> = emptyList(),
     val dependents: List<DependentPerson> = emptyList(),
     val activeProfile: UserProfile = UserProfile(),
@@ -111,7 +106,6 @@ data class CalendarSectionActions(
     val onSelectedStationChanged: (PollenStation) -> Unit,
 
     val onAddCustomSymptom: (String, String) -> Unit,
-    val onAddCustomIcon: (String) -> Unit,
     val onUpdateSymptomRecord: (SymptomRecord) -> Unit,
     val onDeleteSymptomRecord: (SymptomRecord) -> Unit,
     val onUpdateMedicationRecord: (MedicationRecord) -> Unit,
@@ -119,10 +113,6 @@ data class CalendarSectionActions(
 
     val onSaveDiaryEntry: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
     val onDeleteDiaryEntry: (Long) -> Unit,
-    val onQuickMarkInserted: (QuickMark) -> Unit,
-    val onQuickMarkDeleted: (Long) -> Unit,
-    val onQuickMarkUpdated: (mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit) -> Unit,
-    val quickMarkStartHour: (String) -> Int,
 
     val currentPersonKey: () -> String?,
 

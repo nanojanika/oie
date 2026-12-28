@@ -63,7 +63,8 @@ fi
 forbid_text 'allow write: if isSignedIn() && request.auth.uid == parentUid;' 'self-service parent link without a pairing code'
 require_text 'match /marks/{uid}/{document=**}' 'owner and linked parent marks rules'
 require_text 'match /marks/{childUid}/symptomMarks/{markId}' 'linked parent symptom mark write rules'
-require_text 'match /marks/{childUid}/quickMarks/{markId}' 'linked parent quick mark write rules'
+require_text 'match /marks/{childUid}/quickMarks/{markId}' 'linked parent delete of the retired quickMarks documents'
+forbid_text 'isValidQuickMark' 'parent writes of the retired quickMarks documents'
 require_text 'match /marks/{childUid}/diaryEntries/{entryId}' 'linked parent diary entry write rules'
 require_text 'match /marks/{childUid}/medicationEntries/{entryId}' 'linked parent medication entry write rules'
 require_text 'match /marks/{childUid}/medicationRecords/{recordId}' 'linked parent medication record write rules'
@@ -75,8 +76,8 @@ require_text "return unsetOrNull(d, ks, key) || (d[key] is string && d[key] == r
 require_text "&& writtenByRequester(d, ks, 'authorUid')" "a parent's write names no other user as the author"
 require_text "&& writtenByRequester(d, ks, 'takenByUid')" "a parent's dose log names no other user as the taker"
 require_text '|| !(written is int) || !(stored is int) || written >= stored;' 'an edit older than the stored copy is refused'
-if [ "$(grep -Fc '&& keepsNewerEdit()' "$rules_file")" -ne 6 ]; then
-  echo "Missing: the newer-edit check on the owner's update and a parent's five" >&2
+if [ "$(grep -Fc '&& keepsNewerEdit()' "$rules_file")" -ne 5 ]; then
+  echo "Missing: the newer-edit check on the owner's update and a parent's four" >&2
   exit 1
 fi
 require_text 'function keepsNewerCourseCopy()' 'the stale status-change guard'

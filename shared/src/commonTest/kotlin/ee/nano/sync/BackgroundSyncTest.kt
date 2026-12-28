@@ -2,7 +2,7 @@ package ee.nano.sync
 
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.repository.IOutboxRepository
@@ -121,8 +121,8 @@ class BackgroundSyncTest {
         val profile = FakeUserProfileRepository()
         val guard = AccountDeletionGuard()
         val cleanups = FakePendingCleanupRepository()
-        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
-        val rows = mutableListOf<OutboxRow>(OutboxRow.Quick(QuickMark(id = 11L, date = "2026-06-15", icon = "🤧", updatedAt = 500L)))
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 9L, null, 1L))
+        val rows = mutableListOf<OutboxRow>(OutboxRow.Symptom(SymptomMark(id = 11L, date = "2026-06-15", notes = "🤧", updatedAt = 500L)))
         val (outboxFlusher, cleanupFlusher) = realFlushers(sync, profile, guard, cleanups, rows)
         val release = CompletableDeferred<Unit>()
         val deletion = async { guard.runIfFree(false) { release.await(); false } }
@@ -137,7 +137,7 @@ class BackgroundSyncTest {
         release.complete(Unit)
         deletion.await()
         runCurrent()
-        assertEquals(setOf("uploadQuickMarkAwait", "deleteQuickMarkRemoteAwait"), sync.calls.mapTo(HashSet()) { it.name })
+        assertEquals(setOf("uploadSymptomMarkAwait", "deleteSymptomMarkRemoteAwait"), sync.calls.mapTo(HashSet()) { it.name })
         assertTrue(rows.isEmpty())
         assertTrue(cleanups.cleanups.isEmpty())
     }
@@ -179,7 +179,7 @@ class BackgroundSyncTest {
         sync.currentUid.value = "uid-1"
         assertEquals(2, backlog.first())
 
-        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 9L, null, 1L))
         assertEquals(3, backlog.first())
 
         pendingRows.value = 0

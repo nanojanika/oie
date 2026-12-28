@@ -1,6 +1,5 @@
 package ee.nano.data.repository.contract
 
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import kotlinx.coroutines.flow.first
@@ -21,7 +20,6 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
     fun `an empty catalog reads empty and its flows start empty`() = runTest {
         assertEquals(emptyList<SymptomRecord>(), repository.getAllSymptomsOnce())
         assertEquals(emptyList<SymptomRecord>(), repository.getAllSymptoms().first())
-        assertEquals(emptyList<CustomIcon>(), repository.getAllCustomIcons().first())
     }
 
     @Test
@@ -134,31 +132,5 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
             repository.deleteSymptomWithJunctions(custom("Migreen", id = id))
             awaitValue(emptyList())
         }
-    }
-
-    @Test
-    fun `custom icons read oldest first and the flow emits again after an insert`() = runTest {
-        repository.getAllCustomIcons().collectLive {
-            awaitValue(emptyList())
-
-            val sun = repository.insertCustomIcon(CustomIcon(id = 5, icon = "🌞"))
-            val flower = repository.insertCustomIcon(CustomIcon(id = 2, icon = "🌼"))
-            val tulip = repository.insertCustomIcon(CustomIcon(icon = "🌷"))
-
-            assertEquals(listOf(5L, 2L, 6L), listOf(sun, flower, tulip))
-            awaitValue(listOf(CustomIcon(flower, "🌼"), CustomIcon(sun, "🌞"), CustomIcon(tulip, "🌷")))
-        }
-    }
-
-    @Test
-    fun `an icon already stored is skipped with -1 and the stored row is kept`() = runTest {
-        val id = repository.insertCustomIcon(CustomIcon(icon = "🌼"))
-
-        val again = repository.insertCustomIcon(CustomIcon(icon = "🌼"))
-        val sameId = repository.insertCustomIcon(CustomIcon(id = id, icon = "🌞"))
-
-        assertEquals(-1L, again)
-        assertEquals(-1L, sameId)
-        assertEquals(listOf(CustomIcon(id, "🌼")), repository.getAllCustomIcons().first())
     }
 }

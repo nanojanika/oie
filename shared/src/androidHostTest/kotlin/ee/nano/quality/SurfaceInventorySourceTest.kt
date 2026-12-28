@@ -29,8 +29,6 @@ class SurfaceInventorySourceTest {
             Triple("sheet daily summary", "src/commonMain/kotlin/ee/nano/ui/analysis/components/DailySummaryBottomSheet.kt", "fun DailySummaryBottomSheet("),
             Triple("sheet export", "src/commonMain/kotlin/ee/nano/ui/analysis/ExportSheet.kt", "fun ExportSetupSheet("),
             Triple("dialog symptom note", "src/commonMain/kotlin/ee/nano/ui/diary/SymptomMarkNoteDialog.kt", "fun SymptomMarkNoteDialog("),
-            Triple("dialog quick mark", "src/commonMain/kotlin/ee/nano/ui/diary/QuickMarkPicker.kt", "fun QuickMarkPicker("),
-            Triple("dialog custom quick mark", "src/commonMain/kotlin/ee/nano/ui/diary/QuickMarkPicker.kt", "fun CustomIconDialog("),
             Triple("dialog custom medication", "src/commonMain/kotlin/ee/nano/ui/diary/AddCustomMedicationDialog.kt", "fun AddCustomMedicationDialog("),
             Triple("dialog date", "src/commonMain/kotlin/ee/nano/ui/common/DatePickerUtils.kt", "fun DateInputDialog("),
             Triple("dialog month year", "src/commonMain/kotlin/ee/nano/ui/common/DatePickerUtils.kt", "fun MonthYearPickerDialog("),

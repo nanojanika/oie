@@ -168,8 +168,7 @@ internal class FakeDiaryEntryRepository(
 
     override suspend fun hasAnyDiaryData(targetUid: String?): Boolean =
         entryRows.values.any { it.targetUid == targetUid } ||
-            dayMarks.symptomMarks.any { it.targetUid == targetUid } ||
-            dayMarks.quickMarks.any { it.targetUid == targetUid }
+            dayMarks.symptomMarks.any { it.targetUid == targetUid }
 
     override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom> {
         val ids = entriesIn(start, end, targetUid).map { it.id }.toSet()

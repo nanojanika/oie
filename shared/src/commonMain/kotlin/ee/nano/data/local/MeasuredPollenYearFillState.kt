@@ -17,8 +17,7 @@ class RecordedPollenStations(
 
     override suspend fun since(startIso: String): Set<PollenStation> {
         val stationIds = dao.getEveryonesEntriesSince(startIso).map { it.stationId } +
-            dao.getEveryonesSymptomMarksSince(startIso).map { it.stationId } +
-            dao.getEveryonesQuickMarksSince(startIso).map { it.stationId }
+            dao.getEveryonesSymptomMarksSince(startIso).map { it.stationId }
         return stationIds.mapTo(mutableSetOf(profile.getSelectedStation())) { PollenStation.fromIdOrDefault(it) }
     }
 

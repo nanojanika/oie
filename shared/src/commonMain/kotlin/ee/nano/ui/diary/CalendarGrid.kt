@@ -22,7 +22,6 @@ fun CalendarGrid(
     modifier:         Modifier                   = Modifier,
     extraDiaryDates:  Set<String>               = emptySet(),
     extraSymptomIcons: Map<String, List<String>> = emptyMap(),
-    extraQuickMarks:  Map<String, List<String>>  = emptyMap(),
     onPrev:           () -> Unit,
     onNext:           () -> Unit,
     onDayTap:         (dateStr: String) -> Unit,
@@ -40,7 +39,6 @@ fun CalendarGrid(
             modifier          = cellModifier,
             extraHasDiary     = !day.isPadding && day.dateStr in extraDiaryDates,
             extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
-            extraQuickIcons   = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),
             weekdayLabel      = weekdayLabel,
             onClick           = { if (!day.isPadding) onDayTap(day.dateStr) }
         )

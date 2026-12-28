@@ -12,7 +12,6 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import com.google.firebase.firestore.DocumentSnapshot as NativeDocumentSnapshot
@@ -265,43 +264,6 @@ class FirestoreMappersTest {
     }
 
     @Test
-    fun `quick mark carries its station through a write and read round trip`() {
-        val mark = QuickMark(
-            id = 7L, date = "2026-06-21", timeSlot = TimeSlot.MORNING,
-            hour = 9, icon = "🤧", createdAt = 1234L, stationId = 29
-        )
-
-        val wire = quickMarkToFirestore(mark)
-        assertEquals(29, wire["stationId"])
-
-        val parsed = snapshot("7", wire + mapOf("createdAt" to 1234L)).toQuickMark()!!
-        assertEquals(29, parsed.stationId)
-    }
-
-    @Test
-    fun `quick mark without a station reads as Tallinn`() {
-        val parsed = snapshot(
-            "7",
-            mapOf("date" to "2026-06-21", "timeSlot" to TimeSlot.MORNING.name, "icon" to "🤧", "createdAt" to 1234L)
-        ).toQuickMark()!!
-
-        assertEquals(23, parsed.stationId)
-    }
-
-    @Test
-    fun `quick mark with an unrecognised station reads as Tallinn`() {
-        val parsed = snapshot(
-            "7",
-            mapOf(
-                "date" to "2026-06-21", "timeSlot" to TimeSlot.MORNING.name,
-                "icon" to "🤧", "createdAt" to 1234L, "stationId" to 99L
-            )
-        ).toQuickMark()!!
-
-        assertEquals(23, parsed.stationId)
-    }
-
-    @Test
     fun `day mark carries its station through a write and read round trip`() {
         val mark = SymptomMark(id = 5L, date = "2026-06-21", notes = "rough day", createdAt = 1234L, stationId = 29)
 
@@ -358,11 +320,6 @@ class FirestoreMappersTest {
             )
         )
 
-        val quickKeys = quickMarkToFirestore(
-            QuickMark(id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1L)
-        ).keys
-        assertTrue(quickKeys.containsAll(listOf("date", "timeSlot", "hour", "icon", "createdAt")))
-
         val dayKeys = symptomMarkToFirestore(
             SymptomMark(id = 1L, date = "2026-06-21", notes = "", createdAt = 1L)
         ).keys
@@ -370,34 +327,11 @@ class FirestoreMappersTest {
     }
 
     @Test
-    fun `both mark payloads carry the station`() {
-        val quick = quickMarkToFirestore(
-            QuickMark(id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1L, stationId = 29)
-        )
-        assertEquals(29, quick["stationId"])
-
+    fun `the day mark payload carries the station`() {
         val day = symptomMarkToFirestore(
             SymptomMark(id = 1L, date = "2026-06-21", notes = "", createdAt = 1L, stationId = 29)
         )
         assertEquals(29, day["stationId"])
-    }
-
-    @Test
-    fun `a quick mark correction leaves createdAt to the server's existing value`() {
-        val mark = QuickMark(
-            id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING,
-            hour = 9, icon = "🤧", createdAt = 1L, stationId = 29
-        )
-
-        val correction = quickMarkToFirestore(mark, isCorrection = true)
-        assertFalse(
-            "A correction must not re-stamp createdAt.",
-            correction.containsKey("createdAt")
-        )
-        assertEquals(29, correction["stationId"])
-        assertEquals("🤧", correction["icon"])
-
-        assertTrue(quickMarkToFirestore(mark).containsKey("createdAt"))
     }
 
     @Test
@@ -579,8 +513,7 @@ class FirestoreMappersTest {
     }
 
     @Test
-    fun `quick marks - medication records and dose logs get no author key`() {
-        assertFalse("authorUid" in quickMarkOutboxToFirestore(QuickMark(id = 1L, date = "2026-06-21", icon = "x", createdAt = 1234L)).keys)
+    fun `medication records and dose logs get no author key`() {
         assertFalse("authorUid" in medicationRecordToFirestore(MedicationRecord(id = 7L, name = "Oma", createdAt = 1234L)).keys)
         val log = medicationTakenLogToFirestore(MedicationTakenLog(medicationEntryId = 51L, date = "2026-05-02", takenByUid = "parent-uid"))
         assertFalse("authorUid" in log.keys)

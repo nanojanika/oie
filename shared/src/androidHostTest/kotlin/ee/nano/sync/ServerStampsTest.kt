@@ -15,13 +15,13 @@ class ServerStampsTest {
 
     @Test
     fun `the stamp comes from the server, 0 without one and null without a document`() = runTest {
-        fake.seed("marks/me/quickMarks/9", mapOf("updatedAt" to 2_000L))
-        fake.seed("marks/me/quickMarks/8", mapOf("icon" to "🤧"))
+        fake.seed("marks/me/symptomMarks/9", mapOf("updatedAt" to 2_000L))
+        fake.seed("marks/me/symptomMarks/8", mapOf("notes" to "tuul"))
 
-        assertEquals(2_000L, readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 9L))
-        assertEquals(0L, readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 8L))
-        assertNull(readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 7L))
-        fake.verifyServerRead("marks/me/quickMarks/9")
+        assertEquals(2_000L, readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.SYMPTOM_MARKS, 9L))
+        assertEquals(0L, readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.SYMPTOM_MARKS, 8L))
+        assertNull(readServerUpdatedAt(fake.db.marksRoot("me", "me", isDependent = false), SyncedCollection.SYMPTOM_MARKS, 7L))
+        fake.verifyServerRead("marks/me/symptomMarks/9")
     }
 
     @Test
@@ -36,15 +36,15 @@ class ServerStampsTest {
     @Test
     fun `every collection names the subcollection its writer uses`() {
         assertEquals(
-            listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationRecords", "medicationEntries", "medicationTakenLogs"),
+            listOf("symptomMarks", "diaryEntries", "medicationRecords", "medicationEntries", "medicationTakenLogs"),
             SyncedCollection.entries.map { it.firestoreName }
         )
     }
 
     @Test
     fun `the server copy is read by the mappers, unreadable with its stamp, null without a document`() = runTest {
-        fake.seed("marks/me/quickMarks/9", mapOf("date" to "2026-06-15", "icon" to "🌧", "updatedAt" to 2_000L))
-        fake.seed("marks/me/quickMarks/8", mapOf("date" to "2026-06-15", "updatedAt" to 3_000L))
+        fake.seed("marks/me/symptomMarks/9", mapOf("date" to "2026-06-15", "notes" to "tuul", "updatedAt" to 2_000L))
+        fake.seed("marks/me/symptomMarks/8", mapOf("notes" to "tuul", "updatedAt" to 3_000L))
         fake.seed(
             "marks/me/diaryEntries/6",
             mapOf("date" to "2026-06-15", "notes" to "kevad", "updatedAt" to 4_000L, "symptoms" to listOf(mapOf("symptomId" to 900L, "nameEt" to "Oma", "isCustom" to true)))
@@ -52,10 +52,10 @@ class ServerStampsTest {
         fake.seed("marks/me/medicationTakenLogs/5", mapOf("medicationEntryId" to 77L, "date" to "2026-06-15", "takenAt" to 1_500L, "updatedAt" to 5_000L))
         val root = fake.db.marksRoot("me", "me", isDependent = false)
 
-        val quick = readServerCopy(root, SyncedCollection.QUICK_MARKS, 9L) as ServerCopy.Quick
-        assertEquals("🌧" to 2_000L, quick.mark.icon to quick.updatedAt)
-        assertEquals(ServerCopy.Unreadable(3_000L), readServerCopy(root, SyncedCollection.QUICK_MARKS, 8L))
-        assertNull(readServerCopy(root, SyncedCollection.QUICK_MARKS, 7L))
+        val mark = readServerCopy(root, SyncedCollection.SYMPTOM_MARKS, 9L) as ServerCopy.Symptom
+        assertEquals("tuul" to 2_000L, mark.mark.notes to mark.updatedAt)
+        assertEquals(ServerCopy.Unreadable(3_000L), readServerCopy(root, SyncedCollection.SYMPTOM_MARKS, 8L))
+        assertNull(readServerCopy(root, SyncedCollection.SYMPTOM_MARKS, 7L))
         val diary = readServerCopy(root, SyncedCollection.DIARY_ENTRIES, 6L) as ServerCopy.Diary
         assertEquals(listOf(900L), diary.details.symptomRecords.map { it.id })
         assertEquals(4_000L, diary.updatedAt)

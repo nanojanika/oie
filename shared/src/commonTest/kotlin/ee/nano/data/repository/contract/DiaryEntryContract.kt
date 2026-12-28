@@ -10,7 +10,6 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithRows
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDiaryEntryRepository
 import kotlinx.coroutines.test.runTest
@@ -25,7 +24,6 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
 
     protected abstract suspend fun seedSymptomRecord(symptomId: Long)
     protected abstract suspend fun seedSymptomMark(mark: SymptomMark)
-    protected abstract suspend fun seedQuickMark(mark: QuickMark)
 
     protected abstract suspend fun queuedCleanups(): List<PendingRemoteCleanup>
 
@@ -142,14 +140,12 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     @Test
-    fun `any entry - day mark or quick mark of the person counts as diary data - another person's does not`() = runTest {
+    fun `any entry or day mark of the person counts as diary data - another person's does not`() = runTest {
         repository.insertEntry(entry(DAY, targetUid = "entry"))
         seedSymptomMark(SymptomMark(date = DAY, createdAt = 1, targetUid = "mark"))
-        seedQuickMark(QuickMark(date = DAY, icon = "🤧", createdAt = 1, targetUid = "quick"))
 
         assertTrue(repository.hasAnyDiaryData("entry"))
         assertTrue(repository.hasAnyDiaryData("mark"))
-        assertTrue(repository.hasAnyDiaryData("quick"))
         assertFalse(repository.hasAnyDiaryData(null))
         assertFalse(repository.hasAnyDiaryData("other"))
 

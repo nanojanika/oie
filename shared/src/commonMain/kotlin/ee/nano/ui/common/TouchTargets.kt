@@ -22,7 +22,6 @@ fun ChipWithTrailingAction(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     onLongAction: (() -> Unit)? = null,
-    onLongActionLabel: String? = null,
     actionTestTag: String? = null,
     chip: @Composable () -> Unit
 ) {
@@ -38,7 +37,6 @@ fun ChipWithTrailingAction(
                     interactionSource = null,
                     indication = ripple(bounded = false, radius = 20.dp),
                     role = Role.Button,
-                    onLongClickLabel = onLongActionLabel,
                     onLongClick = onLongAction ?: {},
                     onClick = onAction
                 )

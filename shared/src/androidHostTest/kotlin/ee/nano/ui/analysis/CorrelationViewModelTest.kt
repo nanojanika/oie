@@ -80,7 +80,6 @@ class CorrelationViewModelTest {
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
         coEvery { diaryEntries.getAllergensInRange(any(), any(), null) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), null) } returns emptyList()
         coEvery { diaryEntries.hasAnyDiaryData(null) } returns false
     }
 
@@ -387,27 +386,6 @@ class CorrelationViewModelTest {
     }
 
     @Test
-    fun `an emoji quick mark neither adds a city to fetch nor counts as excluded`() = runTest {
-        val day = "2026-08-30"
-        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
-            symptomMark(date = day, stationId = PollenStation.TALLINN.id)
-        )
-        val requested = slot<Collection<PollenStation>>()
-        coEvery { getMergedPollenData.forStations(any(), any(), any(), capture(requested)) } returns
-            MultiStationPollen(
-                perStation = mapOf(PollenStation.TALLINN to listOf(birchAt(PollenStation.TALLINN, day, "80"))),
-                failedStations = emptySet()
-            )
-
-        val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedPollenData = getMergedPollenData)
-        viewModel.setDateRange(day, day)
-        advanceUntilIdle()
-
-        assertEquals(setOf(PollenStation.TALLINN), requested.captured.toSet())
-        coVerify(exactly = 0) { dayMarks.getQuickMarksInRange(any(), any(), any()) }
-    }
-
-    @Test
     fun `when every city fails the screen shows the error state, not an empty answer`() = runTest {
         val day = "2026-08-30"
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
@@ -686,7 +664,6 @@ class CorrelationViewModelTest {
         coEvery { diaryEntries.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.hasAnyDiaryData(linkedChildUid) } returns false
         val stations = mutableListOf<Collection<PollenStation>>()
         coEvery { getMergedPollenData.forStations(any(), any(), any(), capture(stations)) } returns

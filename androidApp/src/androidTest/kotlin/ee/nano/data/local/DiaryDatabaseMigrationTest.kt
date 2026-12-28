@@ -29,6 +29,7 @@ import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_16_17
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_17_18
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_18_19
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_19_20
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_20_21
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -438,7 +439,29 @@ class DiaryDatabaseMigrationTest {
     }
 
     @Test
-    fun schema17File_opensThroughTheProductionRoom3BuilderAt20WithItsRows() {
+    fun migration20To21_dropsTheRetiredTablesAndTheirUnsentDeletionsOnly() {
+        createDatabase(20).apply {
+            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)")
+            execSQL("INSERT INTO custom_icons (id, icon) VALUES (1, '🌼')")
+            execSQL(
+                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid, marked) " +
+                    "VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'SYNCED', 3500, NULL, 1)"
+            )
+            execSQL("INSERT INTO pending_remote_cleanups (id, kind, loser_id, survivor_id, target_uid) VALUES (1, 'DELETE_QUICK_MARK', 4, 0, NULL), (2, 'DELETE_SYMPTOM_MARK', 5, 0, 'child-a')")
+            close()
+        }
+
+        val db = runMigrationsAndValidate(21, MIGRATION_20_21)
+
+        assertEquals(listOf(listOf(7L, "halb", 1L)), db.rows("SELECT id, notes, marked FROM symptom_marks"))
+        assertEquals(
+            listOf(listOf(2L, "DELETE_SYMPTOM_MARK", 5L, "child-a")),
+            db.rows("SELECT id, kind, loser_id, target_uid FROM pending_remote_cleanups")
+        )
+    }
+
+    @Test
+    fun schema17File_opensThroughTheProductionRoom3BuilderAt21WithItsRows() {
         createDatabase(17).apply {
             execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0)")
             execSQL(
@@ -462,11 +485,10 @@ class DiaryDatabaseMigrationTest {
                     dao.getEntryById(1)
                 )
                 assertEquals(listOf(DiarySymptom(1, 1, null)), dao.getDiarySymptomsForEntry(1))
-                assertEquals(listOf("2026-05-02"), dao.getQuickMarksForDate("2026-05-02", "child-uid").map { it.date })
                 assertEquals("the outbox still sees the pending entry", 1, dao.observePendingOutboxCount().first())
             }
-            assertEquals(listOf(listOf(20L)), db.roomRows("PRAGMA user_version"))
-            assertEquals(listOf(listOf(IDENTITY_20)), db.roomRows("SELECT identity_hash FROM room_master_table"))
+            assertEquals(listOf(listOf(21L)), db.roomRows("PRAGMA user_version"))
+            assertEquals(listOf(listOf(IDENTITY_21)), db.roomRows("SELECT identity_hash FROM room_master_table"))
             try {
                 runBlocking {
                     db.useWriterConnection { connection ->
@@ -500,10 +522,10 @@ class DiaryDatabaseMigrationTest {
                 val dao = db.diaryDao()
                 assertEquals("kevad '26", dao.getEntryById(1)?.notes)
                 assertEquals(listOf(DiarySymptom(2, 2, 5)), dao.getDiarySymptomsForEntry(2))
-                assertEquals(4, dao.observePendingOutboxCount().first())
+                assertEquals(3, dao.observePendingOutboxCount().first())
                 assertEquals(16, dao.getAllSymptomsOnce().size)
             }
-            assertEquals(listOf(listOf(20L)), db.roomRows("PRAGMA user_version"))
+            assertEquals(listOf(listOf(21L)), db.roomRows("PRAGMA user_version"))
             assertEquals(4, db.roomRows("SELECT name FROM sqlite_master WHERE type = 'trigger'").size)
             assertEquals(listOf(listOf("ok")), db.roomRows("PRAGMA integrity_check"))
         } finally {
@@ -597,7 +619,7 @@ class DiaryDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test-pollen_diary.db"
-        const val IDENTITY_20 = "45d7fe4731b0726c9dcc0156e5adabaa"
+        const val IDENTITY_21 = "1ec3df7e480f345e5a2487962d1a0278"
         const val TALLINN = 23L
         const val ROOM_MASTER = "room_master_table"
     }

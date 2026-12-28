@@ -128,7 +128,6 @@ class ForecastUiStateTest {
         var loads = 0
         val dayMarks = mockk<IDayMarkRepository>()
         coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers { loads++; emptyList() }
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } returns emptyList()
         val vm = viewModel(dayMarks = dayMarks)
         vm.collect()
         vm.onScreenShown()
@@ -210,7 +209,6 @@ class ForecastUiStateTest {
         coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers {
             if (firstArg<String>() == "2026-01-01") older.await() else listOf(secondArg())
         }
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } returns emptyList()
         val vm = viewModel(dayMarks = dayMarks)
 
         vm.loadForecastMarkOverlays("2026-01-01", "2026-01-02")

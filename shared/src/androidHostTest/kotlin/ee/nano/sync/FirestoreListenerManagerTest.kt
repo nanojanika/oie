@@ -61,13 +61,13 @@ class FirestoreListenerManagerTest {
         var cleared = 0
     }
 
-    private fun listenToQuickMarks(fake: FakeFirestore, mapper: (DocumentSnapshot) -> String?): Delivery {
+    private fun listenToSymptomMarks(fake: FakeFirestore, mapper: (DocumentSnapshot) -> String?): Delivery {
         val delivery = Delivery()
         manager.listenToCollection(
             db = fake.db,
             currentUid = "u1",
             target = SyncTarget.Self,
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = mapper,
             onError = { delivery.errors += it },
             onUpdate = { delivery.updates += it },
@@ -76,10 +76,10 @@ class FirestoreListenerManagerTest {
         return delivery
     }
 
-    private fun seedQuickMarks(fake: FakeFirestore) {
-        fake.seed("marks/u1/quickMarks/a", mapOf("emoji" to "A"))
-        fake.seed("marks/u1/quickMarks/b", mapOf("emoji" to 42L))
-        fake.seed("marks/u1/quickMarks/c", mapOf("emoji" to "C"))
+    private fun seedSymptomMarks(fake: FakeFirestore) {
+        fake.seed("marks/u1/symptomMarks/a", mapOf("emoji" to "A"))
+        fake.seed("marks/u1/symptomMarks/b", mapOf("emoji" to 42L))
+        fake.seed("marks/u1/symptomMarks/c", mapOf("emoji" to "C"))
     }
 
     private val strictMapper: (DocumentSnapshot) -> String? = { doc ->
@@ -89,24 +89,24 @@ class FirestoreListenerManagerTest {
     @Test
     fun `a throwing mapper skips only that document and the rest still reaches onUpdate`() {
         val fake = FakeFirestore()
-        seedQuickMarks(fake)
-        val delivery = listenToQuickMarks(fake, strictMapper)
+        seedSymptomMarks(fake)
+        val delivery = listenToSymptomMarks(fake, strictMapper)
 
-        fake.emit("marks/u1/quickMarks")
+        fake.emit("marks/u1/symptomMarks")
 
         assertEquals(listOf(listOf("A", "C")), delivery.updates)
         assertEquals(1, delivery.cleared)
         assertTrue(delivery.errors.isEmpty())
-        assertEquals(1, appLog.lines.count { it.tag == "FirestoreListenerManager" && "self:quickMarks/b" in it.message && it.error is IllegalArgumentException })
+        assertEquals(1, appLog.lines.count { it.tag == "FirestoreListenerManager" && "self:symptomMarks/b" in it.message && it.error is IllegalArgumentException })
     }
 
     @Test
     fun `a mapper returning null skips the document without logging`() {
         val fake = FakeFirestore()
-        seedQuickMarks(fake)
-        val delivery = listenToQuickMarks(fake) { doc -> doc.android.get("emoji") as? String }
+        seedSymptomMarks(fake)
+        val delivery = listenToSymptomMarks(fake) { doc -> doc.android.get("emoji") as? String }
 
-        fake.emit("marks/u1/quickMarks")
+        fake.emit("marks/u1/symptomMarks")
 
         assertEquals(listOf(listOf("A", "C")), delivery.updates)
         assertEquals(0, appLog.lines.count { it.priority == Log.WARN })
@@ -116,10 +116,10 @@ class FirestoreListenerManagerTest {
     @Test
     fun `when every document is malformed onUpdate receives an empty list`() {
         val fake = FakeFirestore()
-        seedQuickMarks(fake)
-        val delivery = listenToQuickMarks(fake) { throw IllegalStateException("broken") }
+        seedSymptomMarks(fake)
+        val delivery = listenToSymptomMarks(fake) { throw IllegalStateException("broken") }
 
-        fake.emit("marks/u1/quickMarks")
+        fake.emit("marks/u1/symptomMarks")
 
         assertEquals(listOf(emptyList<String>()), delivery.updates)
         assertEquals(1, delivery.cleared)
@@ -129,10 +129,10 @@ class FirestoreListenerManagerTest {
     @Test
     fun `a listen error still reaches onError and not onUpdate`() {
         val fake = FakeFirestore()
-        seedQuickMarks(fake)
-        val delivery = listenToQuickMarks(fake, strictMapper)
+        seedSymptomMarks(fake)
+        val delivery = listenToSymptomMarks(fake, strictMapper)
 
-        fake.emitError("marks/u1/quickMarks")
+        fake.emitError("marks/u1/symptomMarks")
 
         assertEquals(1, delivery.errors.size)
         assertTrue(delivery.updates.isEmpty())
@@ -227,7 +227,7 @@ class FirestoreListenerManagerTest {
 
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(uid) } returns userDoc
-        every { userDoc.collection("quickMarks") } returns collection
+        every { userDoc.collection("symptomMarks") } returns collection
         every { collection.firestore } returns nativeDb
         every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
@@ -235,14 +235,14 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = uid,
             target = SyncTarget.Self,
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
             onSnapshot = { _, _ -> }
         )
 
-        verify { userDoc.collection("quickMarks") }
+        verify { userDoc.collection("symptomMarks") }
     }
 
     @Test
@@ -255,7 +255,7 @@ class FirestoreListenerManagerTest {
 
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(childUid) } returns childDoc
-        every { childDoc.collection("quickMarks") } returns collection
+        every { childDoc.collection("symptomMarks") } returns collection
         every { collection.firestore } returns nativeDb
         every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
@@ -263,7 +263,7 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = uid,
             target = SyncTarget.Child(childUid),
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
@@ -271,7 +271,7 @@ class FirestoreListenerManagerTest {
         )
 
         verify { marks.document(childUid) }
-        verify { childDoc.collection("quickMarks") }
+        verify { childDoc.collection("symptomMarks") }
     }
 
     @Test
@@ -288,7 +288,7 @@ class FirestoreListenerManagerTest {
         every { marks.document(uid) } returns userDoc
         every { userDoc.collection("dependents") } returns dependents
         every { dependents.document(depId) } returns depDoc
-        every { depDoc.collection("quickMarks") } returns collection
+        every { depDoc.collection("symptomMarks") } returns collection
         every { collection.firestore } returns nativeDb
         every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
@@ -296,7 +296,7 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = uid,
             target = SyncTarget.Dependent(depId),
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
@@ -304,7 +304,7 @@ class FirestoreListenerManagerTest {
         )
 
         verify { userDoc.collection("dependents") }
-        verify { depDoc.collection("quickMarks") }
+        verify { depDoc.collection("symptomMarks") }
     }
 
     @Test
@@ -316,7 +316,7 @@ class FirestoreListenerManagerTest {
 
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(uid) } returns userDoc
-        every { userDoc.collection("quickMarks") } returns collection
+        every { userDoc.collection("symptomMarks") } returns collection
         every { collection.firestore } returns nativeDb
         every { collection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns registration
 
@@ -324,7 +324,7 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = uid,
             target = SyncTarget.Self,
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
@@ -334,7 +334,7 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = uid,
             target = SyncTarget.Self,
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
@@ -361,7 +361,7 @@ class FirestoreListenerManagerTest {
 
         every { nativeDb.collection("marks") } returns marks
         every { marks.document(childUid) } returns childDoc
-        every { childDoc.collection("quickMarks") } returns childCollection
+        every { childDoc.collection("symptomMarks") } returns childCollection
         every { childCollection.firestore } returns nativeDb
         every { childCollection.addSnapshotListener(any<Executor>(), any<NativeMetadataChanges>(), any<EventListener<NativeQuerySnapshot>>()) } returns childRegistration
         every { marks.document(parentUid) } returns parentDoc
@@ -375,7 +375,7 @@ class FirestoreListenerManagerTest {
             db = db,
             currentUid = parentUid,
             target = SyncTarget.Child(childUid),
-            collection = "quickMarks",
+            collection = "symptomMarks",
             mapper = { null },
             onError = {},
             onUpdate = {},
@@ -477,17 +477,17 @@ class FirestoreListenerManagerTest {
     @Test
     fun `a collection listener settles on its first snapshot, after its data reached onUpdate`() {
         val fake = FakeFirestore()
-        fake.seed("marks/kid/quickMarks/a")
+        fake.seed("marks/kid/symptomMarks/a")
         var settledWhenUpdated: Boolean? = null
-        listen(fake, SyncTarget.Child("kid"), "quickMarks") {
-            settledWhenUpdated = "child:kid:quickMarks" in manager.settledKeys.value
+        listen(fake, SyncTarget.Child("kid"), "symptomMarks") {
+            settledWhenUpdated = "child:kid:symptomMarks" in manager.settledKeys.value
         }
         assertTrue(manager.settledKeys.value.isEmpty())
 
-        fake.emit("marks/kid/quickMarks", fromCache = true)
+        fake.emit("marks/kid/symptomMarks", fromCache = true)
 
         assertEquals(false, settledWhenUpdated)
-        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+        assertEquals(setOf("child:kid:symptomMarks"), manager.settledKeys.value)
     }
 
     @Test
@@ -504,20 +504,20 @@ class FirestoreListenerManagerTest {
     fun `a listen error is also a failed key until the listener is registered again and delivers`() {
         val fake = FakeFirestore()
         listen(fake, SyncTarget.Self, "diaryEntries")
-        listen(fake, SyncTarget.Self, "quickMarks")
-        fake.emit("marks/u1/quickMarks")
+        listen(fake, SyncTarget.Self, "symptomMarks")
+        fake.emit("marks/u1/symptomMarks")
 
         fake.emitError("marks/u1/diaryEntries", FakeFirestore.permissionDenied())
 
         assertEquals(setOf("self:diaryEntries"), manager.failedKeys.value)
         listen(fake, SyncTarget.Self, "diaryEntries")
         assertTrue(manager.failedKeys.value.isEmpty())
-        assertEquals(setOf("self:quickMarks"), manager.settledKeys.value)
+        assertEquals(setOf("self:symptomMarks"), manager.settledKeys.value)
         fake.emit("marks/u1/diaryEntries")
-        assertEquals(setOf("self:quickMarks", "self:diaryEntries"), manager.settledKeys.value)
+        assertEquals(setOf("self:symptomMarks", "self:diaryEntries"), manager.settledKeys.value)
         assertTrue(manager.failedKeys.value.isEmpty())
 
-        fake.emitError("marks/u1/quickMarks", FakeFirestore.permissionDenied())
+        fake.emitError("marks/u1/symptomMarks", FakeFirestore.permissionDenied())
         manager.resetAll()
         assertTrue(manager.failedKeys.value.isEmpty())
     }
@@ -525,25 +525,25 @@ class FirestoreListenerManagerTest {
     @Test
     fun `removing a person's listeners forgets only their settled keys, and reset forgets all`() {
         val fake = FakeFirestore()
-        listen(fake, SyncTarget.Self, "quickMarks")
-        listen(fake, SyncTarget.Child("kid"), "quickMarks")
-        listen(fake, SyncTarget.Dependent("d1"), "quickMarks")
-        fake.emit("marks/u1/quickMarks")
-        fake.emit("marks/kid/quickMarks")
-        fake.emit("marks/u1/dependents/d1/quickMarks")
-        assertEquals(setOf("self:quickMarks", "child:kid:quickMarks", "dependent:d1:quickMarks"), manager.settledKeys.value)
+        listen(fake, SyncTarget.Self, "symptomMarks")
+        listen(fake, SyncTarget.Child("kid"), "symptomMarks")
+        listen(fake, SyncTarget.Dependent("d1"), "symptomMarks")
+        fake.emit("marks/u1/symptomMarks")
+        fake.emit("marks/kid/symptomMarks")
+        fake.emit("marks/u1/dependents/d1/symptomMarks")
+        assertEquals(setOf("self:symptomMarks", "child:kid:symptomMarks", "dependent:d1:symptomMarks"), manager.settledKeys.value)
 
         manager.removeChildListeners("kid")
-        assertEquals(setOf("self:quickMarks", "dependent:d1:quickMarks"), manager.settledKeys.value)
+        assertEquals(setOf("self:symptomMarks", "dependent:d1:symptomMarks"), manager.settledKeys.value)
         manager.removeDependentListeners("d1")
-        assertEquals(setOf("self:quickMarks"), manager.settledKeys.value)
+        assertEquals(setOf("self:symptomMarks"), manager.settledKeys.value)
         manager.removeOwnRemoteDataListeners()
         assertTrue(manager.settledKeys.value.isEmpty())
 
-        listen(fake, SyncTarget.Child("kid"), "quickMarks")
+        listen(fake, SyncTarget.Child("kid"), "symptomMarks")
         assertTrue(manager.settledKeys.value.isEmpty())
-        fake.emit("marks/kid/quickMarks")
-        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+        fake.emit("marks/kid/symptomMarks")
+        assertEquals(setOf("child:kid:symptomMarks"), manager.settledKeys.value)
         manager.resetAll()
         assertTrue(manager.settledKeys.value.isEmpty())
     }
@@ -553,14 +553,14 @@ class FirestoreListenerManagerTest {
         val fake = FakeFirestore()
         val events = mutableListOf<String>()
         manager.listenToCollection(
-            db = fake.db, currentUid = "u1", target = SyncTarget.Self, collection = "quickMarks", mapper = { it.id },
+            db = fake.db, currentUid = "u1", target = SyncTarget.Self, collection = "symptomMarks", mapper = { it.id },
             onError = {}, onUpdate = { events += "update" }, onSnapshot = { fromServer, _ -> if (fromServer) events += "server" }
         )
 
-        fake.emit("marks/u1/quickMarks", fromCache = true)
+        fake.emit("marks/u1/symptomMarks", fromCache = true)
         assertEquals(listOf("update"), events)
-        fake.seed("marks/u1/quickMarks/1")
-        fake.emit("marks/u1/quickMarks")
+        fake.seed("marks/u1/symptomMarks/1")
+        fake.emit("marks/u1/symptomMarks")
         assertEquals(listOf("update", "update", "server"), events)
     }
 
@@ -569,23 +569,23 @@ class FirestoreListenerManagerTest {
         val fake = FakeFirestore()
         val errors = mutableListOf<Throwable>()
         repeat(2) {
-            manager.listenToCollection(fake.db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, { _, _ -> })
+            manager.listenToCollection(fake.db, "u1", SyncTarget.Child("kid"), "symptomMarks", { it.id }, { errors += it }, {}, { _, _ -> })
         }
 
-        fake.emitError("marks/kid/quickMarks", FakeFirestore.permissionDenied())
+        fake.emitError("marks/kid/symptomMarks", FakeFirestore.permissionDenied())
 
         assertEquals(1, errors.size)
         assertTrue(fake.activeListenerPaths.isEmpty())
         assertTrue(fake.removedListenerPaths.isEmpty())
-        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+        assertEquals(setOf("child:kid:symptomMarks"), manager.settledKeys.value)
 
-        listen(fake, SyncTarget.Child("kid"), "quickMarks")
+        listen(fake, SyncTarget.Child("kid"), "symptomMarks")
 
-        assertEquals(listOf("marks/kid/quickMarks"), fake.removedListenerPaths)
-        assertEquals(listOf("marks/kid/quickMarks"), fake.activeListenerPaths)
+        assertEquals(listOf("marks/kid/symptomMarks"), fake.removedListenerPaths)
+        assertEquals(listOf("marks/kid/symptomMarks"), fake.activeListenerPaths)
         assertTrue(manager.settledKeys.value.isEmpty())
-        fake.emit("marks/kid/quickMarks")
-        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+        fake.emit("marks/kid/symptomMarks")
+        assertEquals(setOf("child:kid:symptomMarks"), manager.settledKeys.value)
     }
 
     @Test
@@ -646,15 +646,15 @@ class FirestoreListenerManagerTest {
         var relistened = false
         lateinit var register: () -> Unit
         register = {
-            manager.listenToCollection(fake.db, "u1", SyncTarget.Self, "quickMarks", { it.id }, {
+            manager.listenToCollection(fake.db, "u1", SyncTarget.Self, "symptomMarks", { it.id }, {
                 if (!relistened) { relistened = true; register() }
             }, {}, { _, _ -> })
         }
         register()
 
-        fake.emitError("marks/u1/quickMarks")
+        fake.emitError("marks/u1/symptomMarks")
 
-        assertEquals(listOf("marks/u1/quickMarks"), fake.activeListenerPaths)
+        assertEquals(listOf("marks/u1/symptomMarks"), fake.activeListenerPaths)
     }
 
     @Test

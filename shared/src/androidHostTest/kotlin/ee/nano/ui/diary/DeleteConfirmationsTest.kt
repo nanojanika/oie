@@ -6,8 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,21 +18,15 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.RobolectricSdk
-import ee.nano.ui.common.LocalUndoController
-import ee.nano.ui.common.UndoController
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -218,107 +210,6 @@ class DeleteConfirmationsTest {
         composeRule.runOnIdle { assertEquals(listOf(7L), deletedSymptoms) }
     }
 
-    private val writes = mutableListOf<Pair<QuickMark, String?>>()
-    private var shownPerson: String? = PERSON_A
-    private var restoreApplies = true
-    private lateinit var undo: UndoController
-
-    private val mark = QuickMark(id = 3, date = DATE, icon = "🤧", stationId = PollenStation.TALLINN.id)
-
-    private fun correctToTartu() {
-        composeRule.setContent {
-            val scope = rememberCoroutineScope()
-            undo = remember { UndoController(scope) }
-            CompositionLocalProvider(LocalUndoController provides undo) {
-                Themed {
-                    QuickMarkLocationCard(
-                        mark             = mark,
-                        onDismiss        = {},
-                        currentPersonKey = { shownPerson },
-                        onUpdated        = { updated, person, onApplied ->
-                            writes += updated to person
-                            onApplied(writes.size == 1 || restoreApplies)
-                        }
-                    )
-                }
-            }
-        }
-        composeRule.onNodeWithText(PollenStation.TARTU.name(lang)).performClick()
-        composeRule.onNodeWithTag("quick-mark-location-save").performClick()
-        composeRule.runOnIdle {
-            assertEquals(listOf(mark.copy(stationId = PollenStation.TARTU.id) to PERSON_A), writes)
-            assertNotNull(undo.pending.value)
-        }
-    }
-
-    private fun pressUndo() = composeRule.runOnIdle { runBlocking { undo.undo() } }
-
-    @Test
-    fun `the quick mark undo restores for the same person`() {
-        correctToTartu()
-
-        pressUndo()
-
-        composeRule.runOnIdle {
-            assertEquals(mark to PERSON_A, writes.last())
-            assertEquals(2, writes.size)
-        }
-    }
-
-    @Test
-    fun `the quick mark undo writes nothing after a person switch`() {
-        correctToTartu()
-
-        shownPerson = PERSON_B
-        pressUndo()
-
-        composeRule.runOnIdle {
-            assertEquals(1, writes.size)
-            assertNull(undo.pending.value)
-        }
-    }
-
-    @Test
-    fun `the quick mark undo restores for the owner too`() {
-        shownPerson = null
-        composeRule.setContent {
-            val scope = rememberCoroutineScope()
-            undo = remember { UndoController(scope) }
-            CompositionLocalProvider(LocalUndoController provides undo) {
-                Themed {
-                    QuickMarkLocationCard(
-                        mark             = mark,
-                        onDismiss        = {},
-                        currentPersonKey = { shownPerson },
-                        onUpdated        = { updated, person, onApplied ->
-                            writes += updated to person
-                            onApplied(true)
-                        }
-                    )
-                }
-            }
-        }
-        composeRule.onNodeWithText(PollenStation.TARTU.name(lang)).performClick()
-        composeRule.onNodeWithTag("quick-mark-location-save").performClick()
-
-        pressUndo()
-
-        composeRule.runOnIdle { assertEquals(listOf<String?>(null, null), writes.map { it.second }) }
-    }
-
-    @Test
-    fun `a quick mark undo that writes nothing says so`() {
-        restoreApplies = false
-        correctToTartu()
-
-        pressUndo()
-
-        composeRule.runOnIdle {
-            assertEquals(2, writes.size)
-            assertEquals(s("undo.nothing_restored"), undo.pending.value?.message)
-        }
-    }
-
     private val unmarked = mutableListOf<String>()
     private val loads = mutableListOf<CompletableDeferred<Unit>>()
 
@@ -390,7 +281,5 @@ class DeleteConfirmationsTest {
 
     private companion object {
         const val DATE = "2026-09-03"
-        const val PERSON_A = "child-a"
-        const val PERSON_B = "child-b"
     }
 }

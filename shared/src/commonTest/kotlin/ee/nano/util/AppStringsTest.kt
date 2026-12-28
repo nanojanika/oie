@@ -408,17 +408,11 @@ class AppStringsTest {
                     "This will permanently delete all your data and sign you out. This action cannot be undone."
                 ),
             "catalog.edit_symptom" to ("Muuda sümptomit" to "Edit symptom"),
-            "quickmark.custom_hint" to (
-                "Sisesta emoji (võid selle ka kopeerida ja kleepida):" to "Enter an emoji (copy and paste works too):"
-                ),
             "calendar.legend.medication" to ("Aktiivne ravim" to "Active medication"),
             "analysis.prognosed_label" to ("Prognoositud" to "Forecast"),
             "severity.thresholds.unit_note" to (
                 "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena." to
                     "All values in {unit} — pollen grains, or spores for Alternaria."
-                ),
-            "entry.quick_marks_hint" to (
-                "Vali kellaaeg või kogu päev; salvestub kohe." to "Choose a time of day or the whole day; saves immediately."
                 )
         )
 

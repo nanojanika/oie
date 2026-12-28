@@ -10,7 +10,6 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntry
@@ -21,7 +20,6 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.PollenMeasurement
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
@@ -102,7 +100,6 @@ class AnalysisDataViewModelTest {
         val diarySymptoms = mutableListOf<DiarySymptom>()
         val allergens = mutableListOf<AllergenEntry>()
         val symptomMarks = mutableListOf<SymptomMark>()
-        val quickMarks = mutableListOf<QuickMark>()
         val medicationRecords = mutableListOf<MedicationRecord>()
         val medicationEntries = mutableListOf<MedicationEntry>()
         val takenLogs = mutableListOf<MedicationTakenLog>()
@@ -145,10 +142,6 @@ class AnalysisDataViewModelTest {
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }
-        }
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } answers {
-            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
-            records.quickMarks.filter { it.targetUid == uid && it.date in start..end }
         }
         coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
@@ -640,7 +633,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `monitored symptoms without -1 exclude quick marks and local allergens from the chart data`() = runTest {
+    fun `monitored symptoms without -1 exclude day marks and local allergens from the chart data`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setOwnRemoteData(listOf(SymptomMark(id = 10, date = D5)), emptyList(), emptyList())
@@ -672,7 +665,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `the quick-mark gate drops local, own-remote and external allergens alike`() = runTest {
+    fun `the day-mark gate drops local, own-remote and external allergens alike`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), diary = listOf(ownEntry(99, D5, allergens = listOf(AllergenEvent("Lepp", 2)))))
@@ -718,25 +711,25 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `self export is one block, a shared-id quick mark appears once as the mirror copy and locations come from each record`() = runTest {
+    fun `self export is one block, a shared-id day mark appears once as the mirror copy and locations come from each record`() = runTest {
         with(records) {
             symptomMarks += SymptomMark(id = 1, date = D2, stationId = TARTU)
             entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
             diarySymptoms += DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 4)
-            quickMarks += QuickMark(id = 10, date = D4, icon = "🤧", createdAt = 1, stationId = TARTU)
+            symptomMarks += SymptomMark(id = 10, date = D4, stationId = TARTU)
             medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
             medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D2, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 1, medicationEntryId = 1, date = D2, takenAt = 0)
-            quickMarks += QuickMark(id = 50, date = D6, icon = "🤧", createdAt = 1, targetUid = DEP)
+            symptomMarks += SymptomMark(id = 50, date = D6, targetUid = DEP)
             medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
             medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D1, targetUid = DEP, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 5, medicationEntryId = 5, date = D3, takenAt = 0)
         }
         val sync = syncState(
-            remoteOwnQuickMarks = listOf(
-                QuickMark(id = 10, date = D4, icon = "😷", createdAt = 1, stationId = PARNU),
-                QuickMark(id = 11, date = D5, timeSlot = TimeSlot.HOURLY, hour = 14, icon = "😴", createdAt = 2, stationId = PARNU),
-                QuickMark(id = 12, date = OUT_AFTER, icon = "🤧", createdAt = 3)
+            remoteOwnSymptomMarks = listOf(
+                SymptomMark(id = 10, date = D4, stationId = PARNU),
+                SymptomMark(id = 11, date = D5, stationId = PARNU),
+                SymptomMark(id = 12, date = OUT_AFTER)
             )
         )
         val vm = loaded()
@@ -747,9 +740,9 @@ class AnalysisDataViewModelTest {
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN), csv.people())
         assertEquals(7, csv.rows.size)
-        assertEquals("😷 Full day", csv.cell(D4, "$ANN - Quick marks"))
-        assertEquals("😴 Hour 14:00", csv.cell(D5, "$ANN - Quick marks"))
-        assertEquals("", csv.cell(D6, "$ANN - Quick marks"))
+        assertEquals("Yes", csv.cell(D4, "$ANN - Marked day"))
+        assertEquals("Yes", csv.cell(D5, "$ANN - Marked day"))
+        assertEquals("No", csv.cell(D6, "$ANN - Marked day"))
         assertEquals("Yes", csv.cell(D2, "$ANN - Marked day"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "$ANN - Symptoms"))
         assertEquals("Testravim", csv.cell(D2, "$ANN - Medication taken"))
@@ -798,11 +791,11 @@ class AnalysisDataViewModelTest {
     @Test
     fun `a record another device moved across the range edge follows its mirror copy`() = runTest {
         with(records) {
-            quickMarks += QuickMark(id = 10, date = D4, icon = "🤧", createdAt = 1, stationId = TARTU)
+            symptomMarks += SymptomMark(id = 10, date = D4, stationId = TARTU)
             symptomMarks += SymptomMark(id = 5, date = OUT_AFTER, stationId = TARTU, targetUid = DEP)
         }
         val self = syncState(
-            remoteOwnQuickMarks = listOf(QuickMark(id = 10, date = OUT_AFTER, icon = "🤧", createdAt = 1, stationId = TARTU))
+            remoteOwnSymptomMarks = listOf(SymptomMark(id = 10, date = OUT_AFTER, stationId = TARTU))
         )
         val dependent = syncState(
             names = mapOf(DEP to "Dep"),
@@ -811,7 +804,7 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
 
         val own = ExportCsv.parse(export(vm, setOf("self"), self).payload.csv)
-        assertEquals("", own.cell(D4, "$ANN - Quick marks"))
+        assertEquals("No", own.cell(D4, "$ANN - Marked day"))
         assertEquals("", own.cell(D4, "$ANN - Location"))
         val dep = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), dependent).payload.csv)
         assertEquals("Yes", dep.cell(D6, "Dep - Marked day"))
@@ -987,7 +980,6 @@ class AnalysisDataViewModelTest {
     fun `child export is named after the child and reads only that child's flows`() = runTest {
         with(records) {
             symptomMarks += SymptomMark(id = 1, date = D6)
-            quickMarks += QuickMark(id = 1, date = D6, icon = "🤧", createdAt = 1)
         }
         val sync = childSync()
         val vm = loaded()
@@ -1001,15 +993,13 @@ class AnalysisDataViewModelTest {
         assertEquals("No", csv.cell(D6, "Kid - Marked day"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "Kid - Symptoms"))
         assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
-        assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
-        assertEquals("", csv.cell(D6, "Kid - Quick marks"))
         assertEquals("Lapseravim 01.06.2026–03.06.2026 Active", csv.cell(D2, "Kid - Medication periods"))
         assertEquals("", csv.cell(D4, "Kid - Medication periods"))
         assertEquals("Lapseravim", csv.cell(D2, "Kid - Medication taken"))
         for (date in listOf(D1, D3, D4, D5, D6, D7)) assertEquals("", csv.cell(date, "Kid - Medication taken"))
         assertEquals("Jõhvi", csv.cell(D2, "Kid - Location"))
         assertEquals("Tartu", csv.cell(D3, "Kid - Location"))
-        assertEquals("Pärnu", csv.cell(D4, "Kid - Location"))
+        assertEquals("", csv.cell(D4, "Kid - Location"))
         assertEquals("", csv.cell(D6, "Kid - Location"))
     }
 
@@ -1076,14 +1066,15 @@ class AnalysisDataViewModelTest {
             entries += DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = KURESSAARE)
             diarySymptoms += DiarySymptom(diaryEntryId = 7, symptomId = 1, severity = 4)
             allergens += AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
-            quickMarks += QuickMark(id = 20, date = D5, icon = "🤧", createdAt = 1, targetUid = DEP, stationId = TARTU)
-            quickMarks += QuickMark(id = 30, date = D7, icon = "🤧", createdAt = 1)
+            symptomMarks += SymptomMark(id = 20, date = D5, targetUid = DEP, stationId = TARTU)
+            symptomMarks += SymptomMark(id = 30, date = D7)
         }
         val sync = syncState(
             names = mapOf(DEP to "Dep"),
             dependentSymptomMarks = mapOf(DEP to listOf(
                 SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = PARNU),
-                SymptomMark(id = 6, date = D4, targetUid = DEP, stationId = PARNU)
+                SymptomMark(id = 6, date = D4, targetUid = DEP, stationId = PARNU),
+                SymptomMark(id = 20, date = D5, targetUid = DEP, stationId = PARNU)
             )),
             dependentDiaryDetails = mapOf(DEP to listOf(
                 DiaryEntryWithDetails(
@@ -1091,19 +1082,16 @@ class AnalysisDataViewModelTest {
                     listOf(DiarySymptom(7, 1, 4)),
                     listOf(AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 5))
                 ),
-                DiaryEntryWithDetails(DiaryEntry(id = 8, date = D6, createdAt = 2, targetUid = DEP, stationId = JOHVI), emptyList(), emptyList())
-            )),
-            dependentQuickMarks = mapOf(DEP to listOf(
-                QuickMark(id = 20, date = D5, icon = "😷", createdAt = 1, targetUid = DEP, stationId = PARNU),
-                QuickMark(id = 21, date = D5, timeSlot = TimeSlot.HOURLY, hour = 14, icon = "😴", createdAt = 2, targetUid = DEP, stationId = PollenStation.TALLINN.id)
+                DiaryEntryWithDetails(DiaryEntry(id = 8, date = D6, createdAt = 2, targetUid = DEP, stationId = JOHVI), emptyList(), emptyList()),
+                DiaryEntryWithDetails(DiaryEntry(id = 9, date = D5, createdAt = 3, targetUid = DEP, stationId = PollenStation.TALLINN.id), emptyList(), emptyList())
             ))
         )
         val vm = loaded()
 
         val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals(listOf("Dep"), csv.people())
-        assertEquals("😷 Full day; 😴 Hour 14:00", csv.cell(D5, "Dep - Quick marks"))
-        assertEquals("", csv.cell(D7, "Dep - Quick marks"))
+        assertEquals("Yes", csv.cell(D5, "Dep - Marked day"))
+        assertEquals("No", csv.cell(D7, "Dep - Marked day"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "Dep - Symptoms"))
         assertEquals("Kask (5/5)", csv.cell(D3, "Dep - Allergens"))
         assertEquals("Yes", csv.cell(D2, "Dep - Marked day"))
@@ -1160,15 +1148,15 @@ class AnalysisDataViewModelTest {
 
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN, "Kid"), csv.people())
-        assertEquals(3 + INDICATORS.size + 8 + 9, csv.header.size)
+        assertEquals(3 + INDICATORS.size + 7 + 8, csv.header.size)
         assertEquals(listOf("Kid - Allergens"), csv.header.filter { it.endsWith(" - Allergens") })
         assertEquals("pollen-export-2-people-$START-$END.csv", event.payload.fileName)
-        assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
-        assertEquals("", csv.cell(D4, "$ANN - Quick marks"))
+        assertEquals("Yes", csv.cell(D2, "Kid - Marked day"))
+        assertEquals("No", csv.cell(D2, "$ANN - Marked day"))
 
         val reversed = ExportCsv.parse(export(vm, linkedSetOf("child:kid", "self"), childSync()).payload.csv)
         assertEquals(listOf("Kid", ANN), reversed.people())
-        assertEquals("🤧 Morning", reversed.cell(D4, "Kid - Quick marks"))
+        assertEquals("Yes", reversed.cell(D2, "Kid - Marked day"))
     }
 
     @Test
@@ -1271,7 +1259,6 @@ class AnalysisDataViewModelTest {
         for (date in listOf(D1, D2, D3, D4, D5, D6, D7)) {
             assertEquals("No", csv.cell(date, "nobody - Symptom"))
             assertEquals("No", csv.cell(date, "nobody - Marked day"))
-            assertEquals("", csv.cell(date, "nobody - Quick marks"))
             assertEquals("", csv.cell(date, "nobody - Location"))
         }
     }
@@ -1281,7 +1268,6 @@ class AnalysisDataViewModelTest {
         seedOwnRecords()
         val sync = syncState(
             names = mapOf("kid" to "Kid", DEP to "Dep"),
-            remoteOwnQuickMarks = listOf(QuickMark(id = 10, date = D4, icon = "😷", createdAt = 1, stationId = PARNU)),
             remoteOwnSymptomMarks = listOf(SymptomMark(id = 11, date = D6, stationId = JOHVI)),
             remoteOwnMedicationRecords = listOf(MedicationRecord(id = 60, name = "Peegelravim", createdAt = 0)),
             remoteOwnMedicationEntries = listOf(MedicationEntry(id = 61, medicationId = 60, startDate = D2, endDate = D4, createdAt = 0)),
@@ -1297,12 +1283,10 @@ class AnalysisDataViewModelTest {
                     listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
                 )
             )),
-            childrenQuickMarks = mapOf("kid" to listOf(QuickMark(id = 30, date = D4, timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1, stationId = PARNU))),
             childrenMedicationEntries = mapOf("kid" to listOf(MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0))),
             childrenMedicationRecords = mapOf("kid" to listOf(MedicationRecord(id = 41, name = "Lapseravim", createdAt = 0))),
             childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0))),
             dependentSymptomMarks = mapOf(DEP to listOf(SymptomMark(id = 5, date = D5, targetUid = DEP, stationId = PARNU))),
-            dependentQuickMarks = mapOf(DEP to listOf(QuickMark(id = 20, date = D6, icon = "😴", createdAt = 1, targetUid = DEP, stationId = TARTU))),
             dependentMedicationRecords = mapOf(DEP to listOf(MedicationRecord(id = 70, name = "Sõltlase peegel", targetUid = DEP, createdAt = 0))),
             dependentMedicationEntries = mapOf(DEP to listOf(MedicationEntry(id = 71, medicationId = 70, startDate = D3, endDate = D5, targetUid = DEP, createdAt = 0))),
             dependentMedicationTakenLogs = mapOf(DEP to listOf(MedicationTakenLog(id = 72, medicationEntryId = 71, date = D4, takenAt = 0)))
@@ -1360,9 +1344,6 @@ class AnalysisDataViewModelTest {
                 listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
             )
         )),
-        childrenQuickMarks = mapOf("kid" to listOf(
-            QuickMark(id = 30, date = D4, timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1, stationId = PARNU)
-        )),
         childrenMedicationEntries = mapOf("kid" to listOf(
             MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0)
         )),
@@ -1376,7 +1357,6 @@ class AnalysisDataViewModelTest {
 
     private fun syncState(
         names: Map<String, String> = emptyMap(),
-        remoteOwnQuickMarks: List<QuickMark> = emptyList(),
         remoteOwnSymptomMarks: List<SymptomMark> = emptyList(),
         remoteOwnDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
         remoteOwnMedicationEntries: List<MedicationEntry> = emptyList(),
@@ -1384,13 +1364,11 @@ class AnalysisDataViewModelTest {
         remoteOwnMedicationTakenLogs: List<MedicationTakenLog> = emptyList(),
         childrenSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
         childrenDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
-        childrenQuickMarks: Map<String, List<QuickMark>> = emptyMap(),
         childrenMedicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
         childrenMedicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
         childrenMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap(),
         dependentSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
         dependentDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
-        dependentQuickMarks: Map<String, List<QuickMark>> = emptyMap(),
         dependentMedicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
         dependentMedicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
         dependentMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap()
@@ -1402,16 +1380,13 @@ class AnalysisDataViewModelTest {
         r.remoteOwnMedicationEntries.value = remoteOwnMedicationEntries
         r.remoteOwnMedicationRecords.value = remoteOwnMedicationRecords
         r.remoteOwnMedicationTakenLogs.value = remoteOwnMedicationTakenLogs
-        r.remoteOwnQuickMarks.value = remoteOwnQuickMarks
         r.childrenSymptomMarks.value = childrenSymptomMarks
         r.childrenDiaryDetails.value = childrenDiaryDetails
-        r.childrenQuickMarks.value = childrenQuickMarks
         r.childrenMedicationEntries.value = childrenMedicationEntries
         r.childrenMedicationRecords.value = childrenMedicationRecords
         r.childrenMedicationTakenLogs.value = childrenMedicationTakenLogs
         r.dependentSymptomMarks.value = dependentSymptomMarks
         r.dependentDiaryDetails.value = dependentDiaryDetails
-        r.dependentQuickMarks.value = dependentQuickMarks
         r.dependentMedicationEntries.value = dependentMedicationEntries
         r.dependentMedicationRecords.value = dependentMedicationRecords
         r.dependentMedicationTakenLogs.value = dependentMedicationTakenLogs

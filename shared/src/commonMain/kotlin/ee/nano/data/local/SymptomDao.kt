@@ -7,7 +7,6 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
 import kotlinx.coroutines.flow.Flow
@@ -75,16 +74,4 @@ interface SymptomDao {
 
     @Query("DELETE FROM symptom_records WHERE is_custom = 1")
     suspend fun deleteCustomSymptomRecords()
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertCustomIcon(icon: CustomIcon): Long
-
-    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
-    fun getAllCustomIcons(): Flow<List<CustomIcon>>
-
-    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
-    suspend fun getAllCustomIconsOnce(): List<CustomIcon>
-
-    @Query("DELETE FROM custom_icons")
-    suspend fun deleteAllCustomIcons()
 }

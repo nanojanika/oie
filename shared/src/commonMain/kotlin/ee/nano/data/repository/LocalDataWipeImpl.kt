@@ -9,7 +9,6 @@ import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnTakenIdentity
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.model.SweptTargetCourse
 import ee.nano.domain.model.SymptomMark
@@ -26,7 +25,6 @@ class LocalDataWipeImpl(private val dao: DiaryDao) : ILocalDataWipe {
     override suspend fun syncedAdoptedOwnCourses(): List<OwnCourseIdentity> = dao.syncedAdoptedOwnCourses()
     override suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = dao.restoreSweptOwnRecord(record)
     override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption = dao.adoptOwnSymptomMark(server)
-    override suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption = dao.adoptOwnQuickMark(server)
     override suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption = dao.adoptOwnDiaryEntry(server)
     override suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption = dao.adoptOwnCourse(server, record)
     override suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption = dao.adoptOwnTakenLog(server, identity)

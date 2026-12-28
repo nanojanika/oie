@@ -485,7 +485,7 @@ class ProfileSyncManager(
     fun isDeletingHere(id: String): Boolean = synchronized(listenerLock) { id in deletionsInProgress }
 
     private suspend fun markRefs(depMarks: DocumentReference): List<DocumentReference> =
-        MARK_COLLECTIONS.flatMap { coll -> depMarks.collection(coll).serverDocs().map { it.reference } }
+        retiredMarkRefs(depMarks) + MARK_COLLECTIONS.flatMap { coll -> depMarks.collection(coll).serverDocs().map { it.reference } }
 
     private suspend fun clearDeletingFlag(depDoc: DocumentReference) {
         try {

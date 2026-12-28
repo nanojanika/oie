@@ -788,16 +788,17 @@ class ProfileSyncManagerTest {
     }
 
     @Test
-    fun `deleteDependent flags the dependent by update, batch-deletes all six mark collections, then the dependent doc, then reports removal`() = runManagerTest {
+    fun `deleteDependent flags the dependent by update, batch-deletes every mark collection and the retired one, then the dependent doc, then reports removal`() = runManagerTest {
         val removed = mutableListOf<String>()
-        MARK_COLLECTIONS.forEach { fake.seed("marks/$PARENT/dependents/$DEP/$it/x-$it") }
+        val collections = listOf(RETIRED_MARK_COLLECTION) + MARK_COLLECTIONS
+        collections.forEach { fake.seed("marks/$PARENT/dependents/$DEP/$it/x-$it") }
         seedDependents()
 
         assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }, { removed += it }))
 
         assertEquals(
             listOf(Write(Op.UPDATE, "users/$PARENT/dependents/$DEP", mapOf("deleting" to true))) +
-                MARK_COLLECTIONS.map { Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/$it/x-$it", batched = true) } +
+                collections.map { Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/$it/x-$it", batched = true) } +
                 Write(Op.DELETE, "users/$PARENT/dependents/$DEP", batched = true),
             fake.writes
         )
@@ -809,7 +810,7 @@ class ProfileSyncManagerTest {
     fun `a failed dependent delete keeps the dependent and reports the error`() = runManagerTest {
         val errors = mutableListOf<String>()
         var removed = 0
-        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
         fake.fail("users/$PARENT/dependents/$DEP")
 
@@ -825,7 +826,7 @@ class ProfileSyncManagerTest {
     fun `a dependent with more than 500 marks is deleted in chunks and a failed second chunk keeps the dependent`() = runManagerTest {
         val errors = mutableListOf<String>()
         var removed = 0
-        val marks = (0 until 501).map { "marks/$PARENT/dependents/$DEP/quickMarks/q%03d".format(it) }
+        val marks = (0 until 501).map { "marks/$PARENT/dependents/$DEP/symptomMarks/q%03d".format(it) }
         marks.forEach { fake.seed(it) }
         seedDependents()
         fake.fail("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.DELETE)
@@ -846,7 +847,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a failed server read of the dependent's marks deletes nothing`() = runManagerTest {
         val errors = mutableListOf<String>()
-        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
         fake.fail("marks/$PARENT/dependents/$DEP/medicationRecords", on = FakeFirestore.On.READ)
 
@@ -874,7 +875,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a cancellation during dependent deletion is rethrown, not reported`() = runManagerTest {
         seedDependents()
-        fake.fail("marks/$PARENT/dependents/$DEP/quickMarks", CancellationException("left the screen"), on = FakeFirestore.On.READ)
+        fake.fail("marks/$PARENT/dependents/$DEP/symptomMarks", CancellationException("left the screen"), on = FakeFirestore.On.READ)
 
         val thrown = runCatching {
             manager.deleteDependent(fake.db, PARENT, DEP, { error("reported: $it") }, { error("removed") })
@@ -971,17 +972,17 @@ class ProfileSyncManagerTest {
 
     @Test
     fun `marks a write recreated during the deletion are swept again, before the local cleanup`() = runManagerTest {
-        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
-        onLastMarkRead { call -> if (call == 1) fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/late"); null }
+        onLastMarkRead { call -> if (call == 1) fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/late"); null }
         var lateGoneAtCleanup: Boolean? = null
 
         assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
-            lateGoneAtCleanup = fake.data("marks/$PARENT/dependents/$DEP/quickMarks/late") == null
+            lateGoneAtCleanup = fake.data("marks/$PARENT/dependents/$DEP/symptomMarks/late") == null
         })
 
         assertEquals(true, lateGoneAtCleanup)
-        assertEquals(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/quickMarks/late", batched = true), fake.writes.last())
+        assertEquals(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/symptomMarks/late", batched = true), fake.writes.last())
     }
 
     @Test
@@ -1000,7 +1001,7 @@ class ProfileSyncManagerTest {
     @Test
     fun `a failed or hanging flag write deletes nothing and reports the error`() = runManagerTest {
         val errors = mutableListOf<String>()
-        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
         fake.fail("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.UPDATE)
 
@@ -1018,14 +1019,14 @@ class ProfileSyncManagerTest {
     @Test
     fun `a dependent doc already deleted elsewhere is not recreated, its marks still go`() = runManagerTest {
         val removed = mutableListOf<String>()
-        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$PARENT/dependents/$DEP/symptomMarks/q1")
         seedDependents()
         fake.remove("users/$PARENT/dependents/$DEP")
 
         assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) { removed += it })
 
         assertNull(fake.data("users/$PARENT/dependents/$DEP"))
-        assertEquals(listOf(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/quickMarks/q1", batched = true)), fake.writes)
+        assertEquals(listOf(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/symptomMarks/q1", batched = true)), fake.writes)
         assertEquals(listOf(DEP), removed)
     }
 
@@ -1033,7 +1034,7 @@ class ProfileSyncManagerTest {
     fun `a failed resumed deletion keeps the flag, a failed own deletion clears it`() = runManagerTest {
         seedDependents()
         fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema", "deleting" to true))
-        fake.fail("marks/$PARENT/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        fake.fail("marks/$PARENT/dependents/$DEP/symptomMarks", on = FakeFirestore.On.READ)
 
         assertFalse(manager.resumeDependentDeletion(fake.db, PARENT, DEP) { error("removed") })
         assertEquals(true, fake.data("users/$PARENT/dependents/$DEP")!!["deleting"])

@@ -1,6 +1,5 @@
 package ee.nano.domain.repository
 
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.SymptomRecord
 import kotlinx.coroutines.flow.Flow
 
@@ -14,8 +13,4 @@ interface ISymptomCatalogRepository {
     suspend fun updateSymptom(record: SymptomRecord)
 
     suspend fun deleteSymptomWithJunctions(record: SymptomRecord)
-
-    fun getAllCustomIcons(): Flow<List<CustomIcon>>
-
-    suspend fun insertCustomIcon(icon: CustomIcon): Long
 }

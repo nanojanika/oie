@@ -18,14 +18,14 @@ class AccountDeletionDocumentsTest {
                 "users/u1/messages/3",
                 "users/u1/dependents/dep",
                 "roleChangeRequests/u1",
-                "marks/u1/quickMarks/not-a-number",
+                "marks/u1/diaryEntries/not-a-number",
             )
         )
 
         assertTrue(docs.has("u1", "symptomMarks", 1L))
         assertTrue(docs.has("dep", "medicationEntries", 2L))
         assertFalse(docs.has("dep", "symptomMarks", 1L), "another person's document under the same id")
-        assertFalse(docs.has("u1", "quickMarks", 1L), "another collection")
+        assertFalse(docs.has("u1", "diaryEntries", 1L), "another collection")
         assertFalse(docs.has("u1", "messages", 3L), "not a mark")
         assertFalse(docs.has("u1", "medicationEntries", 2L))
     }
@@ -56,7 +56,7 @@ class AccountDeletionDocumentsTest {
         val marks = docs.marksOf(
             listOf(
                 "marks/u1/symptomMarks/1", "marks/u1/symptomMarks/2", "marks/u1/medicationEntries/legacy",
-                "marks/u1/dependents/dep/symptomMarks/1", "marks/u1/quickMarks/no-canonical", "users/u1/messages/3",
+                "marks/u1/dependents/dep/symptomMarks/1", "marks/u1/diaryEntries/no-canonical", "users/u1/messages/3",
             )
         )
 
@@ -70,22 +70,22 @@ class AccountDeletionDocumentsTest {
     fun `a document sent again is forgotten for its person only`() {
         docs.deleting(
             listOf(
-                "marks/u1/quickMarks/1", "marks/u1/dependents/dep/quickMarks/1", "marks/u1/symptomMarks/1",
+                "marks/u1/symptomMarks/1", "marks/u1/dependents/dep/symptomMarks/1", "marks/u1/diaryEntries/1",
                 "marks/u1/medicationTakenLogs/9", "marks/u1/dependents/dep/medicationTakenLogs/9",
             )
         )
 
-        docs.sent("u1", "quickMarks", 1L)
+        docs.sent("u1", "symptomMarks", 1L)
         docs.sent("u1", "medicationTakenLogs", 9L)
 
-        assertFalse(docs.has("u1", "quickMarks", 1L))
-        assertTrue(docs.has("dep", "quickMarks", 1L), "another person's document under the same id")
-        assertTrue(docs.has("u1", "symptomMarks", 1L), "another collection")
+        assertFalse(docs.has("u1", "symptomMarks", 1L))
+        assertTrue(docs.has("dep", "symptomMarks", 1L), "another person's document under the same id")
+        assertTrue(docs.has("u1", "diaryEntries", 1L), "another collection")
         assertFalse(docs.has("u1", "medicationTakenLogs", 9L))
         assertTrue(docs.has("dep", "medicationTakenLogs", 9L), "a dependent's fact under the same id")
 
-        docs.deleting(listOf("marks/u1/quickMarks/1"))
-        assertTrue(docs.has("u1", "quickMarks", 1L), "a later deletion records it again")
+        docs.deleting(listOf("marks/u1/symptomMarks/1"))
+        assertTrue(docs.has("u1", "symptomMarks", 1L), "a later deletion records it again")
     }
 
     @Test

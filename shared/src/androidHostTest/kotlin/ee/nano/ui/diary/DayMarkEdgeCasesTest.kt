@@ -71,7 +71,6 @@ class DayMarkEdgeCasesTest {
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
         every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
-        every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
     }
 
     @After

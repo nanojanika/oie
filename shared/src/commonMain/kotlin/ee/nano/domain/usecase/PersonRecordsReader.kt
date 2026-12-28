@@ -67,7 +67,6 @@ class PersonRecordsReader(
         val local = PersonRecords(
             symptomMarks = dayMarks.getSymptomMarksInRange(startDate, endDate, targetUid),
             diaryDetails = localDiaryDetails(startDate, endDate, targetUid, catalog),
-            quickMarks = dayMarks.getQuickMarksInRange(startDate, endDate, targetUid),
             medication = MedicationLayer(courses, medications.getAllMedicationsOnce(targetUid)),
             takenLogs = medications.getMedicationTakenLogsInRange(startDate, endDate, targetUid)
         )
@@ -77,7 +76,6 @@ class PersonRecordsReader(
     private fun ownMirror() = PersonRecords(
         symptomMarks = ownRemoteData.remoteOwnSymptomMarks.value,
         diaryDetails = ownRemoteData.remoteOwnDiaryDetails.value,
-        quickMarks = ownRemoteData.remoteOwnQuickMarks.value,
         medication = MedicationLayer(ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value),
         takenLogs = ownRemoteData.remoteOwnMedicationTakenLogs.value
     )
@@ -85,7 +83,6 @@ class PersonRecordsReader(
     private fun dependentMirror(id: String) = PersonRecords(
         symptomMarks = dependentsData.dependentSymptomMarks.value[id].orEmpty(),
         diaryDetails = dependentsData.dependentDiaryDetails.value[id].orEmpty(),
-        quickMarks = dependentsData.dependentQuickMarks.value[id].orEmpty(),
         medication = MedicationLayer(
             dependentsData.dependentMedicationEntries.value[id].orEmpty(),
             dependentsData.dependentMedicationRecords.value[id].orEmpty()

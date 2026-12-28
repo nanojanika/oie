@@ -129,9 +129,9 @@ class FakeFirestoreTest {
     @Test
     fun `injected failures reach reads and writes and permissionDenied is a rules rejection`() {
         val denied = FakeFirestore.permissionDenied()
-        fake.fail("marks/u/quickMarks/1", denied)
+        fake.fail("marks/u/symptomMarks/1", denied)
         fake.fail("users/u/messages")
-        val doc = db.collection("marks").document("u").collection("quickMarks").document("1")
+        val doc = db.collection("marks").document("u").collection("symptomMarks").document("1")
 
         val write: Task<Void> = doc.set(mapOf("x" to 1))
 

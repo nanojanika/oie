@@ -72,8 +72,7 @@ internal fun TimePicker24hDialog(
     initialHour:   Int,
     initialMinute: Int,
     onConfirm:     (hour: Int, minute: Int) -> Unit,
-    onDismiss:     () -> Unit,
-    note:          String? = null
+    onDismiss:     () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val compactHeight = rememberIsCompactHeight()
@@ -92,13 +91,6 @@ internal fun TimePicker24hDialog(
                 modifier            = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (note != null) {
-                    Text(
-                        text     = note,
-                        style    = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm)
-                    )
-                }
                 if (keyboardEntry) TimeInput(state = pickerState) else TimePicker(state = pickerState)
                 if (!compactHeight) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     IconButton(onClick = { chosenKeyboardEntry = !keyboardEntry }) {

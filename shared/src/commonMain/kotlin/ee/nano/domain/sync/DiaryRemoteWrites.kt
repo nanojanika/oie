@@ -5,7 +5,6 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,10 +16,7 @@ interface DiaryRemoteWrites {
 
     val superseded: Flow<Unit>
 
-    fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false)
 
-    suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)
-    suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long)
     fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean = false)
     suspend fun fetchSymptomMarks(uid: String): List<SymptomMark>
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry)

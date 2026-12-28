@@ -112,9 +112,7 @@ class NoLocationFilteringSourceTest {
         val ALLOWED = listOf(
             "CorrelationViewModel.kt" to "PollenStation.fromIdOrDefault(it.stationId) !in unavailableStations",
             "DiaryEntrySheet.kt" to "selected = station.id == stationId",
-            "QuickMarkLocationDialog.kt" to "selected = station.id == stationId",
-            "SymptomMarkNoteDialog.kt" to "selected = station.id == stationId",
-            "QuickMarkLocationDialog.kt" to "if (stationId != target.stationId)"
+            "SymptomMarkNoteDialog.kt" to "selected = station.id == stationId"
         )
     }
 

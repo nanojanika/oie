@@ -3,7 +3,6 @@ package ee.nano.data.repository.contract
 import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.OwnAdoption
@@ -11,7 +10,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.LocalRow
@@ -25,10 +23,8 @@ import kotlin.test.Test
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnEntryIdentity
 import ee.nano.domain.model.OwnMarkIdentity
-import ee.nano.domain.model.OwnQuickMarkIdentity
 import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.SweptOwnRecord
-import ee.nano.domain.enum.TimeSlot
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertEquals
@@ -48,7 +44,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     override suspend fun seedPerson(targetUid: String?) {
         val dao = database.dao
         dao.insertEntry(DiaryEntry(date = DATE, targetUid = targetUid))
-        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = targetUid))
         dao.insertSymptomMark(SymptomMark(date = DATE, targetUid = targetUid))
         val recordId = dao.insertMedication(MedicationRecord(name = "Rohi $targetUid", isCustom = true, targetUid = targetUid))
         val courseId = dao.insertMedicationEntry(MedicationEntry(medicationId = recordId, startDate = DATE, targetUid = targetUid))
@@ -63,7 +58,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         dao.insertMedication(MedicationRecord(name = "Tsetirisiin"))
         dao.insertSymptom(SymptomRecord(nameEt = "Aevastamine", icon = "🤧"))
         dao.insertSymptom(SymptomRecord(nameEt = "Oma", icon = "✨", isCustom = true))
-        dao.insertCustomIcon(CustomIcon(icon = "🌼"))
     }
 
     override suspend fun rows(): List<LocalRow> {
@@ -95,7 +89,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         val dao = database.dao
         val repo = createRepository()
         dao.insertEntry(DiaryEntry(date = DATE, targetUid = "synced", syncState = SyncState.SYNCED))
-        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = "synced", syncState = SyncState.SYNCED))
         val record = dao.insertMedication(MedicationRecord(name = "Rohi", isCustom = true, targetUid = "synced", syncState = SyncState.SYNCED))
         val course = dao.insertMedicationEntry(MedicationEntry(medicationId = record, startDate = DATE, targetUid = "synced", syncState = SyncState.SYNCED))
         kotlin.test.assertFalse(repo.hasUnsentForTarget("synced"))
@@ -113,7 +106,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
     @Test
     fun `the sweep deletes only the owner's SYNCED rows that are the documents' records - never another phone's record under the same id`() = runTest {
         val dao = database.dao
-        dao.insertQuickMark(QuickMark(id = 3, date = DATE, icon = "🤧", createdAt = 100, syncState = SyncState.SYNCED))
         dao.insertSymptomMark(SymptomMark(id = 3, date = DATE, createdAt = 100, syncState = SyncState.SYNCED))
         dao.insertSymptomMark(SymptomMark(id = 12, date = "2026-09-02", createdAt = 100, syncState = SyncState.PENDING))
         dao.insertEntry(DiaryEntry(id = 3, date = DATE, createdAt = 100, syncState = SyncState.SYNCED))
@@ -125,7 +117,7 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         fun course(createdAt: Long) = OwnCourseIdentity(7, createdAt, "2026-08-01", "Muu")
 
         val others = listOf(
-            OwnQuickMarkIdentity(3, DATE, "🌧", TimeSlot.FULL_DAY, null), OwnMarkIdentity(3, DATE, 200), OwnEntryIdentity(3, DATE, 200),
+            OwnMarkIdentity(3, DATE, 200), OwnEntryIdentity(3, DATE, 200),
             course(200), OwnTakenIdentity(medicationTakenFactId(7, DATE), course(200), DATE),
         )
         assertEquals(emptyList<SweptOwnRecord>(), repository.deleteSyncedOwnRecords(others))
@@ -133,12 +125,11 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(listOf("51"), database.firstColumn("SELECT id FROM medication_taken_log"))
 
         val mine = listOf(
-            OwnQuickMarkIdentity(3, DATE, "🤧", TimeSlot.FULL_DAY, null), OwnMarkIdentity(3, DATE, 100), OwnMarkIdentity(12, "2026-09-02", 100),
+            OwnMarkIdentity(3, DATE, 100), OwnMarkIdentity(12, "2026-09-02", 100),
             OwnEntryIdentity(3, DATE, 100), OwnTakenIdentity(medicationTakenFactId(7, DATE), course(100), DATE),
         )
         val swept = repository.deleteSyncedOwnRecords(mine)
-        assertEquals(4, swept.size)
-        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM quick_marks"))
+        assertEquals(3, swept.size)
         assertEquals(listOf("12"), database.firstColumn("SELECT id FROM symptom_marks"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM medication_taken_log"))
@@ -146,7 +137,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
 
         swept.forEach { repository.restoreSweptOwnRecord(it) }
         assertEquals(listOf("3", "12"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
-        assertEquals(listOf("3"), database.firstColumn("SELECT id FROM quick_marks"))
         assertEquals(listOf("3"), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
         assertEquals(emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
     }
@@ -207,10 +197,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnSymptomMark(SymptomMark(id = 33, date = "2026-10-18", createdAt = 300)))
         assertEquals(listOf("31", "32"), database.firstColumn("SELECT id FROM symptom_marks ORDER BY id"))
 
-        dao.insertQuickMark(QuickMark(id = 41, date = "2026-10-17", icon = "🤧", createdAt = 100, syncState = SyncState.SYNCED))
-        assertEquals(OwnAdoption.WROTE, repository.adoptOwnQuickMark(QuickMark(id = 42, date = "2026-10-17", icon = "🌧", createdAt = 400, updatedAt = 410)))
-        assertEquals(OwnAdoption.SKIPPED, repository.adoptOwnQuickMark(QuickMark(id = 41, date = "2026-10-17", icon = "🌧", createdAt = 999)))
-        assertEquals(listOf("41:🤧", "42:🌧"), database.firstColumn("SELECT id || ':' || icon FROM quick_marks ORDER BY id"))
 
         dao.insertSymptom(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
         val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
@@ -262,19 +248,17 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         val entryId = dao.insertEntry(DiaryEntry(date = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
         dao.insertDiarySymptom(DiarySymptom(entryId, symptomId, 3))
         dao.insertAllergen(AllergenEntry(diaryEntryId = entryId, name = "Kass", category = AllergenCategory.ANIMAL))
-        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = CHILD, syncState = SyncState.PENDING))
         dao.insertSymptomMark(SymptomMark(date = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
         val shared = dao.insertMedication(MedicationRecord(name = "Lapse rohi", isCustom = true, targetUid = CHILD, syncState = SyncState.PENDING))
         dao.insertMedicationEntry(MedicationEntry(medicationId = shared, startDate = DATE, targetUid = CHILD, syncState = SyncState.PENDING))
         dao.insertMedicationEntry(MedicationEntry(medicationId = shared, startDate = DATE))
-        dao.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 5, CHILD, 1L))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 5, CHILD, 1L))
 
         repository.deleteUnlinkedChildData(CHILD)
 
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT target_uid FROM diary_entries"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM diary_symptoms"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT diary_entry_id FROM allergen_entries"))
-        assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM quick_marks"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM symptom_marks"))
         assertEquals(emptyList<String?>(), database.firstColumn("SELECT id FROM pending_remote_cleanups"))
         assertEquals(listOf(null), database.firstColumn("SELECT target_uid FROM medication_entries"))
@@ -288,7 +272,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
 
         val QUERIES: Map<LocalTable, String> = mapOf(
             DIARY_ENTRIES to "SELECT target_uid FROM diary_entries",
-            QUICK_MARKS to "SELECT target_uid FROM quick_marks",
             SYMPTOM_MARKS to "SELECT target_uid FROM symptom_marks",
             MEDICATION_COURSES to "SELECT target_uid FROM medication_entries",
             TAKEN_LOGS to "SELECT e.target_uid FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id",
@@ -296,7 +279,6 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
             PREDEFINED_MEDICATIONS to "SELECT target_uid FROM medication_records WHERE is_custom = 0",
             CUSTOM_SYMPTOMS to "SELECT NULL FROM symptom_records WHERE is_custom = 1",
             PREDEFINED_SYMPTOMS to "SELECT NULL FROM symptom_records WHERE is_custom = 0",
-            CUSTOM_ICONS to "SELECT NULL FROM custom_icons",
             PENDING_CLEANUPS to "SELECT target_uid FROM pending_remote_cleanups",
         )
     }

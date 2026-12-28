@@ -13,7 +13,7 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.testsupport.AppLogRule
@@ -119,13 +119,13 @@ class SyncServiceDependentRoutingTest {
 
     @Test
     fun `a Room-backed write for a person not placed yet sends nothing live and is left to the outbox`() {
-        val wrongDoc = document(mockk<DocumentReference>().also { every { marks.document(DEP) } returns it }, "quickMarks", 77L)
-        val dependentDoc = document(dependentRoot, "quickMarks", 77L)
+        val wrongDoc = document(mockk<DocumentReference>().also { every { marks.document(DEP) } returns it }, "symptomMarks", 77L)
+        val dependentDoc = document(dependentRoot, "symptomMarks", 77L)
         val sent = mutableListOf<SentRecord>()
         scope.backgroundScope.launch { service.uploaded.collect { sent += it } }
         scope.runCurrent()
 
-        service.uploadQuickMark(DEP, QuickMark(id = 77L, date = DAY, icon = "🤧"))
+        service.uploadSymptomMark(DEP, SymptomMark(id = 77L, date = DAY, notes = "🤧"))
         serverListsDependent()
         scope.runCurrent()
 
@@ -133,7 +133,7 @@ class SyncServiceDependentRoutingTest {
         verify(exactly = 0) { dependentDoc.set(any<Map<String, Any?>>()) }
         assertTrue("no row is confirmed: it stays PENDING for the outbox", sent.isEmpty())
 
-        val write = scope.async { service.uploadQuickMarkAwait(DEP, QuickMark(id = 77L, date = DAY, icon = "🤧")) }
+        val write = scope.async { service.uploadSymptomMarkAwait(DEP, SymptomMark(id = 77L, date = DAY, notes = "🤧")) }
         scope.runCurrent()
         assertTrue(write.isCompleted)
         verify(exactly = 1) { dependentDoc.set(any<Map<String, Any?>>()) }
@@ -246,22 +246,22 @@ class SyncServiceDependentRoutingTest {
 
     @Test
     fun `a live write carries the graph clock's send time`() {
-        val doc = document(ownRoot, "quickMarks", 77L)
+        val doc = document(ownRoot, "symptomMarks", 77L)
         val sent = slot<Map<String, Any?>>()
         every { doc.set(capture(sent)) } returns Tasks.forResult(null)
 
-        service.uploadQuickMark(ME, QuickMark(id = 77L, date = DAY, icon = "🤧", updatedAt = 5L))
+        service.uploadSymptomMark(ME, SymptomMark(id = 77L, date = DAY, notes = "🤧", updatedAt = 5L))
 
         assertEquals(clock.nowMillis(), sent.captured["updatedAt"])
     }
 
     @Test
     fun `a mark and a quick unmark reach Firestore in that order`() {
-        val doc = document(ownRoot, "quickMarks", 77L)
+        val doc = document(ownRoot, "symptomMarks", 77L)
 
-        service.uploadQuickMark(ME, QuickMark(id = 77L, date = DAY, icon = "🤧"))
+        service.uploadSymptomMark(ME, SymptomMark(id = 77L, date = DAY, notes = "🤧"))
         verify(exactly = 1) { doc.set(any<Map<String, Any?>>()) }
-        scope.launch { service.deleteQuickMarkRemoteAwait(ME, 77L) }
+        scope.launch { service.deleteSymptomMarkRemoteAwait(ME, 77L) }
         scope.runCurrent()
 
         verifyOrder {

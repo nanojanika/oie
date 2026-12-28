@@ -57,7 +57,6 @@ class ExportCsvGoldenFileJvmTest {
             dayMarkNotesByDate = mapOf("2026-06-23" to "Õhtul hullem, köha", "2026-06-22" to "ainult märkus"),
             symptomsByDate = mapOf("2026-06-21" to listOf("Aevastamine", "Nohu, tugev"), "2026-06-22" to listOf("Köha")),
             allergensByDate = mapOf("2026-06-21" to listOf(AllergenEvent("Kass", 3), AllergenEvent("Tolm \"kodu\"", 1))),
-            quickMarksByDate = mapOf("2026-06-22" to listOf("🤧 Hommik", "😴 14:00")),
             medicationPeriods = listOf(
                 MedicationPeriodDisplay(
                     medicationName = "Tsetirisiin (Zyrtec)",

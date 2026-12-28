@@ -29,10 +29,9 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
-import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.medicationTakenFactId
@@ -125,17 +124,17 @@ class OutboxFlusherTest {
     fun `a write made while signed out waits, and the sign-in sends it and marks it synced`() = outboxTest {
         val flusher = flusher()
         flusher.start()
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         runCurrent()
 
         assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
-        assertEquals(listOf("Quick" to id), pending())
+        assertEquals(listOf("Symptom" to id), pending())
 
         sync.currentUid.value = ME
         runCurrent()
 
-        val stored = dao.getQuickMarksForDate(DAY, null).single()
-        assertEquals(listOf(FakeSyncRoles.Call("uploadQuickMarkAwait", listOf(ME, stored.copy(syncState = SyncState.PENDING)))), sync.calls)
+        val stored = dao.getSymptomMarkForDate(DAY, null)!!
+        assertEquals(listOf(FakeSyncRoles.Call("uploadSymptomMarkAwait", listOf(ME, stored.copy(syncState = SyncState.PENDING)))), sync.calls)
         assertEquals(SyncState.SYNCED, stored.syncState)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
     }
@@ -190,20 +189,20 @@ class OutboxFlusherTest {
     @Test
     fun `a row written again during its send stays pending and is sent once more`() = outboxTest {
         sync.currentUid.value = ME
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         var edited = false
         sync.duringAwait = {
             if (!edited) {
                 edited = true
-                dayMarks.updateQuickMark(dao.getQuickMarksForDate(DAY, null).single().copy(icon = "🌈"))
+                dayMarks.updateSymptomMark(dao.getSymptomMarkForDate(DAY, null)!!.copy(notes = "🌈"))
             }
         }
 
         flusher().flushOutbox().join()
         runCurrent()
 
-        assertEquals(listOf("🤧", "🌈"), sent("uploadQuickMarkAwait").map { (it.args[1] as QuickMark).icon })
-        assertEquals(SyncState.SYNCED, dao.getQuickMarksForDate(DAY, null).single { it.id == id }.syncState)
+        assertEquals(listOf("🤧", "🌈"), sent("uploadSymptomMarkAwait").map { (it.args[1] as SymptomMark).notes })
+        assertEquals(SyncState.SYNCED, dao.getSymptomMarkById(id)!!.syncState)
     }
 
     @Test
@@ -284,11 +283,11 @@ class OutboxFlusherTest {
 
     @Test
     fun `an accepted live upload confirms its row, so the next flush has nothing to send`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         flusher().start()
         runCurrent()
 
-        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!.copy(updatedAt = 123_456)))
+        sync.uploaded.emit(SentRecord.Symptom(dao.getSymptomMarkById(id)!!.copy(updatedAt = 123_456)))
         runCurrent()
         assertEquals(emptyList<Pair<String, Long>>(), pending())
 
@@ -390,14 +389,13 @@ class OutboxFlusherTest {
         sync.duringAwait = {
             if (!wroteMore) {
                 wroteMore = true
-                dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+                dayMarks.insertSymptomMark(SymptomMark(id = 11, date = OTHER_DAY, notes = "🤧", createdAt = 500))
             }
         }
 
         assertEquals(DrainResult.CLEAR, flusher().drain())
 
-        assertEquals(1, sent("uploadSymptomMarkAwait").size)
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(2, sent("uploadSymptomMarkAwait").size)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
         assertEquals(0, outbox.observePendingCount().first())
     }
@@ -418,7 +416,7 @@ class OutboxFlusherTest {
         sync.currentUid.value = ME
         dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
         dayMarks.insertSymptomMark(SymptomMark(id = 71, date = DAY, targetUid = CHILD))
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = OTHER_DAY, notes = "🤧", createdAt = 500))
         sync.duringAwait = { call -> if ((call.args[1] as? SymptomMark)?.id == 70L) throw FakeFirestore.permissionDenied() }
 
         assertEquals(DrainResult.LEFT, flusher().drain())
@@ -426,7 +424,7 @@ class OutboxFlusherTest {
         runCurrent()
 
         assertTrue(sync.writeRejected.value)
-        assertEquals("the refused row is not sent again by a later pass or a timer", 1, sent("uploadSymptomMarkAwait").size)
+        assertEquals("the refused row is not sent again by a later pass or a timer", listOf(11L, 70L), sent("uploadSymptomMarkAwait").map { (it.args[1] as SymptomMark).id }.sorted())
         assertEquals(listOf("Symptom" to 70L, "Symptom" to 71L), pending())
     }
 
@@ -515,15 +513,15 @@ class OutboxFlusherTest {
 
     @Test
     fun `a restored row whose newer server copy cannot be read is not written but marked synced, so the newer copy wins`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
-        val stamp = dao.getQuickMarksForDate(DAY, null).single().updatedAt
-        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.QUICK_MARKS, id) to stamp + 1)
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
+        val stamp = dao.getSymptomMarkForDate(DAY, null)!!.updatedAt
+        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.SYMPTOM_MARKS, id) to stamp + 1)
         sync.currentUid.value = ME
 
         assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
-        assertEquals(listOf(FakeSyncRoles.Call("serverCopy", listOf(ME, SyncedCollection.QUICK_MARKS, id))), sync.calls)
-        assertEquals(SyncState.SYNCED, dao.getQuickMarksForDate(DAY, null).single().syncState)
+        assertEquals(listOf(FakeSyncRoles.Call("serverCopy", listOf(ME, SyncedCollection.SYMPTOM_MARKS, id))), sync.calls)
+        assertEquals(SyncState.SYNCED, dao.getSymptomMarkForDate(DAY, null)!!.syncState)
     }
 
     @Test
@@ -556,64 +554,64 @@ class OutboxFlusherTest {
 
     @Test
     fun `a restored row is not sent while the server cannot be read`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         sync.serverStampFailure = IllegalStateException("offline")
         sync.currentUid.value = ME
 
         assertEquals(DrainResult.RETRY, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
         assertEquals(listOf("serverCopy"), sync.callNames())
-        assertEquals(listOf("Quick" to id), pending())
+        assertEquals(listOf("Symptom" to id), pending())
     }
 
     @Test
     fun `a restored row whose person's namespace is not known yet is retried, not marked synced`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         sync.serverStampFailure = DependentTargetResolver.DependentsNotLoadedException()
         sync.currentUid.value = ME
 
         assertEquals(DrainResult.RETRY, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
         assertEquals(listOf("serverCopy"), sync.callNames())
-        assertEquals(listOf("Quick" to id), pending())
+        assertEquals(listOf("Symptom" to id), pending())
     }
 
     @Test
     fun `a row written on this install is sent unchecked, also a restored row edited here, though its server copy is newer`() = outboxTest {
-        val restored = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val restored = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         clock = INSTALLED + 1
-        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
-        dayMarks.updateQuickMark(dao.getQuickMarksForDate(DAY, null).single().copy(icon = "🌧"))
-        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.QUICK_MARKS, restored) to INSTALLED + 1_000)
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = OTHER_DAY))
+        dayMarks.updateSymptomMark(dao.getSymptomMarkForDate(DAY, null)!!.copy(notes = "🌧"))
+        sync.serverStamps = mapOf(Triple(ME, SyncedCollection.SYMPTOM_MARKS, restored) to INSTALLED + 1_000)
         sync.currentUid.value = ME
 
         assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
-        assertEquals(listOf("uploadQuickMarkAwait", "uploadSymptomMarkAwait"), sync.callNames().sorted())
+        assertEquals(listOf("uploadSymptomMarkAwait", "uploadSymptomMarkAwait"), sync.callNames().sorted())
     }
 
     @Test
     fun `the check closes once no restored row is left, and a later start reads nothing`() = outboxTest {
         val dir = Files.createTempDirectory("no_backup").toFile()
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         sync.currentUid.value = ME
 
         assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED, dir)).drain())
         assertTrue("the emptied queue wrote the marker", File(dir, "checked").exists())
         sync.calls.clear()
-        dayMarks.insertQuickMark(QuickMark(id = 12, date = "2026-06-16", icon = "🤧", createdAt = 600))
+        dayMarks.insertSymptomMark(SymptomMark(id = 12, date = "2026-06-16", notes = "🤧", createdAt = 600))
         assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(Long.MAX_VALUE, dir)).drain())
 
-        assertEquals("a marked install reads nothing, whatever the stamps", listOf("uploadQuickMarkAwait"), sync.callNames())
+        assertEquals("a marked install reads nothing, whatever the stamps", listOf("uploadSymptomMarkAwait"), sync.callNames())
     }
 
     @Test
-    fun `a superseded restored quick mark and day mark take the server's copy in Room under their own identity`() = outboxTest {
-        val quickId = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+    fun `two superseded restored day marks take the server's copy in Room under their own identity`() = outboxTest {
+        val otherId = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = OTHER_DAY, notes = "🤧", createdAt = 500))
         val markId = dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY, notes = "vana", createdAt = 600))
         sync.serverCopies = mapOf(
-            Triple(ME, SyncedCollection.QUICK_MARKS, quickId) to
-                ServerCopy.Quick(QuickMark(id = quickId, date = "2026-01-01", icon = "🌧", createdAt = 9_999, stationId = 2, targetUid = "server", updatedAt = SERVER_STAMP)),
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, otherId) to
+                ServerCopy.Symptom(SymptomMark(id = otherId, date = "2026-01-01", notes = "🌧", createdAt = 9_999, stationId = 2, targetUid = "server", updatedAt = SERVER_STAMP)),
             Triple(ME, SyncedCollection.SYMPTOM_MARKS, markId) to
                 ServerCopy.Symptom(SymptomMark(id = markId, date = "2026-01-01", notes = "uus", createdAt = 9_999, updatedAt = SERVER_STAMP))
         )
@@ -623,8 +621,8 @@ class OutboxFlusherTest {
 
         assertEquals("nothing is written remotely", listOf("serverCopy", "serverCopy"), sync.callNames())
         assertEquals(
-            QuickMark(id = quickId, date = DAY, icon = "🌧", createdAt = 500, stationId = 2, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
-            dao.getQuickMarkById(quickId)
+            SymptomMark(id = otherId, date = OTHER_DAY, notes = "🌧", createdAt = 500, stationId = 2, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getSymptomMarkById(otherId)
         )
         assertEquals(
             SymptomMark(id = markId, date = DAY, notes = "uus", createdAt = 600, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
@@ -750,14 +748,14 @@ class OutboxFlusherTest {
     @Test
     fun `a flush that supersedes the last restored row reads the queue again and closes the check`() = outboxTest {
         val dir = Files.createTempDirectory("no_backup").toFile()
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         sync.serverCopies = mapOf(
-            Triple(ME, SyncedCollection.QUICK_MARKS, id) to ServerCopy.Quick(QuickMark(id = id, date = DAY, icon = "🌧", updatedAt = SERVER_STAMP))
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, id) to ServerCopy.Symptom(SymptomMark(id = id, date = DAY, notes = "🌧", updatedAt = SERVER_STAMP))
         )
         sync.currentUid.value = ME
 
         flusher(restoreCheck = openRestoreCheck(INSTALLED, dir)).flushOutbox().join()
-        assertEquals("🌧", dao.getQuickMarkById(id)!!.icon)
+        assertEquals("🌧", dao.getSymptomMarkById(id)!!.notes)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
         advanceUntilIdle()
 
@@ -767,14 +765,14 @@ class OutboxFlusherTest {
 
     @Test
     fun `a restored row written again while its server copy was read keeps the new write and sends it`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         sync.serverCopies = mapOf(
-            Triple(ME, SyncedCollection.QUICK_MARKS, id) to ServerCopy.Quick(QuickMark(id = id, date = DAY, icon = "🌧", updatedAt = SERVER_STAMP))
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, id) to ServerCopy.Symptom(SymptomMark(id = id, date = DAY, notes = "🌧", updatedAt = SERVER_STAMP))
         )
         val editingFirst = object : IOutboxRepository by outbox {
             override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy): Boolean {
                 clock = INSTALLED + 1
-                dayMarks.updateQuickMark(dao.getQuickMarkById(id)!!.copy(icon = "🌸"))
+                dayMarks.updateSymptomMark(dao.getSymptomMarkById(id)!!.copy(notes = "🌸"))
                 return outbox.adoptServerCopy(row, copy)
             }
         }
@@ -782,34 +780,34 @@ class OutboxFlusherTest {
 
         assertEquals(DrainResult.CLEAR, flusher(editingFirst, openRestoreCheck(INSTALLED)).drain())
 
-        assertEquals(listOf("serverCopy", "uploadQuickMarkAwait"), sync.callNames())
-        val stored = dao.getQuickMarkById(id)!!
-        assertEquals("🌸" to SyncState.SYNCED, stored.icon to stored.syncState)
+        assertEquals(listOf("serverCopy", "uploadSymptomMarkAwait"), sync.callNames())
+        val stored = dao.getSymptomMarkById(id)!!
+        assertEquals("🌸" to SyncState.SYNCED, stored.notes to stored.syncState)
     }
 
     @Test
     fun `a pass while an account deletion runs writes nothing, and the end of a deletion that kept the account sends the rows`() = outboxTest {
         sync.currentUid.value = ME
         val flusher = flusher()
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         val release = deletion()
 
         flusher.flushOutbox().join()
         assertEquals("the worker leaves the rows", DrainResult.LEFT, flusher.drain())
         runCurrent()
         assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
-        assertEquals(listOf("Quick" to id), pending())
+        assertEquals(listOf("Symptom" to id), pending())
 
         release.complete(Unit)
         runCurrent()
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
     }
 
     @Test
     fun `a deletion that starts after the pass read the queue stops the write the pass had not made yet`() = outboxTest {
         sync.currentUid.value = ME
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         var release: CompletableDeferred<Unit>? = null
         val deletionStartsBeforeTheWrite = object : IOutboxRepository by outbox {
             override suspend fun isUnchanged(row: OutboxRow): Boolean {
@@ -822,28 +820,28 @@ class OutboxFlusherTest {
         assertEquals("the worker leaves the row", DrainResult.LEFT, flusher.drain())
         runCurrent()
         assertTrue(sync.calls.isEmpty())
-        assertEquals(listOf("Quick" to id), pending())
+        assertEquals(listOf("Symptom" to id), pending())
 
         release!!.complete(Unit)
         runCurrent()
-        assertEquals("sent once the deletion ended with the account kept", 1, sent("uploadQuickMarkAwait").size)
+        assertEquals("sent once the deletion ended with the account kept", 1, sent("uploadSymptomMarkAwait").size)
     }
 
     @Test
     fun `a deletion waits for a send in flight, and its row is marked before the deletion reads`() = outboxTest {
         sync.currentUid.value = ME
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         val server = CompletableDeferred<Unit>()
         sync.duringAwait = { server.await() }
         val flush = flusher().flushOutbox()
         runCurrent()
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
 
         var syncStateAtRead: SyncState? = null
         val deletion = backgroundScope.async {
             guard.runIfFree(false) {
                 guard.awaitWritesBeforeReading {}
-                syncStateAtRead = dao.getQuickMarkById(id)!!.syncState
+                syncStateAtRead = dao.getSymptomMarkById(id)!!.syncState
                 true
             }
         }
@@ -857,7 +855,7 @@ class OutboxFlusherTest {
 
     @Test
     fun `after a deletion whose local wipe failed no row goes to the next account in this process`() = outboxTest {
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         deletion(finish = true, wipeFailed = true).complete(Unit)
         runCurrent()
         sync.currentUid.value = "new-anonymous"
@@ -877,34 +875,34 @@ class OutboxFlusherTest {
         sync.currentUid.value = ME
         val flusher = flusher()
         flusher.start()
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         runCurrent()
         assertEquals(emptyList<Pair<String, Long>>(), pending())
         sync.calls.clear()
         val release = deletion()
         runCurrent()
 
-        assertEquals(setOf(id), outbox.requeueSyncedRecords(null, SyncedCollection.QUICK_MARKS, setOf(id)))
+        assertEquals(setOf(id), outbox.requeueSyncedRecords(null, SyncedCollection.SYMPTOM_MARKS, setOf(id)))
         runCurrent()
         assertEquals("nothing is sent while the deletion runs", emptyList<FakeSyncRoles.Call>(), sync.calls)
 
         release.complete(Unit)
         runCurrent()
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
     }
 
     @Test
     fun `an upload acknowledged while an account deletion runs leaves its row pending`() = outboxTest {
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         flusher().start()
         runCurrent()
         val release = deletion()
 
-        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        sync.uploaded.emit(SentRecord.Symptom(dao.getSymptomMarkById(id)!!))
         runCurrent()
 
-        assertEquals("the deletion may have queued it again before deleting its document", listOf("Quick" to id), pending())
+        assertEquals("the deletion may have queued it again before deleting its document", listOf("Symptom" to id), pending())
         release.complete(Unit)
     }
 
@@ -912,39 +910,39 @@ class OutboxFlusherTest {
     fun `a row sent again after a failed deletion is no longer taken for that deletion's delete`() = outboxTest {
         sync.currentUid.value = ME
         sync.dependents.value = listOf(DependentPerson(DEP, "Isa", "👴", 0))
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
-        dayMarks.insertQuickMark(QuickMark(id = 12, date = "2026-06-16", icon = "🤧", createdAt = 600, targetUid = DEP))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 12, date = "2026-06-16", notes = "🤧", createdAt = 600, targetUid = DEP))
         guard.deletedDocuments.deleting(
-            listOf("marks/$ME/quickMarks/$id", "marks/$ME/dependents/$DEP/quickMarks/12", "marks/$ME/symptomMarks/$id")
+            listOf("marks/$ME/symptomMarks/$id", "marks/$ME/dependents/$DEP/symptomMarks/12", "marks/$ME/diaryEntries/$id")
         )
 
         assertEquals(DrainResult.CLEAR, flusher().drain())
 
-        assertFalse("its document is on the server again", guard.deletedDocuments.has(ME, "quickMarks", id))
-        assertFalse("a dependent's row by the dependent's id", guard.deletedDocuments.has(DEP, "quickMarks", 12L))
-        assertTrue("another collection's document under the same id stays recorded", guard.deletedDocuments.has(ME, "symptomMarks", id))
+        assertFalse("its document is on the server again", guard.deletedDocuments.has(ME, "symptomMarks", id))
+        assertFalse("a dependent's row by the dependent's id", guard.deletedDocuments.has(DEP, "symptomMarks", 12L))
+        assertTrue("another collection's document under the same id stays recorded", guard.deletedDocuments.has(ME, "diaryEntries", id))
     }
 
     @Test
     fun `a confirmed live upload forgets no record - an ack processed late may be of a write the deletion deleted`() = outboxTest {
         sync.currentUid.value = ME
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         flusher().start()
         runCurrent()
         assertEquals("sent and synced", emptyList<Pair<String, Long>>(), pending())
-        guard.deletedDocuments.deleting(listOf("marks/$ME/quickMarks/$id"))
+        guard.deletedDocuments.deleting(listOf("marks/$ME/symptomMarks/$id"))
         val release = deletion()
         runCurrent()
-        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        sync.uploaded.emit(SentRecord.Symptom(dao.getSymptomMarkById(id)!!))
         runCurrent()
-        assertTrue("while a deletion runs the upload may be of a document it deletes", guard.deletedDocuments.has(ME, "quickMarks", id))
+        assertTrue("while a deletion runs the upload may be of a document it deletes", guard.deletedDocuments.has(ME, "symptomMarks", id))
         release.complete(Unit)
         runCurrent()
 
-        sync.uploaded.emit(SentRecord.Quick(dao.getQuickMarkById(id)!!))
+        sync.uploaded.emit(SentRecord.Symptom(dao.getSymptomMarkById(id)!!))
         runCurrent()
 
-        assertTrue("only the outbox's own send forgets it", guard.deletedDocuments.has(ME, "quickMarks", id))
+        assertTrue("only the outbox's own send forgets it", guard.deletedDocuments.has(ME, "symptomMarks", id))
     }
 
     @Test
@@ -954,15 +952,15 @@ class OutboxFlusherTest {
         flusher.start()
         runCurrent()
         val release = deletion()
-        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val id = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         runCurrent()
         assertTrue(sync.calls.isEmpty())
 
         release.complete(Unit)
         runCurrent()
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
-        assertEquals(id, dao.getQuickMarkById(id)!!.id)
+        assertEquals(id, dao.getSymptomMarkById(id)!!.id)
     }
 
     @Test
@@ -970,10 +968,10 @@ class OutboxFlusherTest {
         deletion(finish = true).complete(Unit)
         runCurrent()
         sync.currentUid.value = "new-anonymous"
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
 
         assertEquals(DrainResult.CLEAR, flusher().drain())
-        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
     }
 
     private fun TestScope.restartAfterDeletion(phase: AccountDeletionMarker.Phase, finish: suspend () -> Unit) {
@@ -985,7 +983,7 @@ class OutboxFlusherTest {
 
     @Test
     fun `after a restart the deleted account's pending rows are wiped before the queue sends, and the next account's rows go`() = outboxTest {
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         val wipe = CompletableDeferred<Unit>()
         restartAfterDeletion(AccountDeletionMarker.Phase.LOCAL) {
             wipe.await()
@@ -1007,14 +1005,14 @@ class OutboxFlusherTest {
         assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
 
-        val next = dayMarks.insertQuickMark(QuickMark(id = 12, date = DAY, icon = "🌸", createdAt = 600))
+        val next = dayMarks.insertSymptomMark(SymptomMark(id = 12, date = DAY, notes = "🌸", createdAt = 600))
         assertEquals(DrainResult.CLEAR, flusher.drain())
-        assertEquals(listOf(next), sent("uploadQuickMarkAwait").map { (it.args.last() as QuickMark).id })
+        assertEquals(listOf(next), sent("uploadSymptomMarkAwait").map { (it.args.last() as SymptomMark).id })
     }
 
     @Test
     fun `after a restart whose wipe fails again no row of the deleted account goes to the next one`() = outboxTest {
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "🤧", createdAt = 500))
         restartAfterDeletion(AccountDeletionMarker.Phase.LOCAL) { guard.localWipeFailed() }
         runCurrent()
         assertFalse(guard.running.value)
@@ -1035,6 +1033,7 @@ class OutboxFlusherTest {
         const val CHILD = "kid"
         const val DEP = "dep1"
         const val DAY = "2026-06-15"
+        const val OTHER_DAY = "2026-06-17"
         const val INSTALLED = 10_000L
         const val SERVER_STAMP = 5_000L
     }

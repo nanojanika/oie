@@ -86,7 +86,6 @@ fun UnifiedDiaryCalendar(
                     isMarked     = !day.isPadding && day.dateStr in markedDates,
                     extraDiary   = !day.isPadding && day.dateStr in state.activeRemoteDiaryDates,
                     extraSymptomIcons = if (day.isPadding) emptyList() else state.activeRemoteSymptomIconsByDate[day.dateStr].orEmpty(),
-                    extraQuickIcons   = if (day.isPadding) emptyList() else state.activeRemoteQuickMarksByDate[day.dateStr].orEmpty(),
                     modifier     = cellModifier,
                     weekdayLabel = weekdayLabel,
                     onClick      = { if (!day.isPadding) actions.onDayTap(day.dateStr) }
@@ -110,7 +109,6 @@ internal fun UnifiedDayCell(
     isMarked: Boolean,
     extraDiary: Boolean,
     extraSymptomIcons: List<String>,
-    extraQuickIcons: List<String>,
     modifier: Modifier = Modifier,
     weekdayLabel: String? = null,
     onClick: () -> Unit
@@ -120,14 +118,12 @@ internal fun UnifiedDayCell(
     val lang = LocalAppLanguage.current
     val showsDiary = day.hasDiaryEntry || extraDiary
     val symptomIcons = (day.symptomIcons + extraSymptomIcons).distinct()
-    val quickIcons = day.quickMarkIcons + extraQuickIcons
     val description = if (day.isPadding) null else calendarDayDescription(
         day            = day,
         lang           = lang,
         isMarked       = isMarked,
         hasDiaryEntry  = showsDiary,
-        symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList(),
-        quickMarkIcons = quickIcons
+        symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList()
     )
     val interactions = remember { MutableInteractionSource() }
     Box(
@@ -156,7 +152,7 @@ internal fun UnifiedDayCell(
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) MedicationLeftStrip(medications = day.activeMedications)
         if (!day.isPadding) {
-            UnifiedDayMarks(day, isMarked, showsDiary, symptomIcons, quickIcons, cellLayout.compactHeight, describedByCell = description != null)
+            UnifiedDayMarks(day, isMarked, showsDiary, symptomIcons, cellLayout.compactHeight, describedByCell = description != null)
         }
         weekdayLabel?.let { WeekdayLabel(it, describedByCell = description != null) }
     }
@@ -168,7 +164,6 @@ private fun UnifiedDayMarks(
     isMarked: Boolean,
     showsDiary: Boolean,
     symptomIcons: List<String>,
-    quickIcons: List<String>,
     compactHeight: Boolean,
     describedByCell: Boolean
 ) {
@@ -195,7 +190,6 @@ private fun UnifiedDayMarks(
             }
         }
         if (symptomIcons.size > 1) CalendarIconRow(icons = symptomIcons, describedByCell = describedByCell)
-        if (quickIcons.isNotEmpty()) CalendarIconRow(icons = quickIcons, describedByCell = describedByCell)
         if (day.activeMedications.isNotEmpty()) {
             Text(text = "💊", fontSize = EmojiSize.CellMedication, modifier = Modifier.describedByParent(describedByCell))
         }

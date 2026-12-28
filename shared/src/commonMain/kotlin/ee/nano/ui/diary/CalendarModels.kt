@@ -10,7 +10,6 @@ import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PollenMeasurement
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomRecord
 
 data class MedicationDayInfo(
@@ -28,7 +27,6 @@ data class CalendarDay(
     val hasDiaryEntry: Boolean = false,
     val isToday: Boolean = false,
     val isPadding: Boolean = false,
-    val quickMarkIcons: List<String> = emptyList(),
     val symptomIcons: List<String> = emptyList(),
     val activeMedications: List<MedicationDayInfo> = emptyList()
 )
@@ -51,7 +49,6 @@ data class DiaryInitialData(
     val initialSelectedSymptoms: Map<Long, Int?>,
     val initialAllergens: List<AllergenEntry>,
     val pollenSummary: List<PollenMeasurement>,
-    val quickMarks: List<QuickMark> = emptyList(),
     val activeMedications: List<MedicationDayInfo> = emptyList(),
     val stationId: Int = PollenStation.DEFAULT.id,
     val syncedSymptomRecords: List<SymptomRecord> = emptyList(),
@@ -61,7 +58,6 @@ data class DiaryInitialData(
 data class SyncedDayRows(
     val ownerUid: String?,
     val diaryDetails: List<DiaryEntryWithDetails> = emptyList(),
-    val quickMarks: List<QuickMark> = emptyList(),
     val medicationEntries: List<MedicationEntry> = emptyList(),
     val medicationRecords: List<MedicationRecord> = emptyList()
 )

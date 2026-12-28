@@ -24,8 +24,7 @@ fun calendarDayDescription(
     lang: AppLanguage,
     isMarked: Boolean = false,
     hasDiaryEntry: Boolean = false,
-    symptomIcons: List<String> = emptyList(),
-    quickMarkIcons: List<String> = emptyList()
+    symptomIcons: List<String> = emptyList()
 ): String {
     val parts = mutableListOf(DateUtils.formatFullDate(day.dateStr, lang))
     if (day.isToday) parts += AppStrings.get("forecast.day.today", lang)
@@ -33,7 +32,6 @@ fun calendarDayDescription(
     pollenLevelLabel(day.pollenMaxSeverity, lang)?.let { parts += it }
     if (hasDiaryEntry) parts += AppStrings.get("calendar.legend.diary_entry", lang)
     symptomIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
-    quickMarkIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
     listOf(
         ACTIVE    to "calendar.legend.medication",
         COMPLETED to "entry.medications",

@@ -20,13 +20,13 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ILocalDataWipe
@@ -102,20 +102,19 @@ class SyncServiceDeletionTest {
     }
 
     @Test
-    fun `deleting a dependent removes all six collections, the doc, Room rows and flows`() = runTest {
+    fun `deleting a dependent removes every mark collection and the retired one, the doc, Room rows and flows`() = runTest {
         setCurrentUid(PARENT)
-        MARK_COLLECTIONS.forEach { store.seed("marks/$PARENT/dependents/$DEP/$it", "x-$it") }
+        (MARK_COLLECTIONS + RETIRED_MARK_COLLECTION).forEach { store.seed("marks/$PARENT/dependents/$DEP/$it", "x-$it") }
         seedDependentState()
 
         assertTrue(syncService.deleteDependent(PARENT, DEP))
 
-        val expected = MARK_COLLECTIONS.map { "marks/$PARENT/dependents/$DEP/$it/x-$it" } + "users/$PARENT/dependents/$DEP"
+        val expected = (MARK_COLLECTIONS + RETIRED_MARK_COLLECTION).map { "marks/$PARENT/dependents/$DEP/$it/x-$it" } + "users/$PARENT/dependents/$DEP"
         assertEquals(expected.toSet(), store.deleted.toSet())
         coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         assertTrue(syncService.dependents.value.isEmpty())
         assertEquals("users/$PARENT/dependents/$DEP", store.deleted.last())
         assertFalse(DEP in syncService.dependentSymptomMarks.value)
-        assertFalse(DEP in syncService.dependentQuickMarks.value)
         assertFalse(DEP in syncService.dependentDiaryDetails.value)
         assertFalse(DEP in syncService.dependentMedicationEntries.value)
         assertNull(syncService.lastError.value)
@@ -132,7 +131,7 @@ class SyncServiceDeletionTest {
 
         coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
-        assertTrue(DEP in syncService.dependentQuickMarks.value)
+        assertTrue(DEP in syncService.dependentSymptomMarks.value)
         assertTrue(DEP in syncService.dependentDiaryDetails.value)
         assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
     }
@@ -188,7 +187,7 @@ class SyncServiceDeletionTest {
         assertTrue(syncService.deleteDependent(PARENT, DEP))
 
         assertTrue(syncService.dependents.value.isEmpty())
-        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertFalse(DEP in syncService.dependentSymptomMarks.value)
         assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
     }
 
@@ -198,6 +197,7 @@ class SyncServiceDeletionTest {
 
         assertTrue(syncService.deleteAccount())
 
+        val ownedCollections = MARK_COLLECTIONS + RETIRED_MARK_COLLECTION
         val expected = listOf(
             "users/$UID/profile/data",
             "users/$UID/linkedChildren/kid", "users/kid/linkedParents/$UID",
@@ -206,8 +206,8 @@ class SyncServiceDeletionTest {
             "users/$UID/messages/m1",
             "users/par/messages/role_request_$UID", "users/par/messages/delete_request_$UID",
             "users/$UID/dependents/$DEP"
-        ) + MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } +
-            MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
+        ) + ownedCollections.map { "marks/$UID/$it/own-$it" } +
+            ownedCollections.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
         assertEquals(expected.toSet(), store.deleted.toSet())
         val order = store.deleted
         val lastData = order.indexOf("accountDeletionRequests/$UID")
@@ -262,7 +262,7 @@ class SyncServiceDeletionTest {
 
         assertFalse(syncService.deleteAccount())
 
-        assertTrue("marks/$UID/quickMarks/own-quickMarks" in store.deleted)
+        assertTrue("marks/$UID/symptomMarks/own-symptomMarks" in store.deleted)
         assertFalse(store.deleted.any { it.startsWith("users/$UID/dependents/") || "/linked" in it || it.endsWith("profile/data") })
         assertLocalDataKept()
     }
@@ -347,7 +347,7 @@ class SyncServiceDeletionTest {
             assertEquals(rows, outbox.pending)
             val writtenBack = MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } + MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
             assertEquals("failing at $failing", writtenBack.toSet(), store.sets.filter { it.startsWith("marks/") }.toSet())
-            assertEquals("written back as read", mapOf("doc" to "own-quickMarks"), store.setData["marks/$UID/quickMarks/own-quickMarks"])
+            assertEquals("written back as read", mapOf("doc" to "own-symptomMarks"), store.setData["marks/$UID/symptomMarks/own-symptomMarks"])
             verify(exactly = if (failing >= 2) 1 else 0) { profileStore.addDependentsToAdopt(setOf(DEP)) }
             assertLocalDataKept()
         }
@@ -375,8 +375,8 @@ class SyncServiceDeletionTest {
         resendAccount(outbox)
         store.seed("users/$UID/dependents", "flagged")
         store.flaggedDependents += "flagged"
-        store.seed("marks/$UID/dependents/flagged/quickMarks", "41", "own-of-flagged")
-        outbox.synced += FakeOutboxRepository.Record("flagged", SyncedCollection.QUICK_MARKS, 41L)
+        store.seed("marks/$UID/dependents/flagged/symptomMarks", "41", "own-of-flagged")
+        outbox.synced += FakeOutboxRepository.Record("flagged", SyncedCollection.SYMPTOM_MARKS, 41L)
         every { profileStore.getPersonName(DEP) } returns null
         store.failCommitAt = 3
 
@@ -387,7 +387,7 @@ class SyncServiceDeletionTest {
         verify { profileStore.savePersonAvatar(DEP, "avatar-$DEP") }
         assertTrue("its rows are not queued", outbox.requeueCalls.none { it.first == "flagged" })
         assertFalse("its marks are not written back", store.sets.any { "/flagged/" in it })
-        assertTrue("its marks were deleted", "marks/$UID/dependents/flagged/quickMarks/own-of-flagged" in store.deleted)
+        assertTrue("its marks were deleted", "marks/$UID/dependents/flagged/symptomMarks/own-of-flagged" in store.deleted)
     }
 
     @Test
@@ -423,12 +423,12 @@ class SyncServiceDeletionTest {
         val outbox = FakeOutboxRepository()
         resendAccount(outbox)
         every { profileStore.dependentsToAdopt() } returns setOf("relisting")
-        store.seed("marks/$UID/dependents/relisting/quickMarks", "31")
+        store.seed("marks/$UID/dependents/relisting/symptomMarks", "31")
 
         assertTrue(syncService.deleteAccount())
 
-        assertTrue("marks/$UID/dependents/relisting/quickMarks/31" in store.deleted)
-        assertTrue("its rows are queued too", ("relisting" to SyncedCollection.QUICK_MARKS) in outbox.requeueCalls)
+        assertTrue("marks/$UID/dependents/relisting/symptomMarks/31" in store.deleted)
+        assertTrue("its rows are queued too", ("relisting" to SyncedCollection.SYMPTOM_MARKS) in outbox.requeueCalls)
     }
 
     @Test
@@ -657,7 +657,7 @@ class SyncServiceDeletionTest {
     @Test
     fun `account deletion commits in batches of at most 500`() = runTest {
         seedAccount()
-        store.seed("marks/$UID/quickMarks", *Array(600) { "q$it" })
+        store.seed("marks/$UID/symptomMarks", *Array(600) { "q$it" })
 
         assertTrue(syncService.deleteAccount())
 
@@ -915,7 +915,7 @@ class SyncServiceDeletionTest {
 
         assertEquals(listOf("kid"), syncService.linkedChildren.value.map { it.uid })
         assertFalse("kid" in (getPrivateField(syncService, "unlinked") as UnlinkedChildren))
-        syncService.uploadQuickMark("kid", QuickMark(id = 4L, date = "2026-10-16", icon = "🤧"))
+        syncService.uploadSymptomMark("kid", SymptomMark(id = 4L, date = "2026-10-16", notes = "🤧"))
         assertTrue(fake.writes.any { it.path.startsWith("marks/kid/") && it.op == FakeFirestore.Op.SET })
     }
 
@@ -972,8 +972,8 @@ class SyncServiceDeletionTest {
         fake.seed("users/$UID/dependents/$DEP")
         callPrivate(syncService, "listenToDependents", UID)
         fake.emit("users/$UID/dependents")
-        assertTrue(fake.activeListenerPaths.contains("marks/$UID/dependents/$DEP/quickMarks"))
-        (getPrivateField(syncService, "diaryManager") as DiarySyncManager).setDependentQuickMarks(DEP, listOf(mockk(relaxed = true)))
+        assertTrue(fake.activeListenerPaths.contains("marks/$UID/dependents/$DEP/symptomMarks"))
+        (getPrivateField(syncService, "diaryManager") as DiarySyncManager).setDependentSymptomMarks(DEP, listOf(mockk(relaxed = true)))
 
         fake.remove("users/$UID/dependents/$DEP")
         fake.emit("users/$UID/dependents", fromCache = true)
@@ -983,7 +983,7 @@ class SyncServiceDeletionTest {
 
         coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         verify(exactly = 1) { profileStore.clearPerson(DEP) }
-        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertFalse(DEP in syncService.dependentSymptomMarks.value)
         assertTrue(fake.activeListenerPaths.none { it.startsWith("marks/$UID/dependents/$DEP/") })
     }
 
@@ -992,13 +992,13 @@ class SyncServiceDeletionTest {
         val fake = useFakeFirestore()
         every { profileStore.getKnownDependentIds(any()) } returns emptySet()
         fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
-        fake.seed("marks/$UID/dependents/$DEP/quickMarks/q1")
+        fake.seed("marks/$UID/dependents/$DEP/symptomMarks/q1")
         callPrivate(syncService, "listenToDependents", UID)
 
         fake.emit("users/$UID/dependents")
 
         assertNull(fake.data("users/$UID/dependents/$DEP"))
-        assertNull(fake.data("marks/$UID/dependents/$DEP/quickMarks/q1"))
+        assertNull(fake.data("marks/$UID/dependents/$DEP/symptomMarks/q1"))
         coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         assertNull(syncService.lastError.value)
 
@@ -1039,7 +1039,7 @@ class SyncServiceDeletionTest {
         val fake = useFakeFirestore()
         every { profileStore.getKnownDependentIds(any()) } returns emptySet()
         fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
-        fake.fail("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        fake.fail("marks/$UID/dependents/$DEP/symptomMarks", on = FakeFirestore.On.READ)
         callPrivate(syncService, "listenToDependents", UID)
 
         fake.emit("users/$UID/dependents")
@@ -1075,17 +1075,16 @@ class SyncServiceDeletionTest {
         val fake = useFakeFirestore()
         every { profileStore.getKnownDependentIds(any()) } returns emptySet()
         fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
-        fake.hang("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        fake.hang("marks/$UID/dependents/$DEP/symptomMarks", on = FakeFirestore.On.READ)
         callPrivate(syncService, "listenToDependents", UID)
         fake.emit("users/$UID/dependents")
         val writesBefore = fake.writes.size
 
-        syncService.uploadQuickMark(DEP, mockk(relaxed = true))
+        syncService.uploadSymptomMark(DEP, mockk(relaxed = true))
         syncService.uploadDiaryEntryFull(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList())
         listOf<suspend () -> Unit>(
             { syncService.uploadDiaryEntryFullAwait(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList()) },
             { syncService.deleteDiaryEntryRemoteAwait(DEP, 1L) },
-            { syncService.deleteQuickMarkRemoteAwait(DEP, 1L) },
             { syncService.deleteSymptomMarkRemoteAwait(DEP, 1L) },
             { syncService.deleteMedicationEntryRemoteAwait(DEP, 1L) },
             { syncService.deleteMedicationTakenLogRemoteAwait(DEP, 1L) },
@@ -1191,7 +1190,6 @@ class SyncServiceDeletionTest {
 
         assertTrue(syncService.dependents.value.isEmpty())
         assertTrue(syncService.dependentSymptomMarks.value.isEmpty())
-        assertTrue(syncService.dependentQuickMarks.value.isEmpty())
         assertTrue(syncService.dependentDiaryDetails.value.isEmpty())
         assertTrue(syncService.dependentMedicationEntries.value.isEmpty())
     }
@@ -1284,7 +1282,7 @@ class SyncServiceDeletionTest {
         assertTrue("written back as read, then dropped", kept().isEmpty())
 
         resendAccount(FakeOutboxRepository(), guard)
-        backup.save(UID, mapOf("marks/$UID/quickMarks/older" to emptyMap()))
+        backup.save(UID, mapOf("marks/$UID/symptomMarks/older" to emptyMap()))
         assertTrue(syncService.deleteAccount())
         assertTrue("the account is gone: nothing of it is written back", kept().isEmpty())
     }
@@ -1292,8 +1290,8 @@ class SyncServiceDeletionTest {
     @Test
     fun `a deleted mark whose delete this phone still owes is not kept for a write-back`() = runTest {
         resendAccount(FakeOutboxRepository(), AccountDeletionGuard(marker, backup))
-        store.seed("marks/$UID/quickMarks", "51")
-        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 51L, null, 1L))
+        store.seed("marks/$UID/symptomMarks", "51")
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 51L, null, 1L))
         store.beforeCommit = { if (store.commits == 1) store.hangCommit = true }
         val running = launch { syncService.deleteAccount() }
         runCurrent()
@@ -1610,7 +1608,7 @@ class SyncServiceDeletionTest {
         store.seed("users/$UID/linkedParents", "par")
         store.seed("users/$UID/messages", "m1")
         store.seed("users/$UID/dependents", DEP)
-        MARK_COLLECTIONS.forEach {
+        (MARK_COLLECTIONS + RETIRED_MARK_COLLECTION).forEach {
             store.seed("marks/$UID/$it", "own-$it")
             store.seed("marks/$UID/dependents/$DEP/$it", "dep-$it")
         }
@@ -1620,25 +1618,25 @@ class SyncServiceDeletionTest {
     fun `the synced mirrors hide a record a queued delete names for that person until it is confirmed`() = runTest {
         val diary = getPrivateField(syncService, "diaryManager") as DiarySyncManager
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
-        val own = QuickMark(id = 1L, date = "2026-09-01", icon = "🌧")
-        val kept = QuickMark(id = 2L, date = "2026-09-01", icon = "🌞")
+        val own = SymptomMark(id = 1L, date = "2026-09-01", notes = "🌧")
+        val kept = SymptomMark(id = 2L, date = "2026-09-01", notes = "🌞")
         val adopted = MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", remoteId = 50L)
-        diary.setOwnQuickMarks(listOf(own, kept))
-        diary.setDependentQuickMarks(DEP, listOf(own, kept))
-        diary.setOwnSymptomMarks(listOf(SymptomMark(id = 1L, date = "2026-09-01")))
+        diary.setOwnSymptomMarks(listOf(own, kept))
+        diary.setDependentSymptomMarks(DEP, listOf(own, kept))
+        diary.setOwnDiaryDetails(listOf(DiaryEntryWithDetails(DiaryEntry(id = 1L, date = "2026-09-01"), emptyList(), emptyList(), emptyList())))
         meds.setOwnMedicationEntries(listOf(adopted))
 
-        val quickTombstone = cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 1L, null, deletedAt = 1L))
+        val markTombstone = cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 1L, null, deletedAt = 1L))
         cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, 50L, null, deletedAt = 1L))
 
-        assertEquals(listOf(kept), syncService.remoteOwnQuickMarks.value)
-        assertEquals("another person's copy stays", listOf(own, kept), syncService.dependentQuickMarks.value[DEP])
-        assertEquals("another kind's copy stays", 1, syncService.remoteOwnSymptomMarks.value.size)
+        assertEquals(listOf(kept), syncService.remoteOwnSymptomMarks.value)
+        assertEquals("another person's copy stays", listOf(own, kept), syncService.dependentSymptomMarks.value[DEP])
+        assertEquals("another kind's copy stays", 1, syncService.remoteOwnDiaryDetails.value.size)
         assertTrue("a course is named by its remote id", syncService.remoteOwnMedicationEntries.value.isEmpty())
 
-        cleanups.deletePendingRemoteCleanup(quickTombstone)
+        cleanups.deletePendingRemoteCleanup(markTombstone)
 
-        assertEquals(listOf(own, kept), syncService.remoteOwnQuickMarks.value)
+        assertEquals(listOf(own, kept), syncService.remoteOwnSymptomMarks.value)
     }
 
     @Test
@@ -1703,7 +1701,6 @@ class SyncServiceDeletionTest {
             listOf(DependentPerson(id = DEP, nickname = "Mari", avatar = "👤", colorIndex = 0))
         val diary = getPrivateField(syncService, "diaryManager") as DiarySyncManager
         diary.setDependentSymptomMarks(DEP, listOf(SymptomMark(id = 1L, date = "2026-09-01")))
-        diary.setDependentQuickMarks(DEP, listOf(mockk<QuickMark>(relaxed = true)))
         diary.setDependentDiaryDetails(DEP, listOf(mockk<DiaryEntryWithDetails>(relaxed = true)))
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setDependentMedicationEntries(DEP, listOf(mockk<MedicationEntry>(relaxed = true)))

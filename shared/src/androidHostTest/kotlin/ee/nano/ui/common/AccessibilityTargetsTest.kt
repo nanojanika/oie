@@ -33,7 +33,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
-import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.RobolectricSdk
 import ee.nano.ui.analysis.ActionBar
@@ -44,7 +43,6 @@ import ee.nano.ui.analysis.ExportSetupSheet
 import ee.nano.ui.diary.MedicationCatalogItem
 import ee.nano.ui.diary.MedicationListSection
 import ee.nano.ui.diary.SingleDayRow
-import ee.nano.ui.diary.QuickMarkPicker
 import ee.nano.ui.diary.SymptomCatalogItem
 import ee.nano.ui.diary.rememberMedicationPickerState
 import ee.nano.ui.diary.MedicationPickerState
@@ -185,22 +183,6 @@ class AccessibilityTargetsTest {
             composeRule.onNodeWithContentDescription(text(key)).assertIconButtonTarget()
         }
         composeRule.onNodeWithText("×2.0").assertHeightIsAtLeast(40.dp).assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
-    }
-
-    @Test
-    fun `quick-mark emojis are radio buttons with 48 dp targets that do not overlap`() {
-        show { QuickMarkPicker(customIcons = emptyList(), onAddCustomIcon = {}, onPick = { _, _, _ -> }, onDismiss = {}, startHour = { 12 }) }
-        val first = composeRule.onNodeWithTag("quickmark-emoji-${PREDEFINED_QUICK_MARK_ICONS[0]}")
-        val second = composeRule.onNodeWithTag("quickmark-emoji-${PREDEFINED_QUICK_MARK_ICONS[1]}")
-        first.assert(hasRole(Role.RadioButton)).assertIsNotSelected().assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
-        val pitch = second.fetchSemanticsNode().boundsInRoot.left - first.fetchSemanticsNode().boundsInRoot.left
-        assertTrue("emoji pitch ${pitch}px", pitch >= with(composeRule.density) { MIN_TOUCH_TARGET.toPx() } - 0.5f)
-        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
-
-        first.performClick()
-        first.assertIsSelected()
-        first.performClick()
-        first.assertIsSelected()
     }
 
     @Test

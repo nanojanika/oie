@@ -17,7 +17,6 @@ import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
-import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
 import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import kotlinx.coroutines.flow.Flow
 
@@ -57,10 +56,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun hasAnyDiaryData(targetUid: String?): Boolean {
         val entryCount = getEntryCount(targetUid)
         if (entryCount > 0) return true
-        val markCount = getSymptomMarkCount(targetUid)
-        if (markCount > 0) return true
-        val quickMarkCount = getQuickMarkCount(targetUid)
-        return quickMarkCount > 0
+        return getSymptomMarkCount(targetUid) > 0
     }
 
     @Query("SELECT COUNT(*) FROM diary_entries WHERE target_uid IS :targetUid")
@@ -68,9 +64,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("SELECT COUNT(*) FROM symptom_marks WHERE target_uid IS :targetUid")
     suspend fun getSymptomMarkCount(targetUid: String?): Int
-
-    @Query("SELECT COUNT(*) FROM quick_marks WHERE target_uid IS :targetUid")
-    suspend fun getQuickMarkCount(targetUid: String?): Int
 
     @Insert
     suspend fun insertAllergen(allergen: AllergenEntry): Long
@@ -118,24 +111,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry>
 
     @Insert
-    suspend fun insertQuickMark(mark: QuickMark): Long
-
-    @Delete
-    suspend fun deleteQuickMark(mark: QuickMark)
-
-    @Update
-    suspend fun updateQuickMark(mark: QuickMark): Int
-
-    @Query("SELECT * FROM quick_marks WHERE date = :date AND target_uid IS :targetUid ORDER BY created_at ASC")
-    suspend fun getQuickMarksForDate(date: String, targetUid: String?): List<QuickMark>
-
-    @Query("SELECT * FROM quick_marks WHERE date >= :yearMonth || '-' AND date < :yearMonth || '.' AND target_uid IS :targetUid ORDER BY date ASC, created_at ASC")
-    suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?): List<QuickMark>
-
-    @Query("SELECT * FROM quick_marks WHERE date BETWEEN :startDate AND :endDate AND target_uid IS :targetUid ORDER BY date ASC, created_at ASC")
-    suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?): List<QuickMark>
-
-    @Insert
     suspend fun insertSymptomMark(mark: SymptomMark): Long
 
     @Delete
@@ -162,15 +137,11 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM diary_entries WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
     suspend fun getPendingDiaryEntries(): List<DiaryEntry>
 
-    @Query("SELECT * FROM quick_marks WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
-    suspend fun getPendingQuickMarks(): List<QuickMark>
-
     @Query("SELECT * FROM symptom_marks WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
     suspend fun getPendingSymptomMarks(): List<SymptomMark>
 
     @Query(
         "SELECT (SELECT COUNT(*) FROM diary_entries WHERE sync_state = 'PENDING')" +
-            " + (SELECT COUNT(*) FROM quick_marks WHERE sync_state = 'PENDING')" +
             " + (SELECT COUNT(*) FROM symptom_marks WHERE sync_state = 'PENDING')" +
             " + (SELECT COUNT(*) FROM medication_records WHERE sync_state = 'PENDING')" +
             " + (SELECT COUNT(*) FROM medication_entries WHERE sync_state = 'PENDING')" +
@@ -180,9 +151,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("UPDATE diary_entries SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markDiaryEntrySynced(id: Long, updatedAt: Long): Int
-
-    @Query("UPDATE quick_marks SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
-    suspend fun markQuickMarkSynced(id: Long, updatedAt: Long): Int
 
     @Query("UPDATE symptom_marks SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markSymptomMarkSynced(id: Long, updatedAt: Long): Int
@@ -194,14 +162,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun changeEntryRows(entryId: Long, updatedAt: Long, change: suspend () -> Unit) {
         change()
         markDiaryEntryPending(entryId, updatedAt)
-    }
-
-    @Transaction
-    suspend fun adoptServerQuickMark(id: Long, restoredStamp: Long, server: QuickMark): Boolean {
-        val local = getQuickMarkById(id)?.takeIf { it.syncState == PENDING && it.updatedAt == restoredStamp } ?: return false
-        return updateQuickMark(
-            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SYNCED)
-        ) > 0
     }
 
     @Transaction
@@ -241,9 +201,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
         }
     }
 
-    @Query("SELECT * FROM quick_marks WHERE id = :id")
-    suspend fun getQuickMarkById(id: Long): QuickMark?
-
     @Query(
         "SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id " +
             "WHERE (e.remote_id = :canonicalId OR (e.remote_id IS NULL AND e.id = :canonicalId)) AND l.date = :date AND l.sync_state = 'PENDING'"
@@ -256,7 +213,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
         requeueSyncedMedicationEntries(targetUid)
         requeueSyncedMedicationTakenLogs(targetUid)
         requeueSyncedDiaryEntries(targetUid)
-        requeueSyncedQuickMarks(targetUid)
         requeueSyncedSymptomMarks(targetUid)
     }
 
@@ -275,9 +231,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("UPDATE diary_entries SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
     suspend fun requeueSyncedDiaryEntries(targetUid: String?): Int
 
-    @Query("UPDATE quick_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
-    suspend fun requeueSyncedQuickMarks(targetUid: String?): Int
-
     @Query("UPDATE symptom_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED'")
     suspend fun requeueSyncedSymptomMarks(targetUid: String?): Int
 
@@ -287,7 +240,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
         else docIds.chunked(REQUEUE_CHUNK).flatMapTo(HashSet()) { ids ->
             when (collection) {
                 SYMPTOM_MARKS -> { requeueSymptomMarksOf(targetUid, ids); pendingSymptomMarkIds(targetUid, ids) }
-                QUICK_MARKS -> { requeueQuickMarksOf(targetUid, ids); pendingQuickMarkIds(targetUid, ids) }
                 DIARY_ENTRIES -> { requeueDiaryEntriesOf(targetUid, ids); pendingDiaryEntryIds(targetUid, ids) }
                 MEDICATION_RECORDS -> { requeueCustomRecordsOf(targetUid, ids); pendingRecordIds(targetUid, ids) }
                 MEDICATION_ENTRIES -> { requeueCoursesOf(targetUid, ids); pendingCourseDocIds(targetUid, ids) }
@@ -306,12 +258,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("SELECT id FROM symptom_marks WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND id IN (:ids)")
     suspend fun pendingSymptomMarkIds(targetUid: String?, ids: List<Long>): List<Long>
-
-    @Query("UPDATE quick_marks SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND id IN (:ids)")
-    suspend fun requeueQuickMarksOf(targetUid: String?, ids: List<Long>): Int
-
-    @Query("SELECT id FROM quick_marks WHERE target_uid IS :targetUid AND sync_state = 'PENDING' AND id IN (:ids)")
-    suspend fun pendingQuickMarkIds(targetUid: String?, ids: List<Long>): List<Long>
 
     @Query("UPDATE diary_entries SET sync_state = 'PENDING' WHERE target_uid IS :targetUid AND sync_state = 'SYNCED' AND id IN (:ids)")
     suspend fun requeueDiaryEntriesOf(targetUid: String?, ids: List<Long>): Int
@@ -352,7 +298,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query(
         "SELECT target_uid FROM diary_entries WHERE target_uid IS NOT NULL" +
-            " UNION SELECT target_uid FROM quick_marks WHERE target_uid IS NOT NULL" +
             " UNION SELECT target_uid FROM symptom_marks WHERE target_uid IS NOT NULL" +
             " UNION SELECT target_uid FROM medication_records WHERE target_uid IS NOT NULL" +
             " UNION SELECT target_uid FROM medication_entries WHERE target_uid IS NOT NULL" +
@@ -366,12 +311,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM symptom_marks WHERE date >= :startDate AND marked = 1")
     suspend fun getEveryonesSymptomMarksSince(startDate: String): List<SymptomMark>
 
-    @Query("SELECT * FROM quick_marks WHERE date >= :startDate")
-    suspend fun getEveryonesQuickMarksSince(startDate: String): List<QuickMark>
-
     @Query(
         "SELECT MIN(date) FROM (SELECT MIN(date) AS date FROM diary_entries" +
-            " UNION ALL SELECT MIN(date) FROM symptom_marks UNION ALL SELECT MIN(date) FROM quick_marks)"
+            " UNION ALL SELECT MIN(date) FROM symptom_marks)"
     )
     suspend fun getFirstRecordDate(): String?
 
@@ -405,7 +347,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM diary_entries WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
-            " OR EXISTS(SELECT 1 FROM quick_marks WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
             " OR EXISTS(SELECT 1 FROM symptom_marks WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
             " OR EXISTS(SELECT 1 FROM medication_records WHERE target_uid = :targetUid AND sync_state = 'PENDING' AND is_custom = 1)" +
             " OR EXISTS(SELECT 1 FROM medication_entries WHERE target_uid = :targetUid AND sync_state = 'PENDING')" +
@@ -418,11 +359,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun clearAllUserData() {
         deleteAllDiaryEntries()
-        deleteAllQuickMarks()
         deleteAllSymptomMarks()
         deleteAllMedicationEntries()
         deleteAllMedicationTakenLogs()
-        deleteAllCustomIcons()
         deleteCustomSymptomRecords()
         deleteCustomMedicationRecords()
         deleteAllPendingRemoteCleanups()
@@ -430,9 +369,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("DELETE FROM diary_entries")
     suspend fun deleteAllDiaryEntries()
-
-    @Query("DELETE FROM quick_marks")
-    suspend fun deleteAllQuickMarks()
 
     @Query("DELETE FROM symptom_marks")
     suspend fun deleteAllSymptomMarks()
@@ -443,7 +379,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
         deleteMedicationEntriesForTarget(targetUid)
         deleteCustomMedicationRecordsForTarget(targetUid)
         deleteDiaryEntriesForTarget(targetUid)
-        deleteQuickMarksForTarget(targetUid)
         deleteSymptomMarksForTarget(targetUid)
         deletePendingRemoteCleanupsForTarget(targetUid)
     }
@@ -457,7 +392,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun deleteSyncedOwnRecords(gone: List<OwnDocIdentity>): List<SweptOwnRecord> = gone.mapNotNull { identity ->
         when (identity) {
             is OwnMarkIdentity -> sweepOwnMark(identity)
-            is OwnQuickMarkIdentity -> sweepOwnQuickMark(identity)
             is OwnEntryIdentity -> sweepOwnEntry(identity)
             is OwnCourseIdentity -> sweepOwnCourse(ownCourseOf(identity), identity)
             is OwnTakenIdentity -> ownCourseOf(identity.course)
@@ -470,10 +404,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun sweepOwnMark(identity: OwnMarkIdentity): SweptOwnRecord? = getSymptomMarkById(identity.docId)
         ?.takeIf { it.isSyncedOwn() && it.date == identity.date && it.createdAt == identity.createdAt }
         ?.let { deleteSymptomMarkRow(it.id); SweptOwnRecord(identity, mark = it) }
-
-    suspend fun sweepOwnQuickMark(identity: OwnQuickMarkIdentity): SweptOwnRecord? = getQuickMarkById(identity.docId)
-        ?.takeIf { it.isSyncedOwn() && it.sameAs(identity) }
-        ?.let { deleteQuickMarkRow(it.id); SweptOwnRecord(identity, quickMark = it) }
 
     suspend fun sweepOwnEntry(identity: OwnEntryIdentity): SweptOwnRecord? = getEntryWithRowsForDate(identity.date, null)
         ?.takeIf { it.entry.id == identity.docId && it.entry.createdAt == identity.createdAt && it.entry.syncState == SYNCED }
@@ -505,8 +435,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Transaction
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean = when {
         record.mark != null -> restoreSweptMark(record.mark)
-        record.quickMark != null -> (getQuickMarkById(record.quickMark.id) == null)
-            .also { free -> if (free) insertQuickMark(record.quickMark.copy(syncState = SYNCED)) }
         record.entry != null -> restoreSweptEntry(record.entry)
         record.course != null && record.identity is OwnCourseIdentity -> restoreSweptOwnCourse(record.course, record.identity, record.takenLogs)
         else -> false
@@ -561,18 +489,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     }
 
     @Transaction
-    suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption {
-        val local = getQuickMarkById(server.id)
-        val copy = server.copy(targetUid = null, syncState = SYNCED)
-        return when {
-            local == null -> written { insertQuickMark(copy) }
-            local.targetUid != null || local.createdAt != server.createdAt || local.date != server.date -> SKIPPED
-            !takesServerEdit(local.syncState, local.updatedAt, server.updatedAt) -> HELD
-            else -> written { updateQuickMark(copy) }
-        }
-    }
-
-    @Transaction
     suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption {
         val entry = server.entry
         val local = getEntryById(entry.id)
@@ -613,9 +529,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("DELETE FROM symptom_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
     suspend fun deleteSymptomMarkRow(id: Long)
-
-    @Query("DELETE FROM quick_marks WHERE id = :id AND target_uid IS NULL AND sync_state = 'SYNCED'")
-    suspend fun deleteQuickMarkRow(id: Long)
 
     @Query("DELETE FROM diary_entries WHERE target_uid IS NULL AND sync_state = 'SYNCED' AND id IN (:ids)")
     suspend fun deleteSyncedOwnDiaryEntries(ids: List<Long>)
@@ -658,9 +571,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("DELETE FROM diary_entries WHERE target_uid = :targetUid")
     suspend fun deleteDiaryEntriesForTarget(targetUid: String)
 
-    @Query("DELETE FROM quick_marks WHERE target_uid = :targetUid")
-    suspend fun deleteQuickMarksForTarget(targetUid: String)
-
     @Query("DELETE FROM symptom_marks WHERE target_uid = :targetUid")
     suspend fun deleteSymptomMarksForTarget(targetUid: String)
 
@@ -701,11 +611,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
 }
 
 private fun SymptomMark.isSyncedOwn() = targetUid == null && syncState == SYNCED
-
-private fun QuickMark.isSyncedOwn() = targetUid == null && syncState == SYNCED
-
-private fun QuickMark.sameAs(identity: OwnQuickMarkIdentity) =
-    date == identity.date && icon == identity.icon && timeSlot == identity.timeSlot && hour == identity.hour
 
 private fun takesServerEdit(state: SyncState, localStamp: Long, serverStamp: Long): Boolean =
     state == SYNCED && serverStamp > localStamp

@@ -10,26 +10,20 @@ import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.enum.TimeSlot.FULL_DAY
 import ee.nano.domain.enum.TimeSlot.HOURLY
-import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.fullScreenSheetDialogProperties
 import ee.nano.ui.common.isPlatformImeVisible
 import ee.nano.ui.common.enumStateSaver
-import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PollenMeasurement
-import ee.nano.domain.model.QuickMark
-import ee.nano.domain.model.label
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -51,11 +45,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -72,7 +63,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -87,10 +77,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import ee.nano.domain.model.CustomIcon
 import ee.nano.ui.theme.Spacing
 import ee.nano.ui.theme.SeverityTints
-import ee.nano.ui.common.outlinedAssistChipBorder
 import ee.nano.ui.common.outlinedFilterChipBorder
 import ee.nano.ui.pollen.SpeciesLevelChip
 
@@ -99,16 +87,9 @@ import ee.nano.ui.pollen.SpeciesLevelChip
 fun DiaryEntrySheet(
     initialData: DiaryInitialData,
     allSymptoms: List<SymptomRecord>,
-    customIcons: List<CustomIcon>,
     onSave: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
     onDelete: (Long) -> Unit,
-    onQuickMarkInserted: (QuickMark) -> Unit,
-    onQuickMarkDeleted: (Long) -> Unit,
-    onQuickMarkUpdated: (mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit) -> Unit,
-    currentPersonKey: () -> String?,
-    quickMarkStartHour: () -> Int,
     onAddCustomSymptom: (String, String) -> Unit,
-    onAddCustomIcon: (String) -> Unit,
     onUpdateSymptomRecord: (SymptomRecord) -> Unit,
     onDeleteSymptomRecord: (SymptomRecord) -> Unit,
     onDismiss: () -> Unit,
@@ -129,57 +110,14 @@ fun DiaryEntrySheet(
         mutableIntStateOf(PollenStation.fromIdOrDefault(initialData.stationId).id)
     }
 
-    var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
-    var showMarkPicker  by rememberSaveable { mutableStateOf(false) }
-    var editingQuickMarkId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val editingQuickMark = editingQuickMarkId?.let { id -> quickMarks.firstOrNull { it.id == id } }
-
     var saving          by remember { mutableStateOf(false) }
 
     var confirmingEntryDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var confirmingQuickMarkId   by rememberSaveable { mutableStateOf<Long?>(null) }
-
-    LaunchedEffect(initialData.quickMarks) {
-        quickMarks = initialData.quickMarks
-    }
 
     val readOnly = readOnlyMessage != null
     ClearWhenTurnedReadOnly(readOnly) {
-        showMarkPicker = false
-        editingQuickMarkId = null
         confirmingEntryDeleteId = null
-        confirmingQuickMarkId = null
     }
-
-    if (showMarkPicker && !readOnly) {
-        QuickMarkPicker(
-            customIcons = customIcons,
-            onAddCustomIcon = onAddCustomIcon,
-            onPick = { icon, slot, h ->
-                onQuickMarkInserted(QuickMark(
-                    id = newRecordId(),
-                    date = initialData.dateStr,
-                    timeSlot = slot,
-                    hour = h,
-                    icon = icon,
-                    stationId = stationId
-                ))
-                showMarkPicker = false
-            },
-            onDismiss = { showMarkPicker = false },
-            startHour = quickMarkStartHour
-        )
-    }
-
-    QuickMarkLocationCard(
-        mark      = editingQuickMark.takeIf { !readOnly },
-        onDismiss = { editingQuickMarkId = null },
-        currentPersonKey = currentPersonKey,
-        onUpdated = { updated, person, onApplied ->
-            onQuickMarkUpdated(updated, person, onApplied)
-            quickMarks = quickMarks.map { if (it.id == updated.id) updated else it }
-        }
-    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -340,16 +278,6 @@ fun DiaryEntrySheet(
 
                     HorizontalDivider()
 
-                    QuickMarksSection(
-                        marks          = quickMarks,
-                        onDelete       = { mark -> confirmingQuickMarkId = mark.id },
-                        onAddRequested = { showMarkPicker = true },
-                        onEditRequested = { mark -> editingQuickMarkId = mark.id },
-                        readOnly       = readOnly
-                    )
-
-                    HorizontalDivider()
-
                     SectionLabel(AppStrings.get("entry.notes", lang))
                     OutlinedTextField(
                         value         = notes,
@@ -438,25 +366,6 @@ fun DiaryEntrySheet(
             onDismiss    = { confirmingEntryDeleteId = null }
         )
     }
-
-    val quickMarkToDelete = confirmingQuickMarkId?.takeIf { !readOnly }?.let { id -> quickMarks.find { it.id == id } }
-    if (quickMarkToDelete != null) {
-        DeleteConfirmDialog(
-            title        = AppStrings.get("entry.quick_mark_delete_title", lang),
-            body         = AppStrings.get("entry.quick_mark_delete_body", lang)
-                .replace("{mark}", quickMarkToDelete.label(lang)),
-            confirmLabel = AppStrings.get("action.delete", lang),
-            cancelLabel  = AppStrings.get("action.cancel", lang),
-            onConfirm    = {
-                if (confirmingQuickMarkId == quickMarkToDelete.id) {
-                    confirmingQuickMarkId = null
-                    onQuickMarkDeleted(quickMarkToDelete.id)
-                    quickMarks = quickMarks.filter { it.id != quickMarkToDelete.id }
-                }
-            },
-            onDismiss    = { confirmingQuickMarkId = null }
-        )
-    }
 }
 
 @Composable
@@ -489,104 +398,6 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickMarksSection(
-    marks:           List<QuickMark>,
-    onDelete:        (QuickMark) -> Unit,
-    onAddRequested:  () -> Unit,
-    onEditRequested: (QuickMark) -> Unit,
-    readOnly:        Boolean = false
-) {
-    val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionLabel(AppStrings.get("entry.quick_marks", lang))
-        Text(
-            text  = AppStrings.get("entry.quick_marks_hint", lang),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-        )
-
-        if (marks.isEmpty()) {
-            Text(
-                text  = AppStrings.get("entry.no_quick_marks", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-            )
-        } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                marks.forEach { mark ->
-                    if (readOnly) {
-                        AssistChip(
-                            onClick = { },
-                            border = outlinedAssistChipBorder(enabled = false),
-                            enabled = false,
-                            label   = {
-                                Text(
-                                    mark.label(lang),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        )
-                        return@forEach
-                    }
-                    val interactionSource = remember(mark.id) { MutableInteractionSource() }
-                    ChipWithTrailingAction(
-                        actionLabel       = "${AppStrings.get("entry.delete", lang)}: ${mark.label(lang)}",
-                        onAction          = { onDelete(mark) },
-                        onLongAction      = { onEditRequested(mark) },
-                        onLongActionLabel = AppStrings.get("entry.location", lang),
-                        actionTestTag     = "quick-mark-delete-${mark.id}"
-                    ) {
-                        AssistChip(
-                            onClick  = { },
-                            border   = outlinedAssistChipBorder(),
-                            modifier = Modifier.combinedClickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onLongClickLabel = AppStrings.get("entry.location", lang),
-                                onClick = {  },
-                                onLongClick = { onEditRequested(mark) }
-                            ),
-                            interactionSource = interactionSource,
-                            label    = {
-                                Text(
-                                    mark.label(lang),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector        = Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier           = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                labelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        if (!readOnly) {
-            OutlinedButton(
-                onClick  = onAddRequested,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.small
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(Spacing.xs))
-                Text(AppStrings.get("entry.add_quick_mark", lang))
             }
         }
     }

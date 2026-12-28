@@ -61,22 +61,22 @@ class FirestoreMissingMarksWriterTest {
         existing["users/u/profile/data"] = false
         existing["users/u/dependents/listed"] = false
         existing["users/u/dependents/deleting"] = true
-        existing["marks/u/quickMarks/1"] = false
+        existing["marks/u/symptomMarks/1"] = false
         val docs = listOf(
-            "marks/u/quickMarks/1", "marks/u/quickMarks/2",
-            "marks/u/dependents/listed/quickMarks/3", "marks/u/dependents/gone/quickMarks/4", "marks/u/dependents/deleting/quickMarks/5",
+            "marks/u/symptomMarks/1", "marks/u/symptomMarks/2",
+            "marks/u/dependents/listed/symptomMarks/3", "marks/u/dependents/gone/symptomMarks/4", "marks/u/dependents/deleting/symptomMarks/5",
         ).associateWith { mapOf<String, Any?>("i" to it, "at" to KeptTimestamp(1L, 2)) }
 
         val outcome = writer().createMissing("u", docs)
 
-        assertEquals(listOf("marks/u/quickMarks/2", "marks/u/dependents/listed/quickMarks/3"), set)
-        assertEquals(WriteBackOutcome(2, setOf("marks/u/dependents/gone/quickMarks/4", "marks/u/dependents/deleting/quickMarks/5")), outcome)
-        assertEquals("the SDK's own values", mapOf("i" to "marks/u/quickMarks/2", "at" to Timestamp(1L, 2)), setData["marks/u/quickMarks/2"])
+        assertEquals(listOf("marks/u/symptomMarks/2", "marks/u/dependents/listed/symptomMarks/3"), set)
+        assertEquals(WriteBackOutcome(2, setOf("marks/u/dependents/gone/symptomMarks/4", "marks/u/dependents/deleting/symptomMarks/5")), outcome)
+        assertEquals("the SDK's own values", mapOf("i" to "marks/u/symptomMarks/2", "at" to Timestamp(1L, 2)), setData["marks/u/symptomMarks/2"])
     }
 
     @Test
     fun `nothing is created once the account's profile is gone`() = runTest {
-        val outcome = writer().createMissing("u", mapOf("marks/u/quickMarks/2" to emptyMap()))
+        val outcome = writer().createMissing("u", mapOf("marks/u/symptomMarks/2" to emptyMap()))
 
         assertEquals(WriteBackOutcome(0, accountGone = true), outcome)
         assertEquals(emptyList<String>(), set)

@@ -9,7 +9,6 @@ import ee.nano.util.AppLog
 import ee.nano.data.remote.toMedicationEntry
 import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
-import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.data.remote.updatedAtOf
 import ee.nano.domain.model.ServerCopy
@@ -18,14 +17,12 @@ import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
-import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
 import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 
 private const val SERVER_STAMPS_TAG = "ServerStamps"
 
 internal val SyncedCollection.firestoreName: String
     get() = when (this) {
-        QUICK_MARKS -> "quickMarks"
         SYMPTOM_MARKS -> "symptomMarks"
         DIARY_ENTRIES -> "diaryEntries"
         MEDICATION_RECORDS -> "medicationRecords"
@@ -43,7 +40,6 @@ internal suspend fun readServerCopy(root: DocumentReference, collection: SyncedC
     if (!doc.exists) return null
     val copy = runCatching {
         when (collection) {
-            QUICK_MARKS -> doc.toQuickMark()?.let(ServerCopy::Quick)
             SYMPTOM_MARKS -> doc.toSymptomMark()?.let(ServerCopy::Symptom)
             DIARY_ENTRIES -> doc.toDiaryEntryWithDetails()?.let(ServerCopy::Diary)
             MEDICATION_RECORDS -> doc.toMedicationRecord()?.let(ServerCopy::Record)

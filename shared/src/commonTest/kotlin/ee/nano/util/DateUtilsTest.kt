@@ -25,19 +25,6 @@ class DateUtilsTest {
     }
 
     @Test
-    fun `currentHour is the Tallinn hour by the clock`() {
-        fun at(iso: String) = TestClock(iso)
-
-        assertEquals(14, DateUtils.currentHour(at("2026-07-04T11:17:30Z")), "summer time is UTC+3")
-        assertEquals(0, DateUtils.currentHour(at("2026-01-09T22:30:00Z")), "winter time is UTC+2")
-        assertEquals(23, DateUtils.currentHour(at("2026-07-04T20:59:59Z")), "the last hour of the day")
-        assertEquals(2, DateUtils.currentHour(at("2026-03-29T00:59:59Z")), "just before the spring change")
-        assertEquals(4, DateUtils.currentHour(at("2026-03-29T01:00:00Z")), "just after the spring change")
-        assertEquals(3, DateUtils.currentHour(at("2026-10-25T00:30:00Z")), "the first 03:xx in autumn")
-        assertEquals(3, DateUtils.currentHour(at("2026-10-25T01:30:00Z")), "the second 03:xx in autumn")
-    }
-
-    @Test
     fun `nextDay accepts full timestamps`() {
         assertEquals("2026-07-03", DateUtils.nextDay("2026-07-02 01:00:00"))
     }

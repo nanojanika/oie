@@ -97,7 +97,7 @@ class StationInvarianceTest {
         assertTrue("view model produced no days - the assertion would be vacuous", a.isNotEmpty())
         assertTrue(
             "fixture put no records in the rendered month - the assertion would be vacuous",
-            a.any { it.hasDiaryEntry || it.quickMarkIcons.isNotEmpty() }
+            a.any { it.hasDiaryEntry }
         )
         assertEquals(a, b)
     }
@@ -122,7 +122,7 @@ class StationInvarianceTest {
         val b = forecastOverlays(SeasonFixture.createRich(tartu))
 
         assertTrue("no overlay dates produced - the assertion would be vacuous", a.markedDates.isNotEmpty())
-        assertTrue("no overlay icons produced - the assertion would be vacuous", a.iconsByDate.isNotEmpty())
+        assertTrue("no overlay symptoms produced - the assertion would be vacuous", a.symptomsByDate.isNotEmpty())
         assertEquals(a, b)
     }
 
@@ -131,23 +131,18 @@ class StationInvarianceTest {
         val june = "2026-06"
         for (fixture in listOf(SeasonFixture.createRich(tallinn), SeasonFixture.createRich(tartu), SeasonFixture.createMixed())) {
             val childMarks = fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID }
-            val childQuick = fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID }
             val juneMarkIds = childMarks.filter { it.date.startsWith(june) }.map { it.id }.toSet()
-            val juneQuickIcons = childQuick.filter { it.date.startsWith(june) }.groupBy({ it.date }, { it.icon })
             assertTrue("the child has no day marks in June - the assertion would be vacuous", juneMarkIds.isNotEmpty())
-            assertTrue("the child has no quick marks in June - the assertion would be vacuous", juneQuickIcons.isNotEmpty())
 
             for (selected in everyStation) {
                 val at = "with $selected selected"
 
                 val diary = diaryView(fixture, selected, SECOND_PERSON_UID)
                 assertEquals("Päevik lost a child's day mark $at", juneMarkIds, diary.dayMarkIds)
-                assertEquals("Päevik lost a child's quick mark $at", juneQuickIcons, diary.quickMarkIconsByDate)
                 assertTrue("the owner's diary entries leaked into the child's grid $at", diary.days.none { it.hasDiaryEntry })
 
                 val forecast = forecastOverlays(fixture, selected, PersonTarget.LinkedChild(SECOND_PERSON_UID))
                 assertEquals("Prognoos lost a child's day mark $at", childMarks.map { it.date }.toSet(), forecast.markedDates)
-                assertEquals("Prognoos lost a child's quick mark $at", childQuick.groupBy({ it.date }, { it.icon }), forecast.iconsByDate)
 
                 val pollen = pollenState(fixture, selected, externalMarks = childMarks, wholeSeason = true).second
                 assertTrue(
@@ -165,7 +160,6 @@ class StationInvarianceTest {
     fun `Päevik's synced records of a linked child all reach the grid whichever station they carry`() {
         for (fixture in listOf(SeasonFixture.createRich(tallinn), SeasonFixture.createRich(tartu), SeasonFixture.createMixed())) {
             val childMarks = fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID }
-            val childQuick = fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID }
             val symptomsByEntry = fixture.evidence.diarySymptoms.groupBy { it.diaryEntryId }
             val childDetails = fixture.evidence.diaryEntries.map { entry ->
                 DiaryEntryWithDetails(
@@ -175,7 +169,7 @@ class StationInvarianceTest {
                     symptomRecords = fixture.evidence.symptomRecords.map { it.copy(icon = "🤧") }
                 )
             }
-            assertTrue("the child has no synced records - the assertion would be vacuous", childMarks.isNotEmpty() && childQuick.isNotEmpty() && childDetails.isNotEmpty())
+            assertTrue("the child has no synced records - the assertion would be vacuous", childMarks.isNotEmpty() && childDetails.isNotEmpty())
             assertTrue("no synced symptoms - the icon assertion would be vacuous", childDetails.any { it.symptoms.isNotEmpty() })
 
             val records = resolveActiveRemoteRecords(
@@ -186,17 +180,12 @@ class StationInvarianceTest {
                 dependentSymptomMarks = mapOf("dependent" to listOf(SymptomMark(id = 999, date = SEASON_START_DATE))),
                 childrenDiaryDetails = mapOf(SECOND_PERSON_UID to childDetails),
                 dependentDiaryDetails = emptyMap(),
-                childrenQuickMarks = mapOf(SECOND_PERSON_UID to childQuick),
-                dependentQuickMarks = emptyMap(),
                 ownDiaryDetails = listOf(DiaryEntryWithDetails(DiaryEntry(id = 998, date = SEASON_END_DATE), emptyList(), emptyList())),
-                ownQuickMarks = emptyList(),
                 allSymptoms = emptyList(),
-                localQuickMarkIds = emptySet()
             )
 
             assertEquals(childMarks.map { it.id }.toSet(), records.symptomMarks.map { it.id }.toSet())
             assertEquals(childDetails.map { it.entry.date }.toSet(), records.diaryDates)
-            assertEquals(childQuick.groupBy({ it.date }, { it.icon }), records.quickMarksByDate)
             assertEquals(
                 "a synced symptom's icon comes from its own record",
                 childDetails.filter { it.symptoms.isNotEmpty() }.map { it.entry.date }.toSet(),
@@ -484,7 +473,6 @@ class StationInvarianceTest {
     private data class DiaryView(
         val days: List<CalendarDay>,
         val dayMarkIds: Set<Long>,
-        val quickMarkIconsByDate: Map<String, List<String>>
     )
 
     private fun diaryView(
@@ -500,7 +488,6 @@ class StationInvarianceTest {
             val symptomCatalog = mockk<ISymptomCatalogRepository>()
             val dayMarks = mockk<IDayMarkRepository>()
             every { symptomCatalog.getAllSymptoms() } returns flowOf(fixture.evidence.symptomRecords)
-            every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
             every { medications.getAllMedications(any()) } returns flowOf(fixture.evidence.medicationRecords)
             coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
             coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
@@ -509,12 +496,6 @@ class StationInvarianceTest {
             coEvery { diaryEntries.getDatesWithEntries(any(), not(isNull<String>())) } answers {
                 val uid = secondArg<String?>()
                 fixture.evidence.diaryEntries.filter { it.targetUid == uid }.map { it.date }
-            }
-            coEvery { dayMarks.getQuickMarksForMonth(any(), isNull()) } returns
-                fixture.quickMarks.filter { it.targetUid == null }
-            coEvery { dayMarks.getQuickMarksForMonth(any(), not(isNull<String>())) } answers {
-                val uid = secondArg<String?>()
-                fixture.quickMarks.filter { it.targetUid == uid }
             }
             coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } answers {
                 val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
@@ -559,8 +540,6 @@ class StationInvarianceTest {
             return DiaryView(
                 days = days,
                 dayMarkIds = viewModel.localSymptomMarks.value.map { it.id }.toSet(),
-                quickMarkIconsByDate = days.filter { it.quickMarkIcons.isNotEmpty() }
-                    .associate { it.dateStr to it.quickMarkIcons }
             )
         } finally {
             Dispatchers.resetMain()
@@ -568,11 +547,10 @@ class StationInvarianceTest {
     }
 
     private fun CalendarDay.recordBearing(): Boolean =
-        hasDiaryEntry || quickMarkIcons.isNotEmpty() || symptomIcons.isNotEmpty()
+        hasDiaryEntry || symptomIcons.isNotEmpty()
 
     private data class ForecastOverlays(
         val markedDates: Set<String>,
-        val iconsByDate: Map<String, List<String>>,
         val symptomsByDate: Map<String, List<String>>,
         val medicationPeriods: List<MedicationPeriodDisplay>
     )
@@ -595,9 +573,6 @@ class StationInvarianceTest {
             coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
             coEvery { symptomCatalog.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
             coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
-            coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } answers {
-                fixture.quickMarks.filter { it.targetUid == thirdArg<String?>() }
-            }
             coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns
                 fixture.evidence.medicationEntries
             coEvery { medications.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
@@ -617,8 +592,6 @@ class StationInvarianceTest {
             val sync = FakeSyncRoles().apply {
                 isAvailable.value = true
                 currentUid.value = "owner"
-                childrenQuickMarks.value =
-                    mapOf(SECOND_PERSON_UID to fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID })
                 childrenSymptomMarks.value =
                     mapOf(SECOND_PERSON_UID to fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID })
             }
@@ -633,7 +606,6 @@ class StationInvarianceTest {
 
             return ForecastOverlays(
                 markedDates = overlays.trendMarkedDates,
-                iconsByDate = overlays.markIconsByDate,
                 symptomsByDate = overlays.symptomsByDate,
                 medicationPeriods = overlays.medicationPeriods
             )

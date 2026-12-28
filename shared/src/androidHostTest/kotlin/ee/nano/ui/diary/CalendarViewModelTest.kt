@@ -10,9 +10,6 @@ import ee.nano.testsupport.diaryEntriesUploaded
 import ee.nano.testsupport.medicationEntriesDeleted
 import ee.nano.testsupport.medicationEntriesUploaded
 import ee.nano.testsupport.medicationRecordsUploaded
-import ee.nano.testsupport.quickMarksCorrected
-import ee.nano.testsupport.quickMarksDeleted
-import ee.nano.testsupport.quickMarksUploaded
 import ee.nano.testsupport.symptomMarksToggled
 import ee.nano.testsupport.targetsOf
 import ee.nano.testsupport.takenLogsDeleted
@@ -36,7 +33,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PollenMeasurement
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
@@ -50,12 +46,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
-import ee.nano.ui.common.UndoController
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -99,7 +93,6 @@ class CalendarViewModelTest {
         every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
 
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
-        every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
         coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
@@ -107,7 +100,6 @@ class CalendarViewModelTest {
         coEvery { medications.updateMedicationStatus(any(), any()) } returns Unit
 
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
@@ -528,7 +520,6 @@ class CalendarViewModelTest {
     fun `dismissing a day sheet that is still loading keeps it closed`() {
         val entries = CompletableDeferred<List<DiaryEntry>>()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } coAnswers { entries.await() }
-        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
@@ -556,15 +547,15 @@ class CalendarViewModelTest {
         val day = viewModel.selectedDay.value!!
         assertNull(day.existingEntry)
         assertTrue(day.initialSelectedSymptoms.isEmpty())
-        assertTrue(day.quickMarks.isEmpty())
         assertTrue(day.activeMedications.isEmpty())
     }
 
     @Test
     fun `a child's day sheet drops the own synced rows and keeps the child's local rows`() {
         stubKidDay()
-        val localMark = QuickMark(id = 950, date = TEST_DATE, icon = "💊", targetUid = "kid")
-        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, "kid") } returns listOf(localMark)
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "kid") } returns listOf(DiaryEntry(id = 950, date = TEST_DATE, targetUid = "kid"))
+        coEvery { diaryEntries.getDiarySymptomsForEntry(950) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(950) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         viewModel.setActiveTargetUid("kid", "Mari")
@@ -574,8 +565,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         val day = viewModel.selectedDay.value!!
-        assertNull(day.existingEntry)
-        assertEquals(listOf(950L), day.quickMarks.map { it.id })
+        assertEquals(950L, day.existingEntry?.id)
         assertTrue(day.activeMedications.isEmpty())
     }
 
@@ -592,13 +582,11 @@ class CalendarViewModelTest {
 
         val day = viewModel.selectedDay.value!!
         assertEquals(901L, day.existingEntry?.id)
-        assertEquals(listOf(902L), day.quickMarks.map { it.id })
         assertEquals(listOf(903L), day.activeMedications.map { it.entryId })
     }
 
     private fun stubKidDay() {
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "kid") } returns emptyList()
-        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, "kid") } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, "kid") } returns emptyList()
         coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
@@ -615,7 +603,6 @@ class CalendarViewModelTest {
                 symptomRecords = emptyList()
             )
         ),
-        quickMarks = listOf(QuickMark(id = 902, date = TEST_DATE, icon = "🤧")),
         medicationEntries = listOf(MedicationEntry(id = 903, medicationId = 904, startDate = TEST_DATE)),
         medicationRecords = listOf(MedicationRecord(id = 904, name = "Zyrtec"))
     )
@@ -624,7 +611,6 @@ class CalendarViewModelTest {
     fun `a person switch while a day sheet loads drops that load`() {
         val selfEntries = CompletableDeferred<List<DiaryEntry>>()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } coAnswers { selfEntries.await() }
-        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, any()) } returns emptyList()
         coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
@@ -639,7 +625,6 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertNull(viewModel.selectedDay.value)
-        coVerify(exactly = 0) { dayMarks.getQuickMarksForDate(TEST_DATE, any()) }
         coVerify(exactly = 0) { medications.getMedicationEntriesForDate(TEST_DATE, "kid") }
     }
 
@@ -647,7 +632,6 @@ class CalendarViewModelTest {
     fun `a newer day sheet replaces one still loading`() {
         val firstEntries = CompletableDeferred<List<DiaryEntry>>()
         coEvery { diaryEntries.getEntriesForDate("2026-08-19", null) } coAnswers { firstEntries.await() }
-        coEvery { dayMarks.getQuickMarksForDate("2026-08-19", null) } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate("2026-08-19", null) } returns emptyList()
         stubEmptyDay()
         val viewModel = createViewModel()
@@ -661,7 +645,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(TEST_DATE, viewModel.selectedDay.value?.dateStr)
-        coVerify(exactly = 0) { dayMarks.getQuickMarksForDate("2026-08-19", any()) }
+        coVerify(exactly = 0) { medications.getMedicationEntriesForDate("2026-08-19", any()) }
     }
 
     @Test
@@ -725,128 +709,6 @@ class CalendarViewModelTest {
 
         assertEquals(PollenStation.TARTU.id, inserted.captured.stationId)
         assertNotEquals(0, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a quick mark takes the station the form was showing`() {
-        every { profileStore.getSelectedStation() } returns PollenStation.PARNU
-        val inserted = slot<QuickMark>()
-        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-
-        createViewModel().insertQuickMark(
-            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
-            stationId = PollenStation.PARNU.id
-        )
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(PollenStation.PARNU.id, inserted.captured.stationId)
-        assertNotEquals(0, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a quick mark follows the form location, not the preselection`() {
-        every { profileStore.getSelectedStation() } returns PollenStation.TALLINN
-        val inserted = slot<QuickMark>()
-        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-
-        createViewModel().insertQuickMark(
-            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
-            stationId = PollenStation.TARTU.id
-        )
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(PollenStation.TARTU.id, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a quick mark added on an existing entry follows that entry's station`() {
-        every { profileStore.getSelectedStation() } returns PollenStation.KURESSAARE
-        val inserted = slot<QuickMark>()
-        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-
-        createViewModel().insertQuickMark(
-            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
-            stationId = PollenStation.PARNU.id
-        )
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(PollenStation.PARNU.id, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a locally saved quick mark is uploaded under the id Room kept`() {
-        val inserted = slot<QuickMark>()
-        coEvery { dayMarks.insertQuickMark(capture(inserted)) } coAnswers { firstArg<QuickMark>().id }
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.insertQuickMark(
-            TEST_DATE, TimeSlot.MORNING, 8, "\uD83E\uDD27",
-            stationId = PollenStation.TARTU.id
-        )
-        testDispatcher.scheduler.runCurrent()
-        val uploaded = sync.quickMarksUploaded
-        assertEquals(listOf("me"), sync.targetsOf("uploadQuickMark"))
-
-        assertEquals(1, uploaded.size)
-        assertEquals(inserted.captured, uploaded.single())
-        assertNotEquals(0L, uploaded.single().id)
-        assertEquals(PollenStation.TARTU.id, uploaded.single().stationId)
-        assertNull(uploaded.single().targetUid)
-    }
-
-    @Test
-    fun `a quick mark saved for another person is uploaded with that person as target`() {
-        coEvery { dayMarks.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        coEvery { medications.getActiveMedicationEntriesTarget(any(), any()) } returns emptyList()
-        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
-        val viewModel = createViewModel().apply { setActiveTargetUid("child-uid", "Kid") }
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.insertQuickMark(
-            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
-            stationId = PollenStation.PARNU.id
-        )
-        testDispatcher.scheduler.runCurrent()
-        val uploaded = sync.quickMarksUploaded.singleOrNull()
-        assertEquals(listOf("child-uid"), sync.targetsOf("uploadQuickMark"))
-
-        assertEquals("child-uid", uploaded?.targetUid)
-        assertEquals(PollenStation.PARNU.id, uploaded?.stationId)
-    }
-
-    @Test
-    fun `deleting a local quick mark also deletes the remote copy`() {
-        val mark = QuickMark(id = 77L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "\uD83E\uDD27")
-        coEvery { dayMarks.deleteQuickMark(mark) } returns Unit
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.deleteQuickMark(mark)
-        testDispatcher.scheduler.runCurrent()
-
-        coVerify(exactly = 1) { dayMarks.deleteQuickMark(mark) }
-        assertEquals(listOf(77L), sync.quickMarksDeleted)
-    }
-
-    @Test
-    fun `local quick mark ids of the shown month are exposed`() {
-        coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns listOf(
-            QuickMark(id = 5L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "a"),
-            QuickMark(id = 6L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "b")
-        )
-
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(setOf(5L, 6L), viewModel.localQuickMarkIds.value)
     }
 
     @Test(timeout = 30_000)
@@ -1000,84 +862,6 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
-    fun `correcting a quick mark persists the new station under the same id`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = PollenStation.TALLINN.id
-        )
-        val updated = slot<QuickMark>()
-        coEvery { dayMarks.updateQuickMark(capture(updated)) } returns 1
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark.copy(stationId = PollenStation.PARNU.id))
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(PollenStation.PARNU.id, updated.captured.stationId)
-        assertEquals(4242L, updated.captured.id)
-        assertEquals("\uD83E\uDD27", updated.captured.icon)
-    }
-
-    @Test(timeout = 30_000)
-    fun `undoing a quick mark correction restores the original station and id`() {
-        val original = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = PollenStation.TALLINN.id
-        )
-        val writes = mutableListOf<QuickMark>()
-        coEvery { dayMarks.updateQuickMark(capture(writes)) } returns 1
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        val controller = UndoController(CoroutineScope(testDispatcher))
-        var persisted: QuickMark? = null
-        val onUpdated: (QuickMark) -> Unit = { mark ->
-            persisted = mark
-            viewModel.updateQuickMark(mark)
-        }
-        onUpdated(original.copy(stationId = PollenStation.PARNU.id))
-        controller.request(message = "m", actionLabel = "undo") { onUpdated(original) }
-        testDispatcher.scheduler.runCurrent()
-        assertEquals(PollenStation.PARNU.id, persisted?.stationId)
-
-        runBlocking { controller.undo() }
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(2, writes.size)
-        assertEquals(PollenStation.TALLINN.id, writes.last().stationId)
-        assertEquals(4242L, writes.last().id)
-        assertNull("The offer must be consumed once undone.", controller.pending.value)
-    }
-
-    @Test(timeout = 30_000)
-    fun `a correction to a since-deleted quick mark is not re-uploaded`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = PollenStation.TALLINN.id
-        )
-        coEvery { dayMarks.updateQuickMark(any()) } returns 0
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark.copy(stationId = PollenStation.PARNU.id))
-        testDispatcher.scheduler.runCurrent()
-
-        assertTrue("A vanished row must not be pushed back to Firestore.", sync.quickMarksCorrected.isEmpty())
-    }
-
-    @Test(timeout = 30_000)
     fun `a day-mark correction reports success when the mark is actually updated`() {
         val existing = SymptomMark(
             id = 9L,
@@ -1096,49 +880,6 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(true, applied)
-    }
-
-    @Test(timeout = 30_000)
-    fun `correcting a quick mark re-emits it for an in-place remote upsert`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = PollenStation.PARNU.id
-        )
-        coEvery { dayMarks.updateQuickMark(any()) } returns 1
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark)
-        testDispatcher.scheduler.runCurrent()
-
-        val emitted = sync.quickMarksCorrected.single()
-        assertEquals(4242L, emitted.id)
-        assertEquals(PollenStation.PARNU.id, emitted.stationId)
-    }
-
-    @Test(timeout = 30_000)
-    fun `correcting a quick mark leaves the diary entry untouched`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = PollenStation.TALLINN.id
-        )
-        coEvery { dayMarks.updateQuickMark(any()) } returns 1
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark.copy(stationId = PollenStation.PARNU.id))
-        testDispatcher.scheduler.runCurrent()
-
-        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
-        coVerify(exactly = 0) { diaryEntries.insertEntry(any()) }
     }
 
     @Test(timeout = 30_000)
@@ -1203,30 +944,6 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
-    fun `a quick mark corrected for a linked child keeps its uid id and new station`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            targetUid = "child-1",
-            stationId = PollenStation.TALLINN.id
-        )
-        val updated = slot<QuickMark>()
-        coEvery { dayMarks.updateQuickMark(capture(updated)) } returns 1
-        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark.copy(stationId = PollenStation.TARTU.id))
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals("child-1", updated.captured.targetUid)
-        assertEquals(PollenStation.TARTU.id, updated.captured.stationId)
-        assertEquals(4242L, updated.captured.id)
-    }
-
-    @Test(timeout = 30_000)
     fun `a new day mark for a child still takes the parent preselection after the location corrections`() {
         every { profileStore.getSelectedStation() } returns PollenStation.JOHVI
         val inserted = slot<SymptomMark>()
@@ -1243,7 +960,6 @@ class CalendarViewModelTest {
 
     private fun stubEmptyDay() {
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
         coEvery { medications.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
     }
 

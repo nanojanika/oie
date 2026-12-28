@@ -218,7 +218,7 @@ class AccountDeletionMarkerTest {
     @Test
     fun `the kept deleted records stay while the account may survive and go once its remote part finished`() = runTest {
         val backup = DeletedMarksBackup(directory)
-        fun keep() = backup.save("me", mapOf("marks/me/quickMarks/1" to emptyMap()))
+        fun keep() = backup.save("me", mapOf("marks/me/symptomMarks/1" to emptyMap()))
         val guard = AccountDeletionGuard(marker, backup)
         keep()
         assertFalse(guard.runIfFree(false) { guard.markers.remoteStarting("me"); false })

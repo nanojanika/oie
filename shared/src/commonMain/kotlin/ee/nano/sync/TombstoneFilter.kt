@@ -6,7 +6,6 @@ import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_DIARY_ENT
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_ENTRY
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_RECORD
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_TAKEN_LOG
-import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.sync.DependentsData
@@ -105,8 +104,6 @@ internal class SyncedMirror(
     val restoredCopyStamp: suspend (tombstone: PendingRemoteCleanup, uid: String) -> Long? = { _, _ -> null }
 ) {
     fun updatedAtOf(kind: String, targetUid: String?, id: Long): Long? = when (kind) {
-        KIND_DELETE_QUICK_MARK -> pick(targetUid, own.remoteOwnQuickMarks, children.childrenQuickMarks, dependents.dependentQuickMarks)
-            ?.find { it.id == id }?.updatedAt
         KIND_DELETE_SYMPTOM_MARK -> pick(targetUid, own.remoteOwnSymptomMarks, children.childrenSymptomMarks, dependents.dependentSymptomMarks)
             ?.find { it.id == id }?.updatedAt
         KIND_DELETE_DIARY_ENTRY -> (pick(targetUid, own.remoteOwnDiaryDetails, children.childrenDiaryDetails, dependents.dependentDiaryDetails))

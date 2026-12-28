@@ -106,16 +106,7 @@ internal val DiaryStrings = mapOf(
     "entry.notes_placeholder" to mapOf(ET to "Vabatekst…",        EN to "Free text…"),
     "entry.save"             to mapOf(ET to "Salvesta",            EN to "Save"),
     "entry.delete"           to mapOf(ET to "Kustuta",             EN to "Delete"),
-    "entry.quick_mark_delete_title" to mapOf(ET to "Kustuta kiirmärgis?", EN to "Delete quick mark?"),
-    "entry.quick_mark_delete_body" to mapOf(
-        ET to "Kas soovid kiirmärgise {mark} kustutada?",
-        EN to "Do you want to delete the quick mark {mark}?"
-    ),
     "entry.no_active_meds"   to mapOf(ET to "Selle päeva jaoks pole aktiivseid ravimeid.", EN to "No active medications for this day."),
-    "entry.quick_marks"      to mapOf(ET to "Kiirmärgised",        EN to "Quick marks"),
-    "entry.quick_marks_hint" to mapOf(ET to "Vali kellaaeg või kogu päev; salvestub kohe.", EN to "Choose a time of day or the whole day; saves immediately."),
-    "entry.no_quick_marks"   to mapOf(ET to "Selle päeva kiirmärgiseid pole.", EN to "No quick marks for this day."),
-    "entry.add_quick_mark"   to mapOf(ET to "Lisa kiirmärgis",     EN to "Add quick mark"),
     "entry.pollen_today"     to mapOf(ET to "Õietolm sel päeval", EN to "Pollen today"),
     "entry.medications"      to mapOf(ET to "Ravimid",             EN to "Medications"),
     "symptom.title"        to mapOf(ET to "Sümptomid",           EN to "Symptoms"),
@@ -136,18 +127,6 @@ internal val DiaryStrings = mapOf(
         EN to "Use the slider to mark how strongly you felt the symptom: 1 – mild, 5 – very strong."
     ),
     "allergen.name_label"  to mapOf(ET to "Allergeen",            EN to "Allergen"),
-    "quickmark.add_title"    to mapOf(ET to "Lisa kiirmärgis",   EN to "Add quick mark"),
-    "quickmark.time_period"  to mapOf(ET to "Ajavahemik",        EN to "Time period"),
-    "quickmark.choose_mark"  to mapOf(ET to "Vali märgis",       EN to "Choose mark"),
-    "quickmark.add_custom"   to mapOf(ET to "Lisa oma",          EN to "Add custom"),
-    "quickmark.custom_title" to mapOf(ET to "Lisa oma märgis",   EN to "Add custom mark"),
-    "quickmark.custom_hint"  to mapOf(ET to "Sisesta emoji (võid selle ka kopeerida ja kleepida):", EN to "Enter an emoji (copy and paste works too):"),
-    "quickmark.hour"         to mapOf(ET to "Kell",              EN to "At"),
-    "quickmark.pick_hour"    to mapOf(ET to "Vali tund",         EN to "Pick the hour"),
-    "quickmark.hour_note"    to mapOf(
-        ET to "Salvestub ainult täistund, minutid jäetakse välja.",
-        EN to "Only the whole hour is saved; minutes are dropped."
-    ),
     "diary.entry_for"       to mapOf(ET to "Sisestus:",                               EN to "Entry:"),
     "entry.author"          to mapOf(ET to "Sisestas:",                               EN to "Entered by:"),
     "entry.author.unknown"  to mapOf(ET to "teadmata",                                EN to "unknown"),

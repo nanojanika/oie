@@ -54,8 +54,8 @@ class DeletedMarksBackupPlatformTest {
         mockkStatic(Blob::class)
         try {
             every { Blob.fromBytes(any()) } answers { blob }
-            backup.save("uid", mapOf("marks/uid/quickMarks/1" to RawDocumentData(mapOf("bytes" to blob)).kept()))
-            val read = backup.pending().single().second.docs.getValue("marks/uid/quickMarks/1")
+            backup.save("uid", mapOf("marks/uid/symptomMarks/1" to RawDocumentData(mapOf("bytes" to blob)).kept()))
+            val read = backup.pending().single().second.docs.getValue("marks/uid/symptomMarks/1")
             assertTrue((rawDocumentDataOf(read).native as Map<*, *>)["bytes"] === blob)
             verify { Blob.fromBytes(byteArrayOf(1, -2, 127)) }
         } finally {
@@ -70,7 +70,7 @@ class DeletedMarksBackupPlatformTest {
 
     @Test
     fun `a batch that cannot be read now is skipped but kept`() {
-        backup.save("uid", mapOf("marks/uid/quickMarks/3" to emptyMap()))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/3" to emptyMap()))
         val left = dir.listFiles()!!.single()
 
         left.setReadable(false)

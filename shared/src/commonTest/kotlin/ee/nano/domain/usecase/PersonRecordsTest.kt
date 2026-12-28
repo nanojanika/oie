@@ -12,7 +12,6 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonExportBlock
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncedSymptomCatalogue
@@ -40,9 +39,8 @@ class PersonRecordsTest {
     fun `every dated record is kept to the period - and a taken log in it still finds a course that started before`() {
         val pill = MedicationRecord(id = 7L, name = "Pill")
         val records = PersonRecords(
-            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-04-30"), SymptomMark(id = 2L, date = "2026-05-02", stationId = 3)),
+            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-04-30"), SymptomMark(id = 2L, date = "2026-05-02", stationId = 3), SymptomMark(id = 5L, date = "2026-05-04", stationId = 5)),
             diaryDetails = listOf(detail(3L, "2026-05-03", allergen = "Kask"), detail(4L, "2026-06-01", allergen = "Lepp")),
-            quickMarks = listOf(QuickMark(id = 5L, date = "2026-05-04", icon = "🌧", stationId = 5), QuickMark(id = 6L, date = "2026-06-02", icon = "🌧")),
             medication = MedicationLayer(
                 entries = listOf(
                     MedicationEntry(id = 10L, medicationId = 7L, startDate = "2026-03-01", endDate = "2026-05-10"),
@@ -60,10 +58,9 @@ class PersonRecordsTest {
 
         assertEquals("Ann", block.displayName)
         assertEquals(setOf("2026-05-03"), block.symptomDates)
-        assertEquals(setOf("2026-05-02"), block.markedDayDates)
+        assertEquals(setOf("2026-05-02", "2026-05-04"), block.markedDayDates)
         assertEquals(setOf("2026-05-03"), block.symptomsByDate.keys)
         assertEquals(mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 2))), block.allergensByDate)
-        assertEquals(setOf("2026-05-04"), block.quickMarksByDate.keys)
         assertEquals(listOf("2026-03-01"), block.medicationPeriods.map { it.startDate })
         assertEquals(listOf(MedicationTakenFact(date = "2026-05-05", medicationName = "Pill", takenByUid = null, isCustom = false)), block.medicationTakenLogs)
         assertEquals(mapOf("2026-05-02" to setOf(3), "2026-05-03" to setOf(8), "2026-05-04" to setOf(5)), block.stationIdsByDate)
@@ -72,19 +69,16 @@ class PersonRecordsTest {
     @Test
     fun `the merge keeps one copy per id - and a newer mirror copy moved out of the period leaves the block`() {
         val local = PersonRecords(
-            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-02", updatedAt = 100L), SymptomMark(id = 2L, date = "2026-05-03", updatedAt = 100L)),
-            quickMarks = listOf(QuickMark(id = 5L, date = "2026-05-04", icon = "🌧"))
+            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-05-02", updatedAt = 100L), SymptomMark(id = 2L, date = "2026-05-03", updatedAt = 100L))
         )
         val mirror = PersonRecords(
-            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-06-02", updatedAt = 200L), SymptomMark(id = 2L, date = "2026-05-09", updatedAt = 50L)),
-            quickMarks = listOf(QuickMark(id = 5L, date = "2026-05-04", icon = "🌧"), QuickMark(id = 8L, date = "2026-05-06", icon = "☀"))
+            symptomMarks = listOf(SymptomMark(id = 1L, date = "2026-06-02", updatedAt = 200L), SymptomMark(id = 2L, date = "2026-05-09", updatedAt = 50L), SymptomMark(id = 8L, date = "2026-05-06"))
         )
 
         val merged = local.mergedWith(mirror)
 
-        assertEquals(listOf("2026-06-02", "2026-05-03"), merged.symptomMarks.map { it.date })
-        assertEquals(listOf(5L, 8L), merged.quickMarks.map { it.id })
-        assertEquals(setOf("2026-05-03"), merged.block().markedDayDates)
+        assertEquals(listOf("2026-06-02", "2026-05-03", "2026-05-06"), merged.symptomMarks.map { it.date })
+        assertEquals(setOf("2026-05-03", "2026-05-06"), merged.block().markedDayDates)
     }
 
     @Test

@@ -1,7 +1,6 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
@@ -35,7 +34,6 @@ class CalendarCatalogSharingTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val symptoms = MutableStateFlow(emptyList<SymptomRecord>())
-    private val icons = MutableStateFlow(emptyList<CustomIcon>())
     private val medicationRecords = MutableStateFlow(emptyList<MedicationRecord>())
 
     private val symptomCatalog = mockk<ISymptomCatalogRepository>(relaxed = true)
@@ -51,7 +49,6 @@ class CalendarCatalogSharingTest {
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
         every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns symptoms
-        every { symptomCatalog.getAllCustomIcons() } returns icons
         every { medications.getAllMedications(any()) } returns medicationRecords
         coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
     }
@@ -70,14 +67,13 @@ class CalendarCatalogSharingTest {
         )
         val scheduler = testDispatcher.scheduler
         scheduler.runCurrent()
-        assertEquals(listOf(0, 0, 0), subscriptions())
+        assertEquals(listOf(0, 0), subscriptions())
 
         val screen = CoroutineScope(testDispatcher)
         screen.launch { viewModel.allSymptoms.collect {} }
-        screen.launch { viewModel.allCustomIcons.collect {} }
         screen.launch { viewModel.allMedications.collect {} }
         scheduler.runCurrent()
-        assertEquals(listOf(1, 1, 1), subscriptions())
+        assertEquals(listOf(1, 1), subscriptions())
 
         val itch = SymptomRecord(id = 7, nameEt = "Sügelus", icon = "x")
         symptoms.value = listOf(itch)
@@ -87,13 +83,13 @@ class CalendarCatalogSharingTest {
         screen.cancel()
         scheduler.advanceTimeBy(4_999)
         scheduler.runCurrent()
-        assertEquals(listOf(1, 1, 1), subscriptions())
+        assertEquals(listOf(1, 1), subscriptions())
 
         scheduler.advanceTimeBy(2)
         scheduler.runCurrent()
-        assertEquals(listOf(0, 0, 0), subscriptions())
+        assertEquals(listOf(0, 0), subscriptions())
         assertEquals(listOf(itch), viewModel.allSymptoms.value)
     }
 
-    private fun subscriptions() = listOf(symptoms, icons, medicationRecords).map { it.subscriptionCount.value }
+    private fun subscriptions() = listOf(symptoms, medicationRecords).map { it.subscriptionCount.value }
 }

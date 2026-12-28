@@ -12,7 +12,6 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteWriteRouter
-import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
@@ -73,7 +72,6 @@ internal fun calendarViewModel(
         medications, remoteWrites, writeClock, UpdateMedicationEntryUseCase(medications, reminderScheduler, remoteWrites)
     ),
     editDayMark = EditDayMarkUseCase(dayMarks, remoteWrites, dayLocks, writeClock),
-    changeQuickMark = ChangeQuickMarkUseCase(dayMarks, remoteWrites, writeClock),
     deleteDiaryEntry = DeleteDiaryEntryUseCase(diaryEntries, remoteWrites),
     editSymptomCatalog = EditSymptomCatalogUseCase(symptomCatalog),
     remoteWrites = remoteWrites,
@@ -88,7 +86,6 @@ internal fun calendarViewModel(
     linkedParentsData = sync,
     listenerSettlement = sync,
     diaryWrites = sync,
-    clock = writeClock,
     savedState = savedState,
     medicationChanges = medicationChanges,
 )

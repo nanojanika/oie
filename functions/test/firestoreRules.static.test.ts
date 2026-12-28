@@ -154,10 +154,9 @@ test("the owner's own profile has its own rule: role once, never isInactive, pen
   assert.match(createBody, /!request\.resource\.data\.keys\(\)\.hasAny\(\['isInactive', 'pendingDeletion'\]\)/);
 });
 
-test("every parent write into a child's six mark collections is shape-checked, deletes are not", () => {
+test("every parent write into a child's five mark collections is shape-checked, deletes are not", () => {
   const checks: Record<string, string> = {
     "symptomMarks/{markId}": "isValidSymptomMark",
-    "quickMarks/{markId}": "isValidQuickMark",
     "diaryEntries/{entryId}": "isValidDiaryEntry",
     "medicationEntries/{entryId}": "isValidMedicationEntry",
     "medicationRecords/{recordId}": "isValidMedicationRecord",
@@ -176,11 +175,17 @@ test("every parent write into a child's six mark collections is shape-checked, d
   }
 });
 
+test("a parent may only delete a child's retired quickMarks documents", () => {
+  const allowed = blockFor("match /marks/{childUid}/quickMarks/{markId}").match(/allow [^;]*;/g) ?? [];
+
+  assert.deepEqual(allowed, ["allow delete: if canParentWrite(childUid);"]);
+  assert.doesNotMatch(rules, /isValidQuickMark/);
+});
+
 test("a day-mark record may carry a boolean marked flag, so a removed mark can keep its note (LV-03)", () => {
   const body = blockFor("function isValidSymptomMark(d, ks)");
   assert.match(body, /hasOnly\(\[[^\]]*'marked'[^\]]*\]\)/);
   assert.match(body, /&& optionalBool\(d, ks, 'marked'\)/);
-  assert.doesNotMatch(blockFor("function isValidQuickMark(d, ks)"), /marked/);
 });
 
 test("a written author or dose taker is always the signed-in user, for the owner and for a linked parent", () => {
@@ -195,7 +200,7 @@ test("a written author or dose taker is always the signed-in user, for the owner
     assert.match(body, /hasOnly\(\[[^\]]*'authorUid'\]\)/, `${check} allows the author field`);
     assert.match(body, /&& writtenByRequester\(d, ks, 'authorUid'\)/, `${check} binds the author to the requester`);
   }
-  for (const check of ["isValidQuickMark", "isValidMedicationRecord", "isValidMedicationTakenLog"]) {
+  for (const check of ["isValidMedicationRecord", "isValidMedicationTakenLog"]) {
     assert.doesNotMatch(blockFor(`function ${check}(d, ks)`), /authorUid/, `${check} has no author field`);
   }
   const taken = blockFor("function isValidMedicationTakenLog(d, ks)");

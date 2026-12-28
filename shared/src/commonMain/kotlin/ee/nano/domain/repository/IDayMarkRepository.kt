@@ -1,21 +1,8 @@
 package ee.nano.domain.repository
 
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 
 interface IDayMarkRepository {
-
-    suspend fun insertQuickMark(mark: QuickMark): Long
-
-    suspend fun updateQuickMark(mark: QuickMark): Int
-
-    suspend fun deleteQuickMark(mark: QuickMark)
-
-    suspend fun getQuickMarksForDate(date: String, targetUid: String?): List<QuickMark>
-
-    suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?): List<QuickMark>
-
-    suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?): List<QuickMark>
 
     suspend fun insertSymptomMark(mark: SymptomMark): Long
 

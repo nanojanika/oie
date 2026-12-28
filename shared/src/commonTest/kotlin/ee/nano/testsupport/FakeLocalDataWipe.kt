@@ -9,7 +9,6 @@ import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SweptTargetCourse
 import ee.nano.domain.model.SyncState
@@ -17,8 +16,8 @@ import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.repository.ILocalDataWipe
 
 enum class LocalTable {
-    DIARY_ENTRIES, QUICK_MARKS, SYMPTOM_MARKS, MEDICATION_COURSES, TAKEN_LOGS, CUSTOM_MEDICATIONS,
-    PREDEFINED_MEDICATIONS, CUSTOM_SYMPTOMS, PREDEFINED_SYMPTOMS, CUSTOM_ICONS, PENDING_CLEANUPS,
+    DIARY_ENTRIES, SYMPTOM_MARKS, MEDICATION_COURSES, TAKEN_LOGS, CUSTOM_MEDICATIONS,
+    PREDEFINED_MEDICATIONS, CUSTOM_SYMPTOMS, PREDEFINED_SYMPTOMS, PENDING_CLEANUPS,
 }
 
 data class LocalRow(val table: LocalTable, val targetUid: String?)
@@ -96,7 +95,6 @@ internal class FakeLocalDataWipe(
     var adoption: (Any) -> OwnAdoption = { OwnAdoption.WROTE }
 
     override suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption = adoption(server).also { adopted += server }
-    override suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption = adoption(server).also { adopted += server }
     override suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption = adoption(server).also { adopted += server }
     override suspend fun adoptOwnCourse(server: MedicationEntry, record: MedicationRecord?): OwnAdoption = adoption(server).also { adopted += server }
     override suspend fun adoptOwnTakenLog(server: MedicationTakenLog, identity: OwnTakenIdentity): OwnAdoption = adoption(server).also { adopted += server }
@@ -169,7 +167,7 @@ internal class FakeLocalDataWipe(
         val PREDEFINED_CATALOG = setOf(LocalTable.PREDEFINED_MEDICATIONS, LocalTable.PREDEFINED_SYMPTOMS)
         val COURSE_TABLES = setOf(LocalTable.MEDICATION_COURSES, LocalTable.TAKEN_LOGS)
         val PERSON_TABLES = COURSE_TABLES + setOf(
-            LocalTable.CUSTOM_MEDICATIONS, LocalTable.DIARY_ENTRIES, LocalTable.QUICK_MARKS,
+            LocalTable.CUSTOM_MEDICATIONS, LocalTable.DIARY_ENTRIES,
             LocalTable.SYMPTOM_MARKS, LocalTable.PENDING_CLEANUPS,
         )
     }

@@ -76,12 +76,6 @@ function seasonMarks(root: string, authorUid: string, today: string, times: Seed
         }
       });
     }
-    if (daysAgo % 7 === 2) {
-      documents.push({
-        path: `${root}/quickMarks/${id}`,
-        data: { date, timeSlot: "DAY", hour: 14, icon: "🌿", stationId: TALLINN_STATION, createdAt: times.timestamp(at), updatedAt: at }
-      });
-    }
   }
   return documents;
 }
@@ -153,7 +147,7 @@ export function seedDocuments(options: SeedOptions, times: SeedTimes): SeedDocum
     { path: `users/${parentUid}/linkedChildren/${SEED_CHILD_UID}`, data: { ...CHILD } },
     { path: `users/${SEED_CHILD_UID}/linkedParents/${parentUid}`, data: { ...parentCard, pairingCode: SEED_PAIRING_CODE } },
     { path: `users/${parentUid}/dependents/${SEED_DEPENDENT_ID}`, data: { ...DEPENDENT } },
-    ...seasonMarks(dependentMarks, parentUid, options.today, times).filter((document) => !document.path.includes("/quickMarks/"))
+    ...seasonMarks(dependentMarks, parentUid, options.today, times)
   ];
 }
 

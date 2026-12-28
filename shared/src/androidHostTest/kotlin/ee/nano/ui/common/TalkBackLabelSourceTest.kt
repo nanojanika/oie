@@ -49,12 +49,6 @@ class TalkBackLabelSourceTest {
     }
 
     @Test
-    fun `every quick-mark label goes through the shared label function`() {
-        listOf("ui/diary/DiaryEntrySheet.kt", "ui/diary/QuickMarkLocationDialog.kt", "ui/analysis/AnalysisDataViewModel.kt")
-            .forEach { assertFalse(it, source(it).contains("timeSlot.label(lang)")) }
-    }
-
-    @Test
     fun `only the season banner source line is a link`() {
         val banner = source("ui/pollen/SeasonBanner.kt")
         assertTrue(banner.contains("    Card("))

@@ -2,7 +2,6 @@ package ee.nano.data.repository.contract
 
 import ee.nano.data.repository.DiaryEntryRepositoryImpl
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import kotlin.test.AfterTest
@@ -28,10 +27,6 @@ class DiaryEntryImplContractTest : DiaryEntryContract() {
 
     override suspend fun seedSymptomMark(mark: SymptomMark) {
         database.dao.insertSymptomMark(mark)
-    }
-
-    override suspend fun seedQuickMark(mark: QuickMark) {
-        database.dao.insertQuickMark(mark)
     }
 
     override suspend fun queuedCleanups(): List<PendingRemoteCleanup> = database.dao.getPendingRemoteCleanups()

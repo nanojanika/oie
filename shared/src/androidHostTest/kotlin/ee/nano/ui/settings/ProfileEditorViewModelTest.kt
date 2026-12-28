@@ -4,7 +4,6 @@ import ee.nano.domain.enum.UserRole
 import ee.nano.domain.sync.RelationCommandErrors
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.Nickname
 import ee.nano.domain.model.UserProfile
@@ -242,7 +241,7 @@ class ProfileEditorViewModelTest {
     fun `an active child with a linked parent and own data must request the deletion`() = runTest(dispatcher) {
         profiles.save(UserProfile(role = UserRole.CHILD))
         ownDataLoaded()
-        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-10-01", icon = "🤧"))
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-10-01", notes = "🤧"))
         val vm = viewModel()
 
         assertFalse(vm.deleteAccount())
@@ -256,7 +255,7 @@ class ProfileEditorViewModelTest {
         sync.linkedParentsSettled.value = true
         sync.linkedParentsLoaded.value = true
         sync.settledListenerKeys.value = MARK_COLLECTIONS.map { "self:$it" }.toSet()
-        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-10-01", icon = "🤧"))
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-10-01", notes = "🤧"))
         val vm = viewModel()
 
         assertFalse("no parent to ask", vm.uiState.value.hasOwnRemoteData)

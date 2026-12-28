@@ -21,7 +21,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.statusOn
@@ -152,35 +151,6 @@ fun medicationTakenLogToFirestore(log: MedicationTakenLog): Map<String, Any?> = 
     F.TAKEN_AT            to FieldValue.serverTimestamp,
     F.TAKEN_BY_UID        to log.takenByUid
 ) + updatedAtField(log.updatedAt)
-
-fun DocumentSnapshot.toQuickMark(): QuickMark? {
-    val id        = id.toLongOrNull() ?: getLong(F.ID) ?: return null
-    val date      = getString(F.DATE) ?: return null
-    val timeSlotStr = getString(F.TIME_SLOT) ?: FULL_DAY.name
-    val timeSlot  = enumOrNull<TimeSlot>(timeSlotStr) ?: FULL_DAY
-    val hour      = getLong(F.HOUR)?.toInt()
-    val icon      = getString(F.ICON) ?: return null
-    val createdAt = getSafeTimestamp(F.CREATED_AT)
-    val stationId = stationIdOrDefault(getLong(F.STATION))
-    return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())
-}
-
-fun quickMarkToFirestore(mark: QuickMark, isCorrection: Boolean = false): Map<String, Any?> = quickMarkFields(mark) + if (isCorrection) {
-    emptyMap()
-} else {
-    mapOf(F.CREATED_AT to FieldValue.serverTimestamp)
-}
-
-fun quickMarkOutboxToFirestore(mark: QuickMark): Map<String, Any?> =
-    quickMarkFields(mark) + (F.CREATED_AT to createdAtForUpload(mark.createdAt))
-
-private fun quickMarkFields(mark: QuickMark): Map<String, Any?> = mapOf(
-    F.DATE       to mark.date,
-    F.TIME_SLOT  to mark.timeSlot.name,
-    F.HOUR       to mark.hour,
-    F.ICON       to mark.icon,
-    F.STATION    to mark.stationId
-) + updatedAtField(mark.updatedAt)
 
 internal fun authorField(authorUid: String?): Map<String, Any?> =
     if (authorUid.isNullOrBlank()) emptyMap() else mapOf(F.AUTHOR_UID to authorUid)

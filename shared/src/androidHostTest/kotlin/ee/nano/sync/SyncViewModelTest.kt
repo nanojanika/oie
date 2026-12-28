@@ -13,7 +13,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
@@ -146,7 +145,7 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `the 30 pass-through flows are the roles' own state flows`() {
+    fun `the 27 pass-through flows are the roles' own state flows`() {
         val roles = FakeSyncRoles()
         val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, contextRepo = contextRepository, sync = roles)
 
@@ -154,7 +153,6 @@ class SyncViewModelTest {
             "currentUid" to (viewModel.currentUid to roles.currentUid),
             "linkedChildren" to (viewModel.linkedChildren to roles.linkedChildren),
             "linkedChildrenLoaded" to (viewModel.linkedChildrenLoaded to roles.linkedChildrenLoaded),
-            "childrenQuickMarks" to (viewModel.childrenQuickMarks to roles.childrenQuickMarks),
             "childrenDiaryEntries" to (viewModel.childrenDiaryEntries to roles.childrenDiaryEntries),
             "childrenDiaryDetails" to (viewModel.childrenDiaryDetails to roles.childrenDiaryDetails),
             "childrenSymptomMarks" to (viewModel.childrenSymptomMarks to roles.childrenSymptomMarks),
@@ -163,7 +161,6 @@ class SyncViewModelTest {
             "dependentsSettled" to (viewModel.dependentsSettled to roles.dependentsSettled),
             "settledListenerKeys" to (viewModel.settledListenerKeys to roles.settledListenerKeys),
             "dependentSymptomMarks" to (viewModel.dependentSymptomMarks to roles.dependentSymptomMarks),
-            "dependentQuickMarks" to (viewModel.dependentQuickMarks to roles.dependentQuickMarks),
             "dependentDiaryDetails" to (viewModel.dependentDiaryDetails to roles.dependentDiaryDetails),
             "writeRejected" to (viewModel.writeRejected to roles.writeRejected),
             "hasLinkedParents" to (viewModel.hasLinkedParents to roles.hasLinkedParents),
@@ -172,7 +169,6 @@ class SyncViewModelTest {
             "remoteOwnMedicationEntries" to (viewModel.remoteOwnMedicationEntries to roles.remoteOwnMedicationEntries),
             "remoteOwnMedicationRecords" to (viewModel.remoteOwnMedicationRecords to roles.remoteOwnMedicationRecords),
             "remoteOwnMedicationTakenLogs" to (viewModel.remoteOwnMedicationTakenLogs to roles.remoteOwnMedicationTakenLogs),
-            "remoteOwnQuickMarks" to (viewModel.remoteOwnQuickMarks to roles.remoteOwnQuickMarks),
             "remoteOwnDiaryEntries" to (viewModel.remoteOwnDiaryEntries to roles.remoteOwnDiaryEntries),
             "remoteOwnDiaryDetails" to (viewModel.remoteOwnDiaryDetails to roles.remoteOwnDiaryDetails),
             "childrenMedicationEntries" to (viewModel.childrenMedicationEntries to roles.childrenMedicationEntries),
@@ -183,7 +179,7 @@ class SyncViewModelTest {
             "dependentMedicationTakenLogs" to (viewModel.dependentMedicationTakenLogs to roles.dependentMedicationTakenLogs),
         )
 
-        assertEquals(30, pairs.size)
+        assertEquals(27, pairs.size)
         pairs.forEach { (name, flows) -> assertSame(name, flows.second, flows.first) }
     }
 
@@ -210,7 +206,6 @@ class SyncViewModelTest {
         sync.childrenSymptomMarks.value = mapOf("closed" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
         val viewModel = createViewModel()
         val mark = SymptomMark(id = 8L, date = TEST_DATE)
-        val quickMark = QuickMark(id = 3L, date = TEST_DATE, icon = "🤧")
         val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = TEST_DATE)
         val record = MedicationRecord(id = 5L, name = "Zyrtec")
         val log = MedicationTakenLog(id = 6L, medicationEntryId = 4L, date = TEST_DATE)
@@ -218,9 +213,6 @@ class SyncViewModelTest {
         viewModel.toggleChildSymptomMark("closed", TEST_DATE)
         viewModel.updateChildSymptomMark("closed", mark)
         viewModel.onSymptomMarkToggled("closed", mark, null)
-        viewModel.uploadQuickMark(quickMark, "closed")
-        viewModel.uploadQuickMarkCorrection(quickMark, "closed")
-        viewModel.deleteQuickMarkRemote(3L, "closed")
         viewModel.uploadDiaryEntryFull(DiaryEntry(id = 1L, date = TEST_DATE), emptyList(), emptyList(), emptyList(), "closed")
         viewModel.deleteDiaryEntryRemote(1L, "closed")
         viewModel.uploadMedicationEntry(entry, "closed", record)
@@ -232,8 +224,6 @@ class SyncViewModelTest {
 
         assertNoCall("uploadSymptomMark")
         assertNoCall("deleteSymptomMarkRemoteAwait")
-        assertNoCall("uploadQuickMark")
-        assertNoCall("deleteQuickMarkRemoteAwait")
         assertNoCall("uploadDiaryEntryFull")
         assertNoCall("deleteDiaryEntryRemoteAwait")
         assertNoCall("uploadMedicationEntry")
@@ -243,11 +233,11 @@ class SyncViewModelTest {
         assertNoCall("uploadMedicationTakenLog")
         assertNoCall("deleteMedicationTakenLogRemoteAwait")
 
-        viewModel.uploadQuickMark(quickMark, "open")
+        viewModel.uploadMedicationRecord(record, "open")
         viewModel.uploadMedicationTakenLog(log, "open")
-        viewModel.uploadQuickMark(quickMark, null)
+        viewModel.uploadMedicationRecord(record, null)
 
-        assertEquals(listOf(listOf("open", quickMark, false), listOf("parent", quickMark, false)), calls("uploadQuickMark"))
+        assertEquals(listOf(listOf("open", record), listOf("parent", record)), calls("uploadMedicationRecord"))
         assertCalled("uploadMedicationTakenLog", "open", log)
         assertTrue(calls("reportWriteRejected").isNotEmpty())
     }
@@ -256,14 +246,14 @@ class SyncViewModelTest {
     fun `a known child the list does not confirm is not written, a dependent still is`() {
         every { profileStore.getPersonType("kid") } returns TYPE_CHILD
         every { profileStore.getPersonType("dep") } returns TYPE_DEPENDENT
-        val quickMark = QuickMark(id = 3L, date = TEST_DATE, icon = "🤧")
+        val record = MedicationRecord(id = 5L, name = "Zyrtec")
         val viewModel = createViewModel()
 
-        viewModel.uploadQuickMark(quickMark, "kid")
-        viewModel.uploadQuickMark(quickMark, "dep")
+        viewModel.uploadMedicationRecord(record, "kid")
+        viewModel.uploadMedicationRecord(record, "dep")
 
         assertCalled("reportWriteRejected")
-        assertCalled("uploadQuickMark", "dep", quickMark, false)
+        assertCalled("uploadMedicationRecord", "dep", record)
     }
 
     @Test

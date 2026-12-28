@@ -14,7 +14,7 @@ class ExportCsvAllergenColumnTest {
         displayName = "Mari",
         allergensByDate = mapOf(DATE to listOf(AllergenEvent("Kask", 3)))
     )
-    private val without = PersonExportBlock(displayName = "Kai", quickMarksByDate = mapOf(DATE to listOf("🤧")))
+    private val without = PersonExportBlock(displayName = "Kai", symptomsByDate = mapOf(DATE to listOf("Köha")))
 
     private fun export(lang: AppLanguage, vararg people: PersonExportBlock): ExportCsv = ExportCsv.parse(
         ExportCsvUseCase()(
@@ -32,11 +32,11 @@ class ExportCsvAllergenColumnTest {
     private fun personColumns(name: String, lang: AppLanguage, allergens: Boolean): List<String> = when (lang) {
         AppLanguage.EN -> listOfNotNull(
             "Symptom", "Marked day", "Marked-day note", "Symptoms", "Allergens".takeIf { allergens },
-            "Quick marks", "Medication periods", "Medication taken", "Location"
+            "Medication periods", "Medication taken", "Location"
         )
         else -> listOfNotNull(
             "Sümptom", "Päevamärge", "Päevamärke märkus", "Sümptomid", "Allergeenid".takeIf { allergens },
-            "Kiirmärgised", "Ravimiperioodid", "Ravim võetud", "Asukoht"
+            "Ravimiperioodid", "Ravim võetud", "Asukoht"
         )
     }.map { "$name - $it" }
 
@@ -57,7 +57,7 @@ class ExportCsvAllergenColumnTest {
         for (lang in COLUMN.keys) {
             val csv = export(lang, without)
             assertEquals(personColumns("Kai", lang, allergens = false), csv.personHeader())
-            assertEquals("🤧", csv.cell(DATE, if (lang == AppLanguage.EN) "Kai - Quick marks" else "Kai - Kiirmärgised"))
+            assertEquals("Köha", csv.cell(DATE, if (lang == AppLanguage.EN) "Kai - Symptoms" else "Kai - Sümptomid"))
         }
     }
 
@@ -66,7 +66,7 @@ class ExportCsvAllergenColumnTest {
         for ((lang, column) in COLUMN) {
             val mari = personColumns("Mari", lang, allergens = true)
             val kai = personColumns("Kai", lang, allergens = false)
-            val marks = if (lang == AppLanguage.EN) "Quick marks" else "Kiirmärgised"
+            val symptoms = if (lang == AppLanguage.EN) "Symptoms" else "Sümptomid"
 
             for ((csv, header) in listOf(
                 export(lang, withAllergens, without) to mari + kai,
@@ -74,7 +74,7 @@ class ExportCsvAllergenColumnTest {
             )) {
                 assertEquals(header, csv.personHeader())
                 assertEquals("Kask (3/5)", csv.cell(DATE, "Mari - $column"))
-                assertEquals("🤧", csv.cell(DATE, "Kai - $marks"))
+                assertEquals("Köha", csv.cell(DATE, "Kai - $symptoms"))
             }
         }
     }

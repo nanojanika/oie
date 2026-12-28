@@ -7,7 +7,6 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnMarkIdentity
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.testsupport.AppLogRule
@@ -79,17 +78,14 @@ class OwnRecordAdoptionTest {
     private fun marks() = wipe.adopted.filterIsInstance<SymptomMark>().map { it.id to it.updatedAt }
 
     @Test
-    fun `a parent's marks reach Room from the cache list too - each once per stamp`() {
+    fun `a parent's day marks reach Room from the cache list too - each once per stamp`() {
         adoption()
         own.start(UID, TODAY)
         fake.seed("$MARKS/1", mapOf("date" to "2026-10-17", "createdAt" to 1L, "updatedAt" to 10L))
-        fake.seed("$QUICK/2", mapOf("date" to "2026-10-17", "icon" to "🤧", "createdAt" to 2L, "updatedAt" to 20L))
 
         fake.emit(MARKS, fromCache = true)
         fake.emit(MARKS)
-        fake.emit(QUICK)
         assertEquals(listOf(1L to 10L), marks())
-        assertEquals(listOf(2L), wipe.adopted.filterIsInstance<QuickMark>().map { it.id })
 
         fake.seed("$MARKS/3", mapOf("date" to "2026-10-18", "createdAt" to 3L, "updatedAt" to 30L))
         fake.emit(MARKS)
@@ -254,7 +250,6 @@ class OwnRecordAdoptionTest {
         const val UID = "u1"
         const val TODAY = "2026-10-24"
         const val MARKS = "marks/$UID/symptomMarks"
-        const val QUICK = "marks/$UID/quickMarks"
         const val COURSES = "marks/$UID/medicationEntries"
         const val LOGS = "marks/$UID/medicationTakenLogs"
     }

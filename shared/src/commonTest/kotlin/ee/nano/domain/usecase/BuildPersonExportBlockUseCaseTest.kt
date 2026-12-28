@@ -4,7 +4,6 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
-import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.model.statusOn
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DependentPerson
@@ -12,7 +11,6 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.TestClock
@@ -71,7 +69,6 @@ class BuildPersonExportBlockUseCaseTest {
         diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-03"))
         diaryEntries.insertDiarySymptom(DiarySymptom(5L, 1L, 4))
         sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 2L, date = "2026-05-04"), SymptomMark(id = 3L, date = "2026-06-30"))
-        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 9L, date = "2026-05-05", icon = "🌧"))
 
         val self = block("self")
 
@@ -80,7 +77,6 @@ class BuildPersonExportBlockUseCaseTest {
         assertEquals(setOf("2026-05-02", "2026-05-04"), self.markedDayDates)
         assertEquals(mapOf("2026-05-03" to 4), self.symptomSeverityByDate)
         assertEquals(mapOf("2026-05-03" to listOf("🤧 Aevastamine")), self.symptomsByDate)
-        assertEquals(setOf("2026-05-05"), self.quickMarksByDate.keys)
     }
 
     @Test
@@ -98,16 +94,14 @@ class BuildPersonExportBlockUseCaseTest {
     }
 
     @Test
-    fun `a linked child's allergens - quick marks and taken logs come from the synced copy - kept to the period`() = runTest {
+    fun `a linked child's allergens and taken logs come from the synced copy - kept to the period`() = runTest {
         personCache.savePersonName("child", "Mia")
         val pollen = AllergenEntry(diaryEntryId = 5L, name = "Kask", category = AllergenCategory.entries.first(), severity = 4)
         val withAllergen = DiaryEntryWithDetails(DiaryEntry(id = 5L, date = "2026-05-03", stationId = 8), listOf(DiarySymptom(5L, 1L, 3)), listOf(pollen))
         val lateEntry = DiaryEntryWithDetails(DiaryEntry(id = 6L, date = "2026-06-02"), listOf(DiarySymptom(6L, 1L, 5)), listOf(pollen.copy(diaryEntryId = 6L)))
-        val quick = QuickMark(id = 7L, date = "2026-05-04", icon = "🌧", stationId = 3)
         val drops = MedicationRecord(id = 3L, name = "Tilgad")
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-04-20", endDate = "2026-05-10")
         sync.childrenDiaryDetails.value = mapOf("child" to listOf(withAllergen, lateEntry))
-        sync.childrenQuickMarks.value = mapOf("child" to listOf(quick, QuickMark(id = 8L, date = "2026-04-30", icon = "☀")))
         sync.childrenMedicationEntries.value = mapOf("child" to listOf(course))
         sync.childrenMedicationRecords.value = mapOf("child" to listOf(drops))
         sync.childrenMedicationTakenLogs.value = mapOf(
@@ -126,7 +120,6 @@ class BuildPersonExportBlockUseCaseTest {
                 symptomSeverityByDate = mapOf("2026-05-03" to 3),
                 symptomsByDate = mapOf("2026-05-03" to listOf("🤧 Aevastamine")),
                 allergensByDate = mapOf("2026-05-03" to listOf(AllergenEvent("Kask", 4))),
-                quickMarksByDate = quickMarkLabelsByDate(listOf(quick), AppLanguage.ET),
                 medicationPeriods = listOf(
                     MedicationPeriodDisplay(
                         medicationName = "Tilgad", category = drops.category, startDate = "2026-04-20", endDate = "2026-05-10",
@@ -134,7 +127,7 @@ class BuildPersonExportBlockUseCaseTest {
                     )
                 ),
                 medicationTakenLogs = listOf(MedicationTakenFact("2026-05-02", "Tilgad", "child", false)),
-                stationIdsByDate = mapOf("2026-05-03" to setOf(8), "2026-05-04" to setOf(3))
+                stationIdsByDate = mapOf("2026-05-03" to setOf(8))
             ),
             child
         )

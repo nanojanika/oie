@@ -129,7 +129,7 @@ fresh="$(utc_ago -1800)"
 seed 'pairingCodes/CHILDCODE' "$(code_body child Kid "$fresh")"
 seed 'pairingCodes/OTHERCODE' "$(code_body other Other "$fresh")"
 seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid)}}"
-seed 'marks/child/quickMarks/m1' "{\"fields\":{\"icon\":$(str sneeze)}}"
+seed 'marks/child/symptomMarks/m1' "{\"fields\":{\"notes\":$(str sneeze)}}"
 
 link_body() {
   if [ -n "${1:-}" ]; then
@@ -146,12 +146,12 @@ expect_status 403 PATCH 'users/child/linkedParents/attacker' "$(link_body)" atta
 expect_status 403 PATCH 'users/child/linkedParents/attacker' "$(link_body OTHERCODE)" attacker
 expect_status 403 PATCH 'users/child/linkedParents/attacker' "$(link_body NOSUCHCODE)" attacker
 expect_status 403 PATCH 'users/child/linkedParents/parent' "$(link_body CHILDCODE)" attacker
-expect_status 403 GET 'marks/child/quickMarks/m1' '' attacker
+expect_status 403 GET 'marks/child/symptomMarks/m1' '' attacker
 expect_status 403 GET 'users/child/profile/data' '' attacker
 
 expect_status 200 GET 'pairingCodes/CHILDCODE' '' parent
 expect_status 200 PATCH 'users/child/linkedParents/parent' "$(link_body CHILDCODE)" parent
-expect_status 200 GET 'marks/child/quickMarks/m1' '' parent
+expect_status 200 GET 'marks/child/symptomMarks/m1' '' parent
 expect_status 200 GET 'users/child/profile/data' '' parent
 expect_status 200 DELETE 'pairingCodes/CHILDCODE' '' parent
 expect_status 200 PATCH 'users/child/linkedParents/parent' "$(link_body)" parent
@@ -237,7 +237,7 @@ expect_status 200 DELETE 'users/coparent/linkedChildren/child' '' parent
 expect_status 200 DELETE 'users/parent/linkedChildren/child' '' child
 
 mark_body="{\"fields\":{\"note\":$(str mark)}}"
-mark_collections='symptomMarks quickMarks diaryEntries medicationEntries medicationRecords medicationTakenLogs'
+mark_collections='symptomMarks diaryEntries medicationEntries medicationRecords medicationTakenLogs'
 
 int() {
   printf '{"integerValue":"%s"}' "$1"
@@ -250,8 +250,6 @@ valid_mark() {
   case "$1" in
     symptomMarks) printf '{"fields":{"date":%s,"notes":%s,"stationId":%s,"createdAt":%s,"updatedAt":%s}}' \
       "$(str 2026-10-07)" "$(str itchy)" "$(int 23)" "$ts" "$(int 1791360000000)" ;;
-    quickMarks) printf '{"fields":{"date":%s,"timeSlot":%s,"hour":%s,"icon":%s,"stationId":%s,"createdAt":%s}}' \
-      "$(str 2026-10-07)" "$(str MORNING)" "$null" "$(str sneeze)" "$(int 23)" "$ts" ;;
     diaryEntries) printf '{"fields":{"date":%s,"timeSlot":%s,"hour":%s,"overallSeverity":%s,"notes":%s,"stationId":%s,"createdAt":%s,"symptoms":{"arrayValue":{"values":[{"mapValue":{"fields":{"symptomId":%s,"severity":%s}}}]}},"allergens":{"arrayValue":{}}}}' \
       "$(str 2026-10-07)" "$(str HOURLY)" "$(int 9)" "$(int 5)" "$(str "")" "$(int 23)" "$ts" "$(int 1)" "$(int 3)" ;;
     medicationEntries) printf '{"fields":{"medicationId":%s,"startDate":%s,"endDate":%s,"status":%s,"notes":%s,"createdAt":%s,"reminderEnabled":{"booleanValue":true},"reminderIntervalDays":%s,"reminderTime":%s,"targetUid":%s,"reminderType":%s,"reminderWeekdays":%s}}' \
@@ -280,13 +278,28 @@ for collection in $mark_collections; do
   expect_status 403 PATCH "marks/child/$collection/by-anonymous" "$mark_body"
 done
 
+retired_body="{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str sneeze),\"stationId\":$(int 23),\"createdAt\":$ts}}"
+seed 'marks/child/quickMarks/old1' "$retired_body"
+seed 'marks/child/quickMarks/old2' "$retired_body"
+expect_status 200 GET 'marks/child/quickMarks/old1' '' parent
+expect_status 403 PATCH 'marks/child/quickMarks/new' "$retired_body" parent
+expect_status 403 PATCH 'marks/child/quickMarks/old1' "$retired_body" parent
+expect_status 403 PATCH 'marks/child/quickMarks/old1?updateMask.fieldPaths=icon' "{\"fields\":{\"icon\":$(str cough)}}" parent
+expect_status 403 GET 'marks/child/quickMarks/old1' '' attacker
+expect_status 403 DELETE 'marks/child/quickMarks/old1' '' attacker
+expect_status 403 DELETE 'marks/child/quickMarks/old1'
+expect_status 200 DELETE 'marks/child/quickMarks/old1' '' parent
+expect_status 200 DELETE 'marks/child/quickMarks/old2' '' child
+seed 'marks/parent/dependents/dep1/quickMarks/old3' "$retired_body"
+expect_status 200 DELETE 'marks/parent/dependents/dep1/quickMarks/old3' '' parent
+
 expect_status 403 PATCH 'marks/child/otherMarks/by-parent' "$mark_body" parent
 expect_status 403 PATCH 'marks/child/dependents/dep1/symptomMarks/by-parent' "$mark_body" parent
 
 seed 'users/noprofile/linkedParents/parent' "$(link_body)"
-seed 'marks/noprofile/quickMarks/m1' "$mark_body"
-expect_status 200 GET 'marks/noprofile/quickMarks/m1' '' parent
-expect_status 403 PATCH 'marks/noprofile/quickMarks/by-parent' "$mark_body" parent
+seed 'marks/noprofile/symptomMarks/m1' "$mark_body"
+expect_status 200 GET 'marks/noprofile/symptomMarks/m1' '' parent
+expect_status 403 PATCH 'marks/noprofile/symptomMarks/by-parent' "$mark_body" parent
 
 expect_status 200 PATCH 'marks/parent/dependents/dep1/symptomMarks/s1' "$mark_body" parent
 expect_status 200 GET 'marks/parent/dependents/dep1/symptomMarks/s1' '' parent
@@ -302,8 +315,11 @@ for collection in $mark_collections; do
   expect_status 200 PATCH "marks/child/$collection/by-child" "$mark_body" child
 done
 
+seed 'marks/child/quickMarks/old4' "$retired_body"
+expect_status 403 DELETE 'marks/child/quickMarks/old4' '' parent
+
 seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid),\"isInactive\":$(str true)}}"
-expect_status 403 PATCH 'marks/child/quickMarks/by-parent' "$(valid_mark quickMarks)" parent
+expect_status 403 PATCH 'marks/child/symptomMarks/by-parent' "$(valid_mark symptomMarks)" parent
 
 seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid),\"isInactive\":{\"booleanValue\":false}}}"
 for collection in $mark_collections; do
@@ -318,11 +334,6 @@ expect_status 200 PATCH 'marks/child/symptomMarks/legacy' "{\"fields\":{\"date\"
 expect_status 200 PATCH 'marks/child/symptomMarks/note-only' "{\"fields\":{\"date\":$(str 2026-10-07),\"notes\":$(str kohib),\"marked\":{\"booleanValue\":false}}}" parent
 expect_status 200 PATCH 'marks/child/symptomMarks/note-only?updateMask.fieldPaths=marked' '{"fields":{"marked":{"booleanValue":true}}}' parent
 expect_status 403 PATCH 'marks/child/symptomMarks/bad4' "{\"fields\":{\"date\":$(str 2026-10-07),\"marked\":$(str yes)}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/bad3' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str x),\"marked\":{\"booleanValue\":true}}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/bad1' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str "")}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/bad2' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str x),\"hour\":$(int 24)}}" parent
-expect_status 200 PATCH 'marks/child/quickMarks/q1' "$(valid_mark quickMarks)" parent
-expect_status 200 PATCH 'marks/child/quickMarks/q1?updateMask.fieldPaths=date&updateMask.fieldPaths=timeSlot&updateMask.fieldPaths=hour&updateMask.fieldPaths=icon&updateMask.fieldPaths=stationId' "{\"fields\":{\"date\":$(str 2026-10-08),\"timeSlot\":$(str DAY),\"hour\":$null,\"icon\":$(str cough),\"stationId\":$(int 25)}}" parent
 expect_status 403 PATCH 'marks/child/diaryEntries/bad1' "{\"fields\":{\"date\":$(str 2026-10-07),\"overallSeverity\":$(int 999)}}" parent
 expect_status 403 PATCH 'marks/child/diaryEntries/bad2' "{\"fields\":{\"date\":$(str 2026-10-07),\"symptoms\":$(str not-a-list)}}" parent
 expect_status 403 PATCH 'marks/child/medicationEntries/bad1' "{\"fields\":{\"medicationId\":$(int 42),\"startDate\":$(str 2026-10-01),\"reminderTime\":$(str 25:00)}}" parent
@@ -335,7 +346,6 @@ expect_status 403 PATCH 'marks/child/symptomMarks/bad4' "{\"fields\":{\"date\":$
 expect_status 403 PATCH 'marks/child/symptomMarks/bad5' "{\"fields\":{\"date\":$(str 2026-10-07),\"createdAt\":$(str yesterday)}}" parent
 expect_status 403 PATCH 'marks/child/symptomMarks/bad6' "{\"fields\":{\"date\":$(str 2026-10-07),\"updatedAt\":$(int -1)}}" parent
 expect_status 403 PATCH 'marks/child/symptomMarks/bad7' "{\"fields\":{\"date\":$(str 2026-10-07),\"stationId\":{\"doubleValue\":23.0}}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/bad3' "{\"fields\":{\"date\":$(str 2026-10-07),\"icon\":$(str x),\"timeSlot\":$(str "$(head -c 33 /dev/zero | tr '\0' 'x')")}}" parent
 expect_status 403 PATCH 'marks/child/diaryEntries/bad3' "{\"fields\":{\"date\":$(str 2026-10-07),\"allergens\":$(str none)}}" parent
 expect_status 403 PATCH 'marks/child/medicationEntries/bad4' "{\"fields\":{\"medicationId\":$(int 42),\"startDate\":$(str 2026-10-01),\"endDate\":$(str soon)}}" parent
 expect_status 403 PATCH 'marks/child/medicationEntries/bad5' "{\"fields\":{\"medicationId\":$(int 42),\"startDate\":$(str 2026-10-01),\"reminderEnabled\":$(str yes)}}" parent
@@ -348,12 +358,6 @@ expect_status 403 PATCH 'marks/child/medicationTakenLogs/bad2' "{\"fields\":{\"m
 expect_status 403 PATCH 'marks/child/medicationTakenLogs/bad3' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str today)}}" parent
 expect_status 200 PATCH 'marks/child/medicationEntries/nulls' "{\"fields\":{\"medicationId\":$(int 42),\"startDate\":$(str 2026-10-01),\"notes\":$null,\"reminderTime\":$(str 9:30),\"reminderWeekdays\":$null,\"status\":$null}}" parent
 expect_status 200 PATCH 'marks/child/medicationTakenLogs/updated' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str 2026-10-07),\"takenAt\":$ts,\"takenByUid\":$(str parent),\"updatedAt\":$(int 1791360000000)}}" parent
-seed 'marks/child/quickMarks/legacy' "{\"fields\":{\"date\":$(str 2026-10-01),\"icon\":$(str sneeze),\"symptomId\":$(int 3)}}"
-expect_status 200 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=icon&updateMask.fieldPaths=timeSlot' "{\"fields\":{\"icon\":$(str cough),\"timeSlot\":$(str DAY)}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=other' "{\"fields\":{\"other\":$(str x)}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=date' "{\"fields\":{\"date\":$(str banana)}}" parent
-expect_status 403 PATCH 'marks/child/quickMarks/legacy?updateMask.fieldPaths=icon' '{"fields":{}}' parent
-expect_status 200 PATCH 'marks/child/quickMarks/legacy' "$(valid_mark quickMarks)" parent
 expect_status 200 PATCH 'marks/child/symptomMarks/own-free' "{\"fields\":{\"date\":$(str banana)}}" child
 
 authored() {
@@ -379,7 +383,6 @@ expect_status 200 PATCH 'marks/child/medicationEntries/author-parent' "$(authore
 expect_status 403 PATCH 'marks/child/medicationEntries/author-forged' "$(authored_course child)" parent
 expect_status 200 PATCH 'marks/child/medicationEntries/author-child' "$(authored_course child)" child
 expect_status 403 PATCH 'marks/child/medicationEntries/author-own-forged' "$(authored_course parent)" child
-expect_status 403 PATCH 'marks/child/quickMarks/author-extra' "{\"fields\":{\"date\":$(str 2026-10-08),\"icon\":$(str sneeze),\"authorUid\":$(str parent)}}" parent
 expect_status 200 PATCH 'marks/parent/dependents/dep1/symptomMarks/author-parent' "$(authored parent first)" parent
 expect_status 403 PATCH 'marks/parent/dependents/dep1/symptomMarks/author-forged' "$(authored child first)" parent
 expect_status 403 PATCH 'marks/child/medicationTakenLogs/taker-forged' "{\"fields\":{\"medicationEntryId\":$(int 42),\"date\":$(str 2026-10-08),\"takenByUid\":$(str child)}}" parent
@@ -415,14 +418,13 @@ for path in 'marks/owner26/medicationEntries/c1:owner26' 'marks/owner26/dependen
 done
 stamped() {
   case "$1" in
-    quickMarks) field=icon ;;
     medicationRecords) field=name ;;
     *) field=notes ;;
   esac
   if [ "$1" = medicationRecords ]; then day=''; else day="\"date\":$(str 2026-10-09),"; fi
   printf '{"fields":{%s"%s":%s,"updatedAt":%s}}' "$day" "$field" "$(str "$3")" "$(int "$2")"
 }
-for collection in symptomMarks quickMarks diaryEntries medicationRecords; do
+for collection in symptomMarks diaryEntries medicationRecords; do
   newest="marks/child/$collection/newest"
   expect_status 200 PATCH "$newest" "$(stamped "$collection" 1000 parent)" parent
   expect_status 403 PATCH "$newest" "$(stamped "$collection" 900 child)" child

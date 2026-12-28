@@ -8,7 +8,6 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,14 +41,12 @@ class DiaryDaoDeleteForTargetTest {
         dao.deleteAllForTarget(DEP)
 
         assertEquals(0, dao.getEntryCount(DEP))
-        assertEquals(0, dao.getQuickMarkCount(DEP))
         assertEquals(0, dao.getSymptomMarkCount(DEP))
         assertEquals(0, dao.getAllMedicationEntriesTarget(DEP).size)
         assertEquals(0, dao.getMedicationTakenLogsForDate(DATE, DEP).size)
         assertEquals(0, dao.getAllMedicationsUnfilteredOnce().count { it.targetUid == DEP })
 
         assertEquals(1, dao.getEntryCount(null))
-        assertEquals(1, dao.getQuickMarkCount(null))
         assertEquals(1, dao.getSymptomMarkCount(null))
         assertEquals(1, dao.getAllMedicationEntriesOwn().size)
         assertEquals(1, dao.getMedicationTakenLogsForDate(DATE, null).size)
@@ -57,7 +54,6 @@ class DiaryDaoDeleteForTargetTest {
 
     private suspend fun seed(target: String?) {
         dao.insertEntry(DiaryEntry(date = DATE, targetUid = target))
-        dao.insertQuickMark(QuickMark(date = DATE, icon = "🤧", targetUid = target))
         dao.insertSymptomMark(SymptomMark(date = DATE, targetUid = target))
         val recordId = dao.insertMedication(MedicationRecord(name = "Med-$target", isCustom = true, targetUid = target))
         val medEntryId = dao.insertMedicationEntry(MedicationEntry(medicationId = recordId, startDate = DATE, targetUid = target))

@@ -139,7 +139,7 @@ class SyncWorkerTest {
     fun `a run over the real cleanup flusher retries a failed delete and clears the queue once it is sent`() = runTest {
         val queue = FakePendingCleanupRepository()
         val sync = FakeSyncRoles().apply { currentUid.value = "me" }
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 9L, null, 1L))
         val flusher = PendingRemoteCleanupFlusher(
             backgroundScope, queue, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
             FakeUserProfileRepository(), sync, sync, sync, sync, closedRestoreCheck(), clock = { 1L }, deletionGuard = AccountDeletionGuard()

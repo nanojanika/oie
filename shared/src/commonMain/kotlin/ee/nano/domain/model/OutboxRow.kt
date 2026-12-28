@@ -11,12 +11,6 @@ sealed interface OutboxRow {
         override val targetUid get() = entry.targetUid
     }
 
-    data class Quick(val mark: QuickMark) : OutboxRow {
-        override val id get() = mark.id
-        override val updatedAt get() = mark.updatedAt
-        override val targetUid get() = mark.targetUid
-    }
-
     data class Symptom(val mark: SymptomMark) : OutboxRow {
         override val id get() = mark.id
         override val updatedAt get() = mark.updatedAt

@@ -25,7 +25,6 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
-import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DayWriteLocks
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
@@ -143,13 +142,6 @@ object UseCaseBindings {
         dayLocks: DayWriteLocks,
         clock: IClock,
     ): EditDayMarkUseCase = EditDayMarkUseCase(dayMarks, remoteWrites, dayLocks, clock)
-
-    @Provides
-    fun provideChangeQuickMark(
-        dayMarks: IDayMarkRepository,
-        remoteWrites: RemoteWriteRouter,
-        clock: IClock,
-    ): ChangeQuickMarkUseCase = ChangeQuickMarkUseCase(dayMarks, remoteWrites, clock)
 
     @Provides
     fun provideDeleteDiaryEntry(diaryEntries: IDiaryEntryRepository, remoteWrites: RemoteWriteRouter): DeleteDiaryEntryUseCase =

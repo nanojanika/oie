@@ -55,9 +55,8 @@ class EntryAuthorShownTest {
                 dateStr = DAY, displayDate = "17.10.2026", existingEntry = existing,
                 initialSelectedSymptoms = emptyMap(), initialAllergens = emptyList(), pollenSummary = emptyList()
             ),
-            allSymptoms = emptyList(), customIcons = emptyList(), onSave = { _, _, _ -> }, onDelete = {},
-            onQuickMarkInserted = {}, onQuickMarkDeleted = {}, onQuickMarkUpdated = { _, _, _ -> },
-            currentPersonKey = { null }, quickMarkStartHour = { 12 }, onAddCustomSymptom = { _, _ -> }, onAddCustomIcon = {},
+            allSymptoms = emptyList(), onSave = { _, _, _ -> }, onDelete = {},
+            onAddCustomSymptom = { _, _ -> },
             onUpdateSymptomRecord = {}, onDeleteSymptomRecord = {}, onDismiss = {},
             personLabel = "Mari"
         )

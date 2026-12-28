@@ -109,26 +109,6 @@ class UndoSurfaceSourceTest {
     }
 
     @Test
-    fun `the quick marks section keeps its add delete and inert tap affordances`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
-
-        assertTrue(
-            "Per-chip delete must stay.",
-            Regex("""onAction\s*=\s*\{ onDelete\(mark\) \}""").containsMatchIn(source)
-        )
-        assertTrue("The add button must stay.", source.contains("entry.add_quick_mark"))
-        assertTrue("Long press is the new gesture.", source.containsCode("onLongClick = { onEditRequested(mark) }"))
-        assertTrue(
-            "The long press must not sit outside a chip that is separately clickable.",
-            source.containsCode("interactionSource = interactionSource")
-        )
-        assertTrue(
-            "The long press needs an accessibility label.",
-            source.contains("onLongClickLabel")
-        )
-    }
-
-    @Test
     fun `undo bar hosts are timer free`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/common/UndoBar.kt").readText()
 
@@ -141,14 +121,9 @@ class UndoSurfaceSourceTest {
         val sheet = sourceFile("src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
         assertTrue(sheet.contains("\"calendar.delete_confirm\""))
         assertTrue(sheet.contains("\"calendar.delete_confirm_body\""))
-        assertTrue(sheet.contains("\"entry.quick_mark_delete_title\""))
         assertTrue(
             "The entry Kustuta must open the confirmation, not delete.",
             Regex("""onClick\s*=\s*\{\s*confirmingEntryDeleteId = initialData.existingEntry.id\s*\}""").containsMatchIn(sheet)
-        )
-        assertTrue(
-            "The quick-mark cross must open the confirmation, not delete.",
-            Regex("""onDelete\s*=\s*\{\s*mark -> confirmingQuickMarkId = mark.id\s*\}""").containsMatchIn(sheet)
         )
 
         val settings = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsDependentsSection.kt").readText()
@@ -195,19 +170,6 @@ class UndoSurfaceSourceTest {
         assertFalse(
             "Tühjenda kuu removes only from its confirmation.",
             deselectAllClick.contains("onUnmarkTaken(") || deselectAllClick.contains("onDeleteAllLogsInRange(")
-        )
-    }
-
-    @Test
-    fun `the quick mark location undo is guarded by the person it was raised for`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/QuickMarkLocationDialog.kt").readText()
-        val onConfirm = source.substringAfter("fun QuickMarkLocationCard(")
-
-        assertTrue(onConfirm.containsCode("val personAtRequest = currentPersonKey()"))
-        assertTrue(onConfirm.containsCode("guard = { currentPersonKey() == personAtRequest }"))
-        assertTrue(
-            "The person is captured before the write, as the day card does.",
-            onConfirm.indexOf("val personAtRequest") < onConfirm.indexOf("onUpdated(target.copy(")
         )
     }
 

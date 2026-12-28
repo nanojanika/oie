@@ -42,7 +42,6 @@ import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
-import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
 import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
@@ -290,7 +289,6 @@ class CalendarViewModelFactory(
     private val deleteMedicationRecord: DeleteMedicationRecordUseCase,
     private val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
     private val editDayMark: EditDayMarkUseCase,
-    private val changeQuickMark: ChangeQuickMarkUseCase,
     private val deleteDiaryEntry: DeleteDiaryEntryUseCase,
     private val editSymptomCatalog: EditSymptomCatalogUseCase,
     private val remoteWrites: RemoteWriteRouter,
@@ -313,11 +311,11 @@ class CalendarViewModelFactory(
         updateMedicationEntry = updateMedicationEntry, deleteMedicationCourse = deleteMedicationCourse,
         restoreMedicationCourse = restoreMedicationCourse,
         saveMedicationRecord = saveMedicationRecord, deleteMedicationRecord = deleteMedicationRecord,
-        deleteTakenLogsInRange = deleteTakenLogsInRange, editDayMark = editDayMark, changeQuickMark = changeQuickMark,
+        deleteTakenLogsInRange = deleteTakenLogsInRange, editDayMark = editDayMark,
         deleteDiaryEntry = deleteDiaryEntry, editSymptomCatalog = editSymptomCatalog, remoteWrites = remoteWrites,
         profileStore = profileStore, contextRepo = contextRepo, syncAuth = syncAuth, ownRemoteData = ownRemoteData,
         linkedChildrenData = linkedChildrenData, dependentsData = dependentsData, linkedParentsData = linkedParentsData,
-        listenerSettlement = listenerSettlement, diaryWrites = diaryWrites, clock = clock,
+        listenerSettlement = listenerSettlement, diaryWrites = diaryWrites,
         todayProvider = { DateUtils.today(clock) }, savedState = extras.createSavedStateHandle(),
         medicationChanges = medicationChanges,
     )

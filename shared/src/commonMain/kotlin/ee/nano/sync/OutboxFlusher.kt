@@ -28,7 +28,6 @@ import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
-import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
 import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.util.AppLog
@@ -313,7 +312,6 @@ internal class OutboxFlusher(
             is OutboxRow.Course -> MEDICATION_ENTRIES to row.entry.canonicalId
             is OutboxRow.Taken -> MEDICATION_TAKEN_LOGS to medicationTakenFactId(row.course.canonicalId, row.log.date)
             is OutboxRow.Diary -> DIARY_ENTRIES to row.id
-            is OutboxRow.Quick -> QUICK_MARKS to row.id
             is OutboxRow.Symptom -> SYMPTOM_MARKS to row.id
         }
         return stamps.serverCopy(uid, collection, remoteId)?.takeIf { it.updatedAt > row.updatedAt }
@@ -339,7 +337,6 @@ internal class OutboxFlusher(
                 val allergens = stored?.allergens.orEmpty()
                 return { diaryWrites.uploadDiaryEntryFullAwait(uid, row.entry, symptoms, allergens, records) }
             }
-            is OutboxRow.Quick -> return { diaryWrites.uploadQuickMarkAwait(uid, row.mark) }
             is OutboxRow.Symptom -> return { diaryWrites.uploadSymptomMarkAwait(uid, row.mark) }
         }
     }
@@ -359,7 +356,6 @@ internal class OutboxFlusher(
 
 private fun OutboxRow.markDocument(): Pair<String, Long> = when (this) {
     is OutboxRow.Diary -> "diaryEntries" to entry.id
-    is OutboxRow.Quick -> "quickMarks" to mark.id
     is OutboxRow.Symptom -> "symptomMarks" to mark.id
     is OutboxRow.Record -> "medicationRecords" to record.id
     is OutboxRow.Course -> OWN_COURSE_COLLECTION to entry.canonicalId

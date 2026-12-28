@@ -420,7 +420,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `enesetunne quick mark alone does not qualify as recorded symptom day for numerator`() = runTest {
+    fun `a day mark alone does not qualify as recorded symptom day for numerator`() = runTest {
         val date = "2026-06-01"
         coEvery { pollenRepository.getPollenData(any(), any()) } returns listOf(
             PollenMeasurement(measured = date, value = "10.0", station = 1, indicator = PollenIndicator.BIRCH.id)

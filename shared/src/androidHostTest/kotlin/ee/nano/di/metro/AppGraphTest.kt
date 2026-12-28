@@ -126,7 +126,7 @@ class AppGraphTest {
             graph.toggleDayMarkUseCase, graph.saveMedicationCourseUseCase, graph.markMedicationTakenUseCase,
             graph.updateMedicationEntryUseCase, graph.deleteMedicationCourseUseCase, graph.saveMedicationRecordUseCase,
             graph.deleteMedicationRecordUseCase, graph.deleteTakenLogsInRangeUseCase, graph.editDayMarkUseCase,
-            graph.changeQuickMarkUseCase, graph.deleteDiaryEntryUseCase, graph.editSymptomCatalogUseCase,
+            graph.deleteDiaryEntryUseCase, graph.editSymptomCatalogUseCase,
             graph.syncMedicationStatusesUseCase, graph.updateMeasuredDateUseCase, graph.buildPersonExportBlockUseCase,
             graph.getEffectivenessTimelineUseCase, graph.getMergedPollenDataUseCase, graph.loadForecastMarkOverlaysUseCase,
             graph.exportCsvUseCase,

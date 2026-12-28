@@ -9,7 +9,6 @@ import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
-import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
 import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
@@ -169,7 +168,6 @@ internal class RemoteDeleteOutbox(
 }
 
 internal fun collectionOf(kind: String): SyncedCollection = when (kind) {
-    PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> QUICK_MARKS
     PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> SYMPTOM_MARKS
     PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> DIARY_ENTRIES
     PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> MEDICATION_ENTRIES
@@ -185,7 +183,6 @@ internal class RemoteDeletes(
 ) {
     suspend fun send(kind: String, uid: String, remoteId: Long) {
         when (kind) {
-            PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> diaryWrites.deleteQuickMarkRemoteAwait(uid, remoteId)
             PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> diaryWrites.deleteSymptomMarkRemoteAwait(uid, remoteId)
             PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> diaryWrites.deleteDiaryEntryRemoteAwait(uid, remoteId)
             PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> medicationWrites.deleteMedicationEntryRemoteAwait(uid, remoteId)

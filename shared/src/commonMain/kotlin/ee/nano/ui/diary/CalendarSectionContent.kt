@@ -278,7 +278,6 @@ internal fun buildCalendarSectionActions(
         onSelectedStationChanged = { station -> selection.selectStation(station) },
 
         onAddCustomSymptom = { name, icon -> if (!state.isInactive) viewModel.addCustomSymptom(name, icon) },
-        onAddCustomIcon = { icon -> if (!state.isInactive) viewModel.addCustomIcon(icon) },
         onUpdateSymptomRecord = { record -> if (!state.isInactive) viewModel.updateSymptomRecord(record) },
         onDeleteSymptomRecord = { record -> if (!state.isInactive) viewModel.deleteSymptomRecord(record) },
         onUpdateMedicationRecord = { record -> if (!state.isInactive) viewModel.updateMedicationRecord(record) },
@@ -301,16 +300,6 @@ internal fun buildCalendarSectionActions(
         onDeleteDiaryEntry = { _ ->
             if (!state.isInactive) state.selectedDay?.existingEntry?.let { viewModel.deleteEntry(it) }
         },
-        onQuickMarkInserted = { mark ->
-            if (!state.isInactive) viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon, mark.stationId)
-        },
-        onQuickMarkDeleted = { markId ->
-            if (!state.isInactive) state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
-        },
-        onQuickMarkUpdated = { mark, person, onApplied ->
-            if (viewModel.isInactiveNow()) onApplied(false) else viewModel.updateQuickMark(mark, person, onApplied)
-        },
-        quickMarkStartHour = viewModel::quickMarkStartHour,
         currentPersonKey = viewModel::shownPersonKey,
         onDeleteAllTakenLogsInRange = { entryId, start, end ->
             if (!state.isInactive) viewModel.deleteAllTakenLogsInRange(entryId, start, end)

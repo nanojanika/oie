@@ -16,7 +16,6 @@ import ee.nano.domain.sync.SyncedCollection.DIARY_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_ENTRIES
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_RECORDS
 import ee.nano.domain.sync.SyncedCollection.MEDICATION_TAKEN_LOGS
-import ee.nano.domain.sync.SyncedCollection.QUICK_MARKS
 import ee.nano.domain.sync.SyncedCollection.SYMPTOM_MARKS
 import ee.nano.util.AppLog
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -161,7 +160,6 @@ internal class FailedDeletionResend(
         const val DEPENDENT_ID = 3
 
         val TOMBSTONE_COLLECTIONS = mapOf(
-            PendingRemoteCleanup.KIND_DELETE_QUICK_MARK to "quickMarks",
             PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK to "symptomMarks",
             PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY to "diaryEntries",
             PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY to "medicationEntries",
@@ -170,7 +168,6 @@ internal class FailedDeletionResend(
         )
 
         val COLLECTIONS = mapOf(
-            "quickMarks" to QUICK_MARKS,
             "symptomMarks" to SYMPTOM_MARKS,
             "diaryEntries" to DIARY_ENTRIES,
             "medicationEntries" to MEDICATION_ENTRIES,

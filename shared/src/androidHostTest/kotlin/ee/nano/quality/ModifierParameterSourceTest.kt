@@ -278,8 +278,6 @@ class ModifierParameterSourceTest {
             "navigation/AppShell.kt#AppShell" to "a route: makes the view models and hosts the sections",
             "analysis/AnalysisDataScreen.kt#AnalysisExportHost" to "hosts the export sheet and its effects",
             "common/DatePickerFrame.kt#DatePickerFrame" to "a dialog window",
-            "diary/QuickMarkPicker.kt#QuickMarkPicker" to "an AlertDialog window",
-            "diary/QuickMarkLocationDialog.kt#QuickMarkLocationCard" to "shows QuickMarkLocationDialog",
             "theme/PollenTheme.kt#PollenTheme" to "a theme wrapper",
             "theme/PollenPreviewTheme.kt#PollenPreviewTheme" to "a preview theme wrapper",
             "common/AdaptiveLayout.kt#ProvideAppWindow" to "provides a composition local",

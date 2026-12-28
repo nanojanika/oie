@@ -233,6 +233,6 @@ class StudyVariantSwitchTest {
         const val TODAY = "2026-05-15"
         const val X = "2026-05-04"
         const val VANAEMA = "vanaema"
-        val A_SHEET_ONLY = AppStrings.get("entry.add_quick_mark", AppLanguage.ET)
+        val A_SHEET_ONLY = AppStrings.get("entry.no_active_meds", AppLanguage.ET)
     }
 }

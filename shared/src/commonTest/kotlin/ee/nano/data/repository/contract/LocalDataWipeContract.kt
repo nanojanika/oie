@@ -147,9 +147,9 @@ abstract class LocalDataWipeContract : RepositoryContract<ILocalDataWipe>() {
         private const val COURSE_DATE = "2026-09-01"
 
         val PERSON_TABLES: List<LocalTable> = listOf(
-            DIARY_ENTRIES, QUICK_MARKS, SYMPTOM_MARKS, CUSTOM_MEDICATIONS, MEDICATION_COURSES, TAKEN_LOGS, PENDING_CLEANUPS,
+            DIARY_ENTRIES, SYMPTOM_MARKS, CUSTOM_MEDICATIONS, MEDICATION_COURSES, TAKEN_LOGS, PENDING_CLEANUPS,
         )
-        val CATALOG_TABLES: List<LocalTable> = listOf(PREDEFINED_MEDICATIONS, PREDEFINED_SYMPTOMS, CUSTOM_SYMPTOMS, CUSTOM_ICONS)
+        val CATALOG_TABLES: List<LocalTable> = listOf(PREDEFINED_MEDICATIONS, PREDEFINED_SYMPTOMS, CUSTOM_SYMPTOMS)
 
         private val ORDER = compareBy<LocalRow>({ it.table }, { it.targetUid.orEmpty() })
     }

@@ -4,7 +4,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -302,14 +301,14 @@ class PendingRemoteCleanupFlusherTest {
         assertTrue(sync.calls.none { it.name == "reportWriteRejected" })
     }
 
-    private val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
+    private val deleteMark = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK
 
     @Test
     fun `a delete sent at once leaves no tombstone`() = runTest {
-        flusher().remoteDeletes.queueRemoteDelete(quick, 9L, null, sendTo = "me")
+        flusher().remoteDeletes.queueRemoteDelete(deleteMark, 9L, null, sendTo = "me")
         runCurrent()
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertEquals(listOf("insertPendingRemoteCleanup", "deletePendingRemoteCleanup"), queue.calls.map { it.name })
         assertTrue(queue.cleanups.isEmpty())
     }
@@ -318,15 +317,15 @@ class PendingRemoteCleanupFlusherTest {
     fun `rows deleted with their tombstones are sent at once, and a refused send keeps its tombstone`() = runTest {
         sync.awaitFailure = IllegalStateException("offline")
         val queued = flusher().remoteDeletes
-        queued.deleteRowsAndQueue(quick, null, { "me" }) { listOf(9L) }
+        queued.deleteRowsAndQueue(deleteMark, null, { "me" }) { listOf(9L) }
         runCurrent()
         assertEquals(listOf(9L), queue.cleanups.map { it.loserId })
 
         sync.awaitFailure = null
-        queued.deleteRowsAndQueue(quick, null, { "me" }) { listOf(10L, 11L) }
+        queued.deleteRowsAndQueue(deleteMark, null, { "me" }) { listOf(10L, 11L) }
         runCurrent()
 
-        assertEquals(listOf(9L, 10L, 11L), sync.calls.filter { it.name == "deleteQuickMarkRemoteAwait" }.map { it.args[1] })
+        assertEquals(listOf(9L, 10L, 11L), sync.calls.filter { it.name == "deleteSymptomMarkRemoteAwait" }.map { it.args[1] })
         assertEquals(listOf(9L), queue.cleanups.map { it.loserId })
     }
 
@@ -334,8 +333,8 @@ class PendingRemoteCleanupFlusherTest {
     fun `a delete that fails or finds no rows queues and sends nothing`() = runTest {
         val queued = flusher().remoteDeletes
         var asked = false
-        queued.deleteRowsAndQueue(quick, null, { asked = true; "me" }) { emptyList() }
-        val failure = runCatching { queued.deleteRowsAndQueue(quick, null, { "me" }) { error("the row could not be deleted") } }.exceptionOrNull()
+        queued.deleteRowsAndQueue(deleteMark, null, { asked = true; "me" }) { emptyList() }
+        val failure = runCatching { queued.deleteRowsAndQueue(deleteMark, null, { "me" }) { error("the row could not be deleted") } }.exceptionOrNull()
         runCurrent()
 
         assertFalse("nobody is asked where to send nothing", asked)
@@ -349,16 +348,16 @@ class PendingRemoteCleanupFlusherTest {
         sync.currentUid.value = null
         val flusher = flusher(scope = backgroundScope).also { it.start() }
 
-        flusher.remoteDeletes.queueRemoteDelete(quick, 9L, null, sendTo = null)
+        flusher.remoteDeletes.queueRemoteDelete(deleteMark, 9L, null, sendTo = null)
         runCurrent()
 
         assertTrue(sync.calls.isEmpty())
-        assertEquals(listOf(PendingRemoteCleanup(id = 1, kind = quick, loserId = 9L, survivorId = NOW)), queue.cleanups)
+        assertEquals(listOf(PendingRemoteCleanup(id = 1, kind = deleteMark, loserId = 9L, survivorId = NOW)), queue.cleanups)
 
         sync.currentUid.value = "me"
         runCurrent()
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
@@ -387,9 +386,9 @@ class PendingRemoteCleanupFlusherTest {
     fun `a record written again under a tombstoned id cancels the delete`() = runTest {
         sync.currentUid.value = null
         val flusher = flusher(scope = backgroundScope).also { it.start() }
-        flusher.remoteDeletes.queueRemoteDelete(quick, 9L, null, sendTo = null)
-        flusher.remoteDeletes.queueRemoteDelete(quick, 9L, "dep", sendTo = null)
-        flusher.remoteDeletes.forgetRemoteDelete(quick, 9L, null)
+        flusher.remoteDeletes.queueRemoteDelete(deleteMark, 9L, null, sendTo = null)
+        flusher.remoteDeletes.queueRemoteDelete(deleteMark, 9L, "dep", sendTo = null)
+        flusher.remoteDeletes.forgetRemoteDelete(deleteMark, 9L, null)
         runCurrent()
 
         assertEquals(listOf("dep"), queue.cleanups.map { it.targetUid })
@@ -402,7 +401,7 @@ class PendingRemoteCleanupFlusherTest {
 
     @Test
     fun `a tombstone dropped after the flush read the queue is not sent`() = runTest {
-        val id = queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        val id = queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         val racing = object : IPendingCleanupRepository by queue {
             override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> =
                 queue.getPendingRemoteCleanups().also { queue.deletePendingRemoteCleanup(id) }
@@ -424,8 +423,8 @@ class PendingRemoteCleanupFlusherTest {
         }
         val deletes = flusher(slowQueue).remoteDeletes
 
-        deletes.queueRemoteDelete(quick, 9L, null, sendTo = "me")
-        deletes.forgetRemoteDelete(quick, 9L, null) { sync.calls += FakeSyncRoles.Call("upload") }
+        deletes.queueRemoteDelete(deleteMark, 9L, null, sendTo = "me")
+        deletes.forgetRemoteDelete(deleteMark, 9L, null) { sync.calls += FakeSyncRoles.Call("upload") }
         runCurrent()
 
         assertTrue("the upload waits for the delete hand-off", sync.calls.isEmpty())
@@ -433,15 +432,15 @@ class PendingRemoteCleanupFlusherTest {
         gate.complete(Unit)
         runCurrent()
 
-        assertEquals(listOf("deleteQuickMarkRemoteAwait", "upload"), sync.calls.map { it.name })
+        assertEquals(listOf("deleteSymptomMarkRemoteAwait", "upload"), sync.calls.map { it.name })
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `a rules rejection raises the card once and waits for the next trigger instead of a timer`() = runTest {
         sync.awaitFailure = FakeFirestore.permissionDenied()
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 8L, null, NOW))
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 8L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         val flusher = flusher(scope = backgroundScope)
 
         flusher.flushPendingRemoteCleanups()
@@ -449,13 +448,13 @@ class PendingRemoteCleanupFlusherTest {
         advanceTimeBy(60 * 60_000L)
         runCurrent()
 
-        assertEquals(mapOf("deleteQuickMarkRemoteAwait" to 2, "reportWriteRejected" to 1), sync.calls.groupingBy { it.name }.eachCount())
+        assertEquals(mapOf("deleteSymptomMarkRemoteAwait" to 2, "reportWriteRejected" to 1), sync.calls.groupingBy { it.name }.eachCount())
         assertEquals(2, queue.cleanups.size)
     }
 
     @Test
     fun `a delete for a child waits for the child list and goes out when it arrives`() = runTest {
-        flusher(scope = backgroundScope).also { it.start() }.remoteDeletes.queueRemoteDelete(quick, 9L, "kid", sendTo = null)
+        flusher(scope = backgroundScope).also { it.start() }.remoteDeletes.queueRemoteDelete(deleteMark, 9L, "kid", sendTo = null)
         runCurrent()
 
         assertTrue(sync.calls.isEmpty())
@@ -463,14 +462,14 @@ class PendingRemoteCleanupFlusherTest {
         sync.linkedChildren.value = listOf(LinkedChild("kid", "Mia", "🐱", 0))
         runCurrent()
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("kid", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("kid", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `nothing is flushed while the own account is closed`() = runTest {
         profile.save(profile.get().copy(isInactive = true))
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
 
         flusher(scope = backgroundScope).start()
         runCurrent()
@@ -481,32 +480,32 @@ class PendingRemoteCleanupFlusherTest {
 
     @Test
     fun `a synced copy written after the delete cancels it, an older one is deleted`() = runTest {
-        sync.remoteOwnQuickMarks.value = listOf(
-            QuickMark(id = 8L, date = "2026-05-04", icon = "🌧", updatedAt = NOW + 1),
-            QuickMark(id = 9L, date = "2026-05-04", icon = "🌞", updatedAt = NOW - 1)
+        sync.remoteOwnSymptomMarks.value = listOf(
+            SymptomMark(id = 8L, date = "2026-05-04", notes = "🌧", updatedAt = NOW + 1),
+            SymptomMark(id = 9L, date = "2026-05-04", notes = "🌞", updatedAt = NOW - 1)
         )
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 8L, null, NOW))
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 8L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
 
         flusher().flushPendingRemoteCleanups().join()
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `a drain sends the queue, clears it and reports it sent`() = runTest {
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
 
         assertEquals(DrainResult.CLEAR, flusher(scope = backgroundScope).drain())
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `a drain whose send fails asks for a retry, a rules rejection does not`() = runTest {
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         val flusher = flusher(scope = backgroundScope)
 
         sync.awaitFailure = IllegalStateException("offline")
@@ -533,17 +532,17 @@ class PendingRemoteCleanupFlusherTest {
         val drained = async { flusher.drain() }
         runCurrent()
         assertFalse(drained.isCompleted)
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         release.complete(Unit)
 
         assertEquals(DrainResult.CLEAR, drained.await())
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `a drain while signed out or for a person not writable yet leaves the queue without a retry`() = runTest {
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, "kid", NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, "kid", NOW))
         assertEquals(DrainResult.LEFT, flusher(scope = backgroundScope).drain())
         sync.currentUid.value = null
         assertEquals(DrainResult.LEFT, flusher(scope = backgroundScope).drain())
@@ -555,7 +554,7 @@ class PendingRemoteCleanupFlusherTest {
         val release = CompletableDeferred<Unit>()
         sync.duringAwait = { release.await() }
         val flusher = flusher(scope = backgroundScope)
-        flusher.remoteDeletes.queueRemoteDelete(quick, 9L, null, sendTo = "me")
+        flusher.remoteDeletes.queueRemoteDelete(deleteMark, 9L, null, sendTo = "me")
         runCurrent()
 
         val drained = async { flusher.drain() }
@@ -565,7 +564,7 @@ class PendingRemoteCleanupFlusherTest {
 
         assertEquals(DrainResult.CLEAR, drained.await())
         runCurrent()
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
@@ -582,34 +581,34 @@ class PendingRemoteCleanupFlusherTest {
         val flusher = flusher(slowQueue, scope = backgroundScope)
         val drained = async { flusher.drain() }
         runCurrent()
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         flusher.flushPendingRemoteCleanups()
         runCurrent()
 
         drained.cancel()
         runCurrent()
 
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
     }
 
     @Test
     fun `a restored tombstone whose record the server holds a newer copy of is dropped, an older one is deleted`() = runTest {
         restoreCheck = openRestoreCheck(installedAt = NOW + 1)
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 8L, null, NOW))
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 8L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         sync.serverStamps = mapOf(
-            Triple("me", SyncedCollection.QUICK_MARKS, 8L) to NOW + 1,
-            Triple("me", SyncedCollection.QUICK_MARKS, 9L) to NOW - 1
+            Triple("me", SyncedCollection.SYMPTOM_MARKS, 8L) to NOW + 1,
+            Triple("me", SyncedCollection.SYMPTOM_MARKS, 9L) to NOW - 1
         )
 
         flusher().flushPendingRemoteCleanups().join()
 
         assertEquals(
             listOf(
-                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.QUICK_MARKS, 8L)),
-                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.QUICK_MARKS, 9L)),
-                FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))
+                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.SYMPTOM_MARKS, 8L)),
+                FakeSyncRoles.Call("serverUpdatedAt", listOf("me", SyncedCollection.SYMPTOM_MARKS, 9L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))
             ),
             sync.calls
         )
@@ -619,7 +618,7 @@ class PendingRemoteCleanupFlusherTest {
     @Test
     fun `a restored tombstone stays when the server cannot be read, and is checked again`() = runTest {
         restoreCheck = openRestoreCheck(installedAt = NOW + 1)
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         sync.serverStampFailure = IllegalStateException("offline")
 
         assertEquals(DrainResult.RETRY, flusher(scope = backgroundScope).drain())
@@ -629,13 +628,13 @@ class PendingRemoteCleanupFlusherTest {
         sync.serverStampFailure = null
         sync.calls.clear()
         assertEquals(DrainResult.CLEAR, flusher(scope = backgroundScope).drain())
-        assertEquals(listOf("serverUpdatedAt", "deleteQuickMarkRemoteAwait"), sync.calls.map { it.name })
+        assertEquals(listOf("serverUpdatedAt", "deleteSymptomMarkRemoteAwait"), sync.calls.map { it.name })
     }
 
     @Test
     fun `a restored tombstone whose person's namespace is not known yet stays for a retry`() = runTest {
         restoreCheck = openRestoreCheck(installedAt = NOW + 1)
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
         sync.serverStampFailure = DependentTargetResolver.DependentsNotLoadedException()
 
         assertEquals(DrainResult.RETRY, flusher(scope = backgroundScope).drain())
@@ -647,10 +646,10 @@ class PendingRemoteCleanupFlusherTest {
     fun `a delete made on this install is not checked, and the check closes once no restored tombstone is left`() = runTest {
         val dir = Files.createTempDirectory("no_backup").toFile()
         restoreCheck = openRestoreCheck(installedAt = NOW, dir = dir)
-        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(deleteMark, 9L, null, NOW))
 
         flusher().flushPendingRemoteCleanups().join()
-        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         flusher().flushPendingRemoteCleanups().join()
         assertTrue("the queue without a restored tombstone wrote the marker", File(dir, "checked").exists())
     }

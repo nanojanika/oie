@@ -12,13 +12,11 @@ import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnEntryIdentity
 import ee.nano.domain.model.OwnMarkIdentity
-import ee.nano.domain.model.OwnQuickMarkIdentity
 import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.sync.OwnCollection
 import ee.nano.data.remote.toMedicationEntry
 import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
-import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.util.AppLog
 import ee.nano.util.IClock
@@ -185,9 +183,6 @@ internal class OwnRecordsListeners(
             "medicationTakenLogs" -> listen(ownUid, collection, gen, OwnKind({ it.toMedicationTakenLog() }, { log ->
                 courseIdentities[log.medicationEntryId]?.let { OwnTakenIdentity(log.id, it, log.date) }
             }) { medication.setOwnMedicationTakenLogs(it) })
-            "quickMarks" -> listen(ownUid, collection, gen, OwnKind({ it.toQuickMark() }, {
-                OwnQuickMarkIdentity(it.id, it.date, it.icon, it.timeSlot, it.hour)
-            }) { diary.setOwnQuickMarks(it) })
             else -> listen(ownUid, collection, gen, OwnKind({ it.toDiaryEntryWithDetails() }, {
                 OwnEntryIdentity(it.entry.id, it.entry.date, it.entry.createdAt)
             }) { diary.setOwnDiaryDetails(it) })

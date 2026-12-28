@@ -73,7 +73,6 @@ import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
-import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
 import ee.nano.domain.usecase.DeleteMedicationRecordUseCase
@@ -207,7 +206,6 @@ internal interface AppGraph : ViewModelGraph, PlatformAccessors {
     val deleteMedicationRecordUseCase: DeleteMedicationRecordUseCase
     val deleteTakenLogsInRangeUseCase: DeleteTakenLogsInRangeUseCase
     val editDayMarkUseCase: EditDayMarkUseCase
-    val changeQuickMarkUseCase: ChangeQuickMarkUseCase
     val deleteDiaryEntryUseCase: DeleteDiaryEntryUseCase
     val editSymptomCatalogUseCase: EditSymptomCatalogUseCase
     val syncMedicationStatusesUseCase: SyncMedicationStatusesUseCase

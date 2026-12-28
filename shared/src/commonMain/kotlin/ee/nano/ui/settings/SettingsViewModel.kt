@@ -61,7 +61,7 @@ class SettingsViewModel(
         pairing.pairingCode, pairing.pairingStatus,
         linkedChildrenData.linkedChildren, linkedParentsData.linkedParentsList, dependentsData.dependents, _deletingDependentIds,
         linkedChildrenData.childrenDiaryEntries, linkedChildrenData.childrenSymptomMarks,
-        linkedChildrenData.childrenQuickMarks, linkedChildrenData.childrenMedicationEntries,
+        linkedChildrenData.childrenMedicationEntries,
         studyVariants.variant,
     )
 
@@ -83,7 +83,7 @@ class SettingsViewModel(
 
     private fun childrenWithData(): Set<String> = listOf(
         linkedChildrenData.childrenDiaryEntries.value, linkedChildrenData.childrenSymptomMarks.value,
-        linkedChildrenData.childrenQuickMarks.value, linkedChildrenData.childrenMedicationEntries.value,
+        linkedChildrenData.childrenMedicationEntries.value,
     ).flatMap { byChild -> byChild.filterValues { it.isNotEmpty() }.keys }.toSet()
 
     private val _uiState = MutableStateFlow(stateNow())

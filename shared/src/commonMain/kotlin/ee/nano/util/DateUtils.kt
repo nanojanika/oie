@@ -51,8 +51,6 @@ object DateUtils {
     fun today(clock: IClock): String =
         isoFormatter.format(clock.nowInstant().toLocalDateTime(APP_ZONE).date)
 
-    fun currentHour(clock: IClock): Int = clock.nowInstant().toLocalDateTime(APP_ZONE).hour
-
     fun daysAgo(clock: IClock, days: Int): String =
         isoFormatter.format(clock.nowInstant().toLocalDateTime(APP_ZONE).date.minus(days, DateTimeUnit.DAY))
 

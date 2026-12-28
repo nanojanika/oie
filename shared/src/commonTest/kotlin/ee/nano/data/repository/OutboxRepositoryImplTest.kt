@@ -12,7 +12,6 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
@@ -61,7 +60,6 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
 
     @Test
     fun `inserts and updates of every uploaded table queue the row - a status sweep and an adoption do not`() = runTest {
-        val markId = dayMarks.insertQuickMark(QuickMark(date = DAY, icon = "🤧", createdAt = 1))
         dayMarks.insertSymptomMark(SymptomMark(id = 7, date = DAY))
         val record = medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
         val course = medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY))
@@ -69,7 +67,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         diaryEntries.insertEntry(DiaryEntry(id = 70, date = DAY))
 
         assertEquals(
-            listOf("Record" to 40L, "Course" to 50L, "Taken" to 60L, "Diary" to 70L, "Quick" to markId, "Symptom" to 7L),
+            listOf("Record" to 40L, "Course" to 50L, "Taken" to 60L, "Diary" to 70L, "Symptom" to 7L),
             outbox.getPendingRows().map { it.kind to it.id }
         )
         assertEquals(course.id, (outbox.getPendingRows()[2] as OutboxRow.Taken).course.id, "a taken log carries its course")
@@ -122,13 +120,13 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
 
     @Test
     fun `an accepted upload confirms its row only while the row still holds what was sent`() = runTest {
-        val markId = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 1))
-        val sent = dao.getQuickMarkById(markId)!!.copy(updatedAt = 99_999)
-        dayMarks.updateQuickMark(dao.getQuickMarkById(markId)!!.copy(icon = "🌈"))
+        val markId = dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY, notes = "a", createdAt = 1))
+        val sent = dao.getSymptomMarkById(markId)!!.copy(updatedAt = 99_999)
+        dayMarks.updateSymptomMark(dao.getSymptomMarkById(markId)!!.copy(notes = "b"))
 
-        assertFalse(outbox.confirmSent(SentRecord.Quick(sent)), "the row changed after the send")
-        assertTrue(outbox.confirmSent(SentRecord.Quick(sent.copy(icon = "🌈"))))
-        assertEquals(SyncState.SYNCED, dao.getQuickMarkById(markId)!!.syncState)
+        assertFalse(outbox.confirmSent(SentRecord.Symptom(sent)), "the row changed after the send")
+        assertTrue(outbox.confirmSent(SentRecord.Symptom(sent.copy(notes = "b"))))
+        assertEquals(SyncState.SYNCED, dao.getSymptomMarkById(markId)!!.syncState)
         assertFalse(outbox.confirmSent(SentRecord.Symptom(SymptomMark(id = 404, date = DAY))), "a synced-only record has no row")
     }
 
@@ -178,7 +176,6 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
     @Test
     fun `an unlinked child's rows are deleted - not sent`() = runTest {
         dayMarks.insertSymptomMark(SymptomMark(id = 7, date = DAY, targetUid = "kid"))
-        dayMarks.insertQuickMark(QuickMark(id = 8, date = DAY, icon = "🤧", targetUid = "kid"))
         diaryEntries.insertEntry(DiaryEntry(id = 9, date = DAY, targetUid = "kid"))
         medications.insertMedicationWithFreshId(MedicationRecord(id = 10, name = "Lapse", isCustom = true, targetUid = "kid"))
         dayMarks.insertSymptomMark(SymptomMark(id = 11, date = DAY))
@@ -191,7 +188,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
 
     @Test
     fun `a server copy replaces no row written again or gone - and a copy of another kind only marks the row synced`() = runTest {
-        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 1))
+        dayMarks.insertSymptomMark(SymptomMark(id = 11, date = OTHER_DAY, notes = "oma", createdAt = 1))
         dayMarks.insertSymptomMark(SymptomMark(id = 7, date = DAY))
         medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
         medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY))
@@ -205,23 +202,23 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         dao.deleteMedicationTakenLog(dao.getMedicationTakenLogById(60)!!)
         val server = 5_000L
         val copies = mapOf(
-            "Record" to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 40, date = DAY, updatedAt = server), emptyList(), emptyList())),
-            "Course" to ServerCopy.Course(MedicationEntry(id = 50, medicationId = 1, startDate = DAY, notes = "server", updatedAt = server)),
-            "Taken" to ServerCopy.Taken(MedicationTakenLog(id = 1, medicationEntryId = 1, date = DAY, takenAt = 3, updatedAt = server)),
-            "Diary" to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 70, date = DAY, notes = "server", updatedAt = server), emptyList(), emptyList())),
-            "Quick" to ServerCopy.Unreadable(server),
-            "Symptom" to ServerCopy.Symptom(SymptomMark(id = 7, date = DAY, notes = "server", updatedAt = server))
+            40L to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 40, date = DAY, updatedAt = server), emptyList(), emptyList())),
+            50L to ServerCopy.Course(MedicationEntry(id = 50, medicationId = 1, startDate = DAY, notes = "server", updatedAt = server)),
+            60L to ServerCopy.Taken(MedicationTakenLog(id = 1, medicationEntryId = 1, date = DAY, takenAt = 3, updatedAt = server)),
+            70L to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 70, date = DAY, notes = "server", updatedAt = server), emptyList(), emptyList())),
+            11L to ServerCopy.Unreadable(server),
+            7L to ServerCopy.Symptom(SymptomMark(id = 7, date = DAY, notes = "server", updatedAt = server))
         )
 
-        val adopted = read.associate { it.kind to outbox.adoptServerCopy(it, copies.getValue(it.kind)) }
+        val adopted = read.associate { it.id to outbox.adoptServerCopy(it, copies.getValue(it.id)) }
 
         assertEquals(
-            mapOf("Record" to true, "Course" to false, "Taken" to false, "Diary" to false, "Quick" to true, "Symptom" to false),
+            mapOf(40L to true, 50L to false, 60L to false, 70L to false, 11L to true, 7L to false),
             adopted
         )
         assertEquals("Oma", dao.getMedicationRecord(40)!!.name, "a copy of another kind leaves the content")
         assertEquals(SyncState.SYNCED, dao.getMedicationRecord(40)!!.syncState)
-        assertEquals("🤧" to SyncState.SYNCED, dao.getQuickMarkById(11)!!.let { it.icon to it.syncState })
+        assertEquals("oma" to SyncState.SYNCED, dao.getSymptomMarkById(11)!!.let { it.notes to it.syncState })
         assertEquals(listOf("siin", "siin", "siin"), listOf(dao.getSymptomMarkById(7)!!.notes, dao.getMedicationEntry(50)!!.notes, dao.getEntryById(70)!!.notes))
         assertEquals(null, dao.getMedicationTakenLogById(60))
         assertEquals(
@@ -246,7 +243,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         assertEquals(
             listOf(
                 "Record" to 140L, "Record" to 240L, "Course" to 150L, "Course" to 250L, "Taken" to 160L, "Taken" to 260L,
-                "Diary" to 170L, "Diary" to 270L, "Quick" to 110L, "Quick" to 210L, "Symptom" to 107L, "Symptom" to 207L,
+                "Diary" to 170L, "Diary" to 270L, "Symptom" to 107L, "Symptom" to 207L,
             ),
             outbox.getPendingRows().map { it.kind to it.id }.sortedWith(compareBy({ KINDS.indexOf(it.first) }, { it.second }))
         )
@@ -255,7 +252,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         assertEquals(SyncState.SYNCED, dao.getEntryById(370)!!.syncState)
 
         outbox.requeueSyncedRows(null)
-        assertEquals(12, outbox.getPendingRows().size, "a second re-queue changes nothing")
+        assertEquals(10, outbox.getPendingRows().size, "a second re-queue changes nothing")
     }
 
     @Test
@@ -272,7 +269,6 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         val adoptedRowId = dao.getMedicationEntryByRemoteId(900)!!.id
 
         assertEquals(setOf(107L), outbox.requeueSyncedRecords(null, SyncedCollection.SYMPTOM_MARKS, setOf(107L, 207L, 999L)))
-        assertEquals(setOf(110L), outbox.requeueSyncedRecords(null, SyncedCollection.QUICK_MARKS, setOf(110L)))
         assertEquals(setOf(170L), outbox.requeueSyncedRecords(null, SyncedCollection.DIARY_ENTRIES, setOf(170L)))
         assertEquals(setOf(150L, 900L), outbox.requeueSyncedRecords(null, SyncedCollection.MEDICATION_ENTRIES, setOf(150L, 900L, adoptedRowId)))
         val fact = medicationTakenFactId(150L, DAY)
@@ -280,7 +276,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         assertEquals(setOf(240L), outbox.requeueSyncedRecords("dep", SyncedCollection.MEDICATION_RECORDS, setOf(240L, 1_000L)))
 
         assertEquals(
-            listOf("Record" to 240L, "Course" to 150L, "Course" to 900L, "Taken" to 160L, "Diary" to 170L, "Quick" to 110L, "Symptom" to 107L),
+            listOf("Record" to 240L, "Course" to 150L, "Course" to 900L, "Taken" to 160L, "Diary" to 170L, "Symptom" to 107L),
             outbox.getPendingRows().map { it.kind to ((it as? OutboxRow.Course)?.entry?.let { e -> e.remoteId ?: e.id } ?: it.id) }
                 .sortedWith(compareBy({ KINDS.indexOf(it.first) }, { it.second }))
         )
@@ -297,14 +293,13 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
         writeRowsFor(null, base = 100)
         writeRowsFor("dep", base = 200)
         dao.insertMedication(MedicationRecord(id = 900, name = "Only a record", isCustom = true, targetUid = "rec-only"))
-        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 1, survivorId = 2, targetUid = "gone-kid"))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 1, survivorId = 2, targetUid = "gone-kid"))
         dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0))
 
         assertEquals(setOf("dep", "rec-only", "gone-kid"), outbox.rowTargets())
     }
 
     private suspend fun writeRowsFor(target: String?, base: Long) {
-        dayMarks.insertQuickMark(QuickMark(id = base + 10, date = DAY, icon = "🤧", createdAt = 1, targetUid = target))
         dayMarks.insertSymptomMark(SymptomMark(id = base + 7, date = DAY, targetUid = target))
         medications.insertMedicationWithFreshId(MedicationRecord(id = base + 40, name = "Oma $base", isCustom = true, targetUid = target))
         medications.insertMedicationEntryWithFreshId(MedicationEntry(id = base + 50, medicationId = base + 40, startDate = DAY, targetUid = target))
@@ -314,6 +309,7 @@ class OutboxRepositoryImplTest : PlatformDatabaseTest() {
 
     private companion object {
         const val DAY = "2026-06-15"
-        val KINDS = listOf("Record", "Course", "Taken", "Diary", "Quick", "Symptom")
+        const val OTHER_DAY = "2026-06-16"
+        val KINDS = listOf("Record", "Course", "Taken", "Diary", "Symptom")
     }
 }

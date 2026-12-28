@@ -34,7 +34,6 @@ class NoSystemClockDateSourceTest {
         Allowed("$COMMON/domain/model/MedicationEntry.kt", TIMESTAMP, 1),
         Allowed("$COMMON/domain/model/MedicationRecord.kt", TIMESTAMP, 1),
         Allowed("$COMMON/domain/model/MedicationTakenLog.kt", TIMESTAMP, 1),
-        Allowed("$COMMON/domain/model/QuickMark.kt", TIMESTAMP, 1),
         Allowed("$COMMON/domain/model/SymptomMark.kt", TIMESTAMP, 1),
         Allowed("$COMMON/data/local/DiaryDatabase.kt", TIMESTAMP, 2),
         Allowed("$COMMON/data/remote/FirestoreMappers.kt", TIMESTAMP, 2),

@@ -6,7 +6,6 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.PollenIndicator
 import ee.nano.domain.enum.PollenStation
 import ee.nano.domain.enum.ReminderType
-import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -16,7 +15,6 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.PollenMeasurement
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.Result
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -35,14 +33,12 @@ data class SeasonFixture(
     val pollen: List<PollenMeasurement>,
     val evidence: EffectivenessEvidence,
     val allergens: List<AllergenEntry>,
-    val quickMarks: List<QuickMark> = emptyList(),
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     fun materialize() = copy(
         pollen = pollen.map { it.copy() },
         evidence = materializeEvidence(),
-        allergens = allergens.map { it.copy() },
-        quickMarks = quickMarks.map { it.copy() }
+        allergens = allergens.map { it.copy() }
     )
 
     fun materializeEvidence() = evidence.copy(
@@ -153,38 +149,11 @@ data class SeasonFixture(
             val base = create(stationId)
             val dates = dates()
 
-            val quickMarks = dates.filterIndexed { index, _ -> index % 7 == 0 }
-                .mapIndexed { index, date ->
-                    QuickMark(
-                        id = index.toLong() + 1,
-                        date = date,
-                        timeSlot = TimeSlot.MORNING,
-                        hour = 9,
-                        icon = "🤧",
-                        createdAt = index.toLong(),
-                        stationId = stationId
-                    )
-                }
-
             val secondPersonMarks = dates.filterIndexed { index, _ -> index % 11 == 0 }
                 .mapIndexed { index, date ->
                     SymptomMark(
                         id = 1000L + index,
                         date = date,
-                        createdAt = index.toLong(),
-                        targetUid = SECOND_PERSON_UID,
-                        stationId = stationId
-                    )
-                }
-
-            val secondPersonQuickMarks = dates.filterIndexed { index, _ -> index % 13 == 0 }
-                .mapIndexed { index, date ->
-                    QuickMark(
-                        id = 2000L + index,
-                        date = date,
-                        timeSlot = TimeSlot.EVENING,
-                        hour = 20,
-                        icon = "😷",
                         createdAt = index.toLong(),
                         targetUid = SECOND_PERSON_UID,
                         stationId = stationId
@@ -231,7 +200,6 @@ data class SeasonFixture(
                     medicationEntries = base.evidence.medicationEntries + scheduledEntry,
                     medicationRecords = base.evidence.medicationRecords + scheduledRecord
                 ),
-                quickMarks = quickMarks + secondPersonQuickMarks,
                 medicationPeriods = periods
             )
         }
@@ -253,8 +221,7 @@ data class SeasonFixture(
                 evidence = base.evidence.copy(
                     diaryEntries = base.evidence.diaryEntries.map { it.copy(stationId = stationFor(it.date, 0)) },
                     symptomMarks = base.evidence.symptomMarks.map { it.copy(stationId = stationFor(it.date, 1)) }
-                ),
-                quickMarks = base.quickMarks.map { it.copy(stationId = stationFor(it.date, 2)) }
+                )
             )
         }
     }
@@ -266,15 +233,12 @@ data class SeasonFixture(
         return mapOf(
             "owner diary entries" to evidence.diaryEntries.filter { it.targetUid == null && inMonth(it.date) },
             "owner day marks" to evidence.symptomMarks.filter { it.targetUid == null && inMonth(it.date) },
-            "owner quick marks" to quickMarks.filter { it.targetUid == null && inMonth(it.date) },
-            "child day marks" to evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID && inMonth(it.date) },
-            "child quick marks" to quickMarks.filter { it.targetUid == SECOND_PERSON_UID && inMonth(it.date) }
+            "child day marks" to evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID && inMonth(it.date) }
         ).mapValues { (_, records) ->
             records.map {
                 when (it) {
                     is DiaryEntry -> it.stationId
                     is SymptomMark -> it.stationId
-                    is QuickMark -> it.stationId
                     else -> error("unexpected record type")
                 }
             }.toSet()

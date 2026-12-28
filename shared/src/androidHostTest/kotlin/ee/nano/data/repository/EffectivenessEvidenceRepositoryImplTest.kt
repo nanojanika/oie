@@ -98,7 +98,6 @@ class EffectivenessEvidenceRepositoryImplTest {
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.getAllergensInRange(any(), any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
         coEvery { medicationRepo.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationEntriesTarget(any()) } returns emptyList()

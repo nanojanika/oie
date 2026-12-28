@@ -10,13 +10,11 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PersonExportBlock
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.knownStamp
 import ee.nano.domain.model.mergeLocalAndMirror
 import ee.nano.domain.model.mergeLocalAndMirrorMedication
-import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.model.medicationPeriodsOf
 import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.util.AppLanguage
@@ -25,7 +23,6 @@ import ee.nano.util.AppStrings
 internal data class PersonRecords(
     val symptomMarks: List<SymptomMark> = emptyList(),
     val diaryDetails: List<DiaryEntryWithDetails> = emptyList(),
-    val quickMarks: List<QuickMark> = emptyList(),
     val medication: MedicationLayer = MedicationLayer(),
     val takenLogs: List<MedicationTakenLog> = emptyList(),
 ) {
@@ -36,7 +33,6 @@ internal data class PersonRecords(
             diaryDetails = mergeLocalAndMirror(
                 diaryDetails, mirror.diaryDetails, id = { it.entry.id to it.entry.createdAt }, updatedAt = { it.entry.updatedAt.knownStamp() }
             ),
-            quickMarks = mergeLocalAndMirror(quickMarks, mirror.quickMarks, id = { it.id }, updatedAt = { it.updatedAt.knownStamp() }),
             medication = medication,
             takenLogs = takenLogs
         )
@@ -64,13 +60,11 @@ internal data class PersonRecords(
                 .mapValues { (_, notes) -> notes.distinct().joinToString("; ") },
             symptomsByDate = symptomLabelsByDate(counted, catalogue, lang),
             allergensByDate = allergensByDate(shown.diaryDetails),
-            quickMarksByDate = quickMarkLabelsByDate(shown.quickMarks, lang),
             medicationPeriods = medicationPeriods,
             medicationTakenLogs = medicationTaken,
             stationIdsByDate = groupStationIdsByDate(
                 shown.diaryDetails.map { it.entry.date to it.entry.stationId } +
-                    shown.symptomMarks.map { it.date to it.stationId } +
-                    shown.quickMarks.map { it.date to it.stationId }
+                    shown.symptomMarks.map { it.date to it.stationId }
             )
         )
     }
@@ -92,7 +86,6 @@ internal data class PersonRecords(
     private fun inPeriod(period: ClosedRange<String>): PersonRecords = copy(
         symptomMarks = symptomMarks.filter { it.date in period },
         diaryDetails = diaryDetails.filter { it.entry.date in period },
-        quickMarks = quickMarks.filter { it.date in period },
         takenLogs = takenLogs.filter { it.date in period }
     )
 }

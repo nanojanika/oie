@@ -1,10 +1,8 @@
 package ee.nano.data.repository.contract
 
 import androidx.sqlite.SQLiteException
-import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.SyncState
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
 import kotlinx.coroutines.test.runTest
@@ -16,9 +14,6 @@ import kotlin.test.assertTrue
 
 abstract class DayMarkContract : RepositoryContract<IDayMarkRepository>() {
 
-    private fun quick(date: String, createdAt: Long, targetUid: String? = null, icon: String = "🤧", id: Long = 0) =
-        QuickMark(id = id, date = date, icon = icon, createdAt = createdAt, targetUid = targetUid, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
-
     private fun mark(date: String, targetUid: String? = null, notes: String = "", id: Long = 0) =
         SymptomMark(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
@@ -29,80 +24,14 @@ abstract class DayMarkContract : RepositoryContract<IDayMarkRepository>() {
 
     @Test
     fun `absent marks read empty or null and writes to an absent id change nothing`() = runTest {
-        assertEquals(emptyList<QuickMark>(), repository.getQuickMarksForDate(DAY, null))
         assertNull(repository.getSymptomMarkForDate(DAY, null))
         assertNull(repository.getSymptomMarkById(7))
         assertEquals(emptyList<SymptomMark>(), repository.getAllSelfSymptomMarks())
 
-        assertEquals(0, repository.updateQuickMark(quick(DAY, createdAt = 1, id = 7)))
-        repository.deleteQuickMark(quick(DAY, createdAt = 1, id = 7))
         repository.updateSymptomMark(mark(DAY, id = 7))
         repository.deleteSymptomMark(mark(DAY, id = 7))
 
-        assertEquals(emptyList<QuickMark>(), repository.getQuickMarksInRange(MONTH_START, MONTH_END, null))
         assertEquals(emptyList<SymptomMark>(), repository.getSymptomMarksInRange(MONTH_START, MONTH_END, null))
-    }
-
-    @Test
-    fun `a quick mark is read back whole under the id it returns - and ids are not reused after a delete`() = runTest {
-        val first = repository.insertQuickMark(quick(DAY, createdAt = 1).copy(timeSlot = TimeSlot.HOURLY, hour = 14, stationId = 7))
-        repository.deleteQuickMark(quick(DAY, createdAt = 1, id = first))
-        val second = repository.insertQuickMark(quick(DAY, createdAt = 2, icon = "💧"))
-
-        assertEquals(1L, first)
-        assertEquals(2L, second)
-        assertEquals(listOf(quick(DAY, createdAt = 2, icon = "💧", id = second)), repository.getQuickMarksForDate(DAY, null))
-    }
-
-    @Test
-    fun `quick marks read by date then oldest first - for the asked person only - within inclusive bounds`() = runTest {
-        repository.insertQuickMark(quick("2026-05-31", createdAt = 1))
-        repository.insertQuickMark(quick("2026-06-30", createdAt = 5, icon = "b"))
-        repository.insertQuickMark(quick("2026-06-01", createdAt = 9, icon = "late"))
-        repository.insertQuickMark(quick("2026-06-30", createdAt = 3, icon = "a"))
-        repository.insertQuickMark(quick("2026-06-01", createdAt = 2, icon = "early"))
-        repository.insertQuickMark(quick("2026-06-15", createdAt = 4, targetUid = "child"))
-        repository.insertQuickMark(quick("2026-07-01", createdAt = 1))
-
-        val selfJune = listOf("early", "late", "a", "b")
-        assertEquals(selfJune, repository.getQuickMarksInRange(MONTH_START, MONTH_END, null).map { it.icon })
-        assertEquals(selfJune, repository.getQuickMarksForMonth("2026-06", null).map { it.icon })
-        assertEquals(listOf("early", "late"), repository.getQuickMarksForDate(MONTH_START, null).map { it.icon })
-        assertEquals(listOf("2026-06-15"), repository.getQuickMarksForMonth("2026-06", "child").map { it.date })
-        assertEquals(emptyList<QuickMark>(), repository.getQuickMarksForDate("2026-06-15", null))
-    }
-
-    @Test
-    fun `a month read keeps every date of that month - even one synced unpadded or with a time`() = runTest {
-        repository.insertQuickMark(quick("2026-06-9", createdAt = 1, icon = "unpadded"))
-        repository.insertQuickMark(quick("2026-06-31T08:00", createdAt = 2, icon = "timed"))
-        repository.insertQuickMark(quick("2026-060-01", createdAt = 3, icon = "not june"))
-        repository.insertQuickMark(quick("2026-07-01", createdAt = 4, icon = "july"))
-
-        assertEquals(setOf("unpadded", "timed"), repository.getQuickMarksForMonth("2026-06", null).map { it.icon }.toSet())
-    }
-
-    @Test
-    fun `a quick mark update keeps its id and returns 1 - and returns 0 once the mark is deleted`() = runTest {
-        val id = repository.insertQuickMark(quick(DAY, createdAt = 1))
-
-        assertEquals(1, repository.updateQuickMark(quick(DAY, createdAt = 1, icon = "🌈", id = id)))
-        assertEquals(listOf(quick(DAY, createdAt = 1, icon = "🌈", id = id)), repository.getQuickMarksForDate(DAY, null))
-
-        repository.deleteQuickMark(quick(DAY, createdAt = 1, id = id))
-        assertEquals(0, repository.updateQuickMark(quick(DAY, createdAt = 1, icon = "⭐", id = id)))
-        assertEquals(emptyList<QuickMark>(), repository.getQuickMarksForDate(DAY, null))
-    }
-
-    @Test
-    fun `many quick marks share a day - but a stored id aborts the insert and keeps the row`() = runTest {
-        repository.insertQuickMark(quick(DAY, createdAt = 1, id = 5))
-        repository.insertQuickMark(quick(DAY, createdAt = 2))
-
-        assertAborts("UNIQUE constraint failed: quick_marks.id") { repository.insertQuickMark(quick(DAY, createdAt = 3, icon = "💧", id = 5)) }
-
-        assertEquals(listOf(5L, 6L), repository.getQuickMarksForDate(DAY, null).map { it.id })
-        assertEquals("🤧", repository.getQuickMarksForDate(DAY, null).first().icon)
     }
 
     @Test

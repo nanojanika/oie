@@ -13,7 +13,6 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.ServerCopy
@@ -81,7 +80,6 @@ internal class FakeSyncRoles :
     override val remoteOwnMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     override val remoteOwnMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
     override val remoteOwnMedicationTakenLogs = MutableStateFlow<List<MedicationTakenLog>>(emptyList())
-    override val remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
     override val remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     override val remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
     override val savedRowsChanged = MutableSharedFlow<Unit>()
@@ -89,7 +87,6 @@ internal class FakeSyncRoles :
     override val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     override val linkedChildrenLoaded = MutableStateFlow(false)
     override val childrenLinkedParents = MutableStateFlow<Map<String, List<LinkedParent>>>(emptyMap())
-    override val childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
     override val childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
     override val childrenDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
     override val childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
@@ -110,7 +107,6 @@ internal class FakeSyncRoles :
     override val dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     override val dependentsSettled = MutableStateFlow(false)
     override val dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
-    override val dependentQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
     override val dependentDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
     override val dependentMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
     override val dependentMedicationRecords = MutableStateFlow<Map<String, List<MedicationRecord>>>(emptyMap())
@@ -168,9 +164,6 @@ internal class FakeSyncRoles :
         awaitFailure?.let { throw it }
     }
 
-    override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) { calls += Call("uploadQuickMark", listOf(uid, mark, isCorrection)) }
-    override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaited("uploadQuickMarkAwait", listOf(uid, mark))
-    override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) = awaited("deleteQuickMarkRemoteAwait", listOf(uid, markId))
     override fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
     var serverStamps: Map<Triple<String, SyncedCollection, Long>, Long> = emptyMap()
     var serverStampFailure: Exception? = null

@@ -103,7 +103,6 @@ internal class CalendarMonthGrid(
         shown:              ShownMonth,
         pollenData:         List<PollenMeasurement>,
         datesWithEntries:   Set<String>,
-        quickMarksByDate:   Map<String, List<String>> = emptyMap(),
         symptomIconsByDate:  Map<String, List<String>> = emptyMap(),
         medicationEntries:  List<MedicationEntry>     = emptyList(),
         medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
@@ -144,7 +143,6 @@ internal class CalendarMonthGrid(
                 pollenMaxSeverity  = maxPollenSeverityByDate[dateStr] ?: PollenSeverity.NONE,
                 hasDiaryEntry      = dateStr in datesWithEntries,
                 isToday            = dateStr == todayStr,
-                quickMarkIcons     = quickMarksByDate[dateStr] ?: emptyList(),
                 symptomIcons       = symptomIconsByDate[dateStr] ?: emptyList(),
                 activeMedications  = activeMeds
             )

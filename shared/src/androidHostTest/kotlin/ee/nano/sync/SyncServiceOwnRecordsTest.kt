@@ -120,7 +120,7 @@ class SyncServiceOwnRecordsTest {
     @Test
     fun `a failed own listener comes back after its backoff, a given-up one on the foreground, a waiting one on reload`() {
         withParent()
-        val path = "marks/$UID/quickMarks"
+        val path = "marks/$UID/symptomMarks"
 
         fake.emitError(path, FakeFirestore.permissionDenied())
         assertEquals(0, active(path))
@@ -163,7 +163,7 @@ class SyncServiceOwnRecordsTest {
         withParent()
         fake.seed("marks/$UID/symptomMarks/1", mapOf("date" to "2026-05-02"))
         fake.emit("marks/$UID/symptomMarks")
-        fake.emitError("marks/$UID/quickMarks", FakeFirestore.permissionDenied())
+        fake.emitError("marks/$UID/symptomMarks", FakeFirestore.permissionDenied())
         val result = mockk<AuthResult>()
         every { result.user } returns user(OTHER)
         every { auth.signInAnonymously() } returns Tasks.forResult(result)

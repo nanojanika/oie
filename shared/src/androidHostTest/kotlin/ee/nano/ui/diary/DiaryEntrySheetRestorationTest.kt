@@ -105,16 +105,9 @@ class DiaryEntrySheetRestorationTest {
                 DiaryEntrySheet(
                     initialData = data,
                     allSymptoms = listOf(symptom),
-                    customIcons = emptyList(),
                     onSave = { entry, symptoms, _ -> onSave(entry, symptoms) },
                     onDelete = {},
-                    onQuickMarkInserted = {},
-                    onQuickMarkDeleted = {},
-                    onQuickMarkUpdated = { _, _, _ -> },
-                    currentPersonKey = { null },
-                    quickMarkStartHour = { 12 },
                     onAddCustomSymptom = { _, _ -> },
-                    onAddCustomIcon = {},
                     onUpdateSymptomRecord = {},
                     onDeleteSymptomRecord = {},
                     onDismiss = {}

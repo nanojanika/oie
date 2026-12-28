@@ -315,16 +315,6 @@ service cloud.firestore {
         && commonMarkFields(d, ks);
     }
 
-    function isValidQuickMark(d, ks) {
-      return ks.hasOnly(['date', 'timeSlot', 'hour', 'icon', 'stationId', 'createdAt', 'updatedAt'])
-        && d.keys().hasAll(['date', 'icon'])
-        && requiredDate(d, ks, 'date')
-        && requiredText(d, ks, 'icon', 500)
-        && optionalText(d, ks, 'timeSlot', 32)
-        && optionalInt(d, ks, 'hour', 0, 23)
-        && commonMarkFields(d, ks);
-    }
-
     function isValidDiaryEntry(d, ks) {
       return ks.hasOnly(['date', 'timeSlot', 'hour', 'overallSeverity', 'notes', 'stationId', 'createdAt',
           'symptoms', 'allergens', 'updatedAt', 'authorUid'])
@@ -392,9 +382,6 @@ service cloud.firestore {
     }
 
     match /marks/{childUid}/quickMarks/{markId} {
-      allow create: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys());
-      allow update: if canParentWrite(childUid) && isValidQuickMark(request.resource.data, writtenKeys())
-        && keepsNewerEdit();
       allow delete: if canParentWrite(childUid);
     }
 

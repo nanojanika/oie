@@ -5,19 +5,16 @@ import ee.nano.domain.model.isSameRecord
 import ee.nano.domain.model.statusOn
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
-import ee.nano.util.IClock
 import ee.nano.domain.repository.MedicationChangeSignal
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.RemovedMedicationCourse
 import ee.nano.domain.model.courseProblems
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.enum.PollenStation
@@ -38,7 +35,6 @@ import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
-import ee.nano.domain.usecase.ChangeQuickMarkUseCase
 import ee.nano.domain.usecase.DeleteDiaryEntryUseCase
 import ee.nano.domain.usecase.DeleteMedicationCourseUseCase
 import ee.nano.domain.usecase.RestoreMedicationCourseUseCase
@@ -95,7 +91,6 @@ class CalendarViewModel(
     private val deleteMedicationRecord: DeleteMedicationRecordUseCase,
     private val deleteTakenLogsInRange: DeleteTakenLogsInRangeUseCase,
     private val editDayMark: EditDayMarkUseCase,
-    private val changeQuickMark: ChangeQuickMarkUseCase,
     private val deleteDiaryEntry: DeleteDiaryEntryUseCase,
     private val editSymptomCatalog: EditSymptomCatalogUseCase,
     private val remoteWrites: RemoteWriteRouter,
@@ -110,7 +105,6 @@ class CalendarViewModel(
     private val linkedParentsData: LinkedParentsData,
     private val listenerSettlement: ListenerSettlement,
     private val diaryWrites: DiaryRemoteWrites,
-    private val clock: IClock,
     private val savedState: SavedStateHandle,
     private val medicationChanges: MedicationChangeSignal = MedicationChangeSignal()
 ) : ViewModel() {
@@ -130,9 +124,6 @@ class CalendarViewModel(
     val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay.asStateFlow()
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val allCustomIcons: StateFlow<List<CustomIcon>> = symptomCatalog.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val session = CalendarSession(
@@ -181,11 +172,9 @@ class CalendarViewModel(
     )
 
     private val dayMarkState = CalendarDayMarkState(
-        viewModelScope, session, monthGrid, dayMarks, toggleDayMark, editDayMark, changeQuickMark, _selectedDay,
+        viewModelScope, session, monthGrid, toggleDayMark, editDayMark,
         currentStationId = ::currentStationId
     )
-
-    val localQuickMarkIds: StateFlow<Set<Long>> = dayMarkState.localQuickMarkIds
 
     val symptomMarkedDates: StateFlow<Set<String>> = dayMarkState.symptomMarkedDates
 
@@ -204,14 +193,14 @@ class CalendarViewModel(
         linkedChildrenData.linkedChildren, linkedChildrenData.linkedChildrenLoaded, dependentsData.dependents,
         dependentsData.dependentsSettled, linkedParentsData.linkedParentsList, linkedChildrenData.childrenLinkedParents,
         syncAuth.currentUid, listenerSettlement.settledListenerKeys,
-        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnQuickMarks,
+        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryDetails,
         ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
-        linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenDiaryDetails, linkedChildrenData.childrenQuickMarks,
+        linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenDiaryDetails,
         linkedChildrenData.childrenMedicationEntries, linkedChildrenData.childrenMedicationRecords, linkedChildrenData.childrenMedicationTakenLogs,
-        dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails, dependentsData.dependentQuickMarks,
+        dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails,
         dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords, dependentsData.dependentMedicationTakenLogs,
-        calendarState, selectedDay, allSymptoms, allCustomIcons, allMedications, allMedicationEntries, takenEntryIdsToday,
-        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, takenLogs, medicationState.takenTodayBy
+        calendarState, selectedDay, allSymptoms, allMedications, allMedicationEntries, takenEntryIdsToday,
+        currentDay, symptomMarkedDates, localSymptomMarks, takenLogs, medicationState.takenTodayBy
     )
 
     private fun syncedNow() = CalendarSyncedInputs(
@@ -222,19 +211,19 @@ class CalendarViewModel(
         dependents = dependentsData.dependents.value,
         own = with(ownRemoteData) {
             OwnSyncedRows(
-                remoteOwnSymptomMarks.value, remoteOwnDiaryDetails.value, remoteOwnQuickMarks.value,
+                remoteOwnSymptomMarks.value, remoteOwnDiaryDetails.value,
                 remoteOwnMedicationEntries.value, remoteOwnMedicationRecords.value, remoteOwnMedicationTakenLogs.value
             )
         },
         children = with(linkedChildrenData) {
             SyncedPersonMaps(
-                childrenSymptomMarks.value, childrenDiaryDetails.value, childrenQuickMarks.value,
+                childrenSymptomMarks.value, childrenDiaryDetails.value,
                 childrenMedicationEntries.value, childrenMedicationRecords.value, childrenMedicationTakenLogs.value
             )
         },
         dependentRows = with(dependentsData) {
             SyncedPersonMaps(
-                dependentSymptomMarks.value, dependentDiaryDetails.value, dependentQuickMarks.value,
+                dependentSymptomMarks.value, dependentDiaryDetails.value,
                 dependentMedicationEntries.value, dependentMedicationRecords.value, dependentMedicationTakenLogs.value
             )
         },
@@ -247,12 +236,10 @@ class CalendarViewModel(
         calendarState = calendarState.value,
         selectedDay = selectedDay.value,
         allSymptoms = allSymptoms.value,
-        customIcons = allCustomIcons.value,
         allMedications = allMedications.value,
         allMedicationEntries = allMedicationEntries.value,
         takenEntryIdsToday = takenEntryIdsToday.value,
         currentDay = currentDay.value,
-        localQuickMarkIds = localQuickMarkIds.value,
         localMarkedDates = symptomMarkedDates.value,
         localMarks = localSymptomMarks.value,
         medicationTakenLogs = takenLogs.value,
@@ -406,7 +393,6 @@ class CalendarViewModel(
         val targetUid = session.activeTargetUid
         val rows = synced?.takeIf { it.ownerUid == targetUid }
         val remoteDiaryDetails = rows?.diaryDetails.orEmpty()
-        val remoteQuickMarks = rows?.quickMarks.orEmpty()
         val remoteMedicationEntries = rows?.medicationEntries.orEmpty()
         val remoteMedicationRecords = rows?.medicationRecords.orEmpty()
         dayJob = viewModelScope.launch {
@@ -438,10 +424,6 @@ class CalendarViewModel(
                 else -> emptyList()
             }
 
-            val localQuickMarks = dayMarks.getQuickMarksForDate(dateStr, targetUid)
-            val quickMarks = (localQuickMarks + remoteQuickMarks.filter { it.date == dateStr })
-                .distinctBy { it.id }
-
             val activeMedications = activeMedicationsOn(dateStr, targetUid, remoteMedicationEntries, remoteMedicationRecords)
 
             ensureActive()
@@ -452,7 +434,6 @@ class CalendarViewModel(
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens       = allergens,
                 pollenSummary          = monthGrid.pollenForDay(dateStr, session.station),
-                quickMarks             = quickMarks,
                 activeMedications      = activeMedications,
                 stationId              = existingEntry?.stationId ?: currentStationId(),
                 syncedSymptomRecords   = catalogue?.addedRecords.orEmpty(),
@@ -506,10 +487,6 @@ class CalendarViewModel(
 
     fun addCustomSymptom(nameEt: String, icon: String) {
         viewModelScope.launch { editSymptomCatalog.addCustomSymptom(nameEt, icon) }
-    }
-
-    fun addCustomIcon(icon: String) {
-        viewModelScope.launch { editSymptomCatalog.addCustomIcon(icon) }
     }
 
     fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null, onSaved: (MedicationEntry) -> Unit = {}): Unit =
@@ -672,18 +649,6 @@ class CalendarViewModel(
         viewModelScope.launch { editSymptomCatalog.delete(record) }
     }
 
-    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int): Unit =
-        dayMarkState.insertQuickMark(date, timeSlot, hour, icon, stationId)
-
-    fun updateQuickMark(mark: QuickMark): Unit = dayMarkState.updateQuickMark(mark)
-
-    fun updateQuickMark(mark: QuickMark, person: String?, onApplied: (Boolean) -> Unit): Unit =
-        dayMarkState.updateQuickMark(mark, person, onApplied)
-
-    fun quickMarkStartHour(date: String): Int = quickMarkStartHour(date, clock)
-
-    fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
-
     fun toggleSymptomMark(dateStr: String, note: String = "", onRemoved: (RemovedDayMark) -> Unit = {}): Unit =
         dayMarkState.toggleSymptomMark(dateStr, note) { mark, person ->
             val others = if (person == null) {
@@ -754,11 +719,6 @@ class CalendarViewModel(
             medicationState.syncMedicationStatuses()
 
             val datesWithEntries = fallbackOnError(emptyList(), "Dates with diary entries for the month") { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()
-            val monthQuickMarks = fallbackOnError(emptyList(), "Quick marks for the month") { dayMarks.getQuickMarksForMonth(shown.key, shown.targetUid) }
-            dayMarkState.publishLocalQuickMarks(monthQuickMarks)
-            val quickMarksByDate = monthQuickMarks
-                .groupBy { it.date }
-                .mapValues { (_, marks) -> marks.map { it.icon } }
             val symptomMarks = monthGrid.loadSymptomMarksForMonth(shown)
             val monthDiary = monthGrid.loadMonthDiary(shown)
             val medicationData = monthGrid.loadMedicationDataForMonth(shown)
@@ -770,7 +730,6 @@ class CalendarViewModel(
                 shown,
                 pollenForMonth,
                 datesWithEntries,
-                quickMarksByDate,
                 monthDiary.iconsByDate,
                 medicationData.entries,
                 medicationData.records

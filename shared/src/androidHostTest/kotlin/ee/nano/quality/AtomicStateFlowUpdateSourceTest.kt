@@ -15,7 +15,7 @@ class AtomicStateFlowUpdateSourceTest {
     fun `no non-test source read-modify-writes a MutableStateFlow`() {
         val sources = productionSources().associate { it.path to kotlinWithoutComments(it.readText()) }
         val diary = "shared/src/commonMain/kotlin/ee/nano/sync/DiarySyncManager.kt"
-        assertTrue("The scan lost $diary or its holders", "_childrenQuickMarks" in mutableStateFlowNames(sources[diary].orEmpty()))
+        assertTrue("The scan lost $diary or its holders", "_childrenSymptomMarks" in mutableStateFlowNames(sources[diary].orEmpty()))
 
         val found = sources.flatMap { (path, code) -> readModifyWrites(code).map { Triple(path, it.holder, it.text) } }
         val allowed = allowlist.associate { (it.path to it.holder) to it.count }

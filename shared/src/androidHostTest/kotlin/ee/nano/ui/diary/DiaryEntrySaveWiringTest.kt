@@ -59,12 +59,10 @@ class DiaryEntrySaveWiringTest {
         every { profileStore.getSelectedStation() } returns PollenStation.DEFAULT
         every { profileStore.profileFlow } returns MutableStateFlow(UserProfile())
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
-        every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { medications.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
         coEvery { medications.getUncompletedMedicationEntries() } returns emptyList()
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
-        coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()

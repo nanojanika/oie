@@ -8,7 +8,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 
 private fun FakeSyncRoles.named(name: String) = calls.filter { it.name == name }
@@ -29,14 +28,6 @@ internal val FakeSyncRoles.symptomMarksToggled: List<Pair<SymptomMark?, Long?>>
             else -> null
         }
     }
-
-internal val FakeSyncRoles.quickMarksUploaded: List<QuickMark>
-    get() = named("uploadQuickMark").filter { it.args[2] == false }.map { it.args[1] as QuickMark }
-
-internal val FakeSyncRoles.quickMarksCorrected: List<QuickMark>
-    get() = named("uploadQuickMark").filter { it.args[2] == true }.map { it.args[1] as QuickMark }
-
-internal val FakeSyncRoles.quickMarksDeleted: List<Long> get() = named("deleteQuickMarkRemoteAwait").map { it.args[1] as Long }
 
 internal val FakeSyncRoles.medicationEntriesUploaded: List<MedicationEntry>
     get() = named("uploadMedicationEntry").map { it.args[1] as MedicationEntry }

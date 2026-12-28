@@ -208,7 +208,6 @@ class CalendarViewModelSavedStateTest {
     private fun rowsFor(owner: String?) = SyncedDayRows(
         ownerUid = owner,
         diaryDetails = listOf(DiaryEntryWithDetails(DiaryEntry(id = 901, date = DATE), emptyList(), emptyList(), emptyList())),
-        quickMarks = emptyList(),
         medicationEntries = emptyList(),
         medicationRecords = emptyList(),
     )

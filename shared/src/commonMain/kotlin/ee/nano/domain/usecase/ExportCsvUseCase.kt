@@ -61,7 +61,6 @@ class ExportCsvUseCase {
             "$prefix - ${AppStrings.get("csv.marked_day_note_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}".takeIf { showAllergens },
-            "$prefix - ${AppStrings.get("csv.quick_marks_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}",
             "$prefix - ${AppStrings.get("csv.location_header", lang)}"
@@ -112,7 +111,6 @@ class ExportCsvUseCase {
             .distinctBy { it.name to it.severity }
             .joinToString("; ") { "${it.name} (${it.severity}/5)" }
             .takeIf { showAllergens },
-        quickMarksByDate[date].orEmpty().joinToString("; "),
         medicationPeriods.filter { it.coversDate(date) }
             .joinToString("; ") { period ->
                 val start = DateUtils.isoToDisplay(period.startDate)

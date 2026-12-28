@@ -10,7 +10,6 @@ import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
@@ -26,12 +25,11 @@ import ee.nano.domain.sync.OwnRemoteData
 
 data class ForecastMarkOverlays(
     val trendMarkedDates: Set<String>,
-    val markIconsByDate: Map<String, List<String>>,
     val symptomsByDate: Map<String, List<String>>,
     val medicationPeriods: List<MedicationPeriodDisplay>
 ) {
     companion object {
-        val NONE = ForecastMarkOverlays(emptySet(), emptyMap(), emptyMap(), emptyList())
+        val NONE = ForecastMarkOverlays(emptySet(), emptyMap(), emptyList())
     }
 }
 
@@ -107,13 +105,6 @@ class LoadForecastMarkOverlaysUseCase(
             return smDates + deDates
         }
 
-        fun quickMarkIcons(quickMarks: List<QuickMark>?): Map<String, List<String>> =
-            if (showsPlainMarks) {
-                quickMarks
-                    ?.filter { it.date in range }
-                    ?.groupBy({ it.date }, { it.icon }) ?: emptyMap()
-            } else emptyMap()
-
         fun shownDetails(details: List<DiaryEntryWithDetails>) = details.filter { detail ->
             detail.entry.date in range && (showsAll || detail.symptoms.any { it.symptomId in symptomIds })
         }
@@ -122,15 +113,6 @@ class LoadForecastMarkOverlaysUseCase(
 
         fun shownSymptoms(detail: DiaryEntryWithDetails) =
             detail.symptoms.filter { showsAll || it.symptomId in symptomIds }
-
-        fun detailIcons(details: List<DiaryEntryWithDetails>): Map<String, List<String>> =
-            shownDetails(details)
-                .flatMap { detail ->
-                    val icons = shownSymptoms(detail)
-                        .mapNotNull { s -> recordsById[s.symptomId]?.icon }
-                    icons.map { detail.entry.date to it }
-                }
-                .groupBy({ it.first }, { it.second })
 
         fun detailSymptomLabels(details: List<DiaryEntryWithDetails>): Map<String, List<String>> =
             shownDetails(details)
@@ -150,11 +132,9 @@ class LoadForecastMarkOverlaysUseCase(
             marks: List<SymptomMark>?,
             entries: List<DiaryEntry>?,
             details: List<DiaryEntryWithDetails>?,
-            quickMarks: List<QuickMark>?,
             medicationPeriods: List<MedicationPeriodDisplay>
         ) = ForecastMarkOverlays(
             trendMarkedDates = syncedTrendDates(marks, entries, details),
-            markIconsByDate = mergeDistinctByDate(details?.let { detailIcons(it) } ?: emptyMap(), quickMarkIcons(quickMarks)),
             symptomsByDate = details?.let { detailSymptomLabels(it) } ?: emptyMap(),
             medicationPeriods = medicationPeriods
         )
@@ -165,7 +145,6 @@ class LoadForecastMarkOverlaysUseCase(
             marks = linkedChildrenData.childrenSymptomMarks.value[uid],
             entries = linkedChildrenData.childrenDiaryEntries.value[uid],
             details = childDetails,
-            quickMarks = linkedChildrenData.childrenQuickMarks.value[uid],
             medicationPeriods = medicationPeriods(
                 uid, linkedChildrenData.childrenMedicationEntries.value[uid], linkedChildrenData.childrenMedicationRecords.value[uid], filter
             )
@@ -176,7 +155,6 @@ class LoadForecastMarkOverlaysUseCase(
             marks = dependentsData.dependentSymptomMarks.value[depId],
             entries = dependentDetails?.map { it.entry },
             details = dependentDetails,
-            quickMarks = dependentsData.dependentQuickMarks.value[depId],
             medicationPeriods = medicationPeriods(
                 depId, dependentsData.dependentMedicationEntries.value[depId], dependentsData.dependentMedicationRecords.value[depId], filter
             )
@@ -188,12 +166,10 @@ class LoadForecastMarkOverlaysUseCase(
             marks = ownRemoteData.remoteOwnSymptomMarks.value,
             entries = ownRemoteData.remoteOwnDiaryEntries.value,
             details = ownRemoteDetails,
-            quickMarks = ownRemoteData.remoteOwnQuickMarks.value,
             medicationPeriods = emptyList()
         )
         return ForecastMarkOverlays(
             trendMarkedDates = local.trendMarkedDates + remote.trendMarkedDates,
-            markIconsByDate = mergeDistinctByDate(local.markIconsByDate, remote.markIconsByDate),
             symptomsByDate = mergeDistinctByDate(local.symptomsByDate, remote.symptomsByDate),
             medicationPeriods = medicationPeriods(
                 null, ownRemoteData.remoteOwnMedicationEntries.value, ownRemoteData.remoteOwnMedicationRecords.value, filter
@@ -219,13 +195,9 @@ class LoadForecastMarkOverlaysUseCase(
                 val record = symptomsById[symptom.symptomId] ?: return@mapNotNull null
                 date to record
             }
-        val quickMarkIconsByDate = if (filter.showsPlainMarks) {
-            dayMarks.getQuickMarksInRange(start, end, null).groupBy({ it.date }, { it.icon })
-        } else emptyMap()
 
         return ForecastMarkOverlays(
             trendMarkedDates = markedDates + symptomDates,
-            markIconsByDate = mergeDistinctByDate(shown.groupBy({ it.first }, { it.second.icon }), quickMarkIconsByDate),
             symptomsByDate = shown.groupBy({ it.first }, { "${it.second.icon} ${it.second.nameEt}" }).mapValues { it.value.distinct() },
             medicationPeriods = emptyList()
         )

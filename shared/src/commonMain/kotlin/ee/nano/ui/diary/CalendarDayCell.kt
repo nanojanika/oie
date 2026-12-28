@@ -39,7 +39,6 @@ fun DayCell(
     modifier:        Modifier = Modifier,
     extraHasDiary:   Boolean = false,
     extraSymptomIcons: List<String> = emptyList(),
-    extraQuickIcons: List<String> = emptyList(),
     weekdayLabel:    String? = null,
     onClick:         () -> Unit
 ) {
@@ -53,8 +52,7 @@ fun DayCell(
         day            = day,
         lang           = lang,
         hasDiaryEntry  = showsDiary,
-        symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList(),
-        quickMarkIcons = day.quickMarkIcons + extraQuickIcons
+        symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList()
     )
     val interactions = remember { MutableInteractionSource() }
     Box(
@@ -77,7 +75,7 @@ fun DayCell(
             MedicationLeftStrip(medications = day.activeMedications)
         }
         if (!day.isPadding) {
-            DayCellMarks(day, showsDiary, symptomIcons, day.quickMarkIcons + extraQuickIcons, compactHeight, describedByCell = description != null)
+            DayCellMarks(day, showsDiary, symptomIcons, compactHeight, describedByCell = description != null)
         }
         weekdayLabel?.let { WeekdayLabel(it, describedByCell = description != null) }
     }
@@ -88,7 +86,6 @@ private fun DayCellMarks(
     day: CalendarDay,
     showsDiary: Boolean,
     symptomIcons: List<String>,
-    quickIcons: List<String>,
     compactHeight: Boolean,
     describedByCell: Boolean = false
 ) {
@@ -117,9 +114,6 @@ private fun DayCellMarks(
         }
         if (symptomIcons.size > 1) {
             CalendarIconRow(icons = symptomIcons, describedByCell = describedByCell)
-        }
-        if (quickIcons.isNotEmpty()) {
-            CalendarIconRow(icons = quickIcons, describedByCell = describedByCell)
         }
         if (day.activeMedications.isNotEmpty()) {
             Text(text = "💊", fontSize = EmojiSize.CellMedication, modifier = Modifier.describedByParent(describedByCell))

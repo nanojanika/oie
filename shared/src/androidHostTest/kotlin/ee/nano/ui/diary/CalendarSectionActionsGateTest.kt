@@ -6,7 +6,6 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -156,7 +155,6 @@ class CalendarSectionActionsGateTest {
         val record = SymptomRecord(id = 3L, nameEt = "Köha", icon = "😷", isCustom = true)
 
         actions.onAddCustomSymptom("Köha", "😷")
-        actions.onAddCustomIcon("🌼")
         actions.onUpdateSymptomRecord(record)
         actions.onDeleteSymptomRecord(record)
         actions.onToggleSymptomMark(DATE, null) {}
@@ -164,7 +162,6 @@ class CalendarSectionActionsGateTest {
         actions.onManageTakenLogsTap()
 
         verify { viewModel.addCustomSymptom("Köha", "😷") }
-        verify { viewModel.addCustomIcon("🌼") }
         verify { viewModel.updateSymptomRecord(record) }
         verify { viewModel.deleteSymptomRecord(record) }
         verify { viewModel.toggleSymptomMark(DATE, "", any()) }
@@ -177,16 +174,13 @@ class CalendarSectionActionsGateTest {
     fun `a replayed write reads the gate live, so an undo after the person turned read-only writes nothing`() {
         val actions = actionsFor(listOf(openChild), loaded = true)
         every { viewModel.isInactiveNow() } returns true
-        val quickMark = QuickMark(id = 6L, date = DATE, icon = "🤧")
         val answers = mutableListOf<Boolean>()
 
-        actions.onQuickMarkUpdated(quickMark, CHILD) { answers += it }
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) { answers += it }
         assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1, null))
         assertFalse(actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE)))
 
-        assertEquals(listOf(false, false), answers)
-        verify(exactly = 0) { viewModel.updateQuickMark(any(), any(), any()) }
+        assertEquals(listOf(false), answers)
         verify(exactly = 0) { viewModel.updateSymptomMarkNote(any(), any(), any(), any(), any()) }
         verify(exactly = 0) { viewModel.saveRemoteSymptomMark(any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { viewModel.updateOwnRemoteMark(any()) }
@@ -249,7 +243,6 @@ class CalendarSectionActionsGateTest {
         val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = DATE)
         val record = MedicationRecord(id = 5L, name = "Zyrtec")
         val symptom = SymptomRecord(id = 3L, nameEt = "Köha", icon = "😷", isCustom = true)
-        val quickMark = QuickMark(id = 6L, date = DATE, icon = "🤧")
 
         actions.onDayTap(DATE)
         actions.onSymptomDayTap(DATE) {}
@@ -273,16 +266,12 @@ class CalendarSectionActionsGateTest {
         actions.onAddCustomMedication(record)
         actions.onManageTakenLogsTap()
         actions.onAddCustomSymptom("Köha", "😷")
-        actions.onAddCustomIcon("🌼")
         actions.onUpdateSymptomRecord(symptom)
         actions.onDeleteSymptomRecord(symptom)
         actions.onUpdateMedicationRecord(record)
         actions.onDeleteMedicationRecord(record)
         actions.onSaveDiaryEntry(DiaryEntry(date = DATE), emptyList(), emptyList())
         actions.onDeleteDiaryEntry(1L)
-        actions.onQuickMarkInserted(quickMark)
-        actions.onQuickMarkDeleted(6L)
-        actions.onQuickMarkUpdated(quickMark, null) {}
         actions.onDeleteAllTakenLogsInRange(4L, DATE, DATE)
     }
 
@@ -327,9 +316,7 @@ class CalendarSectionActionsGateTest {
             activeChildSymptomMarks = emptyList(),
             activeRemoteDiaryDates = emptySet(),
             activeRemoteSymptomIconsByDate = emptyMap(),
-            activeRemoteQuickMarksByDate = emptyMap(),
             activeRemoteDiaryDetails = emptyList(),
-            activeRemoteQuickMarks = emptyList(),
             activeRemoteMedicationEntries = emptyList(),
             activeRemoteMedicationRecords = emptyList(),
             activeRemoteMedicationTakenLogs = takenLogs,
@@ -353,7 +340,6 @@ class CalendarSectionActionsGateTest {
             allMedicationDates = emptyList(),
             medicationTakenLogs = emptyList(),
             allSymptoms = emptyList(),
-            customIcons = emptyList(),
             linkedChildren = children,
             dependents = emptyList(),
             activeProfile = UserProfile(),

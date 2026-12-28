@@ -73,7 +73,6 @@ class SyncViewModel(
     val currentUid:           StateFlow<String?>                        = syncAuth.currentUid
     val linkedChildren:       StateFlow<List<LinkedChild>>              = linkedChildrenData.linkedChildren
     val linkedChildrenLoaded: StateFlow<Boolean>                        = linkedChildrenData.linkedChildrenLoaded
-    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = linkedChildrenData.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = linkedChildrenData.childrenDiaryEntries
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = linkedChildrenData.childrenDiaryDetails
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = linkedChildrenData.childrenSymptomMarks
@@ -82,7 +81,6 @@ class SyncViewModel(
     val dependentsSettled:    StateFlow<Boolean> get() = dependentsData.dependentsSettled
     val settledListenerKeys:  StateFlow<Set<String>> get() = listenerSettlement.settledListenerKeys
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = dependentsData.dependentSymptomMarks
-    val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = dependentsData.dependentQuickMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = dependentsData.dependentDiaryDetails
     val writeRejected:        StateFlow<Boolean>                        = diaryWrites.writeRejected
 
@@ -98,7 +96,6 @@ class SyncViewModel(
 
     val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = ownRemoteData.remoteOwnMedicationTakenLogs
 
-    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = ownRemoteData.remoteOwnQuickMarks
 
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = ownRemoteData.remoteOwnDiaryEntries
 
@@ -242,12 +239,6 @@ class SyncViewModel(
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean =
         writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
-
-    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null): Unit = writes.uploadQuickMark(mark, targetUid)
-
-    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null): Unit = writes.uploadQuickMarkCorrection(mark, targetUid)
-
-    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null): Unit = writes.deleteQuickMarkRemote(markId, targetUid)
 
     fun uploadDiaryEntryFull(
         entry: DiaryEntry,

@@ -7,7 +7,6 @@ data class PersonExportBlock(
     val markedDayDates: Set<String> = emptySet(),
     val symptomsByDate: Map<String, List<String>> = emptyMap(),
     val allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
-    val quickMarksByDate: Map<String, List<String>> = emptyMap(),
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     val medicationTakenLogs: List<MedicationTakenFact> = emptyList(),
     val stationIdsByDate: Map<String, Set<Int>> = emptyMap(),
@@ -19,7 +18,6 @@ data class PersonExportBlock(
         dayMarkNotesByDate.keys +
         symptomsByDate.keys +
         allergensByDate.keys +
-        quickMarksByDate.keys +
         medicationPeriods.flatMap { listOfNotNull(it.startDate, it.endDate) } +
         medicationTakenLogs.map { it.date } +
         stationIdsByDate.keys

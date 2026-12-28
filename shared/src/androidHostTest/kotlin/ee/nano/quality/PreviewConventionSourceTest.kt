@@ -180,7 +180,7 @@ class PreviewConventionSourceTest {
             "PollenCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview",
             "ForecastScreenPreview", "AnalysisScreenPreview", "PollenScreenPreview", "SettingsScreenPreview", "SetupScreenFirstRunPreview",
             "LoadingStatePreview", "ErrorStateOfflinePreview", "ErrorStateServerPreview",
-            "AddCustomMedicationDialogPreview", "SymptomMarkNoteDialogPreview", "QuickMarkPickerPreview",
+            "AddCustomMedicationDialogPreview", "SymptomMarkNoteDialogPreview",
             "SymptomPickerPreview", "MedicationCatalogSectionPreview", "SymptomCatalogSectionPreview"
         )
         val FONT_2X = setOf(

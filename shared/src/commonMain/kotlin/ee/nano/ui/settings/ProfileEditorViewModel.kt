@@ -51,7 +51,7 @@ class ProfileEditorViewModel(
     @Volatile private var profileWhileOthersDelete: UserProfile? = null
 
     private val ownDataLists: List<StateFlow<List<*>>> = listOf(
-        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnQuickMarks, ownRemoteData.remoteOwnDiaryEntries,
+        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryEntries,
         ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
     )
 

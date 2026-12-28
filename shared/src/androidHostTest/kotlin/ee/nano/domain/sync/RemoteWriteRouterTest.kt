@@ -8,7 +8,6 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.model.PendingRemoteCleanup
@@ -63,7 +62,6 @@ class RemoteWriteRouterTest {
     )
 
     private val mark = SymptomMark(id = 1L, date = DAY)
-    private val quickMark = QuickMark(id = 2L, date = DAY, icon = "🌧")
     private val entry = MedicationEntry(id = 3L, medicationId = 5L, startDate = DAY)
     private val record = MedicationRecord(id = 5L, name = "Tilgad")
     private val log = MedicationTakenLog(id = 6L, medicationEntryId = 3L, date = DAY)
@@ -73,9 +71,6 @@ class RemoteWriteRouterTest {
         "uploadDependentSymptomMark" to { router.uploadDependentSymptomMark(target ?: "dep", mark) },
         "deleteDependentSymptomMark" to { router.deleteDependentSymptomMark(target ?: "dep", 1L) },
         "onSymptomMarkToggled" to { router.onSymptomMarkToggled(target.orEmpty(), mark, null) },
-        "uploadQuickMark" to { router.uploadQuickMark(quickMark, target) },
-        "uploadQuickMarkCorrection" to { router.uploadQuickMarkCorrection(quickMark, target) },
-        "deleteQuickMarkRemote" to { router.deleteQuickMarkRemote(2L, target) },
         "uploadDiaryEntryFull" to { router.uploadDiaryEntryFull(DiaryEntry(id = 7L, date = DAY), emptyList(), emptyList(), emptyList(), target) },
         "uploadSavedDiaryEntry" to { runBlocking { router.uploadSavedDiaryEntry(DiaryEntry(id = 7L, date = DAY), emptyList(), emptyList(), target) } },
         "deleteDiaryEntryRemote" to { router.deleteDiaryEntryRemote(7L, target) },
@@ -118,23 +113,23 @@ class RemoteWriteRouterTest {
     fun `an inactive linked child is blocked, a dependent never is`() {
         sync.linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0, isInactive = true))
 
-        router.uploadQuickMark(quickMark, "child")
-        router.uploadQuickMark(quickMark, "dep")
+        router.uploadMedicationRecord(record, "child")
+        router.uploadMedicationRecord(record, "dep")
 
-        assertEquals(listOf(FakeSyncRoles.Call("reportWriteRejected"), FakeSyncRoles.Call("uploadQuickMark", listOf("dep", quickMark, false))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("reportWriteRejected"), FakeSyncRoles.Call("uploadMedicationRecord", listOf("dep", record))), sync.calls)
     }
 
     @Test
     fun `allowed writes go to the target or the own namespace`() {
-        router.uploadQuickMark(quickMark, null)
-        router.uploadQuickMarkCorrection(quickMark, "child")
+        router.uploadMedicationRecord(record, null)
+        router.uploadMedicationRecord(record, "child")
         router.onSymptomMarkToggled("", null, 9L)
         router.deleteOwnRemoteSymptomMarkByDate(DAY)
 
         assertEquals(
             listOf(
-                FakeSyncRoles.Call("uploadQuickMark", listOf("me", quickMark, false)),
-                FakeSyncRoles.Call("uploadQuickMark", listOf("child", quickMark, true)),
+                FakeSyncRoles.Call("uploadMedicationRecord", listOf("me", record)),
+                FakeSyncRoles.Call("uploadMedicationRecord", listOf("child", record)),
                 FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L)),
                 FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 4L)),
             ),
@@ -353,14 +348,14 @@ class RemoteWriteRouterTest {
     fun `a delete that cannot go out now stays queued as a tombstone for its person`() {
         sync.currentUid.value = null
 
-        router.deleteQuickMarkRemote(2L, null)
+        router.deleteDiaryEntryRemote(2L, null)
         router.onSymptomMarkToggled("dep", null, 9L)
         router.deleteMedicationEntryRemote(3L, "child")
 
         assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
         assertEquals(
             listOf(
-                PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 2L, survivorId = DELETED_AT),
+                PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY, loserId = 2L, survivorId = DELETED_AT),
                 PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9L, survivorId = DELETED_AT, targetUid = "dep"),
                 PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, loserId = 3L, survivorId = DELETED_AT, targetUid = "child"),
             ),
@@ -396,11 +391,11 @@ class RemoteWriteRouterTest {
     @Test
     fun `writing a record again drops the tombstone of its id, even signed out`() {
         sync.currentUid.value = null
-        router.deleteQuickMarkRemote(2L, null)
+        router.deleteDiaryEntryRemote(2L, null)
         router.deleteMedicationTakenLogRemote(medicationTakenFactId(3L, DAY), "dep")
         router.deleteMedicationEntryRemote(3L, null)
 
-        router.uploadQuickMark(quickMark, null)
+        router.uploadDiaryEntryFull(DiaryEntry(id = 2L, date = DAY), emptyList(), emptyList(), emptyList(), null)
         router.uploadMedicationTakenLog(log, "dep")
 
         assertEquals(listOf(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY), queue.cleanups.map { it.kind })

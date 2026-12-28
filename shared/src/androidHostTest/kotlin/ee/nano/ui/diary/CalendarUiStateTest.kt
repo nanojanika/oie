@@ -307,7 +307,7 @@ class CalendarUiStateTest {
         settle()
         assertNull("the child's synced rows have not arrived", vm.selectedDay.value)
 
-        sync.settledListenerKeys.value = listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs")
+        sync.settledListenerKeys.value = listOf("symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs")
             .map { "child:c1:$it" }.toSet()
         settle()
         assertEquals(today, vm.selectedDay.value?.dateStr)

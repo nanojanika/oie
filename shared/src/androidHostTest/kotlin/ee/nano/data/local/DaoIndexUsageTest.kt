@@ -49,13 +49,6 @@ class DaoIndexUsageTest {
     fun tearDown() = db.close()
 
     @Test
-    fun `quick marks of a day, a month and a range search the date and person index`() {
-        listOf("getQuickMarksForDate", "getQuickMarksForMonth", "getQuickMarksInRange").forEach { name ->
-            assertSearches(DIARY_DAO, name, "quick_marks", "index_quick_marks_date_target_uid")
-        }
-    }
-
-    @Test
     fun `diary dates of a month and day marks search their date and person index`() {
         assertSearches(DIARY_DAO, "getDatesWithEntries", "diary_entries", "index_diary_entries_date_target_uid")
         listOf("getSymptomMarkForDate", "getSymptomMarksInRange", "getMarkedDatesInRange").forEach { name ->

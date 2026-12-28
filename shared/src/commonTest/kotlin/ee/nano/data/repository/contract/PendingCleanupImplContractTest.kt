@@ -4,8 +4,8 @@ import androidx.sqlite.SQLiteException
 import ee.nano.data.repository.DayMarkRepositoryImpl
 import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
-import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
+import ee.nano.domain.model.SymptomMark
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -28,18 +28,18 @@ class PendingCleanupImplContractTest : PendingCleanupContract() {
     @Test
     fun `a row whose tombstone cannot be stored stays in the diary`() = runTest {
         val marks = DayMarkRepositoryImpl(database.dao)
-        val markId = marks.insertQuickMark(QuickMark(date = "2026-05-04", icon = "🤧"))
-        val mark = checkNotNull(database.dao.getQuickMarkById(markId))
-        val taken = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(KIND_DELETE_QUICK_MARK, 9, null, 1L))
+        val markId = marks.insertSymptomMark(SymptomMark(date = "2026-05-04", notes = "🤧"))
+        val mark = checkNotNull(database.dao.getSymptomMarkById(markId))
+        val taken = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(KIND_DELETE_SYMPTOM_MARK, 9, null, 1L))
 
         assertFailsWith<SQLiteException> {
             repository.insertPendingRemoteCleanupsAfter {
-                marks.deleteQuickMark(mark)
-                listOf(PendingRemoteCleanup.tombstone(KIND_DELETE_QUICK_MARK, markId, null, 1L).copy(id = taken))
+                marks.deleteSymptomMark(mark)
+                listOf(PendingRemoteCleanup.tombstone(KIND_DELETE_SYMPTOM_MARK, markId, null, 1L).copy(id = taken))
             }
         }
 
-        assertEquals(mark, database.dao.getQuickMarkById(markId))
+        assertEquals(mark, database.dao.getSymptomMarkById(markId))
         assertEquals(listOf(9L), repository.getPendingRemoteCleanups().map { it.loserId })
     }
 }

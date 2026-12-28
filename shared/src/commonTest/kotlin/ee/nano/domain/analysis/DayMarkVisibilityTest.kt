@@ -7,10 +7,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import ee.nano.testsupport.analyzeAtTallinn
 
-class QuickMarkVisibilityTest {
+class DayMarkVisibilityTest {
 
     @Test
-    fun `quick mark only does not create recorded symptom summaries`() {
+    fun `a day mark alone does not create recorded symptom summaries`() {
         val result = analyzeAtTallinn(
             entries = emptyList(),
             symptomMarks = listOf("2026-06-01"),

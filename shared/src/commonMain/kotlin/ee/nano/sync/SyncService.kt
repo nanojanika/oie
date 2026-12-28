@@ -13,7 +13,6 @@ import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
-import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_DIARY_ENTRY
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_ENTRY
@@ -100,7 +99,6 @@ class SyncService internal constructor(
             authManager.db?.let { coParents.listen(it, childUid) }
         }
     override val childrenLinkedParents: StateFlow<Map<String, List<LinkedParent>>> = coParents.parentsOfChildren
-    override val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
     override val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.childrenDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
     override val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.childrenSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
@@ -115,7 +113,6 @@ class SyncService internal constructor(
     override val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = medicationManager.remoteOwnMedicationEntries.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }
     override val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = medicationManager.remoteOwnMedicationRecords.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }
     override val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = medicationManager.remoteOwnMedicationTakenLogs.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }
-    override val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = diaryManager.remoteOwnQuickMarks.hidingTombstoned(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = diaryManager.remoteOwnDiaryEntries.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
     override val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = diaryManager.remoteOwnDiaryDetails.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
     override val dependents: StateFlow<List<DependentPerson>> = profileManager.dependents
@@ -126,7 +123,6 @@ class SyncService internal constructor(
     override val ownRecordsListened: StateFlow<Boolean?> get() = ownRecords.listened
     override val savedRowsChanged: Flow<Unit> get() = merge(ownDeletionSweep.rowsChanged, ownRecordAdoption.rowsChanged, rowsReplaced)
     override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
-    override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
     override val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.dependentMedicationEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }
     override val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.dependentMedicationRecords.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }
@@ -273,12 +269,6 @@ class SyncService internal constructor(
             remoteOnly)
     }
 
-    override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) =
-        liveWrite(uid, Tombstone(KIND_DELETE_QUICK_MARK, uid, mark.id), false, mark.copy(updatedAt = sendTime(mark.updatedAt)))
-            { c, d, m -> diaryManager.uploadQuickMark(dbOrThrow(), c, uid, m, d, isCorrection) }
-    override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadQuickMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
-    override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) =
-        awaitedWrite(uid) { current, isDep -> diaryManager.deleteQuickMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
     override fun uploadSymptomMark(uid: String, mark: SymptomMark, remoteOnly: Boolean) =
         liveWrite(uid, Tombstone(KIND_DELETE_SYMPTOM_MARK, uid, mark.id), remoteOnly, mark.copy(updatedAt = sendTime(mark.updatedAt)))
             { c, d, m -> diaryManager.uploadSymptomMark(dbOrThrow(), c, uid, m, d) }
@@ -549,10 +539,11 @@ class SyncService internal constructor(
         buildList<DocumentReference> {
             val ownMarks = db.marksRoot(uid, uid, isDependent = false)
             MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { add(resend.read(it)) } }
+            addAll(retiredMarkRefs(ownMarks))
             (dependentIds + profileStore.dependentsToAdopt()).distinct().forEach { depId ->
-                MARK_COLLECTIONS.forEach { coll ->
-                    db.marksRoot(uid, depId, isDependent = true).collection(coll).serverDocs().forEach { add(resend.read(it)) }
-                }
+                val dependentMarks = db.marksRoot(uid, depId, isDependent = true)
+                MARK_COLLECTIONS.forEach { coll -> dependentMarks.collection(coll).serverDocs().forEach { add(resend.read(it)) } }
+                addAll(retiredMarkRefs(dependentMarks))
             }
         }.toMutableList()
 
@@ -610,7 +601,6 @@ class SyncService internal constructor(
 
     private fun listenToChildMarks(childUid: String) {
         val target = SyncTarget.Child(childUid)
-        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setChildrenQuickMarks(childUid, it) }
         listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { diaryManager.setChildrenSymptomMarks(childUid, it) }
         listenToPersonCourses(target, childUid) { medicationManager.setChildrenMedicationEntries(childUid, it) }
         listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setChildrenMedicationRecords(childUid, it) }
@@ -624,7 +614,6 @@ class SyncService internal constructor(
         listenToPersonCourses(target, dependentId) { medicationManager.setDependentMedicationEntries(dependentId, it) }
         listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setDependentMedicationRecords(dependentId, it) }
         listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { medicationManager.setDependentMedicationTakenLogs(dependentId, it) }
-        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setDependentQuickMarks(dependentId, it) }
         listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setDependentDiaryDetails(dependentId, it) }
     }
 

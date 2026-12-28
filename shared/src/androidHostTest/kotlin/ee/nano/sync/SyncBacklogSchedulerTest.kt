@@ -100,7 +100,7 @@ class SyncBacklogSchedulerTest {
     fun `a queued tombstone counts as backlog too, and a later write keeps the queued run`() = runTest {
         sync.currentUid.value = "me"
         startScheduler()
-        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 9L, null, 1L))
         runCurrent()
         val first = info(SyncBacklogScheduler.ONE_TIME_WORK_NAME).id
 

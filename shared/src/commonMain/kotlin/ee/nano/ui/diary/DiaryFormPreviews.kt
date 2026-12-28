@@ -7,7 +7,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.PollenStation
-import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -52,20 +51,6 @@ private fun SymptomMarkNoteDialogPreview() {
             onSave = {},
             onDelete = {},
             onDismiss = {}
-        )
-    }
-}
-
-@PreviewLightDark
-@Composable
-private fun QuickMarkPickerPreview() {
-    PollenPreviewTheme {
-        QuickMarkPicker(
-            customIcons = listOf(CustomIcon(id = 1, icon = "🌿"), CustomIcon(id = 2, icon = "🐈")),
-            onAddCustomIcon = {},
-            onPick = { _, _, _ -> },
-            onDismiss = {},
-            startHour = { SAMPLE_HOUR }
         )
     }
 }
@@ -116,5 +101,4 @@ private fun SymptomCatalogSectionPreview() {
     }
 }
 
-private const val SAMPLE_HOUR = 9
 private const val SAMPLE_SEVERITY = 3

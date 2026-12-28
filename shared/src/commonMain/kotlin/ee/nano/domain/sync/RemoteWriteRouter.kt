@@ -9,7 +9,6 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.medicationTakenFactId
@@ -74,23 +73,8 @@ class RemoteWriteRouter(
         return upload(KIND_SYMPTOM, insertedMark.id, target, needsSignIn = true) { diaryWrites.uploadSymptomMark(it, insertedMark) }
     }
 
-    fun uploadQuickMark(mark: QuickMark, targetUid: String?) {
-        upload(KIND_QUICK, mark.id, targetUid) { diaryWrites.uploadQuickMark(it, mark) }
-    }
-
-    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String?) {
-        upload(KIND_QUICK, mark.id, targetUid) { diaryWrites.uploadQuickMark(it, mark, isCorrection = true) }
-    }
-
     suspend fun deleteSymptomMark(markId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
         deleteRowAndQueue(KIND_SYMPTOM, markId, targetUid?.ifBlank { null }, deleteRow)
-
-    suspend fun deleteQuickMark(markId: Long, targetUid: String?, deleteRow: suspend () -> Unit): Unit =
-        deleteRowAndQueue(KIND_QUICK, markId, targetUid, deleteRow)
-
-    fun deleteQuickMarkRemote(markId: Long, targetUid: String?) {
-        deleteRemote(KIND_QUICK, markId, targetUid)
-    }
 
     fun uploadDiaryEntryFull(
         entry: DiaryEntry,
@@ -371,7 +355,6 @@ class RemoteWriteRouter(
     }
 
     private companion object {
-        const val KIND_QUICK = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
         const val KIND_SYMPTOM = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK
         const val KIND_DIARY = PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY
         const val KIND_COURSE = PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY

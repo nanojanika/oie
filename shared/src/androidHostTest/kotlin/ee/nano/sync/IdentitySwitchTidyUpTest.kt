@@ -14,7 +14,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.PendingRemoteCleanup
-import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ILocalDataWipe
@@ -111,13 +111,13 @@ class IdentitySwitchTidyUpTest {
 
     private suspend fun restoredPhoneSwitchedToB() {
         store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a"))
-        dayMarks.insertQuickMark(QuickMark(id = 1, date = DAY, icon = "🤧", createdAt = 1))
-        dayMarks.insertQuickMark(QuickMark(id = 2, date = DAY, icon = "🤧", createdAt = 1, targetUid = "dep"))
-        dayMarks.insertQuickMark(QuickMark(id = 3, date = DAY, icon = "🤧", createdAt = 1, targetUid = "kid"))
+        dayMarks.insertSymptomMark(SymptomMark(id = 1, date = DAY, notes = "🤧", createdAt = 1))
+        dayMarks.insertSymptomMark(SymptomMark(id = 2, date = DAY, notes = "🤧", createdAt = 1, targetUid = "dep"))
+        dayMarks.insertSymptomMark(SymptomMark(id = 3, date = DAY, notes = "🤧", createdAt = 1, targetUid = "kid"))
         medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Kid's", isCustom = true, targetUid = "kid"))
         medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY, targetUid = "kid", reminderEnabled = true, remoteId = 55))
         outbox.getPendingRows().forEach { outbox.markSynced(it) }
-        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 9, survivorId = 1, targetUid = "kid"))
+        dao.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9, survivorId = 1, targetUid = "kid"))
         store.setKnownDependentIds("uid-a", setOf("dep"))
         store.setShownMessageIds("uid-a", setOf("m@1"))
         store.savePersonName("dep", "Vanaema"); store.savePersonType("dep", TYPE_DEPENDENT); store.savePersonAvatar("dep", "👵")
@@ -127,7 +127,7 @@ class IdentitySwitchTidyUpTest {
     }
 
     private suspend fun pending(): List<Pair<Long, String?>> =
-        outbox.getPendingRows().map { it.id to (it as? OutboxRow.Quick)?.mark?.targetUid }
+        outbox.getPendingRows().map { it.id to (it as? OutboxRow.Symptom)?.mark?.targetUid }
 
     @Test
     fun `a switch re-queues the own and the dependent's rows, adopts the dependent, and drops the child with its alarms`() = runTest {
@@ -151,7 +151,7 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `no switch, no tidy-up`() = runTest {
         store.save(UserProfile(nickname = "Mari"))
-        dayMarks.insertQuickMark(QuickMark(id = 3, date = DAY, icon = "🤧", createdAt = 1, targetUid = "kid"))
+        dayMarks.insertSymptomMark(SymptomMark(id = 3, date = DAY, notes = "🤧", createdAt = 1, targetUid = "kid"))
         outbox.getPendingRows().forEach { outbox.markSynced(it) }
         store.setFirebaseUid("uid-a")
         store.setFirebaseUid("uid-a")
@@ -210,11 +210,11 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `the marks a failed deletion kept are written back after the adoption, only for the stored uid`() = runTest {
         dependentDeletedByAnAccountDeletion()
-        val own = mapOf("marks/uid-a/quickMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
-        val dependents = mapOf("marks/uid-a/dependents/dep/quickMarks/8" to mapOf<String, Any?>("icon" to "🌼"))
+        val own = mapOf("marks/uid-a/symptomMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
+        val dependents = mapOf("marks/uid-a/dependents/dep/symptomMarks/8" to mapOf<String, Any?>("icon" to "🌼"))
         backup.save("uid-a", own)
         backup.save("uid-a", dependents)
-        backup.save("uid-other", mapOf("marks/uid-other/quickMarks/9" to mapOf<String, Any?>("icon" to "x")))
+        backup.save("uid-other", mapOf("marks/uid-other/symptomMarks/9" to mapOf<String, Any?>("icon" to "x")))
         writeAnswer = { assertEquals("listed first", 1, adopted.size) }
 
         tidyUp().run("uid-a")
@@ -226,7 +226,7 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `a write-back that fails stays kept for the next run, and none runs while a deletion holds the guard`() = runTest {
         dependentDeletedByAnAccountDeletion()
-        val docs = mapOf("marks/uid-a/quickMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
+        val docs = mapOf("marks/uid-a/symptomMarks/7" to mapOf<String, Any?>("icon" to "🤧"))
         backup.save("uid-a", docs)
         writeAnswer = { throw IOException("offline") }
 
@@ -254,9 +254,9 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `a dependent's mark waits while the dependent waits for its listing, and goes when it was deleted since`() = runTest {
         dependentDeletedByAnAccountDeletion()
-        val waiting = "marks/uid-a/dependents/dep/quickMarks/8"
-        val deletedSince = "marks/uid-a/dependents/gone/quickMarks/9"
-        val own = "marks/uid-a/quickMarks/7"
+        val waiting = "marks/uid-a/dependents/dep/symptomMarks/8"
+        val deletedSince = "marks/uid-a/dependents/gone/symptomMarks/9"
+        val own = "marks/uid-a/symptomMarks/7"
         backup.save("uid-a", listOf(own, waiting, deletedSince).associateWith { emptyMap() })
         adoptAnswer = { throw IOException("offline") }
         outcome = { docs -> WriteBackOutcome(1, docs.keys - own) }
@@ -269,7 +269,7 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `nothing is written back once the account's profile is gone, and the copy stays`() = runTest {
         dependentDeletedByAnAccountDeletion()
-        backup.save("uid-a", mapOf("marks/uid-a/quickMarks/7" to emptyMap()))
+        backup.save("uid-a", mapOf("marks/uid-a/symptomMarks/7" to emptyMap()))
         outcome = { WriteBackOutcome(0, accountGone = true) }
 
         tidyUp().run("uid-a")
@@ -280,7 +280,7 @@ class IdentitySwitchTidyUpTest {
     @Test
     fun `a deletion starting during a write-back waits for it before it reads`() = runTest {
         dependentDeletedByAnAccountDeletion()
-        backup.save("uid-a", mapOf("marks/uid-a/quickMarks/7" to emptyMap()))
+        backup.save("uid-a", mapOf("marks/uid-a/symptomMarks/7" to emptyMap()))
         val guard = AccountDeletionGuard(deletedMarks = backup)
         val landed = CompletableDeferred<Unit>()
         writeAnswer = { landed.await() }
@@ -451,7 +451,7 @@ class IdentitySwitchTidyUpTest {
 
         tidyUp().run("uid-b")
 
-        assertEquals(SyncState.PENDING, dao.getQuickMarkById(2)!!.syncState)
+        assertEquals(SyncState.PENDING, dao.getSymptomMarkById(2)!!.syncState)
         assertEquals(emptyList<PendingRemoteCleanup>(), dao.getPendingRemoteCleanups())
     }
 

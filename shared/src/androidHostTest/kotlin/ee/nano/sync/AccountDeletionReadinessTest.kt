@@ -38,13 +38,13 @@ class AccountDeletionReadinessTest {
 
     @Test
     fun `one failed own collection is failed, even when the rest has delivered`() {
-        val state = loadedParents.copy(settledListenerKeys = ownKeys, failedListenerKeys = setOf("self:quickMarks")).state
+        val state = loadedParents.copy(settledListenerKeys = ownKeys, failedListenerKeys = setOf("self:symptomMarks")).state
         assertEquals(OwnDataState.FAILED, state)
     }
 
     @Test
     fun `another person's failed listener does not block the own deletion`() {
-        val state = loadedParents.copy(settledListenerKeys = ownKeys, failedListenerKeys = setOf("child:kid:quickMarks")).state
+        val state = loadedParents.copy(settledListenerKeys = ownKeys, failedListenerKeys = setOf("child:kid:symptomMarks")).state
         assertEquals(OwnDataState.READY, state)
     }
 }

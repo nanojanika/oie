@@ -73,7 +73,6 @@ class BuildPersonExportBlockUseCase(
     private fun childMirror(uid: String) = PersonRecords(
         symptomMarks = linkedChildrenData.childrenSymptomMarks.value[uid].orEmpty(),
         diaryDetails = linkedChildrenData.childrenDiaryDetails.value[uid].orEmpty(),
-        quickMarks = linkedChildrenData.childrenQuickMarks.value[uid].orEmpty(),
         medication = MedicationLayer(
             linkedChildrenData.childrenMedicationEntries.value[uid].orEmpty(),
             linkedChildrenData.childrenMedicationRecords.value[uid].orEmpty()

@@ -4,8 +4,6 @@ import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import ee.nano.data.remote.diaryEntryToFirestore
-import ee.nano.data.remote.quickMarkOutboxToFirestore
-import ee.nano.data.remote.quickMarkToFirestore
 import ee.nano.data.remote.symptomMarkToFirestore
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.domain.model.*
@@ -25,8 +23,6 @@ class DiarySyncManager(
     private val onSuperseded: () -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
-    private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
-    val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks.asStateFlow()
 
     private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries.asStateFlow()
@@ -43,8 +39,6 @@ class DiarySyncManager(
     private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks.asStateFlow()
 
-    private val _remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
-    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = _remoteOwnQuickMarks.asStateFlow()
 
     private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries.asStateFlow()
@@ -55,15 +49,9 @@ class DiarySyncManager(
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks.asStateFlow()
 
-    private val _dependentQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
-    val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _dependentQuickMarks.asStateFlow()
 
     private val _dependentDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails.asStateFlow()
-
-    fun setChildrenQuickMarks(childUid: String, items: List<QuickMark>) {
-        _childrenQuickMarks.update { it + (childUid to items) }
-    }
 
     fun setChildrenSymptomMarks(childUid: String, items: List<SymptomMark>) {
         _childrenSymptomMarks.update { it + (childUid to items) }
@@ -75,7 +63,6 @@ class DiarySyncManager(
     }
 
     fun setOwnSymptomMarks(items: List<SymptomMark>) { _remoteOwnSymptomMarks.value = items }
-    fun setOwnQuickMarks(items: List<QuickMark>) { _remoteOwnQuickMarks.value = items }
     fun setOwnDiaryDetails(items: List<DiaryEntryWithDetails>) {
         _remoteOwnDiaryDetails.value = items
         _remoteOwnDiaryEntries.value = items.map { it.entry }
@@ -83,10 +70,6 @@ class DiarySyncManager(
 
     fun setDependentSymptomMarks(dependentId: String, items: List<SymptomMark>) {
         _dependentSymptomMarks.update { it + (dependentId to items) }
-    }
-
-    fun setDependentQuickMarks(dependentId: String, items: List<QuickMark>) {
-        _dependentQuickMarks.update { it + (dependentId to items) }
     }
 
     fun setDependentDiaryDetails(dependentId: String, items: List<DiaryEntryWithDetails>) {
@@ -106,26 +89,22 @@ class DiarySyncManager(
     }
 
     fun clear() {
-        _childrenQuickMarks.value = emptyMap()
         _childrenDiaryEntries.value = emptyMap()
         _childrenDiaryDetails.value = emptyMap()
         _childrenSymptomMarks.value = emptyMap()
         _childrenEvidenceErrors.value = emptyMap()
         clearOwn()
         _dependentSymptomMarks.value = emptyMap()
-        _dependentQuickMarks.value = emptyMap()
         _dependentDiaryDetails.value = emptyMap()
     }
 
     fun clearOwn() {
         _remoteOwnSymptomMarks.value = emptyList()
-        _remoteOwnQuickMarks.value = emptyList()
         _remoteOwnDiaryEntries.value = emptyList()
         _remoteOwnDiaryDetails.value = emptyList()
     }
 
     fun onChildRemoved(childUid: String) {
-        _childrenQuickMarks.update { it - childUid }
         _childrenDiaryEntries.update { it - childUid }
         _childrenDiaryDetails.update { it - childUid }
         _childrenSymptomMarks.update { it - childUid }
@@ -134,39 +113,7 @@ class DiarySyncManager(
 
     fun onDependentRemoved(dependentId: String) {
         _dependentSymptomMarks.update { it - dependentId }
-        _dependentQuickMarks.update { it - dependentId }
         _dependentDiaryDetails.update { it - dependentId }
-    }
-
-    fun uploadQuickMark(
-        db: FirebaseFirestore,
-        currentUid: String,
-        uid: String,
-        mark: QuickMark,
-        isDependent: Boolean,
-        isCorrection: Boolean = false
-    ) {
-        val doc = db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
-        scope.launch(start = UNDISPATCHED) {
-            try {
-                val payload = quickMarkToFirestore(mark, isCorrection)
-                if (isCorrection) doc.set(payload, merge = true).await() else doc.set(payload).await()
-                onSent(SentRecord.Quick(mark))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("QuickMark upload failed", e, doc, mark.updatedAt)
-            }
-        }
-    }
-
-    suspend fun uploadQuickMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: QuickMark, isDependent: Boolean) {
-        db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
-            .set(quickMarkOutboxToFirestore(mark)).await()
-    }
-
-    suspend fun deleteQuickMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
-        db.marksRoot(currentUid, uid, isDependent).collection("quickMarks").document(markId.toString()).delete().await()
     }
 
     fun uploadSymptomMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) {

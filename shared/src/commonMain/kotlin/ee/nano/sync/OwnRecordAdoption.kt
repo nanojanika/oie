@@ -10,14 +10,11 @@ import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnEntryIdentity
 import ee.nano.domain.model.OwnMarkIdentity
-import ee.nano.domain.model.OwnQuickMarkIdentity
 import ee.nano.domain.model.OwnTakenIdentity
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_DIARY_ENTRY
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_ENTRY
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_TAKEN_LOG
-import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IPendingCleanupRepository
@@ -51,8 +48,6 @@ internal class OwnRecordAdoption(
     private val kinds = listOf(
         AdoptedKind("symptomMarks", KIND_DELETE_SYMPTOM_MARK, { diary.remoteOwnSymptomMarks.value }, { it.id to it.updatedAt },
             listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }) { mark, _ -> wipe.adoptOwnSymptomMark(mark) },
-        AdoptedKind("quickMarks", KIND_DELETE_QUICK_MARK, { diary.remoteOwnQuickMarks.value }, { it.id to it.updatedAt },
-            listedAs = { mark, list -> mark.identity().takeIf { it in list.identities } }) { mark, _ -> wipe.adoptOwnQuickMark(mark) },
         AdoptedKind("diaryEntries", KIND_DELETE_DIARY_ENTRY, { diary.remoteOwnDiaryDetails.value }, { it.entry.id to it.entry.updatedAt },
             listedAs = { entry, list -> entry.identity().takeIf { it in list.identities } }) { entry, _ -> wipe.adoptOwnDiaryEntry(entry) },
         AdoptedKind(OWN_COURSE_COLLECTION, KIND_DELETE_MEDICATION_ENTRY, { medication.remoteOwnMedicationEntries.value }, { it.canonicalId to it.updatedAt },
@@ -73,7 +68,7 @@ internal class OwnRecordAdoption(
     init {
         scope.launch {
             combine(
-                own.collections, diary.remoteOwnSymptomMarks, diary.remoteOwnQuickMarks, diary.remoteOwnDiaryDetails,
+                own.collections, diary.remoteOwnSymptomMarks, diary.remoteOwnDiaryDetails,
                 medication.remoteOwnMedicationEntries, medication.remoteOwnMedicationRecords, medication.remoteOwnMedicationTakenLogs
             ) { }.collect { adopt() }
         }
@@ -155,7 +150,6 @@ private class AdoptedKind<T>(
 }
 
 private fun SymptomMark.identity() = OwnMarkIdentity(id, date, createdAt)
-private fun QuickMark.identity() = OwnQuickMarkIdentity(id, date, icon, timeSlot, hour)
 private fun DiaryEntryWithDetails.identity() = OwnEntryIdentity(entry.id, entry.date, entry.createdAt)
 
 private fun OwnCollection.courseIdentityOf(course: MedicationEntry): OwnDocIdentity? =

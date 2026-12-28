@@ -8,7 +8,6 @@ import ee.nano.domain.model.OwnAdoption
 import ee.nano.domain.model.OwnCourseIdentity
 import ee.nano.domain.model.OwnDocIdentity
 import ee.nano.domain.model.OwnTakenIdentity
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SweptOwnRecord
 import ee.nano.domain.model.SweptTargetCourse
 import ee.nano.domain.model.SymptomMark
@@ -33,8 +32,6 @@ interface ILocalDataWipe {
     suspend fun restoreSweptOwnRecord(record: SweptOwnRecord): Boolean
 
     suspend fun adoptOwnSymptomMark(server: SymptomMark): OwnAdoption
-
-    suspend fun adoptOwnQuickMark(server: QuickMark): OwnAdoption
 
     suspend fun adoptOwnDiaryEntry(server: DiaryEntryWithDetails): OwnAdoption
 

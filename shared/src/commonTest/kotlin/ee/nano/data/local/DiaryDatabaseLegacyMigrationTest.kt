@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteException
 import androidx.sqlite.execSQL
 import ee.nano.testsupport.PlatformDatabaseTest
 import ee.nano.testsupport.RoomSql
+import ee.nano.testsupport.allRows
 import ee.nano.testsupport.testDatabaseBuilder
 import ee.nano.testsupport.testDriver
 import ee.nano.testsupport.testDatabasePath
@@ -36,19 +37,19 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 20`() = runTest {
-        assertEquals((1..19).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..20).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 21`() = runTest {
+        assertEquals((1..20).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..21).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, RoomSql(openProductionDatabase()).version())
     }
 
     @Test
-    fun `a version 1 diary opens at 20 through the production builder with every row intact`() = runTest {
+    fun `a version 1 diary opens at 21 through the production builder with every row intact`() = runTest {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(20, db.version())
+        assertEquals(21, db.version())
 
         assertEquals(
             listOf(
@@ -208,13 +209,20 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
     }
 
     @Test
-    fun `marks and quick marks from version 8 become self records at Tallinn - one self mark per date`() = runTest {
-        legacyDatabase(version = 8) { v ->
+    fun `marks from version 8 become self records at Tallinn - one self mark per date`() = runTest {
+        legacyDatabase(version = 12) { v ->
             if (v == 1) seedVersion1()
             if (v == 8) {
                 execSQL("INSERT INTO symptom_marks (date, notes, created_at) VALUES ('2026-05-03', 'halb päev', 8000)")
                 execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at) VALUES ('2026-05-03', 'HOURLY', 9, '🤧', 8100)")
                 execSQL("INSERT INTO custom_icons (icon) VALUES ('🌼')")
+            }
+            if (v == 12) {
+                assertEquals(
+                    listOf(listOf("2026-05-03", "HOURLY", 9L, "🤧", 8_100L, null, 23L)),
+                    rows("SELECT date, time_slot, hour, icon, created_at, target_uid, station_id FROM quick_marks")
+                )
+                assertEquals(listOf(listOf("🌼")), rows("SELECT icon FROM custom_icons"))
             }
         }
 
@@ -224,11 +232,6 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             listOf(listOf("2026-05-03", "halb päev", 8_000L, null, 23L)),
             db.rows("SELECT date, notes, created_at, target_uid, station_id FROM symptom_marks")
         )
-        assertEquals(
-            listOf(listOf("2026-05-03", "HOURLY", 9L, "🤧", 8_100L, null, 23L)),
-            db.rows("SELECT date, time_slot, hour, icon, created_at, target_uid, station_id FROM quick_marks")
-        )
-        assertEquals(listOf(listOf("🌼")), db.rows("SELECT icon FROM custom_icons"))
         assertConstraintFails(
             db,
             "INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8200, NULL, 23)",
@@ -338,7 +341,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
     @Test
     fun `15 to 16 keeps every uploaded row as synced - stamped with its own recording time`() = runTest {
-        legacyDatabase(version = 15) { v ->
+        legacyDatabase(version = 16) { v ->
             if (v == 1) seedVersion1()
             if (v == 15) {
                 execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23)")
@@ -350,6 +353,9 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
                 )
                 execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid) VALUES (7, 6, '2026-05-02', 7000, NULL)")
             }
+            if (v == 16) {
+                assertEquals(listOf(listOf(3L, "SYNCED", 3_000L)), rows("SELECT id, sync_state, updated_at FROM quick_marks"))
+            }
         }
 
         val db = openProduction()
@@ -358,7 +364,6 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             listOf(listOf(1L, "SYNCED", 1_000L), listOf(2L, "SYNCED", 2_000L)),
             db.rows("SELECT id, sync_state, updated_at FROM diary_entries ORDER BY id")
         )
-        assertEquals(listOf(listOf(3L, "SYNCED", 3_000L)), db.rows("SELECT id, sync_state, updated_at FROM quick_marks"))
         assertEquals(listOf(listOf(4L, "SYNCED", 4_000L)), db.rows("SELECT id, sync_state, updated_at FROM symptom_marks"))
         assertEquals(listOf(listOf(50L, "SYNCED", 5_000L)), db.rows("SELECT id, sync_state, updated_at FROM medication_records WHERE is_custom = 1"))
         assertEquals(listOf(listOf(6L, "SYNCED", 6_000L)), db.rows("SELECT id, sync_state, updated_at FROM medication_entries"))
@@ -368,7 +373,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
     @Test
     fun `16 to 17 indexes quick marks by date and person and courses by person and changes no row`() = runTest {
-        legacyDatabase(version = 16) { v ->
+        legacyDatabase(version = 17) { v ->
             if (v == 1) seedVersion1()
             if (v == 16) {
                 execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23, 'PENDING', 3500)")
@@ -379,25 +384,27 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
                         "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays, target_uid) VALUES (6, 50, '2026-05-01', 'ACTIVE', '', 6000, 0, 1, '08:00', 'DAYS', '', 'child-a')"
                 )
             }
+            if (v == 17) {
+                assertEquals(
+                    listOf(listOf(3L, "2026-05-03", null, "PENDING", 3_500L), listOf(4L, "2026-05-03", "child-a", "SYNCED", 4_000L)),
+                    rows("SELECT id, date, target_uid, sync_state, updated_at FROM quick_marks ORDER BY id")
+                )
+                assertEquals(
+                    listOf(listOf(0L, "date"), listOf(1L, "target_uid")),
+                    rows("SELECT seqno, name FROM pragma_index_info('index_quick_marks_date_target_uid') ORDER BY seqno")
+                )
+                assertEquals(listOf(listOf(0L)), rows("SELECT \"unique\" FROM pragma_index_list('quick_marks') WHERE name = 'index_quick_marks_date_target_uid'"))
+                execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
+            }
         }
 
         val db = openProduction()
 
-        assertEquals(
-            listOf(listOf(3L, "2026-05-03", null, "PENDING", 3_500L), listOf(4L, "2026-05-03", "child-a", "SYNCED", 4_000L)),
-            db.rows("SELECT id, date, target_uid, sync_state, updated_at FROM quick_marks ORDER BY id")
-        )
         assertEquals(listOf(listOf(6L, "child-a", "SYNCED")), db.rows("SELECT id, target_uid, sync_state FROM medication_entries"))
-        assertEquals(
-            listOf(listOf(0L, "date"), listOf(1L, "target_uid")),
-            db.rows("SELECT seqno, name FROM pragma_index_info('index_quick_marks_date_target_uid') ORDER BY seqno")
-        )
-        assertEquals(listOf(listOf(0L)), db.rows("SELECT \"unique\" FROM pragma_index_list('quick_marks') WHERE name = 'index_quick_marks_date_target_uid'"))
         assertEquals(
             listOf(listOf("target_uid")),
             db.rows("SELECT name FROM pragma_index_info('index_medication_entries_target_uid')")
         )
-        db.execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
     }
 
     @Test
@@ -418,7 +425,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(20, db.version())
+        assertEquals(21, db.version())
         assertEquals(
             listOf(listOf(7L, "2026-05-03", "halb", 3_000L, null, 23L, "PENDING", 3_500L, null), listOf(8L, "2026-05-03", "", 4_000L, "child-a", 6L, "SYNCED", 4_000L, null)),
             db.rows("SELECT id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid FROM symptom_marks ORDER BY id")
@@ -439,7 +446,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
                 table
             )
         }
-        listOf("quick_marks", "medication_records", "medication_taken_log").forEach { table ->
+        listOf("medication_records", "medication_taken_log").forEach { table ->
             assertEquals(emptyList(), db.rows("SELECT name FROM pragma_table_info('$table') WHERE name = 'author_uid'"), table)
         }
         db.execSQL("UPDATE symptom_marks SET author_uid = 'parent-uid' WHERE id = 8")
@@ -452,7 +459,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(20, db.version())
+        assertEquals(21, db.version())
         assertEquals(emptyList(), db.rows("SELECT * FROM measured_pollen"))
         assertEquals(
             listOf(
@@ -483,7 +490,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
         val db = openProduction()
 
-        assertEquals(20, db.version())
+        assertEquals(21, db.version())
         assertEquals(listOf(listOf(7L, "halb", 1L)), db.rows("SELECT id, notes, marked FROM symptom_marks"))
         assertEquals(
             listOf(listOf("INTEGER", 1L, "1")),
@@ -491,6 +498,50 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         )
         db.execSQL("UPDATE symptom_marks SET marked = 0 WHERE id = 7")
         assertEquals(listOf(listOf("halb", 0L)), db.rows("SELECT notes, marked FROM symptom_marks"))
+    }
+
+    @Test
+    fun `20 to 21 drops two retired tables and their unsent deletions and keeps every other table's rows`() = runTest {
+        var before = emptyMap<String, List<List<Any?>>>()
+        legacyDatabase(version = 20) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 20) {
+                seedVersion20()
+                before = KEPT_TABLES.associateWith { rows("SELECT * FROM $it ORDER BY 1, 2, 3") }
+                assertTrue(before.values.none { it.isEmpty() }, before.filterValues { it.isEmpty() }.keys.toString())
+                assertEquals(setOf("quick_marks", "custom_icons"), tableNames(rows(TABLES)) - KEPT_TABLES)
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(21, db.version())
+        assertEquals(KEPT_TABLES, tableNames(db.rows(TABLES)))
+        (KEPT_TABLES - "pending_remote_cleanups").forEach { table ->
+            assertEquals(before.getValue(table), db.rows("SELECT * FROM $table ORDER BY 1, 2, 3"), table)
+        }
+        assertEquals(
+            before.getValue("pending_remote_cleanups").filter { it[1] != "DELETE_QUICK_MARK" },
+            db.rows("SELECT * FROM pending_remote_cleanups ORDER BY id")
+        )
+        assertEquals(
+            listOf(listOf("DELETE_SYMPTOM_MARK", 91L, null), listOf("DELETE_DIARY_ENTRY", 93L, "child-a")),
+            db.rows("SELECT kind, loser_id, target_uid FROM pending_remote_cleanups WHERE loser_id > 90 ORDER BY id")
+        )
+        assertEquals(emptyList(), db.rows("SELECT name FROM sqlite_master WHERE name LIKE '%quick%' OR name LIKE '%custom_icon%'"))
+    }
+
+    @Test
+    fun `the whole chain from version 1 drops the retired tables with their rows and keeps the diary`() = runTest {
+        legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
+
+        val db = openProduction()
+
+        assertEquals(21, db.version())
+        assertEquals(KEPT_TABLES, tableNames(db.rows(TABLES)))
+        assertEquals(listOf(listOf(2L)), db.rows("SELECT COUNT(*) FROM diary_entries"))
+        assertEquals(listOf(listOf(3L)), db.rows("SELECT COUNT(*) FROM diary_symptoms"))
+        assertEquals(listOf(listOf(1L)), db.rows("SELECT COUNT(*) FROM allergen_entries"))
     }
 
     @Test
@@ -567,6 +618,24 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
         execSQL("UPDATE medication_records SET name = 'Flutikasooon (Flixonase)' WHERE name = 'Flutikasoon (Flixonase)'")
     }
 
+    private fun tableNames(rows: List<List<Any?>>): Set<String> = rows.map { it.single() as String }.toSet()
+
+    private fun SQLiteConnection.rows(sql: String): List<List<Any?>> = prepare(sql).use { it.allRows() }
+
+    private fun SQLiteConnection.seedVersion20() {
+        execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES ('2026-05-03', 'HOURLY', 9, '🤧', 8100, NULL, 23, 'PENDING', 8100)")
+        execSQL("INSERT INTO custom_icons (icon) VALUES ('🌼')")
+        execSQL("INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id, sync_state, updated_at, author_uid, marked) VALUES (7, '2026-05-03', 'halb', 3000, NULL, 23, 'PENDING', 3500, 'parent', 0), (8, '2026-05-03', '', 3100, 'child-a', 8, 'SYNCED', 3600, NULL, 1)")
+        execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (50, 'Oma', '5 mg', 'OTHER', '💊', 1, 'child-a', 5000, 'PENDING', 5100)")
+        execSQL(
+            "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, reminder_interval_days, reminder_time, " +
+                "reminder_type, reminder_weekdays, target_uid, remote_id, sync_state, updated_at) VALUES (6, 50, '2026-05-01', 'ACTIVE', 'hommikul', 6000, 1, 2, '07:30', 'DAYS', '', 'child-a', 60, 'SYNCED', 6100)"
+        )
+        execSQL("INSERT INTO medication_taken_log (id, medication_entry_id, date, taken_at, taken_by_uid, sync_state, updated_at) VALUES (9, 6, '2026-05-02', 7000, 'parent', 'PENDING', 7100)")
+        execSQL("INSERT INTO measured_pollen VALUES (23, 44, '2026-05-01', '2026-05-01 01:00:00', '3', NULL, 1000)")
+        execSQL("INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES ('DELETE_SYMPTOM_MARK', 91, 0, NULL), ('DELETE_QUICK_MARK', 92, 0, NULL), ('DELETE_DIARY_ENTRY', 93, 0, 'child-a'), ('DELETE_QUICK_MARK', 94, 0, 'child-a')")
+    }
+
     private suspend fun legacyDatabase(version: Int, seed: SQLiteConnection.(atVersion: Int) -> Unit) {
         testDriver().open(path).use { db ->
             V1_SCHEMA.forEach { db.execSQL(it) }
@@ -621,6 +690,12 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
 
     private companion object {
         const val DB_NAME = "pollen_diary.db"
+        const val TABLES = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table', 'android_metadata')"
+
+        val KEPT_TABLES = setOf(
+            "diary_entries", "symptom_records", "diary_symptoms", "allergen_entries", "symptom_marks", "medication_records",
+            "medication_entries", "medication_taken_log", "pending_remote_cleanups", "measured_pollen",
+        )
 
         val CHAIN: List<Migration> = listOf(
             DiaryDatabase.MIGRATION_1_2, DiaryDatabase.MIGRATION_2_3, DiaryDatabase.MIGRATION_3_4,
@@ -630,7 +705,7 @@ class DiaryDatabaseLegacyMigrationTest : PlatformDatabaseTest() {
             DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16,
             DiaryDatabase.MIGRATION_16_17, DiaryDatabase.MIGRATION_17_18,
             DiaryDatabase.MIGRATION_18_19,
-            DiaryDatabase.MIGRATION_19_20
+            DiaryDatabase.MIGRATION_19_20, DiaryDatabase.MIGRATION_20_21
         )
 
         val V1_SCHEMA = listOf(

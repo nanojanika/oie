@@ -63,24 +63,24 @@ class DeletedMarksBackupTest {
 
     @Test
     fun `each batch is its own file - read oldest first - and nothing is left half written`() {
-        backup.save("uid", mapOf("marks/uid/quickMarks/1" to mapOf("i" to 1L)))
-        backup.save("uid", mapOf("marks/uid/quickMarks/2" to mapOf("i" to 2L)))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/1" to mapOf("i" to 1L)))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/2" to mapOf("i" to 2L)))
         backup.save("uid", emptyMap())
 
         assertEquals(listOf("1", "2"), SystemFileSystem.list(dir).map { it.name.substringBefore('-') }.sorted())
-        assertEquals(listOf(setOf("marks/uid/quickMarks/1"), setOf("marks/uid/quickMarks/2")), backup.pending().map { it.second.docs.keys })
+        assertEquals(listOf(setOf("marks/uid/symptomMarks/1"), setOf("marks/uid/symptomMarks/2")), backup.pending().map { it.second.docs.keys })
     }
 
     @Test
     fun `written-back documents leave their batch - an emptied batch goes - and clear removes them all`() {
-        backup.save("uid", mapOf("marks/uid/quickMarks/1" to emptyMap(), "marks/uid/quickMarks/2" to emptyMap()))
-        backup.save("uid", mapOf("marks/uid/quickMarks/3" to emptyMap()))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/1" to emptyMap(), "marks/uid/symptomMarks/2" to emptyMap()))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/3" to emptyMap()))
 
         val (first, second) = backup.pending().map { it.first }
-        backup.remove(first, setOf("marks/uid/quickMarks/1", "marks/uid/quickMarks/3"))
-        assertEquals(listOf(setOf("marks/uid/quickMarks/2"), setOf("marks/uid/quickMarks/3")), backup.pending().map { it.second.docs.keys }, "only from the file named")
-        backup.remove(second, setOf("marks/uid/quickMarks/3"))
-        assertEquals(listOf(setOf("marks/uid/quickMarks/2")), backup.pending().map { it.second.docs.keys })
+        backup.remove(first, setOf("marks/uid/symptomMarks/1", "marks/uid/symptomMarks/3"))
+        assertEquals(listOf(setOf("marks/uid/symptomMarks/2"), setOf("marks/uid/symptomMarks/3")), backup.pending().map { it.second.docs.keys }, "only from the file named")
+        backup.remove(second, setOf("marks/uid/symptomMarks/3"))
+        assertEquals(listOf(setOf("marks/uid/symptomMarks/2")), backup.pending().map { it.second.docs.keys })
         assertTrue(backup.has(first))
         assertTrue(!backup.has(second), "an emptied batch goes")
 
@@ -92,14 +92,14 @@ class DeletedMarksBackupTest {
 
     @Test
     fun `a document holding a value marks never hold is left out - and a directory that cannot be made fails the save`() {
-        backup.save("uid", mapOf("marks/uid/quickMarks/1" to mapOf("x" to Any()), "marks/uid/quickMarks/2" to mapOf("i" to 2L)))
-        assertEquals(listOf(setOf("marks/uid/quickMarks/2")), backup.pending().map { it.second.docs.keys })
+        backup.save("uid", mapOf("marks/uid/symptomMarks/1" to mapOf("x" to Any()), "marks/uid/symptomMarks/2" to mapOf("i" to 2L)))
+        assertEquals(listOf(setOf("marks/uid/symptomMarks/2")), backup.pending().map { it.second.docs.keys })
         assertEquals(1, logs.count("DeletedMarksBackup") { it.startsWith("A deleted record holds a value") })
         assertTrue(backup.clear())
         SystemFileSystem.delete(dir)
 
         writeText(dir, "a file in the way")
-        val blocked = runCatching { backup.save("uid", mapOf("marks/uid/quickMarks/1" to emptyMap())) }.exceptionOrNull()
+        val blocked = runCatching { backup.save("uid", mapOf("marks/uid/symptomMarks/1" to emptyMap())) }.exceptionOrNull()
         assertTrue(blocked is IOException, "$blocked")
     }
 
@@ -108,7 +108,7 @@ class DeletedMarksBackupTest {
         SystemFileSystem.createDirectories(dir)
         writeText(Path(dir, "1.json"), "{\"uid\":\"uid\"}")
         writeText(Path(dir, "2.json"), "not json")
-        backup.save("uid", mapOf("marks/uid/quickMarks/3" to emptyMap()))
+        backup.save("uid", mapOf("marks/uid/symptomMarks/3" to emptyMap()))
 
         assertEquals(listOf("uid"), backup.pending().map { it.second.uid })
         val left = SystemFileSystem.list(dir).single()
@@ -120,11 +120,11 @@ class DeletedMarksBackupTest {
     fun `a value out of its type or Firestore's range is a damaged file - removed - never a crash at each start`() {
         SystemFileSystem.createDirectories(dir)
         listOf(
-            """{"uid":"uid","docs":{"marks/uid/quickMarks/1":{"f":{"b":"maybe"}}}}""",
-            """{"uid":"uid","docs":{"marks/uid/quickMarks/1":{"f":{"t":[1,1000000000]}}}}""",
-            """{"uid":"uid","docs":{"marks/uid/quickMarks/1":{"f":{"t":[999999999999,0]}}}}""",
-            """{"uid":"uid","docs":{"marks/uid/quickMarks/1":{"f":{"g":["NaN","0.0"]}}}}""",
-            """{"uid":"uid","docs":{"marks/uid/quickMarks/1":{"f":{"g":["91.0","0.0"]}}}}""",
+            """{"uid":"uid","docs":{"marks/uid/symptomMarks/1":{"f":{"b":"maybe"}}}}""",
+            """{"uid":"uid","docs":{"marks/uid/symptomMarks/1":{"f":{"t":[1,1000000000]}}}}""",
+            """{"uid":"uid","docs":{"marks/uid/symptomMarks/1":{"f":{"t":[999999999999,0]}}}}""",
+            """{"uid":"uid","docs":{"marks/uid/symptomMarks/1":{"f":{"g":["NaN","0.0"]}}}}""",
+            """{"uid":"uid","docs":{"marks/uid/symptomMarks/1":{"f":{"g":["91.0","0.0"]}}}}""",
         ).forEachIndexed { i, text -> writeText(Path(dir, "${i + 1}.json"), text) }
 
         assertTrue(backup.pending().isEmpty())

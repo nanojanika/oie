@@ -15,7 +15,6 @@ const today = "2026-11-17";
 
 const allowedFields: Record<string, string[]> = {
   symptomMarks: ["date", "notes", "stationId", "createdAt", "updatedAt", "authorUid"],
-  quickMarks: ["date", "icon", "timeSlot", "hour", "stationId", "createdAt", "updatedAt"],
   diaryEntries: ["date", "timeSlot", "hour", "overallSeverity", "notes", "symptoms", "allergens", "stationId", "createdAt", "updatedAt", "authorUid"],
   medicationEntries: [
     "medicationId", "startDate", "endDate", "status", "notes", "reminderEnabled", "reminderIntervalDays", "reminderTime", "targetUid",

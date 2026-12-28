@@ -59,12 +59,11 @@ class A11yDescriptionsTest {
     fun `allergia day names the diary entry and keeps the emoji shown in the cell`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, pollenMaxSeverity = PollenSeverity.LOW)
         assertEquals(
-            "28 May 2026, Low pollen, Diary entry, 🤧 😷, 🌙",
+            "28 May 2026, Low pollen, Diary entry, 🤧 😷",
             calendarDayDescription(
                 day, AppLanguage.EN,
                 hasDiaryEntry = true,
-                symptomIcons = listOf("🤧", "😷", "🤧"),
-                quickMarkIcons = listOf("🌙")
+                symptomIcons = listOf("🤧", "😷", "🤧")
             )
         )
     }

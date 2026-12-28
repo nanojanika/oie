@@ -106,7 +106,7 @@ class DateUtilsJvmParityTest {
     }
 
     @Test
-    fun `dayKey and currentHour and today read the Tallinn day under a New York device zone`() {
+    fun `dayKey and today read the Tallinn day under a New York device zone`() {
         val previousTimeZone = TimeZone.getDefault()
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
@@ -120,8 +120,6 @@ class DateUtilsJvmParityTest {
             assertEquals("2026-05-09", DateUtils.dayKey("2026-05-09 23:30:00"), "the Ohuseire row form keeps its own day")
             assertEquals("bad", DateUtils.dayKey("bad"), "short text as is")
 
-            assertEquals(14, DateUtils.currentHour(TestClock("2026-07-04T11:17:30Z")), "summer time is UTC+3")
-            assertEquals(0, DateUtils.currentHour(TestClock("2026-01-09T22:30:00Z")), "winter time is UTC+2")
             assertEquals("2026-05-10", DateUtils.today(TestClock("2026-05-09T21:30:00Z")), "00:30 in Tallinn is the next day")
             assertEquals("2026-07-02", DateUtils.today(TestClock("2026-07-01T22:30:00Z")), "22:30Z is 18:30 in New York and 01:30 in Tallinn")
         } finally {

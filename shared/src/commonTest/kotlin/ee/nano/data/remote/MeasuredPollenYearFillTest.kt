@@ -218,11 +218,11 @@ class MeasuredPollenYearFillTest : PlatformDatabaseTest() {
             "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2026-06-01', '', 0, ?)", PollenStation.PARNU.id
         )
         sql.execSQL(
-            "INSERT INTO quick_marks (date, time_slot, icon, created_at, station_id) VALUES ('2026-07-15', 'EVENING', 'sneeze', 0, ?)",
+            "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2026-07-15', '', 0, ?)",
             PollenStation.JOHVI.id
         )
         sql.execSQL(
-            "INSERT INTO quick_marks (date, time_slot, icon, created_at, station_id) VALUES ('2025-12-30', 'EVENING', 'sneeze', 0, ?)",
+            "INSERT INTO symptom_marks (date, notes, created_at, station_id) VALUES ('2025-12-30', '', 0, ?)",
             PollenStation.KURESSAARE.id
         )
         val repository = repository(selected = PollenStation.TALLINN)
