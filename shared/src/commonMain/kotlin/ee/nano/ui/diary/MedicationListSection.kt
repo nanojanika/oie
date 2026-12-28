@@ -142,7 +142,7 @@ fun MedicationListSection(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
             )
         } else {
-            sorted.forEach { entry ->
+            sorted.forEach { entry -> key(entry.id) {
                 val record = medMap[entry.medicationId]
                 val status = entry.statusOn(today)
                 val alpha  = if (status == COMPLETED) 0.55f else 1.0f
@@ -230,7 +230,7 @@ fun MedicationListSection(
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -276,7 +276,7 @@ internal fun courseA11yName(displayName: String, entry: MedicationEntry, status:
 }
 
 internal fun showsTakenRow(status: MedicationStatus, isTaken: Boolean, readOnly: Boolean, scheduled: Boolean): Boolean =
-    status == ACTIVE && (isTaken || (!readOnly && scheduled))
+    if (isTaken) status != PLANNED else status == ACTIVE && !readOnly && scheduled
 
 @Composable
 internal fun MedicationStatusBadge(status: MedicationStatus, color: Color, lang: AppLanguage, modifier: Modifier = Modifier) {

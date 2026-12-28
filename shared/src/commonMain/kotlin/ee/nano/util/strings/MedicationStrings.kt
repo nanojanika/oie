@@ -19,6 +19,12 @@ internal val MedicationStrings = mapOf(
     "med.undo_taken"             to mapOf(ET to "Märgi võtmata",      EN to "Mark as not taken"),
     "med.taken_announcement"     to mapOf(ET to "{name}: võetud",     EN to "{name}: taken"),
     "med.untaken_announcement"   to mapOf(ET to "{name}: võtmine tühistatud", EN to "{name}: dose removed"),
+    "med.today_dose"             to mapOf(ET to "Tänane annus ({date})", EN to "Today's dose ({date})"),
+    "med.today_dose.a11y"        to mapOf(ET to "Tänane annus, {date}", EN to "Today's dose, {date}"),
+    "med.today_dose_hint" to mapOf(
+        ET to "Märge salvestub kohe, nuppu Salvesta pole vaja vajutada.",
+        EN to "The mark is saved at once, without tapping Save."
+    ),
     "med.delete_course_title"    to mapOf(ET to "Kustuta ravimikuur?",     EN to "Delete medication course?"),
     "med.undo.course_deleted"    to mapOf(ET to "Ravimikuur kustutatud",   EN to "Medication course deleted"),
     "med.undo.restore"           to mapOf(ET to "Taasta",                  EN to "Restore"),
@@ -51,6 +57,7 @@ internal val MedicationStrings = mapOf(
     "med.picker.pick_date"         to mapOf(ET to "Vali kuupäev",           EN to "Pick date"),
     "med.picker.status"            to mapOf(ET to "Olek",                   EN to "Status"),
     "med.picker.status_from_dates" to mapOf(ET to "Tuleneb kuupäevadest",   EN to "Follows from the dates"),
+    "med.picker.status_ended_by_dose" to mapOf(ET to "Lõppes, sest annus on võetud", EN to "Ended because the dose was taken"),
     "med.picker.status_ended_by_hand" to mapOf(ET to "Lõpetatud käsitsi",      EN to "Ended by hand"),
     "med.picker.end_today"         to mapOf(ET to "Lõpeta kuur täna",       EN to "End the course today"),
     "med.picker.resume"            to mapOf(ET to "Jätka kuuri",            EN to "Resume the course"),

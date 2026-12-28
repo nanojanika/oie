@@ -1,10 +1,9 @@
 package ee.nano.domain.usecase
 
-import ee.nano.domain.enum.MedicationStatus.COMPLETED
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.medicationStatusOn
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.reopenedAfterUndo
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.util.DateUtils
@@ -31,14 +30,15 @@ class DeleteTakenLogsInRangeUseCase(
             deleted += medications.deleteMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
             deleted.flatMap { log -> setOf(medicationTakenFactId(canonicalEntryId, log.date), log.id) }
         }
-        if (entry != null && deleted.any { it.date == entry.startDate }) uncompleteOneDayCourse(entry, targetUid, personName)
+        if (entry != null && deleted.any { it.date == entry.startDate }) reopen(entry, entry.startDate, targetUid, personName)
         return deleted
     }
 
-    private suspend fun uncompleteOneDayCourse(entry: MedicationEntry, targetUid: String?, personName: () -> String) {
-        if (entry.startDate != entry.endDate || entry.status != COMPLETED) return
-        val reset = entry.copy(status = medicationStatusOn(entry.startDate, entry.endDate, DateUtils.today(clock)))
-        if (reset.status == COMPLETED) return
-        editCourse(reset, targetUid, personName)
+    suspend fun reopenAfterSyncedUndo(entryId: Long, date: String, targetUid: String?, personName: () -> String) {
+        medications.getMedicationEntry(entryId)?.let { reopen(it, date, targetUid, personName) }
+    }
+
+    private suspend fun reopen(entry: MedicationEntry, undoneDate: String, targetUid: String?, personName: () -> String) {
+        entry.reopenedAfterUndo(undoneDate, DateUtils.today(clock))?.let { editCourse(it, targetUid, personName) }
     }
 }

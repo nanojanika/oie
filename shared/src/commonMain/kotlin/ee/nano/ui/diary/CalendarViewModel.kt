@@ -138,7 +138,8 @@ class CalendarViewModel(
     private val session = CalendarSession(
         today = todayProvider,
         station = profileStore.getSelectedStation(),
-        reloadCalendar = ::loadCalendar
+        reloadCalendar = ::loadCalendar,
+        refreshCalendar = { loadCalendar(showLoading = false) }
     )
 
     private val medicationState = CalendarMedicationState(
@@ -532,7 +533,8 @@ class CalendarViewModel(
 
     fun markMedicationTaken(entryId: Long, date: String = currentDay.value): Unit = medicationState.markMedicationTaken(entryId, date)
 
-    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value): Unit = medicationState.unmarkMedicationTaken(entryId, date)
+    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value, syncedDose: Boolean = false): Unit =
+        medicationState.unmarkMedicationTaken(entryId, date, syncedDose)
 
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String): Unit =
         medicationState.deleteAllTakenLogsInRange(entryId, startDate, endDate)

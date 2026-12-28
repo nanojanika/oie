@@ -11,7 +11,8 @@ import kotlinx.datetime.number
 internal class CalendarSession(
     today: () -> String,
     station: PollenStation,
-    private val reloadCalendar: () -> Unit
+    private val reloadCalendar: () -> Unit,
+    private val refreshCalendar: () -> Unit = reloadCalendar
 ) {
 
     var activeTargetUid: String? = null
@@ -35,6 +36,8 @@ internal class CalendarSession(
     fun shownMonth(): ShownMonth = ShownMonth(month, activeTargetUid, station)
 
     fun reload() = reloadCalendar()
+
+    fun refreshInPlace() = refreshCalendar()
 
     fun setActiveTarget(uid: String?, name: String?, onPersonChanged: () -> Unit) {
         if (activeTargetUid != uid || activeTargetName != name) {

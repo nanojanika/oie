@@ -27,6 +27,7 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -298,17 +299,19 @@ fun CalendarSectionView(
                                         properties = FullScreenSheetDialogProperties
                                     ) {
                                         FullScreenSheetSystemBars()
-                                        MedicationPickerSheet(
-                                            medications    = state.mergedMedications,
-                                            initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
-                                            initialDate    = state.selectedDateForEntry,
-                                            initialSingleDay = state.selectedDateForEntry != null,
-                                            targetPersonName = medicationPickerPersonLabel(state, lang),
-                                            onSave         = { actions.onSaveMedicationEntry(it) },
-                                            onDelete       = { actions.onDeleteMedicationEntry(it) },
-                                            onAddCustomMedication = { actions.onAddCustomMedication(it) },
-                                            onDismiss      = { actions.onDismissMedicationPicker() }
-                                        )
+                                        CompositionLocalProvider(LocalTodayDose provides todayDoseOf(state, actions)) {
+                                            MedicationPickerSheet(
+                                                medications    = state.mergedMedications,
+                                                initialEntry   = state.editingEntryId?.let { id -> state.mergedEntries.find { it.id == id } },
+                                                initialDate    = state.selectedDateForEntry,
+                                                initialSingleDay = state.selectedDateForEntry != null,
+                                                targetPersonName = medicationPickerPersonLabel(state, lang),
+                                                onSave         = { actions.onSaveMedicationEntry(it) },
+                                                onDelete       = { actions.onDeleteMedicationEntry(it) },
+                                                onAddCustomMedication = { actions.onAddCustomMedication(it) },
+                                                onDismiss      = { actions.onDismissMedicationPicker() }
+                                            )
+                                        }
                                     }
                                 }
 
@@ -365,6 +368,14 @@ fun CalendarSectionView(
         )
     } }
 }
+
+private fun todayDoseOf(state: CalendarSectionState, actions: CalendarSectionActions) = TodayDose(
+    today = state.currentDay,
+    takenIds = state.mergedTakenIds,
+    readOnly = state.isInactive,
+    onMark = actions.onMarkMedicationTaken,
+    onUndo = actions.onUnmarkMedicationTaken
+)
 
 internal fun medicationPickerPersonLabel(state: CalendarSectionState, lang: AppLanguage): String = when {
     state.selectedChildUid != null -> displayNickname(state.activeTargetName, CHILD, lang)

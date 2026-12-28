@@ -80,7 +80,10 @@ class TakenLogFollowsScheduleTest {
         assertTrue(showsTakenRow(MedicationStatus.ACTIVE, isTaken = true, readOnly = true, scheduled = false))
         assertFalse(showsTakenRow(MedicationStatus.ACTIVE, isTaken = false, readOnly = true, scheduled = true))
         assertFalse(showsTakenRow(MedicationStatus.PLANNED, isTaken = false, readOnly = false, scheduled = true))
-        assertFalse(showsTakenRow(MedicationStatus.COMPLETED, isTaken = true, readOnly = false, scheduled = true))
+        assertFalse(showsTakenRow(MedicationStatus.PLANNED, isTaken = true, readOnly = false, scheduled = true))
+        assertTrue(showsTakenRow(MedicationStatus.COMPLETED, isTaken = true, readOnly = false, scheduled = true))
+        assertTrue(showsTakenRow(MedicationStatus.COMPLETED, isTaken = true, readOnly = true, scheduled = true))
+        assertFalse(showsTakenRow(MedicationStatus.COMPLETED, isTaken = false, readOnly = false, scheduled = true))
     }
 
     @Test

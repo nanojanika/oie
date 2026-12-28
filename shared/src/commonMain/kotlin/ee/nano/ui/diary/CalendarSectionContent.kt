@@ -152,6 +152,7 @@ internal fun buildCalendarSectionActions(
     onCourseFocused: () -> Unit = {},
     courseUndo: MedicationCourseUndo = MedicationCourseUndo.None
 ): CalendarSectionActions {
+    val doseMarks = DoseMarks(viewModel, state)
     return CalendarSectionActions(
         onNavigateMonth = { viewModel.navigateMonth(it) },
         onNavigateToMonth = { y, m -> viewModel.navigateToMonth(y, m) },
@@ -206,65 +207,10 @@ internal fun buildCalendarSectionActions(
         onUpdateRemoteOwnMark = { mark ->
             !viewModel.isInactiveNow() && viewModel.updateOwnRemoteMark(mark)
         },
-        onMarkMedicationTaken = { entryId ->
-            if (!state.isInactive) {
-                if (entryId in state.localEntryIds) {
-                    viewModel.markMedicationTaken(entryId)
-                } else if (state.selectedChildUid != null) {
-                    val entry = state.mergedEntries.find { it.id == entryId }
-                    viewModel.markPersonEntryTaken(entry?.remoteId ?: entryId, state.selectedChildUid, state.currentDay)
-                } else {
-                    viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid())
-                }
-            }
-        },
-        onUnmarkMedicationTaken = { entryId ->
-            if (!state.isInactive) {
-                if (entryId in state.localEntryIds) {
-                    viewModel.unmarkMedicationTaken(entryId)
-                }
-                val entry = state.mergedEntries.find { it.id == entryId }
-                courseTakenFacts(state.activeRemoteMedicationTakenLogs, entryId, entry?.remoteId, state.currentDay).forEach { log ->
-                    if (state.selectedChildUid != null) {
-                        viewModel.deleteMedicationTakenLogRemote(log.id, state.selectedChildUid)
-                    } else if (state.selectedDependentId != null) {
-                        viewModel.deleteMedicationTakenLogRemote(log.id, state.selectedDependentId)
-                    } else {
-                        viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
-                    }
-                }
-            }
-        },
-        onMarkMedicationTakenOnDate = { entryId, date ->
-            if (!state.isInactive) {
-                if (entryId in state.localEntryIds) {
-                    viewModel.markMedicationTaken(entryId, date)
-                } else if (state.activeTargetUid != null) {
-                    val entry = state.mergedEntries.find { it.id == entryId }
-                    viewModel.markPersonEntryTaken(entry?.remoteId ?: entryId, state.activeTargetUid, date)
-                } else {
-                    viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid(), date)
-                }
-            }
-        },
-        onUnmarkMedicationTakenOnDate = { entryId, logId, date ->
-            if (!state.isInactive) {
-                if (entryId in state.localEntryIds) {
-                    viewModel.unmarkMedicationTaken(entryId, date)
-                } else {
-                    val entry = state.mergedEntries.find { it.id == entryId }
-                    val factIds = (courseTakenFacts(state.activeRemoteMedicationTakenLogs, entryId, entry?.remoteId, date).map { it.id } + logId)
-                        .filter { it != 0L }.distinct()
-                    factIds.forEach { factId ->
-                        if (state.activeTargetUid != null) {
-                            viewModel.deleteMedicationTakenLogRemote(factId, state.activeTargetUid)
-                        } else {
-                            viewModel.unmarkRemoteEntryTakenToday(entryId, factId, date)
-                        }
-                    }
-                }
-            }
-        },
+        onMarkMedicationTaken = { entryId -> doseMarks.mark(entryId, state.currentDay) },
+        onUnmarkMedicationTaken = { entryId -> doseMarks.unmark(entryId, NO_KNOWN_LOG, state.currentDay) },
+        onMarkMedicationTakenOnDate = doseMarks::mark,
+        onUnmarkMedicationTakenOnDate = doseMarks::unmark,
         onEditMedicationEntry = { id, target ->
             if (state.isInactive) return@CalendarSectionActions
             setEditingEntryId(id)

@@ -137,6 +137,20 @@ class CalendarSectionActionsGateTest {
     }
 
     @Test
+    fun `the list marks and undoes today's dose the same way as the day sheet`() {
+        val fact = MedicationTakenLog(id = 41L, medicationEntryId = 9L, date = DATE)
+        val actions = actionsFor(listOf(openChild), loaded = true, takenLogs = listOf(fact))
+
+        actions.onMarkMedicationTaken(9L)
+        actions.onMarkMedicationTakenOnDate(9L, DATE)
+        verify(exactly = 2) { viewModel.markPersonEntryTaken(9L, CHILD, DATE) }
+
+        actions.onUnmarkMedicationTaken(9L)
+        actions.onUnmarkMedicationTakenOnDate(9L, 41L, DATE)
+        verify(exactly = 2) { viewModel.deleteMedicationTakenLogRemote(41L, CHILD) }
+    }
+
+    @Test
     fun `an active child's catalog and diary actions go through`() {
         val actions = actionsFor(listOf(openChild), loaded = true)
         val record = SymptomRecord(id = 3L, nameEt = "Köha", icon = "😷", isCustom = true)

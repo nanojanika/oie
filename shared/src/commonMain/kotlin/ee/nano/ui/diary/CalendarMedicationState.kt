@@ -1,10 +1,10 @@
 package ee.nano.ui.diary
 
-import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.RemovedMedicationCourse
+import ee.nano.domain.model.isCompletedOneDayCourse
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -190,6 +190,7 @@ internal class CalendarMedicationState(
         val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
+            var courseCompleted = false
             markTaken(
                 entryId,
                 date,
@@ -197,28 +198,35 @@ internal class CalendarMedicationState(
                 takenByUid = { profileStore.get().firebaseUid },
                 onCourseCompleted = { completed ->
                     reminderScheduler.cancelReminder(completed)
-                    session.reload()
+                    courseCompleted = true
                 }
             )
             if (date == currentDay.value) refreshTakenToday()
             onTakenLogsChanged()
+            if (courseCompleted) refreshCoursesInPlace()
         }
     }
 
-    fun unmarkMedicationTaken(entryId: Long, date: String) {
+    private suspend fun refreshCoursesInPlace() {
+        refreshMedicationLists()
+        session.refreshInPlace()
+    }
+
+    fun unmarkMedicationTaken(entryId: Long, date: String, syncedDose: Boolean = false) {
         val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
             val uncompletes = uncompletesOneDayCourse(entryId)
             writes.deleteTakenLogsInRange(entryId, date, date, targetUid, ::personName)
-            if (uncompletes) reloadAfterCourseChange()
+            if (syncedDose) writes.deleteTakenLogsInRange.reopenAfterSyncedUndo(entryId, date, targetUid, ::personName)
+            if (uncompletes) refreshCoursesInPlace()
             if (date == currentDay.value) refreshTakenToday()
             onTakenLogsChanged()
         }
     }
 
     private fun uncompletesOneDayCourse(entryId: Long): Boolean =
-        _allMedicationEntries.value.any { it.id == entryId && it.startDate == it.endDate && it.status == MedicationStatus.COMPLETED }
+        _allMedicationEntries.value.any { it.id == entryId && it.isCompletedOneDayCourse() }
 
     private fun personName(): String = session.activeTargetName ?: profileStore.get().nickname
 
@@ -227,7 +235,7 @@ internal class CalendarMedicationState(
         scope.launch {
             val uncompletes = uncompletesOneDayCourse(entryId)
             writes.deleteTakenLogsInRange(entryId, startDate, endDate, targetUid, ::personName)
-            if (uncompletes) reloadAfterCourseChange()
+            if (uncompletes) refreshCoursesInPlace()
             refreshTakenToday()
             onTakenLogsChanged()
         }

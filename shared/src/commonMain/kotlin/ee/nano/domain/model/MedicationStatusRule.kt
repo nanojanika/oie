@@ -20,6 +20,13 @@ fun medicationStatusOn(
     else -> ACTIVE
 }
 
+fun MedicationEntry.isCompletedOneDayCourse(): Boolean = startDate == endDate && status == COMPLETED
+
+fun MedicationEntry.reopenedAfterUndo(undoneDate: String, today: String): MedicationEntry? {
+    if (!isCompletedOneDayCourse() || undoneDate != startDate) return null
+    return copy(status = medicationStatusOn(startDate, endDate, today)).takeIf { it.status != COMPLETED }
+}
+
 fun uploadsStatusChange(course: MedicationEntry, status: MedicationStatus): Boolean =
     course.syncState != SyncState.PENDING && status.lifecycleStep() > course.status.lifecycleStep()
 

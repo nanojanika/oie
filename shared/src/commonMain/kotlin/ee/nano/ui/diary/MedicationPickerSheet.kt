@@ -63,6 +63,7 @@ fun MedicationPickerSheet(
 ) {
     val lang  = LocalAppLanguage.current
     val state = rememberMedicationPickerState(initialEntry, initialDate, initialSingleDay)
+    FollowSavedCompletion(state, initialEntry)
     val compactHeight = rememberIsCompactHeight()
 
     val errorRequesters = remember { MedicationEditorArea.entries.associateWith { BringIntoViewRequester() } }
@@ -191,6 +192,8 @@ fun MedicationPickerSheet(
                     .padding(horizontal = if (compactHeight) 12.dp else 16.dp, vertical = if (compactHeight) 4.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 16.dp)
             ) {
+                TodayDoseSection(initialEntry, medications)
+
                 MedicationSelectorSection(medications, state, errorRequesters.getValue(MedicationEditorArea.MEDICATION))
 
                 PeriodSection(
@@ -199,7 +202,7 @@ fun MedicationPickerSheet(
                     endRequester   = errorRequesters.getValue(MedicationEditorArea.END_DATE)
                 )
 
-                StatusSection(state, medications)
+                StatusSection(state, medications, doseTaken = isTakenToday(initialEntry))
 
                 if (state.isScheduleShown) {
                     ScheduleSection(state, errorRequesters.getValue(MedicationEditorArea.SCHEDULE))
@@ -467,7 +470,7 @@ private fun PeriodSection(
 }
 
 @Composable
-private fun StatusSection(state: MedicationPickerState, medications: List<MedicationRecord>) {
+private fun StatusSection(state: MedicationPickerState, medications: List<MedicationRecord>, doseTaken: Boolean) {
     val lang = LocalAppLanguage.current
     val today = state.today()
 
@@ -487,7 +490,7 @@ private fun StatusSection(state: MedicationPickerState, medications: List<Medica
     MedicationStatusLine(
         status      = state.statusToSave(today),
         color       = color,
-        endedByHand = state.isEndedByHand(today),
+        reasonKey   = state.statusReasonKey(today, doseTaken),
         lang        = lang
     )
     when {
@@ -500,11 +503,10 @@ private fun StatusSection(state: MedicationPickerState, medications: List<Medica
 internal fun MedicationStatusLine(
     status:      MedicationStatus,
     color:       Color,
-    endedByHand: Boolean,
+    reasonKey:   String,
     lang:        AppLanguage,
     modifier:    Modifier = Modifier
 ) {
-    val hintKey = if (endedByHand) "med.picker.status_ended_by_hand" else "med.picker.status_from_dates"
     Column(
         modifier            = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -516,7 +518,7 @@ internal fun MedicationStatusLine(
         ) {
             MedicationStatusBadge(status, color, lang, Modifier.testTag(MEDICATION_STATUS_BADGE_TAG))
             Text(
-                text  = AppStrings.get(hintKey, lang),
+                text  = AppStrings.get(reasonKey, lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
             )
